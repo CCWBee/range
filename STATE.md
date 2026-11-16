@@ -2,6 +2,12 @@
 
 ## Where it stands
 
+16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
+that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
+loop cropped below its wordmark (`assets/loading/`, inlined by `build.py`); the flavour text is gone.
+Checked in Brave on both bundles (`890320f`, `30a0e08`) and pushed to master. The newer notes at the
+foot of this file supersede the 31 October paragraph below.
+
 31 October 2026. RANGE is live at https://range.charlesbee.org through the `range-charlesbee` proxy
 Worker (`deploy/worker/`, `MAINTENANCE.md`) and at https://ccwbee.github.io/range/, and is listed on
 the charlesbee.org hub. Everything up to `908f05b` is committed and pushed (the sea's directional
@@ -40,6 +46,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   and the media show the Typhoon adaptation: merge it only after the licence decision below.
 - **Typhoon licence decision** (owner): whether the Crown-copyright adaptation may stay in a public
   repo, and a licence file for the rest.
+  Ruled 11 November 2026 (Charles, after "licence is mine" on 1 November): "i have rules its fine on the model"; the reduced mesh may be built, shown and deployed (hub direction spec 6.6); the licence file for the rest is still open.
 - **Favicon, look pass and thumbnail** (Charles's ask of 31 October: the thumbnail "looks like crap",
   the sim is "a bit ugly looking we can do better", the favicon's silhouette more correct and its green
   closer to a cockpit HUD without blowing out). On branch `look` (a worktree in the session scratchpad,
@@ -101,3 +108,11 @@ audit fixes.
   (39 m per texel) or the foam band steps.
 - Any colour-grade or fog change must re-run both contrast gates (`tools/qa_touch.mjs` 27-cell and
   `--intro`), because the HUD stands on the bare frame and the touch layer only just clears 4.5:1.
+
+4 November: look wave 2 DONE (wf_3aec4d10-73b). Committed on branch look in range-look-wt: 8cff15a (ground map, wall and roof colours, softer sun 0xffcfa6 at 2.7, HUD plate), 58cffbf (silhouette.json shot restored), 9777670 (share loop tooling). social/ (mp4 + poster) left untracked for the og-video branch. Gate 0 failures (27 cells, plus 24 heading cells). Open: V4 field pattern weaker than b380220 (10.5 vs 13.5 spread); St Helier mostly cream at V5; V9 teal sea wedge at shore (older fault?); laptop bench of the ground map owed. Pending Charles: sheet verdict, sun tie-break, og:video ship or re-render clouds. Nothing pushed.
+
+4 November (later): Charles: "you can test locally, the fields did look fine but you can alwaus pull the survey map and use that and rerender sure". "rerender sure" answers "re-render then ship it all (og-video worker range support + audit fixes)": ship approved after the re-render. RUNNING wf_03fc5a52-1ed (task whe72i3ep), script workflows/scripts/range-look-wave-3-wf_03fc5a52-1ed.js, spec docs/specs/2026-11-04-look-build-3.md (98107fc on look). On completion: commit on look, then lead ships og-video branch rebased on master with new mp4/poster + Haiku alt text. Look waves 2/3 not shipped until Charles says.
+
+4 November: sun tie-break answered: "A but i like B but b doesnt make sense with so much cloud i guess" (on V2: A = east, B = west). Default sun goes EAST (matches V7 B, also east). Follow-up for the look branch: where cloud covers the sun, damp the sea glitter and the key light to match, so a hidden sun never throws a blazing glitter path (the thing that made B read wrong). East fields: OSM tags them meadow; option 2 in research/2026-11-04-jersey-field-boundaries.md (colour meadow by parcel) awaits Charles.
+
+4 November: SHIPPED a553862 to master (Pages CI success) and the proxy Worker (version 68e9c9e0): og:video = social/og-range-card-2026-11-04.mp4, og:image the card, audit fixes live. Checked live: Range bytes=0-1 gives 206 2; full GET 200 979,120 bytes video/mp4, immutable; both tags in the first 4 KB. Seam measured 1.3x the mean step on the decoded mp4 (raw frames 1.06); accepted, not visible at 30 fps. Charles to send the link to himself in iMessage to see it play. Look branch 62fe6f7 (waves 2 and 3) not shipped. Branch og-video (f43274b, museum Typhoon media) superseded.
