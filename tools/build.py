@@ -240,6 +240,14 @@ def build(tier):
     html=html.replace('href="assets/icon/favicon.svg"','href="data:image/svg+xml;base64,'+base64.b64encode(icon).decode()+'"')
     html=html.replace('href="assets/icon/apple-touch-icon.png"','href="apple-touch-icon.png"')
     assert html.count('data:image/svg+xml;base64,')==1 and 'assets/icon/' not in html,'the icon links were not rewritten'
+    # The loading cover (assets/loading: the share loop cropped below its wordmark, and its first frame),
+    # inlined like the icon; it sits before the data scripts, so it is in the first megabyte to arrive.
+    for name,mime,attr in (('loop.mp4','video/mp4','src'),('poster.jpg','image/jpeg','poster')):
+        data=(root/'assets/loading'/name).read_bytes()
+        assert len(data)<800_000,f'assets/loading/{name} is {len(data)} bytes, over its 800 KB budget'
+        before=f'{attr}="assets/loading/{name}"'
+        assert html.count(before)==1,f'the loading cover {attr} was not found'
+        html=html.replace(before,f'{attr}="data:{mime};base64,'+base64.b64encode(data).decode()+'"')
     csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; connect-src \'none\'; media-src data: blob:; base-uri \'none\'">'
     html=html.replace('<head>','<head>'+csp+(REDIRECT if tier=='desktop' else ''),1)
     # Not 'assets/fonts/' flat: the licence comment above the @font-face rules carries the path to

@@ -38,7 +38,14 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
 #veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--veil-intro),var(--veil-clear) 58%)}
 #intro{position:absolute;top:12%;left:6%;width:min(400px,85vw)}
 h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.22em;margin:0 0 22px;line-height:1;color:var(--ink)}
-#intro p{font-size:17px;line-height:1.6;color:var(--ink);max-width:330px;margin:0 0 4px}
+/* The loading screen: the share card's loop (assets/loading, cropped below its wordmark) full bleed
+   under the veil, the title and the gauge alone over it. When ENTER lights the loop fades to the
+   live scene and the intro's controls come up in the places they already hold. */
+#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;transition:opacity .6s ease}
+body.ready #cover{opacity:0}
+#intro>*{transition:opacity .4s ease .2s}
+body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
+@media (prefers-reduced-motion:reduce){#cover,#intro>*{transition:none}}
 /* ENTER takes the shared cap material from the .key rule below; the desktop side sizes it for the
    mouse and adds a hover lift, one of the affordances the phone build has no use for. */
 #start{display:inline-flex;align-items:center;justify-content:center;margin:26px 0 0;padding:0 26px;min-height:46px;font-size:14px;font-weight:500;letter-spacing:.16em}
@@ -359,10 +366,7 @@ body.touch:has(#status:not(:empty)) #hud{background-color:var(--stop-veil)}
    occupies, exactly as the canopy bands do. */
 body.touch #veil{background:linear-gradient(90deg,var(--veil-intro) 0,var(--veil-intro) 260px,var(--veil-clear) 420px)}
 body.touch #intro{top:calc(22px + var(--sat));left:var(--inset-left);width:min(300px,76vw)}
-body.touch h1{font-size:clamp(40px,10vh,72px);letter-spacing:.22em;margin:0 0 14px}
-/* #intro p sets #c1cbd0, a grey step the touch build removed: it measures 4.17:1 on this veil
-   where the ink measures 5.86:1. */
-body.touch #intro p{font-size:14px;line-height:1.45;letter-spacing:.01em;margin:0 0 22px;max-width:none;color:var(--ink)}
+body.touch h1{font-size:clamp(40px,10vh,72px);letter-spacing:.22em;margin:0 0 22px}
 body.touch #start{display:inline-flex;align-items:center;justify-content:center;margin:0 0 14px;padding:0 18px;
  min-height:44px;border:0;border-radius:10px;font-size:13px;font-weight:500;letter-spacing:.16em;color:var(--ink)}
 /* Two element selectors, because #intro small and body.touch #intro small would otherwise win on
@@ -622,8 +626,10 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <body>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
+<video id="cover" src="assets/loading/loop.mp4" poster="assets/loading/poster.jpg" muted loop playsinline autoplay aria-hidden="true"></video>
+<script>/* reduced motion: the loop's first frame, held */if(matchMedia('(prefers-reduced-motion: reduce)').matches){const v=document.getElementById('cover');v.removeAttribute('autoplay');v.pause();}</script>
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><p><span class="long">Fly around Jersey.<br>See the sights.<br>Blow up the targets.</span><span class="short">Fly around, see Jersey, blow up the targets.</span></p><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">FLY TOWARDS THE MOUSE · HEADPHONES</small><small id="introTouch">TILT TO FLY · HEADPHONES</small></div>
+<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">FLY TOWARDS THE MOUSE · HEADPHONES</small><small id="introTouch">TILT TO FLY · HEADPHONES</small></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>

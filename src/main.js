@@ -811,6 +811,10 @@ gauge(1);
 await nextFrame();
 $('loading').classList.add('hidden');
 $('start').disabled = false;
+// The loading cover fades to the live scene (index.html, #cover); once it has, it goes, so its
+// decoder is not kept running under the flight.
+document.body.classList.add('ready');
+setTimeout(() => $('cover')?.remove(), 900);
 started = true;
 // Reaching this line means nothing that fired during loading was fatal, so clear any failure box.
 $('error').classList.add('hidden');
