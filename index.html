@@ -365,6 +365,9 @@ body.touch:has(#status:not(:empty)) #hud{background-color:var(--stop-veil)}
    backdrop is the brightest region in the demo, so it holds its alpha flat for the width the text
    occupies, exactly as the canopy bands do. */
 body.touch #veil{background:linear-gradient(90deg,var(--veil-intro) 0,var(--veil-intro) 260px,var(--veil-clear) 420px)}
+/* Over the loading cover only the title and gauge stand, so the soft desktop veil does; the hard
+   band above backs the controls once they come up over the live scene. */
+body.touch:not(.ready) #veil{background:linear-gradient(90deg,var(--veil-intro),var(--veil-clear) 58%)}
 body.touch #intro{top:calc(22px + var(--sat));left:var(--inset-left);width:min(300px,76vw)}
 body.touch h1{font-size:clamp(40px,10vh,72px);letter-spacing:.22em;margin:0 0 22px}
 body.touch #start{display:inline-flex;align-items:center;justify-content:center;margin:0 0 14px;padding:0 18px;
