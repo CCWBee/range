@@ -142,6 +142,25 @@ def transform_data(stem,body,tier):
 # ------------------------------------------------------------------------------- the bundle
 
 pattern=re.compile(r'^import\s+(.+?)\s+from\s+[\'"](.+?)[\'"];\s*',re.M|re.S)
+# The bundler rewrites `import {a as b} from './x.js';` and nothing else, and keys each module by its
+# file stem. These forms would pass through it unchanged and fail, or worse, work in the dev page only.
+UNSUPPORTED=re.compile(r'^\s*export\s+(?:\*|default\b|\{[^}]*\}\s*from\b)|\bimport\s*\(|\bimport\.meta\b',re.M)
+
+def check_import_forms(name,body):
+    """Every import line in a module must be one that `pattern` rewrites whole (a side-effect import
+    would match across to the next `from`), and no re-export, default export, dynamic import or
+    import.meta may appear."""
+    starts=len(re.findall(r'^import\b',body,re.M))
+    found=pattern.findall(body)
+    quoted=any(re.search(r'[\'"]',clause) for clause,_ in found)
+    assert starts==len(found) and not quoted,f'{name}: an import form the bundler does not rewrite'
+    bad=UNSUPPORTED.search(body)
+    assert not bad,f'{name}: {bad.group(0).strip()} is not a form the bundler rewrites'
+
+def check_unique_stems(paths):
+    """RANGE[stem] holds each module's exports, so two files with one stem would overwrite each other."""
+    stems=[p.stem for p in paths];duplicates=sorted({s for s in stems if stems.count(s)>1})
+    assert not duplicates,f'two modules share a file stem: {duplicates}'
 
 def bundle_code(manifest,binary,textures,tier):
     modules={p.resolve():p.read_text(encoding='utf-8') for p in [root/'physics.js',root/'control.js',*sorted((root/'src').glob('*.js'))]}
@@ -150,11 +169,13 @@ def bundle_code(manifest,binary,textures,tier):
         if path in visited:return
         assert path not in visiting, f'Module cycle at {path}'
         visiting.add(path)
+        check_import_forms(path.name,modules[path])
         for match in pattern.finditer(modules[path]):
             dep=(path.parent/match.group(2)).resolve()
             if dep.name!='three.module.js':visit(dep)
         visiting.remove(path);visited.add(path);order.append(path)
     visit((root/'src/main.js').resolve())
+    check_unique_stems(order)
     preamble=''
     for path in order:
         modules[path],extra=transform_data(path.stem,modules[path],tier);preamble+=extra

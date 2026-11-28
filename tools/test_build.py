@@ -97,6 +97,48 @@ class DataModules(unittest.TestCase):
         self.assertGreater(count, 1000)
 
 
+class ModuleChecks(unittest.TestCase):
+    def test_the_import_forms_the_bundler_rewrites_are_accepted(self):
+        for body in (
+            "import * as THREE from '../vendor/three.module.js';\nexport const a = 1;\n",
+            "import { a as b, c } from './x.js';\n",
+            "import {\n  a,\n  b,\n} from \"./x.js\";\nexport function f() {}\n",
+            "// import something from prose\nconst x = 1;\n",
+        ):
+            build.check_import_forms('ok.js', body)
+
+    def test_forms_the_bundler_would_pass_through_are_refused(self):
+        for body in (
+            "import './side-effect.js';\nimport { a } from './x.js';\n",
+            "export * from './x.js';\n",
+            "export { a } from './x.js';\n",
+            "export default function f() {}\n",
+            "const m = await import('./x.js');\n",
+            "const here = import.meta.url;\n",
+        ):
+            with self.assertRaisesRegex(AssertionError, 'bundler'):
+                build.check_import_forms('bad.js', body)
+
+    def test_every_module_the_bundle_includes_uses_only_those_forms(self):
+        sources = [build.root / 'physics.js', build.root / 'control.js', *sorted((build.root / 'src').glob('*.js'))]
+        for path in sources:
+            build.check_import_forms(path.name, path.read_text(encoding='utf-8'))
+
+    def test_two_modules_with_one_stem_are_refused(self):
+        build.check_unique_stems([Path('a/physics.js'), Path('b/control.js')])
+        with self.assertRaisesRegex(AssertionError, r"\['physics'\]"):
+            build.check_unique_stems([Path('physics.js'), Path('src/physics.js'), Path('src/world.js')])
+
+    def test_the_real_bundle_order_has_unique_stems(self):
+        order = build.bundle_code(*self.inputs())[1]
+        self.assertEqual(len(order), len(set(order)))
+        self.assertEqual(order[-1], 'main')
+
+    def inputs(self):
+        manifest = json.loads((build.root / 'assets/library.json').read_text(encoding='utf-8'))
+        return manifest, b'', {}, 'desktop'
+
+
 class SettlementBudget(unittest.TestCase):
     def library(self):
         manifest = __import__('json').loads((build.root / 'assets/library.json').read_text(encoding='utf-8'))
