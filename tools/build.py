@@ -20,6 +20,7 @@ from pack_library import read_v3, write_v3, select, pack
 
 SPRITES={'grass_tuft','gorse','tree_card','cloud_1','cloud_2','cloud_3'}
 SETTLEMENT_BUDGET=1_500_000
+JPEG_QUALITY=90
 MOBILE_BUDGET=15_000_000
 DESKTOP_BUDGET=40_000_000
 # Drawn at under a pixel on the 2048 road map, so the phone never sees them.
@@ -73,9 +74,12 @@ def encode_texture(stem,path,tier):
         if alpha:image.save(stream,format='PNG',optimize=True);mime='image/png'
         else:image.save(stream,format='JPEG',quality=80,optimize=True);mime='image/jpeg'
         data=stream.getvalue()
-    elif stem in ('sky','concrete'):
-        stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=92)
-        data=stream.getvalue();mime='image/jpeg'
+    elif not alpha and path.suffix=='.png':
+        # An opaque PNG ships as a JPEG: the two skins were 3.7 MB as PNG and 0.5 MB at q90 (R11 of
+        # the 28 November 2026 audit). Full chroma, since the heritage skin's roundel and stripe edges
+        # show colour bleed at 4:2:0. A PNG that is smaller than its JPEG (a bump map) stays a PNG.
+        stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=JPEG_QUALITY,subsampling=0,optimize=True)
+        if stream.tell()<len(data):data=stream.getvalue();mime='image/jpeg'
     return 'data:'+mime+';base64,'+base64.b64encode(data).decode(),len(data)
 
 # ------------------------------------------------------------------------------- data modules
