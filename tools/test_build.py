@@ -23,6 +23,32 @@ def decode(url):
     return head[5:].split(';')[0], base64.b64decode(body)
 
 
+class SettlementBudget(unittest.TestCase):
+    def library(self):
+        manifest = __import__('json').loads((build.root / 'assets/library.json').read_text(encoding='utf-8'))
+        binary = (build.root / 'assets/library.bin').read_bytes()
+        assets = build.read_v3(manifest, binary)
+        return {n.removeprefix('mobile_'): p for n, p in assets.items() if not n.startswith('settlement_')}
+
+    def test_the_packed_phone_settlement_is_inside_its_budget(self):
+        size = build.check_settlement_budget(self.library())
+        self.assertGreater(size, 1_000_000)
+        self.assertLess(size, build.MOBILE_SETTLEMENT_BUDGET)
+
+    def test_a_settlement_over_the_budget_is_refused(self):
+        assets = self.library()
+        size = build.check_settlement_budget(assets)
+        with self.assertRaisesRegex(AssertionError, 'phone settlement'):
+            build.check_settlement_budget(assets, budget=size - 1)
+        self.assertEqual(build.check_settlement_budget(assets, budget=size + 1), size)
+
+    def test_the_desktop_chunks_are_not_counted(self):
+        assets = self.library()
+        full = build.check_settlement_budget(assets)
+        assets['unrelated'] = assets['quad']
+        self.assertEqual(build.check_settlement_budget(assets), full)
+
+
 class TextureEncoding(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())

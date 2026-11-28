@@ -16,10 +16,14 @@ from html.parser import HTMLParser
 from PIL import Image
 root=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(root/'tools'))
-from pack_library import read_v3, write_v3, select, pack
+from pack_library import read_v3, write_v3, select, pack, part_bytes
 
 SPRITES={'grass_tuft','gorse','tree_card','cloud_1','cloud_2','cloud_3'}
 SETTLEMENT_BUDGET=1_500_000
+# The phone's settlement is the decimated mobile_settlement_ chunks, which tools/model_settlement.py
+# writes for the whole island, so the distance cut above applies only to a library without them. They
+# measure 1.62 MB packed since the unused uv went (2.04 MB before); the budget keeps growth in view.
+MOBILE_SETTLEMENT_BUDGET=1_750_000
 JPEG_QUALITY=90
 MOBILE_BUDGET=15_000_000
 DESKTOP_BUDGET=40_000_000
@@ -208,12 +212,20 @@ def credits_notice(root):
     assert body,'the "Credits and licences" section of README.md is empty'
     return 'RANGE: credits and licences\n\n'+body+'\n'
 
+def check_settlement_budget(assets,budget=None):
+    """The packed bytes of the phone's settlement chunks, asserted under their budget."""
+    budget=MOBILE_SETTLEMENT_BUDGET if budget is None else budget
+    size=sum(part_bytes(q) for name,parts in assets.items() if name.startswith('settlement_') for q in parts)
+    assert size<budget,f'the phone settlement is {size} bytes, over its {budget} byte budget'
+    return size
+
 def build(tier):
     manifest,binary=library()
     assets=read_v3(manifest,binary)
     if tier=='mobile':
         if any(n.startswith('mobile_settlement_') for n in assets):
             assets={n.removeprefix('mobile_'):p for n,p in assets.items() if not n.startswith('settlement_')}
+            print(f'phone settlement: {check_settlement_budget(assets)} bytes of {MOBILE_SETTLEMENT_BUDGET}')
         else:
             assets=select(assets,SETTLEMENT_BUDGET)
     else:
