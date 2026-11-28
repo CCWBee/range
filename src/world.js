@@ -5,7 +5,7 @@
 // Placement is a data table read against the library by name. An asset the library does not carry
 // yet is logged once and skipped, so the scene fills in as stream B lands each mesh.
 import * as THREE from '../vendor/three.module.js';
-import { terrainHeight, naturalHeight, onPavement, coast, PAVEMENT } from '../physics.js';
+import { terrainHeight, naturalHeight, onPavement, PAVEMENT, RANGE_PADS } from '../physics.js';
 import { shoreSample, shoreHeightFrom } from './shore.js';
 import { LANDCOVER } from './landcover.js';
 import { LANDMARKS } from './landmarks.js';
@@ -63,12 +63,6 @@ vec3 skyColour(vec3 d,vec2 offset){
  return col;
 }`;
 
-// The coastline, in GLSL, exactly as physics.js has it. The terrain shader discards the strip of
-// sea bed between the coast and the far shore so the water plane shows through along the true
-// sine coast rather than the 110 m stair-step of the height grid.
-const COAST_GLSL = `
-float coastX(float z){return 1600.+350.*sin(.0008*z)+180.*sin(.0018*z);}`;
-
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -86,14 +80,13 @@ const yawToRotation = (degrees) => -degrees * DEG;
 // Placement tables (spec 1.1). Each entry is {asset, places: [[x, z, yawDegrees], ...]}.
 // ---------------------------------------------------------------------------------------------
 
-function placements() {
+export function placements() {
   const list = [];
   const add = (asset, places) => list.push({ asset, places });
 
-  add('tower', [[370, -1175, 0]], { tall: true });
-  add('fire_station', [[153, -1050, 180]], { tall: true });
-  add('fuel_tank', [[395, -850, 0], [410, -850, 0]], { tall: true });
-  add('radar', [[310, -630, 0]], { tall: true });
+  add('tower', [[370, -1175, 0]]);
+  add('fire_station', [[153, -1050, 180]]);
+  add('fuel_tank', [[395, -850, 0], [410, -850, 0]]);
   add('windsock', [[-30, -520, 0]]);
   add('bowser', [[270, -940, 60]]);
   add('tractor', [[245, -920, 30]]);
@@ -102,12 +95,11 @@ function placements() {
   add('sign', [[65, -700, 0], [70, -1500, 0]]);
 
   // Range pads: containers and gabion blocks scattered within 60 m of each hardstand centre.
-  const pads = [[-950, -3900], [-1090, -4050], [-800, -4170], [-1040, -4300], [-1220, -4190], [-860, -4430]];
   const random = mulberry32(20260906);
   const containers = [];
   const hescos = [];
   const hulks = [];
-  for (const [px, pz] of pads) {
+  for (const [px, pz] of RANGE_PADS) {
     hulks.push([px + 8, pz - 6, random() * 360]);
     for (let i = 0; i < 20; i++) {
       const angle = random() * Math.PI * 2;
@@ -117,26 +109,8 @@ function placements() {
     }
   }
   add('container', containers);
-  add('target_container', containers.slice(0, 6));
   add('hesco', hescos);
   add('target_hulk', hulks);
-
-  // Coast: rocks and groynes along the shoreline, which runs roughly north to south at +X.
-  const rocks = [[], [], []];
-  const groynes = [];
-  for (let z = 600; z > -6200; z -= 90) {
-    const x = coast(z);
-    const jitter = (random() - 0.5) * 90;
-    rocks[Math.floor(random() * 3)].push([x - 30 - random() * 90, z + jitter, random() * 360]);
-    if (z % 900 < 90) groynes.push([x - 20, z, 90]);
-  }
-  rocks.forEach((set, i) => add(i === 0 ? 'rock' : `rock_${i + 1}`, set));
-  add('groyne', groynes);
-
-  // A tree belt behind the service blocks, and gorse-height cards along the western boundary.
-  const belt = [];
-  for (let z = -700; z > -1300; z -= 22) belt.push([480 + Math.sin(z * 0.02) * 6, z, 0]);
-  add('tree_card', belt);
 
   return list;
 }
@@ -626,12 +600,9 @@ void main(){
         .replace('#include <common>', '#include <common>\nvarying vec3 worldP;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldP=(modelMatrix*vec4(transformed,1.)).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}${COAST_GLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
- // Analytic shoreline: drop the sea bed between the coast and the far shore so the water plane
- // shows through along the true sine coast instead of the height grid's stair-step.
- float coastD=worldP.x-coastX(worldP.z);
- // Jersey now uses measured elevation; the old analytic shoreline is no longer the land mask.
+ // The sea bed is dropped here so the water plane shows through along the measured shore.
  if(worldP.y < ${(JERSEY.seaLevel+.2).toFixed(2)})discard;
  vec2 airportUv=(worldP.xz+vec2(100.,2000.))/vec2(800.,1800.);
  if(all(greaterThanEqual(airportUv,vec2(0.)))&&all(lessThanEqual(airportUv,vec2(1.)))&&texture2D(airportMap,airportUv).a>.5)discard;
@@ -899,7 +870,7 @@ void main(){
     for (const entry of placements()) {
       if (!this.library.has(entry.asset) || !entry.places.length) continue;
       const bounds = this.library.bounds(entry.asset);
-      const tall = entry.tall || (bounds && bounds.max.y > 3);
+      const tall = bounds && bounds.max.y > 3;
       for (const part of this.library.parts(entry.asset)) {
         if (entry.asset.includes('hangar') || entry.asset === 'has') part.material.side = THREE.DoubleSide;
         // The packed windsock shares the white runway 'marking' material. Give the sock alone
@@ -936,28 +907,6 @@ void main(){
         mesh.computeBoundingSphere();
         this.scene.add(mesh);
       }
-    }
-    // The version 1 library carries the airfield as a handful of monolithic assets. Place those
-    // when the version 2 names are not there yet, so the scene is never empty.
-    const legacy = [['hangar', [[-330, -130, 0], [-450, -130, 0], [-330, -460, 0], [-450, -460, 0], [-330, -790, 0], [-450, -790, 0]]]];
-    if (!this.library.has('hangar_arch')) {
-      for (const [name, places] of legacy) {
-        if (!this.library.has(name)) continue;
-        for (const part of this.library.parts(name)) {
-          const mesh = new THREE.InstancedMesh(part.geometry, part.material, places.length);
-          const matrix = new THREE.Matrix4();
-          places.forEach(([x, z], i) => { matrix.makeTranslation(x, 0, z); mesh.setMatrixAt(i, matrix); });
-          mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere();
-          this.scene.add(mesh);
-        }
-        placed++;
-      }
-    }
-    if (this.library.has('scenery') && !this.library.has('service_block')) {
-      const group = this.library.asset('scenery');
-      group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      this.scene.add(group);
-      placed++;
     }
     // Static library instances can share one draw per material. Bake their placement matrices,
     // retaining Blender normals, skin coordinates and vertex colours.

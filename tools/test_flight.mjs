@@ -1,7 +1,7 @@
 // Acceptance tests for physics.js and control.js (spec 2.8 and 3.6). Run: node tools/test_flight.mjs
 // Every assertion prints PASS <name> <json>; the first failure throws.
 import assert from 'node:assert/strict';
-import { Flight, bombStep, qMax, terrainHeight, onPavement, fbm2, coast } from '../physics.js';
+import { Flight, bombStep, qMax, terrainHeight, onPavement, RANGE_PADS, PAVEMENT } from '../physics.js';
 import { Instructor, aimFromAngles } from '../control.js';
 import * as THREE from '../vendor/three.module.js';
 import { Input } from '../src/input.js';
@@ -401,17 +401,16 @@ for (const angle of [90, -90, 175, -175]) {
   pass('level turn holds height', report);
 }
 
-// --- 14. Shared numbers: terrain, pavement, noise range ------------------------------------
+// --- 14. Shared numbers: terrain, pavement, range pads -------------------------------------
 {
   const samples = [[0, 0], [-1000, -4200], [900, -3000], [3000, -4000], [5500, -4000]].map(([x, z]) => [x, z, +terrainHeight(x, z).toFixed(6)]);
   assert(onPavement(11.3, -900) && onPavement(-950, -3900) && !onPavement(100, 0), 'pavement lookup');
   assert(!onPavement(0,0)&&!onPavement(0,-2200),'Old runway extensions must return to natural terrain');
-  let lo = 1, hi = -1;
-  for (let i = 0; i < 4000; i++) { const v = fbm2(i * 0.37, i * 0.11); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  assert(lo >= -1 && hi <= 1 && hi - lo > 0.5, `fbm2 range ${lo}..${hi}`);
+  assert.equal(PAVEMENT.length, RANGE_PADS.length, 'one hardstand rectangle for each range pad');
+  for (const [x, z] of RANGE_PADS) assert(onPavement(x, z), `the range pad at ${x}, ${z} is paved`);
   const parked = new Flight(); parked.step(dt, {});
   assert([parked.alpha, parked.beta, parked.ias, parked.mach, parked.load].every(Number.isFinite), 'no NaN at V = 0');
-  pass('shared numbers', { terrain: samples, coastAt0: round(coast(0), 1), fbm2Range: [round(lo), round(hi)] });
+  pass('shared numbers', { terrain: samples, rangePads: RANGE_PADS.length });
 }
 console.log('ALL PASS');
 

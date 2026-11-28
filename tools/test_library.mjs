@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Library, buildMaterials, buildGeometries } from '../src/loader.js';
+import { placements } from '../src/world.js';
+import { shoreSample } from '../src/shore.js';
 
 const root = new URL('../', import.meta.url);
 const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('assets/library.json', root)), 'utf8'));
@@ -66,4 +68,19 @@ for(const [name,latMin,latMax,lonMin,lonMax] of [
   }
 }
 pass('Gorey and St Catherine geometry remains on the correct geographic sites');
+// The placement table names only assets the library carries, and the shore props stand at the
+// shore. A name the pack lacks is dropped without a word at load, so an entry for one is a prop
+// that the code says exists and nobody sees; the retired sine coastline put 70 groynes inland.
+{
+  const table = placements();
+  const missing = table.filter(({ asset }) => !library.has(asset)).map(({ asset }) => asset);
+  assert.deepEqual(missing, [], `placements name assets the library lacks: ${missing.join(', ')}`);
+  const inland = [];
+  for (const { asset, places } of table) {
+    if (!/^(groyne|rock)/.test(asset)) continue;
+    for (const [x, z] of places) if (!(shoreSample(x, z).distance <= 60)) inland.push([asset, Math.round(x), Math.round(z)]);
+  }
+  assert.deepEqual(inland, [], `${inland.length} shore props stand more than 60 m from the shoreline, first ${JSON.stringify(inland[0])}`);
+  pass('every placement names a library asset, and shore props stand at the shore', { entries: table.length, instances: table.reduce((n, e) => n + e.places.length, 0) });
+}
 console.log('ALL LIBRARY CHECKS PASS');

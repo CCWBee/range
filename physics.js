@@ -39,10 +39,11 @@ function smoothstep(x, a, b) {
 // ---------------------------------------------------------------------------------------------
 
 const rect = (name, x0, z0, x1, z1) => ({ name, x0, z0, x1, z1 });
-export const PAVEMENT = [
-  ...[[-950, -3900], [-1090, -4050], [-800, -4170], [-1040, -4300], [-1220, -4190], [-860, -4430]]
-    .map(([x, z], i) => rect(`range hardstand ${i + 1}`, x - 17.5, z - 22.5, x + 17.5, z + 22.5)),
-];
+// The range's six hardstand centres: the pavement rectangles below and the scattered containers
+// and hesco blocks in src/world.js both read this one list.
+export const RANGE_PADS = [[-950, -3900], [-1090, -4050], [-800, -4170], [-1040, -4300], [-1220, -4190], [-860, -4430]];
+export const PAVEMENT = RANGE_PADS
+  .map(([x, z], i) => rect(`range hardstand ${i + 1}`, x - 17.5, z - 22.5, x + 17.5, z + 22.5));
 
 function insideRing(x,z,points){
   let inside=false;
@@ -93,43 +94,6 @@ function pavementDistance(x, z) {
     if (best === 0) return 0;
   }
   return best;
-}
-
-// Value noise, identical in JavaScript and Python (tools/model_range.py carries the twin).
-function hash(ix, iz, seed) {
-  let n = (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663) ^ Math.imul(seed, 83492791)) >>> 0;
-  n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0;
-  return n / 4294967296;
-}
-
-function valueNoise(u, v, seed) {
-  const ix = Math.floor(u), iz = Math.floor(v);
-  const fx = u - ix, fz = v - iz;
-  const tx = fx * fx * (3 - 2 * fx), tz = fz * fz * (3 - 2 * fz);
-  const a = hash(ix, iz, seed), b = hash(ix + 1, iz, seed);
-  const c = hash(ix, iz + 1, seed), d = hash(ix + 1, iz + 1, seed);
-  return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
-}
-
-export function fbm2(u, v) {
-  const n0 = valueNoise(u, v, 7), n1 = valueNoise(2 * u, 2 * v, 8), n2 = valueNoise(4 * u, 4 * v, 9);
-  return 2 * (n0 + 0.5 * n1 + 0.25 * n2) / 1.75 - 1;
-}
-
-export function coast(z) {
-  return 1600 + 350 * Math.sin(0.0008 * z) + 180 * Math.sin(0.0018 * z);
-}
-
-function legacyNaturalHeight(x, z) {
-  const d = x - coast(z);
-  if (d <= -250) {
-    const ax = Math.abs(x);
-    return -0.34 + Math.max(0, ax - 2200) * 0.006 * (0.6 + 0.4 * Math.sin(0.001 * z))
-      + 6 * fbm2(0.0009 * x, 0.0009 * z) * smoothstep(ax - 700, 0, 1500) * smoothstep(-d, 250, 600);
-  }
-  if (d <= 0) { const t = (d + 250) / 250; return -0.34 - 6 * t * t; }
-  if (d <= 1800) return -6.34 - Math.min(25, 0.01 * d);
-  return -7 + clamp(0.012 * (d - 1800), 0, 8);
 }
 
 export function naturalHeight(x,z) {
