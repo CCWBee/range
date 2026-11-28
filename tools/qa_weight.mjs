@@ -1,6 +1,6 @@
 // Fixed-camera captures for a build-weight change: St Helier from the air, the airframe's gear doors
 // and the heritage skin close up, plus renderer.info and the uv bytes the scene's geometry holds.
-//   node tools/qa_weight.mjs --out <dir> [--tier desktop|mobile]
+//   node tools/qa_weight.mjs --out <dir> [--tier desktop|mobile] [--dist dist]
 // Against the bundle in dist/. Frames are drawn with range.renderOnce at a fixed clock, so two builds
 // of the same art give the same pixels.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ const cdpUrl = process.env.JFD_DESIGN_QA
   : new URL('../../design/tools/qa/cdp.mjs', import.meta.url).href;
 const { launch, sleep } = await import(cdpUrl);
 const size = mobile ? { width: 932, height: 430 } : { width: 1280, height: 720 };
-const bundle = new URL(`../dist/${mobile ? 'mobile.html?touch=1' : 'index.html'}`, import.meta.url).href;
+const bundle = new URL(`../${arg('--dist', 'dist')}/${mobile ? 'mobile.html?touch=1' : 'index.html'}`, import.meta.url).href;
 const chrome = await launch({ ...size, gpu: true, timeout: 90000 });
 const report = { tier: mobile ? 'mobile' : 'desktop', shots: [] };
 try {
