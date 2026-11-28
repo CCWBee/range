@@ -214,6 +214,54 @@ export function terrainGeometry(tier = 'desktop') {
   return { geometry, nx, nz, spacing, quads: (nx - 1) * (nz - 1), triangles: kept / 3 };
 }
 
+// Instances grouped into square cells of `size` metres, so each cell can be an InstancedMesh with
+// its own bounding sphere. One mesh for the whole island has an island-wide sphere that meets every
+// view frustum, so every instance went through the main pass and both shadow passes however far
+// away it stood. items are {x, z, ...}; the result is a Map of cell key to its items, in the order
+// the items came in.
+export function bucketByCell(items, size) {
+  const cells = new Map();
+  for (const item of items) {
+    const key = Math.floor(item.x / size) + ',' + Math.floor(item.z / size);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(item);
+  }
+  return cells;
+}
+
+// The woodland trees, as [x, y, z, size, angle] on the OpenStreetMap woodland and orchard areas.
+// Pure of the scene, so the placement can be counted without a renderer.
+export function woodlandPositions(tier = 'desktop') {
+  const random = mulberry32(4901), positions = [];
+  const contains = (x, z, p) => {
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[i], b = p[j];
+      if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  };
+  for (const area of LANDCOVER) {
+    if (!/wood|forest|orchard/.test(area.kind)) continue;
+    const p = area.points, xs = p.map((q) => q[0]), zs = p.map((q) => q[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const attempts = Math.min(250, Math.ceil((x1 - x0) * (z1 - z0) / 550));
+    for (let i = 0; i < attempts && positions.length < (tier === 'mobile' ? 1200 : 3600); i++) {
+      const x = x0 + random() * (x1 - x0), z = z0 + random() * (z1 - z0), y = terrainHeight(x, z);
+      if (y < JERSEY.seaLevel + 5 || onPavement(x, z) || !contains(x, z, p)) continue;
+      positions.push([x, y, z, .65 + random() * .7, random() * Math.PI * 2]);
+    }
+  }
+  return positions;
+}
+
+// The cell size for trees. At 2 km the island needs about twenty cells, which keeps
+// the draw calls a few dozen higher while a shadow or main-pass frustum takes only the cells it meets.
+const CELL = 2000;
+// Grass and gorse are four-triangle quads in the main pass only, so their cells are twice as wide:
+// a quarter as many draw calls for most of the same culling.
+const CLUTTER_CELL = 4000;
+
 // ---------------------------------------------------------------------------------------------
 
 export class World {
@@ -1078,7 +1126,7 @@ void main(){
       const matrix = new THREE.Matrix4();
       const quaternion = new THREE.Quaternion();
       const scale = V3();
-      const mesh = new THREE.InstancedMesh(geometry, material, count);
+      const spots = [];
       let placed = 0;
       let attempts = 0;
       while (placed < count && attempts < count * 12) {
@@ -1106,13 +1154,18 @@ void main(){
         quaternion.setFromAxisAngle(V3(0, 1, 0), random() * Math.PI);
         scale.set(s, s * (0.8 + random() * 0.5), s);
         matrix.compose(V3(x, y - 0.05, z), quaternion, scale);
-        mesh.setMatrixAt(placed, matrix);
+        spots.push({ x, z, matrix: matrix.clone() });
         placed++;
       }
-      mesh.count = placed;
-      mesh.computeBoundingSphere();
-      mesh.receiveShadow = true;
-      this.scene.add(mesh);
+      // Grass and gorse only receive shadows, so they cost the main pass alone; in cells, the main
+      // pass drops the ones behind the camera and beyond the horizon.
+      for (const cell of bucketByCell(spots, CLUTTER_CELL).values()) {
+        const mesh = new THREE.InstancedMesh(geometry, material, cell.length);
+        cell.forEach((spot, i) => mesh.setMatrixAt(i, spot.matrix));
+        mesh.computeBoundingSphere();
+        mesh.receiveShadow = true;
+        this.scene.add(mesh);
+      }
       return placed;
     };
     const grass = scatter(14000, 'grass_tuft', 0.75, 0xb6bd93);
@@ -1120,34 +1173,26 @@ void main(){
     console.log(`RANGE: clutter ${grass} grass tufts, ${gorse} gorse bushes`);
   }
 
-  // ------------------------------------------------------------------------- clouds
+  // ------------------------------------------------------------------------- woodland
 
   buildWoodland() {
     if (!this.library.has('jersey_tree')) return;
-    const random=mulberry32(4901),positions=[];
-    const contains=(x,z,p)=>{let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){
-      const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
-    }return inside;};
-    for (const area of LANDCOVER) {
-      if (!/wood|forest|orchard/.test(area.kind)) continue;
-      const p=area.points,xs=p.map(p=>p[0]),zs=p.map(p=>p[1]);
-      const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
-      const attempts=Math.min(250,Math.ceil((x1-x0)*(z1-z0)/550));
-      for(let i=0;i<attempts&&positions.length<(this.tier==='mobile'?1200:3600);i++){
-        const x=x0+random()*(x1-x0),z=z0+random()*(z1-z0),y=terrainHeight(x,z);
-        if(y<JERSEY.seaLevel+5||onPavement(x,z)||!contains(x,z,p))continue;
-        positions.push([x,y,z,.65+random()*.7,random()*Math.PI*2]);
+    const positions = woodlandPositions(this.tier);
+    const cells = bucketByCell(positions.map(([x, y, z, size, angle]) => ({ x, z, y, size, angle })), CELL);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (const part of this.library.parts('jersey_tree')) {
+      for (const trees of cells.values()) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, trees.length);
+        trees.forEach(({ x, y, z, size, angle }, i) => { q.setFromAxisAngle(V3(0, 1, 0), angle); m.compose(V3(x, y, z), q, V3(size, size, size)); mesh.setMatrixAt(i, m); });
+        // The phone's only shadow map is the 89 m square round the aircraft, which almost never meets
+        // woodland, yet every tree instance went through its shadow pass: 336k triangles a frame.
+        mesh.castShadow = this.tier !== 'mobile'; mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh);
       }
     }
-    for(const part of this.library.parts('jersey_tree')){
-      const mesh=new THREE.InstancedMesh(part.geometry,part.material,positions.length),m=new THREE.Matrix4(),q=new THREE.Quaternion();
-      positions.forEach(([x,y,z,size,angle],i)=>{q.setFromAxisAngle(V3(0,1,0),angle);m.compose(V3(x,y,z),q,V3(size,size,size));mesh.setMatrixAt(i,m);});
-      // The phone's only shadow map is the 89 m square round the aircraft, which almost never meets
-      // woodland, yet every tree instance went through its shadow pass: 336k triangles a frame.
-      mesh.castShadow=this.tier!=='mobile';mesh.receiveShadow=true;mesh.computeBoundingSphere();this.scene.add(mesh);
-    }
-    console.log(`RANGE: ${positions.length} trees within OSM woodland and orchard boundaries`);
+    console.log(`RANGE: ${positions.length} trees within OSM woodland and orchard boundaries, in ${cells.size} cells`);
   }
+
+  // ------------------------------------------------------------------------- clouds
 
   buildClouds() {
     const textures = ['cloud_1', 'cloud_2', 'cloud_3'].map((s) => this.library.texture(s)).filter(Boolean);
