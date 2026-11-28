@@ -58,7 +58,20 @@ no pill labels, no decorative dots, no emoji icons.
 ## Run
 
 - Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library and fleet
-  acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+  acceptance tests, chained; every line prints `PASS`). This is the project's check command. Three
+  more run on their own, since they import modules the chain does not: `node tools/test_gun.mjs`
+  (the gun's rate of fire at five frame rates), `node tools/test_quality.mjs` (the MSAA and ratio
+  ladder, and the light gate's patch of three.js's chunk) and `node tools/test_input.mjs` (the M key,
+  the sound state and the leave prompt).
+- Shell QA: `node tools/qa_shell.mjs --tag name [--check] [--perf] [--angle d3d11]` runs the built
+  bundles with `requestAnimationFrame` and `Math.random` pinned and asserts the controls sheet clears
+  the systems readout at 1440x810 and 1280x720, a paused still frame skips the shadow passes (draw
+  calls from `renderer.info`), the M key and both SOUND buttons agree, a running sortie asks before
+  leaving, the no-WebGL box has no RELOAD button, a slow loop drops four samples to two before the
+  ratio moves, and a fixed frame is pixel-identical with `?lightgate=0`. Without `--check` it only
+  measures; `--perf --angle d3d11` adds frame times and belongs on a machine with a GPU. It writes
+  `out/shell/<tag>.json` and PNGs. The browser QA scripts read the shared harness from
+  `JFD_DESIGN_QA` when it is set (the runner sets it) and from `../../design/tools/qa` otherwise.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
@@ -219,3 +232,4 @@ no pill labels, no decorative dots, no emoji icons.
   The boot's warm-up compiles every program, hidden sprite pools included, so this now shows as a
   console error at load rather than as missing smoke at the first explosion; `qa_ui` and
   `qa_black_frames` fail on any console error.
+- A paused frame does not re-render the shadow maps (`shadowsStale` in `src/main.js`): they update when the sim steps, when the camera moves, and when `shadowDirty` is set (a pause or resume, a reset, a restored context). Anything new that changes what casts a shadow while the sim is paused, the intro's switches being the existing case through `reset()`, must set `shadowDirty` or its shadow will stay as it was. The check: `tools/qa_shell.mjs` compares a paused frame's draw calls with a stepping one's.
