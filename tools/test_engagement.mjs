@@ -9,6 +9,7 @@ import { AAM, Engagement, heatSignature, missileStep, guidedBombStep, predictBom
 import { Effects } from '../src/effects.js';
 import { Hud } from '../src/hud.js';
 import { Aircraft } from '../src/aircraft.js';
+import { JERSEY } from '../src/jersey.js';
 
 const V3=(...v)=>new THREE.Vector3(...v), dt=1/120;
 const pass=(name,data={})=>console.log('PASS',name,JSON.stringify(data));
@@ -302,5 +303,48 @@ delete globalThis.window;delete globalThis.document;
   }
   assert.equal(predictBombImpact(V3(6000,1590,-4000),V3(0,600,-200),null),null,'hide a prediction that times out');
   pass('climbing bomb prediction reaches impact or hides, never marks a point in the air');
+}
+{
+  // Gunnery against moving air traffic: the target is swept over the same frame as the round, so
+  // what is hit does not depend on the frame length. The MiG's 200 m/s is 6.7 m a frame at 30 fps,
+  // more than the 5.2 m hit radius, so a test at the end position alone misses a round that crossed
+  // its path early in the frame.
+  const scene=new THREE.Scene(),library={has:()=>true,asset:()=>new THREE.Group()};
+  const fx=new Effects(library,scene,new THREE.PlaneGeometry(1,1),null);
+  const aircraft={resetMissiles(){},resetRockets(){}};
+  const engagement=new Engagement(library,scene,fx,aircraft,null),target=engagement.airTargets[0];
+  const flight=airborne(V3(0,0,1));flight.position.set(0,1500,2500);
+  const report=[];
+  for(const frame of [1/30,1/60]) for(const [name,offsetY,crossing,hits] of [
+    ['crossing early in the frame',0,.1,true],['crossing late in the frame',0,.9,true],['a near miss beside the end position',8,.1,false]]) {
+    target.destroyed=false;target.hp=target.maxHp;target.position.set(0,1000,-1000);target.velocity.set(0,0,-200);
+    fx.shots.length=0;
+    // The round crosses the target's path at `crossing` of the way through the frame.
+    const along=target.position.clone().addScaledVector(target.velocity,-frame*(1-crossing));
+    fx.shots.push({position:V3(-900*frame*crossing,1000+offsetY,along.z),velocity:V3(900,0,0),age:0});
+    fx.update(frame,flight,null,0);
+    assert.equal(target.hp===target.maxHp-1,hits,`${name} at ${Math.round(1/frame)} Hz: hp ${target.hp}`);
+    assert.equal(fx.shots.length,hits?0:1,`${name} at ${Math.round(1/frame)} Hz: the round is spent only on a hit`);
+    report.push({frame:Math.round(1/frame),name,hit:hits});
+  }
+  pass('a gun round hits air traffic crossed mid-frame and misses beside it, at 30 and 60 Hz',report);
+}
+{
+  // The datum is JERSEY.seaLevel, not a number typed at each site: move it and the torpedo
+  // follows it into the water.
+  const saved=JERSEY.seaLevel;
+  try {
+    JERSEY.seaLevel=-80;
+    const scene=new THREE.Scene(),library={has:()=>true,asset:()=>new THREE.Group()};
+    const fx=new Effects(library,scene,new THREE.PlaneGeometry(1,1),null);
+    const flight=airborne(V3(0,0,1));flight.position.set(0,1500,2500);
+    const torpedo={mesh:new THREE.Group(),position:V3(6000,-79.5,-4000),velocity:V3(0,-20,-100),torpedo:true,age:0};
+    torpedo.mesh.position.copy(torpedo.position);torpedo.position=torpedo.mesh.position;
+    fx.bombs.push(torpedo);
+    fx.update(1/30,flight,null,0);
+    assert(torpedo.inWater,'a torpedo that reaches the datum enters the water');
+    assert(Math.abs(torpedo.position.y+80.5)<.01,`and runs half a metre under it, got ${torpedo.position.y}`);
+    pass('the torpedo enters the water at the configured sea level',{seaLevel:-80,y:+torpedo.position.y.toFixed(2)});
+  } finally { JERSEY.seaLevel=saved; }
 }
 console.log('ALL ENGAGEMENT CHECKS PASS');
