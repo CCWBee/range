@@ -12,12 +12,18 @@ RANGE, the self-contained three.js flight demo over Jersey, as a live site.
 ## Stack & hosting
 
 - GitHub Pages is the host. `.github/workflows/pages.yml` installs `tools/requirements.txt`, runs
-  `node tools/test_flight.mjs`, then `python tools/build.py`, and publishes `dist/` (plus `RANGE.zip`) on every push to `master`. It
+  `node tools/test_flight.mjs` and `python tools/test_build.py`, then `python tools/build.py`, and publishes `dist/` (plus `RANGE.zip`)
+  on every push to `master` that changes anything but the notes (`STATE.md`, `MAINTENANCE.md`, `CLAUDE.md`, `docs/`, `concepts/`,
+  `screenshots/`, `deploy/`): a push of only those starts no run, so returning visitors keep their cached page. `README.md` is not
+  on that list, since the build reads its credits, and a run can always be started by hand (`workflow_dispatch`). It
   only runs while the repo variable `PAGES_ENABLED` is `true`.
 - `range.charlesbee.org` is the Cloudflare Worker `range-charlesbee` (source `deploy/worker/`), a
   thin proxy that fetches `https://ccwbee.github.io/range/<path>` and streams it back. It exists
-  because `dist/index.html` is 29,672,355 bytes (28.3 MiB; `dist/mobile.html` is about 11.1 MB), over
-  the 25 MiB per-file cap on Workers assets and Pages, so Cloudflare cannot host the file directly.
+  because `dist/index.html` was 29,672,355 bytes (28.3 MiB; `dist/mobile.html` about 11.1 MB), over
+  the 25 MiB per-file cap on Workers assets and Pages, so Cloudflare could not host the file directly.
+  The 28 November 2026 build-weight pass (opaque skins as JPEG, the settlement's unused uv dropped,
+  minified three.js) took it to 23,518,152 bytes (22.4 MiB) and `dist/mobile.html` to 10,906,179, so
+  the cap no longer forces the proxy; keeping it is Charles's call (audit item R13).
   It 301s http to https, answers only `/`, `/index.html`, `/mobile.html`, `/mobile`,
   `/apple-touch-icon.png`, `/RANGE.zip` and anything under `/social/` (the og:video and its poster;
   every other path is the local 404 page with no upstream fetch), allows GET and HEAD

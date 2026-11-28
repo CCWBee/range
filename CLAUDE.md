@@ -20,7 +20,9 @@ thesis, tokens and the primitive registry.
 - `index.html` loads `src/main.js` (dev). `dist/index.html` and `dist/mobile.html` are the bundled
   single files and `RANGE.zip` wraps the first with the three.js licence; all three are build
   outputs, gitignored, and GitHub Actions (`.github/workflows/pages.yml`) builds and publishes
-  them on every push to `master`.
+  them on every push to `master` that changes more than the notes (a push of only `STATE.md`,
+  `MAINTENANCE.md`, `CLAUDE.md`, `docs/`, `concepts/`, `screenshots/` or `deploy/` starts no run;
+  README.md still does, since the build reads its credits).
 - `physics.js`: rigid-body flight model with a rate-command fly-by-wire loop and three wheel
   contacts. `control.js`: the mouse-aim instructor. `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
@@ -38,7 +40,7 @@ thesis, tokens and the primitive registry.
   `og-range-card-2026-11-04.mp4` (og:video, a 6 s loop whose frame 0 is that card, made by
   `tools/thumb/loop.py` on branch `look`), both 1200 × 630.
   `index.html` names them in its `og:` and `twitter:` tags, directly after the meta description so
-  they sit inside the first 4,096 bytes of the 29.7 MB desktop bundle; `tools/build.py` asserts that
+  they sit inside the first 4,096 bytes of the 23.5 MB desktop bundle; `tools/build.py` asserts that
   for both bundles and copies the folder to `dist/social/`. To replace them, add new files with a new
   dated name (the Worker caches `/social/*` for a year as immutable, so a name is never reused),
   change the URLs and the alt text in `index.html`, and leave the old files until the new ones
@@ -61,6 +63,9 @@ no pill labels, no decorative dots, no emoji icons.
 
 - Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library and fleet
   acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+  `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
+  budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
+  asserts); CI runs both.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
@@ -88,7 +93,13 @@ no pill labels, no decorative dots, no emoji icons.
   `dist/mobile.html`; `--tier desktop|mobile` writes one; prints the byte counts, asserts the size
   budgets and no external references; packs the library first when the Blender export is newer).
 - Library: `python tools/pack_library.py` packs the Blender export into `assets/library.json` and
-  `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`.
+  `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
+  whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py
+  --strip-uv` applies that to the packed library in place when the export is not in the tree.
+- Weight: `node tools/bundle_sizes.mjs` prints the raw, gzip and brotli bytes of both bundles and the
+  settlement uv total; `node tools/qa_weight.mjs [--tier mobile] --out <dir>` photographs fixed St
+  Helier, town and airframe poses and prints `renderer.info` draw calls, triangles and uv bytes, so a
+  before and after of a weight change compares pixels and cost.
 - Touch layer on a desktop: open either bundle with `?touch=1` (drag aims; no sensors), inject a
   tilt with `window.range.touch.simulate(beta, gamma)`, or stage the overlay with
   `window.range.touchDemo('cloud')`. The layout frame: `node E:\claude-projects\design\tools\qa\shot.mjs --url "file:///E:/claude-projects/range/dist/mobile.html?touch=1" --out screenshots\touch-mobile.png --width 932 --height 430 --wait 3500 --eval "window.range.touchDemo('cloud')"`.
