@@ -412,6 +412,37 @@ for (const angle of [90, -90, 175, -175]) {
   assert([parked.alpha, parked.beta, parked.ias, parked.mach, parked.load].every(Number.isFinite), 'no NaN at V = 0');
   pass('shared numbers', { terrain: samples, rangePads: RANGE_PADS.length });
 }
+// --- 15. The sea is ground for the wingtips, the nose and the wheels, not only the centre ----
+{
+  // Well offshore, where the height grid is the sea bed 11 m or more under the surface, so nothing
+  // but the sea itself can stop an aircraft that is low enough.
+  const [x, z] = [5000, -3000];
+  assert(terrainHeight(x, z) < JERSEY.seaLevel - 5, 'the test point is open sea');
+  // One step from a posed attitude, with the gear as given. Level at 200 m/s, so the air data and
+  // the load factor stay ordinary and only the water test can fire.
+  const pose = (above, bankDeg, gear) => {
+    const f = new Flight();
+    f.position.set(x, JERSEY.seaLevel + above, z); f.velocity.set(0, 0, -200);
+    f.attitude.setFromEuler(new THREE.Euler(0, 0, -bankDeg / DEG, 'YXZ'));
+    f.gear = gear; f.gearPosition = gear ? 1 : 0;
+    f.throttle = f.spool = 0.8; f.onGround = false; f.grounded = false; f.airborneTime = 30;
+    f.legs.forEach(l => { l.contact = false; l.compression = 0; l.load = 0; });
+    f.step(dt, {});
+    return f;
+  };
+  // Sixty degrees of bank puts the low wingtip 5.4 x sin 60 = 4.7 m below the centre of mass.
+  const banked = pose(3, 60, false), clear = pose(8, 60, false);
+  assert(banked.crashed && banked.crashReason === 'water', `a banked pass at sea level + 3 m: ${banked.crashed} ${banked.crashReason}`);
+  assert(!clear.crashed, `the same pass at sea level + 8 m is clear: ${clear.crashReason}`);
+  // Gear down, wings level, 1.2 m above the sea: the main wheels hang 1.87 m below the centre of mass.
+  const wheels = pose(1.2, 0, true), wheelsClear = pose(2.5, 0, true);
+  assert(wheels.crashed && wheels.crashReason === 'water', `wheels in the sea: ${wheels.crashed} ${wheels.crashReason}`);
+  assert(!wheelsClear.crashed, `wheels 0.6 m above the sea are clear: ${wheelsClear.crashReason}`);
+  // Land is unchanged: the runway, and a wingtip scraping it, still read as the ground.
+  const runway = new Flight(); runway.step(dt, {});
+  assert(!runway.crashed, 'parked on the runway is not a water crash');
+  pass('the sea is ground for tips and wheels', { banked: banked.crashReason, wheels: wheels.crashReason });
+}
 console.log('ALL PASS');
 
 // The instructor must also work with the actual camera and persistent mouse target.

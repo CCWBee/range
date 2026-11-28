@@ -332,7 +332,11 @@ export class Flight {
       const rw = wheelBody.applyQuaternion(this.attitude);
       const pw = rw.clone().add(this.position);
       const pavement = onPavement(pw.x, pw.z);
-      const pen = (pavement ? 0 : terrainHeight(pw.x, pw.z)) - pw.y;
+      const ground = pavement ? 0 : terrainHeight(pw.x, pw.z);
+      // Offshore the height grid is the sea bed, which is far below the surface: a wheel in the
+      // water is a crash, not a wheel still waiting for the bed.
+      if (ground < JERSEY.seaLevel && pw.y < JERSEY.seaLevel) { this.crash('water'); return; }
+      const pen = ground - pw.y;
       if (pen <= 0) {
         leg.contact = false; leg.compression = 0; leg.load = 0;
         leg.spin *= Math.exp(-dt / 4);
@@ -413,7 +417,9 @@ export class Flight {
     else {
       for (const tip of CRASH_TIPS) {
         const pw = _tipW.copy(tip).applyQuaternion(this.attitude).add(this.position);
-        if (pw.y < groundAt(pw.x, pw.z)) { this.crash('attitude'); break; }
+        // The sea is ground for a wingtip or the nose as it is for the centre of mass.
+        const ground = groundAt(pw.x, pw.z);
+        if (pw.y < Math.max(ground, JERSEY.seaLevel)) { this.crash(ground < JERSEY.seaLevel ? 'water' : 'attitude'); break; }
       }
     }
 
