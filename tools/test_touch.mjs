@@ -264,6 +264,43 @@ globalThis.document ||= new EventTarget();
 }
 
 {
+  // A phone turned 180 degrees between its two landscapes keeps steering from the old frame, so its
+  // roll reads near plus or minus pi until the player recentres. A turn event must recentre it, by
+  // screen.orientation where the browser has it and by orientationchange where it does not. A pose
+  // and its flip: negating beta and gamma turns the device 180 degrees about its screen normal.
+  const nativeScreen = Object.getOwnPropertyDescriptor(globalThis, 'screen');
+  const layer = () => Object.assign(Object.create(Touch.prototype),
+    { active: true, frame: null, sample: null, sensors: false, roll: 0, pitch: 0 });
+  const pose = { beta: 5, gamma: -50 }, flipped = { beta: -5, gamma: 50 };
+  const rollOf = (t) => Math.abs(tiltFromUp(t.sample, t.frame).roll);
+  try {
+    for (const modern of [true, false]) {
+      const orientation = Object.assign(new EventTarget(), { angle: 90 });
+      if (modern) Object.defineProperty(globalThis, 'screen', { value: { orientation }, configurable: true, writable: true });
+      else Object.defineProperty(globalThis, 'screen', { value: {}, configurable: true, writable: true });
+      const source = modern ? orientation : window;
+      const t = layer();
+      t.bindScreenTurn();
+      t.onOrientation(pose);
+      assert(rollOf(t) < 1e-9, 'the first sample is the neutral pose');
+      t.onOrientation(flipped);
+      assert(rollOf(t) > 3, `against the old frame a flipped phone reads about pi of roll, got ${rollOf(t)}`);
+      source.dispatchEvent(new Event(modern ? 'change' : 'orientationchange'));
+      assert.equal(t.frame, null, 'the turn drops the saved frame');
+      t.onOrientation(flipped);
+      assert(rollOf(t) < ROLL_DEAD, `after the turn the flipped pose reads inside the deadzone, got ${rollOf(t)}`);
+      // The listener is the layer's own: an inactive layer ignores a turn.
+      const idle = layer(); idle.active = false; idle.frame = { kept: true };
+      idle.onScreenTurn();
+      assert.deepEqual(idle.frame, { kept: true }, 'an inactive layer keeps what it has');
+    }
+  } finally {
+    if (nativeScreen) Object.defineProperty(globalThis, 'screen', nativeScreen); else delete globalThis.screen;
+  }
+  pass('a turn between landscapes recentres the tilt frame, through both events');
+}
+
+{
   // The screen wake lock, driven through the prototype so it needs no DOM and no phone. Node
   // defines navigator as a getter-only global, so the stub goes in through defineProperty.
   const nativeNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
