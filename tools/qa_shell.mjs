@@ -199,21 +199,21 @@ try {
   ok('metrics() reports the sample count', report.adapt.metrics === report.adapt.endSamples, { metrics: report.adapt.metrics });
   ok('no console errors on the desktop page', errorsOf(page).length === 0, errorsOf(page).slice(0, 3));
 
-  if (perf) {
+  if (perf) await section('the frame-time runs', async () => {
     // Paused ticks against stepping frames, then MSAA four against two on this page, alternating.
     await page.resize(1440, 810);
-    await page.eval('range.input.virtualLock=false;range.post.setSamples(4);range.stage("cloud");');
+    await page.eval('range.input.virtualLock=false;range.stress(false);range.stage("cloud");');
     report.perf = {};
     for (const round of [1, 2]) {
       report.perf[`paused${round}`] = await page.eval('__run(()=>range.tick(window.__t+=17),200)');
       report.perf[`stepping${round}`] = await page.eval('__run(()=>range.renderOnce(1/60),200)');
     }
-    for (const [name, samples] of [['samples4a', 4], ['samples2a', 2], ['samples4b', 4], ['samples2b', 2]]) {
+    if (await page.eval('typeof range.post.setSamples === "function"')) for (const [name, samples] of [['samples4a', 4], ['samples2a', 2], ['samples4b', 4], ['samples2b', 2]]) {
       await page.eval(`range.post.setSamples(${samples});range.renderOnce(0);`);
       report.perf[name] = await page.eval('__run(()=>range.renderOnce(1/60),200)');
     }
     console.log('perf', JSON.stringify(report.perf));
-  }
+  });
   await page.close();
 
   // ---- the light gate against none: one build, two loads --------------------------------------
