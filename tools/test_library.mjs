@@ -47,6 +47,27 @@ for (const name of names) {
 assert(worstNormal < 0.02, `int8 normals stay unit length, worst ${worstNormal}`);
 assert(zeroed <= 30, `source zero normals stay rare, ${zeroed} sampled`);
 pass('packed library decodes', { assets: names.length, triangles: library.triangles, sampledVertices: checked, worstNormalError: Number(worstNormal.toFixed(4)), sourceZeroNormals: zeroed });
+// The settlement's materials sample no texture (the facade shader works from world position), so
+// its buildings carry no uv: 2.1 MB of the library was a channel nothing read. Shapes that a runtime
+// material draws with sprite or shader code keep theirs, the quad above all.
+const TEXTURE_KEYS = ['map', 'normalMap', 'bumpMap', 'ormMap', 'grimeMap'];
+let settlementParts = 0, bareParts = 0;
+for (const name of names) {
+  const settlement = name.startsWith('settlement_') || name.startsWith('mobile_settlement_');
+  for (const [i, part] of library.geometries[name].entries()) {
+    const textured = TEXTURE_KEYS.some((key) => manifest.materials[manifest.assets[name][i].material]?.[key]);
+    if (settlement && !textured) {
+      settlementParts++;
+      assert(!part.geometry.hasAttribute('uv'), `${name} part ${i} has no texture, so it carries no uv`);
+    } else if (manifest.assets[name][i].uv != null) {
+      bareParts++;
+      assert(part.geometry.hasAttribute('uv'), `${name} part ${i} keeps its uv`);
+    }
+  }
+}
+assert(settlementParts > 0, 'the settlement is in the library');
+assert(library.has('quad') && library.geometries.quad[0].geometry.hasAttribute('uv'), 'the sprite quad keeps its uv');
+pass('settlement parts carry no unused uv', { settlementParts, otherPartsWithUv: bareParts });
 // Geographic placement is baked into these meshes. Check it independently of the scene labels
 // so an accidental rotation, recentering or double translation cannot move Gorey to St Catherine's.
 const a=82.8*Math.PI/180;

@@ -9,13 +9,25 @@ block is dropped: physics and the world both read the grid from src/jersey.js.
 
 The same writer serves tools/build.py, which repacks a subset for the mobile bundle. Run by hand
 with `python tools/pack_library.py`; the exporter runs it at the end of an export.
+
+The settlement's buildings carry no uv: their materials have no texture and the facade shader works
+from world position, so the channel was a quarter of the settlement's bytes for nothing (R12 of the
+28 November 2026 audit). `drop_unused_uv` removes it at pack time. `python tools/pack_library.py
+--strip-uv` does the same to the packed library in place, for a tree with no Blender export.
 """
 import json
+import sys
 from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = 3
+# A material that names none of these samples no texture through the uv channel.
+TEXTURE_KEYS = ('map', 'normalMap', 'bumpMap', 'ormMap', 'grimeMap')
+# Only the settlement is stripped. Elsewhere a runtime material replaces the library's own: the
+# runway takes the concrete surface, and the quad, sky and flame shapes are drawn with sprite and
+# shader materials that read uv, so "the library material has no map" is not enough to drop it there.
+UV_FREE_PREFIXES = ('settlement_', 'mobile_settlement_')
 
 
 def _view(binary, offset, dtype, count):
@@ -110,6 +122,36 @@ def write_v3(assets, materials, pivots, blender=''):
     return manifest, bytes(binary)
 
 
+def drop_unused_uv(assets, materials, prefixes=UV_FREE_PREFIXES):
+    """Remove the uv of every part in a prefixed asset whose material has no texture map. Returns the
+    bytes removed. Works on version 3 blocks, so it serves the packer and the in-place strip."""
+    removed = 0
+    for name, parts in assets.items():
+        if not name.startswith(prefixes):
+            continue
+        for q in parts:
+            if q['uv'] is None or any(k in materials.get(q['material'], {}) for k in TEXTURE_KEYS):
+                continue
+            removed += q['uv'].nbytes
+            q['uv'] = None
+            q['uvBounds'] = None
+    return removed
+
+
+def strip_uv(target=ROOT / 'assets/library.json'):
+    """Rewrite the packed library without the unused uv, for a tree that has no Blender export."""
+    manifest = json.loads(target.read_text(encoding='utf-8'))
+    assert manifest.get('version') == VERSION, 'strip_uv reads the version 3 library'
+    binary = target.with_suffix('.bin').read_bytes()
+    assets = read_v3(manifest, binary)
+    removed = drop_unused_uv(assets, manifest['materials'])
+    out, blob = write_v3(assets, manifest['materials'], manifest.get('pivots', {}), manifest.get('blender', ''))
+    target.write_text(json.dumps(out, separators=(',', ':')), encoding='utf-8')
+    target.with_suffix('.bin').write_bytes(blob)
+    print(json.dumps({'status': 'stripped', 'uvBytesRemoved': removed, 'bytes': len(blob), 'from': len(binary)}))
+    return out, blob
+
+
 def part_bytes(q):
     return sum(a.nbytes for a in (q['position'], q['normal'], q['uv'], q['color'], q['index']) if a is not None)
 
@@ -149,6 +191,7 @@ def pack(source=ROOT / 'assets/meshes.json', target=ROOT / 'assets/library.json'
             lo = np.array(q['bounds'][:3]); hi = np.array(q['bounds'][3:])
             back = lo + q['position'] / 65535 * np.where(hi > lo, hi - lo, 1.0)
             worst = max(worst, float(np.abs(back - p['position']).max()))
+    drop_unused_uv(assets, manifest['materials'])
     out, blob = write_v3(assets, manifest['materials'], manifest.get('pivots', {}), manifest.get('blender', ''))
     target.write_text(json.dumps(out, separators=(',', ':')), encoding='utf-8')
     target.with_suffix('.bin').write_bytes(blob)
@@ -157,4 +200,7 @@ def pack(source=ROOT / 'assets/meshes.json', target=ROOT / 'assets/library.json'
 
 
 if __name__ == '__main__':
-    pack()
+    if '--strip-uv' in sys.argv[1:]:
+        strip_uv()
+    else:
+        pack()
