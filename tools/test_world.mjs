@@ -63,9 +63,9 @@ for (const tier of ['desktop', 'mobile']) {
     const expected = woodlandPositions(tier).length;
     assert.equal(trees.reduce((n, m) => n + m.count, 0), expected, 'every tree is in exactly one cell');
     assert.equal(expected, tier === 'mobile' ? 1200 : 3600, 'the tree count is the budget, as it was');
-    assert(trees.length >= 10 && trees.length <= 60, `${trees.length} tree meshes: cells, not one island-wide mesh`);
+    assert(trees.length >= 10 && trees.length <= 50, `${trees.length} tree meshes: cells, not one island-wide mesh`);
     const widest = Math.max(...trees.map((m) => m.boundingSphere.radius));
-    assert(widest < 1700, `a tree cell's bounding sphere spans its 2 km cell, not the island: radius ${widest.toFixed(0)}`);
+    assert(widest < 1300, `a tree cell's bounding sphere spans its cell, not the island: radius ${widest.toFixed(0)}`);
     // The near shadow frustum is a 70 m box on the aircraft: it should meet the cells under it, not all of them.
     const near = new THREE.Sphere(new THREE.Vector3(11, 1.6, -500), 100);
     const meetNear = trees.filter((m) => m.boundingSphere.intersectsSphere(near)).length;

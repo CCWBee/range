@@ -255,9 +255,11 @@ export function woodlandPositions(tier = 'desktop') {
   return positions;
 }
 
-// The cell size for trees. At 2 km the island needs about twenty cells, which keeps
-// the draw calls a few dozen higher while a shadow or main-pass frustum takes only the cells it meets.
-const CELL = 2000;
+// The cell size for trees, in metres. Estimated from the real placement and library, the tree
+// triangles of a main pass plus both shadow passes at the take-off pose fall from 1.09 M at 2 km
+// (28 cells) to 0.85 M at 1.5 km (41 cells) and 0.64 M at 1 km (70 cells); 1.5 km keeps the draw
+// calls added by trees and clutter near a hundred.
+const CELL = 1500;
 // Grass and gorse are four-triangle quads in the main pass only, so their cells are twice as wide:
 // a quarter as many draw calls for most of the same culling.
 const CLUTTER_CELL = 4000;
