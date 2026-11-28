@@ -1,0 +1,59 @@
+// The gun's rate of fire must not depend on the frame rate (audit R42). Run: node tools/test_gun.mjs
+// The test drives src/gun.js's advanceGun the way frame() does, one call per frame with the trigger
+// held, and counts the shots over two seconds at the frame rates a desktop or an adaptive phone hits.
+import assert from 'node:assert/strict';
+import { GUN_PERIOD, advanceGun } from '../src/gun.js';
+
+const pass = (name, data) => console.log('PASS', name, JSON.stringify(data));
+
+// Two seconds of a held trigger at `fps`, as whole frames of exactly 1 / fps.
+function shotsOver(seconds, fps, period, firing = () => true) {
+  let timer = 0, shots = 0;
+  const frames = Math.round(seconds * fps);
+  for (let i = 0; i < frames; i++) {
+    const step = advanceGun(timer, 1 / fps, firing(i), period);
+    timer = step.timer; shots += step.shots;
+  }
+  return shots;
+}
+
+{
+  const rates = [24, 40, 50, 60, 144];
+  const typhoon = rates.map((fps) => shotsOver(2, fps, GUN_PERIOD.typhoon));
+  // The nominal 2 / 0.065 is 30.8: a held trigger fires at once, so 30 or 31 whatever the rate.
+  for (const [i, n] of typhoon.entries()) assert(n === 30 || n === 31, `Typhoon at ${rates[i]} fps fired ${n} in 2 s`);
+  pass('Typhoon rounds over 2 s at five frame rates', Object.fromEntries(rates.map((fps, i) => [fps, typhoon[i]])));
+
+  const wyvern = [24, 30, 60].map((fps) => shotsOver(2, fps, GUN_PERIOD.wyvern));
+  for (const [i, n] of wyvern.entries()) assert(n === 25 || n === 26, `Wyvern at ${[24, 30, 60][i]} fps fired ${n} bursts in 2 s`);
+  pass('Wyvern bursts over 2 s at 24, 30 and 60 fps', wyvern);
+}
+
+{
+  // A frame longer than the period fires more than once, and the sum still comes out.
+  const step = advanceGun(0, 0.2, true, GUN_PERIOD.typhoon);
+  assert.equal(step.shots, 4, 'a 0.2 s frame at a 0.065 s period fires four times');
+  assert(step.timer > 0 && step.timer <= GUN_PERIOD.typhoon, `the timer lands inside the next period: ${step.timer}`);
+  // The cap stops a corrupt dt from emptying the magazine in one frame.
+  assert.equal(advanceGun(0, 100, true, GUN_PERIOD.typhoon).shots, 4, 'the guard caps shots per frame');
+  assert(advanceGun(0, 100, true, GUN_PERIOD.typhoon).timer >= 0, 'and leaves a valid timer');
+  pass('a long frame fires several times, a corrupt one is capped', {});
+}
+
+{
+  // Idle time is not banked: a second with the trigger up, then a press, fires one shot on that
+  // frame and the next shot a period later, not a burst.
+  let timer = 0, shots = 0;
+  for (let i = 0; i < 60; i++) { const s = advanceGun(timer, 1 / 60, false, GUN_PERIOD.typhoon); timer = s.timer; shots += s.shots; }
+  assert.equal(shots, 0, 'no shots with the trigger up');
+  assert.equal(timer, 0, 'the timer rests at zero, ready');
+  const press = advanceGun(timer, 1 / 60, true, GUN_PERIOD.typhoon);
+  assert.equal(press.shots, 1, 'the first frame of a press fires once');
+  assert(press.timer > GUN_PERIOD.typhoon - 1 / 60 - 1e-9 && press.timer <= GUN_PERIOD.typhoon, 'and waits out the rest of the period');
+  // Letting go mid-period then pressing again must not fire before the period is up.
+  let t = press.timer;
+  const release = advanceGun(t, 1 / 60, false, GUN_PERIOD.typhoon);
+  const again = advanceGun(release.timer, 1 / 60, true, GUN_PERIOD.typhoon);
+  assert.equal(again.shots, 0, 'a quick release and press does not beat the period');
+  pass('idle time is not banked and a quick re-press waits its period', {});
+}

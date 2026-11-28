@@ -27,7 +27,11 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs'
+// cdp.mjs sits beside the project in the design library, and in a worktree or on a runner that
+// relative path misses it: JFD_DESIGN_QA names the folder there, as the runner's jobs set it.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)

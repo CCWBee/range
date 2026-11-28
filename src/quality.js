@@ -21,3 +21,22 @@ export function nextPixelRatio(times, ratio, base, floor = 1) {
   if (p95 < median * 1.15 && median <= SLOW_MS && ratio < base) return Math.min(base, step(ratio + 0.1));
   return ratio;
 }
+
+// The ladder for the scene target's MSAA, which the pixel ratio alone never touched: a desktop that
+// could not hold its frame rate gave up resolution and kept four samples. Samples go first, from
+// the base to two, at an unchanged ratio; only once they are at the floor does the ratio step down.
+// Never zero: with no MSAA on the half-float target the aircraft's contact shadow renders as a hard
+// black square (the note above the Post construction in src/main.js).
+//
+// Samples are never put back within a page: whether four would hold is only learned by trying it,
+// and trying it on a GPU that has just failed to hold them would reallocate the target every few
+// seconds. The ratio still recovers by its own ladder.
+export const MIN_SAMPLES = 2;
+
+export function nextQuality(times, ratio, base, floor, samples) {
+  // A slow window is a slow window even when the ratio is already on its floor and cannot step, so
+  // the question is asked with no floor at all.
+  const slow = nextPixelRatio(times, ratio, base, 0) < ratio;
+  if (slow && samples > MIN_SAMPLES) return { ratio, samples: MIN_SAMPLES };
+  return { ratio: nextPixelRatio(times, ratio, base, floor), samples };
+}
