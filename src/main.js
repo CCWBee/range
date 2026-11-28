@@ -680,7 +680,7 @@ function metrics() {
     slowFraction,
     resolution: [canvas.width, canvas.height],
     pixelRatio: renderer.getPixelRatio(),
-    samples: post.samples,
+    msaa: post.samples,
     drawCalls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
   };
@@ -717,7 +717,7 @@ function benchmark(frames = 240, dt = 1 / 60) {
     drawCalls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
     pixelRatio: renderer.getPixelRatio(),
-    samples: post.samples,
+    msaa: post.samples,
     resolution: [canvas.width, canvas.height],
   };
 }

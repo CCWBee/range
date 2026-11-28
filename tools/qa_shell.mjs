@@ -75,6 +75,7 @@ async function open(file, { width, height, dsf = 1, mobile = false, init = '' })
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Page.enable', {}, sessionId); await send('Runtime.enable', {}, sessionId);
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dsf, mobile }, sessionId);
+  if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: PIN + init }, sessionId);
   const logs = [];
   listeners.push((m) => {
@@ -88,6 +89,13 @@ async function open(file, { width, height, dsf = 1, mobile = false, init = '' })
       const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
       if (r.exceptionDetails) throw new Error('eval: ' + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text));
       return r.result.value;
+    },
+    // A real touch, so the browser makes the click a finger would: not an element's .click().
+    async tap(x, y) {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }, sessionId);
+      await sleep(60);
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, sessionId);
+      await sleep(150);
     },
     async resize(w, h) { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dsf, mobile }, sessionId); await sleep(300); },
     async shot(name) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); writeFileSync(new URL(`${tag}-${name}.png`, out), Buffer.from(data, 'base64')); },
@@ -107,6 +115,9 @@ async function ready(page) {
   }
   return false;
 }
+// A section that throws is a failed check, not the end of the run: the base build lacks parts of what
+// the later sections look for, and its numbers are wanted all the same.
+async function section(name, fn) { try { await fn(); } catch (error) { ok(name, false, String(error.message ?? error).slice(0, 300)); } }
 const errorsOf = (page) => page.logs.filter((l) => l.startsWith('EXC') || l.startsWith('error'));
 const report = { tag, angle, checks: [], notes: {} };
 const ok = (name, pass, detail) => { report.checks.push({ name, pass: !!pass, detail }); console.log(pass ? 'PASS' : 'FAIL', name, JSON.stringify(detail ?? '')); };
@@ -161,14 +172,14 @@ try {
   await page.resize(1440, 810);
   await page.eval('range.hud.toggleHelp(false)');
 
-  const read = `(()=>{const g=(id)=>({text:document.getElementById(id).textContent,pressed:document.getElementById(id).getAttribute('aria-pressed')});return {sound:g('sound'),touch:g('soundTouch')};})()`;
+  const read = `(()=>{const g=(id)=>{const e=document.getElementById(id);return e?{text:e.textContent,pressed:e.getAttribute('aria-pressed')}:null;};return {sound:g('sound'),touch:g('soundTouch')};})()`;
   const press = `window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));`;
   report.soundKey = { before: await page.eval(read) };
   await page.eval(press); report.soundKey.muted = await page.eval(read);
   await page.eval(press); report.soundKey.again = await page.eval(read);
   const s = report.soundKey;
   ok('the M key toggles the sound state and aria-pressed on both buttons',
-    s.before.sound.pressed === 'true' && s.muted.sound.pressed === 'false' && s.muted.touch.pressed === 'false' && s.muted.sound.text === 'SOUND OFF'
+    s.before.sound.pressed === 'true' && s.muted.sound.pressed === 'false' && s.muted.touch?.pressed === 'false' && s.muted.sound.text === 'SOUND OFF'
     && s.again.sound.pressed === 'true' && s.again.sound.text === 'SOUND ON', s);
   report.leave = await page.eval(`(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return {prevented:e.defaultPrevented,running:range.input.running};})()`);
   ok('a running sortie asks before the page is left', report.leave.running && report.leave.prevented, report.leave);
@@ -180,7 +191,7 @@ try {
     R.setSize=(...a)=>{__order.sizes++;if(drawn)__order.afterDraw++;return setSize(...a);};P.render=(...a)=>{const x=render(...a);drawn=true;return x;};
     window.__drive=(n)=>{for(let i=0;i<n;i++){drawn=false;window.__t+=100;r.tick(window.__t);if(r.post.samples!==__samples[__samples.length-1]){__samples.push(r.post.samples);__ratio.push(r.renderer.getPixelRatio());}}};})()`);
   for (let i = 0; i < 12; i++) await page.eval('__drive(10)');
-  report.adapt = await page.eval(`({stepping:range.input.running&&range.input.locked&&!range.paused,samples:__samples,ratios:__ratio,endSamples:range.post.samples,endRatio:range.renderer.getPixelRatio(),afterDraw:__order.afterDraw,metrics:range.metrics().samples})`);
+  report.adapt = await page.eval(`({stepping:range.input.running&&range.input.locked&&!range.paused,samples:__samples,ratios:__ratio,endSamples:range.post.samples,endRatio:range.renderer.getPixelRatio(),afterDraw:__order.afterDraw,metrics:range.metrics().msaa})`);
   const f = await page.eval('__frame(0.001)');
   ok('a slow loop gives up MSAA (4 to 2) at an unchanged ratio before any resolution',
     report.adapt.stepping && report.adapt.samples[0] === 4 && report.adapt.samples[1] === 2 && report.adapt.ratios[1] === report.adapt.ratios[0], report.adapt);
@@ -206,42 +217,59 @@ try {
   await page.close();
 
   // ---- the light gate against none: one build, two loads --------------------------------------
-  const loads = {};
-  const variants = [['gateOn', 'index.html'], ['gateOff', 'index.html?lightgate=0']];
-  if (perf) variants.push(['gateOn2', 'index.html'], ['gateOff2', 'index.html?lightgate=0']);
-  for (const [name, file] of variants) {
-    const p = await open(file, { width: 1440, height: 810 });
-    if (!await ready(p)) { loads[name] = { error: p.logs.join(' | ') }; await p.close(); continue; }
-    await p.eval(READ); await p.eval(RUN);
-    await p.eval('range.stage("cloud")');
-    loads[name] = await p.eval('__frame(0)');
-    if (perf) loads[name].bench = await p.eval('__run(()=>range.renderOnce(1/60),240)');
-    await p.close();
-  }
-  report.gate = loads;
-  ok('a fixed frame is pixel-identical with the light gate on and off', loads.gateOn?.hash !== undefined && loads.gateOn.hash === loads.gateOff?.hash, loads);
-  ok("the fixed frame also equals the first page's", report.frame.hash === loads.gateOn?.hash, { first: report.frame.hash, gateOn: loads.gateOn?.hash });
+  await section('the light gate comparison', async () => {
+    const loads = {};
+    const variants = [['gateOn', 'index.html'], ['gateOff', 'index.html?lightgate=0']];
+    if (perf) variants.push(['gateOn2', 'index.html'], ['gateOff2', 'index.html?lightgate=0']);
+    for (const [name, file] of variants) {
+      const p = await open(file, { width: 1440, height: 810 });
+      if (!await ready(p)) { loads[name] = { error: p.logs.join(' | ') }; await p.close(); continue; }
+      await p.eval(READ); await p.eval(RUN);
+      await p.eval('range.stage("cloud")');
+      loads[name] = await p.eval('__frame(0)');
+      if (perf) loads[name].bench = await p.eval('__run(()=>range.renderOnce(1/60),240)');
+      await p.close();
+    }
+    report.gate = loads;
+    ok('a fixed frame is pixel-identical with the light gate on and off', loads.gateOn?.hash !== undefined && loads.gateOn.hash === loads.gateOff?.hash, loads);
+    ok("the fixed frame also equals the first page's", report.frame.hash === loads.gateOn?.hash, { first: report.frame.hash, gateOn: loads.gateOn?.hash });
+  });
 
   // ---- the phone bundle: the SOUND cap beside RECENTRE and PAUSE -----------------------------------
-  page = await open('mobile.html?touch=1', { width: 932, height: 430, dsf: 2, mobile: true });
-  if (!await ready(page)) throw new Error('the mobile page did not start: ' + page.logs.join(' | '));
-  await page.eval('range.touchDemo("cloud")');
-  report.touch = await page.eval(`(()=>{const q=(id)=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return {text:e.textContent,pressed:e.getAttribute('aria-pressed'),left:Math.round(b.left),right:Math.round(b.right),top:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height)};};
-    const before=q('soundTouch');document.getElementById('soundTouch').click();const after=q('soundTouch');return {before,after,recentre:q('recentre'),pause:q('pauseTouch'),vw:innerWidth};})()`);
-  ok('the SOUND cap sits left of RECENTRE, is a 44 px target and toggles',
-    report.touch.after.pressed === 'false' && report.touch.after.text === 'SOUND OFF' && report.touch.before.right <= report.touch.recentre.left + 1 && report.touch.before.h >= 44, report.touch);
-  await page.shot('touch-932x430');
-  ok('no console errors on the phone page', errorsOf(page).length === 0, errorsOf(page).slice(0, 3));
-  await page.close();
+  await section('the phone page', async () => {
+    page = await open('mobile.html?touch=1', { width: 932, height: 430, dsf: 2, mobile: true });
+    if (!await ready(page)) throw new Error('the mobile page did not start: ' + page.logs.join(' | '));
+    await page.eval('range.touchDemo("cloud")');
+    const probe = `(()=>{const q=(id)=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return {text:e.textContent,pressed:e.getAttribute('aria-pressed'),left:Math.round(b.left),right:Math.round(b.right),top:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height),cx:b.left+b.width/2,cy:b.top+b.height/2};};
+      return {sound:q('soundTouch'),desktop:q('sound'),recentre:q('recentre'),pause:q('pauseTouch'),paused:range.paused,vw:innerWidth};})()`;
+    await page.eval('range.resume()');
+    report.touch = { before: await page.eval(probe) };
+    await page.tap(report.touch.before.sound.cx, report.touch.before.sound.cy);
+    report.touch.afterTap = await page.eval(probe);
+    // Paused, a tap on the cap must toggle the sound and leave the sortie paused: the layer's own
+    // tap-to-continue lives on the canvas and must not see it.
+    await page.eval('range.setPaused(true)');
+    await page.tap(report.touch.before.sound.cx, report.touch.before.sound.cy);
+    report.touch.afterPausedTap = await page.eval(probe);
+    const t = report.touch;
+    ok('the SOUND cap sits left of RECENTRE and is at least a 44 px target', t.before.sound.right <= t.before.recentre.left + 1 && t.before.sound.h >= 44, t.before);
+    ok('a real tap on the SOUND cap mutes both buttons', t.afterTap.sound.pressed === 'false' && t.afterTap.sound.text === 'SOUND OFF' && t.afterTap.desktop.pressed === 'false', t.afterTap);
+    ok('a tap on the cap while paused toggles the sound and does not resume', t.afterPausedTap.sound.pressed === 'true' && t.afterPausedTap.paused === true, t.afterPausedTap);
+    await page.shot('touch-932x430');
+    ok('no console errors on the phone page', errorsOf(page).length === 0, errorsOf(page).slice(0, 3));
+    await page.close();
+  });
 
   // ---- no WebGL 2 -------------------------------------------------------------------------------
-  page = await open('index.html', { width: 1440, height: 810, init: 'HTMLCanvasElement.prototype.getContext=function(){return null;};' });
-  await sleep(2500);
-  report.webgl = await page.eval(`(()=>{const e=document.getElementById('error');return {hidden:e.classList.contains('hidden'),text:e.textContent,buttons:e.querySelectorAll('button').length,loadingHidden:document.getElementById('loading').classList.contains('hidden')};})()`);
-  await page.shot('no-webgl');
-  ok('with no WebGL 2 the page says so, with no RELOAD button',
-    !report.webgl.hidden && /needs WebGL 2/.test(report.webgl.text) && report.webgl.buttons === 0 && !/could not start/.test(report.webgl.text), report.webgl);
-  await page.close();
+  await section('the no WebGL 2 page', async () => {
+    page = await open('index.html', { width: 1440, height: 810, init: 'HTMLCanvasElement.prototype.getContext=function(){return null;};' });
+    await sleep(2500);
+    report.webgl = await page.eval(`(()=>{const e=document.getElementById('error');return {hidden:e.classList.contains('hidden'),text:e.textContent,buttons:e.querySelectorAll('button').length,loadingHidden:document.getElementById('loading').classList.contains('hidden')};})()`);
+    await page.shot('no-webgl');
+    ok('with no WebGL 2 the page says so, with no RELOAD button',
+      !report.webgl.hidden && /needs WebGL 2/.test(report.webgl.text) && report.webgl.buttons === 0 && !/could not start/.test(report.webgl.text), report.webgl);
+    await page.close();
+  });
 } finally {
   try { ws.close(); } catch { /* already closed */ }
   spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
