@@ -6,6 +6,9 @@ CI runs this before the bundle is built (.github/workflows/pages.yml).
 """
 import base64
 import io
+import json
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,6 +24,77 @@ import build
 def decode(url):
     head, body = url.split(',', 1)
     return head[5:].split(';')[0], base64.b64decode(body)
+
+
+def node(source):
+    """Run an ES module in node and return its stdout (the module prints JSON)."""
+    run = subprocess.run(['node', '--input-type=module'], input=source, capture_output=True, text=True, encoding='utf-8')
+    assert run.returncode == 0, run.stderr
+    return run.stdout
+
+
+class ThreeBundle(unittest.TestCase):
+    def test_the_minified_build_exports_what_the_unminified_one_does(self):
+        names = {}
+        for file in ('three.module.js', 'three.module.min.js'):
+            tail = (build.root / 'vendor' / file).read_text(encoding='utf-8')
+            tail = re.search(r'export\s*\{([^}]+)\};?\s*$', tail).group(1)
+            names[file] = sorted(e.strip().split(' as ')[-1] for e in tail.split(','))
+        self.assertEqual(names['three.module.js'], names['three.module.min.js'])
+        self.assertGreater(len(names['three.module.js']), 400)
+
+    def test_the_bundled_three_builds_and_runs(self):
+        body = build.three_module((build.root / 'vendor/three.module.min.js').read_text(encoding='utf-8'))
+        out = node('const T=new Function(%s)();' % json.dumps(body)
+                   + 'console.log(JSON.stringify([Object.keys(T).length,new T.Vector3(3,4,0).length(),T.REVISION]))')
+        count, length, revision = json.loads(out)
+        self.assertGreater(count, 400)
+        self.assertEqual(length, 5)
+        self.assertEqual(revision, '160')
+
+    def test_a_source_without_one_export_list_is_refused(self):
+        with self.assertRaisesRegex(AssertionError, 'export list'):
+            build.three_module('const a=1;export default a;')
+
+
+class DataModules(unittest.TestCase):
+    def rebuilt(self, stem, tier):
+        body = (build.root / f'src/{stem}.js').read_text(encoding='utf-8')
+        text, preamble = build.transform_data(stem, body, tier)
+        self.assertEqual(preamble, '')
+        return text
+
+    def same_data(self, stem, name, text):
+        """Import the source module and the rewritten text, and compare what each exports."""
+        folder = Path(tempfile.mkdtemp())
+        (folder / 'rewritten.mjs').write_text(text, encoding='utf-8')
+        original = json.dumps((build.root / f'src/{stem}.js').as_uri())
+        rewritten = json.dumps((folder / 'rewritten.mjs').as_uri())
+        out = node(f'import {{{name} as a}} from {original};import {{{name} as b}} from {rewritten};'
+                   "import assert from 'node:assert/strict';let same=true;try{assert.deepEqual(a,b)}catch{same=false}"
+                   'console.log(JSON.stringify({same,count:a.length}))')
+        return json.loads(out)
+
+    def test_json_parse_rebuilds_awkward_values(self):
+        value = [{'name': 'L\'Étoile \\ "quoted"\n ', 'points': [[1.5, -2.25], [0.1, 1e-7]], 'n': None, 'ok': True}]
+        code = 'const v=' + build.js_json(value) + ';console.log(JSON.stringify(v))'
+        self.assertEqual(json.loads(node(code)), value)
+
+    def test_roads_and_land_cover_come_through_as_the_same_data_on_the_desktop(self):
+        for stem, name in (('roads', 'ROADS'), ('landcover', 'LANDCOVER')):
+            text = self.rebuilt(stem, 'desktop')
+            self.assertIn("JSON.parse('", text)
+            probe = self.same_data(stem, name, text)
+            self.assertTrue(probe['same'], f'{stem} must survive the rewrite')
+            self.assertGreater(probe['count'], 100)
+
+    def test_the_phone_gets_the_thinned_data_as_json_parse_too(self):
+        text = self.rebuilt('roads', 'mobile')
+        self.assertIn("JSON.parse('", text)
+        original = json.loads(re.search(r'= (.*);\s*$', (build.root / 'src/roads.js').read_text(encoding='utf-8'), re.S).group(1))
+        count = len(json.loads(node(text.replace('export const', 'const') + ';console.log(JSON.stringify(ROADS))')))
+        self.assertLess(count, len(original))
+        self.assertGreater(count, 1000)
 
 
 class SettlementBudget(unittest.TestCase):

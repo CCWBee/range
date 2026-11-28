@@ -37,13 +37,18 @@ REDIRECT=("<script>(function(){try{if(!/^https?:/.test(location.protocol)||/[?&]
 HEIGHTS_DECODER=('const RANGE_HEIGHTS=(()=>{const s=atob(%s);const n=s.length>>1,o=new Float32Array(n);'
                  'for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|s.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;o[i]=v/10}return o})();\n')
 
-three=(root/'vendor/three.module.js').read_text(encoding='utf-8')
-exports=re.search(r'export\s*\{([^}]+)\};?\s*$',three)
-assert exports
-fields=[]
-for entry in exports.group(1).split(','):
-    bits=entry.strip().split(' as ');fields.append(f'{bits[-1]}:{bits[0]}')
-three=three[:exports.start()]+'\nreturn {'+','.join(fields)+'};'
+def three_module(source):
+    """three.js as the body of a function that returns its exports. The bundle carries the minified
+    build (vendor/three.module.min.js, r160 from npm: the same exports as vendor/three.module.js,
+    which the dev page and the tests import)."""
+    exports=re.search(r'export\s*\{([^}]+)\};?\s*$',source)
+    assert exports,'three.js must end in one export list'
+    fields=[]
+    for entry in exports.group(1).split(','):
+        bits=entry.strip().split(' as ');fields.append(f'{bits[-1]}:{bits[0]}')
+    return source[:exports.start()]+'\nreturn {'+','.join(fields)+'};'
+
+three=three_module((root/'vendor/three.module.min.js').read_text(encoding='utf-8'))
 
 # ------------------------------------------------------------------------------- the library
 
@@ -88,6 +93,13 @@ def encode_texture(stem,path,tier):
 
 # ------------------------------------------------------------------------------- data modules
 
+def js_json(value):
+    """A JSON.parse call that rebuilds the value. V8 parses JSON text faster than the same text as a
+    JavaScript literal, which counts for the megabytes of road and land cover points. The text is
+    ASCII (json.dumps escapes the rest), so only the backslash and the quote need protecting."""
+    text=json.dumps(value,separators=(',',':'))
+    return "JSON.parse('"+text.replace(chr(92),chr(92)*2).replace("'",chr(92)+"'")+"')"
+
 DATA=re.compile(r'^(export const (\w+)\s*=\s*)(.*);\s*$',re.S|re.M)
 
 def thin(points,tolerance,closed):
@@ -120,13 +132,11 @@ def transform_data(stem,body,tier):
         before=sum(len(r['points']) for r in data)
         data=[dict(r,points=thin(r['points'],ROAD_TOLERANCE,False)) for r in data if r['kind'] not in MOBILE_ROADS_DROPPED]
         print(f'roads: {before} points to {sum(len(r["points"]) for r in data)} in {len(data)} ways')
-        literal=json.dumps(data,separators=(',',':'))
     elif tier=='mobile' and stem=='landcover':
         before=sum(len(a['points']) for a in data)
         data=[dict(a,points=thin(a['points'],COVER_TOLERANCE,True)) for a in data]
         print(f'land cover: {before} points to {sum(len(a["points"]) for a in data)}')
-        literal=json.dumps(data,separators=(',',':'))
-    else:return body,''
+    if stem!='jersey':literal=js_json(data)
     return comment+head+literal+';\n',preamble
 
 # ------------------------------------------------------------------------------- the bundle

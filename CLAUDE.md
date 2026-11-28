@@ -46,7 +46,9 @@ thesis, tokens and the primitive registry.
   `do-less\deploy\worker.js`; `node E:\claude-projects\_tools\check-serve-range.mjs` guards the copy).
   Nothing claims a client plays the video until the link has been sent in Messages, Discord,
   WhatsApp, Slack, Signal, X and LinkedIn and the result recorded.
-- `vendor/three.module.js`: three.js r160, the only runtime dependency, bundled by `tools/build.py`.
+- `vendor/three.module.js`: three.js r160, the only runtime dependency, which the dev page and the tests
+  import. `vendor/three.module.min.js` is the same release's npm minified build (identical export list,
+  checked by `tools/test_build.py`), and is the one `tools/build.py` bundles.
 
 ## Conventions
 
