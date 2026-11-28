@@ -158,6 +158,62 @@ function lampPlacements() {
   return lamps;
 }
 
+// The terrain surface that the shader discards below: fragments under the sea-bed cut never show,
+// because the water plane is drawn over where they would be.
+const TERRAIN_CUT = +(JERSEY.seaLevel + 0.2).toFixed(2);
+
+// The terrain mesh: the height grid at every point on the desktop, every other point on the phone
+// (the same extent at twice the spacing, a quarter of the triangles, every vertex still on the true
+// height). Normals are taken from the whole grid first and the triangles that lie wholly under the
+// cut are dropped afterwards, so a coastal vertex keeps the normal it had with its wet neighbours
+// and the shore lights as before. A triangle goes only when all three corners are under the cut,
+// the height being linear across it, so every fragment of it was one the shader discarded; the
+// 1 cm margin keeps float32 rounding from deciding a borderline triangle.
+export function terrainGeometry(tier = 'desktop') {
+  const stride = tier === 'mobile' ? 2 : 1;
+  const nx = Math.ceil(JERSEY.nx / stride);
+  const nz = Math.ceil(JERSEY.nz / stride);
+  const spacing = JERSEY.spacing * stride;
+  const positions = new Float32Array(nx * nz * 3);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const index = j * nx + i;
+      const x = JERSEY.originX + i * spacing;
+      const z = JERSEY.originZ + j * spacing;
+      positions[index * 3] = x;
+      positions[index * 3 + 1] = terrainHeight(x, z);
+      positions[index * 3 + 2] = z;
+    }
+  }
+  const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let k = 0;
+  for (let j = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      indices[k++] = a; indices[k++] = c; indices[k++] = b;
+      indices[k++] = b; indices[k++] = c; indices[k++] = d;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  // Without UVs the base moor texture sampled a single texel across the whole landscape.
+  const terrainUv = new Float32Array(nx * nz * 2);
+  for (let i = 0; i < nx * nz; i++) { terrainUv[i * 2] = positions[i * 3] / 60; terrainUv[i * 2 + 1] = positions[i * 3 + 2] / 60; }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(terrainUv, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  const wet = TERRAIN_CUT - 0.01;
+  let kept = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    if (positions[a * 3 + 1] < wet && positions[b * 3 + 1] < wet && positions[c * 3 + 1] < wet) continue;
+    indices[kept++] = a; indices[kept++] = b; indices[kept++] = c;
+  }
+  geometry.setIndex(new THREE.BufferAttribute(indices.slice(0, kept), 1));
+  geometry.computeBoundingSphere();
+  return { geometry, nx, nz, spacing, quads: (nx - 1) * (nz - 1), triangles: kept / 3 };
+}
+
 // ---------------------------------------------------------------------------------------------
 
 export class World {
@@ -548,45 +604,8 @@ void main(){
       });roadContext.stroke();
     }
     const roadMap=new THREE.CanvasTexture(roadCanvas);roadMap.flipY=false;
-    const grid = JERSEY;
-    // The mobile tier meshes every other grid point: the same extent at twice the spacing, a
-    // quarter of the triangles, and every vertex still on the true height.
-    const stride = this.tier === 'mobile' ? 2 : 1;
-    const nx = grid ? Math.ceil(grid.nx / stride) : 256;
-    const nz = grid ? Math.ceil(grid.nz / stride) : 256;
-    const originX = grid ? grid.originX : -12000;
-    const originZ = grid ? grid.originZ : -14000;
-    const spacing = (grid ? grid.spacing : 110) * stride;
-    const positions = new Float32Array(nx * nz * 3);
-    for (let j = 0; j < nz; j++) {
-      for (let i = 0; i < nx; i++) {
-        const index = j * nx + i;
-        const x = originX + i * spacing;
-        const z = originZ + j * spacing;
-        positions[index * 3] = x;
-        positions[index * 3 + 1] = terrainHeight(x, z);
-        positions[index * 3 + 2] = z;
-      }
-    }
-    const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
-    let k = 0;
-    for (let j = 0; j < nz - 1; j++) {
-      for (let i = 0; i < nx - 1; i++) {
-        const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-        indices[k++] = a; indices[k++] = c; indices[k++] = b;
-        indices[k++] = b; indices[k++] = c; indices[k++] = d;
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    // Without UVs the base moor texture sampled a single texel across the whole landscape.
-    const terrainUv=new Float32Array(nx*nz*2);
-    for(let i=0;i<nx*nz;i++){terrainUv[i*2]=positions[i*3]/60;terrainUv[i*2+1]=positions[i*3+2]/60;}
-    geometry.setAttribute('uv',new THREE.BufferAttribute(terrainUv,2));
-    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    console.log(`RANGE: terrain ${nx} by ${nz} at ${spacing} m ${grid ? 'from the manifest grid' : 'generated from terrainHeight'}`);
+    const { geometry, nx, nz, spacing, quads, triangles } = terrainGeometry(this.tier);
+    console.log(`RANGE: terrain ${nx} by ${nz} at ${spacing} m from the manifest grid, ${triangles} of ${quads * 2} triangles above the sea`);
 
     const moor = tiled(this.library.texture('moor'), this.renderer);
     this.terrainMaterial = new THREE.MeshStandardMaterial({
@@ -603,7 +622,7 @@ void main(){
         .replace('#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
  // The sea bed is dropped here so the water plane shows through along the measured shore.
- if(worldP.y < ${(JERSEY.seaLevel+.2).toFixed(2)})discard;
+ if(worldP.y < ${TERRAIN_CUT.toFixed(2)})discard;
  vec2 airportUv=(worldP.xz+vec2(100.,2000.))/vec2(800.,1800.);
  if(all(greaterThanEqual(airportUv,vec2(0.)))&&all(lessThanEqual(airportUv,vec2(1.)))&&texture2D(airportMap,airportUv).a>.5)discard;
  ${PAVEMENT.map(r=>`if(worldP.x>=${r.x0.toFixed(2)}&&worldP.x<=${r.x1.toFixed(2)}&&worldP.z>=${r.z0.toFixed(2)}&&worldP.z<=${r.z1.toFixed(2)})discard;`).join('\n')}`)
