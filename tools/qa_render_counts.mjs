@@ -63,6 +63,10 @@ const waterPoses = readFileSync(path.join(root, 'tools/check_water.js'), 'utf8')
 // ('cloud', 'takeoff', 'landing': range.stage; 'open80', 'coast', ...: check_water.js seaPose), or
 // placed by hand ([x, y, z, heading, pitch], the same convention as seaPose).
 const HELPERS = `
+// Freeze what would make two runs differ: the page's own animation loop (it advances the clock the
+// sky, trees and sprites read), and Math.random (the take-off spray is scattered with it).
+window.requestAnimationFrame = () => 0;
+window.__seed = () => { let a = 12345; Math.random = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; }; };
 window.__eye = (p) => { const r = range, f = r.flight; const [x, y, z, h, pitch] = p;
   if (document.body.classList.contains('touch')) r.touchDemo('cloud'); else r.stage('cloud');
   f.position.set(x, y, z);
@@ -71,6 +75,7 @@ window.__eye = (p) => { const r = range, f = r.flight; const [x, y, z, h, pitch]
   f.velocity.set(0, 0, -200).applyQuaternion(f.attitude);
   for (let i = 0; i < 90; i++) r.renderOnce(1 / 60); };
 window.__shot = (pose, own) => {
+  window.__seed();
   const r = range, touch = document.body.classList.contains('touch');
   if (own) window.__eye(own);
   else if (window.seaPose && ['open80', 'open350', 'open1000', 'coast'].includes(pose)) window.seaPose(pose);
@@ -108,6 +113,7 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     for (let i = 0; i < 480 && !await page.eval('!!window.range'); i++) await sleep(250);
     await page.eval(waterPoses);
     await page.eval(HELPERS);
+    await sleep(1500); // let the loop's last scheduled frame run out
     counts[tier] = {};
     for (const [pose, own] of POSES) {
       const shot = await page.eval(`(()=>{try{return window.__shot(${JSON.stringify(pose)}, ${JSON.stringify(own || null)});}catch(e){return {error:String(e&&e.stack||e)};}})()`);
