@@ -59,6 +59,11 @@ no pill labels, no decorative dots, no emoji icons.
 
 - Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library and fleet
   acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+- Allocation probe: `node --expose-gc --min-semi-space-size=128 --max-semi-space-size=128 tools/alloc_engagement.mjs`
+  prints the heap bytes `Engagement.update` allocates over 7,200 steps with the seeker on and the
+  traffic flying, and a hash of the seeker's target and lock sequence. A saving must lower the bytes
+  and leave the hash unchanged. Heap bytes include V8's boxing of doubles in code that has not yet
+  tiered up, so compare runs of the same probe rather than reading the figure as object counts.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
