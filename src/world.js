@@ -315,10 +315,28 @@ export class World {
     if (skyTexture) { skyTexture.colorSpace = THREE.SRGBColorSpace; skyTexture.wrapS = THREE.RepeatWrapping; }
     this.skyMaterial = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { offset: { value: new THREE.Vector2() }, panorama: { value: skyTexture }, hasMap: { value: skyTexture ? 1 : 0 } },
+      uniforms: {
+        offset: { value: new THREE.Vector2() }, panorama: { value: skyTexture }, hasMap: { value: skyTexture ? 1 : 0 },
+        // The sea is drawn after the sky and covers every pixel whose ray hits the plane inside the
+        // far plane, so the sky skips those pixels (see the shader). Off for the environment cube,
+        // which has no sea in it. seaFar follows the camera's far plane.
+        seaCover: { value: 1 }, seaY: { value: JERSEY.seaLevel }, seaFar: { value: 65000 },
+      },
       vertexShader: 'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 direction;uniform sampler2D panorama;uniform vec2 offset;uniform float hasMap;${this.tier === 'mobile' ? '\n#define SKY_LO' : ''}${NOISE_GLSL}
+      fragmentShader: `varying vec3 direction;uniform sampler2D panorama;uniform vec2 offset;uniform float hasMap;uniform float seaCover;uniform float seaY;uniform float seaFar;${this.tier === 'mobile' ? '\n#define SKY_LO' : ''}${NOISE_GLSL}
 void main(){vec3 d=normalize(direction);
+ // The ocean plane (120 km square, following the camera) is drawn over the sky and writes no depth,
+ // so the sky behind it was shaded for nothing. Where a ray from above the water meets the plane
+ // well inside both the plane's extent and the far plane, the ocean covers the pixel: skip the sky
+ // there, with a margin so the horizon, where the ocean is clipped, still gets its sky.
+ if(seaCover>.5){
+  float height=cameraPosition.y-seaY;
+  if(height>2.&&d.y<-1e-4){
+   float reach=height/-d.y;
+   float depth=-reach*dot(d,vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
+   if(reach*length(d.xz)<58000.&&depth<seaFar*.95)discard;
+  }
+ }
  vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5+offset.x*.025,asin(clamp(d.y,-1.,1.))/3.14159265+.5);
  vec3 col=hasMap>.5?mix(texture2D(panorama,uv).rgb,skyColour(d,offset),.55):skyColour(d,offset);
  gl_FragColor=vec4(col,1.);}`,
@@ -348,7 +366,9 @@ void main(){vec3 d=normalize(direction);
     environmentSky.scale.setScalar(100);
     environmentScene.add(environmentSky);
     const target = new THREE.WebGLCubeRenderTarget(this.tier === 'mobile' ? 256 : 512, { type: THREE.HalfFloatType });
+    this.skyMaterial.uniforms.seaCover.value = 0; // no sea in the cube, so its lower half stays sky
     new THREE.CubeCamera(0.1, 200, target).update(this.renderer, environmentScene);
+    this.skyMaterial.uniforms.seaCover.value = 1;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const environment = pmrem.fromCubemap(target.texture);
     this.environmentTarget?.dispose();
@@ -1328,6 +1348,7 @@ void main(){
     this.oceanMaterial.uniforms.waterDirection.value.set(flight.velocity.x,flight.velocity.z).normalize();
     for (const material of this.cloudMaterials) material.uniforms.time.value = elapsed;
     this.sky.position.copy(camera.position);
+    this.skyMaterial.uniforms.seaFar.value = camera.far;
     this.skyMaterial.uniforms.offset.value.set(
       flight.position.x * 0.00003 + elapsed * 0.001, flight.position.z * 0.00003);
     // The sea reflects the same drifting cloud offset as the sky (desktop tier).
