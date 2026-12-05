@@ -46,7 +46,10 @@ let wsUrl;
 for (const stop = Date.now() + 90000; Date.now() < stop && !wsUrl;) {
   if (exited !== null) throw new Error(`chrome exited with ${exited}`);
   const file = path.join(profile, 'DevToolsActivePort');
-  if (existsSync(file)) { const [port, route] = readFileSync(file, 'utf8').split('\n'); if (port && route) wsUrl = `ws://127.0.0.1:${port.trim()}${route.trim()}`; }
+  // Chrome may still hold the file open as it writes it (EBUSY on Miner1): read it again next turn.
+  let lines = null;
+  if (existsSync(file)) { try { lines = readFileSync(file, 'utf8').split('\n'); } catch (error) { if (error.code !== 'EBUSY' && error.code !== 'EPERM') throw error; } }
+  if (lines && lines[0] && lines[1]) wsUrl = `ws://127.0.0.1:${lines[0].trim()}${lines[1].trim()}`;
   await sleep(100);
 }
 if (!wsUrl) throw new Error('chrome did not open a debugging port');
