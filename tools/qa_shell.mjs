@@ -1,13 +1,12 @@
-// QA for the shell, the controls and the render loop (audit batch 3, R04 R08 R09 R29 R30 R31 R37):
+// QA for the shell, the controls and the render loop (audit batch 3, R08 R09 R29 R30 R31 R37):
 //   - the controls sheet clears the systems readout at 1440x810 and 1280x720;
 //   - a paused frame with a still camera skips both shadow passes (renderer.info draw calls), and a
 //     stepping frame does not;
 //   - with no WebGL 2 the page says so with no RELOAD button;
 //   - the M key and the SOUND buttons share one state, and a running sortie asks before leaving;
-//   - a fixed frame is pixel-identical with the light gate on and off (?lightgate=0);
 //   - a slow live loop drops the desktop's MSAA from four to two samples before it touches the pixel
 //     ratio, without blanking the frame;
-//   - with --perf, frame times for the light gate, for four against two samples and for a paused
+//   - with --perf, frame times for four against two samples and for a paused
 //     tick against a stepping one (a real GPU only: pass --angle d3d11; under SwiftShader the
 //     milliseconds mean nothing).
 // Pages run with requestAnimationFrame and Math.random pinned, so the boot leaves elapsed at zero
@@ -220,25 +219,6 @@ try {
     console.log('perf', JSON.stringify(report.perf));
   });
   await page.close();
-
-  // ---- the light gate against none: one build, two loads --------------------------------------
-  await section('the light gate comparison', async () => {
-    const loads = {};
-    const variants = [['gateOn', 'index.html'], ['gateOff', 'index.html?lightgate=0']];
-    if (perf) variants.push(['gateOn2', 'index.html'], ['gateOff2', 'index.html?lightgate=0']);
-    for (const [name, file] of variants) {
-      const p = await open(file, { width: 1440, height: 810 });
-      if (!await ready(p)) { loads[name] = { error: p.logs.join(' | ') }; await p.close(); continue; }
-      await p.eval(READ); await p.eval(RUN);
-      await p.eval('range.stage("cloud")');
-      loads[name] = await p.eval('__frame(0)');
-      if (perf) loads[name].bench = await p.eval('__run(()=>range.renderOnce(1/60),240)');
-      await p.close();
-    }
-    report.gate = loads;
-    ok('a fixed frame is pixel-identical with the light gate on and off', loads.gateOn?.hash !== undefined && loads.gateOn.hash === loads.gateOff?.hash, loads);
-    ok("the fixed frame also equals the first page's", report.frame.hash === loads.gateOn?.hash, { first: report.frame.hash, gateOn: loads.gateOn?.hash });
-  });
 
   // ---- the phone bundle: the SOUND cap beside RECENTRE and PAUSE -----------------------------------
   await section('the phone page', async () => {

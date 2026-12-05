@@ -17,13 +17,8 @@ import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextQuality } from './quality.js';
 import { GUN_PERIOD, advanceGun } from './gun.js';
-import { installLightGate } from './lightgate.js';
 import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
-
-// Before any material compiles: the point and spot lights that are off skip their lighting maths
-// (src/lightgate.js). ?lightgate=0 leaves three.js's chunk as it was, for an A/B on a real GPU.
-if (new URLSearchParams(location.search).get('lightgate') !== '0') installLightGate(THREE.ShaderChunk);
 
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
