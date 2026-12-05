@@ -72,7 +72,20 @@ def texture_stems(manifest):
         stems.update(material[key] for key in ('map','normalMap','bumpMap','ormMap','grimeMap') if key in material)
     return stems
 
-def encode_texture(stem,path,tier):
+DATA_MAP_KEYS=('normalMap','bumpMap','ormMap','grimeMap')
+DATA_MAP_SUFFIXES=('_normal','_bump','_orm')
+
+def data_map_stems(manifest):
+    """Textures that carry data (normals, heights, occlusion, roughness, metal, grime) and not colour: a
+    lossy re-encode shifts the shading, so build.py never turns one of these PNGs into a JPEG. A stem
+    that a material also names as its colour map is not one."""
+    named=set();colour=set()
+    for material in manifest['materials'].values():
+        named.update(material[key] for key in DATA_MAP_KEYS if key in material)
+        if 'map' in material:colour.add(material['map'])
+    return named-colour
+
+def encode_texture(stem,path,tier,data_maps=frozenset()):
     image=Image.open(path);data=path.read_bytes();mime='image/jpeg' if path.suffix=='.jpg' else 'image/png'
     alpha=image.mode in ('RGBA','LA') or (image.mode=='P' and 'transparency' in image.info)
     if tier=='mobile':
@@ -89,10 +102,11 @@ def encode_texture(stem,path,tier):
         # size change leaves the picture identical.
         stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=92)
         data=stream.getvalue();mime='image/jpeg'
-    elif not alpha and path.suffix=='.png':
+    elif not alpha and path.suffix=='.png' and stem not in data_maps and not stem.endswith(DATA_MAP_SUFFIXES):
         # An opaque PNG ships as a JPEG: the two skins were 3.7 MB as PNG and 0.5 MB at q90 (R11 of
         # the 28 November 2026 audit). Full chroma, since the heritage skin's roundel and stripe edges
-        # show colour bleed at 4:2:0. A PNG that is smaller than its JPEG (a bump map) stays a PNG.
+        # show colour bleed at 4:2:0. A PNG that is smaller than its JPEG stays a PNG, and a data map (normal,
+        # bump, orm, grime) is never made lossy.
         stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=JPEG_QUALITY,subsampling=0,optimize=True)
         if stream.tell()<len(data):data=stream.getvalue();mime='image/jpeg'
     return 'data:'+mime+';base64,'+base64.b64encode(data).decode(),len(data)
@@ -268,12 +282,12 @@ def build(tier):
     else:
         assets={n:p for n,p in assets.items() if not n.startswith('mobile_settlement_')}
     manifest,binary=write_v3(assets,manifest['materials'],manifest.get('pivots',{}),manifest.get('blender',''))
-    stems=texture_stems(manifest)
+    stems=texture_stems(manifest);data_maps=data_map_stems(manifest)
     textures={};texture_bytes=0;sizes={}
     for stem in sorted(stems):
         path=next((root/'textures'/f'{stem}.{ext}' for ext in ['jpg','png'] if (root/'textures'/f'{stem}.{ext}').exists()),None)
         assert path, f'Missing texture {stem}'
-        textures[stem],sizes[stem]=encode_texture(stem,path,tier);texture_bytes+=sizes[stem]
+        textures[stem],sizes[stem]=encode_texture(stem,path,tier,data_maps);texture_bytes+=sizes[stem]
     code,order=bundle_code(manifest,binary,textures,tier)
     html=(root/'index.html').read_text(encoding='utf-8')
     entry='<script type="module" src="src/main.js"></script>'

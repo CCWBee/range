@@ -222,6 +222,21 @@ class TextureEncoding(unittest.TestCase):
             Image.open(path).convert('RGB').save(expected, format='JPEG', quality=92)
             self.assertEqual(data, expected.getvalue(), stem)
 
+    def test_an_opaque_data_map_png_stays_a_png_even_when_a_jpeg_would_be_smaller(self):
+        manifest = {'materials': {
+            'skin': {'map': 'skin', 'bumpMap': 'skin_relief'},
+            'plain': {'map': 'shared', 'normalMap': 'shared'},
+        }}
+        data_maps = build.data_map_stems(manifest)
+        self.assertEqual(data_maps, {'skin_relief'})
+        for stem in ('skin_relief', 'rock_normal'):
+            path = self.save(stem + '.png', self.smooth())
+            mime, data = decode(build.encode_texture(stem, path, 'desktop', data_maps)[0])
+            self.assertEqual(mime, 'image/png', stem)
+            self.assertEqual(data, path.read_bytes(), stem)
+        path = self.save('skin.png', self.smooth())
+        self.assertEqual(decode(build.encode_texture('skin', path, 'desktop', data_maps)[0])[0], 'image/jpeg')
+
     def test_the_jpeg_stays_close_to_the_source(self):
         path = self.save('skin.png', self.smooth())
         data = decode(build.encode_texture('skin', path, 'desktop')[0])[1]
