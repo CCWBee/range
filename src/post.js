@@ -108,17 +108,6 @@ export class Post {
     this.scene.add(this.quad);
   }
 
-  // The adaptive loop's other lever (src/quality.js). Changing the count on a render target needs its
-  // renderbuffers rebuilt, which dispose() does: three allocates them again on the next render,
-  // sized as before. Called between frames, like resize(), never between a draw and the next.
-  setSamples(samples) {
-    if (!(samples >= 1) || samples === this.samples) return false;
-    this.samples = samples;
-    this.sceneTarget.samples = samples;
-    this.sceneTarget.dispose();
-    return true;
-  }
-
   // Called on resize and whenever the pixel ratio changes, so the buffers always match the canvas.
   resize() {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());

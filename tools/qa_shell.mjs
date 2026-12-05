@@ -1,14 +1,11 @@
-// QA for the shell, the controls and the render loop (audit batch 3, R08 R09 R29 R30 R31 R37):
+// QA for the shell, the controls and the render loop (audit batch 3, R08 R29 R30 R31 R37):
 //   - the controls sheet clears the systems readout at 1440x810 and 1280x720;
 //   - a paused frame with a still camera skips both shadow passes (renderer.info draw calls), and a
 //     stepping frame does not;
 //   - with no WebGL 2 the page says so with no RELOAD button;
 //   - the M key and the SOUND buttons share one state, and a running sortie asks before leaving;
-//   - a slow live loop drops the desktop's MSAA from four to two samples before it touches the pixel
-//     ratio, without blanking the frame;
-//   - with --perf, frame times for four against two samples and for a paused
-//     tick against a stepping one (a real GPU only: pass --angle d3d11; under SwiftShader the
-//     milliseconds mean nothing).
+//   - with --perf, frame times for a paused tick against a stepping one (a real GPU only: pass
+//     --angle d3d11; under SwiftShader the milliseconds mean nothing).
 // Pages run with requestAnimationFrame and Math.random pinned, so the boot leaves elapsed at zero
 // and every frame is driven by hand (range.tick, range.renderOnce).
 // Run: node tools/qa_shell.mjs [--tag name] [--check] [--perf] [--angle swiftshader|d3d11]
@@ -188,33 +185,16 @@ try {
   report.leave = await page.eval(`(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return {prevented:e.defaultPrevented,running:range.input.running};})()`);
   ok('a running sortie asks before the page is left', report.leave.running && report.leave.prevented, report.leave);
 
-  // R09: a slow live loop on the desktop, driven by hand at a small size so SwiftShader keeps up.
-  await page.resize(640, 360);
-  await page.eval(`(()=>{const r=range;r.input.virtualLock=true;r.setPaused(false);window.__samples=[r.post.samples];window.__ratio=[r.renderer.getPixelRatio()];window.__t=performance.now();
-    window.__order={afterDraw:0,sizes:0};let drawn=false;const R=r.renderer,P=r.post;const setSize=R.setSize.bind(R),render=P.render.bind(P);
-    R.setSize=(...a)=>{__order.sizes++;if(drawn)__order.afterDraw++;return setSize(...a);};P.render=(...a)=>{const x=render(...a);drawn=true;return x;};
-    window.__drive=(n)=>{for(let i=0;i<n;i++){drawn=false;window.__t+=100;r.tick(window.__t);if(r.post.samples!==__samples[__samples.length-1]){__samples.push(r.post.samples);__ratio.push(r.renderer.getPixelRatio());}}};})()`);
-  for (let i = 0; i < 12; i++) await page.eval('__drive(10)');
-  report.adapt = await page.eval(`({stepping:range.input.running&&range.input.locked&&!range.paused,samples:__samples,ratios:__ratio,endSamples:range.post.samples,endRatio:range.renderer.getPixelRatio(),afterDraw:__order.afterDraw,metrics:range.metrics().msaa})`);
-  const f = await page.eval('__frame(0.001)');
-  ok('a slow loop gives up MSAA (4 to 2) at an unchanged ratio before any resolution',
-    report.adapt.stepping && report.adapt.samples[0] === 4 && report.adapt.samples[1] === 2 && report.adapt.ratios[1] === report.adapt.ratios[0], report.adapt);
-  ok('the frame is not blank after the sample change, and nothing resized after a draw', f.black < 0.02 && f.luma > 5 && report.adapt.afterDraw === 0, { frame: f, afterDraw: report.adapt.afterDraw });
-  ok('metrics() reports the sample count', report.adapt.metrics === report.adapt.endSamples, { metrics: report.adapt.metrics });
   ok('no console errors on the desktop page', errorsOf(page).length === 0, errorsOf(page).slice(0, 3));
 
   if (perf) await section('the frame-time runs', async () => {
-    // Paused ticks against stepping frames, then MSAA four against two on this page, alternating.
+    // Paused ticks against stepping frames on this page, alternating.
     await page.resize(1440, 810);
-    await page.eval('range.input.virtualLock=false;range.stress(false);range.stage("cloud");');
+    await page.eval('window.__t=performance.now();range.input.virtualLock=false;range.stress(false);range.stage("cloud");');
     report.perf = {};
     for (const round of [1, 2]) {
       report.perf[`paused${round}`] = await page.eval('__run(()=>range.tick(window.__t+=17),200)');
       report.perf[`stepping${round}`] = await page.eval('__run(()=>range.renderOnce(1/60),200)');
-    }
-    if (await page.eval('typeof range.post.setSamples === "function"')) for (const [name, samples] of [['samples4a', 4], ['samples2a', 2], ['samples4b', 4], ['samples2b', 2]]) {
-      await page.eval(`range.post.setSamples(${samples});range.renderOnce(0);`);
-      report.perf[name] = await page.eval('__run(()=>range.renderOnce(1/60),200)');
     }
     console.log('perf', JSON.stringify(report.perf));
   });

@@ -15,7 +15,7 @@ import { Audio } from './audio.js';
 import { Post } from './post.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
-import { nextQuality } from './quality.js';
+import { nextPixelRatio } from './quality.js';
 import { GUN_PERIOD, advanceGun } from './gun.js';
 import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
@@ -127,8 +127,7 @@ effects.world=world;
 // four keeps the phone cost modest; it is cheap on the tile-based mobile GPUs the touch build
 // targets. Confirm phone fps on-device; if a device struggles this can drop back to 0 (the square
 // is a software-GL artefact there anyway).
-const BASE_SAMPLES = MOBILE ? 2 : 4;
-const post = new Post(renderer, world.quadGeometry, { samples: BASE_SAMPLES, bloomDivisor: MOBILE ? 4 : 3 });
+const post = new Post(renderer, world.quadGeometry, { samples: MOBILE ? 2 : 4, bloomDivisor: MOBILE ? 4 : 3 });
 // The touch layer exists only on a coarse-pointer device or under ?touch=1; the class on body
 // switches the intro copy and the HUD layout before the sortie starts.
 const touch = touchWanted ? new Touch(input, canvas) : null;
@@ -199,8 +198,7 @@ function shadowsStale(stepSim) {
 
 // Adaptive resolution: every two seconds of play the pixel ratio steps by 0.1 towards whatever
 // src/quality.js decides from the last 120 frames, with a per-tier floor of 1.0 on a phone and 0.6
-// on a desktop. The desktop's four MSAA samples go to two first, at an unchanged ratio, before any
-// resolution is given up (the phone starts at two, the floor, and so only ever steps the ratio). Off while stressed, since that mode fixes the ratio to measure headroom, and idle
+// on a desktop. Off while stressed, since that mode fixes the ratio to measure headroom, and idle
 // while paused. The thresholds are measured against the window's own median, not against absolute
 // milliseconds: a 60 Hz phone can never report a p95 under 9 ms, so the old recovery branch was
 // unreachable and the first rough patch took the phone to 0.6 for the rest of the sortie.
@@ -209,14 +207,13 @@ function adaptResolution(dt) {
   ratioTimer += dt;
   if (stressed || ratioTimer < 2 || frameTimes.length < 60) return;
   ratioTimer = 0;
-  const next = nextQuality(frameTimes.slice(-120), pixelRatio, basePixelRatio(), MOBILE ? 1 : 0.6, post.samples);
-  const lean = next.samples < post.samples ? -1 : Math.sign(next.ratio - pixelRatio);
+  const next = nextPixelRatio(frameTimes.slice(-120), pixelRatio, basePixelRatio(), MOBILE ? 1 : 0.6);
+  const lean = Math.sign(next - pixelRatio);
   // Two decisions in a row the same way before a step, so a window sitting on a threshold does not
   // ping-pong the ratio: every step reallocates the MSAA scene target and both bloom targets.
   if (!lean || lean !== ratioLean) { ratioLean = lean; return; }
   ratioLean = 0;
-  if (next.samples !== post.samples) { post.setSamples(next.samples); return; }
-  pixelRatio = next.ratio;
+  pixelRatio = next;
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight, false);
   post.resize();
@@ -675,7 +672,6 @@ function metrics() {
     slowFraction,
     resolution: [canvas.width, canvas.height],
     pixelRatio: renderer.getPixelRatio(),
-    msaa: post.samples,
     drawCalls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
   };
@@ -712,7 +708,6 @@ function benchmark(frames = 240, dt = 1 / 60) {
     drawCalls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
     pixelRatio: renderer.getPixelRatio(),
-    msaa: post.samples,
     resolution: [canvas.width, canvas.height],
   };
 }
@@ -722,7 +717,6 @@ function benchmark(frames = 240, dt = 1 / 60) {
 function stress(on = true) {
   stressed = !!on;
   pixelRatio = stressed ? 2 : basePixelRatio();
-  post.setSamples(BASE_SAMPLES);
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight, false);
   post.resize();

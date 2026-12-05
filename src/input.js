@@ -83,14 +83,28 @@ export class Input {
 
   allowLeave() { this.leaveGuard = false; }
 
+  // The leave prompt's listener is on the page only while a sortie runs: in Firefox any beforeunload
+  // listener keeps a page out of the back/forward cache, and the menu has nothing to lose.
+  get running() { return this._running; }
+  set running(value) {
+    this._running = !!value;
+    if (this._running === !!this.onLeave) return;
+    if (this._running) {
+      this.onLeave = (event) => {
+        if (!this.leaving) return;
+        // The standard way to ask, and the legacy returnValue some browsers still read.
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', this.onLeave);
+    } else {
+      window.removeEventListener('beforeunload', this.onLeave);
+      this.onLeave = null;
+    }
+  }
+
   attach() {
     const canvas = this.canvas;
-    window.addEventListener('beforeunload', (event) => {
-      if (!this.leaving) return;
-      // The standard way to ask, and the legacy returnValue some browsers still read.
-      event.preventDefault();
-      event.returnValue = '';
-    });
     canvas.addEventListener('mousedown', (event) => {
       // Under the virtual lock the touch layer owns the view, and a tap is never a gun event.
       if (!this.running || this.virtualLock) return;

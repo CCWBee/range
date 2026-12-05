@@ -57,3 +57,24 @@ function shotsOver(seconds, fps, period, firing = () => true) {
   assert.equal(again.shots, 0, 'a quick release and press does not beat the period');
   pass('idle time is not banked and a quick re-press waits its period', {});
 }
+
+{
+  // The rule before the fix, kept as a reference so the audit's numbers can be reproduced: the timer
+  // went back to the full period after each shot, so the leftover of a frame was thrown away and the
+  // rate followed the frame rate (24, 27, 25, 30 and 29 rounds over 2 s at 24, 40, 50, 60 and 144).
+  const oldRule = (seconds, fps, period) => {
+    let timer = 0, shots = 0;
+    for (let i = 0, n = Math.round(seconds * fps); i < n; i++) {
+      timer -= 1 / fps;
+      if (timer <= 0) { shots++; timer = period; }
+    }
+    return shots;
+  };
+  const rates = [24, 40, 50, 60, 144];
+  const before = rates.map((fps) => oldRule(2, fps, GUN_PERIOD.typhoon));
+  const after = rates.map((fps) => shotsOver(2, fps, GUN_PERIOD.typhoon));
+  assert.deepEqual(before, [24, 27, 25, 30, 29], 'the old rule reproduces the audit numbers');
+  assert(Math.max(...before) - Math.min(...before) >= 5, 'and it spread by five rounds or more across frame rates');
+  assert(Math.max(...after) - Math.min(...after) <= 1, 'the carried-over timer holds the spread to one round');
+  pass('the old rule spread by frame rate, the new one does not', { before, after });
+}

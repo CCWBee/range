@@ -11,7 +11,10 @@ const pass = (name, data) => console.log('PASS', name, JSON.stringify(data));
 
 function stage() {
   const listeners = {};
-  const target = () => ({ addEventListener(type, fn) { (listeners[type] ||= []).push(fn); } });
+  const target = () => ({
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
+  });
   globalThis.window = { ...target(), innerWidth: 1280, innerHeight: 720 };
   globalThis.document = { ...target(), pointerLockElement: null };
   const canvas = target();
@@ -20,7 +23,7 @@ function stage() {
     for (const fn of listeners[type] || []) fn(e);
     return e;
   };
-  return { canvas, send, input: new Input(canvas) };
+  return { canvas, send, listeners, input: new Input(canvas) };
 }
 const button = (text) => {
   const attributes = {};
@@ -87,4 +90,19 @@ const button = (text) => {
   input.running = false;
   assert.equal(send('beforeunload').defaultPrevented, false, 'and back at the menu it is off again');
   pass('the leave prompt guards a running sortie only', {});
+}
+
+{
+  // A beforeunload listener keeps a page out of Firefox's back/forward cache, so the menu has none.
+  const { input, listeners } = stage();
+  const count = () => (listeners.beforeunload || []).length;
+  assert.equal(count(), 0, 'no listener on the intro');
+  input.running = true;
+  input.running = true;
+  assert.equal(count(), 1, 'one listener while a sortie runs, however often it is set');
+  input.running = false;
+  assert.equal(count(), 0, 'none again at the menu');
+  input.running = true;
+  assert.equal(count(), 1, 'and one for the next sortie');
+  pass('the leave listener is on the page only while a sortie runs', {});
 }
