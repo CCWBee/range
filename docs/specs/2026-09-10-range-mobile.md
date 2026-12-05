@@ -124,8 +124,8 @@ The thesis and the tokens are in `docs/DESIGN.md`. In touch mode:
 - Both tiers read the packed library (`assets/library.json` and `library.bin`, version 3 from
   `tools/pack_library.py`): positions and uv as uint16 inside each part's bounds, normals int8,
   colour uint8, uint16 indices where a part fits; 6.8 MB against the exporter's 15.7 MB (9.7 MB on
-  28 November 2026, with the Wyvern, fleet, landmarks and shore added and the settlement's unused uv
-  dropped by `tools/pack_library.py`, since its materials sample no texture), with the
+  28 November 2026, with the Wyvern, fleet, landmarks and shore added; 8.1 MB on 5 December 2026 once
+  `tools/pack_library.py` dropped the settlement's unused uv, since its materials sample no texture), with the
   terrain block dropped since physics and the world read the grid from `src/jersey.js`. Both tiers
   also carry that grid as a base64 int16 array (0.1 m) decoded into a `Float32Array` in place of
   the 1.5 MB JSON text; `physics.js` only ever indexes it. The desktop bundle went from 38.1 MB to
@@ -144,7 +144,8 @@ The thesis and the tokens are in `docs/DESIGN.md`. In touch mode:
   draw under a pixel on the 2048 road map) and the rest thinned to 8 m (63,655 points to 22,301 in
   2,711 ways). Land cover rings thinned to 10 m (35,141 points to 30,589). Textures resized to at
   most 768 (sprites 256), JPEG quality 80 for opaque images, PNG for alpha; both skins kept (the
-  heritage one is 79 KB encoded). Result on 28 November 2026: library 3.4 MB, textures 1.6 MB, page 10.9 MB against a
+  heritage one is 79 KB encoded). Result on 28 November 2026: library 3.8 MB, page 12.1 MB; on 5 December 2026, with the unused uv
+  dropped: library 3.4 MB, textures 1.6 MB, page 10.9 MB against a
   15 MB assert, byte counts printed. (The 10 September figures, library 2.6 MB and page 8.9 MB,
   were the distance cut's.)
 - Redirect: the desktop bundle gets one inline script at the top of head, before the module script,

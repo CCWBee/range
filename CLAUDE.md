@@ -41,7 +41,7 @@ thesis, tokens and the primitive registry.
   `og-range-card-2026-11-04.mp4` (og:video, a 6 s loop whose frame 0 is that card, made by
   `tools/thumb/loop.py` on branch `look`), both 1200 × 630.
   `index.html` names them in its `og:` and `twitter:` tags, directly after the meta description so
-  they sit inside the first 4,096 bytes of the 23.5 MB desktop bundle; `tools/build.py` asserts that
+  they sit inside the first 4,096 bytes of the 23.6 MB desktop bundle; `tools/build.py` asserts that
   for both bundles and copies the folder to `dist/social/`. To replace them, add new files with a new
   dated name (the Worker caches `/social/*` for a year as immutable, so a name is never reused),
   change the URLs and the alt text in `index.html`, and leave the old files until the new ones
@@ -100,7 +100,10 @@ no pill labels, no decorative dots, no emoji icons.
 - Weight: `node tools/bundle_sizes.mjs` prints the raw, gzip and brotli bytes of both bundles and the
   settlement uv total; `node tools/qa_weight.mjs [--tier mobile] --out <dir>` photographs fixed St
   Helier, town and airframe poses and prints `renderer.info` draw calls, triangles and uv bytes, so a
-  before and after of a weight change compares pixels and cost.
+  before and after of a weight change compares pixels and cost. It drives headless Chrome with the GPU
+  flag, so run it only through the runner (`python E:/claude-projects/_tools/remote-runner/run.py run
+  --machine browser --tree <worktree> -- "node tools/qa_weight.mjs ..."`, with `JFD_DESIGN_QA` set on
+  the runner), never bare on this PC; the same goes for `qa_boot.mjs` and `qa_touch.mjs`.
 - Touch layer on a desktop: open either bundle with `?touch=1` (drag aims; no sensors), inject a
   tilt with `window.range.touch.simulate(beta, gamma)`, or stage the overlay with
   `window.range.touchDemo('cloud')`. The layout frame: `node E:\claude-projects\design\tools\qa\shot.mjs --url "file:///E:/claude-projects/range/dist/mobile.html?touch=1" --out screenshots\touch-mobile.png --width 932 --height 430 --wait 3500 --eval "window.range.touchDemo('cloud')"`.

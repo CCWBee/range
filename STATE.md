@@ -61,6 +61,21 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   IAS ceiling near 135 m/s against the real 616 km/h, rockets with no hp model), the `landmark_granite`
   retint, generic buildings, cliffs and harbour refinement, the Typhoon gear, pylon and canopy Blender
   audit, and a simplification sweep.
+- **Build-weight pass, 5 December 2026 (branch `fix/build`)**: checks owed after it lands, and choices
+  that are the agent's, open to change by Charles. After landing, watch the first `Publish RANGE` run
+  (the new `python tools/test_build.py` step runs on CI's Pillow 12.3.0 and numpy 2.5.3, not the
+  versions on this PC), then confirm the paths filter in `.github/workflows/pages.yml`: a push of only
+  `STATE.md` must start no run, and a README credits edit or any code push must start one; write the
+  result here. Working choices: `MOBILE_SETTLEMENT_BUDGET` is 1,750,000 (the settlement is 1,615,920
+  bytes), not the audit's 2.2 MB, so a re-export that adds about 135 KB fails the build until the
+  constant is raised, which is the point of the assert; it sits with the R13 size-budget decision.
+  Sky and concrete keep their q92 encoding so the picture is identical. The heritage skin is now a q90
+  full-chroma JPEG: 22,703 of 921,600 pixels of the side view differ by more than 2 levels (maximum 29),
+  see `out/batch2b/weight-before/jet-heritage.png` against `weight-after/jet-heritage.png` in the build
+  worktree; Charles to accept it or ask for a higher quality. The R19 desktop boot timing (one SwiftShader
+  run each, slower after) is not settled: repeat `qa_boot` on the desktop tier on a quiet machine before
+  ruling esbuild in or out. Any other branch that repacks the library must run
+  `python tools/pack_library.py --strip-uv` afterwards.
 
 ## Next action
 
