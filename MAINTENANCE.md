@@ -22,8 +22,9 @@ RANGE, the self-contained three.js flight demo over Jersey, as a live site.
   because `dist/index.html` was 29,672,355 bytes (28.3 MiB; `dist/mobile.html` about 11.1 MB), over
   the 25 MiB per-file cap on Workers assets and Pages, so Cloudflare could not host the file directly.
   The December 2026 build-weight pass (opaque skins as JPEG, the settlement's unused uv dropped,
-  minified three.js) took it to 23,555,636 bytes (22.5 MiB) and `dist/mobile.html` to 10,906,179, so
-  the cap no longer forces the proxy; keeping it is Charles's call (audit item R13).
+  minified three.js) took it to 23,555,636 bytes (22.5 MiB) and `dist/mobile.html` to 10,906,179; with
+  the world batch's terrain and texture cuts landed beside it (`land/2026-11-28`) the pair is 23,256,626
+  and 10,834,437 bytes, so the cap no longer forces the proxy; keeping it is Charles's call (audit item R13).
   It 301s http to https, answers only `/`, `/index.html`, `/mobile.html`, `/mobile`,
   `/apple-touch-icon.png`, `/RANGE.zip` and anything under `/social/` (the og:video and its poster;
   every other path is the local 404 page with no upstream fetch), allows GET and HEAD
@@ -105,7 +106,7 @@ rebuild does not drift with PyPI; bump the pins deliberately.
   `ccwbee.github.io/range` to `range.charlesbee.org`, and the proxy would fetch its own redirect.
 - Making the repo private deletes its Pages config (the qr-decoder outage of 28 July 2026), which
   takes down both addresses.
-- The per-file cap is why this was a proxy. The desktop bundle is now under 25 MiB (23,555,636 bytes, 5 December 2026),
+- The per-file cap is why this was a proxy. The desktop bundle is now under 25 MiB (23,256,626 bytes on `land/2026-11-28`, 5 December 2026),
   so an assets Worker could host `dist/` directly and the proxy could go; that is Charles's decision (audit item R13).
 - Not built: meshopt compression of the library. Measured on 5 December 2026 on the bytes each page embeds, as base64
   then gzip: 0.93 MB less on the desktop page and 0.40 MB less on the phone's (0.3 MB less in brotli), against a

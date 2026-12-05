@@ -41,7 +41,7 @@ thesis, tokens and the primitive registry.
   `og-range-card-2026-11-04.mp4` (og:video, a 6 s loop whose frame 0 is that card, made by
   `tools/thumb/loop.py` on branch `look`), both 1200 × 630.
   `index.html` names them in its `og:` and `twitter:` tags, directly after the meta description so
-  they sit inside the first 4,096 bytes of the 23.6 MB desktop bundle; `tools/build.py` asserts that
+  they sit inside the first 4,096 bytes of the 23.3 MB desktop bundle; `tools/build.py` asserts that
   for both bundles and copies the folder to `dist/social/`. To replace them, add new files with a new
   dated name (the Worker caches `/social/*` for a year as immutable, so a name is never reused),
   change the URLs and the alt text in `index.html`, and leave the old files until the new ones
@@ -63,8 +63,8 @@ no pill labels, no decorative dots, no emoji icons.
 ## Run
 
 - Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library, world, fleet
-  and shore acceptance tests, chained; every line prints `PASS`). This is the project's check command. The chain ends with
-  `test_gun.mjs` (the gun's rate of fire at five frame rates) and `test_input.mjs` (the M key, the
+  and shore acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+  The chain ends with `test_gun.mjs` (the gun's rate of fire at five frame rates) and `test_input.mjs` (the M key, the
   sound state and the leave prompt), so this one command covers them.
   `tools/test_world.mjs` (chained from it) calls the terrain, tree-cell and clutter-cell builders and
   asserts what they return, not how the world looks.
@@ -97,8 +97,12 @@ no pill labels, no decorative dots, no emoji icons.
   so a job through `_tools/remote-runner/run.py` that includes `python tools/build.py` fails on them.
   Build on this PC, which has Python. `dist/` is gitignored, so the runner never syncs it either, and
   the browser harnesses (`qa_fleet.mjs` and the rest) need it on the runner: ship it for the job with
-  `git add -N -f dist/index.html`, then `git rm --cached dist/index.html` after. They also need
-  `design/tools/qa/cdp.mjs` beside the tree (copy `$JFD_DESIGN_QA` to `../design/tools/qa` in the job).
+  `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
+  shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
+  `qa_shell`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight` and `qa_black_frames` read the design library's
+  `cdp.mjs` from `$JFD_DESIGN_QA`, which the runner sets; `qa_fleet`, `qa_east_coast`, `qa_hud_feedback`,
+  `qa_pause_menu` and `qa_refinement` still look for `../design/tools/qa/cdp.mjs` beside the tree, so a
+  job running one of them copies `$JFD_DESIGN_QA` there first.
 - The tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the
   return from portrait). `tools/test_touch.mjs` drives that through the real constructor with the page
   stubbed, but only a phone shows that the next sensor sample reads level: on the Pages URL (sensors

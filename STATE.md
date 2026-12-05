@@ -2,6 +2,14 @@
 
 ## Where it stands
 
+5 December 2026: four of the five fix batches from the 28 November audit (`out/2026-11-28-audit.md`, untracked in the main checkout)
+are merged on branch `land/2026-11-28` (worktree `_worktrees/range-land`, off `2b66584`), in the
+order world, build, shell, combat. Nothing is pushed and `master` is unchanged: a push publishes
+Pages, so it waits for Charles. Batch 4 (HUD writes and label placement, R05 and R32) did not
+complete and is not built; its branch `fix/hud` sits at `2b66584` with nothing on it. The merged
+desktop page is 23,256,626 bytes (9,134,536 brotli) against `master`'s 30,686,370 (13,873,322); the
+phone page is 10,834,437 (4,000,000 brotli) against 12,113,496 (4,451,977).
+
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
 that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
 loop cropped below its wordmark (`assets/loading/`, inlined by `build.py`); the flavour text is gone.
@@ -30,7 +38,8 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
 
 ## Open threads
 
-- **On-device phone check** of the live build: `range.bootTimes` in the phone's console (a
+- **On-device phone check** of the live build (and, after the landing reaches Pages, turn the phone
+  between its two landscapes and check the aircraft stays level without RECENTRE, audit R41): `range.bootTimes` in the phone's console (a
   `compileWait` above 0 and a small `firstFrame` mean the parallel-compile path ran, which nothing
   here can exercise), the two stacked switches, the Wyvern's props and cockpit column (ROCKET and
   TORPEDO caps), swipe-to-look feel, frame cost.
@@ -56,7 +65,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   browser: Brave on this PC, or Charles's yes to the capped headless harness. The thumbnail and share
   card are a Cycles render of the jet over the south-west coast at dusk, private until the licence
   decision.
-- **World geometry batch (branch `fix/world`, not landed)**: open items after its review.
+- **World geometry batch (`fix/world`, merged on `land/2026-11-28`, not pushed)**: open items after its review.
   The ocean half of the sea overdraw (R03) is not done: the sea is opaque, writes no depth and draws
   before the land, so every pixel under the island is still shaded for the sea, and drawing it after
   the world would hide the torpedo, the coaster's hull and wrecks that sit under the surface. Only the
@@ -83,7 +92,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   IAS ceiling near 135 m/s against the real 616 km/h, rockets with no hp model), the `landmark_granite`
   retint, generic buildings, cliffs and harbour refinement, the Typhoon gear, pylon and canopy Blender
   audit, and a simplification sweep.
-- **Build-weight pass, 5 December 2026 (branch `fix/build`)**: checks owed after it lands, and choices
+- **Build-weight pass, 5 December 2026 (`fix/build`, merged on `land/2026-11-28`, not pushed)**: checks owed after it reaches `master`, and choices
   that are the agent's, open to change by Charles. After landing, watch the first `Publish RANGE` run
   (the new `python tools/test_build.py` step runs on CI's Pillow 12.3.0 and numpy 2.5.3, not the
   versions on this PC), then confirm the paths filter in `.github/workflows/pages.yml`: a push of only
@@ -93,16 +102,33 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   constant is raised, which is the point of the assert; it sits with the R13 size-budget decision.
   Sky and concrete keep their q92 encoding so the picture is identical. The heritage skin is now a q90
   full-chroma JPEG: 22,703 of 921,600 pixels of the side view differ by more than 2 levels (maximum 29),
-  see `out/batch2b/weight-before/jet-heritage.png` against `weight-after/jet-heritage.png` in the build
-  worktree; Charles to accept it or ask for a higher quality. The R19 desktop boot timing (one SwiftShader
+  see `out/land/heritage/jet-heritage-before.png` against `jet-heritage-after.png` in the landing
+  worktree (untracked, copied from the build worktree); Charles to accept it or ask for a higher quality. The R19 desktop boot timing (one SwiftShader
   run each, slower after) is not settled: repeat `qa_boot` on the desktop tier on a quiet machine before
   ruling esbuild in or out. Any other branch that repacks the library must run
   `python tools/pack_library.py --strip-uv` afterwards.
+- **Shell batch (`fix/shell`, merged on `land/2026-11-28`, not pushed)**: R04 (the light gate) and R09
+  (the MSAA ladder) were built, measured on a GTX 1660, gave nothing and were taken out; CLAUDE.md
+  Gotchas has the numbers and says what would justify a retry. Left for Charles: whether the desktop
+  SOUND button should read `SOUND ON · M` (the brief asked only for the help line; the reviewers
+  disagreed), the R30 Ctrl binding, and whether leaving after a crash or on the stop screen should
+  still prompt (the guard keys on `running`, which stays true there), which goes with the R33 sortie
+  result.
+- **Combat batch (`fix/combat`, merged on `land/2026-11-28`, not pushed)**: R44 sweeps a gun round
+  against the target from its position one step back, up to about 1.7 m off for the MiG against a
+  5.2 m hit radius; sweeping from a `previousPosition` saved at the start of the frame would close
+  that. The allocation probe reads about 36 MB over 7,200 steps (from 57.5 MB) with the seeker
+  sequence hash `57297a0e99db24ee` unchanged; the rest is outside the brief. The unused `bombStep`
+  import in `src/hud.js` (R23's HUD part) waits for batch 4.
+- **HUD batch not built**: R05 (HUD write caches) and R32 (labels drawn over the player's aircraft)
+  from audit batch 4. Start it from `land/2026-11-28` (or `master` once that lands), not from `fix/hud`.
 
 ## Next action
 
-The on-device phone check above; then Charles approves the push and the `wrangler deploy` for the
-audit fixes.
+Charles reviews `land/2026-11-28` and decides whether to merge it into `master` and push (which
+publishes Pages); then watch the first `Publish RANGE` run and the paths-filter checks in the
+build-weight thread, and do the phone checks above. The audit's open decisions (R30, R33, R34, R13,
+R20, R16, R35 and R37, R36, R38, R40, R15) are listed in `out/2026-11-28-audit.md`.
 
 ## Gotchas
 
