@@ -144,7 +144,7 @@ The thesis and the tokens are in `docs/DESIGN.md`. In touch mode:
   draw under a pixel on the 2048 road map) and the rest thinned to 8 m (63,655 points to 22,301 in
   2,711 ways). Land cover rings thinned to 10 m (35,141 points to 30,589). Textures resized to at
   most 768 (sprites 256), JPEG quality 80 for opaque images, PNG for alpha; both skins kept (the
-  heritage one is 79 KB encoded). Result on 28 November 2026: library 3.4 MB, textures 1.6 MB, page 11.5 MB against a
+  heritage one is 79 KB encoded). Result on 28 November 2026: library 3.4 MB, textures 1.6 MB, page 10.9 MB against a
   15 MB assert, byte counts printed. (The 10 September figures, library 2.6 MB and page 8.9 MB,
   were the distance cut's.)
 - Redirect: the desktop bundle gets one inline script at the top of head, before the module script,

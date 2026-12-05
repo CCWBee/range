@@ -214,6 +214,14 @@ class TextureEncoding(unittest.TestCase):
         self.assertEqual(mime, 'image/jpeg')
         self.assertEqual(data, path.read_bytes())
 
+    def test_the_sky_and_the_runway_keep_the_encoding_they_always_had(self):
+        for stem in ('sky', 'concrete'):
+            path = self.save(stem + '.png', self.smooth())
+            data = decode(build.encode_texture(stem, path, 'desktop')[0])[1]
+            expected = io.BytesIO()
+            Image.open(path).convert('RGB').save(expected, format='JPEG', quality=92)
+            self.assertEqual(data, expected.getvalue(), stem)
+
     def test_the_jpeg_stays_close_to_the_source(self):
         path = self.save('skin.png', self.smooth())
         data = decode(build.encode_texture('skin', path, 'desktop')[0])[1]

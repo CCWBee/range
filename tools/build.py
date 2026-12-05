@@ -83,6 +83,12 @@ def encode_texture(stem,path,tier):
         if alpha:image.save(stream,format='PNG',optimize=True);mime='image/png'
         else:image.save(stream,format='JPEG',quality=80,optimize=True);mime='image/jpeg'
         data=stream.getvalue()
+    elif stem in ('sky','concrete'):
+        # Kept at the encoding they always had (q92, default chroma): re-encoding them at q90 would save
+        # 28 KB and change the sky and the runway by a few levels, and the rule for the look is that a
+        # size change leaves the picture identical.
+        stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=92)
+        data=stream.getvalue();mime='image/jpeg'
     elif not alpha and path.suffix=='.png':
         # An opaque PNG ships as a JPEG: the two skins were 3.7 MB as PNG and 0.5 MB at q90 (R11 of
         # the 28 November 2026 audit). Full chroma, since the heritage skin's roundel and stripe edges
