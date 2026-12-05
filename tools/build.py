@@ -18,7 +18,7 @@ root=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(root/'tools'))
 from pack_library import read_v3, write_v3, select, pack
 
-SPRITES={'grass_tuft','gorse','tree_card','cloud_1','cloud_2','cloud_3'}
+SPRITES={'grass_tuft','gorse','cloud_1','cloud_2','cloud_3'}
 SETTLEMENT_BUDGET=1_500_000
 MOBILE_BUDGET=15_000_000
 DESKTOP_BUDGET=40_000_000

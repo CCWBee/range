@@ -3,6 +3,7 @@
 //   node tools/qa_render_counts.mjs --out out/batch1/before            counts and captures, both tiers
 //   node tools/qa_render_counts.mjs --out out/x --tier mobile --poses coast,open350   a subset
 //   node tools/qa_render_counts.mjs --compare out/batch1/before out/batch1/after
+//   node tools/qa_render_counts.mjs --out out/x --stress   the same, after range.stress(true)
 //
 // For each tier it loads the built bundle (dist/index.html, dist/mobile.html?touch=1) in headless
 // Chrome, stages each pose, draws one frame through the post chain with the wave phase pinned, and
@@ -11,6 +12,10 @@
 // RGBA and stored gzipped, so --compare can say how many pixels differ rather than guess from a
 // screenshot. Each pose is drawn twice and the two frames compared first: a capture that is not
 // identical to itself cannot show that a change left the picture alone.
+//
+// Triangles and draw calls do not depend on the pixel ratio, so --stress (pixel ratio 2, as the
+// benchmark uses) leaves the counts as they are and only changes the size of the frames; the default
+// is the unstressed ratio. Pixel comparisons are only between runs made with the same flag.
 //
 // Headless runs on SwiftShader, so a triangle or call count is real and a frame time is not: this
 // reports no times. Run it through the runner (--machine browser) rather than on this PC.
@@ -115,6 +120,7 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     for (let i = 0; i < 480 && !await page.eval('!!window.range'); i++) await sleep(250);
     await page.eval(waterPoses);
     await page.eval(HELPERS);
+    if (args.includes('--stress')) await page.eval('range.stress(true)');
     await sleep(1500); // let the loop's last scheduled frame run out
     counts[tier] = {};
     for (const [pose, own] of POSES) {

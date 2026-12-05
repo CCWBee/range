@@ -16,7 +16,7 @@ const JPEG_FIRST = ['jpg', 'jpeg', 'png'];
 // this list); the dev page resolves them under textures/ trying .jpg before .png.
 export const TEXTURE_STEMS = [
   'concrete', 'concrete_normal', 'moor', 'tarmac', 'corrugated', 'grime', 'sky',
-  'grass_tuft', 'gorse', 'tree_card', 'cloud_1', 'cloud_2', 'cloud_3',
+  'grass_tuft', 'gorse', 'cloud_1', 'cloud_2', 'cloud_3',
   'airframe', 'airframe_normal',
   'raf_typhoon_heritage',
 ];
