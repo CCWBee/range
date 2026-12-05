@@ -105,7 +105,10 @@ rebuild does not drift with PyPI; bump the pins deliberately.
   `ccwbee.github.io/range` to `range.charlesbee.org`, and the proxy would fetch its own redirect.
 - Making the repo private deletes its Pages config (the qr-decoder outage of 28 July 2026), which
   takes down both addresses.
-- The per-file cap is why this is a proxy. If the desktop bundle ever drops under 25 MiB, an
-  assets Worker could host `dist/` directly and the proxy could go.
+- The per-file cap is why this was a proxy. The desktop bundle is now under 25 MiB (23,555,636 bytes, 28 November 2026),
+  so an assets Worker could host `dist/` directly and the proxy could go; that is Charles's decision (audit item R13).
+- Not built: meshopt compression of the library. Measured on 28 November 2026 on the bytes each page embeds, as base64
+  then gzip: 0.93 MB less on the desktop page and 0.40 MB less on the phone's (0.3 MB less in brotli), against a
+  1 MB bar and a decoder to vendor. Dropping the normals would save 0.30 MB, the colour channel 0.03 MB.
 - Two owner decisions are still open (see `STATE.md` and `PROJECTS.md`): a licence file, and
   whether the Crown-copyright Typhoon adaptation may stay in a public repo.
