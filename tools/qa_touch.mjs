@@ -27,7 +27,10 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs'
+// The design library's browser tools: beside this tree on this PC, or at JFD_DESIGN_QA on a runner.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? pathToFileURL(path.join(process.env.JFD_DESIGN_QA, 'cdp.mjs')).href
+  : new URL('../../design/tools/qa/cdp.mjs', import.meta.url).href)
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
