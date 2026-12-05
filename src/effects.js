@@ -5,10 +5,10 @@
 // Everything that can be many at once is one instanced billboard mesh with a per-instance alpha,
 // so a busy frame still costs one draw call per effect class.
 import * as THREE from '../vendor/three.module.js';
-import { bombStep, terrainHeight, groundHeight } from '../physics.js';
+import { terrainHeight, groundHeight } from '../physics.js';
 import { NOISE_GLSL } from './world.js';
 import { JERSEY } from './jersey.js';
-import { guidedBombStep } from './engagement.js';
+import { guidedBombStep, proximityPass } from './engagement.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -171,7 +171,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
 
   buildTracers() {
     if(this.library.has('practice_ship')) {
-      const mesh=this.library.asset('practice_ship');mesh.position.set(4400,-82.6,-4300);
+      const mesh=this.library.asset('practice_ship');mesh.position.set(4400,JERSEY.seaLevel,-4300);
       mesh.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});this.scene.add(mesh);
       this.targets.push({mesh,position:mesh.position.clone().add(V3(0,4,0)),home:mesh.position.clone(),name:'PRACTICE COASTER',ship:true,hp:12,maxHp:12,destroyed:false,wreck:null});
     }
@@ -410,16 +410,16 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
         bomb.age+=dt;
         if(!bomb.inWater){
           bomb.velocity.y-=9.81*dt;bomb.position.addScaledVector(bomb.velocity,dt);
-          if(bomb.position.y<=-82.6){
-            const valid=terrainHeight(bomb.position.x,bomb.position.z)<-82.6&&Math.abs(bomb.velocity.y)<48&&bomb.velocity.length()<150;
-            if(valid){bomb.inWater=true;bomb.velocity.y=0;bomb.velocity.setLength(21);bomb.position.y=-83.1;}
+          if(bomb.position.y<=JERSEY.seaLevel){
+            const valid=terrainHeight(bomb.position.x,bomb.position.z)<JERSEY.seaLevel&&Math.abs(bomb.velocity.y)<48&&bomb.velocity.length()<150;
+            if(valid){bomb.inWater=true;bomb.velocity.y=0;bomb.velocity.setLength(21);bomb.position.y=JERSEY.seaLevel-.5;}
             else impact=true;
           } else if(bomb.position.y<=groundHeight(bomb.position.x,bomb.position.z))impact=true;
         }else{
           bomb.position.addScaledVector(bomb.velocity,dt);
-          if(terrainHeight(bomb.position.x,bomb.position.z)>-83.2||bomb.age>100)impact=true;
+          if(terrainHeight(bomb.position.x,bomb.position.z)>JERSEY.seaLevel-.6||bomb.age>100)impact=true;
           bomb.wake=(bomb.wake||0)+dt;
-          if(bomb.wake>.1){bomb.wake=0;this.spray.spawn({position:bomb.position.clone().setY(-82.4),velocity:V3(0,.1,0),size:2,alpha:.6,life:2});}
+          if(bomb.wake>.1){bomb.wake=0;this.spray.spawn({position:bomb.position.clone().setY(JERSEY.seaLevel+.2),velocity:V3(0,.1,0),size:2,alpha:.6,life:2});}
           for(const t of this.targets)if(t.ship&&!t.destroyed&&t.position.distanceTo(bomb.position)<25){this.destroyTarget(t);impact=true;}
         }
       } else impact=guidedBombStep(bomb, this.engagement?.laser, dt);
@@ -444,7 +444,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     // per-shot loop: one reused Vector3 per target, not two allocated per shot-per-target per frame.
     const centres = (this._gunCentres ||= []);
     for (let ti = 0; ti < this.targets.length; ti++) (centres[ti] ||= V3()).copy(this.targets[ti].position).y += 1;
-    const prevShot = (this._prevShot ||= V3());
+    const prevShot = (this._prevShot ||= V3()), targetStart = (this._targetStart ||= V3());
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
       prevShot.copy(shot.position);
@@ -468,8 +468,10 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       }
       if(!hit && this.engagement)for(const target of this.engagement.airTargets){
         if(target.destroyed)continue;
-        line.closestPointToPoint(target.position,true,closest);
-        if(closest.distanceTo(target.position)<5.2){this.engagement.hitAir(target,1,closest);hit=true;break;}
+        // The target moves while the round flies, so it is swept over the same frame as the round:
+        // from where it was dt ago to where it is now, not tested at its end position alone.
+        const time=proximityPass(prevShot,shot.position,targetStart.copy(target.position).addScaledVector(target.velocity,-dt),target.position,5.2);
+        if(time!==null){this.engagement.hitAir(target,1,closest.lerpVectors(prevShot,shot.position,time));hit=true;break;}
       }
       const ground = groundHeight(shot.position.x, shot.position.z);
       if (!hit && shot.position.y < ground) {

@@ -321,6 +321,19 @@ export class Touch {
 
   recentre() { this.frame = null; this.roll = 0; this.pitch = 0; }
 
+  // The tilt frame is captured once, so a phone turned to the other landscape (a 180 degree flip)
+  // reads its roll near plus or minus pi against the old frame and banks the aircraft hard until
+  // the player finds RECENTRE. The next sample after a turn becomes the new neutral instead.
+  onScreenTurn() { if (this.active) this.recentre(); }
+
+  // screen.orientation where the browser has it, the older orientationchange event where it does not.
+  bindScreenTurn() {
+    const turned = () => this.onScreenTurn();
+    const orientation = typeof screen !== 'undefined' ? screen.orientation : null;
+    if (typeof orientation?.addEventListener === 'function') orientation.addEventListener('change', turned);
+    else window.addEventListener('orientationchange', turned);
+  }
+
   // Before input.aim() each frame: tilt into the saved aim, the slider into the throttle.
   update(dt, flight) {
     if (!this.active) return;
@@ -539,7 +552,12 @@ export class Touch {
 
     // Portrait pauses; the veil is CSS.
     const portrait = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : null;
-    portrait?.addEventListener?.('change', (event) => { if (event.matches && this.active) this.fire('pause'); });
+    // The return to landscape recentres, since the phone was held differently while the veil was up.
+    portrait?.addEventListener?.('change', (event) => {
+      if (event.matches && this.active) this.fire('pause');
+      else if (!event.matches) this.onScreenTurn();
+    });
+    this.bindScreenTurn();
 
     // The layer's own visibility listener, so src/input.js keeps doing exactly what it does now.
     // The hidden path reads document.visibilityState rather than the paused flag, so the order the

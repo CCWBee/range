@@ -9,6 +9,7 @@ import { AAM, Engagement, heatSignature, missileStep, guidedBombStep, predictBom
 import { Effects } from '../src/effects.js';
 import { Hud } from '../src/hud.js';
 import { Aircraft } from '../src/aircraft.js';
+import { JERSEY } from '../src/jersey.js';
 
 const V3=(...v)=>new THREE.Vector3(...v), dt=1/120;
 const pass=(name,data={})=>console.log('PASS',name,JSON.stringify(data));
@@ -302,5 +303,97 @@ delete globalThis.window;delete globalThis.document;
   }
   assert.equal(predictBombImpact(V3(6000,1590,-4000),V3(0,600,-200),null),null,'hide a prediction that times out');
   pass('climbing bomb prediction reaches impact or hides, never marks a point in the air');
+}
+{
+  // Gunnery against moving air traffic: the target is swept over the same frame as the round, so
+  // what is hit does not depend on the frame length. The MiG's 200 m/s is 6.7 m a frame at 30 fps,
+  // more than the 5.2 m hit radius, so a test at the end position alone misses a round that crossed
+  // its path early in the frame.
+  const scene=new THREE.Scene(),library={has:()=>true,asset:()=>new THREE.Group()};
+  const fx=new Effects(library,scene,new THREE.PlaneGeometry(1,1),null);
+  const aircraft={resetMissiles(){},resetRockets(){}};
+  const engagement=new Engagement(library,scene,fx,aircraft,null),target=engagement.airTargets[0];
+  const flight=airborne(V3(0,0,1));flight.position.set(0,1500,2500);
+  const report=[];
+  for(const frame of [1/30,1/60]) for(const [name,offsetY,crossing,hits] of [
+    ['crossing early in the frame',0,.1,true],['crossing late in the frame',0,.9,true],['a near miss beside the end position',8,.1,false]]) {
+    target.destroyed=false;target.hp=target.maxHp;target.position.set(0,1000,-1000);target.velocity.set(0,0,-200);
+    fx.shots.length=0;
+    // The round crosses the target's path at `crossing` of the way through the frame.
+    const along=target.position.clone().addScaledVector(target.velocity,-frame*(1-crossing));
+    fx.shots.push({position:V3(-900*frame*crossing,1000+offsetY,along.z),velocity:V3(900,0,0),age:0});
+    fx.update(frame,flight,null,0);
+    assert.equal(target.hp===target.maxHp-1,hits,`${name} at ${Math.round(1/frame)} Hz: hp ${target.hp}`);
+    assert.equal(fx.shots.length,hits?0:1,`${name} at ${Math.round(1/frame)} Hz: the round is spent only on a hit`);
+    report.push({frame:Math.round(1/frame),name,hit:hits});
+  }
+  pass('a gun round hits air traffic crossed mid-frame and misses beside it, at 30 and 60 Hz',report);
+}
+{
+  // The datum is JERSEY.seaLevel, not a number typed at each site: move it and the torpedo
+  // follows it into the water.
+  const saved=JERSEY.seaLevel;
+  try {
+    JERSEY.seaLevel=-80;
+    const scene=new THREE.Scene(),library={has:()=>true,asset:()=>new THREE.Group()};
+    const fx=new Effects(library,scene,new THREE.PlaneGeometry(1,1),null);
+    const flight=airborne(V3(0,0,1));flight.position.set(0,1500,2500);
+    const torpedo={mesh:new THREE.Group(),position:V3(6000,-79.5,-4000),velocity:V3(0,-20,-100),torpedo:true,age:0};
+    torpedo.mesh.position.copy(torpedo.position);torpedo.position=torpedo.mesh.position;
+    fx.bombs.push(torpedo);
+    fx.update(1/30,flight,null,0);
+    assert(torpedo.inWater,'a torpedo that reaches the datum enters the water');
+    assert(Math.abs(torpedo.position.y+80.5)<.01,`and runs half a metre under it, got ${torpedo.position.y}`);
+    // Its wake sprays 0.2 m above the datum.
+    torpedo.wake=1;fx.spray.live.length=0;
+    fx.update(1/30,flight,null,0);
+    assert(fx.spray.live.length>0&&Math.abs(fx.spray.live.at(-1).position.y+79.8)<.05,`the wake sprays just above the datum, got ${fx.spray.live.at(-1)?.position.y}`);
+    // A rocket is spent at the datum: half a metre under it is spent, half a metre over it flies on.
+    const engagement=new Engagement(library,scene,fx,{resetMissiles(){}},null);
+    const rocketAt=(y)=>({rocket:true,age:2,position:V3(6000,y,-4000),velocity:V3(0,0,-1),mesh:new THREE.Group(),trail:0,target:null});
+    engagement.missiles.push(rocketAt(-79.5));engagement.update(dt,flight,null);
+    assert.equal(engagement.missiles.length,1,'a rocket above the datum flies on');
+    engagement.missiles.length=0;engagement.missiles.push(rocketAt(-80.5));engagement.update(dt,flight,null);
+    assert.equal(engagement.missiles.length,0,'a rocket under the datum is spent');
+    pass('the torpedo enters the water at the configured sea level',{seaLevel:-80,y:+torpedo.position.y.toFixed(2)});
+  } finally { JERSEY.seaLevel=saved; }
+}
+{
+  // The seeker's one pass over the air targets: the hottest candidate wins, the first of equals, and
+  // the status names the stage that stopped the rest. Stationary targets (rate 0) keep their place.
+  const scene=new THREE.Scene(),library={has:()=>false,asset:()=>new THREE.Group()};
+  const fx=new Effects(library,scene,new THREE.PlaneGeometry(1,1),null);
+  const aircraft={resetMissiles(){}};
+  const engagement=new Engagement(library,scene,fx,aircraft,null);
+  const flight=airborne(V3(0,0,-1));flight.position.set(0,1000,0);
+  const post=(name,x,y,z,engine=1)=>({
+    name,mesh:new THREE.Group(),rotors:[],position:V3(x,y,z),velocity:V3(),engine,throttle:1,destroyed:false,hp:1,maxHp:1,
+    route:{rate:0,phase:0,radius:0,centre:[x,y,z],heat:engine,bank:0},
+  });
+  const settle=(targets)=>{
+    engagement.airTargets=targets;engagement.seeker.target=null;engagement.seeker.dwell=0;engagement.seeker.warm=1;
+    engagement.seeker.enabled=true;
+    engagement.update(dt,flight,null);
+    return engagement.seeker;
+  };
+  const left=post('left',-150,1000,-1500),right=post('right',150,1000,-1500);
+  assert.equal(heatSignature(left,flight.position),heatSignature(right,flight.position),'the pair is of equal heat');
+  assert.equal(settle([left,right]).target,left,'of equal heat the first listed is picked');
+  assert.equal(settle([right,left]).target,right,'and the order decides, not the name or the side');
+  const hotter=post('hotter',0,1000,-1500,1);hotter.throttle=1;
+  const cooler=post('cooler',0,1000,-1500,.8);
+  assert.equal(settle([cooler,hotter]).target,hotter,'a hotter target later in the list beats a cooler one before it');
+  assert.equal(engagement.seeker.status,'ACQUIRING');
+  const far=post('far',0,1000,-13000);
+  assert.equal(settle([far]).status,'IR TOO WEAK · CLOSE OR CHANGE ASPECT','in the cone, in sight and beyond acquisition range reads too weak');
+  assert.equal(engagement.seeker.target,null);
+  const buried=post('buried',0,-500,-4000);
+  assert.equal(settle([buried]).status,'TARGET MASKED','in the cone and behind the ground reads masked');
+  const behind=post('behind',0,1000,1500);
+  assert.equal(settle([behind]).status,'NO SEEKER CONTACT','a target behind the seeker is no contact');
+  const cold=post('cold',0,1000,-1500,0);
+  assert.equal(settle([cold]).status,'IR TOO WEAK · CLOSE OR CHANGE ASPECT','a target with no engine heat is too weak');
+  assert.equal(settle([left,right]).target,left,'and the seeker takes the next pair again after the change');
+  pass('the one-pass seeker keeps the first of equal heats and reports each stage that stops a target');
 }
 console.log('ALL ENGAGEMENT CHECKS PASS');

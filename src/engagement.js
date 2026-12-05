@@ -8,6 +8,11 @@ import { JERSEY } from './jersey.js';
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=THREE.MathUtils.clamp;
 const DEG=Math.PI/180;
+// Scratch vectors for the 120 Hz step. None is held across a call, and no function that uses one
+// calls another that does, so one set serves the module.
+const _relative=V3(),_travel=V3(),_motion=V3(),_probe=V3(),_toward=V3(),_rear=V3();
+const _forward=V3(),_right=V3(),_up=V3(),_back=V3(),_axisToTarget=V3(),_before=V3(),_end=V3();
+const _basis=new THREE.Matrix4(),WORLD_UP=V3(0,1,0);
 
 // Public identity: MBDA, 2023 ASRAAM datasheet (88 kg, 2.9 m, 166 mm).
 // https://www.mbda-systems.com/sites/mbda/files/2024-06/2023%20ASRAAM%20datasheet.pdf
@@ -18,8 +23,8 @@ export const AAM = Object.freeze({ name:'ASRAAM', burn:6, life:36, acquisition:1
 // Closest approach of two moving points during one simulation step. The fuse is independent
 // of seeker lock: a seeker losing the target beside the nose must not disable the warhead.
 export function proximityPass(a0, a1, b0, b1, radius = 18) {
-  const relative = a0.clone().sub(b0);
-  const travel = a1.clone().sub(a0).sub(b1.clone().sub(b0));
+  const relative = _relative.copy(a0).sub(b0);
+  const travel = _travel.copy(a1).sub(a0).sub(_motion.copy(b1).sub(b0));
   const time = clamp(-relative.dot(travel) / Math.max(1e-12, travel.lengthSq()), 0, 1);
   return relative.addScaledVector(travel, time).lengthSq() <= radius * radius ? time : null;
 }
@@ -30,16 +35,16 @@ export function clearSight(a,b) {
   // its last few samples rather than all 27 (the impact predictor runs it every step, ten times a
   // second).
   if (Math.min(a.y, b.y) > MAX_GROUND + .5) return true;
-  const p=V3();
+  const p=_probe;
   for(let i=1;i<28;i++) {p.lerpVectors(a,b,i/28);if(p.y<=MAX_GROUND+.5&&p.y<groundHeight(p.x,p.z)+.5)return false;}
   return true;
 }
 
 export function heatSignature(target, observer) {
   if(target.destroyed || !target.engine) return 0;
-  const toward=observer.clone().sub(target.position),distance=toward.length();
+  const toward=_toward.copy(observer).sub(target.position),distance=toward.length();
   toward.normalize();
-  const rear=target.velocity.clone().normalize().negate();
+  const rear=_rear.copy(target.velocity).normalize().negate();
   const aspect=.15+.85*Math.pow(Math.max(0,rear.dot(toward)),1.6);
   const throttle=clamp(target.throttle ?? target.engine,0,1);
   // The MiG-15 has no afterburner. Other aircraft may explicitly declare one.
@@ -189,7 +194,7 @@ export class Engagement {
     }
     this.elapsed+=dt;this.noticeTime=Math.max(0,this.noticeTime-dt);
     for(const target of this.airTargets) {
-      target.previousPosition = target.position.clone();
+      (target.previousPosition ||= V3()).copy(target.position);
       if(target.destroyed){
         target.age+=dt;
         if(target.age>=45){
@@ -218,8 +223,8 @@ export class Engagement {
       }
       trafficPose(target,this.elapsed);
       for(const rotor of target.rotors)rotor.mesh.rotation[rotor.axis]+=dt*35*rotor.sign;
-      const forward=target.velocity.clone().normalize(),right=forward.clone().cross(V3(0,1,0)).normalize(),up=right.clone().cross(forward);
-      const matrix=new THREE.Matrix4().makeBasis(right,up,forward.clone().negate());target.mesh.quaternion.setFromRotationMatrix(matrix);target.mesh.rotateZ(target.route.bank);
+      const forward=_forward.copy(target.velocity).normalize(),right=_right.copy(forward).cross(WORLD_UP).normalize(),up=_up.copy(right).cross(forward);
+      _basis.makeBasis(right,up,_back.copy(forward).negate());target.mesh.quaternion.setFromRotationMatrix(_basis);target.mesh.rotateZ(target.route.bank);
     }
     const s=this.seeker;
     if(s.enabled){
@@ -227,27 +232,35 @@ export class Engagement {
       const axis=flight.basis().forward;
       // The small circle is the seeker head; the larger circle is the acquisition envelope.
       s.direction.copy(axis);
-      const inCone=this.airTargets.filter(t=>!t.destroyed
-        &&axis.dot(t.position.clone().sub(flight.position).normalize())>Math.cos(AAM.cone*DEG));
-      const visible=inCone.filter(t=>clearSight(flight.position,t.position));
-      const candidates=visible.filter(t=>t.position.distanceTo(flight.position)<AAM.acquisition
-        &&heatSignature(t,flight.position)>AAM.threshold);
-      const target=candidates.sort((a,b)=>heatSignature(b,flight.position)-heatSignature(a,flight.position))[0]||null;
+      // One pass: the cone, then line of sight, then range and heat, keeping the hottest candidate
+      // (the first of equals, as the stable sort it replaces did) and counting each stage for the status.
+      const coneCos=Math.cos(AAM.cone*DEG);
+      let inCone=0,visible=0,target=null,hottest=-Infinity;
+      for(const t of this.airTargets){
+        if(t.destroyed)continue;
+        if(!(axis.dot(_axisToTarget.copy(t.position).sub(flight.position).normalize())>coneCos))continue;
+        inCone++;
+        if(!clearSight(flight.position,t.position))continue;
+        visible++;
+        if(!(t.position.distanceTo(flight.position)<AAM.acquisition))continue;
+        const heat=heatSignature(t,flight.position);
+        if(heat>AAM.threshold&&heat>hottest){hottest=heat;target=t;}
+      }
       if(target!==s.target)s.dwell=0;
       s.target=target;s.dwell=target&&s.warm===1?Math.min(1,s.dwell+dt/.65):0;s.locked=s.dwell===1;
       s.status=s.warm<1?'SEEKER WARMING':s.locked?'HEAT LOCK':target?'ACQUIRING':
-        visible.length?'IR TOO WEAK · CLOSE OR CHANGE ASPECT':inCone.length?'TARGET MASKED':'NO SEEKER CONTACT';
+        visible?'IR TOO WEAK · CLOSE OR CHANGE ASPECT':inCone?'TARGET MASKED':'NO SEEKER CONTACT';
       if(target)s.direction.copy(target.position).sub(flight.position).normalize();
     }
     if(this.laser.active && (!clearSight(flight.position,this.laser.point)||flight.position.distanceTo(this.laser.point)>7000)) {this.laser.active=false;this.message('LASER MASKED');}
     for(let i=this.missiles.length-1;i>=0;i--){
-      const m=this.missiles[i],before=m.position.clone();
+      const m=this.missiles[i],before=_before.copy(m.position);
       let expired;
       if(m.rocket){
         m.age+=dt;
         if(m.age<1.1)m.velocity.addScaledVector(m.velocity.clone().normalize(),220*dt);
         m.velocity.multiplyScalar(Math.exp(-dt*.018));m.velocity.y-=9.81*dt;m.position.addScaledVector(m.velocity,dt);
-        expired=m.age>18||m.position.y<=Math.max(-82.6,groundHeight(m.position.x,m.position.z));
+        expired=m.age>18||m.position.y<=Math.max(JERSEY.seaLevel,groundHeight(m.position.x,m.position.z));
       } else expired=missileStep(m,m.target,dt);
       m.mesh.quaternion.setFromUnitVectors(V3(0,0,-1),m.velocity.clone().normalize());
       m.trail+=dt;
@@ -256,7 +269,7 @@ export class Engagement {
       if (m.age > .2) for (const target of this.airTargets) {
         if (target.destroyed) continue;
         const time = proximityPass(before, m.position, target.previousPosition || target.position, target.position,m.rocket?3:18);
-        if (time !== null) { hit = target; m.position.lerpVectors(before, m.position.clone(), time); break; }
+        if (time !== null) { hit = target; m.position.lerpVectors(before, _end.copy(m.position), time); break; }
       }
       if(hit)this.hitAir(hit,10,m.position);
       if(m.rocket)for(const t of this.effects.targets)if(!t.destroyed&&proximityPass(before,m.position,t.position,t.position,t.ship?20:7)!==null){expired=true;break;}
