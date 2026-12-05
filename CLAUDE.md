@@ -199,6 +199,13 @@ no pill labels, no decorative dots, no emoji icons.
   element's own text and under everything `#touch` draws. The check is a staged paused cell whose ink
   is read off the PNG, not off the style: `screenshots\qa\paused`, and the brand's rendered
   luminance there must match the running frame's (0.85, against 0.134 before).
+- Fixed-pose captures (`tools/qa_weight.mjs`) showed the same frame whatever the pose, differed from run
+  to run by thousands of pixels, and never showed the airframe. Two causes: the dev camera follows
+  `input.devPosition`, not `camera.position`, so only the first pose of a page took effect; and the page's
+  own loop kept drawing the sea, cloud and flame between the pose and the screenshot. The poses set
+  `devPosition` with a YXZ rotation order, the page's `requestAnimationFrame` is stopped, the sea clock is
+  pinned and the HUD hidden. The check: the report's `cam` for each shot equals the pose asked for, and one
+  bundle captured twice differs in a few hundred pixels at most (the afterburner flame and one-level dither).
 - A rule written as `#touchWeapons .key` beats `.key.lit`, `.key.pressed` and `.key.locked` on
   specificity, so moving the cap material into an id-scoped rule silently kills every state the caps
   have. The material lives on `.key` itself, which is why the ENTER cap shares that selector rather

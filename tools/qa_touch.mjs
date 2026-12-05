@@ -21,8 +21,8 @@
 //   node tools/qa_touch.mjs --out screenshots\qa\intro --intro --states grey,heritage
 //     --stage-expr "window.range.setSkin(STATE)"
 //
-// Local QA only: it imports the shared harness at E:\claude-projects\design\tools\qa, so it does not
-// run in CI. Exits 1 when contrast.py reports a failure.
+// Not run in CI: it imports the shared harness at E:\claude-projects\design\tools\qa (JFD_DESIGN_QA on a
+// runner, with --no-contrast where the machine has no python). Exits 1 when contrast.py reports a failure.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
