@@ -16,10 +16,15 @@ from html.parser import HTMLParser
 from PIL import Image
 root=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(root/'tools'))
-from pack_library import read_v3, write_v3, select, pack
+from pack_library import read_v3, write_v3, select, pack, part_bytes
 
 SPRITES={'grass_tuft','gorse','cloud_1','cloud_2','cloud_3'}
 SETTLEMENT_BUDGET=1_500_000
+# The phone's settlement is the decimated mobile_settlement_ chunks, which tools/model_settlement.py
+# writes for the whole island, so the distance cut above applies only to a library without them. They
+# measure 1.62 MB packed since the unused uv went (2.04 MB before); the budget keeps growth in view.
+MOBILE_SETTLEMENT_BUDGET=1_750_000
+JPEG_QUALITY=90
 MOBILE_BUDGET=15_000_000
 DESKTOP_BUDGET=40_000_000
 # Drawn at under a pixel on the 2048 road map, so the phone never sees them.
@@ -32,13 +37,18 @@ REDIRECT=("<script>(function(){try{if(!/^https?:/.test(location.protocol)||/[?&]
 HEIGHTS_DECODER=('const RANGE_HEIGHTS=(()=>{const s=atob(%s);const n=s.length>>1,o=new Float32Array(n);'
                  'for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|s.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;o[i]=v/10}return o})();\n')
 
-three=(root/'vendor/three.module.js').read_text(encoding='utf-8')
-exports=re.search(r'export\s*\{([^}]+)\};?\s*$',three)
-assert exports
-fields=[]
-for entry in exports.group(1).split(','):
-    bits=entry.strip().split(' as ');fields.append(f'{bits[-1]}:{bits[0]}')
-three=three[:exports.start()]+'\nreturn {'+','.join(fields)+'};'
+def three_module(source):
+    """three.js as the body of a function that returns its exports. The bundle carries the minified
+    build (vendor/three.module.min.js, r160 from npm: the same exports as vendor/three.module.js,
+    which the dev page and the tests import)."""
+    exports=re.search(r'export\s*\{([^}]+)\};?\s*$',source)
+    assert exports,'three.js must end in one export list'
+    fields=[]
+    for entry in exports.group(1).split(','):
+        bits=entry.strip().split(' as ');fields.append(f'{bits[-1]}:{bits[0]}')
+    return source[:exports.start()]+'\nreturn {'+','.join(fields)+'};'
+
+three=three_module((root/'vendor/three.module.min.js').read_text(encoding='utf-8'))
 
 # ------------------------------------------------------------------------------- the library
 
@@ -62,7 +72,20 @@ def texture_stems(manifest):
         stems.update(material[key] for key in ('map','normalMap','bumpMap','ormMap','grimeMap') if key in material)
     return stems
 
-def encode_texture(stem,path,tier):
+DATA_MAP_KEYS=('normalMap','bumpMap','ormMap','grimeMap')
+DATA_MAP_SUFFIXES=('_normal','_bump','_orm')
+
+def data_map_stems(manifest):
+    """Textures that carry data (normals, heights, occlusion, roughness, metal, grime) and not colour: a
+    lossy re-encode shifts the shading, so build.py never turns one of these PNGs into a JPEG. A stem
+    that a material also names as its colour map is not one."""
+    named=set();colour=set()
+    for material in manifest['materials'].values():
+        named.update(material[key] for key in DATA_MAP_KEYS if key in material)
+        if 'map' in material:colour.add(material['map'])
+    return named-colour
+
+def encode_texture(stem,path,tier,data_maps=frozenset()):
     image=Image.open(path);data=path.read_bytes();mime='image/jpeg' if path.suffix=='.jpg' else 'image/png'
     alpha=image.mode in ('RGBA','LA') or (image.mode=='P' and 'transparency' in image.info)
     if tier=='mobile':
@@ -74,11 +97,28 @@ def encode_texture(stem,path,tier):
         else:image.save(stream,format='JPEG',quality=80,optimize=True);mime='image/jpeg'
         data=stream.getvalue()
     elif stem in ('sky','concrete'):
+        # Kept at the encoding they always had (q92, default chroma): re-encoding them at q90 would save
+        # 28 KB and change the sky and the runway by a few levels, and the rule for the look is that a
+        # size change leaves the picture identical.
         stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=92)
         data=stream.getvalue();mime='image/jpeg'
+    elif not alpha and path.suffix=='.png' and stem not in data_maps and not stem.endswith(DATA_MAP_SUFFIXES):
+        # An opaque PNG ships as a JPEG: the two skins were 3.7 MB as PNG and 0.5 MB at q90 (R11 of
+        # the 28 November 2026 audit). Full chroma, since the heritage skin's roundel and stripe edges
+        # show colour bleed at 4:2:0. A PNG that is smaller than its JPEG stays a PNG, and a data map (normal,
+        # bump, orm, grime) is never made lossy.
+        stream=io.BytesIO();image.convert('RGB').save(stream,format='JPEG',quality=JPEG_QUALITY,subsampling=0,optimize=True)
+        if stream.tell()<len(data):data=stream.getvalue();mime='image/jpeg'
     return 'data:'+mime+';base64,'+base64.b64encode(data).decode(),len(data)
 
 # ------------------------------------------------------------------------------- data modules
+
+def js_json(value):
+    """A JSON.parse call that rebuilds the value. V8 parses JSON text faster than the same text as a
+    JavaScript literal, which counts for the megabytes of road and land cover points. The text is
+    ASCII (json.dumps escapes the rest), so only the backslash and the quote need protecting."""
+    text=json.dumps(value,separators=(',',':'))
+    return "JSON.parse('"+text.replace(chr(92),chr(92)*2).replace("'",chr(92)+"'")+"')"
 
 DATA=re.compile(r'^(export const (\w+)\s*=\s*)(.*);\s*$',re.S|re.M)
 
@@ -112,18 +152,35 @@ def transform_data(stem,body,tier):
         before=sum(len(r['points']) for r in data)
         data=[dict(r,points=thin(r['points'],ROAD_TOLERANCE,False)) for r in data if r['kind'] not in MOBILE_ROADS_DROPPED]
         print(f'roads: {before} points to {sum(len(r["points"]) for r in data)} in {len(data)} ways')
-        literal=json.dumps(data,separators=(',',':'))
     elif tier=='mobile' and stem=='landcover':
         before=sum(len(a['points']) for a in data)
         data=[dict(a,points=thin(a['points'],COVER_TOLERANCE,True)) for a in data]
         print(f'land cover: {before} points to {sum(len(a["points"]) for a in data)}')
-        literal=json.dumps(data,separators=(',',':'))
-    else:return body,''
+    if stem!='jersey':literal=js_json(data)
     return comment+head+literal+';\n',preamble
 
 # ------------------------------------------------------------------------------- the bundle
 
 pattern=re.compile(r'^import\s+(.+?)\s+from\s+[\'"](.+?)[\'"];\s*',re.M|re.S)
+# The bundler rewrites `import {a as b} from './x.js';` and nothing else, and keys each module by its
+# file stem. These forms would pass through it unchanged and fail, or worse, work in the dev page only.
+UNSUPPORTED=re.compile(r'^\s*export\s+(?:\*|default\b|\{[^}]*\}\s*from\b)|\bimport\s*\(|\bimport\.meta\b',re.M)
+
+def check_import_forms(name,body):
+    """Every import line in a module must be one that `pattern` rewrites whole (a side-effect import
+    would match across to the next `from`), and no re-export, default export, dynamic import or
+    import.meta may appear."""
+    starts=len(re.findall(r'^import\b',body,re.M))
+    found=pattern.findall(body)
+    quoted=any(re.search(r'[\'"]',clause) for clause,_ in found)
+    assert starts==len(found) and not quoted,f'{name}: an import form the bundler does not rewrite'
+    bad=UNSUPPORTED.search(body)
+    assert not bad,f'{name}: {bad.group(0).strip()} is not a form the bundler rewrites'
+
+def check_unique_stems(paths):
+    """RANGE[stem] holds each module's exports, so two files with one stem would overwrite each other."""
+    stems=[p.stem for p in paths];duplicates=sorted({s for s in stems if stems.count(s)>1})
+    assert not duplicates,f'two modules share a file stem: {duplicates}'
 
 def bundle_code(manifest,binary,textures,tier):
     modules={p.resolve():p.read_text(encoding='utf-8') for p in [root/'physics.js',root/'control.js',*sorted((root/'src').glob('*.js'))]}
@@ -132,11 +189,13 @@ def bundle_code(manifest,binary,textures,tier):
         if path in visited:return
         assert path not in visiting, f'Module cycle at {path}'
         visiting.add(path)
+        check_import_forms(path.name,modules[path])
         for match in pattern.finditer(modules[path]):
             dep=(path.parent/match.group(2)).resolve()
             if dep.name!='three.module.js':visit(dep)
         visiting.remove(path);visited.add(path);order.append(path)
     visit((root/'src/main.js').resolve())
+    check_unique_stems(order)
     preamble=''
     for path in order:
         modules[path],extra=transform_data(path.stem,modules[path],tier);preamble+=extra
@@ -204,23 +263,31 @@ def credits_notice(root):
     assert body,'the "Credits and licences" section of README.md is empty'
     return 'RANGE: credits and licences\n\n'+body+'\n'
 
+def check_settlement_budget(assets,budget=None):
+    """The packed bytes of the phone's settlement chunks, asserted under their budget."""
+    budget=MOBILE_SETTLEMENT_BUDGET if budget is None else budget
+    size=sum(part_bytes(q) for name,parts in assets.items() if name.startswith('settlement_') for q in parts)
+    assert size<budget,f'the phone settlement is {size} bytes, over its {budget} byte budget'
+    return size
+
 def build(tier):
     manifest,binary=library()
     assets=read_v3(manifest,binary)
     if tier=='mobile':
         if any(n.startswith('mobile_settlement_') for n in assets):
             assets={n.removeprefix('mobile_'):p for n,p in assets.items() if not n.startswith('settlement_')}
+            print(f'phone settlement: {check_settlement_budget(assets)} bytes of {MOBILE_SETTLEMENT_BUDGET}')
         else:
             assets=select(assets,SETTLEMENT_BUDGET)
     else:
         assets={n:p for n,p in assets.items() if not n.startswith('mobile_settlement_')}
     manifest,binary=write_v3(assets,manifest['materials'],manifest.get('pivots',{}),manifest.get('blender',''))
-    stems=texture_stems(manifest)
+    stems=texture_stems(manifest);data_maps=data_map_stems(manifest)
     textures={};texture_bytes=0;sizes={}
     for stem in sorted(stems):
         path=next((root/'textures'/f'{stem}.{ext}' for ext in ['jpg','png'] if (root/'textures'/f'{stem}.{ext}').exists()),None)
         assert path, f'Missing texture {stem}'
-        textures[stem],sizes[stem]=encode_texture(stem,path,tier);texture_bytes+=sizes[stem]
+        textures[stem],sizes[stem]=encode_texture(stem,path,tier,data_maps);texture_bytes+=sizes[stem]
     code,order=bundle_code(manifest,binary,textures,tier)
     html=(root/'index.html').read_text(encoding='utf-8')
     entry='<script type="module" src="src/main.js"></script>'

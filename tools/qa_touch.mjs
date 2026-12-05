@@ -21,13 +21,16 @@
 //   node tools/qa_touch.mjs --out screenshots\qa\intro --intro --states grey,heritage
 //     --stage-expr "window.range.setSkin(STATE)"
 //
-// Local QA only: it imports the shared harness at E:\claude-projects\design\tools\qa, so it does not
-// run in CI. Exits 1 when contrast.py reports a failure.
+// Not run in CI: it imports the shared harness at E:\claude-projects\design\tools\qa (JFD_DESIGN_QA on a
+// runner, with --no-contrast where the machine has no python). Exits 1 when contrast.py reports a failure.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs'
+// The design library's browser tools: beside this tree on this PC, or at JFD_DESIGN_QA on a runner.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? pathToFileURL(path.join(process.env.JFD_DESIGN_QA, 'cdp.mjs')).href
+  : new URL('../../design/tools/qa/cdp.mjs', import.meta.url).href)
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)

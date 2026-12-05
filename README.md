@@ -36,7 +36,7 @@ brakes and the laser are automatic.
   `library.bin`, the quantised runtime library. Textures were generated from prompts recorded in
   `concepts/prompts.json`.
 - `python tools/build.py` writes `dist/index.html`, `RANGE.zip` and the lighter `dist/mobile.html`;
-  GitHub Actions builds and publishes them on every push to `master`.
+  GitHub Actions builds and publishes them on every push to `master` that changes more than the notes.
 - `node tools/test_flight.mjs` runs the physics, instructor, engagement, touch and library checks.
 - Specifications are in `docs/specs/`; the design thesis and tokens in `docs/DESIGN.md`.
 

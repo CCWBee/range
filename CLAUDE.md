@@ -9,8 +9,9 @@ is authored in Blender, textures are generated or baked, and the deliverable is 
 no external assets. Started
 5 September 2026 in the Codex app, moved here on 6 September 2026. Public at
 https://range.charlesbee.org and https://ccwbee.github.io/range/ (Pages deploys on every push to
-master; the charlesbee.org address is the proxy Worker in `deploy/worker/`, because the bundle is
-over Cloudflare's 25 MiB per-file cap, see `MAINTENANCE.md`); the phone version is `mobile.html`
+master; the charlesbee.org address is the proxy Worker in `deploy/worker/`, which was needed while the
+bundle was over Cloudflare's 25 MiB per-file cap and stays until Charles decides otherwise, see
+`MAINTENANCE.md`); the phone version is `mobile.html`
 beside it. Listed on the charlesbee.org hub. The specs live in `docs/specs/`: `2026-09-06-range-v2.md` is the base,
 `2026-09-10-range-mobile.md` the tilt-to-fly touch version; `docs/DESIGN.md` holds the design
 thesis, tokens and the primitive registry.
@@ -20,7 +21,9 @@ thesis, tokens and the primitive registry.
 - `index.html` loads `src/main.js` (dev). `dist/index.html` and `dist/mobile.html` are the bundled
   single files and `RANGE.zip` wraps the first with the three.js licence; all three are build
   outputs, gitignored, and GitHub Actions (`.github/workflows/pages.yml`) builds and publishes
-  them on every push to `master`.
+  them on every push to `master` that changes more than the notes (a push of only `STATE.md`,
+  `MAINTENANCE.md`, `CLAUDE.md`, `docs/`, `concepts/`, `screenshots/` or `deploy/` starts no run;
+  README.md still does, since the build reads its credits).
 - `physics.js`: rigid-body flight model with a rate-command fly-by-wire loop and three wheel
   contacts. `control.js`: the mouse-aim instructor. `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
@@ -38,7 +41,7 @@ thesis, tokens and the primitive registry.
   `og-range-card-2026-11-04.mp4` (og:video, a 6 s loop whose frame 0 is that card, made by
   `tools/thumb/loop.py` on branch `look`), both 1200 × 630.
   `index.html` names them in its `og:` and `twitter:` tags, directly after the meta description so
-  they sit inside the first 4,096 bytes of the 29.7 MB desktop bundle; `tools/build.py` asserts that
+  they sit inside the first 4,096 bytes of the 23.6 MB desktop bundle; `tools/build.py` asserts that
   for both bundles and copies the folder to `dist/social/`. To replace them, add new files with a new
   dated name (the Worker caches `/social/*` for a year as immutable, so a name is never reused),
   change the URLs and the alt text in `index.html`, and leave the old files until the new ones
@@ -46,7 +49,9 @@ thesis, tokens and the primitive registry.
   `do-less\deploy\worker.js`; `node E:\claude-projects\_tools\check-serve-range.mjs` guards the copy).
   Nothing claims a client plays the video until the link has been sent in Messages, Discord,
   WhatsApp, Slack, Signal, X and LinkedIn and the result recorded.
-- `vendor/three.module.js`: three.js r160, the only runtime dependency, bundled by `tools/build.py`.
+- `vendor/three.module.js`: three.js r160, the only runtime dependency, which the dev page and the tests
+  import. `vendor/three.module.min.js` is the same release's npm minified build (identical export list,
+  checked by `tools/test_build.py`), and is the one `tools/build.py` bundles.
 
 ## Conventions
 
@@ -61,6 +66,9 @@ no pill labels, no decorative dots, no emoji icons.
   and shore acceptance tests, chained; every line prints `PASS`). This is the project's check command.
   `tools/test_world.mjs` (chained from it) calls the terrain, tree-cell and clutter-cell builders and
   asserts what they return, not how the world looks.
+  `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
+  budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
+  asserts); CI runs both.
 - Render cost and before/after pixels: `node tools/qa_render_counts.mjs --out DIR [--tier desktop|mobile]
   [--poses coast,landing,...] [--stress]`, then `--compare DIRA DIRB`. It reports whole-frame triangles and
   draw calls (`renderer.info`, both shadow passes included) and stores the framebuffer, so `--compare` counts
@@ -97,7 +105,16 @@ no pill labels, no decorative dots, no emoji icons.
   `dist/mobile.html`; `--tier desktop|mobile` writes one; prints the byte counts, asserts the size
   budgets and no external references; packs the library first when the Blender export is newer).
 - Library: `python tools/pack_library.py` packs the Blender export into `assets/library.json` and
-  `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`.
+  `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
+  whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py
+  --strip-uv` applies that to the packed library in place when the export is not in the tree.
+- Weight: `node tools/bundle_sizes.mjs` prints the raw, gzip and brotli bytes of both bundles and the
+  settlement uv total; `node tools/qa_weight.mjs [--tier mobile] --out <dir>` photographs fixed St
+  Helier, town and airframe poses and prints `renderer.info` draw calls, triangles and uv bytes, so a
+  before and after of a weight change compares pixels and cost. It drives headless Chrome with the GPU
+  flag, so run it only through the runner (`python E:/claude-projects/_tools/remote-runner/run.py run
+  --machine browser --tree <worktree> -- "node tools/qa_weight.mjs ..."`, with `JFD_DESIGN_QA` set on
+  the runner), never bare on this PC; the same goes for `qa_boot.mjs` and `qa_touch.mjs`.
 - Touch layer on a desktop: open either bundle with `?touch=1` (drag aims; no sensors), inject a
   tilt with `window.range.touch.simulate(beta, gamma)`, or stage the overlay with
   `window.range.touchDemo('cloud')`. The layout frame: `node E:\claude-projects\design\tools\qa\shot.mjs --url "file:///E:/claude-projects/range/dist/mobile.html?touch=1" --out screenshots\touch-mobile.png --width 932 --height 430 --wait 3500 --eval "window.range.touchDemo('cloud')"`.
@@ -196,6 +213,13 @@ no pill labels, no decorative dots, no emoji icons.
   element's own text and under everything `#touch` draws. The check is a staged paused cell whose ink
   is read off the PNG, not off the style: `screenshots\qa\paused`, and the brand's rendered
   luminance there must match the running frame's (0.85, against 0.134 before).
+- Fixed-pose captures (`tools/qa_weight.mjs`) showed the same frame whatever the pose, differed from run
+  to run by thousands of pixels, and never showed the airframe. Two causes: the dev camera follows
+  `input.devPosition`, not `camera.position`, so only the first pose of a page took effect; and the page's
+  own loop kept drawing the sea, cloud and flame between the pose and the screenshot. The poses set
+  `devPosition` with a YXZ rotation order, the page's `requestAnimationFrame` is stopped, the sea clock is
+  pinned and the HUD hidden. The check: the report's `cam` for each shot equals the pose asked for, and one
+  bundle captured twice differs in a few hundred pixels at most (the afterburner flame and one-level dither).
 - A rule written as `#touchWeapons .key` beats `.key.lit`, `.key.pressed` and `.key.locked` on
   specificity, so moving the cap material into an id-scoped rule silently kills every state the caps
   have. The material lives on `.key` itself, which is why the ENTER cap shares that selector rather

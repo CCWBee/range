@@ -1,8 +1,13 @@
 // Boot timeline: how long each tier takes from navigation to an enabled ENTER, and how long the main
 // thread is ever blocked on the way (the page cannot repaint or take a tap inside a block). The phone
 // run is CPU-throttled four times. Prints the #loading text as it changes, the long tasks, and the
-// longest gap in a 50 ms heartbeat. Run: node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
+// longest gap in a 50 ms heartbeat. Run: node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4] [--dist dist]
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+// The design library's browser tools: beside this tree on this PC, or at JFD_DESIGN_QA on a runner.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? pathToFileURL(path.join(process.env.JFD_DESIGN_QA, 'cdp.mjs')).href
+  : new URL('../../design/tools/qa/cdp.mjs', import.meta.url).href);
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
@@ -33,7 +38,7 @@ for (const tier of tiers) {
     await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: PROBE }, page.sessionId);
     const throttle = mobile ? Number(arg('--throttle', 4)) : 1;
     if (throttle > 1) await chrome.send('Emulation.setCPUThrottlingRate', { rate: throttle }, page.sessionId);
-    const url = new URL(`../dist/${mobile ? 'mobile.html?touch=1' : 'index.html'}`, import.meta.url).href;
+    const url = new URL(`../${arg('--dist', 'dist')}/${mobile ? 'mobile.html?touch=1' : 'index.html'}`, import.meta.url).href;
     const t = Date.now();
     await page.goto(url, { timeout: 180000 });
     for (let i = 0; i < 1200 && !(await page.eval('window.__boot?.enter !== null && !!window.range')); i++) await sleep(250);

@@ -2,6 +2,19 @@ name: Publish RANGE
 on:
   push:
     branches: [master]
+    # A push that touches only these starts no run, so a notes or STATE commit no longer republishes
+    # a byte-identical page that every returning visitor then downloads again. Everything else
+    # builds, README.md included (build.py reads its credits for NOTICE.txt), and so does a manual run.
+    # social/ and tools/ are not listed: the bundle copies the first and builds with the second.
+    paths:
+      - '**'
+      - '!STATE.md'
+      - '!MAINTENANCE.md'
+      - '!CLAUDE.md'
+      - '!docs/**'
+      - '!concepts/**'
+      - '!screenshots/**'
+      - '!deploy/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +41,8 @@ jobs:
       - run: pip install -r tools/requirements.txt
       - name: Check flight, engagement, touch and the library
         run: node tools/test_flight.mjs
+      - name: Check the build helpers
+        run: python tools/test_build.py
       - name: Build both bundles
         run: python tools/build.py
       - name: Ship the zip beside the pages
