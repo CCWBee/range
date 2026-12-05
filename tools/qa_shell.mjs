@@ -156,8 +156,10 @@ try {
   console.log('paused', JSON.stringify(report.paused), 'stepping', JSON.stringify(report.stepping));
   ok('a paused frame draws fewer calls than a stepping one (the shadow passes are skipped)', report.paused.calls < report.stepping.calls, { paused: report.paused.calls, stepping: report.stepping.calls });
   // A paused frame whose camera moves updates the shadows again.
-  await page.eval('range.camera.position.x+=40;range.camera.updateMatrixWorld(true);');
-  report.cameraMoved = await page.eval(`(()=>{range.tick(window.__t+=17);return range.renderer.info.render.calls;})()`);
+  // The chase camera rewrites its own position every frame, so the move goes through the map camera
+  // (the backquote key), which frame() obeys: devCamera on, devPosition moved 40 m along x.
+  await page.eval('range.input.devCamera=true;range.input.devPosition=range.camera.position.clone();range.input.devPosition.x+=40;');
+  report.cameraMoved = await page.eval(`(()=>{range.tick(window.__t+=17);const calls=range.renderer.info.render.calls;range.input.devCamera=false;range.tick(window.__t+=17);return calls;})()`);
   ok('a moving camera brings the shadow passes back while paused', report.cameraMoved > report.paused.calls, { calls: report.cameraMoved, paused: report.paused.calls });
 
   // R31, R37, R30 on the real page.
