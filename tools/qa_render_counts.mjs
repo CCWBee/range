@@ -1,6 +1,7 @@
 // Render cost and same-pose captures, for before and after comparisons of the world code.
 //
 //   node tools/qa_render_counts.mjs --out out/batch1/before            counts and captures, both tiers
+//   node tools/qa_render_counts.mjs --out out/x --tier mobile --poses coast,open350   a subset
 //   node tools/qa_render_counts.mjs --compare out/batch1/before out/batch1/after
 //
 // For each tier it loads the built bundle (dist/index.html, dist/mobile.html?touch=1) in headless
@@ -102,6 +103,7 @@ const POSES = [
   ['woods', [-2500, 220, -6500, 0, -10]],      // low over the north-west, trees and clutter in the middle distance
 ];
 const only = flag('--tier');
+const onlyPoses = flag('--poses')?.split(',');
 const counts = {};
 let failed = false;
 for (const [tier, spec] of Object.entries(TIERS)) {
@@ -116,6 +118,7 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     await sleep(1500); // let the loop's last scheduled frame run out
     counts[tier] = {};
     for (const [pose, own] of POSES) {
+      if (onlyPoses && !onlyPoses.includes(pose)) continue;
       const shot = await page.eval(`(()=>{try{return window.__shot(${JSON.stringify(pose)}, ${JSON.stringify(own || null)});}catch(e){return {error:String(e&&e.stack||e)};}})()`);
       if (shot.error) { console.log(`ERROR ${tier} ${pose}: ${shot.error}`); failed = true; continue; }
       const { rgba, ...rest } = shot;

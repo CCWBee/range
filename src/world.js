@@ -330,13 +330,17 @@ void main(){vec3 d=normalize(direction);
  // The ocean plane (120 km square, following the camera) is drawn over the sky and writes no depth,
  // so the sky behind it was shaded for nothing. Where a ray from above the water meets the plane
  // well inside both the plane's extent and the far plane, the ocean covers the pixel: skip the sky
- // there, with a margin so the horizon, where the ocean is clipped, still gets its sky.
+ // there. A discarded pixel is discarded for all its samples, and near the horizon one pixel spans
+ // a huge range of reach (the plane's far edge sits under a pixel of the horizon), so the test is
+ // made on the pixel's upper edge, one fwidth of d.y higher than its centre: a pixel is skipped only
+ // when even its highest sample lies on sea well inside the plane and the far plane.
+ float pixel=fwidth(d.y);
  if(seaCover>.5){
   float height=cameraPosition.y-seaY;
-  if(height>2.&&d.y<-1e-4){
-   float reach=height/-d.y;
-   float depth=-reach*dot(d,vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]));
-   if(reach*length(d.xz)<58000.&&depth<seaFar*.95)discard;
+  float below=-d.y-pixel;
+  if(height>2.&&below>1e-4){
+   float reach=height/below;
+   if(reach*length(d.xz)<58000.&&reach<seaFar*.95)discard;
   }
  }
  vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5+offset.x*.025,asin(clamp(d.y,-1.,1.))/3.14159265+.5);
