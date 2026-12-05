@@ -1,8 +1,9 @@
 // Fixed-camera captures for a build-weight change: St Helier from the air, the airframe's gear doors
 // and the heritage skin close up, plus renderer.info and the uv bytes the scene's geometry holds.
 //   node tools/qa_weight.mjs --out <dir> [--tier desktop|mobile] [--dist dist]
-// Against the bundle in dist/. Frames are drawn with range.renderOnce at a fixed clock, so two builds
-// of the same art give the same pixels.
+// Against the bundle in dist/. The sea's clock is pinned and the HUD hidden before each capture
+// (the way tools/check_water.js pins the wave phase), so two builds of the same art give the same
+// pixels wherever nothing else moves. Run one dist twice to see what still does.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -23,6 +24,10 @@ try {
   const page = await chrome.page(mobile ? { ...size, dsf: 2, mobile: true } : size);
   await page.goto(bundle);
   for (let i = 0; i < 480 && !await page.eval('!!window.range'); i++) await sleep(250);
+  // Stop the page's own loop (one frame may still land), so only the frames drawn here reach the screenshot.
+  await page.eval('window.requestAnimationFrame=()=>0;');
+  await sleep(400);
+  await page.eval(`(()=>{const s=document.createElement('style');s.textContent='#hud,#touch,#status,#fps{visibility:hidden!important}';document.head.append(s);})()`);
   const pose = (eye, tgt) => `(()=>{const r=range;r.input.devCamera=true;r.camera.position.set(${eye});r.camera.up.set(0,1,0);r.camera.lookAt(${tgt});r.input.devLook={x:r.camera.rotation.y,y:r.camera.rotation.x};})()`;
   // The whole scene's uv bytes and the draw cost of one frame.
   const probe = `(()=>{const r=range;r.renderOnce(0.05);r.renderer.info.autoReset=false;r.renderer.info.reset();r.renderOnce(0);
@@ -33,6 +38,7 @@ try {
   const shot = async (name, setup) => {
     await page.eval(setup);
     const info = await page.eval(probe);
+    await page.eval(`(()=>{const r=range;r.world.oceanMaterial.uniforms.time.value=40;r.post.render(r.scene,r.camera,40,0);})()`);
     writeFileSync(path.join(outDir, `${name}.png`), await page.screenshot());
     report.shots.push({ name, ...info });
   };
