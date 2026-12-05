@@ -64,6 +64,17 @@ no pill labels, no decorative dots, no emoji icons.
   traffic flying, and a hash of the seeker's target and lock sequence. A saving must lower the bytes
   and leave the hash unchanged. Heap bytes include V8's boxing of doubles in code that has not yet
   tiered up, so compare runs of the same probe rather than reading the figure as object counts.
+- Runner chains: Miner1 and BaseBee have no Python (`python` there is the Store stub and exits 9009),
+  so a job through `_tools/remote-runner/run.py` that includes `python tools/build.py` fails on them.
+  Build on this PC, which has Python. `dist/` is gitignored, so the runner never syncs it either, and
+  the browser harnesses (`qa_fleet.mjs` and the rest) need it on the runner: ship it for the job with
+  `git add -N -f dist/index.html`, then `git rm --cached dist/index.html` after. They also need
+  `design/tools/qa/cdp.mjs` beside the tree (copy `$JFD_DESIGN_QA` to `../design/tools/qa` in the job).
+- The tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the
+  return from portrait). `tools/test_touch.mjs` drives that through the real constructor with the page
+  stubbed, but only a phone shows that the next sensor sample reads level: on the Pages URL (sensors
+  need a secure context) turn the phone between its two landscapes and check the aircraft stays level
+  without RECENTRE.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab

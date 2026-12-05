@@ -1,6 +1,7 @@
 // Behaviour checks for the touch layer, independent of a phone and a DOM.
 // Spec: docs/specs/2026-09-10-range-mobile.md section 10.
 import assert from 'node:assert/strict';
+import { setMaxListeners } from 'node:events';
 import { AIRPORT } from '../src/airport.js';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../vendor/three.module.js';
@@ -265,39 +266,65 @@ globalThis.document ||= new EventTarget();
 
 {
   // A phone turned 180 degrees between its two landscapes keeps steering from the old frame, so its
-  // roll reads near plus or minus pi until the player recentres. A turn event must recentre it, by
-  // screen.orientation where the browser has it and by orientationchange where it does not. A pose
-  // and its flip: negating beta and gamma turns the device 180 degrees about its screen normal.
-  const nativeScreen = Object.getOwnPropertyDescriptor(globalThis, 'screen');
-  const layer = () => Object.assign(Object.create(Touch.prototype),
-    { active: true, frame: null, sample: null, sensors: false, roll: 0, pitch: 0 });
+  // roll reads near plus or minus pi until the player recentres. A turn must recentre it, by
+  // screen.orientation where the browser has it, by orientationchange where it does not, and on the
+  // return from portrait. These go through the real constructor and bind(), with the page stubbed,
+  // so a missing call in the wiring fails here. A pose and its flip: negating beta and gamma turns
+  // the device 180 degrees about its screen normal.
+  const saved = Object.fromEntries(['screen', 'matchMedia'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const savedLookup = document.getElementById;
+  setMaxListeners(40, window);   // each constructed layer binds its own window listeners
+  const stubElement = () => Object.assign(new EventTarget(), {
+    classList: { add() {}, remove() {}, toggle() {} }, style: {}, textContent: '',
+    querySelector: stubElement, setAttribute() {}, getBoundingClientRect: () => ({ top: 0, height: 100 }),
+  });
+  const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   const pose = { beta: 5, gamma: -50 }, flipped = { beta: -5, gamma: 50 };
   const rollOf = (t) => Math.abs(tiltFromUp(t.sample, t.frame).roll);
+  // A layer that has flown from the pose and then been turned to the flipped pose.
+  const turned = (t) => {
+    t.active = true;
+    t.onOrientation(pose);
+    assert(rollOf(t) < 1e-9, 'the first sample is the neutral pose');
+    t.onOrientation(flipped);
+    assert(rollOf(t) > 3, `against the old frame a flipped phone reads about pi of roll, got ${rollOf(t)}`);
+  };
+  const recentred = (t, how) => {
+    assert.equal(t.frame, null, `${how} drops the saved frame`);
+    t.onOrientation(flipped);
+    assert(rollOf(t) < ROLL_DEAD, `after ${how} the flipped pose reads inside the deadzone, got ${rollOf(t)}`);
+  };
   try {
+    document.getElementById = () => stubElement();
     for (const modern of [true, false]) {
       const orientation = Object.assign(new EventTarget(), { angle: 90 });
-      if (modern) Object.defineProperty(globalThis, 'screen', { value: { orientation }, configurable: true, writable: true });
-      else Object.defineProperty(globalThis, 'screen', { value: {}, configurable: true, writable: true });
-      const source = modern ? orientation : window;
-      const t = layer();
-      t.bindScreenTurn();
-      t.onOrientation(pose);
-      assert(rollOf(t) < 1e-9, 'the first sample is the neutral pose');
-      t.onOrientation(flipped);
-      assert(rollOf(t) > 3, `against the old frame a flipped phone reads about pi of roll, got ${rollOf(t)}`);
-      source.dispatchEvent(new Event(modern ? 'change' : 'orientationchange'));
-      assert.equal(t.frame, null, 'the turn drops the saved frame');
-      t.onOrientation(flipped);
-      assert(rollOf(t) < ROLL_DEAD, `after the turn the flipped pose reads inside the deadzone, got ${rollOf(t)}`);
-      // The listener is the layer's own: an inactive layer ignores a turn.
-      const idle = layer(); idle.active = false; idle.frame = { kept: true };
+      const portrait = Object.assign(new EventTarget(), { matches: false });
+      set('screen', modern ? { orientation } : {});
+      set('matchMedia', () => portrait);
+      const t = new Touch(new Input(stubElement()), stubElement());
+      turned(t);
+      (modern ? orientation : window).dispatchEvent(new Event(modern ? 'change' : 'orientationchange'));
+      recentred(t, modern ? 'a screen.orientation change' : 'an orientationchange');
+      // The return from portrait recentres too, and going into portrait pauses and does not.
+      let paused = 0;
+      t.on('pause', () => { paused++; });
+      t.recentre();
+      turned(t);
+      portrait.matches = true; portrait.dispatchEvent(Object.assign(new Event('change'), { matches: true }));
+      assert.equal(paused, 1, 'turning to portrait pauses');
+      assert(t.frame, 'turning to portrait keeps the frame');
+      portrait.matches = false; portrait.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
+      recentred(t, 'the return from portrait');
+      // An inactive layer ignores a turn.
+      const idle = Object.create(Touch.prototype); idle.active = false; idle.frame = { kept: true };
       idle.onScreenTurn();
       assert.deepEqual(idle.frame, { kept: true }, 'an inactive layer keeps what it has');
     }
   } finally {
-    if (nativeScreen) Object.defineProperty(globalThis, 'screen', nativeScreen); else delete globalThis.screen;
+    document.getElementById = savedLookup;
+    for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
   }
-  pass('a turn between landscapes recentres the tilt frame, through both events');
+  pass('a turn between landscapes recentres the tilt frame, through both events and the return from portrait');
 }
 
 {
