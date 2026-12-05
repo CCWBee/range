@@ -57,8 +57,19 @@ no pill labels, no decorative dots, no emoji icons.
 
 ## Run
 
-- Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library and fleet
-  acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+- Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library, world, fleet
+  and shore acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+  `tools/test_world.mjs` (chained from it) calls the terrain, tree-cell and clutter-cell builders and
+  asserts what they return, not how the world looks.
+- Render cost and before/after pixels: `node tools/qa_render_counts.mjs --out DIR [--tier desktop|mobile]
+  [--poses coast,landing,...] [--stress]`, then `--compare DIRA DIRB`. It reports whole-frame triangles and
+  draw calls (`renderer.info`, both shadow passes included) and stores the framebuffer, so `--compare` counts
+  differing pixels; never times, since headless runs on SwiftShader. Run it only through the runner
+  (`--machine browser`), which sets `JFD_DESIGN_QA`. Capture each build twice: a pixel that differs between
+  two runs of one build is noise (the HUD marker, exhaust and cloud sprites), and only a pixel that is the
+  same in both runs of each build and differs between the builds is a change. Compare builds captured in
+  one runner job: the same bundle captured in two jobs differed by 60,000 to 1,000,000 pixels in the sea
+  poses (and by a call and ten triangles in the phone `coast` pose), so a cross-job comparison proves nothing.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
