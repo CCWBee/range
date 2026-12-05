@@ -1321,6 +1321,8 @@ def value_noise(u, v, seed):
     return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz
 
 
+# fbm2 and coast below have no JavaScript twin any more: physics.js dropped its copies with the v1
+# layer, so nothing keeps them in step with the flight model.
 def fbm2(u, v):
     n0 = value_noise(u, v, 7)
     n1 = value_noise(2 * u, 2 * v, 8)

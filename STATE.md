@@ -56,6 +56,28 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   browser: Brave on this PC, or Charles's yes to the capped headless harness. The thumbnail and share
   card are a Cycles render of the jet over the south-west coast at dusk, private until the licence
   decision.
+- **World geometry batch (branch `fix/world`, not landed)**: open items after its review.
+  The ocean half of the sea overdraw (R03) is not done: the sea is opaque, writes no depth and draws
+  before the land, so every pixel under the island is still shaded for the sea, and drawing it after
+  the world would hide the torpedo, the coaster's hull and wrecks that sit under the surface. Only the
+  sky skips the sea's pixels. Neither half has a GPU measurement: the only connected browser was a
+  Mac, and `qa_render_counts` has no GPU route. A terrain-only depth pre-pass or a land mask is the
+  way to try the ocean half, measured on a GPU first.
+  Tree cells are 1.5 km (`CELL` in `src/world.js`): about 0.83 to 0.96 M tree triangles over the
+  three passes, against 3 M before and the audit's "well under 1 M"; 1 km would be about 0.64 M for
+  roughly 166 more draw calls than the 120 allowed. The 1.5 km is an agent's working choice, open to
+  change. The `rock_1` to `rock_3` and `groyne` meshes stay in `assets/library.json` until the next
+  Blender export (nothing places them now); `src/effects.js` still declares its own `RANGE_PADS`.
+  The world batch is not pixel-identical to the build before it. Captured in one runner job (poses
+  coast, landing, cloud, island, both tiers, each build twice, 5 December 2026), the pixels that are
+  stable within each build and differ between builds are: 557 from the terrain triangle drop, of which
+  416 differ by 8 or more and all sit on the far shoreline (a dropped triangle's discarded fragments
+  probably fed the derivatives of the shore pixels next to them; not proven); 1,623 from the tree
+  cells, 1,527 of them a single level apart and spread over sky and sea, which trees cannot reach, so
+  they are rounding noise ahead of the post grain (the 39 larger ones sit in the exhaust glow); and
+  1,272 from the sky skip and the texture removal together, 1,258 a single level apart. About 0.1 per
+  cent of a frame at most in the worst pose, and none of it lies along the horizon, so the sky skip's
+  margin is not the cause.
 - **Parked backlog**, not shipped by `2412d91` and kept in `docs/notes/state-history.md` ("Backlog" and the
   17 September "Deferred" paragraph): Wyvern fidelity (borrowed Typhoon aero and three-leg gear model,
   IAS ceiling near 135 m/s against the real 616 km/h, rockets with no hp model), the `landmark_granite`

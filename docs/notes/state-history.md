@@ -399,3 +399,5 @@ six cells (two skins) 0 contrast failures, plus three Wyvern cells 0 failures.
 
 Blender launch when needed:
 `"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" --python tools\start_blender.py`
+
+28 November 2026: `game.js`, the v1 renderer the v2 spec retired, moved to `_archive/game-v1.js` (the folder is gitignored; that one file is tracked). With it went `legacyNaturalHeight`, the noise helpers and `coast()` in `physics.js`, the coast shader strip in `src/world.js`, and the rocks and groynes that stood along the retired sine coastline.

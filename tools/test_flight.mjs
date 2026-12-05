@@ -1,7 +1,7 @@
 // Acceptance tests for physics.js and control.js (spec 2.8 and 3.6). Run: node tools/test_flight.mjs
 // Every assertion prints PASS <name> <json>; the first failure throws.
 import assert from 'node:assert/strict';
-import { Flight, bombStep, qMax, terrainHeight, onPavement, fbm2, coast } from '../physics.js';
+import { Flight, bombStep, qMax, terrainHeight, onPavement, RANGE_PADS, PAVEMENT } from '../physics.js';
 import { Instructor, aimFromAngles } from '../control.js';
 import * as THREE from '../vendor/three.module.js';
 import { Input } from '../src/input.js';
@@ -401,17 +401,47 @@ for (const angle of [90, -90, 175, -175]) {
   pass('level turn holds height', report);
 }
 
-// --- 14. Shared numbers: terrain, pavement, noise range ------------------------------------
+// --- 14. Shared numbers: terrain, pavement, range pads -------------------------------------
 {
   const samples = [[0, 0], [-1000, -4200], [900, -3000], [3000, -4000], [5500, -4000]].map(([x, z]) => [x, z, +terrainHeight(x, z).toFixed(6)]);
   assert(onPavement(11.3, -900) && onPavement(-950, -3900) && !onPavement(100, 0), 'pavement lookup');
   assert(!onPavement(0,0)&&!onPavement(0,-2200),'Old runway extensions must return to natural terrain');
-  let lo = 1, hi = -1;
-  for (let i = 0; i < 4000; i++) { const v = fbm2(i * 0.37, i * 0.11); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  assert(lo >= -1 && hi <= 1 && hi - lo > 0.5, `fbm2 range ${lo}..${hi}`);
+  assert.equal(PAVEMENT.length, RANGE_PADS.length, 'one hardstand rectangle for each range pad');
+  for (const [x, z] of RANGE_PADS) assert(onPavement(x, z), `the range pad at ${x}, ${z} is paved`);
   const parked = new Flight(); parked.step(dt, {});
   assert([parked.alpha, parked.beta, parked.ias, parked.mach, parked.load].every(Number.isFinite), 'no NaN at V = 0');
-  pass('shared numbers', { terrain: samples, coastAt0: round(coast(0), 1), fbm2Range: [round(lo), round(hi)] });
+  pass('shared numbers', { terrain: samples, rangePads: RANGE_PADS.length });
+}
+// --- 15. The sea is ground for the wingtips, the nose and the wheels, not only the centre ----
+{
+  // Well offshore, where the height grid is the sea bed 11 m or more under the surface, so nothing
+  // but the sea itself can stop an aircraft that is low enough.
+  const [x, z] = [5000, -3000];
+  assert(terrainHeight(x, z) < JERSEY.seaLevel - 5, 'the test point is open sea');
+  // One step from a posed attitude, with the gear as given. Level at 200 m/s, so the air data and
+  // the load factor stay ordinary and only the water test can fire.
+  const pose = (above, bankDeg, gear) => {
+    const f = new Flight();
+    f.position.set(x, JERSEY.seaLevel + above, z); f.velocity.set(0, 0, -200);
+    f.attitude.setFromEuler(new THREE.Euler(0, 0, -bankDeg / DEG, 'YXZ'));
+    f.gear = gear; f.gearPosition = gear ? 1 : 0;
+    f.throttle = f.spool = 0.8; f.onGround = false; f.grounded = false; f.airborneTime = 30;
+    f.legs.forEach(l => { l.contact = false; l.compression = 0; l.load = 0; });
+    f.step(dt, {});
+    return f;
+  };
+  // Sixty degrees of bank puts the low wingtip 5.4 x sin 60 = 4.7 m below the centre of mass.
+  const banked = pose(3, 60, false), clear = pose(8, 60, false);
+  assert(banked.crashed && banked.crashReason === 'water', `a banked pass at sea level + 3 m: ${banked.crashed} ${banked.crashReason}`);
+  assert(!clear.crashed, `the same pass at sea level + 8 m is clear: ${clear.crashReason}`);
+  // Gear down, wings level, 1.2 m above the sea: the main wheels hang 1.87 m below the centre of mass.
+  const wheels = pose(1.2, 0, true), wheelsClear = pose(2.5, 0, true);
+  assert(wheels.crashed && wheels.crashReason === 'water', `wheels in the sea: ${wheels.crashed} ${wheels.crashReason}`);
+  assert(!wheelsClear.crashed, `wheels 0.6 m above the sea are clear: ${wheelsClear.crashReason}`);
+  // Land is unchanged: the runway, and a wingtip scraping it, still read as the ground.
+  const runway = new Flight(); runway.step(dt, {});
+  assert(!runway.crashed, 'parked on the runway is not a water crash');
+  pass('the sea is ground for tips and wheels', { banked: banked.crashReason, wheels: wheels.crashReason });
 }
 console.log('ALL PASS');
 
@@ -459,5 +489,6 @@ console.log('ALL PASS');
 await import('./test_engagement.mjs');
 await import('./test_touch.mjs');
 await import('./test_library.mjs');
+await import('./test_world.mjs');
 await import('./test_fleet.mjs');
 await import('./test_shore.mjs');

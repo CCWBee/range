@@ -5,7 +5,7 @@
 // Placement is a data table read against the library by name. An asset the library does not carry
 // yet is logged once and skipped, so the scene fills in as stream B lands each mesh.
 import * as THREE from '../vendor/three.module.js';
-import { terrainHeight, naturalHeight, onPavement, coast, PAVEMENT } from '../physics.js';
+import { terrainHeight, naturalHeight, onPavement, PAVEMENT, RANGE_PADS } from '../physics.js';
 import { shoreSample, shoreHeightFrom } from './shore.js';
 import { LANDCOVER } from './landcover.js';
 import { LANDMARKS } from './landmarks.js';
@@ -63,12 +63,6 @@ vec3 skyColour(vec3 d,vec2 offset){
  return col;
 }`;
 
-// The coastline, in GLSL, exactly as physics.js has it. The terrain shader discards the strip of
-// sea bed between the coast and the far shore so the water plane shows through along the true
-// sine coast rather than the 110 m stair-step of the height grid.
-const COAST_GLSL = `
-float coastX(float z){return 1600.+350.*sin(.0008*z)+180.*sin(.0018*z);}`;
-
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -86,14 +80,13 @@ const yawToRotation = (degrees) => -degrees * DEG;
 // Placement tables (spec 1.1). Each entry is {asset, places: [[x, z, yawDegrees], ...]}.
 // ---------------------------------------------------------------------------------------------
 
-function placements() {
+export function placements() {
   const list = [];
   const add = (asset, places) => list.push({ asset, places });
 
-  add('tower', [[370, -1175, 0]], { tall: true });
-  add('fire_station', [[153, -1050, 180]], { tall: true });
-  add('fuel_tank', [[395, -850, 0], [410, -850, 0]], { tall: true });
-  add('radar', [[310, -630, 0]], { tall: true });
+  add('tower', [[370, -1175, 0]]);
+  add('fire_station', [[153, -1050, 180]]);
+  add('fuel_tank', [[395, -850, 0], [410, -850, 0]]);
   add('windsock', [[-30, -520, 0]]);
   add('bowser', [[270, -940, 60]]);
   add('tractor', [[245, -920, 30]]);
@@ -102,12 +95,11 @@ function placements() {
   add('sign', [[65, -700, 0], [70, -1500, 0]]);
 
   // Range pads: containers and gabion blocks scattered within 60 m of each hardstand centre.
-  const pads = [[-950, -3900], [-1090, -4050], [-800, -4170], [-1040, -4300], [-1220, -4190], [-860, -4430]];
   const random = mulberry32(20260906);
   const containers = [];
   const hescos = [];
   const hulks = [];
-  for (const [px, pz] of pads) {
+  for (const [px, pz] of RANGE_PADS) {
     hulks.push([px + 8, pz - 6, random() * 360]);
     for (let i = 0; i < 20; i++) {
       const angle = random() * Math.PI * 2;
@@ -117,26 +109,8 @@ function placements() {
     }
   }
   add('container', containers);
-  add('target_container', containers.slice(0, 6));
   add('hesco', hescos);
   add('target_hulk', hulks);
-
-  // Coast: rocks and groynes along the shoreline, which runs roughly north to south at +X.
-  const rocks = [[], [], []];
-  const groynes = [];
-  for (let z = 600; z > -6200; z -= 90) {
-    const x = coast(z);
-    const jitter = (random() - 0.5) * 90;
-    rocks[Math.floor(random() * 3)].push([x - 30 - random() * 90, z + jitter, random() * 360]);
-    if (z % 900 < 90) groynes.push([x - 20, z, 90]);
-  }
-  rocks.forEach((set, i) => add(i === 0 ? 'rock' : `rock_${i + 1}`, set));
-  add('groyne', groynes);
-
-  // A tree belt behind the service blocks, and gorse-height cards along the western boundary.
-  const belt = [];
-  for (let z = -700; z > -1300; z -= 22) belt.push([480 + Math.sin(z * 0.02) * 6, z, 0]);
-  add('tree_card', belt);
 
   return list;
 }
@@ -183,6 +157,112 @@ function lampPlacements() {
   }
   return lamps;
 }
+
+// The terrain surface that the shader discards below: fragments under the sea-bed cut never show,
+// because the water plane is drawn over where they would be.
+const TERRAIN_CUT = +(JERSEY.seaLevel + 0.2).toFixed(2);
+
+// The terrain mesh: the height grid at every point on the desktop, every other point on the phone
+// (the same extent at twice the spacing, a quarter of the triangles, every vertex still on the true
+// height). Normals are taken from the whole grid first and the triangles that lie wholly under the
+// cut are dropped afterwards, so a coastal vertex keeps the normal it had with its wet neighbours
+// and the shore lights as before. A triangle goes only when all three corners are under the cut,
+// the height being linear across it, so every fragment of it was one the shader discarded; the
+// 1 cm margin keeps float32 rounding from deciding a borderline triangle.
+export function terrainGeometry(tier = 'desktop') {
+  const stride = tier === 'mobile' ? 2 : 1;
+  const nx = Math.ceil(JERSEY.nx / stride);
+  const nz = Math.ceil(JERSEY.nz / stride);
+  const spacing = JERSEY.spacing * stride;
+  const positions = new Float32Array(nx * nz * 3);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const index = j * nx + i;
+      const x = JERSEY.originX + i * spacing;
+      const z = JERSEY.originZ + j * spacing;
+      positions[index * 3] = x;
+      positions[index * 3 + 1] = terrainHeight(x, z);
+      positions[index * 3 + 2] = z;
+    }
+  }
+  const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let k = 0;
+  for (let j = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      indices[k++] = a; indices[k++] = c; indices[k++] = b;
+      indices[k++] = b; indices[k++] = c; indices[k++] = d;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  // Without UVs the base moor texture sampled a single texel across the whole landscape.
+  const terrainUv = new Float32Array(nx * nz * 2);
+  for (let i = 0; i < nx * nz; i++) { terrainUv[i * 2] = positions[i * 3] / 60; terrainUv[i * 2 + 1] = positions[i * 3 + 2] / 60; }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(terrainUv, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  const wet = TERRAIN_CUT - 0.01;
+  let kept = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    if (positions[a * 3 + 1] < wet && positions[b * 3 + 1] < wet && positions[c * 3 + 1] < wet) continue;
+    indices[kept++] = a; indices[kept++] = b; indices[kept++] = c;
+  }
+  geometry.setIndex(new THREE.BufferAttribute(indices.slice(0, kept), 1));
+  geometry.computeBoundingSphere();
+  return { geometry, nx, nz, spacing, quads: (nx - 1) * (nz - 1), triangles: kept / 3 };
+}
+
+// Instances grouped into square cells of `size` metres, so each cell can be an InstancedMesh with
+// its own bounding sphere. One mesh for the whole island has an island-wide sphere that meets every
+// view frustum, so every instance went through the main pass and both shadow passes however far
+// away it stood. items are {x, z, ...}; the result is a Map of cell key to its items, in the order
+// the items came in.
+export function bucketByCell(items, size) {
+  const cells = new Map();
+  for (const item of items) {
+    const key = Math.floor(item.x / size) + ',' + Math.floor(item.z / size);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(item);
+  }
+  return cells;
+}
+
+// The woodland trees, as [x, y, z, size, angle] on the OpenStreetMap woodland and orchard areas.
+// Pure of the scene, so the placement can be counted without a renderer.
+export function woodlandPositions(tier = 'desktop') {
+  const random = mulberry32(4901), positions = [];
+  const contains = (x, z, p) => {
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const a = p[i], b = p[j];
+      if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  };
+  for (const area of LANDCOVER) {
+    if (!/wood|forest|orchard/.test(area.kind)) continue;
+    const p = area.points, xs = p.map((q) => q[0]), zs = p.map((q) => q[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const attempts = Math.min(250, Math.ceil((x1 - x0) * (z1 - z0) / 550));
+    for (let i = 0; i < attempts && positions.length < (tier === 'mobile' ? 1200 : 3600); i++) {
+      const x = x0 + random() * (x1 - x0), z = z0 + random() * (z1 - z0), y = terrainHeight(x, z);
+      if (y < JERSEY.seaLevel + 5 || onPavement(x, z) || !contains(x, z, p)) continue;
+      positions.push([x, y, z, .65 + random() * .7, random() * Math.PI * 2]);
+    }
+  }
+  return positions;
+}
+
+// The cell size for trees, in metres. Estimated from the real placement and library, the tree
+// triangles of a main pass plus both shadow passes at the take-off pose fall from 1.09 M at 2 km
+// (28 cells) to 0.85 M at 1.5 km (41 cells) and 0.64 M at 1 km (70 cells); 1.5 km keeps the draw
+// calls added by trees and clutter near a hundred.
+const CELL = 1500;
+// Grass and gorse are four-triangle quads in the main pass only, so their cells are twice as wide:
+// a quarter as many draw calls for most of the same culling.
+const CLUTTER_CELL = 4000;
 
 // ---------------------------------------------------------------------------------------------
 
@@ -237,10 +317,32 @@ export class World {
     if (skyTexture) { skyTexture.colorSpace = THREE.SRGBColorSpace; skyTexture.wrapS = THREE.RepeatWrapping; }
     this.skyMaterial = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { offset: { value: new THREE.Vector2() }, panorama: { value: skyTexture }, hasMap: { value: skyTexture ? 1 : 0 } },
+      uniforms: {
+        offset: { value: new THREE.Vector2() }, panorama: { value: skyTexture }, hasMap: { value: skyTexture ? 1 : 0 },
+        // The sea is drawn after the sky and covers every pixel whose ray hits the plane inside the
+        // far plane, so the sky skips those pixels (see the shader). Off for the environment cube,
+        // which has no sea in it. seaFar follows the camera's far plane.
+        seaCover: { value: 1 }, seaY: { value: JERSEY.seaLevel }, seaFar: { value: 65000 },
+      },
       vertexShader: 'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 direction;uniform sampler2D panorama;uniform vec2 offset;uniform float hasMap;${this.tier === 'mobile' ? '\n#define SKY_LO' : ''}${NOISE_GLSL}
+      fragmentShader: `varying vec3 direction;uniform sampler2D panorama;uniform vec2 offset;uniform float hasMap;uniform float seaCover;uniform float seaY;uniform float seaFar;${this.tier === 'mobile' ? '\n#define SKY_LO' : ''}${NOISE_GLSL}
 void main(){vec3 d=normalize(direction);
+ // The ocean plane (120 km square, following the camera) is drawn over the sky and writes no depth,
+ // so the sky behind it was shaded for nothing. Where a ray from above the water meets the plane
+ // well inside both the plane's extent and the far plane, the ocean covers the pixel: skip the sky
+ // there. A discarded pixel is discarded for all its samples, and near the horizon one pixel spans
+ // a huge range of reach (the plane's far edge sits under a pixel of the horizon), so the test is
+ // made on the pixel's upper edge, one fwidth of d.y higher than its centre: a pixel is skipped only
+ // when even its highest sample lies on sea well inside the plane and the far plane.
+ float pixel=fwidth(d.y);
+ if(seaCover>.5){
+  float height=cameraPosition.y-seaY;
+  float below=-d.y-pixel;
+  if(height>2.&&below>1e-4){
+   float reach=height/below;
+   if(reach*length(d.xz)<58000.&&reach<seaFar*.95)discard;
+  }
+ }
  vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5+offset.x*.025,asin(clamp(d.y,-1.,1.))/3.14159265+.5);
  vec3 col=hasMap>.5?mix(texture2D(panorama,uv).rgb,skyColour(d,offset),.55):skyColour(d,offset);
  gl_FragColor=vec4(col,1.);}`,
@@ -270,7 +372,9 @@ void main(){vec3 d=normalize(direction);
     environmentSky.scale.setScalar(100);
     environmentScene.add(environmentSky);
     const target = new THREE.WebGLCubeRenderTarget(this.tier === 'mobile' ? 256 : 512, { type: THREE.HalfFloatType });
+    this.skyMaterial.uniforms.seaCover.value = 0; // no sea in the cube, so its lower half stays sky
     new THREE.CubeCamera(0.1, 200, target).update(this.renderer, environmentScene);
+    this.skyMaterial.uniforms.seaCover.value = 1;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const environment = pmrem.fromCubemap(target.texture);
     this.environmentTarget?.dispose();
@@ -574,45 +678,8 @@ void main(){
       });roadContext.stroke();
     }
     const roadMap=new THREE.CanvasTexture(roadCanvas);roadMap.flipY=false;
-    const grid = JERSEY;
-    // The mobile tier meshes every other grid point: the same extent at twice the spacing, a
-    // quarter of the triangles, and every vertex still on the true height.
-    const stride = this.tier === 'mobile' ? 2 : 1;
-    const nx = grid ? Math.ceil(grid.nx / stride) : 256;
-    const nz = grid ? Math.ceil(grid.nz / stride) : 256;
-    const originX = grid ? grid.originX : -12000;
-    const originZ = grid ? grid.originZ : -14000;
-    const spacing = (grid ? grid.spacing : 110) * stride;
-    const positions = new Float32Array(nx * nz * 3);
-    for (let j = 0; j < nz; j++) {
-      for (let i = 0; i < nx; i++) {
-        const index = j * nx + i;
-        const x = originX + i * spacing;
-        const z = originZ + j * spacing;
-        positions[index * 3] = x;
-        positions[index * 3 + 1] = terrainHeight(x, z);
-        positions[index * 3 + 2] = z;
-      }
-    }
-    const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
-    let k = 0;
-    for (let j = 0; j < nz - 1; j++) {
-      for (let i = 0; i < nx - 1; i++) {
-        const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-        indices[k++] = a; indices[k++] = c; indices[k++] = b;
-        indices[k++] = b; indices[k++] = c; indices[k++] = d;
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    // Without UVs the base moor texture sampled a single texel across the whole landscape.
-    const terrainUv=new Float32Array(nx*nz*2);
-    for(let i=0;i<nx*nz;i++){terrainUv[i*2]=positions[i*3]/60;terrainUv[i*2+1]=positions[i*3+2]/60;}
-    geometry.setAttribute('uv',new THREE.BufferAttribute(terrainUv,2));
-    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    console.log(`RANGE: terrain ${nx} by ${nz} at ${spacing} m ${grid ? 'from the manifest grid' : 'generated from terrainHeight'}`);
+    const { geometry, nx, nz, spacing, quads, triangles } = terrainGeometry(this.tier);
+    console.log(`RANGE: terrain ${nx} by ${nz} at ${spacing} m from the manifest grid, ${triangles} of ${quads * 2} triangles above the sea`);
 
     const moor = tiled(this.library.texture('moor'), this.renderer);
     this.terrainMaterial = new THREE.MeshStandardMaterial({
@@ -626,13 +693,10 @@ void main(){
         .replace('#include <common>', '#include <common>\nvarying vec3 worldP;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldP=(modelMatrix*vec4(transformed,1.)).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}${COAST_GLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
- // Analytic shoreline: drop the sea bed between the coast and the far shore so the water plane
- // shows through along the true sine coast instead of the height grid's stair-step.
- float coastD=worldP.x-coastX(worldP.z);
- // Jersey now uses measured elevation; the old analytic shoreline is no longer the land mask.
- if(worldP.y < ${(JERSEY.seaLevel+.2).toFixed(2)})discard;
+ // The sea bed is dropped here so the water plane shows through along the measured shore.
+ if(worldP.y < ${TERRAIN_CUT.toFixed(2)})discard;
  vec2 airportUv=(worldP.xz+vec2(100.,2000.))/vec2(800.,1800.);
  if(all(greaterThanEqual(airportUv,vec2(0.)))&&all(lessThanEqual(airportUv,vec2(1.)))&&texture2D(airportMap,airportUv).a>.5)discard;
  ${PAVEMENT.map(r=>`if(worldP.x>=${r.x0.toFixed(2)}&&worldP.x<=${r.x1.toFixed(2)}&&worldP.z>=${r.z0.toFixed(2)}&&worldP.z<=${r.z1.toFixed(2)})discard;`).join('\n')}`)
@@ -899,7 +963,7 @@ void main(){
     for (const entry of placements()) {
       if (!this.library.has(entry.asset) || !entry.places.length) continue;
       const bounds = this.library.bounds(entry.asset);
-      const tall = entry.tall || (bounds && bounds.max.y > 3);
+      const tall = bounds && bounds.max.y > 3;
       for (const part of this.library.parts(entry.asset)) {
         if (entry.asset.includes('hangar') || entry.asset === 'has') part.material.side = THREE.DoubleSide;
         // The packed windsock shares the white runway 'marking' material. Give the sock alone
@@ -936,28 +1000,6 @@ void main(){
         mesh.computeBoundingSphere();
         this.scene.add(mesh);
       }
-    }
-    // The version 1 library carries the airfield as a handful of monolithic assets. Place those
-    // when the version 2 names are not there yet, so the scene is never empty.
-    const legacy = [['hangar', [[-330, -130, 0], [-450, -130, 0], [-330, -460, 0], [-450, -460, 0], [-330, -790, 0], [-450, -790, 0]]]];
-    if (!this.library.has('hangar_arch')) {
-      for (const [name, places] of legacy) {
-        if (!this.library.has(name)) continue;
-        for (const part of this.library.parts(name)) {
-          const mesh = new THREE.InstancedMesh(part.geometry, part.material, places.length);
-          const matrix = new THREE.Matrix4();
-          places.forEach(([x, z], i) => { matrix.makeTranslation(x, 0, z); mesh.setMatrixAt(i, matrix); });
-          mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere();
-          this.scene.add(mesh);
-        }
-        placed++;
-      }
-    }
-    if (this.library.has('scenery') && !this.library.has('service_block')) {
-      const group = this.library.asset('scenery');
-      group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      this.scene.add(group);
-      placed++;
     }
     // Static library instances can share one draw per material. Bake their placement matrices,
     // retaining Blender normals, skin coordinates and vertex colours.
@@ -1110,7 +1152,7 @@ void main(){
       const matrix = new THREE.Matrix4();
       const quaternion = new THREE.Quaternion();
       const scale = V3();
-      const mesh = new THREE.InstancedMesh(geometry, material, count);
+      const spots = [];
       let placed = 0;
       let attempts = 0;
       while (placed < count && attempts < count * 12) {
@@ -1138,13 +1180,18 @@ void main(){
         quaternion.setFromAxisAngle(V3(0, 1, 0), random() * Math.PI);
         scale.set(s, s * (0.8 + random() * 0.5), s);
         matrix.compose(V3(x, y - 0.05, z), quaternion, scale);
-        mesh.setMatrixAt(placed, matrix);
+        spots.push({ x, z, matrix: matrix.clone() });
         placed++;
       }
-      mesh.count = placed;
-      mesh.computeBoundingSphere();
-      mesh.receiveShadow = true;
-      this.scene.add(mesh);
+      // Grass and gorse only receive shadows, so they cost the main pass alone; in cells, the main
+      // pass drops the ones behind the camera and beyond the horizon.
+      for (const cell of bucketByCell(spots, CLUTTER_CELL).values()) {
+        const mesh = new THREE.InstancedMesh(geometry, material, cell.length);
+        cell.forEach((spot, i) => mesh.setMatrixAt(i, spot.matrix));
+        mesh.computeBoundingSphere();
+        mesh.receiveShadow = true;
+        this.scene.add(mesh);
+      }
       return placed;
     };
     const grass = scatter(14000, 'grass_tuft', 0.75, 0xb6bd93);
@@ -1152,34 +1199,26 @@ void main(){
     console.log(`RANGE: clutter ${grass} grass tufts, ${gorse} gorse bushes`);
   }
 
-  // ------------------------------------------------------------------------- clouds
+  // ------------------------------------------------------------------------- woodland
 
   buildWoodland() {
     if (!this.library.has('jersey_tree')) return;
-    const random=mulberry32(4901),positions=[];
-    const contains=(x,z,p)=>{let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){
-      const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
-    }return inside;};
-    for (const area of LANDCOVER) {
-      if (!/wood|forest|orchard/.test(area.kind)) continue;
-      const p=area.points,xs=p.map(p=>p[0]),zs=p.map(p=>p[1]);
-      const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
-      const attempts=Math.min(250,Math.ceil((x1-x0)*(z1-z0)/550));
-      for(let i=0;i<attempts&&positions.length<(this.tier==='mobile'?1200:3600);i++){
-        const x=x0+random()*(x1-x0),z=z0+random()*(z1-z0),y=terrainHeight(x,z);
-        if(y<JERSEY.seaLevel+5||onPavement(x,z)||!contains(x,z,p))continue;
-        positions.push([x,y,z,.65+random()*.7,random()*Math.PI*2]);
+    const positions = woodlandPositions(this.tier);
+    const cells = bucketByCell(positions.map(([x, y, z, size, angle]) => ({ x, z, y, size, angle })), CELL);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (const part of this.library.parts('jersey_tree')) {
+      for (const trees of cells.values()) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, trees.length);
+        trees.forEach(({ x, y, z, size, angle }, i) => { q.setFromAxisAngle(V3(0, 1, 0), angle); m.compose(V3(x, y, z), q, V3(size, size, size)); mesh.setMatrixAt(i, m); });
+        // The phone's only shadow map is the 89 m square round the aircraft, which almost never meets
+        // woodland, yet every tree instance went through its shadow pass: 336k triangles a frame.
+        mesh.castShadow = this.tier !== 'mobile'; mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh);
       }
     }
-    for(const part of this.library.parts('jersey_tree')){
-      const mesh=new THREE.InstancedMesh(part.geometry,part.material,positions.length),m=new THREE.Matrix4(),q=new THREE.Quaternion();
-      positions.forEach(([x,y,z,size,angle],i)=>{q.setFromAxisAngle(V3(0,1,0),angle);m.compose(V3(x,y,z),q,V3(size,size,size));mesh.setMatrixAt(i,m);});
-      // The phone's only shadow map is the 89 m square round the aircraft, which almost never meets
-      // woodland, yet every tree instance went through its shadow pass: 336k triangles a frame.
-      mesh.castShadow=this.tier!=='mobile';mesh.receiveShadow=true;mesh.computeBoundingSphere();this.scene.add(mesh);
-    }
-    console.log(`RANGE: ${positions.length} trees within OSM woodland and orchard boundaries`);
+    console.log(`RANGE: ${positions.length} trees within OSM woodland and orchard boundaries, in ${cells.size} cells`);
   }
+
+  // ------------------------------------------------------------------------- clouds
 
   buildClouds() {
     const textures = ['cloud_1', 'cloud_2', 'cloud_3'].map((s) => this.library.texture(s)).filter(Boolean);
@@ -1315,6 +1354,7 @@ void main(){
     this.oceanMaterial.uniforms.waterDirection.value.set(flight.velocity.x,flight.velocity.z).normalize();
     for (const material of this.cloudMaterials) material.uniforms.time.value = elapsed;
     this.sky.position.copy(camera.position);
+    this.skyMaterial.uniforms.seaFar.value = camera.far;
     this.skyMaterial.uniforms.offset.value.set(
       flight.position.x * 0.00003 + elapsed * 0.001, flight.position.z * 0.00003);
     // The sea reflects the same drifting cloud offset as the sky (desktop tier).
