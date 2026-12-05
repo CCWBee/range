@@ -63,7 +63,9 @@ no pill labels, no decorative dots, no emoji icons.
 ## Run
 
 - Tests: `node tools/test_flight.mjs` (physics, instructor, engagement, touch, library, world, fleet
-  and shore acceptance tests, chained; every line prints `PASS`). This is the project's check command.
+  and shore acceptance tests, chained; every line prints `PASS`). This is the project's check command. The chain ends with
+  `test_gun.mjs` (the gun's rate of fire at five frame rates) and `test_input.mjs` (the M key, the
+  sound state and the leave prompt), so this one command covers them.
   `tools/test_world.mjs` (chained from it) calls the terrain, tree-cell and clutter-cell builders and
   asserts what they return, not how the world looks.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
@@ -78,6 +80,14 @@ no pill labels, no decorative dots, no emoji icons.
   same in both runs of each build and differs between the builds is a change. Compare builds captured in
   one runner job: the same bundle captured in two jobs differed by 60,000 to 1,000,000 pixels in the sea
   poses (and by a call and ten triangles in the phone `coast` pose), so a cross-job comparison proves nothing.
+- Shell QA: `node tools/qa_shell.mjs --tag name [--check] [--perf] [--angle d3d11]` runs the built
+  bundles with `requestAnimationFrame` and `Math.random` pinned and asserts the controls sheet clears
+  the systems readout at 1440x810 and 1280x720, a paused still frame skips the shadow passes (draw
+  calls from `renderer.info`), the M key and both SOUND buttons agree, a running sortie asks before
+  leaving, the no-WebGL box has no RELOAD button. Without `--check` it only
+  measures; `--perf --angle d3d11` adds frame times and belongs on a machine with a GPU. It writes
+  `out/shell/<tag>.json` and PNGs. The browser QA scripts read the shared harness from
+  `JFD_DESIGN_QA` when it is set (the runner sets it) and from `../../design/tools/qa` otherwise.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
@@ -254,3 +264,6 @@ no pill labels, no decorative dots, no emoji icons.
   The boot's warm-up compiles every program, hidden sprite pools included, so this now shows as a
   console error at load rather than as missing smoke at the first explosion; `qa_ui` and
   `qa_black_frames` fail on any console error.
+- A paused frame does not re-render the shadow maps (`shadowsStale` in `src/main.js`): they update when the sim steps, when the camera moves, and when `shadowDirty` is set (a pause or resume, a reset, a restored context). Anything new that changes what casts a shadow while the sim is paused, the intro's switches being the existing case through `reset()`, must set `shadowDirty` or its shadow will stay as it was. Casters animated by `elapsed` or the world's wind time keep their last shadow while paused, since the clock still runs but the shadow pass does not; at the far map's texel size that cannot be seen, but a caster with a large time-driven movement would need `shadowDirty` too. The check: `tools/qa_shell.mjs` compares a paused frame's draw calls with a stepping one's.
+- Dropping the scene target from four MSAA samples to two before the pixel ratio steps down (audit R09: `post.setSamples` and a joint decision in `src/quality.js`) was built and measured on a GTX 1660 on 5 December 2026: 4 against 2 samples was 3.4 against 3.3 ms and 3.0 against 2.8 ms (p50 of 200 frames at 1440x810), 0.1 to 0.2 ms and inside that machine's noise, and the ladder only acts on a loop that is already slow, which a GTX 1660 at that size is not. It was taken out without a measurement on a weak GPU, where it might act. Do not retry it without a number from a GPU that actually falls behind (the HP laptop's integrated one, with `--angle d3d11` through the runner) showing a gain beyond the noise. Never set the target to zero samples: the aircraft's contact shadow then renders as a hard black square (the note above the `Post` construction in `src/main.js`).
+- Gating three.js r160's point and spot light loops on `directLight.visible` (patching `lights_fragment_begin`, audit R04) was built and measured on a GTX 1660 on 5 December 2026: the median frame was 4.2 to 4.4 ms with it and without it, and the 95th percentile was worse with it (11 to 12 ms against 6 to 8), so it was taken out. Do not retry it without a GPU number that shows a gain. Pixel hashes of a frame differ from run to run on a real GPU (the same page twice), so `qa_shell`'s fixed-frame checks are meaningful under SwiftShader only.

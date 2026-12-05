@@ -20,7 +20,7 @@ const ACTIONS = {
   Digit2: 'bomb', Digit3: 'bomb', KeyG: 'gear', KeyV: 'camera', KeyR: 'restart',
   Digit5: 'missile', Slash: 'missile', KeyL: 'laser', NumLock: 'laser', Delete: 'laser',
   End: 'target', Digit6: 'target', KeyT: 'target',
-  KeyH: 'help', KeyI: 'help', KeyP: 'pause', Backquote: 'devCamera',
+  KeyH: 'help', KeyI: 'help', KeyP: 'pause', KeyM: 'mute', Backquote: 'devCamera',
 };
 
 export class Input {
@@ -42,6 +42,11 @@ export class Input {
     this.aimState = { direction: null, active: false };
     // Touch mode: the sim runs under a virtual lock, since phones have no pointer lock.
     this.virtualLock = false;
+    // While a sortie runs, leaving the page asks first. Ctrl is the throttle-down and brake key and
+    // W lowers the nose, so a landing hand holds exactly the chord a browser reads as close tab, and
+    // no page can cancel that one with preventDefault. The prompt is the only thing a page can do.
+    // A deliberate reload (the RELOAD buttons) clears it first with allowLeave().
+    this.leaveGuard = true;
     this.attach();
   }
 
@@ -71,6 +76,31 @@ export class Input {
     this.paused = value;
     if (value) this.keys.clear();
     this.fire('pause', value);
+  }
+
+  // True while leaving the page would lose a sortie in progress.
+  get leaving() { return this.running && this.leaveGuard; }
+
+  allowLeave() { this.leaveGuard = false; }
+
+  // The leave prompt's listener is on the page only while a sortie runs: in Firefox any beforeunload
+  // listener keeps a page out of the back/forward cache, and the menu has nothing to lose.
+  get running() { return this._running; }
+  set running(value) {
+    this._running = !!value;
+    if (this._running === !!this.onLeave) return;
+    if (this._running) {
+      this.onLeave = (event) => {
+        if (!this.leaving) return;
+        // The standard way to ask, and the legacy returnValue some browsers still read.
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', this.onLeave);
+    } else {
+      window.removeEventListener('beforeunload', this.onLeave);
+      this.onLeave = null;
+    }
   }
 
   attach() {

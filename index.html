@@ -130,7 +130,7 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 #systems{max-width:380px;font-size:12px;line-height:2}
 /* The controls sheet is a glass panel, the same material as the touch cockpit's, sized wider on the
    desktop it lives on. */
-#help{width:min(390px,calc(100vw - 36px));max-height:calc(100vh - 140px);overflow:auto;border-radius:15px;
+#help{width:min(390px,calc(100vw - 36px));max-height:calc(100vh - 250px);overflow:auto;border-radius:15px;
  background:var(--light-panel),var(--panel-tint);
  box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 18px 44px var(--panel-drop);
  font-size:13px;line-height:1.4;padding:20px;scrollbar-width:thin;color:var(--ink)}
@@ -685,11 +685,11 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 </div>
 <div id="hint">Click to take the controls. The aircraft flies towards the circle.</div>
 </div>
-<div id="buttons" class="hidden"><button id="sound">SOUND ON</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
+<div id="buttons" class="hidden"><button id="sound" aria-pressed="true">SOUND ON</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
 <div id="touch" class="hidden">
 <div id="quadrant" class="panel" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0" tabindex="0"><div id="throttleSlot"><div id="throttleTicks"></div><div id="throttleReheat"></div><div id="throttleFill"></div><div id="throttleTick"></div><div id="throttleLever"></div></div><span class="gate mil">MIL</span><span id="throttleLabel" class="gate idle">IDLE</span><span id="throttleValue">0</span></div>
 <div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button id="bombButton" class="key"><span class="name">BOMB</span><span class="value">4</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
-<div id="touchTop"><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
+<div id="touchTop"><button id="soundTouch" class="text" aria-pressed="true">SOUND ON</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
 <div id="help" class="hidden">
 <p>Fly towards the circle. The aircraft turns its flight path to it, and the instructor keeps you off the stall.</p>
@@ -717,6 +717,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <dt>R</dt><dd>Restart sortie</dd>
 <dt>I / H</dt><dd>Show / hide controls</dd>
 <dt>P, Esc</dt><dd>Pause</dd>
+<dt>M</dt><dd>Sound on / off</dd>
 </dl><details><summary>Map credits</summary><p>Mapzen Terrain Tiles. Europe terrain produced using Copernicus data and information funded by the European Union (EU-DEM). SRTM and GMTED2010 courtesy of USGS; ETOPO1 NOAA. Roads, buildings and harbour geometry © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Building heights are estimated where not supplied. Horizontal scale 85%. Jersey Airport location and runway bearing follow the NATS aerodrome chart; runway length and airfield buildings are adapted for gameplay. Barlow Condensed, copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1; the licence text is at assets/fonts/OFL-BarlowCondensed.txt.</p></details></div>
 <div id="status"></div><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingStage">LOADING</span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div>
 <script>/* load-gauge: the one writer of #loading, and it only moves forwards. The bundle's data scripts

@@ -16,6 +16,8 @@ import { Post } from './post.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
+import { GUN_PERIOD, advanceGun } from './gun.js';
+import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,8 +32,12 @@ const canvas = $('view');
 // disabled ENTER for ever: a module that throws before its last line never hides #loading. After
 // start-up the same events only reach the console.
 let started = false;
+// The one failure with its own wording: no WebGL 2. It throws to stop the module, which raises the
+// error event below, and without this flag the generic box repainted over it with the raw error and
+// a RELOAD button that cannot help a blocklisted GPU.
+let webglMissing = false;
 function showStartFailure(message) {
-  if (started) return;
+  if (started || webglMissing) return;
   $('loading')?.classList.add('hidden');
   const box = $('error');
   box.classList.remove('hidden');
@@ -47,6 +53,8 @@ try {
   // has its own, and the final quad does not depth-test. About 5 to 6 MB of GPU memory on a phone.
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
 } catch (error) {
+  webglMissing = true;
+  $('loading')?.classList.add('hidden');
   $('error').classList.remove('hidden');
   $('error').textContent = 'RANGE needs WebGL 2. Open it in a browser with hardware acceleration enabled. ' + error.message;
   throw error;
@@ -143,11 +151,12 @@ canvas.addEventListener('webglcontextlost', (event) => {
   contextTimer = setTimeout(() => {
     if (!contextLost) return;
     hud.setStatus('GRAPHICS LOST<small>The browser did not restore the view.</small><button type="button" class="key" id="reloadView">RELOAD</button>');
-    $('reloadView').onclick = () => location.reload();
+    $('reloadView').onclick = () => { input.allowLeave(); location.reload(); };
   }, 5000);
 }, false);
 canvas.addEventListener('webglcontextrestored', () => {
   contextLost = false;
+  shadowDirty = true;
   clearTimeout(contextTimer);
   world.captureEnvironment();
   post.resize();
@@ -169,6 +178,23 @@ let stressed = false;
 let staged = false;
 let frameErrors = 0;
 const frameTimes = [];
+
+// The two shadow maps are re-rendered only when something that casts or receives can have changed:
+// the sim stepped, or the camera moved (the far light follows it). A paused sortie with the camera
+// still skips both passes and the draws inside them, and the tab runs frame() as before, so the
+// pause veil, the HUD and a click to resume stay live. `shadowDirty` asks for one more update on the
+// edges a step or a camera move does not signal: the first frame, a pause or resume, a reset or an
+// aircraft change (the intro's skin and airframe switches), and a restored WebGL context, whose
+// shadow targets come back empty.
+let shadowDirty = true;
+const shadowSeen = { position: new THREE.Vector3(1e9, 0, 0), quaternion: new THREE.Quaternion() };
+function shadowsStale(stepSim) {
+  // Sub-millimetre and sub-microradian drift (a camera easing in to rest) moves no shadow texel.
+  const moved = camera.position.distanceToSquared(shadowSeen.position) > 1e-6 ||
+    camera.quaternion.angleTo(shadowSeen.quaternion) > 2e-5;
+  if (moved) { shadowSeen.position.copy(camera.position); shadowSeen.quaternion.copy(camera.quaternion); }
+  return stepSim || moved;
+}
 
 // Adaptive resolution: every two seconds of play the pixel ratio steps by 0.1 towards whatever
 // src/quality.js decides from the last 120 frames, with a per-tier floor of 1.0 on a phone and 0.6
@@ -209,6 +235,7 @@ function start() {
 }
 
 function reset() {
+  shadowDirty = true;
   flight.reset();
   instructor.mode = 'assist';
   instructor.stallLatched = false;
@@ -227,6 +254,7 @@ function reset() {
 
 function setPauseUi(paused) {
   staged = false;
+  shadowDirty = true;
   $('pauseButton').textContent = paused ? 'RESUME · CLICK' : 'PAUSE · P';
   if (!running) return;
   audio.update(flight,paused);
@@ -400,7 +428,7 @@ $('pauseButton').onclick = () => {
   if (input.paused) input.requestLock();
   else { input.setPaused(true); input.exitLock(); }
 };
-$('sound').onclick = () => { $('sound').textContent = audio.toggleMute() ? 'SOUND OFF' : 'SOUND ON'; };
+bindSound(audio, input, [$('sound'), $('soundTouch')]);
 $('skinChoice').onchange = (event) => setSkin(event.target.value);
 
 window.addEventListener('resize', () => {
@@ -435,11 +463,12 @@ function frame(dt, stepSim) {
       guard++;
     }
     if (guard >= 40) accumulator = 0;
-    gunTimer -= dt;
-    if (!input.devCamera && input.gunFiring() && gunTimer <= 0 && !flight.crashed) {
-      effects.fireGun(flight);
-      gunTimer = flight.airframe === 'wyvern' ? .08 : .065;
-    }
+    // The leftover of each period carries over (src/gun.js), so the rate of fire is the same at any
+    // frame rate; a frame longer than the period fires more than once.
+    const gun = advanceGun(gunTimer, dt, !input.devCamera && input.gunFiring() && !flight.crashed,
+      flight.airframe === 'wyvern' ? GUN_PERIOD.wyvern : GUN_PERIOD.typhoon);
+    gunTimer = gun.timer;
+    for (let i = 0; i < gun.shots; i++) effects.fireGun(flight);
     effects.update(dt, flight, camera, elapsed);
     audio.update(flight, false);
   }
@@ -481,6 +510,8 @@ function frame(dt, stepSim) {
   }
 
   renderer.info.reset();
+  renderer.shadowMap.autoUpdate = shadowsStale(stepSim);
+  if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   post.render(scene, camera, elapsed, effects.hitFlash);
 }
 

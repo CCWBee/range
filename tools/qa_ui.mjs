@@ -1,7 +1,12 @@
 // UI QA across both tiers: a tap on each switch's knob must toggle it (it used to do nothing), and
 // renders of the intro, flight HUD, pause screen and help sheet go to _archive/ui-qa/ for review.
 // Run: node tools/qa_ui.mjs
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
+// cdp.mjs sits beside the project in the design library, and in a worktree or on a runner that
+// relative path misses it: JFD_DESIGN_QA names the folder there, as the runner's jobs set it.
+import { pathToFileURL } from 'node:url';
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
