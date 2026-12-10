@@ -12,7 +12,7 @@ import { LANDMARKS } from './landmarks.js';
 import { JERSEY } from './jersey.js';
 import { ROADS } from './roads.js';
 import { AIRPORT } from './airport.js';
-import { tiled } from './loader.js';
+import { tiled, inject } from './loader.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const DEG = Math.PI / 180;
@@ -689,18 +689,19 @@ void main(){
       shader.uniforms.roadMap={value:roadMap};
       shader.uniforms.coverMap={value:coverMap};
       shader.uniforms.airportMap={value:airportMap};
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 worldP;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldP=(modelMatrix*vec4(transformed,1.)).xyz;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}`)
-        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      shader.vertexShader = inject(shader.vertexShader, [
+        ['#include <common>', '#include <common>\nvarying vec3 worldP;'],
+        ['#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldP=(modelMatrix*vec4(transformed,1.)).xyz;'],
+      ], 'terrain vertex shader');
+      shader.fragmentShader = inject(shader.fragmentShader, [
+        ['#include <common>', `#include <common>\nuniform sampler2D airportMap;uniform sampler2D roadMap;uniform sampler2D coverMap;varying vec3 worldP;${NOISE_GLSL}`],
+        ['#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
  // The sea bed is dropped here so the water plane shows through along the measured shore.
  if(worldP.y < ${TERRAIN_CUT.toFixed(2)})discard;
  vec2 airportUv=(worldP.xz+vec2(100.,2000.))/vec2(800.,1800.);
  if(all(greaterThanEqual(airportUv,vec2(0.)))&&all(lessThanEqual(airportUv,vec2(1.)))&&texture2D(airportMap,airportUv).a>.5)discard;
- ${PAVEMENT.map(r=>`if(worldP.x>=${r.x0.toFixed(2)}&&worldP.x<=${r.x1.toFixed(2)}&&worldP.z>=${r.z0.toFixed(2)}&&worldP.z<=${r.z1.toFixed(2)})discard;`).join('\n')}`)
-        .replace('#include <map_fragment>', `#include <map_fragment>
+ ${PAVEMENT.map(r=>`if(worldP.x>=${r.x0.toFixed(2)}&&worldP.x<=${r.x1.toFixed(2)}&&worldP.z>=${r.z0.toFixed(2)}&&worldP.z<=${r.z1.toFixed(2)})discard;`).join('\n')}`],
+        ['#include <map_fragment>', `#include <map_fragment>
  // Two samples of the moor tile at different scales and rotations, so the repeat does not read.
  vec2 rot=vec2(worldP.x*.9397-worldP.z*.342,worldP.x*.342+worldP.z*.9397);
  vec3 fine=texture2D(map,rot/17.).rgb;
@@ -738,10 +739,10 @@ void main(){
  // Drainage ditches down both sides of the runway at 45 m.
  float ditchQ=(abs(worldP.x)-45.)*.5;
  float ditch=exp(-ditchQ*ditchQ)*step(-2560.,worldP.z)*step(worldP.z,360.);
- diffuseColor.rgb*=1.-ditch*.55;`);
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
- roughnessFactor=mix(.98,.88,smoothstep(.25,.72,wet)); // wet from map_fragment, same main()`);
+ diffuseColor.rgb*=1.-ditch*.55;`],
+        ['#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+ roughnessFactor=mix(.98,.88,smoothstep(.25,.72,wet)); // wet from map_fragment, same main()`],
+      ], 'terrain fragment shader');
     };
     this.terrain = new THREE.Mesh(geometry, this.terrainMaterial);
     this.terrain.receiveShadow = true;
@@ -765,12 +766,13 @@ void main(){
       });
       material.envMapIntensity = 0.55;
       material.onBeforeCompile = (shader) => {
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 worldP;')
-          .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldP=(modelMatrix*vec4(transformed,1.)).xyz;');
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', `#include <common>\nvarying vec3 worldP;${NOISE_GLSL}`)
-          .replace('#include <map_fragment>', `#ifdef USE_MAP
+        shader.vertexShader = inject(shader.vertexShader, [
+          ['#include <common>', '#include <common>\nvarying vec3 worldP;'],
+          ['#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldP=(modelMatrix*vec4(transformed,1.)).xyz;'],
+        ], 'pavement vertex shader');
+        shader.fragmentShader = inject(shader.fragmentShader, [
+          ['#include <common>', `#include <common>\nvarying vec3 worldP;${NOISE_GLSL}`],
+          ['#include <map_fragment>', `#ifdef USE_MAP
  diffuseColor*=texture2D(map,worldP.xz/9.);
  #endif
  ${seams ? `
@@ -780,12 +782,13 @@ void main(){
  diffuseColor.rgb*=mix(1.,.42,seam);
  float tracks=exp(-pow(abs(worldP.x)-5.,2.)*.2)*.20;
  diffuseColor.rgb*=1.-tracks;` : `
- diffuseColor.rgb*=.86+.14*noise(worldP.xz*.4);`}`)
-          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+ diffuseColor.rgb*=.86+.14*noise(worldP.xz*.4);`}`],
+          ['#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
  // Standing water. The floor of 0.35 is deliberate: a lower roughness prints a hard disc of the
  // sun on the apron, which the ramp concept does not have.
  float puddle=smoothstep(.40,.64,fbm(worldP.xz*.09));
- roughnessFactor=mix(.68,.48,puddle);`);
+ roughnessFactor=mix(.68,.48,puddle);`],
+        ], 'pavement fragment shader');
       };
       return material;
     };
@@ -861,14 +864,18 @@ void main(){
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     material.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 streakUv;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nstreakUv=uv;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 streakUv;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
+      shader.vertexShader = inject(shader.vertexShader, [
+        ['#include <common>', '#include <common>\nvarying vec2 streakUv;'],
+        ['#include <uv_vertex>', '#include <uv_vertex>\nstreakUv=uv;'],
+      ], 'tyre mark vertex shader');
+      shader.fragmentShader = inject(shader.fragmentShader, [
+        ['#include <common>', '#include <common>\nvarying vec2 streakUv;'],
+        ['#include <color_fragment>', `#include <color_fragment>
  float fade=pow(max(0.,sin(streakUv.y*3.14159)),2.)*pow(max(0.,sin(streakUv.x*3.14159)),4.);
  float wearS=sin(streakUv.x*65.);
  float wear=.35+.65*wearS*wearS;
- diffuseColor.a*=fade*wear;`);
+ diffuseColor.a*=fade*wear;`],
+      ], 'tyre mark fragment shader');
     };
     const geometry = new THREE.PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);
@@ -904,14 +911,18 @@ void main(){
     const headlandRock = this.library.materials.gorey_rock;
     if (headlandRock) {
       headlandRock.onBeforeCompile = shader => {
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 rockP;')
-          .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nrockP=(modelMatrix*vec4(transformed,1.)).xyz;');
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 rockP;${NOISE_GLSL}`)
-          .replace('#include <color_fragment>', `#include <color_fragment>
+        shader.vertexShader = inject(shader.vertexShader, [
+          ['#include <common>', '#include <common>\nvarying vec3 rockP;'],
+          ['#include <worldpos_vertex>', '#include <worldpos_vertex>\nrockP=(modelMatrix*vec4(transformed,1.)).xyz;'],
+        ], 'headland rock vertex shader');
+        shader.fragmentShader = inject(shader.fragmentShader, [
+          ['#include <common>', `#include <common>\nvarying vec3 rockP;${NOISE_GLSL}`],
+          ['#include <color_fragment>', `#include <color_fragment>
  float rockDetail=fbm(vec2(rockP.x*.7+rockP.y*.31,rockP.z*.7-rockP.y*.48));
  diffuseColor.rgb*=mix(.55,1.3,rockDetail);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.10,.025),smoothstep(.60,.78,rockDetail)*.45);
- `);
+ `],
+        ], 'headland rock fragment shader');
       };
       headlandRock.customProgramCacheKey=()=> 'gorey-rock';
     }
@@ -923,10 +934,13 @@ void main(){
       if(name==='jersey_render')material.color.setRGB(.43,.39,.32);
       if(name==='landmark_granite')material.color.setRGB(.55,.40,.32); // Jersey granite reads pink-orange, not flat grey-brown
       material.onBeforeCompile=shader=>{
-        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 facadeP;varying vec3 facadeN;')
-          .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nfacadeP=(modelMatrix*vec4(transformed,1.)).xyz;facadeN=normalize(mat3(modelMatrix)*normal);');
-        shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 facadeP;varying vec3 facadeN;${NOISE_GLSL}`)
-          .replace('#include <color_fragment>',`#include <color_fragment>
+        shader.vertexShader=inject(shader.vertexShader,[
+          ['#include <common>','#include <common>\nvarying vec3 facadeP;varying vec3 facadeN;'],
+          ['#include <worldpos_vertex>','#include <worldpos_vertex>\nfacadeP=(modelMatrix*vec4(transformed,1.)).xyz;facadeN=normalize(mat3(modelMatrix)*normal);'],
+        ],`${name} vertex shader`);
+        shader.fragmentShader=inject(shader.fragmentShader,[
+          ['#include <common>',`#include <common>\nvarying vec3 facadeP;varying vec3 facadeN;${NOISE_GLSL}`],
+          ['#include <color_fragment>',`#include <color_fragment>
  float wall=1.-smoothstep(.3,.65,abs(facadeN.y));
  float horizontal=abs(facadeN.x)>.7?facadeP.z:facadeP.x;
  vec2 windowCell=fract(vec2(horizontal/3.5,facadeP.y/3.2));
@@ -943,8 +957,9 @@ void main(){
  float litCell=step(.68,hash(floor(vec2(horizontal/3.5,facadeP.y/3.2))*vec2(1.,1.31)+3.7));
  litWin=windowMask*wall*detailFade*litCell;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.065,.095,.11),windowMask*wall*.86*detailFade*(1.-litCell));`:''}
- `)
-          .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance += litWin*vec3(1.0,.72,.42)*1.5;');
+ `],
+          ['#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance += litWin*vec3(1.0,.72,.42)*1.5;'],
+        ],`${name} fragment shader`);
       };
     }
     // Real footprints are merged in Blender into spatial chunks, allowing ordinary frustum
@@ -1142,12 +1157,14 @@ void main(){
       });
       material.onBeforeCompile=(shader)=>{
         shader.uniforms.windTime=this.windTime;shader.uniforms.blastImpulse=this.blastImpulse;
-        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float windTime;uniform vec4 blastImpulse;')
-          .replace('#include <begin_vertex>',`#include <begin_vertex>
+        shader.vertexShader=inject(shader.vertexShader,[
+          ['#include <common>','#include <common>\nuniform float windTime;uniform vec4 blastImpulse;'],
+          ['#include <begin_vertex>',`#include <begin_vertex>
  vec2 centre=instanceMatrix[3].xz;float tip=position.y*position.y;
  transformed.x+=sin(windTime*1.8+centre.x*.04+centre.y*.02)*.12*tip;
  float dist=length(centre-blastImpulse.xy);float waveQ=(dist-blastImpulse.z*55.)/12.;float wave=exp(-waveQ*waveQ)*exp(-blastImpulse.z*.5)*step(dist,blastImpulse.w*2.);
- transformed.xz+=normalize(centre-blastImpulse.xy+vec2(.001))*wave*.8*tip;`);
+ transformed.xz+=normalize(centre-blastImpulse.xy+vec2(.001))*wave*.8*tip;`],
+        ],'wind-blown clutter vertex shader');
       };
       const matrix = new THREE.Matrix4();
       const quaternion = new THREE.Quaternion();

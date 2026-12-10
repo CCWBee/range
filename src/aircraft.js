@@ -7,6 +7,7 @@
 // version 1 export) the whole aircraft is one asset and only the gear is hidden and shown.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
+import { inject } from './loader.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -306,12 +307,14 @@ export class Aircraft {
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 uvp;')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a*=pow(max(0.,1.-length(uvp-.5)*2.),1.6);');
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 uvp;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nuvp=position.xz+.5;');
+      shader.fragmentShader = inject(shader.fragmentShader, [
+        ['#include <common>', '#include <common>\nvarying vec2 uvp;'],
+        ['#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a*=pow(max(0.,1.-length(uvp-.5)*2.),1.6);'],
+      ], 'contact shadow fragment shader');
+      shader.vertexShader = inject(shader.vertexShader, [
+        ['#include <common>', '#include <common>\nvarying vec2 uvp;'],
+        ['#include <begin_vertex>', '#include <begin_vertex>\nuvp=position.xz+.5;'],
+      ], 'contact shadow vertex shader');
     };
     const geometry = new THREE.PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);

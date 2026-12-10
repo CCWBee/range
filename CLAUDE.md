@@ -67,7 +67,10 @@ no pill labels, no decorative dots, no emoji icons.
   The chain ends with `test_gun.mjs` (the gun's rate of fire at five frame rates) and `test_input.mjs` (the M key, the
   sound state and the leave prompt), so this one command covers them.
   `tools/test_world.mjs` (chained from it) calls the terrain, tree-cell and clutter-cell builders and
-  asserts what they return, not how the world looks.
+  asserts what they return, not how the world looks. `tools/test_shader_inject.mjs` (also chained)
+  builds the library, world, effects and aircraft in node, records every `onBeforeCompile` hook,
+  runs each over three.js's real shader sources and again over sources with a chunk renamed, which
+  must throw.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
   budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
   asserts); CI runs both.
@@ -192,6 +195,13 @@ no pill labels, no decorative dots, no emoji icons.
   writes stand-ins for anything missing.
 
 ## Gotchas
+
+- Shader chunk injections go through `inject()` in `src/loader.js`, never a bare
+  `.replace('#include <...>', ...)`: `String.replace` does nothing when a chunk is renamed, which
+  would leave land cover, sea or facades unpainted with no error after a three.js upgrade (audit
+  R26). A new `onBeforeCompile` hook that splices GLSL uses `inject()` and is picked up by
+  `tools/test_shader_inject.mjs` without a change there, provided the world, effects, loader or
+  aircraft module builds it; a hook installed anywhere else needs its builder added to that test.
 
 - The Blender session started on 5 September still holds two log files open in the old Codex
   workspace folder (`C:\Users\Charles\Documents\Codex\2026-09-05\paste-this-it-is-anshu-s\tools`).

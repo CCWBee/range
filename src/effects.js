@@ -8,6 +8,7 @@ import * as THREE from '../vendor/three.module.js';
 import { terrainHeight, groundHeight } from '../physics.js';
 import { NOISE_GLSL } from './world.js';
 import { JERSEY } from './jersey.js';
+import { inject } from './loader.js';
 import { guidedBombStep, proximityPass } from './engagement.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -192,12 +193,14 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     material.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 uvp;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nuvp=position.xz+.5;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 uvp;')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a*=smoothstep(1.,.35,length(uvp-.5)*2.);');
+      shader.vertexShader = inject(shader.vertexShader, [
+        ['#include <common>', '#include <common>\nvarying vec2 uvp;'],
+        ['#include <begin_vertex>', '#include <begin_vertex>\nuvp=position.xz+.5;'],
+      ], 'crater vertex shader');
+      shader.fragmentShader = inject(shader.fragmentShader, [
+        ['#include <common>', '#include <common>\nvarying vec2 uvp;'],
+        ['#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a*=smoothstep(1.,.35,length(uvp-.5)*2.);'],
+      ], 'crater fragment shader');
     };
     this.craterMesh = new THREE.InstancedMesh(geometry, material, 32);
     this.craterMesh.frustumCulled = false;
