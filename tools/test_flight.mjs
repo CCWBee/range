@@ -495,3 +495,4 @@ await import('./test_shore.mjs');
 await import('./test_gun.mjs');
 await import('./test_input.mjs');
 await import('./test_shader_inject.mjs');
+await import('./test_airframes.mjs');

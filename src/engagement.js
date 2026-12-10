@@ -146,7 +146,7 @@ export class Engagement {
     this.selected=choices[0]||null;this.message(this.selected?`${this.selected.name} SELECTED`:'NO VISIBLE TARGET');
   }
   designate(flight,aim){
-    if(flight.airframe==='wyvern'){this.laser.active=false;this.message('NO DESIGNATOR ON THE WYVERN');return;}
+    if(!flight.spec.designator){this.laser.active=false;this.message(flight.spec.text.noDesignator);return;}
     if(this.laser.active){this.laser.active=false;this.message('LASER OFF');return;}
     const axis=aim?.direction||flight.basis().forward;
     let target=this.selected?.kind==='ground'&&!this.selected.destroyed?this.selected:null;
@@ -156,7 +156,7 @@ export class Engagement {
     this.message('LASER ON · MAINTAIN LINE OF SIGHT');
   }
   launch(flight){
-    if(flight.airframe==='wyvern')return this.launchRocket(flight);
+    if(flight.spec.rockets)return this.launchRocket(flight);
     const s=this.seeker;
     if(flight.onGround||flight.crashed||flight.velocity.length()<45){this.message('LAUNCH INHIBITED');return false;}
     if(this.remaining<=0){this.message('MISSILES EXPENDED');return false;}
@@ -184,7 +184,7 @@ export class Engagement {
     if(target.hp<=0){target.destroyed=true;target.engine=0;target.fall.copy(target.velocity);target.age=0;target.impacted=false;this.effects.explosion(target.position,1,target.velocity);this.effects.confirmKill(target);}
   }
   update(dt,flight,aim){
-    if(flight.airframe==='wyvern'&&this.rocketsRemaining===0){
+    if(flight.spec.rockets&&this.rocketsRemaining===0){
       this.rocketReload=(this.rocketReload||0)+dt;
       if(this.rocketReload>=20){this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets();this.message('ROCKETS RELOADED');}
     }

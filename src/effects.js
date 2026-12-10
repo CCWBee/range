@@ -307,12 +307,12 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
 
   dropBomb(flight, aircraft) {
     if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
-    const torpedo=flight.airframe==='wyvern';
-    const index = (torpedo?1:4) - flight.bombs;
+    const store=flight.spec.store, torpedo=store.torpedo;
+    const index = flight.spec.bombs - flight.bombs;
     const origin = aircraft.releaseStore(index);
     flight.bombs--;
-    const mesh = this.library.has(torpedo?'torpedo17':'bomb')
-      ? this.library.asset(torpedo?'torpedo17':'bomb')
+    const mesh = this.library.has(store.asset)
+      ? this.library.asset(store.asset)
       : new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2, 8), new THREE.MeshStandardMaterial({ color: 0x2c2f2c }));
     mesh.position.copy(origin);
     mesh.quaternion.copy(flight.attitude);
@@ -324,25 +324,25 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       guided: !torpedo, torpedo, age: 0,
     });
     this.lastMunition = this.bombs[this.bombs.length-1];
-    this.engagement?.message(torpedo?'TORPEDO AWAY':`PAVEWAY AWAY · ${this.engagement.followHint()} · L FOR THE LASER`);
+    this.engagement?.message(torpedo?store.away:`PAVEWAY AWAY · ${this.engagement.followHint()} · L FOR THE LASER`);
     return true;
   }
 
   fireGun(flight) {
     if (flight.rounds <= 0 || flight.crashed) return false;
     const forward = flight.basis().forward;
-    const muzzles = flight.airframe === 'wyvern' ? [-2.55,-2,2,2.55] : [0];
-    for (const x of muzzles) {
+    const gun = flight.spec.gun;
+    for (const x of gun.muzzles) {
     if (flight.rounds <= 0) break;
     flight.rounds--;
-    const position = flight.airframe === 'wyvern'
+    const position = gun.wing
       ? V3(x,-.08,-2.8).applyQuaternion(flight.attitude).add(flight.position)
       : flight.position.clone().addScaledVector(forward,8);
-    const direction = flight.airframe === 'wyvern'
+    const direction = gun.wing
       ? flight.position.clone().addScaledVector(forward,400).sub(position).normalize() : forward;
     this.shots.push({
       position,
-      velocity: flight.velocity.clone().addScaledVector(direction, flight.airframe === 'wyvern' ? 840 : 1020),
+      velocity: flight.velocity.clone().addScaledVector(direction, gun.speed),
       age: 0,
     });
     this.hitFlash = 0.025;
@@ -371,13 +371,13 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       }
     }
     this.reload ||= { bombs: 0, rounds: 0 };
-    if (!flight.crashed) for (const [kind, capacity, seconds] of [['bombs',flight.airframe==='wyvern'?1:4,25],['rounds',flight.airframe==='wyvern'?400:150,12]]) {
+    if (!flight.crashed) for (const [kind, capacity, seconds] of [['bombs',flight.spec.bombs,25],['rounds',flight.spec.rounds,12]]) {
       if (flight[kind] === 0) {
         this.reload[kind] += dt;
         if (this.reload[kind] >= seconds) {
           flight[kind] = capacity; this.reload[kind] = 0;
           if (kind === 'bombs') this.engagement?.aircraft.resetStores();
-          this.engagement?.message(kind === 'bombs' ? (flight.airframe === 'wyvern' ? 'TORPEDO RELOADED' : 'PAVEWAYS RELOADED') : 'GUN RELOADED');
+          this.engagement?.message(kind === 'bombs' ? flight.spec.store.reloaded : 'GUN RELOADED');
         }
       } else this.reload[kind] = 0;
     }

@@ -7,6 +7,7 @@
 // version 1 export) the whole aircraft is one asset and only the gear is hidden and shown.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
+import { SPECS, specOf } from './airframes.js';
 import { inject } from './loader.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -84,10 +85,14 @@ export class Aircraft {
     return true;
   }
 
+  // The airframe's table entry; the Typhoon until setType says otherwise.
+  get spec() { return specOf(this.type); }
+
   setType(type) {
-    if (!['typhoon','wyvern'].includes(type)) return false;
+    if (!SPECS[type]) return false;
+    const spec=SPECS[type];
     if (!this.typhoonChildren) this.typhoonChildren=[...this.root.children];
-    if (type==='wyvern' && !this.wyvern) {
+    if (spec.separateModel && !this.wyvern) {
       this.wyvern=new THREE.Group();this.root.add(this.wyvern);
       this.wyvern.add(this.library.asset('wyvern_body'));
       this.wyvernGear=this.library.asset('wyvern_gear');this.wyvern.add(this.wyvernGear);
@@ -101,8 +106,8 @@ export class Aircraft {
       this.wyvern.traverse(o=>{if(o.isMesh){o.castShadow=o.material!==this.library.materials.fleet_glass;o.receiveShadow=o.castShadow;}});
     }
     this.type=type;
-    for(const child of this.typhoonChildren)child.visible=type==='typhoon';
-    if(this.wyvern)this.wyvern.visible=type==='wyvern';
+    for(const child of this.typhoonChildren)child.visible=!spec.separateModel;
+    if(this.wyvern)this.wyvern.visible=spec.separateModel;
     return true;
   }
 
@@ -341,7 +346,7 @@ export class Aircraft {
   update(dt, flight, camera, elapsed) {
     this.root.position.copy(flight.position);
     this.root.quaternion.copy(flight.attitude);
-    if(this.type==='wyvern'){
+    if(this.spec.separateModel){
       this.props.forEach((p,i)=>p.rotation.z+=dt*(8+flight.spool*65)*(i?1:-1));
       this.wyvernGear.visible=flight.gearPosition>.02;
       for(let i=0;i<2;i++){
@@ -444,16 +449,16 @@ export class Aircraft {
 
   // Drop the store that goes with the next bomb, returning its world position.
   releaseStore(index) {
-    if(this.type==='wyvern'){this.torpedo.visible=false;return this.torpedo.getWorldPosition(V3());}
+    if(this.spec.store.torpedo){this.torpedo.visible=false;return this.torpedo.getWorldPosition(V3());}
     const store = this.stores[index];
     if (!store) return this.root.localToWorld(V3(0, -0.7, 0.3));
     store.visible = false;
     return store.getWorldPosition(new THREE.Vector3());
   }
 
-  resetStores() { for (const store of this.stores) store.visible = this.type!=='wyvern'; if(this.torpedo)this.torpedo.visible=true; }
+  resetStores() { for (const store of this.stores) store.visible = !this.spec.separateModel; if(this.torpedo)this.torpedo.visible=true; }
   releaseRocket(index){const r=this.rockets[index];r.visible=false;return r.getWorldPosition(V3());}
   resetRockets(){for(const r of this.rockets||[])r.visible=true;}
   releaseMissile(index){const store=this.missileStores[index];if(!store)return this.root.localToWorld(V3(0,-1,0));store.visible=false;return store.getWorldPosition(V3());}
-  resetMissiles(){for(const store of this.missileStores||[])store.visible=this.type!=='wyvern';}
+  resetMissiles(){for(const store of this.missileStores||[])store.visible=!this.spec.separateModel;}
 }
