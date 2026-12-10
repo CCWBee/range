@@ -88,8 +88,40 @@ try {
     assert(layout.left>=0&&layout.right<=layout.width&&layout.top>40,JSON.stringify(layout));
     writeFileSync(new URL('confirmation-'+width+'.png',out),await page.screenshot());
   }
+  // Labels keep clear of the player's own aircraft. A chase pose with the Mi-24 straight behind the
+  // jet from the camera: its name and distance give way and its hp tick stays, while a target off
+  // to the side keeps its label. The page's own loop is stopped and the frame drawn with dt 0, so
+  // the traffic does not move between the pose and the read.
+  await page.eval(`window.requestAnimationFrame=()=>0`);
+  const clearance={};
+  for(const [width,height] of [[932,430],[1366,768]]) {
+    await chrome.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<1000},page.sessionId);
+    await sleep(120);
+    const check=await page.eval(`(()=>{
+      const r=range;r.touchDemo('cloud');r.hud.reset();r.renderOnce(0);
+      const air=r.engagement.airTargets,hind=air.find(t=>t.name==='MI-24 HIND'),side=air.find(t=>t!==hind);
+      const cam=r.camera,ray=r.flight.position.clone().sub(cam.position).normalize();
+      const right=ray.clone().cross(cam.up).normalize();
+      const pose=(t,point)=>{t.destroyed=false;t.hp=t.maxHp;t.mesh.visible=true;t.position.copy(point);t.mesh.updateMatrixWorld(true);t._sightAt=undefined;};
+      pose(hind,cam.position.clone().addScaledVector(ray,1500));
+      pose(side,cam.position.clone().addScaledVector(ray,1500).addScaledVector(right,800));
+      for(const t of air)if(t!==hind&&t!==side){t.destroyed=true;}
+      r.renderOnce(0);
+      const read=(t)=>{const g=r.hud.targetMarks.get(t);if(!g)return null;const [tick,name,dist]=g.children;
+        const m=g.transform.baseVal.consolidate()?.matrix;
+        return {visible:g.getAttribute('visibility'),tick:tick.getAttribute('display')!=='none',name:name.getAttribute('display')!=='none'&&name.textContent,
+          distance:dist.getAttribute('display')!=='none'&&dist.textContent,x:m?.e,y:m?.f};};
+      return {hind:read(hind),side:read(side),jet:r.hud.jetRect&&{...r.hud.jetRect}};
+    })()`);
+    writeFileSync(new URL('label-clearance-'+width+'.png',out),await page.screenshot());
+    clearance[width]=check;
+    assert.equal(check.hind?.visible,'visible',JSON.stringify(check));
+    assert(check.hind.tick&&!check.hind.name&&!check.hind.distance,'A label over the jet must give way and keep its tick: '+JSON.stringify(check));
+    assert(check.side?.visible==='visible'&&check.side.name&&check.side.distance,'A label clear of the jet must stay: '+JSON.stringify(check));
+  }
+  result.clearance=clearance;
   const errors=page.logs.filter(l=>l.startsWith('EXC')||l.startsWith('error'));
   assert.equal(errors.length,0,errors.join('\n'));
   writeFileSync(new URL('checks.json',out),JSON.stringify(result,null,2));
-  console.log('PASS metric units, kill feedback and moving-camera marker projection',result);
+  console.log('PASS metric units, kill feedback, moving-camera marker projection and label clearance',result);
 } finally {await chrome.close();}
