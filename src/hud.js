@@ -126,34 +126,46 @@ export class Hud {
     return point;
   }
 
-  // The player's aircraft on screen: the rectangle round its airframe's corners, projected without
-  // clipping. Null when any corner is behind the camera, which a chase view never has.
+  // The player's aircraft on screen: the rectangle round its silhouette. Null when any point of it
+  // is behind the camera, which a chase view never has.
   aircraftRect(aircraft, camera) {
     const root = aircraft?.root;
     if (!root) return null;
     const key = aircraft.type || 'typhoon';
-    if (this.bodyKey !== key) {
-      // The airframe's own extent in its body frame, once per type: the meshes that are drawn
-      // and culled, which leaves out the flame, the lamp sprites and the vapour quads.
-      this.bodyKey = key;
-      this.body = new THREE.Box3();
+    if (this.hullKey !== key) {
+      // Once per airframe, in its body frame: the vertex furthest along each of 26 directions (the
+      // axes, the edge and the corner diagonals) of the meshes that are drawn and culled, which
+      // leaves out the flame, the lamp sprites and the vapour quads. These points span the airframe
+      // itself, where the corners of its bounding box would stand a fin's height above the nose and
+      // reach towards the sight, where the targets being attacked are.
+      this.hullKey = key;
+      const dirs = [];
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) dirs.push(V3(x, y, z));
+      const best = dirs.map(() => -Infinity), points = dirs.map(() => V3());
       root.updateMatrixWorld(true);
-      const toBody = new THREE.Matrix4().copy(root.matrixWorld).invert(), box = new THREE.Box3(), m = new THREE.Matrix4();
+      const toBody = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), v = V3();
       root.traverseVisible((o) => {
-        if (!o.isMesh || !o.frustumCulled || !o.geometry) return;
-        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-        this.body.union(box.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(toBody, o.matrixWorld)));
+        const position = o.isMesh && o.frustumCulled && o.geometry?.attributes?.position;
+        if (!position) return;
+        m.multiplyMatrices(toBody, o.matrixWorld);
+        for (let i = 0; i < position.count; i++) {
+          v.fromBufferAttribute(position, i).applyMatrix4(m);
+          for (let d = 0; d < dirs.length; d++) {
+            const along = v.dot(dirs[d]);
+            if (along > best[d]) { best[d] = along; points[d].copy(v); }
+          }
+        }
       });
+      this.hull = best[0] === -Infinity ? [] : points;
     }
-    if (this.body.isEmpty()) return null;
+    if (!this.hull.length) return null;
     // The root's pose was set from the flight this frame; its matrixWorld is still last frame's.
     const { matrix, corner } = this.work, rect = this.jetRect, w = window.innerWidth, h = window.innerHeight;
     matrix.compose(root.position, root.quaternion, root.scale);
     camera.updateWorldMatrix(true, false);
     rect.x0 = rect.y0 = Infinity; rect.x1 = rect.y1 = -Infinity;
-    for (let i = 0; i < 8; i++) {
-      corner.set(i & 1 ? this.body.max.x : this.body.min.x, i & 2 ? this.body.max.y : this.body.min.y,
-        i & 4 ? this.body.max.z : this.body.min.z).applyMatrix4(matrix).applyMatrix4(camera.matrixWorldInverse);
+    for (let i = 0; i < this.hull.length; i++) {
+      corner.copy(this.hull[i]).applyMatrix4(matrix).applyMatrix4(camera.matrixWorldInverse);
       if (corner.z >= 0) return null;
       corner.applyMatrix4(camera.projectionMatrix);
       const x = (corner.x * 0.5 + 0.5) * w, y = (-corner.y * 0.5 + 0.5) * h;

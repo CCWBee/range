@@ -1,5 +1,9 @@
 // Exercise the built HUD with a real Three.js camera, including munition-camera parallax.
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
+// cdp.mjs sits beside the project in the design library; on a runner JFD_DESIGN_QA names its folder.
+import { pathToFileURL } from 'node:url';
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const out=new URL('../_archive/hud-feedback-qa/',import.meta.url);mkdirSync(out,{recursive:true});
@@ -90,7 +94,7 @@ try {
   }
   // Labels keep clear of the player's own aircraft. A chase pose with the Mi-24 straight behind the
   // jet from the camera: its name and distance give way and its hp tick stays, while a target off
-  // to the side keeps its label. The page's own loop is stopped and the frame drawn with dt 0, so
+  // to the side and one in the sight above the nose keep their labels. The page's own loop is stopped and the frame drawn with dt 0, so
   // the traffic does not move between the pose and the read.
   await page.eval(`window.requestAnimationFrame=()=>0`);
   const clearance={};
@@ -99,25 +103,27 @@ try {
     await sleep(120);
     const check=await page.eval(`(()=>{
       const r=range;r.touchDemo('cloud');r.hud.reset();r.renderOnce(0);
-      const air=r.engagement.airTargets,hind=air.find(t=>t.name==='MI-24 HIND'),side=air.find(t=>t!==hind);
+      const air=r.engagement.airTargets,hind=air.find(t=>t.name==='MI-24 HIND'),side=air.find(t=>t!==hind),ahead=air.find(t=>t!==hind&&t!==side);
       const cam=r.camera,ray=r.flight.position.clone().sub(cam.position).normalize();
       const right=ray.clone().cross(cam.up).normalize();
       const pose=(t,point)=>{t.destroyed=false;t.hp=t.maxHp;t.mesh.visible=true;t.position.copy(point);t.mesh.updateMatrixWorld(true);t._sightAt=undefined;};
       pose(hind,cam.position.clone().addScaledVector(ray,1500));
       pose(side,cam.position.clone().addScaledVector(ray,1500).addScaledVector(right,800));
-      for(const t of air)if(t!==hind&&t!==side){t.destroyed=true;}
+      pose(ahead,r.flight.position.clone().addScaledVector(r.flight.basis().forward,1500));
       r.renderOnce(0);
       const read=(t)=>{const g=r.hud.targetMarks.get(t);if(!g)return null;const [tick,name,dist]=g.children;
         const m=g.transform.baseVal.consolidate()?.matrix;
         return {visible:g.getAttribute('visibility'),tick:tick.getAttribute('display')!=='none',name:name.getAttribute('display')!=='none'&&name.textContent,
           distance:dist.getAttribute('display')!=='none'&&dist.textContent,x:m?.e,y:m?.f};};
-      return {hind:read(hind),side:read(side),jet:r.hud.jetRect&&{...r.hud.jetRect}};
+      const nose=r.hud.project(r.flight.position.clone().addScaledVector(r.flight.basis().forward,1000),cam);
+      return {hind:read(hind),side:read(side),ahead:read(ahead),nose,jet:r.hud.jetRect&&{...r.hud.jetRect}};
     })()`);
     writeFileSync(new URL('label-clearance-'+width+'.png',out),await page.screenshot());
     clearance[width]=check;
     assert.equal(check.hind?.visible,'visible',JSON.stringify(check));
     assert(check.hind.tick&&!check.hind.name&&!check.hind.distance,'A label over the jet must give way and keep its tick: '+JSON.stringify(check));
     assert(check.side?.visible==='visible'&&check.side.name&&check.side.distance,'A label clear of the jet must stay: '+JSON.stringify(check));
+    assert(check.ahead?.visible==='visible'&&check.ahead.name&&check.ahead.distance,'A label in the sight above the nose must stay: '+JSON.stringify(check));
   }
   result.clearance=clearance;
   const errors=page.logs.filter(l=>l.startsWith('EXC')||l.startsWith('error'));
