@@ -62,6 +62,7 @@ assert.equal(specOf('typhoon'), SPECS.typhoon);
 assert.equal(specOf('wyvern'), SPECS.wyvern);
 assert.equal(specOf('mosquito'), SPECS.typhoon, 'a name the table does not know is the Typhoon');
 assert.equal(specOf(undefined), SPECS.typhoon);
+assert.equal(specOf('constructor'), SPECS.typhoon, 'a name the table merely inherits is not an airframe');
 const f = new Flight();
 assert.equal(f.spec, SPECS.typhoon);
 f.airframe = 'wyvern';

@@ -90,7 +90,7 @@ export const SPECS = {
 export const DEFAULT_AIRFRAME = 'typhoon';
 
 export function specOf(airframe) {
-  return SPECS[airframe] ?? SPECS[DEFAULT_AIRFRAME];
+  return Object.hasOwn(SPECS, airframe) ? SPECS[airframe] : SPECS[DEFAULT_AIRFRAME];
 }
 
 // The mass at a given number of bombs still on the aircraft.

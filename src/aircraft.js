@@ -89,7 +89,7 @@ export class Aircraft {
   get spec() { return specOf(this.type); }
 
   setType(type) {
-    if (!SPECS[type]) return false;
+    if (!Object.hasOwn(SPECS, type)) return false;
     const spec=SPECS[type];
     if (!this.typhoonChildren) this.typhoonChildren=[...this.root.children];
     if (spec.separateModel && !this.wyvern) {
