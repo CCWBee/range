@@ -57,9 +57,12 @@ try {
   try {
     buildMaterials(library, null);
     buildGeometries(library);
-    const world = new World(null, library, { tier: 'desktop' });
-    // The sky stage needs a renderer; every other stage that installs a hook runs.
-    for (const stage of ['buildOcean', 'buildTerrain', 'buildPavement', 'buildAirportSurface', 'buildTyreMarks', 'buildScenery', 'buildLamps', 'buildClutter', 'buildWoodland']) world[stage]();
+    // Both tiers: the phone's sea and scenery take their own paths through the same chunks.
+    for (const tier of ['desktop', 'mobile']) {
+      const world = new World(null, library, { tier });
+      // The sky stage needs a renderer; every other stage that installs a hook runs.
+      for (const stage of ['buildOcean', 'buildTerrain', 'buildPavement', 'buildAirportSurface', 'buildTyreMarks', 'buildScenery', 'buildLamps', 'buildClutter', 'buildWoodland']) world[stage]();
+    }
     new Effects(library, new THREE.Scene(), new THREE.PlaneGeometry(1, 1), null);
     new Aircraft(library, new THREE.Scene(), new THREE.PlaneGeometry(1, 1));
   } finally { console.log = log; }
