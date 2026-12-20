@@ -4,13 +4,20 @@
 //
 // Every element is an instrument with a job. Nothing here is a badge, a pill or a decorative dot.
 import * as THREE from '../vendor/three.module.js';
-import { bombStep } from '../physics.js';
 import { clearSight, predictBombImpact } from './engagement.js';
 import { JERSEY } from './jersey.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
+
+// Every write the HUD makes on a frame goes through these, and each compares against the element's
+// live value first: an unchanged attribute or string touches nothing, so the frame queues no style
+// work for a value that did not move. Reading the live value rather than a private cache keeps them
+// right when another line (toggleHelp, setStatus, reset) wrote the same element.
+const setText = (el, value) => { const text = value == null ? '' : String(value); if (el.textContent !== text) el.textContent = text; };
+const setAttr = (el, name, value) => { const text = String(value); if (el.getAttribute(name) !== text) el.setAttribute(name, text); };
+const setHidden = (el, hidden) => { if (el.hidden !== hidden) el.hidden = hidden; };
 
 const CRASH_REASONS = {
   impact: 'Too hard',
@@ -30,6 +37,9 @@ const AIRFIELD_CENTRE = V3(0, 0, -900);
 export const RANGE_LEG_RADIUS = 2600;
 export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || flight.bombs === 0);
 
+// Label order: the selected target first, then the nearest.
+const byLabelRank = (a, b) => (b.selected - a.selected) || (a.distance - b.distance);
+
 export class Hud {
   constructor() {
     this.el = {
@@ -39,9 +49,22 @@ export class Hud {
       hint: $('hint'), objective: $('objective'), status: $('status'), help: $('help'),
       markers: $('markers'), reticle: $('reticle'), nose: $('nose'), fpm: $('fpm'),
       pipper: $('pipper'), bombAim: $('bombAim'),
+      helpToggle: $('helpToggle'), killConfirmation: $('killConfirmation'),
+      seekerEnvelope: $('seekerEnvelope'), seekerHead: $('seekerHead'), laserMark: $('laserMark'),
+      weaponState: $('weaponState'), laserState: $('laserState'),
     };
+    this.el.envelopeCircle = this.el.seekerEnvelope?.querySelector('circle');
     this.crashShown = false;
     this.scratch = V3();
+    // Per-frame scratch: world points, and one projected point for each guide that is placed
+    // before the next projection. Target marks keep their own (see updateEngagement).
+    this.work = { point: V3(), direction: V3(), corner: V3(), matrix: new THREE.Matrix4() };
+    this.projected = { nose: { x: 0, y: 0 }, path: { x: 0, y: 0 }, pipper: { x: 0, y: 0 }, diamond: { x: 0, y: 0 },
+      head: { x: 0, y: 0 }, laser: { x: 0, y: 0 } };
+    this.cursorPoint = { x: 0, y: 0 };
+    this.labelled = [];
+    this.placed = [];
+    this.jetRect = { x0: 0, x1: 0, y0: 0, y1: 0 };
     this.targetMarks=new Map();
     // The touch layer's marker floor and the viewport height it was measured at.
     this.floor = Infinity;
@@ -54,19 +77,21 @@ export class Hud {
   // control's register (PAUSE · P): the action first, the key after a middle dot.
   toggleHelp(show) {
     const hidden = this.el.help.classList.toggle('hidden', show === undefined ? undefined : !show);
-    $('helpToggle').textContent = hidden ? 'CONTROLS · I' : 'HIDE CONTROLS · I';
-    $('helpToggle').setAttribute('aria-expanded', String(!hidden));
+    this.el.helpToggle.textContent = hidden ? 'CONTROLS · I' : 'HIDE CONTROLS · I';
+    this.el.helpToggle.setAttribute('aria-expanded', String(!hidden));
   }
 
   setStatus(html) { this.el.status.innerHTML = html || ''; }
 
-  reset() { this.crashShown = false; this.setStatus(''); this.killTime = 0; this.killQueue = []; $('killConfirmation').hidden = true; }
+  reset() { this.crashShown = false; this.setStatus(''); this.killTime = 0; this.killQueue = []; setHidden(this.el.killConfirmation, true); }
 
   updateKillConfirmation(dt, effects) {
     this.killQueue ||= [];
-    this.killQueue.push(...effects.killEvents.splice(0));
+    const events = effects.killEvents;
+    for (let i = 0; i < events.length; i++) this.killQueue.push(events[i]);
+    events.length = 0;
     this.killTime = Math.max(0, (this.killTime || 0) - dt);
-    const el = $('killConfirmation');
+    const el = this.el.killConfirmation;
     if (!this.killTime && this.killQueue.length) {
       const event = this.killQueue.shift();
       const text = `${event.kind.toUpperCase()} TARGET DESTROYED!`;
@@ -75,29 +100,79 @@ export class Hud {
       el.hidden = false;
       this.killTime = 2.4;
     }
-    if (!this.killTime) el.hidden = true;
+    if (!this.killTime) setHidden(el, true);
   }
 
   // Place an SVG marker group, or hide it when the point is behind the camera or off screen.
   place(group, point, visible = true) {
     if (!group) return;
-    if (!visible) { group.setAttribute('visibility', 'hidden'); return; }
-    group.setAttribute('visibility', 'visible');
-    group.setAttribute('transform', `translate(${point.x.toFixed(1)},${point.y.toFixed(1)})`);
+    if (!visible) { setAttr(group, 'visibility', 'hidden'); return; }
+    setAttr(group, 'visibility', 'visible');
+    setAttr(group, 'transform', `translate(${point.x.toFixed(1)},${point.y.toFixed(1)})`);
   }
 
-  // Project a world point to screen pixels. Returns null when it is behind the camera.
-  project(worldPoint, camera) {
+  // Project a world point to screen pixels. Returns null when it is behind the camera. out, when
+  // given, receives the point instead of a new object.
+  project(worldPoint, camera, out = undefined) {
     // A caller may have orbited or zoomed since the last render. Projection must use that pose.
     camera.updateWorldMatrix(true, false);
     this.scratch.copy(worldPoint).project(camera);
     if (!Number.isFinite(this.scratch.x) || !Number.isFinite(this.scratch.y)
       || this.scratch.z > 1 || this.scratch.z < -1
       || Math.abs(this.scratch.x) > 1 || Math.abs(this.scratch.y) > 1) return null;
-    return {
-      x: (this.scratch.x * 0.5 + 0.5) * window.innerWidth,
-      y: (-this.scratch.y * 0.5 + 0.5) * window.innerHeight,
-    };
+    const point = out || {};
+    point.x = (this.scratch.x * 0.5 + 0.5) * window.innerWidth;
+    point.y = (-this.scratch.y * 0.5 + 0.5) * window.innerHeight;
+    return point;
+  }
+
+  // The player's aircraft on screen: the rectangle round its silhouette. Null when any point of it
+  // is behind the camera, which a chase view never has.
+  aircraftRect(aircraft, camera) {
+    const root = aircraft?.root;
+    if (!root) return null;
+    const key = aircraft.type || 'typhoon';
+    if (this.hullKey !== key) {
+      // Once per airframe, in its body frame: the vertex furthest along each of 26 directions (the
+      // axes, the edge and the corner diagonals) of the meshes that are drawn and culled, which
+      // leaves out the flame, the lamp sprites and the vapour quads. These points span the airframe
+      // itself, where the corners of its bounding box would stand a fin's height above the nose and
+      // reach towards the sight, where the targets being attacked are.
+      this.hullKey = key;
+      const dirs = [];
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) dirs.push(V3(x, y, z));
+      const best = dirs.map(() => -Infinity), points = dirs.map(() => V3());
+      root.updateMatrixWorld(true);
+      const toBody = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), v = V3();
+      root.traverseVisible((o) => {
+        const position = o.isMesh && o.frustumCulled && o.geometry?.attributes?.position;
+        if (!position) return;
+        m.multiplyMatrices(toBody, o.matrixWorld);
+        for (let i = 0; i < position.count; i++) {
+          v.fromBufferAttribute(position, i).applyMatrix4(m);
+          for (let d = 0; d < dirs.length; d++) {
+            const along = v.dot(dirs[d]);
+            if (along > best[d]) { best[d] = along; points[d].copy(v); }
+          }
+        }
+      });
+      this.hull = best[0] === -Infinity ? [] : points;
+    }
+    if (!this.hull.length) return null;
+    // The root's pose was set from the flight this frame; its matrixWorld is still last frame's.
+    const { matrix, corner } = this.work, rect = this.jetRect, w = window.innerWidth, h = window.innerHeight;
+    matrix.compose(root.position, root.quaternion, root.scale);
+    camera.updateWorldMatrix(true, false);
+    rect.x0 = rect.y0 = Infinity; rect.x1 = rect.y1 = -Infinity;
+    for (let i = 0; i < this.hull.length; i++) {
+      corner.copy(this.hull[i]).applyMatrix4(matrix).applyMatrix4(camera.matrixWorldInverse);
+      if (corner.z >= 0) return null;
+      corner.applyMatrix4(camera.projectionMatrix);
+      const x = (corner.x * 0.5 + 0.5) * w, y = (-corner.y * 0.5 + 0.5) * h;
+      rect.x0 = Math.min(rect.x0, x); rect.x1 = Math.max(rect.x1, x);
+      rect.y0 = Math.min(rect.y0, y); rect.y1 = Math.max(rect.y1, y);
+    }
+    return rect;
   }
 
   update(flight, camera, input, instructor, effects, options = {}) {
@@ -105,31 +180,31 @@ export class Hud {
     const { forward } = flight.basis();
     const speed = flight.velocity.length();
 
-    el.speed.textContent = Math.round(flight.ias * 3.6);
-    el.alt.textContent = Math.max(0, Math.round(flight.position.y - JERSEY.seaLevel));
-    el.throttle.textContent = Math.round(flight.throttle * 100);
+    setText(el.speed, Math.round(flight.ias * 3.6));
+    setText(el.alt, Math.max(0, Math.round(flight.position.y - JERSEY.seaLevel)));
+    setText(el.throttle, Math.round(flight.throttle * 100));
     const heading = (Math.atan2(forward.x, -forward.z) * 180 / Math.PI + JERSEY.bearing + 360) % 360;
-    el.heading.textContent = Math.round(heading % 360).toString().padStart(3, '0');
-    el.load.textContent = flight.load.toFixed(1);
-    el.aoa.textContent = Math.round(flight.alpha * 180 / Math.PI);
-    el.vs.textContent = Math.round(flight.verticalSpeed);
-    el.mach.textContent = flight.mach.toFixed(2);
+    setText(el.heading, Math.round(heading % 360).toString().padStart(3, '0'));
+    setText(el.load, flight.load.toFixed(1));
+    setText(el.aoa, Math.round(flight.alpha * 180 / Math.PI));
+    setText(el.vs, Math.round(flight.verticalSpeed));
+    setText(el.mach, flight.mach.toFixed(2));
 
-    el.gear.textContent = flight.gearPosition > 0.01 && flight.gearPosition < 0.99
-      ? 'GEAR IN TRANSIT' : flight.gear ? 'GEAR DOWN' : 'GEAR UP';
+    setText(el.gear, flight.gearPosition > 0.01 && flight.gearPosition < 0.99
+      ? 'GEAR IN TRANSIT' : flight.gear ? 'GEAR DOWN' : 'GEAR UP');
     const engagement=effects.engagement;
     // A spent store shows its reload in place of its count, under its own name, so the line never
     // grows or wraps: "PAVEWAY RELOAD 23 S", not a "BOMBS 23s" suffix at the end.
     const count = (n, reload, total) => n > 0 ? n : `RELOAD ${Math.max(0, Math.ceil(total - (reload || 0)))} S`;
     const reload = effects.reload || {};
-    el.weapons.textContent = flight.airframe==='wyvern'
+    setText(el.weapons, flight.airframe==='wyvern'
       ? `20 MM ${count(flight.rounds, reload.rounds, 12)} · TORPEDO ${count(flight.bombs, reload.bombs, 25)} · RP-3 ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`
-      : `27 MM ${count(flight.rounds, reload.rounds, 12)} · PAVEWAY ${count(flight.bombs, reload.bombs, 25)} · IR MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`;
+      : `27 MM ${count(flight.rounds, reload.rounds, 12)} · PAVEWAY ${count(flight.bombs, reload.bombs, 25)} · IR MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`);
     const stallWarning = !flight.onGround && !flight.crashed && (flight.stall || instructor.state.stallGuard > .3);
-    el.instructor.textContent = stallWarning ? 'STALL · LOWER NOSE' : '';
+    setText(el.instructor, stallWarning ? 'STALL · LOWER NOSE' : '');
     el.instructor.classList.toggle('stall-warning',stallWarning);
 
-    el.objective.textContent = '';
+    setText(el.objective, '');
     this.updateHint(flight, input, effects, options);
 
     if (flight.crashed && !this.crashShown) {
@@ -239,51 +314,58 @@ export class Hud {
     if (options.hint !== undefined) hint = options.hint;
     // One writer for the class and the string on both tiers: the instructor speaks in sentence case
     // in the ink, the aircraft in capitals in the advisory amber (the notice voice).
-    this.el.hint.className = options.touch ? options.hintVoice || '' : '';
-    this.el.hint.textContent = hint;
-    const notice = (text) => { this.el.hint.textContent = text; this.el.hint.className = 'notice'; };
+    // The notices override the hint; the final text and class are settled first and written once.
+    let voice = options.touch ? options.hintVoice || '' : '';
+    const notice = (text) => { hint = text; voice = 'notice'; };
     if(effects.engagement?.noticeTime>0) notice(effects.engagement.notice);
     else if(input.freeLook&&!options.touch) notice('FREE LOOK · RELEASE C TO RETURN');
     if(input.keys.has('KeyU')&&effects.lastMunition) notice('MUNITION VIEW · RELEASE U TO RETURN');
     if(input.devCamera) notice('MAP CAMERA · WASD MOVE · Q/E DOWN/UP · SHIFT FASTER · ` RETURN');
+    if (this.el.hint.className !== voice) this.el.hint.className = voice;
+    setText(this.el.hint, hint);
   }
 
   updateMarkers(flight, camera, input, effects, detachedView = false) {
     const el = this.el;
     const width = window.innerWidth, height = window.innerHeight;
-    el.markers.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    el.markers.setAttribute('width', width);
-    el.markers.setAttribute('height', height);
+    // The size moves only with the window, so it is written only then.
+    if (this.markerWidth !== width || this.markerHeight !== height) {
+      this.markerWidth = width; this.markerHeight = height;
+      setAttr(el.markers, 'viewBox', `0 0 ${width} ${height}`);
+      setAttr(el.markers, 'width', width);
+      setAttr(el.markers, 'height', height);
+    }
 
     // These guides describe the aircraft's controls, not the weapon being watched.
     if (detachedView) {
-      for (const group of [el.reticle, el.nose, el.fpm, el.pipper, el.bombAim]) this.place(group, null, false);
+      this.place(el.reticle, null, false); this.place(el.nose, null, false); this.place(el.fpm, null, false);
+      this.place(el.pipper, null, false); this.place(el.bombAim, null, false);
       return;
     }
 
     // The reticle sits at the cursor, and the instructor steers the flight-path marker to it.
     const cursor = input.cursorScreen();
-    this.place(el.reticle, { x: cursor.x, y: cursor.y }, input.locked&&!input.freeLook&&!input.returningLook);
-    el.reticle.setAttribute('stroke-dasharray', input.aimOffscreen ? '4 3' : 'none');
+    this.cursorPoint.x = cursor.x; this.cursorPoint.y = cursor.y;
+    this.place(el.reticle, this.cursorPoint, input.locked&&!input.freeLook&&!input.returningLook);
+    if (el.reticle) setAttr(el.reticle, 'stroke-dasharray', input.aimOffscreen ? '4 3' : 'none');
 
     // The nose cross is the projected body forward.
     const { forward } = flight.basis();
-    const nose = this.project(flight.position.clone().addScaledVector(forward, 1000), camera);
+    const { point, direction } = this.work, projected = this.projected;
+    const nose = this.project(point.copy(flight.position).addScaledVector(forward, 1000), camera, projected.nose);
     this.place(el.nose, nose, !!nose);
 
     // The flight-path marker is the projected velocity vector. Below 15 m/s there is no path.
     const speed = flight.velocity.length();
     const path = speed > 15
-      ? this.project(flight.position.clone().addScaledVector(flight.velocity.clone().divideScalar(speed), 1000), camera)
+      ? this.project(point.copy(flight.position).addScaledVector(direction.copy(flight.velocity).divideScalar(speed), 1000), camera, projected.path)
       : null;
     this.place(el.fpm, path, !!path);
 
     // The gun pipper: where the rounds go, gravity and time of flight included.
-    const gunPoint = flight.position.clone()
-      .addScaledVector(forward, 2040)
-      .addScaledVector(flight.velocity, 2)
-      .add(V3(0, -19.62, 0));
-    const pipper = this.project(gunPoint, camera);
+    point.copy(flight.position).addScaledVector(forward, 2040).addScaledVector(flight.velocity, 2);
+    point.y -= 19.62;
+    const pipper = this.project(point, camera, projected.pipper);
     this.place(el.pipper, pipper, !!pipper && !flight.onGround);
 
     // Prediction uses the same guidance and ballistics as a released store.
@@ -298,7 +380,7 @@ export class Hud {
       this.bombPrediction = predictBombImpact(predicted.position, predicted.velocity, effects.engagement?.laser);
       this.bombPredictionTime = performance.now();
       }
-      if (this.bombPrediction) diamond = this.project(this.bombPrediction, camera);
+      if (this.bombPrediction) diamond = this.project(this.bombPrediction, camera, projected.diamond);
     }
     // Touch only: the bottom band carries the hint and the three readouts, and #markers has no
     // backdrop of its own to hide behind, so the diamond is hidden below the coaming rather than
@@ -325,24 +407,28 @@ export class Hud {
     return this.floor;
   }
 
-  setFps(text) { this.el.fps.textContent = text; }
+  setFps(text) { setText(this.el.fps, text); }
 
   updateEngagement(flight,camera,input,e,detachedView=false,munition=null){
-    const svg=this.el.markers,ns='http://www.w3.org/2000/svg';
+    const el=this.el,svg=el.markers,ns='http://www.w3.org/2000/svg';
     const anchorV=(this._anchor||(this._anchor=V3())),sightV=(this._sight||(this._sight=V3()));
-    const now=performance.now(),labelled=[];
-    for(const t of [...e.effects.targets,...e.airTargets]){
+    const now=performance.now(),labelled=this.labelled,observer=detachedView?camera.position:flight.position;
+    labelled.length=0;
+    // Two loops rather than one over a spread of both lists: the spread built a new array a frame.
+    const mark=(t)=>{
       let g=this.targetMarks.get(t);
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
         g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text>';
         svg.appendChild(g);this.targetMarks.set(t,g);
+        // Each mark keeps its own projected point, label record and rectangle, since the sort
+        // and the overlap pass below read them after every mark has been projected.
+        g._point={x:0,y:0};g._label={g,p:null,distance:0,selected:false,width:0};g._rect={x0:0,x1:0,y0:0,y1:0};
       }
       // Anchor at the rendered object's world origin. Keep the label's gap in screen pixels:
       // adding world Y makes it drift sideways relative to the object when the view rotates.
       const anchor = t.mesh ? t.mesh.getWorldPosition(anchorV) : t.position;
-      const observer = detachedView ? camera.position : flight.position;
-      const distance=observer.distanceTo(anchor),p=this.project(anchor,camera);
+      const distance=observer.distanceTo(anchor),p=this.project(anchor,camera,g._point);
       // The cheap tests gate the terrain occlusion ray, and the ray (28 groundHeight samples) is
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
       // of a second of lag is invisible while the per-frame terrain-sampling cost drops by six.
@@ -353,35 +439,48 @@ export class Hud {
         visible=t._sight;
       }
       this.place(g,p,!!visible);
-      if(visible){g.children[0].setAttribute('d',`M-${8*t.hp/t.maxHp},-14 H${8*t.hp/t.maxHp}`);g.children[1].textContent=t.name;g.children[2].textContent=`${(distance/1000).toFixed(2)} KM`;g.setAttribute('opacity',t===e.selected?'1':'.64');
-        labelled.push({g,p,distance,selected:t===e.selected,width:Math.max(t.name.length,7)*7+10});}
-    }
+      if(visible){
+        const selected=t===e.selected,tick=8*t.hp/t.maxHp;
+        setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
+        setText(g.children[2],`${(distance/1000).toFixed(2)} KM`);setAttr(g,'opacity',selected?'1':'.64');
+        const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*7+10;
+        labelled.push(l);
+      }
+    };
+    for(let i=0;i<e.effects.targets.length;i++)mark(e.effects.targets[i]);
+    for(let i=0;i<e.airTargets.length;i++)mark(e.airTargets[i]);
     // The range's six pads stand 200 m apart and the MiG loops over them, so their labels used to
     // print on top of each other. The selected target first, then the nearest, and a name and
     // distance show only where they clear every label already placed; a mark that gives way keeps
-    // its hp tick.
-    labelled.sort((a,b)=>(b.selected-a.selected)||(a.distance-b.distance));
-    const placed=[];
-    for(const l of labelled){
-      const r={x0:l.p.x-l.width/2,x1:l.p.x+l.width/2,y0:l.p.y-35,y1:l.p.y+22};
-      const clear=!placed.some((o)=>r.x0<o.x1&&r.x1>o.x0&&r.y0<o.y1&&r.y1>o.y0);
+    // its hp tick. In the aircraft's own views its airframe is placed before any label, so no name
+    // prints across the player's jet; a munition or map camera has no jet in the way to keep clear.
+    labelled.sort(byLabelRank);
+    const placed=this.placed;
+    placed.length=0;
+    if(!detachedView){const jet=this.aircraftRect(e.aircraft,camera);if(jet)placed.push(jet);}
+    for(let i=0;i<labelled.length;i++){
+      const l=labelled[i],r=l.g._rect;
+      r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-35;r.y1=l.p.y+22;
+      let clear=true;
+      for(let j=0;j<placed.length&&clear;j++){const o=placed[j];if(r.x0<o.x1&&r.x1>o.x0&&r.y0<o.y1&&r.y1>o.y0)clear=false;}
       if(clear)placed.push(r);
-      for(const text of [l.g.children[1],l.g.children[2]]){if(clear)text.removeAttribute('display');else text.setAttribute('display','none');}
+      for(let c=1;c<3;c++){const text=l.g.children[c];if(clear)text.removeAttribute('display');else setAttr(text,'display','none');}
     }
-    const s=e.seeker,nose=this.project(flight.position.clone().addScaledVector(flight.basis().forward,1000),camera);
-    this.place($('seekerEnvelope'),nose,!!nose&&s.enabled&&!input.freeLook&&!detachedView);
+    const s=e.seeker,{point}=this.work,projected=this.projected;
+    const nose=this.project(point.copy(flight.position).addScaledVector(flight.basis().forward,1000),camera,projected.nose);
+    this.place(el.seekerEnvelope,nose,!!nose&&s.enabled&&!input.freeLook&&!detachedView);
     // Project the actual contact. A fixed point along the aircraft's seeker ray has incorrect
     // parallax once a munition camera moves away from the aircraft or passes that point.
     const tracked = munition ? munition.target : s.target;
     const contact = tracked && !tracked.destroyed ? tracked : null;
-    const anchor = contact?.mesh ? contact.mesh.getWorldPosition(V3()) : contact?.position;
-    const head=this.project(anchor || flight.position.clone().addScaledVector(s.direction,1000),camera);
-    this.place($('seekerHead'),head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
-    $('seekerHead').setAttribute('stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
-    $('seekerEnvelope').querySelector('circle').setAttribute('r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*innerHeight/2);
-    const laser=this.project(e.laser.point,camera);this.place($('laserMark'),laser,!!laser&&e.laser.active);
-    $('weaponState').textContent=s.enabled?(s.status || 'NO SEEKER CONTACT'):e.laser.active?'LASER ON':'WEAPONS READY';
-    $('weaponState').classList.toggle('locked',s.locked);
-    $('laserState').textContent='';
+    const anchor = contact?.mesh ? contact.mesh.getWorldPosition(point) : contact?.position;
+    const head=this.project(anchor || point.copy(flight.position).addScaledVector(s.direction,1000),camera,projected.head);
+    this.place(el.seekerHead,head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
+    setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
+    setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*innerHeight/2);
+    const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
+    setText(el.weaponState,s.enabled?(s.status || 'NO SEEKER CONTACT'):e.laser.active?'LASER ON':'WEAPONS READY');
+    el.weaponState.classList.toggle('locked',s.locked);
+    setText(el.laserState,'');
   }
 }

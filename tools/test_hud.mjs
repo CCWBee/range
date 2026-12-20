@@ -1,0 +1,141 @@
+// The HUD against a counting stand-in for the DOM: a frame whose values have not changed writes
+// nothing, a changed value writes only its own element, and a target label that would print over
+// the player's aircraft gives way while its hp tick stays.
+// Chained from tools/test_flight.mjs; prints PASS lines like the rest of that chain.
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { Flight } from '../physics.js';
+import { ChaseCamera } from '../src/camera.js';
+import { Hud } from '../src/hud.js';
+
+const V3 = (...v) => new THREE.Vector3(...v);
+const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
+const WIDTH = 1600, HEIGHT = 900;
+
+// Every write that would queue a DOM mutation is counted against the element's id.
+let writes = [];
+class Stub {
+  constructor(id) { this.id = id; this.attrs = new Map(); this.text = ''; this.cls = ''; this.children = []; this.dataset = {}; }
+  setAttribute(n, v) { writes.push(`${this.id}@${n}`); this.attrs.set(n, String(v)); }
+  getAttribute(n) { return this.attrs.has(n) ? this.attrs.get(n) : null; }
+  hasAttribute(n) { return this.attrs.has(n); }
+  removeAttribute(n) { if (this.attrs.has(n)) { writes.push(`${this.id}@-${n}`); this.attrs.delete(n); } }
+  get textContent() { return this.text; }
+  set textContent(v) { writes.push(`${this.id}#text`); this.text = String(v); }
+  get className() { return this.cls; }
+  set className(v) { writes.push(`${this.id}.class`); this.cls = String(v); }
+  get hidden() { return this.attrs.has('hidden'); }
+  set hidden(v) { if (v) this.setAttribute('hidden', ''); else this.removeAttribute('hidden'); }
+  get classList() {
+    const own = () => new Set(this.cls.split(' ').filter(Boolean));
+    return {
+      contains: (c) => own().has(c),
+      toggle: (c, force) => {
+        const set = own(), on = force === undefined ? !set.has(c) : !!force;
+        if (on !== set.has(c)) { if (on) set.add(c); else set.delete(c); this.className = [...set].join(' '); }
+        return on;
+      },
+      remove: (c) => { const set = own(); if (set.delete(c)) this.className = [...set].join(' '); },
+      add: (c) => { const set = own(); if (!set.has(c)) { set.add(c); this.className = [...set].join(' '); } },
+    };
+  }
+  set innerHTML(html) {
+    // The target mark's three children: the hp tick, the name and the distance.
+    let n = 0;
+    this.children = (html.match(/<(path|text)/g) || []).map((m) => new Stub(`${this.id}/${m.slice(1)}${n++}`));
+  }
+  appendChild(child) { this.children.push(child); return child; }
+  querySelector(sel) { return (this.q ||= {})[sel] ||= new Stub(`${this.id} ${sel}`); }
+  getBoundingClientRect() { return { bottom: 0 }; }
+}
+
+const saved = Object.fromEntries(['window', 'document', 'innerWidth', 'innerHeight']
+  .map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+const elements = new Map();
+let marks = 0;
+set('window', Object.assign(new EventTarget(), { innerWidth: WIDTH, innerHeight: HEIGHT }));
+set('innerWidth', WIDTH); set('innerHeight', HEIGHT);
+set('document', {
+  body: new Stub('body'),
+  getElementById: (id) => { if (!elements.has(id)) elements.set(id, new Stub(id)); return elements.get(id); },
+  createElementNS: () => new Stub(`mark${marks++}`),
+});
+
+try {
+  const flight = new Flight();
+  flight.position.set(-1000, 900, -1800);
+  flight.velocity.set(0, 0, -200);
+  Object.assign(flight, { gear: false, gearPosition: 0, onGround: false, grounded: false, ias: 190, mach: .6, throttle: .8, bombs: 0 });
+  const chase = new ChaseCamera(WIDTH / HEIGHT);
+  chase.update(1 / 60, flight, null, true, true, null);
+  const camera = chase.camera;
+  camera.updateMatrixWorld(true);
+
+  const input = { locked: true, freeLook: false, returningLook: false, aimOffscreen: false, keys: new Set(),
+    cursorScreen: () => ({ x: WIDTH / 2, y: HEIGHT / 2 }) };
+  const instructor = { state: { stallGuard: 0 } };
+  // Two practice targets well ahead in the sky, so the terrain sight line is clear.
+  const target = (name, offset) => ({ name, hp: 4, maxHp: 8, destroyed: false, position: flight.position.clone().add(offset) });
+  const airTargets = [target('MIG-15', V3(-300, 150, -3000)), target('TU-95 BEAR', V3(400, 250, -4000))];
+  const effects = { targets: [], killEvents: [], reload: {}, rangeHit: 0, engagement: null };
+  const engagement = { effects, airTargets, selected: null, aircraft: null,
+    seeker: { enabled: false, locked: false, target: null, direction: V3(0, 0, -1), status: '' },
+    laser: { active: false, point: V3() } };
+  effects.engagement = engagement;
+
+  const hud = new Hud();
+  hud.reset();
+  const frame = () => {
+    writes = [];
+    hud.update(flight, camera, input, instructor, effects, {});
+    hud.updateMarkers(flight, camera, input, effects, false);
+    hud.updateEngagement(flight, camera, input, engagement, false, null);
+    hud.updateKillConfirmation(1 / 60, effects);
+    return writes;
+  };
+  // Both cases run and report, so a run on old code shows each failure on its own.
+  const failures = [];
+  const check = (name, fn) => {
+    try { fn(); pass(name); } catch (error) { failures.push(error); console.log('FAIL', name, '·', error.message.split('\n')[0]); }
+  };
+
+  check('HUD writes only what changed', () => {
+  const first = frame();
+  assert(first.length > 20, `the first frame writes the HUD (${first.length})`);
+  const second = frame();
+  assert.deepEqual(second, [], 'an unchanged frame writes nothing');
+  flight.throttle = .9;
+  assert.deepEqual(frame(), ['throttle#text'], 'a changed readout writes only its own text');
+  airTargets[1].position.x += 40;
+  const moved = frame();
+  assert(moved.length >= 1 && moved.every((w) => w.startsWith('mark1')), `a moved target writes only its own mark: ${moved}`);
+  console.log('  writes', JSON.stringify({ first: first.length, second: second.length, moved: moved.length }));
+  });
+
+  check('target labels give way to the player aircraft', () => {
+  // The player's aircraft: a 16 m by 11 m box at the flight's pose. A target straight behind it
+  // from the camera loses its name and distance and keeps its tick; one off to the side keeps all.
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(11, 3, 16)));
+  root.position.copy(flight.position); root.quaternion.copy(flight.attitude);
+  engagement.aircraft = { root, type: 'typhoon' };
+  const behind = flight.position.clone().sub(camera.position).normalize().multiplyScalar(2500).add(camera.position);
+  airTargets[0].position.copy(behind);
+  airTargets[1].position.copy(behind).add(V3(1200, 0, 0));
+  frame();
+  const shown = (g, i) => g.children[i].getAttribute('display') !== 'none';
+  const [over, aside] = airTargets.map((t) => hud.targetMarks.get(t));
+  assert.equal(over.getAttribute('visibility'), 'visible', 'the target behind the jet is still marked');
+  assert(!shown(over, 1) && !shown(over, 2), 'a label over the jet hides its name and distance');
+  assert(shown(over, 0), 'a label over the jet keeps its hp tick');
+  assert(aside.getAttribute('visibility') === 'visible' && shown(aside, 1) && shown(aside, 2), 'a target clear of the jet keeps its label');
+  // A detached view (munition or map camera) puts no aircraft in the way.
+  writes = [];
+  hud.updateEngagement(flight, camera, input, engagement, true, null);
+  assert(shown(over, 1) && shown(over, 2), 'a detached view does not reserve the jet');
+  });
+  if (failures.length) throw failures[0];
+} finally {
+  for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+}

@@ -494,3 +494,4 @@ await import('./test_fleet.mjs');
 await import('./test_shore.mjs');
 await import('./test_gun.mjs');
 await import('./test_input.mjs');
+await import('./test_hud.mjs');
