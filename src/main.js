@@ -16,7 +16,8 @@ import { Post } from './post.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
-import { GUN_PERIOD, advanceGun } from './gun.js';
+import { advanceGun } from './gun.js';
+import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
 
@@ -293,7 +294,7 @@ input.on('start', start);
 input.on('bomb', () => { if (input.locked && !input.paused && !input.devCamera) effects.dropBomb(flight, aircraft); });
 input.on('gear', () => { if (!flight.onGround && !flight.crashed) flight.gear = !flight.gear; });
 input.on('camera', () => chase.toggle());
-input.on('seeker',()=>{if(input.locked&&!input.paused)flight.airframe==='wyvern'?engagement.launchRocket(flight):engagement.toggleSeeker();});
+input.on('seeker',()=>{if(input.locked&&!input.paused)flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker();});
 input.on('missile',()=>{if(input.locked&&!input.paused)engagement.launch(flight);});
 input.on('target',()=>{if(input.locked&&!input.paused)engagement.select(flight,input.aimState);});
 input.on('laser',()=>{if(input.locked&&!input.paused)engagement.designate(flight,input.aimState);});
@@ -316,18 +317,19 @@ function setSkin(name) {
 
 // One writer for the airframe, on the same terms. It is an intro decision: the switch is inert
 // once the sortie runs, and the skin switch hides for the Wyvern, whose paint is its own.
-const AIRFRAMES = ['typhoon', 'wyvern'];
+const AIRFRAMES = Object.keys(SPECS);
 const AIRFRAME_LEGENDS = [['aircraftTyphoon', 'typhoon'], ['aircraftWyvern', 'wyvern']];
 function setAircraft(type) {
   if (running || !AIRFRAMES.includes(type) || type === (aircraft.type || 'typhoon') || !aircraft.setType(type)) return false;
   flight.airframe = type; reset();
   setSwitch('aircraftSwitch', AIRFRAME_LEGENDS, type);
-  $('skinSwitch').style.display = type === 'wyvern' ? 'none' : '';
-  $('gunHelp').textContent = type === 'wyvern' ? 'Four wing-mounted Hispano cannons' : '27 mm cannon';
-  $('bombHelp').textContent = type === 'wyvern' ? 'Release torpedo, low and level over water' : 'Release Paveway';
-  $('seekerHelp').textContent = type === 'wyvern' ? 'Fire RP-3 rocket' : 'Heat-seeking missile sensor on / off';
-  $('missileHelp').textContent = type === 'wyvern' ? 'Fire RP-3 rocket, no lock needed' : 'Launch locked heat-seeking missile';
-  for (const id of ['laserKeys', 'laserHelp']) $(id).hidden = type === 'wyvern';
+  const spec = SPECS[type];
+  $('skinSwitch').style.display = spec.skins ? '' : 'none';
+  $('gunHelp').textContent = spec.help.gun;
+  $('bombHelp').textContent = spec.help.bomb;
+  $('seekerHelp').textContent = spec.help.seeker;
+  $('missileHelp').textContent = spec.help.missile;
+  for (const id of ['laserKeys', 'laserHelp']) $(id).hidden = !spec.designator;
   return true;
 }
 
@@ -410,7 +412,7 @@ if (touch) {
     if(effects.lastMunition!==previous) touchFollow={target:effects.lastMunition,age:0};
   };
   touch.on('bomb', () => watchRelease(()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
-  touch.on('seeker', () => watchRelease(()=>flight.airframe==='wyvern'?engagement.launchRocket(flight):seekerPress(engagement, flight)));
+  touch.on('seeker', () => watchRelease(()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
   touch.on('releaseWeapon', () => { touchFollow=null; });
   window.addEventListener('blur',()=>{touchFollow=null;});
   touch.on('pause', () => { if (running) input.setPaused(true); });
@@ -466,7 +468,7 @@ function frame(dt, stepSim) {
     // The leftover of each period carries over (src/gun.js), so the rate of fire is the same at any
     // frame rate; a frame longer than the period fires more than once.
     const gun = advanceGun(gunTimer, dt, !input.devCamera && input.gunFiring() && !flight.crashed,
-      flight.airframe === 'wyvern' ? GUN_PERIOD.wyvern : GUN_PERIOD.typhoon);
+      flight.spec.gun.period);
     gunTimer = gun.timer;
     for (let i = 0; i < gun.shots; i++) effects.fireGun(flight);
     effects.update(dt, flight, camera, elapsed);

@@ -145,13 +145,14 @@ export function buildMaterials(library, renderer) {
       material.userData.grimeMap = grime;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.grimeMap = { value: grime };
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform sampler2D grimeMap;')
-          .replace('#include <map_fragment>', `#include <map_fragment>
+        shader.fragmentShader = inject(shader.fragmentShader, [
+          ['#include <common>', '#include <common>\nuniform sampler2D grimeMap;'],
+          ['#include <map_fragment>', `#include <map_fragment>
  #ifdef USE_MAP
  float grime=texture2D(grimeMap,vMapUv*${(1 / 3.5).toFixed(4)}).r;
  diffuseColor.rgb*=mix(1.0,0.62,1.0-grime);
- #endif`);
+ #endif`],
+        ], `${name} fragment shader`);
       };
     }
     if (orm) {
@@ -283,6 +284,22 @@ export function tiled(texture, renderer, colour = true) {
   copy.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   if (renderer) copy.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   return copy;
+}
+
+// Splice GLSL into three.js's shader chunks from a material's onBeforeCompile hook. `replacements`
+// is a list of [chunk, text] pairs applied in order, where `text` replaces the chunk's include line
+// (so it repeats the include when the chunk is to stay), as in
+// inject(shader.vertexShader, [['#include <common>', '#include <common>\nvarying vec2 uvp;']], 'sprite').
+// String.replace does nothing when the chunk is absent, so a three.js upgrade that renamed or dropped
+// one left a material without its land cover, sea or facades and no error. This throws instead,
+// naming the chunk and `label` (which shader it was).
+export function inject(source, replacements, label = 'shader') {
+  let out = source;
+  for (const [chunk, text] of replacements) {
+    if (!out.includes(chunk)) throw new Error(`RANGE: ${label} has no ${chunk} to inject into; this three.js release renamed or dropped the chunk`);
+    out = out.replace(chunk, () => text);
+  }
+  return out;
 }
 
 // A unit quad in the XY plane spanning -0.5 to 0.5, the shape every sprite and post pass uses.

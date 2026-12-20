@@ -197,7 +197,7 @@ export class Hud {
     // grows or wraps: "PAVEWAY RELOAD 23 S", not a "BOMBS 23s" suffix at the end.
     const count = (n, reload, total) => n > 0 ? n : `RELOAD ${Math.max(0, Math.ceil(total - (reload || 0)))} S`;
     const reload = effects.reload || {};
-    setText(el.weapons, flight.airframe==='wyvern'
+    setText(el.weapons, flight.spec.rockets
       ? `20 MM ${count(flight.rounds, reload.rounds, 12)} · TORPEDO ${count(flight.bombs, reload.bombs, 25)} · RP-3 ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`
       : `27 MM ${count(flight.rounds, reload.rounds, 12)} · PAVEWAY ${count(flight.bombs, reload.bombs, 25)} · IR MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`);
     const stallWarning = !flight.onGround && !flight.crashed && (flight.stall || instructor.state.stallGuard > .3);
@@ -247,7 +247,7 @@ export class Hud {
     const speed = flight.velocity.length();
     const rangeDistance = flight.position.distanceTo(
       this.scratch.copy(RANGE_CENTRE).setY(flight.position.y));
-    const wyvern = flight.airframe === 'wyvern';
+    const torpedo = flight.spec.store.torpedo;
     // Where a place is from the nose, in words and kilometres: the desktop shows no heading, so a
     // bearing in degrees gave the player nothing to steer by (and two of the old ones were wrong).
     const where = (point) => {
@@ -279,7 +279,7 @@ export class Hud {
         ? 'Down. Hold Ctrl to idle, then keep holding it for the wheel brakes.'
         : 'Sortie complete, aircraft recovered. Press R to fly it again.';
     } else if (flight.onGround && !flight.landed) {
-      if (speed < 3) hint = wyvern ? 'Hold Shift for full power. Use Q and E to keep straight.' : 'Line up on 08. Hold Shift to advance the throttle; reheat lights past 100 per cent.';
+      if (speed < 3) hint = torpedo ? 'Hold Shift for full power. Use Q and E to keep straight.' : 'Line up on 08. Hold Shift to advance the throttle; reheat lights past 100 per cent.';
       else if (flight.ias < vr * 0.93) hint = 'Accelerating. Keep straight with Q and E.';
       else if (flight.ias < vr * 1.04) hint = `Rotate at ${Math.round(vr * 3.6 / 10) * 10} km/h: raise the circle above the centre and hold it there.`;
       else hint = 'Airborne shortly. Press G once the wheels are clear.';
@@ -287,13 +287,13 @@ export class Hud {
       hint = 'Press G to raise the gear, then climb away on the runway heading.';
     } else if (flight.stall || flight.alpha > 0.28) {
       hint = 'High angle of attack. Lower the circle and let the speed build.';
-    } else if (rangeDistance < 2600 && wyvern) {
+    } else if (rangeDistance < 2600 && torpedo) {
       hint = 'Over the range. Space fires the cannon; 5 or Alt + X fires a rocket.';
     } else if (rangeDistance < 2600 && flight.bombs > 0) {
       hint = 'Range ahead. End selects a target; L designates it. Press 2 to release a Paveway.';
     } else if (rangeDistance < 2600) {
       hint = `Bombs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
-    } else if (effects && (effects.rangeHit > 0 || (!wyvern && flight.bombs === 0))) {
+    } else if (effects && (effects.rangeHit > 0 || (!torpedo && flight.bombs === 0))) {
       const height = flight.position.y;
       if (!flight.gear && height < 700) hint = 'Gear down at 335 km/h with G, then hold the threshold in the circle.';
       else if (flight.gear && height < 60) hint = 'Flare: bring the circle to the horizon and let the speed decay onto the runway.';
@@ -301,7 +301,7 @@ export class Hud {
     } else if (flight.position.x > 900) {
       hint = 'Following the coast. Bank with the mouse or hold A and D.';
     } else {
-      hint = wyvern
+      hint = torpedo
         ? `Fly the circle. The range is ${where(RANGE_CENTRE)}; drop the torpedo low and level towards the coaster.`
         : `Fly the circle. The range is ${where(RANGE_CENTRE)}; the impact diamond shows where a bomb lands.`;
     }
@@ -370,7 +370,7 @@ export class Hud {
 
     // Prediction uses the same guidance and ballistics as a released store.
     let diamond = null;
-    if (flight.airframe !== 'wyvern' && !flight.onGround && flight.bombs > 0 && flight.position.y < 1600 && !flight.crashed) {
+    if (!flight.spec.store.torpedo && !flight.onGround && flight.bombs > 0 && flight.position.y < 1600 && !flight.crashed) {
       if (this.bombPredictionTime === undefined || performance.now() - this.bombPredictionTime > 100) {
       const predicted = {
         position: flight.position.clone().addScaledVector(flight.basis().up, -0.7),

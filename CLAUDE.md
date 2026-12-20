@@ -28,6 +28,13 @@ thesis, tokens and the primitive registry.
   contacts. `control.js`: the mouse-aim instructor. `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
+- `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
+  differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, drag, thrust,
+  gun, store and designator, the help wording). `Flight.spec` returns the entry for `flight.airframe`
+  (a name the table does not know flies as the Typhoon) and all code reads fields of it; nothing
+  compares `airframe === 'wyvern'`. A third aircraft is a new entry there, a mesh in the library and a
+  line in `AIRFRAME_LEGENDS` in `src/main.js`. `tools/test_airframes.mjs` pins the figures both
+  airframes flew before the table existed.
 - `assets/RANGE.blend` (Git LFS) is exported by `tools/export_meshes.py` to `assets/meshes.json`
   plus `meshes.bin` (version 2, untracked), which `tools/pack_library.py` packs into
   `assets/library.json` plus `library.bin` (version 3, tracked, the one format the loader reads).
@@ -67,7 +74,11 @@ no pill labels, no decorative dots, no emoji icons.
   The chain ends with `test_gun.mjs` (the gun's rate of fire at five frame rates) and `test_input.mjs` (the M key, the
   sound state and the leave prompt), so this one command covers them.
   `tools/test_world.mjs` (chained from it) calls the terrain, tree-cell and clutter-cell builders and
-  asserts what they return, not how the world looks.
+  asserts what they return, not how the world looks. `tools/test_shader_inject.mjs` (also chained)
+  builds the library, world, effects and aircraft in node, records every `onBeforeCompile` hook,
+  runs each over three.js's real shader sources and again over sources with a chunk renamed, which
+  must throw. `tools/test_airframes.mjs` (chained) flies each airframe and asserts the figures
+  pinned from before the airframe table, then calls the renderer modules that read the table.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
   budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
   asserts); CI runs both.
@@ -192,6 +203,13 @@ no pill labels, no decorative dots, no emoji icons.
   writes stand-ins for anything missing.
 
 ## Gotchas
+
+- Shader chunk injections go through `inject()` in `src/loader.js`, never a bare
+  `.replace('#include <...>', ...)`: `String.replace` does nothing when a chunk is renamed, which
+  would leave land cover, sea or facades unpainted with no error after a three.js upgrade (audit
+  R26). A new `onBeforeCompile` hook that splices GLSL uses `inject()` and is picked up by
+  `tools/test_shader_inject.mjs` without a change there, provided the world, effects, loader or
+  aircraft module builds it; a hook installed anywhere else needs its builder added to that test.
 
 - The Blender session started on 5 September still holds two log files open in the old Codex
   workspace folder (`C:\Users\Charles\Documents\Codex\2026-09-05\paste-this-it-is-anshu-s\tools`).

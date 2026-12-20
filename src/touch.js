@@ -116,9 +116,9 @@ export function autoGear(flight) {
 // release. The Paveway still releases ballistically when the designator finds nothing.
 export function releaseBomb(engagement, effects, flight, aircraft, aim) {
   if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
-  if (flight.airframe!=='wyvern' && !engagement.laser.active) engagement.designate(flight, aim);
+  if (flight.spec.designator && !engagement.laser.active) engagement.designate(flight, aim);
   const released = effects.dropBomb(flight, aircraft);
-  if (released && flight.airframe!=='wyvern') engagement.message(engagement.laser.active ? 'PAVEWAY AWAY · LASER ON' : 'PAVEWAY AWAY · NO LASER TARGET');
+  if (released && flight.spec.designator) engagement.message(engagement.laser.active ? 'PAVEWAY AWAY · LASER ON' : 'PAVEWAY AWAY · NO LASER TARGET');
   return released;
 }
 
@@ -337,12 +337,12 @@ export class Touch {
   // Before input.aim() each frame: tilt into the saved aim, the slider into the throttle.
   update(dt, flight) {
     if (!this.active) return;
-    const maxThrottle=flight.airframe==='wyvern'?1:1.12;
+    const maxThrottle=flight.spec.throttleMax;
     if(this.maxThrottle!==maxThrottle){
       this.maxThrottle=maxThrottle;this.throttle=Math.min(this.throttle,maxThrottle);this.renderThrottle();
-      this.el.track.classList.toggle('propeller',maxThrottle===1);
+      this.el.track.classList.toggle('propeller',flight.spec.propeller);
       this.el.track.setAttribute('aria-valuemax',Math.round(maxThrottle*100));
-      this.el.track.querySelector('.gate.mil').textContent=maxThrottle===1?'MAX':'MIL';
+      this.el.track.querySelector('.gate.mil').textContent=flight.spec.propeller?'MAX':'MIL';
     }
     // main.js calls frame() on every animation frame whatever stepSim is, so this runs while
     // paused and the release actually happens.
@@ -375,8 +375,8 @@ export class Touch {
     set('gun', this.el.gunValue, flight.rounds > 0 ? String(flight.rounds) : countdown(12, effects.reload?.rounds));
     set('bomb', this.el.bombValue, flight.bombs > 0 ? String(flight.bombs) : countdown(25, effects.reload?.bombs));
     // The rocket cap reloads like every other store: dimmed, with the amber countdown.
-    const seeker = flight.airframe==='wyvern' ? {legend:'ROCKET',value:engagement.rocketsRemaining>0?String(engagement.rocketsRemaining):countdown(20,engagement.rocketReload),state:engagement.rocketsRemaining>0?'resting':'dim'} : seekerParts(engagement.seeker, engagement.remaining, engagement.reloadTime || 0);
-    this.el.bomb.querySelector('.name').textContent=flight.airframe==='wyvern'?'TORPEDO':'BOMB';
+    const seeker = flight.spec.rockets ? {legend:'ROCKET',value:engagement.rocketsRemaining>0?String(engagement.rocketsRemaining):countdown(20,engagement.rocketReload),state:engagement.rocketsRemaining>0?'resting':'dim'} : seekerParts(engagement.seeker, engagement.remaining, engagement.reloadTime || 0);
+    this.el.bomb.querySelector('.name').textContent=flight.spec.store.name;
     set('seekerName', this.el.seekerName, seeker.legend);
     set('seekerValue', this.el.seekerValue, seeker.value);
     const locked = seeker.state === 'locked';
@@ -389,7 +389,7 @@ export class Touch {
     this.el.seeker.classList.toggle('warming', seeker.state === 'warming');
     this.el.seeker.classList.toggle('locked', locked);
     // Rockets refuse on the ground, so the Wyvern's cap is dim there, as the bomb cap is.
-    this.el.seeker.classList.toggle('dim', seeker.state === 'dim' || inhibited || (flight.airframe === 'wyvern' && flight.onGround));
+    this.el.seeker.classList.toggle('dim', seeker.state === 'dim' || inhibited || (flight.spec.rockets && flight.onGround));
     // The gun is the one cap that lights: a system that is live and powered, only while it fires.
     this.el.gun.classList.toggle('lit', !!this.input.gunHeld && flight.rounds > 0);
     this.el.gun.classList.toggle('dim', flight.rounds <= 0);
@@ -445,7 +445,7 @@ export class Touch {
     if (flight.stall || flight.alpha > 0.28) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
     if (Math.abs(flight.position.x) > 11000 || Math.abs(flight.position.z) > 12000) return say('Turn back towards the airfield.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
-    if (range < RANGE_LEG_RADIUS && flight.airframe === 'wyvern') return say('Tap ROCKET over the targets.');
+    if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap BOMB over the target.');
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (returnLeg(flight, effects)) {

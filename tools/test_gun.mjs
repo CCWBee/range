@@ -2,7 +2,11 @@
 // The test drives src/gun.js's advanceGun the way frame() does, one call per frame with the trigger
 // held, and counts the shots over two seconds at the frame rates a desktop or an adaptive phone hits.
 import assert from 'node:assert/strict';
-import { GUN_PERIOD, advanceGun } from '../src/gun.js';
+import { advanceGun } from '../src/gun.js';
+import { SPECS } from '../src/airframes.js';
+
+// Each airframe's shot interval is in the airframe table.
+const GUN_PERIOD = { typhoon: SPECS.typhoon.gun.period, wyvern: SPECS.wyvern.gun.period };
 
 const pass = (name, data) => console.log('PASS', name, JSON.stringify(data));
 

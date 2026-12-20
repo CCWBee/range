@@ -6,7 +6,7 @@
 // that had already run past it: at 40 fps the Typhoon fired 13.3 rounds a second, at 24 fps 12,
 // against 15.4 nominal. The leftover now carries into the next period, so the long-run rate is
 // 1 / period at any frame rate, and a frame longer than the period fires more than once.
-export const GUN_PERIOD = { typhoon: 0.065, wyvern: 0.08 };
+// Each airframe's period is `spec.gun.period` in src/airframes.js.
 
 // `timer` is the time until the next shot is due. Returns the new timer and how many shots fall in
 // this frame. While the trigger is up the timer settles at zero (ready), so a press fires at once
