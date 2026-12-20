@@ -87,13 +87,19 @@ try {
   //    with synthetic timestamps 100 ms apart (headless throttles requestAnimationFrame to about one
   //    a second, too slow for the ratio to decide). A 100 ms median is load, so the adaptive ratio
   //    steps down; every canvas resize must land before that tick's draw, never after it.
+  //    The page's own loop is stopped first and the synthetic clock runs on from one __drive call
+  //    to the next. Otherwise the loop's real-time frames landed between the synthetic ones with a
+  //    timestamp behind them, and the negative frame time wiped the ratio's two-second timer, so
+  //    the check passed or failed with resizes 0 depending on how fast the runner drew.
   if (mobile) {
+    await page.eval('window.requestAnimationFrame = () => 0');
+    await sleep(1500); // let the loop's last scheduled frame run out
     await page.eval(`(()=>{const r=range;r.touchDemo('cloud');r.resume();
       window.__order={resizes:0,afterDraw:0};let drawn=false;const R=r.renderer,P=r.post;
       const setSize=R.setSize.bind(R),render=P.render.bind(P);
       R.setSize=(...a)=>{__order.resizes++;if(drawn)__order.afterDraw++;return setSize(...a);};
       P.render=(...a)=>{const x=render(...a);drawn=true;return x;};
-      window.__drive=(n)=>{let t=performance.now();for(let i=0;i<n;i++){drawn=false;t+=100;r.tick(t);}};})()`);
+      window.__drive=(n)=>{let t=window.__t??performance.now();for(let i=0;i<n;i++){drawn=false;t+=100;r.tick(t);}window.__t=t;};})()`);
     const startRatio = await page.eval('range.renderer.getPixelRatio()');
     for (let i = 0; i < 10; i++) await page.eval('__drive(25)');
     report.live = await page.eval(`({stepping:range.input.running&&range.input.locked&&!range.paused,startRatio:${startRatio},endRatio:range.renderer.getPixelRatio(),...__order})`);
