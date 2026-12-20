@@ -44,6 +44,8 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
 
 ## Open threads
 
+- 20 December 2026: read `E:/claude-projects/range/out/2026-12-20-handover.md` first: what the clean-up session merged, saved and left open here, with context. A snapshot, so check it against git.
+
 - **On-device phone check** of the live build (and, after the landing reaches Pages, turn the phone
   between its two landscapes and check the aircraft stays level without RECENTRE, audit R41): `range.bootTimes` in the phone's console (a
   `compileWait` above 0 and a small `firstFrame` mean the parallel-compile path ran, which nothing
