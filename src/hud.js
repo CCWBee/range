@@ -264,7 +264,7 @@ export class Hud {
       return `${km} behind`;
     };
     // The instructor rotates at 1.12 times the stall speed, which follows the aircraft's mass: 260
-    // km/h for the Typhoon, about 215 for the Wyvern with its torpedo.
+    // km/h for the Typhoon, about 225 for the Wyvern with its torpedo.
     const vr = 1.12 * flight.stallSpeed;
     let hint;
     if (options.paused) {
@@ -285,7 +285,7 @@ export class Hud {
       else hint = 'Airborne shortly. Press G once the wheels are clear.';
     } else if (flight.gear && flight.position.y > 60) {
       hint = 'Press G to raise the gear, then climb away on the runway heading.';
-    } else if (flight.stall || flight.alpha > 0.28) {
+    } else if (flight.stall || flight.alpha > 0.28 + flight.alphaShift) {
       hint = 'High angle of attack. Lower the circle and let the speed build.';
     } else if (rangeDistance < 2600 && torpedo) {
       hint = 'Over the range. Space fires the cannon; 5 or Alt + X fires a rocket.';

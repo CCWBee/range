@@ -2,7 +2,7 @@
 // handles the ground roll, and passes the keyboard through. Spec: docs/specs/2026-09-06-range-v2.md
 // section 3. Output is the cmd object for Flight.step: {pitch, roll, yaw, throttle, brake, airbrake}.
 import * as THREE from './vendor/three.module.js';
-import { qMax, pMax, G0, WING_AREA, groundHeight } from './physics.js';
+import { qMax, pMax, restPose, G0, groundHeight } from './physics.js';
 
 const clamp = THREE.MathUtils.clamp;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -99,7 +99,8 @@ export class Instructor {
     const theta = Math.acos(clamp(frame.vhat.dot(t), -1, 1));
     const bx = t.dot(right), by = t.dot(up);
     const phi = Math.atan2(-right.y, up.y);
-    const { pull, push } = qMax(V);
+    const spec = flight.spec, shift = flight.alphaShift;
+    const { pull, push } = qMax(V, spec);
 
     // Stall guard (3.3): strength from indicated airspeed, latch with hysteresis, off on the ground.
     const vs = flight.stallSpeed, ias = flight.ias;
@@ -112,15 +113,16 @@ export class Instructor {
     const flaring = flight.gearPosition > 0.5 && agl < 25;
     if (flight.onGround || flaring) { guard = 0; this.stallLatched = false; }
     else {
-      if (guard > 0.7 || alpha > 0.32) this.stallLatched = true;
-      if (this.stallLatched && ias > 1.06 * vs && alpha < 0.26) this.stallLatched = false;
+      if (guard > 0.7 || alpha > 0.32 + shift) this.stallLatched = true;
+      if (this.stallLatched && ias > 1.06 * vs && alpha < 0.26 + shift) this.stallLatched = false;
     }
     const latched = this.stallLatched;
 
     // Small-angle law: bank to turn, pitch to the elevation error, hold the path in the turn.
-    // The bank ceiling is set by the lift available at the instructor's own alpha cap of 0.30, not
+    // The bank ceiling is set by the lift available at the instructor's own alpha cap (0.30 on the Typhoon), not
     // at CLmax, because the instructor will never pull past that cap to hold the turn.
-    const nAvail = (0.05 + 3.4 * 0.30) * flight.qbar * WING_AREA / (flight.mass * G0);
+    const cap = 0.30 + shift, aero = spec.aero;
+    const nAvail = (aero.cl0 + aero.flapLift * flight.gearPosition + aero.clAlpha * cap) * flight.qbar * aero.area / (flight.mass * G0);
     const phiMax = Math.max(0.35, 0.9 * Math.acos(clamp(1 / Math.max(nAvail, 1e-6), 0, 1)));
     let phiDes = theta < 0.02 || latched ? 0 : clamp(6 * ex, -phiMax, phiMax);
     const pSmall = 4 * (phiDes - phi);
@@ -130,7 +132,7 @@ export class Instructor {
     // Large-angle law: roll the target above the nose, then pull.
     const dphi = Math.atan2(bx, by);
     const pLarge = 5 * dphi;
-    const qLarge = 1.8 * theta * Math.max(0, Math.cos(dphi)) * clamp((0.30 - alpha) / 0.06, 0, 1);
+    const qLarge = 1.8 * theta * Math.max(0, Math.cos(dphi)) * clamp((cap - alpha) / 0.06, 0, 1);
     // Roll answers azimuth, pitch answers elevation, so the blend is on the sideways error alone.
     // Blending on the total angle instead couples them: an aircraft descending with the cursor on
     // the horizon sees a large total angle, hands the demand to the rolling law, banks past 80
@@ -169,14 +171,14 @@ export class Instructor {
     if (Math.abs(k.pitch) > .05) qDem = k.pitch * (k.pitch > 0 ? pull : push);
     if (qDem > 0) qDem *= 1 - guard;
     if (latched) qDem = Math.min(qDem, -0.15);
-    const alphaCap = 12 * (0.30 - alpha), gCap = pull, negCap = -push;
+    const alphaCap = 12 * (cap - alpha), gCap = pull, negCap = -push;
     state.alphaLimited = qDem > alphaCap;
     state.gLimited = qDem > gCap;
     qDem = Math.max(Math.min(qDem, alphaCap, gCap), negCap);
 
     const flightCmd = {
       pitch: clamp(qDem >= 0 ? qDem / pull : qDem / push, -1, 1),
-      roll: keyRoll ? k.roll : clamp(pDem / pMax(V, flight.bombs, flight.gearPosition), -1, 1),
+      roll: keyRoll ? k.roll : clamp(pDem / pMax(V, flight.bombs, flight.gearPosition, spec), -1, 1),
       yaw: Math.abs(k.yaw) > .05 ? k.yaw : aimYaw,
     };
 
@@ -188,7 +190,13 @@ export class Instructor {
     if (ias >= Vr && (cursorUp || k.pitch > 0)) {
       groundPitch = Math.min(clamp(Math.max(8 * ey, 0.7 * k.pitch), 0, 0.7), 0.12 / pull);
     } else if (flight.legs[1].contact && !flight.legs[0].contact && k.pitch <= 0) {
-      groundPitch = -0.12 / push;
+      if (spec.gear.tailwheel) {
+        // Mains down, tail up: hold it nearly level while the wing could still fly, so the aircraft
+        // does not bounce back into the air as the tail drops, then let the tail down gently.
+        const attitude = Math.asin(clamp(forward.y, -1, 1));
+        const rate = clamp(2 * ((ias > 0.9 * vs ? 0.03 : restPose(spec).pitch) - attitude), -0.12, 0.12);
+        groundPitch = rate >= 0 ? rate / pull : rate / push;
+      } else groundPitch = -0.12 / push;
     }
     const groundCmd = {
       pitch: groundPitch,

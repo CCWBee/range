@@ -586,7 +586,8 @@ function stage(name) {
   const [x, y, z, pitch, speed] = pose;
   if (y !== null) flight.position.set(x, y, z);
   else flight.position.set(x, flight.position.y, z);
-  flight.attitude.setFromEuler(new THREE.Euler(pitch, 0, 0));
+  // On the ramp the aircraft keeps the attitude it rests at, which is nose up on a tail wheel.
+  if (name !== 'ramp') flight.attitude.setFromEuler(new THREE.Euler(pitch, 0, 0));
   flight.velocity.set(0, name === 'landing' ? -3 : name === 'takeoff' ? 9 : 0, -speed);
   flight.gear = ['ramp', 'takeoff', 'landing'].includes(name);
   flight.gearPosition = flight.gear ? 1 : 0;
@@ -599,15 +600,16 @@ function stage(name) {
     flight.setThrottle(0);
     for (let i = 0; i < 30; i++) flight.step(STEP, { pitch: 0, roll: 0, yaw: 0, throttle: 0, brake: true });
   } else {
-    const reheat = ['cloud', 'takeoff'].includes(name);
-    flight.setThrottle(reheat ? 1.12 : 0.55);
-    flight.spool = reheat ? 1.12 : 0.55;
+    const full = ['cloud', 'takeoff'].includes(name), reheat = full && flight.spec.reheat;
+    const lever = full ? flight.spec.throttleMax : 0.55;
+    flight.setThrottle(lever);
+    flight.spool = lever;
     flight.reheat = reheat ? 1 : 0;
     // The droop decays with a 0.4 s time constant, so one step would leave the canards parked.
     // Clearing it puts them where the airflow has them: deflected with the elevons.
     flight._droop = 0;
     flight.step(STEP, { pitch: name === 'takeoff' ? 0.35 : 0.05, roll: 0, yaw: 0, throttle: 0 });
-    flight.spool = reheat ? 1.12 : 0.55;
+    flight.spool = lever;
     flight.reheat = reheat ? 1 : 0;
     flight.surfaces.nozzle = reheat ? 1 : 0.1;
   }

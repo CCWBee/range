@@ -15,6 +15,20 @@
 //   bombs, rounds the stores a sortie starts with, and the size of the reload
 //   mass          kilograms: `base` empty of bombs plus `perBomb` for each one still carried
 //   cd0           zero-lift drag coefficient, before the gear, airbrake and bombs add theirs
+//   aero          the wing (`area` m2, `span` m, `chord` m) and the coefficients: lift `cl0`, `clAlpha`
+//                 per radian up to `alphaStall`, `clMax` there, `flapLift` added with the gear down;
+//                 `cdGear`, `cdBomb` each, `induced` (drag per lift squared); then side force, roll,
+//                 pitch and yaw per radian of sideslip, of half-span or half-chord rate, and of
+//                 control surface. Signs as in physics.js.
+//   inertia       kg m2 at full mass, about the pitch, yaw and roll axes
+//   limits        what the controls ask for at most: `pull` and `push` as g and rad/s, `roll` as
+//                 rad/s reached at `speed` m/s and cut by full stores and by the gear; `breaks` is
+//                 the load factor, up and down, the structure fails at
+//   gear          `tailwheel`, and the three legs: the third wheel first (it steers), then the left
+//                 and right mains. A leg is the bottom of its tyre in body metres (`x`, `y`, `z`),
+//                 the `belly` height there with the gear up, the spring `k` N/m and its `share` of
+//                 the weight. `rest` pins the parked height and pitch; without it they are solved
+//   tips          body points that end the flight when they touch: nose, propeller, wingtips
 //   thrust(...)   newtons from the engine's spool and reheat state, speed, mach and density
 //   gun           `period` seconds between shots, `speed` muzzle velocity in m/s, `muzzles` the
 //                 lateral offsets of each barrel; `wing` mounts them in the wings and converges
@@ -40,6 +54,30 @@ export const SPECS = {
     rounds: 150,
     mass: TYPHOON_MASS,
     cd0: 0.021,
+    aero: {
+      area: 51.2, span: 10.95, chord: 4.7,
+      cl0: 0.05, clAlpha: 3.4, clMax: 1.14, alphaStall: 0.32, flapLift: 0, clElevator: 0.35,
+      cdGear: 0.025, cdBomb: 0.004, induced: 0.16,
+      cyBeta: -0.85, cyRudder: 0.18,
+      rollBeta: -0.06, rollP: -0.32, rollR: 0.10, rollAileron: 0.11,
+      pitch0: -0.02, pitchAlpha: -0.30, pitchQ: -7.5, pitchElevator: -1.2,
+      yawBeta: 0.10, yawR: -0.28, yawP: -0.02, yawRudder: -0.09, yawAileron: 0.012,
+    },
+    inertia: { pitch: 105000, yaw: 120000, roll: 24000 },
+    limits: {
+      pull: { g: 10, rate: 1.2 }, push: { g: 6, rate: 0.8 },
+      roll: { rate: 4.2, speed: 120, stores: 0.5, gear: 0.6 }, breaks: [12, -5],
+    },
+    gear: {
+      tailwheel: false,
+      legs: [
+        { x: 0, y: -1.83, z: -4.35, belly: -0.9, k: 160000, share: 0.216 },
+        { x: -1.935, y: -1.87, z: 1.2, belly: -0.9, k: 260000, share: 0.392 },
+        { x: 1.935, y: -1.87, z: 1.2, belly: -0.9, k: 260000, share: 0.392 },
+      ],
+      rest: { height: 1.645, pitch: 0 }, // the mains compressed 0.225 m
+    },
+    tips: [[0, -0.3, -8], [-5.4, -0.1, 3.9], [5.4, -0.1, 3.9]],
     thrust(spool, reheat, speed, mach, thrustScale) {
       return 120000 * (0.04 + 0.96 * Math.min(spool, 1)) * thrustScale * (1 + 0.25 * mach)
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
@@ -65,9 +103,41 @@ export const SPECS = {
     bombs: 1,
     rounds: 400,
     mass: { base: 9500, perBomb: 850 },
-    cd0: 0.035,
+    // Published for the S.4: 355 sq ft of wing, 44 ft span, 3,560 shp with 1,100 lbf of jet thrust, and
+    // 383 mph at sea level. The drag is what makes that power give that speed. The two greatest lift
+    // coefficients are the pilot's notes' stalls at 21,200 lb: about 115 kt clean, 105 kt with the
+    // flaps and wheels down. The lift slope is the lifting-line value for the wing's aspect ratio of
+    // 5.45, and the derivatives are ordinary ones for a straight-winged, tailed propeller aircraft.
+    cd0: 0.0275,
+    aero: {
+      area: 33.0, span: 13.41, chord: 2.46,
+      cl0: 0.15, clAlpha: 4.38, clMax: 1.333, alphaStall: 0.27, flapLift: 0.27, clElevator: 0.25,
+      cdGear: 0.045, cdBomb: 0.006, induced: 0.073,
+      cyBeta: -0.6, cyRudder: 0.15,
+      rollBeta: -0.05, rollP: -0.45, rollR: 0.10, rollAileron: 0.11,
+      pitch0: -0.02, pitchAlpha: -0.55, pitchQ: -11, pitchElevator: -1.2,
+      yawBeta: 0.10, yawR: -0.18, yawP: -0.03, yawRudder: -0.08, yawAileron: 0.006,
+    },
+    inertia: { pitch: 56000, yaw: 82000, roll: 32000 },
+    limits: {
+      pull: { g: 7, rate: 0.35 }, push: { g: 3.5, rate: 0.5 },
+      roll: { rate: 1.9, speed: 110, stores: 0.15, gear: 0.35 }, breaks: [10, -5],
+    },
+    // A tail-dragger: the mains stand ahead of the centre of mass and the tail wheel holds the nose up
+    // about nine degrees, which is what keeps the four-metre propeller off the ground.
+    gear: {
+      tailwheel: true,
+      legs: [
+        { x: 0, y: -1.34, z: 5.3, belly: 0, k: 250000, share: 0.24 },
+        { x: -2.2, y: -2.4, z: -1.3, belly: -1.15, k: 340000, share: 0.38 },
+        { x: 2.2, y: -2.4, z: -1.3, belly: -1.15, k: 340000, share: 0.38 },
+      ],
+    },
+    tips: [[0, 0, -7], [0, -2, -6.4], [-6.7, 0, 1.4], [6.7, 0, 1.4]],
+    // The propeller turns 3,560 shp into thrust at 80 per cent, up to what its disc can pull standing
+    // still; the jet pipe adds 1,100 lbf.
     thrust(spool, reheat, speed, mach, thrustScale) {
-      return Math.min(42000, 2700000 / Math.max(40, speed)) * (0.015 + 0.985 * Math.min(1, spool)) * thrustScale;
+      return (Math.min(42000, 2124000 / Math.max(40, speed)) + 4893) * (0.015 + 0.985 * Math.min(1, spool)) * thrustScale;
     },
     gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true },
     store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, reloaded: 'TORPEDO RELOADED', away: 'TORPEDO AWAY' },

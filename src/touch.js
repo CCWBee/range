@@ -442,7 +442,7 @@ export class Touch {
     if (!this.sensors && this.fallbackNoted && flight.airborneTime < 8) return say('NO SENSORS · DRAG TO AIM', 'notice');
     // The gear comes up by itself and the retraction asked for nothing, so this branch is silent.
     if (flight.gear && flight.airborneTime < 6) return silent;
-    if (flight.stall || flight.alpha > 0.28) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
+    if (flight.stall || flight.alpha > 0.28 + flight.alphaShift) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
     if (Math.abs(flight.position.x) > 11000 || Math.abs(flight.position.z) > 12000) return say('Turn back towards the airfield.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
