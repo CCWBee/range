@@ -16,6 +16,18 @@ logs and captures are in `out/2026-12-20-land/`. Still owed: the `qa_touch` cont
 tree, a second capture of wave 2 against the build before it (the runner dropped that job part way, after
 its first pair of pose captures), and any frame time on a real GPU.
 
+21 December 2026, branch `feat/jersey-models` (spec `docs/specs/2026-12-21-models.md`), not merged: Noirmont
+(La Tour de Vinde, MP1, the M132 bunker, four gun emplacements), Fort Henry with its square keep, the
+St Ouen's wall rebuilt, and 262 mapped bunkers, gun pits and towers that had been drawn as houses with
+pitched roofs. The wall was already within about 1.5 m of the coastline in plan (one slipway point apart,
+at 14 m); what was wrong was its height, buried by the ground at 9 of 73 sampled points and standing free
+elsewhere. It now follows the drawn ground, with a deck behind, and is left out over 440 m at the south end
+where the mapped line runs up the headland. Repairs: Fort Regent's and the terminal's roofs (they faced
+down), the ASRAAM's flat fins, the Typhoon's nose leg and gear doors, the Mi-24, the coaster, the ground
+power unit. `rock_1` to `rock_3` and `groyne` are gone.
+Library 9,715,504 to 9,768,252 bytes and 341,109 to 344,705 triangles; desktop page 23,268,759 to 23,382,631
+bytes, phone 10,846,570 to 11,158,474.
+
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
 that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
 loop cropped below its wordmark (`assets/loading/`, inlined by `build.py`); the flavour text is gone.
@@ -51,9 +63,15 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   `compileWait` above 0 and a small `firstFrame` mean the parallel-compile path ran, which nothing
   here can exercise), the two stacked switches, the Wyvern's props and cockpit column (ROCKET and
   TORPEDO caps), swipe-to-look feel, frame cost.
-- **Blender items**, all in the LFS blend: Noirmont is absent, Fort Henry is a slab, and the St Ouen
-  sea wall needs re-placing onto the coastline (with the character of each section, Napoleonic and
-  WW2 German, which no reference has been consulted for).
+- **Models still below the best of them** (survey of 21 December 2026, worst first): the airport's tractor,
+  Land Rover and fire tender are one box shape at three sizes; the MiG-15 has slab wings and an opaque
+  canopy; the Tu-95 has no engine intakes, tail turret or glazing beyond one blister; Elizabeth Castle and
+  St Aubin's Fort are rectangles rather than their mapped outlines; the Wyvern's undercarriage stands on
+  bare tubes; the town's flat roofs have no parapets. The gear doors carry 627 texels a metre of the older
+  panel tile against the airframe's 98 of its own skin, so they read as a different paint.
+- **Typhoon nose wheel**: the drawn wheel is now at z -3.15, behind the intake lip, and the physics contact
+  stays at -4.35 (`LEG_POINTS` in `physics.js`). On the flat the two agree; moving the contact is a flight
+  model change.
 - **og:video link preview, held on branch `og-video`** (`f43274b`, 31 October 2026): the museum
   Typhoon's loop and poster in `social/`, the og and twitter tags early in both bundles, byte ranges
   for `/social/*.mp4` in the proxy. Kept off `master` because Pages publishes `master` on every push

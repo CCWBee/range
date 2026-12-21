@@ -475,8 +475,9 @@ def wall_length(out, pts, crest, foot, beach, back, concrete, toe, deck):
     if concrete:    # upright, 2 m thick, square-topped
         section = [(-.35, foot), (-.05, crest), (1.65, crest), (1.65, minus(1.0))]
     else:           # battered face under a projecting coping
-        section = [(-1.25, foot), (-.2, minus(.4)), (-.4, minus(.4)), (-.4, crest), (.55, crest), (.55, minus(1.0))]
+        section = [(-1.25, foot), (-.2, minus(.4)), (-.4, minus(.4)), (-.4, crest), (.55, crest), (.55, minus(1.5))]
     deep = section[-1][0]
+    # The deck starts half a metre above the foot of the granite back, so packing cannot open the joint.
     behind = [(deep, minus(1.0)), (deep + deck, minus(1.05)), (deep + deck + 3.2, [min(c - 1.4, b) for c, b in zip(crest, back)])]
     for part, stuff, name in ((section, material, 'Sea wall'), (behind, CONCRETE if deck > 3 or concrete else GRANITE, 'Promenade')):
         rows = [row(d, ys) for d, ys in part]
