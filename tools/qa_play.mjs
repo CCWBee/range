@@ -35,11 +35,12 @@ for (const [tier, file, width, height] of [['desktop', 'index.html', 1200, 750],
       // Airborne with the gear down, then a take-off flown from a standstill.
       await page.eval(`range.stage('takeoff')`); await shot(`${type}-takeoff`);
       if (shotsOnly) continue;
+      // The frames are driven but not painted, bar the last: only where the aircraft goes matters.
       const run = async (hz) => page.eval(`(()=>{const r=range;r.reset();r.input.virtualLock=true;r.input.setPaused(false);
         if(r.touch?.active){r.touch.throttle=r.flight.spec.throttleMax;}else r.input.keys.add('ShiftLeft');
-        r.input.worldAim=null;let far=null;
+        const paint=r.post.render;r.post.render=()=>{};
         for(let i=0;i<${hz}*12;i++){r.input.worldAim=r.flight.position.clone().set(0,0,-1);r.renderOnce(1/${hz});}
-        r.input.keys.clear();return {p:r.flight.position.toArray(),v:r.flight.velocity.length(),crashed:r.flight.crashReason,on:r.flight.onGround};})()`);
+        r.post.render=paint;r.renderOnce(0);r.input.keys.clear();return {p:r.flight.position.toArray(),v:r.flight.velocity.length(),crashed:r.flight.crashReason,on:r.flight.onGround};})()`);
       const slow = await run(30); await shot(`${type}-rolling`);
       const fast = await run(60);
       const gap = Math.hypot(...slow.p.map((v, i) => v - fast.p[i]));
