@@ -2,6 +2,14 @@
 
 ## Where it stands
 
+21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
+pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome
+in fixed steps and draws between them; `src/damage.js` puts every store on hit points; the two tiers' hints
+follow one set of conditions. The working choices are the agent's and open to change: the damage and blast
+figures in `src/damage.js` (one rocket no longer sinks the coaster, two do), the Wyvern's inertia, stability
+derivatives and control limits, which no published figure was found for, and the length of its legs, which the
+code stretches to clear the propeller until the model has them.
+
 20 December 2026: the five fix batches from the 28 November audit (`out/2026-11-28-audit.md`, untracked
 in the main checkout) and wave 2 are on local `master`. They landed in this order: `land/2026-11-28` (world,
 build, shell and combat), `fix2/hud` (R05 and R32: the HUD writes only on change, and target labels keep
@@ -93,8 +101,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   cent of a frame at most in the worst pose, and none of it lies along the horizon, so the sky skip's
   margin is not the cause.
 - **Parked backlog**, not shipped by `2412d91` and kept in `docs/notes/state-history.md` ("Backlog" and the
-  17 September "Deferred" paragraph): Wyvern fidelity (borrowed Typhoon aero and three-leg gear model,
-  IAS ceiling near 135 m/s against the real 616 km/h, rockets with no hp model), the `landmark_granite`
+  17 September "Deferred" paragraph): the `landmark_granite`
   retint, generic buildings, cliffs and harbour refinement, the Typhoon gear, pylon and canopy Blender
   audit, and a simplification sweep.
 - **Build-weight pass, 5 December 2026 (`fix/build`, landed on `master`, not pushed)**: checks owed after it is pushed, and choices
