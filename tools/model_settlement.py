@@ -1,7 +1,9 @@
 """Build geographically registered Jersey buildings and harbour structures in Blender."""
-import bpy,json,math,subprocess,shutil,datetime
+import bpy,json,math,subprocess,shutil,datetime,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(ROOT/'tools'))
+import coast_models
 bpy.context.window.scene=bpy.data.scenes['RANGE']
 features=json.loads((ROOT/'assets/settlement.json').read_text())['features']
 airport_file=ROOT/'assets/airport_geometry.json'
@@ -54,8 +56,10 @@ def prism(points,base,top,chunk,harbour=False,pitched=False,wall_index=0):
     for i in range(n):
         j=(i+1)%n;faces.append((offset+i,offset+n+i,offset+n+j,offset+j));materials.append(2 if harbour else wall_index)
 
+# Bunkers, gun pits and coastal towers are drawn by model_coast.py, not as houses.
+elsewhere=coast_models.not_houses()
 for feature_index,(feature,ground) in enumerate(zip(features,heights)):
-    if feature['id'] in airport_ids:continue
+    if feature['id'] in airport_ids or feature['id'] in elsewhere:continue
     points=feature['points'];cx=sum(p[0] for p in points)/len(points);cz=sum(p[1] for p in points)/len(points)
     chunk=f'settlement_{math.floor(cx/1200)}_{math.floor(cz/1200)}'
     if feature['kind']=='building':

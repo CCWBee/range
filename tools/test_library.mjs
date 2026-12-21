@@ -104,4 +104,5 @@ pass('Gorey and St Catherine geometry remains on the correct geographic sites');
   assert.deepEqual(inland, [], `${inland.length} shore props stand more than 60 m from the shoreline, first ${JSON.stringify(inland[0])}`);
   pass('every placement names a library asset, and shore props stand at the shore', { entries: table.length, instances: table.reduce((n, e) => n + e.places.length, 0) });
 }
+await import('./test_models.mjs');
 console.log('ALL LIBRARY CHECKS PASS');

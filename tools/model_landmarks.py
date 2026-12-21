@@ -2,6 +2,8 @@
 
 Positions: OSM / Geofabrik, assets/landmarks.json. Simplified visual interpretations,
 not architectural surveys. Fort Henry is in Grouville, not St Ouen.
+Later scripts replace several of these: after a run, run model_east_coast.py, refine_aircraft_and_regent.py
+and model_coast.py, in that order.
 """
 import bpy, math, json, subprocess, shutil, datetime
 from pathlib import Path

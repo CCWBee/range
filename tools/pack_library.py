@@ -24,10 +24,11 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION = 3
 # A material that names none of these samples no texture through the uv channel.
 TEXTURE_KEYS = ('map', 'normalMap', 'bumpMap', 'ormMap', 'grimeMap')
-# Only the settlement is stripped. Elsewhere a runtime material replaces the library's own: the
-# runway takes the concrete surface, and the quad, sky and flame shapes are drawn with sprite and
-# shader materials that read uv, so "the library material has no map" is not enough to drop it there.
-UV_FREE_PREFIXES = ('settlement_', 'mobile_settlement_')
+# Only the settlement and the coastal defences are stripped. Elsewhere a runtime material replaces
+# the library's own: the runway takes the concrete surface, and the quad, sky and flame shapes are
+# drawn with sprite and shader materials that read uv, so "the library material has no map" is not
+# enough to drop it there.
+UV_FREE_PREFIXES = ('settlement_', 'mobile_settlement_', 'coastal_defences')
 
 
 def _view(binary, offset, dtype, count):
