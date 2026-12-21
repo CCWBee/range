@@ -16,14 +16,13 @@ import { Post } from './post.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
-import { advanceGun } from './gun.js';
+import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const STEP = 1 / 120;
 const SHOW_FPS = new URLSearchParams(location.search).has('fps');
 const munitionCamera = new MunitionCamera();
 let touchFollow = null;
@@ -169,9 +168,9 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 let running = false;
 let elapsed = 0;
-let accumulator = 0;
-let gunTimer = 0;
+const sim = new Sim();
 let hudTimer = 0;
+let hudWritten = false;
 let lastFrame = performance.now();
 let stressed = false;
 // A staged frame is held: nothing steps, so a staged weapon state survives to the screenshot.
@@ -249,7 +248,7 @@ function reset() {
   input.zoomHeld = false;
   input.setPaused(false);
   hud.reset();
-  accumulator = 0;
+  sim.reset();
   chase.update(1 / 60, flight, null, running, true);
 }
 
@@ -451,31 +450,27 @@ window.addEventListener('resize', () => {
 function frame(dt, stepSim) {
   if (touch) touch.update(dt, flight);
   const aim = input.aim(camera);
+  const steer = (step) => { touch.steer(step, flight); if (aim.active) aim.direction = input.worldAim; };
   if (stepSim) {
-    accumulator += dt;
-    let guard = 0;
-    while (accumulator >= STEP && guard < 40) {
-      instructor.mode = 'assist';
-      const keys = input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight);
-      const cmd = instructor.update(STEP, flight, aim, keys);
-      flight.step(STEP, cmd);
-      if (touch?.active) autoGear(flight);
-      engagement.update(STEP,flight,aim);
-      accumulator -= STEP;
-      guard++;
-    }
-    if (guard >= 40) accumulator = 0;
-    // The leftover of each period carries over (src/gun.js), so the rate of fire is the same at any
-    // frame rate; a frame longer than the period fires more than once.
-    const gun = advanceGun(gunTimer, dt, !input.devCamera && input.gunFiring() && !flight.crashed,
-      flight.spec.gun.period);
-    gunTimer = gun.timer;
-    for (let i = 0; i < gun.shots; i++) effects.fireGun(flight);
-    effects.update(dt, flight, camera, elapsed);
+    instructor.mode = 'assist';
+    sim.advance(dt, {
+      flight, instructor, engagement, effects, aim,
+      steer: touch?.active ? steer : null,
+      commands: () => input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight),
+      firing: () => !input.devCamera && input.gunFiring(),
+      after: touch?.active ? () => autoGear(flight) : null,
+    });
     audio.update(flight, false);
-  }
+  } else if (touch?.active) steer(dt);
   elapsed += dt;
 
+  // Everything below draws, from where things are at this moment between two steps.
+  sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
+  try { drawFrame(dt, stepSim, aim); } finally { sim.restore(flight); }
+}
+
+function drawFrame(dt, stepSim, aim) {
+  if (stepSim) effects.draw(dt, flight, camera, (1 - sim.blend) * STEP);
   chase.update(dt, flight, aim, running, false, input);
   if(touchFollow) touchFollow.age+=dt;
   const heldTouch=touchFollow && touchFollow.age>=.18 && !input.paused;
@@ -505,9 +500,11 @@ function frame(dt, stepSim) {
     if (touch?.active) touch.render(flight, effects, engagement);
   }
 
+  // Ten times a second; the part of a period left over counts towards the next.
   hudTimer += dt;
-  if (running && hudTimer > 0.1) {
-    hudTimer = 0;
+  hudWritten = running && hudTimer >= 0.1;
+  if (hudWritten) {
+    hudTimer %= 0.1;
     hud.update(flight, camera, input, instructor, effects, hudOptions());
   }
 
@@ -556,7 +553,7 @@ function tick(now) {
     if (frameErrors === 120) hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>');
   }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
-  if (running && hudTimer < 0.02 && frameTimes.length > 8) {
+  if (hudWritten && frameTimes.length > 8) {
     if (SHOW_FPS || input.devCamera) {
       const window90 = frameTimes.slice(-90);
       const mean = window90.reduce((a, b) => a + b, 0) / window90.length;
@@ -865,6 +862,7 @@ window.range = {
   dropBomb: () => effects.dropBomb(flight, aircraft),
   fireGun: () => effects.fireGun(flight),
   explosion: (position, strength) => effects.explosion(position, strength),
+  detonate: (store, position) => effects.detonate(store, position),
   setPaused: (value) => input.setPaused(value),
   resume: () => input.setPaused(false),
   get paused() { return input.paused; },

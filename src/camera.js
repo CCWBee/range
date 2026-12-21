@@ -44,7 +44,7 @@ export class ChaseCamera {
     this.lookDirection = V3(0, 0, -1);
     this.viewForward = V3(0, 0, -1);
     this.noisePhase = 0;
-    this.scratch = { desired: V3(), local: V3(), look: V3(), up: V3() };
+    this.scratch = { desired: V3(), local: V3(), look: V3(), up: V3(), drive: V3() };
   }
 
   toggle() { this.mode = 1 - this.mode; }
@@ -117,12 +117,12 @@ export class ChaseCamera {
       this.localOffset.copy(s.local);
       this.localVelocity.set(0, 0, 0);
     } else {
-      const omega = 6;
-      const step = Math.min(dt, 1 / 30);
-      const accel = s.local.clone().sub(this.localOffset).multiplyScalar(omega * omega)
-        .addScaledVector(this.localVelocity, -2 * omega);
-      this.localVelocity.addScaledVector(accel, step);
-      this.localOffset.addScaledVector(this.localVelocity, step);
+      // A critically damped spring towards the wanted offset, solved exactly over the frame, so the
+      // camera swings and settles the same at any frame rate and cannot overshoot on a long one.
+      const omega = 6, decay = Math.exp(-omega * dt);
+      const away = this.localOffset.sub(s.local), drive = s.drive.copy(this.localVelocity).addScaledVector(away, omega);
+      this.localVelocity.addScaledVector(drive, -omega * dt).multiplyScalar(decay);
+      away.addScaledVector(drive, dt).multiplyScalar(decay).add(s.local);
     }
     camera.position.copy(this.localOffset).applyQuaternion(flight.attitude).add(flight.position);
     const floor = groundHeight(camera.position.x, camera.position.z) + 2.7;

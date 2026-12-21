@@ -5,11 +5,12 @@
 // Everything that can be many at once is one instanced billboard mesh with a per-instance alpha,
 // so a busy frame still costs one draw call per effect class.
 import * as THREE from '../vendor/three.module.js';
-import { terrainHeight, groundHeight } from '../physics.js';
+import { terrainHeight, groundHeight, MAX_GROUND } from '../physics.js';
 import { NOISE_GLSL } from './world.js';
 import { JERSEY } from './jersey.js';
 import { inject } from './loader.js';
 import { guidedBombStep, proximityPass } from './engagement.js';
+import { STORES, blastDamage, targetRadius } from './damage.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -277,16 +278,47 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       this.debris.push({mesh,velocity:V3((Math.random()-.5)*35,12+Math.random()*30,(Math.random()-.5)*35).add(inherited),spin:V3(Math.random()*7,Math.random()*6,Math.random()*8),life:30});
     }
     if(this.world?.blastImpulse)this.world.blastImpulse.value.set(position.x,position.z,0,80*strength);
-    for (const target of this.targets) {
-      if (!target.destroyed && target.position.distanceTo(position) < (target.ship?48:33) * strength) this.destroyTarget(target);
-    }
+  }
+
+  // A store going off: the explosion, the full damage to the target it hit, if it hit one, and the
+  // blast to everything else near enough, in the air or on the ground. explosion() alone is only the
+  // picture and hurts nothing.
+  detonate(name, position, direct = null) {
+    const store = STORES[name];
+    this.explosion(position, store.flash);
+    const near = (target) => {
+      if (target.destroyed) return;
+      const amount = target === direct ? store.damage : blastDamage(store, target.position.distanceTo(position), targetRadius(target));
+      this.damage(target, amount, target.position, true);
+    };
+    this.targets.forEach(near);
+    this.engagement?.airTargets.forEach(near);
+  }
+
+  // The one place hit points are taken, from any target by any store. `blast` says an explosion is
+  // already being drawn there, so a ground target does not need one of its own.
+  damage(target, amount, point, blast = false) {
+    if (target.destroyed || !(amount > 0)) return;
+    target.hp = Math.max(0, target.hp - amount);
+    if (target.kind === 'air') this.sparksAt(point, target.velocity, 10);
+    else this.smoke.spawn({ position: point.clone(), velocity: V3(0, 3, 0), size: 3, alpha: 0.5, life: 1.2 });
+    if (target.hp > 1e-6) return;
+    target.hp = 0;
+    if (target.kind === 'air') this.explosion(target.position, 1, target.velocity);
+    else if (!blast) this.explosion(target.position, 0.35);
+    this.destroyTarget(target);
   }
 
   destroyTarget(target) {
     if (target.destroyed) return;
     target.destroyed = true;
-    target.respawnTime=0;
     this.confirmKill(target);
+    if (target.kind === 'air') {
+      // It falls from where it was hit; the engagement flies the wreck down and brings it back.
+      target.engine = 0; target.fall.copy(target.velocity); target.age = 0; target.impacted = false;
+      return;
+    }
+    target.respawnTime=0;
     this.rangeHit++;
     if (target.ship) { target.smokeSource=true;target.sinkTime=0;return; }
     target.mesh.visible = false;
@@ -361,7 +393,16 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     }
   }
 
+  // One step and its picture together, for a staged frame.
   update(dt, flight, camera, elapsed) {
+    this.step(dt, flight);
+    this.draw(dt, flight, camera);
+  }
+
+  // What happens: targets coming back, reloads, wrecks, bombs, torpedoes, gun rounds, debris and what
+  // the wheels and fires throw up. Called with the simulation's fixed step, never the frame's time.
+  step(dt, flight) {
+    this.hitFlash = Math.max(0, this.hitFlash - dt);
     for(const t of this.targets)if(t.destroyed){
       t.respawnTime=(t.respawnTime||0)+dt;
       if(t.respawnTime>=60){
@@ -408,7 +449,8 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     // Bombs: the mesh points along its velocity, so a fin-stabilised bomb noses over as it falls.
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const bomb = this.bombs[i];
-      let impact;
+      (bomb.previousPosition ||= V3()).copy(bomb.position);
+      let impact, struck = null;
       if(bomb.torpedo){
         bomb.age+=dt;
         if(!bomb.inWater){
@@ -422,13 +464,13 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
           bomb.position.addScaledVector(bomb.velocity,dt);
           if(terrainHeight(bomb.position.x,bomb.position.z)>JERSEY.seaLevel-.6||bomb.age>100)impact=true;
           bomb.wake=(bomb.wake||0)+dt;
-          if(bomb.wake>.1){bomb.wake=0;this.spray.spawn({position:bomb.position.clone().setY(JERSEY.seaLevel+.2),velocity:V3(0,.1,0),size:2,alpha:.6,life:2});}
-          for(const t of this.targets)if(t.ship&&!t.destroyed&&t.position.distanceTo(bomb.position)<25){this.destroyTarget(t);impact=true;}
+          if(bomb.wake>=.1){bomb.wake-=.1;this.spray.spawn({position:bomb.position.clone().setY(JERSEY.seaLevel+.2),velocity:V3(0,.1,0),size:2,alpha:.6,life:2});}
+          for(const t of this.targets)if(t.ship&&!t.destroyed&&t.position.distanceTo(bomb.position)<25){struck=t;impact=true;}
         }
       } else impact=guidedBombStep(bomb, this.engagement?.laser, dt);
       if (impact) {
         bomb.expired = true;
-        this.explosion(bomb.position, 1.2);
+        this.detonate(bomb.torpedo ? 'torpedo' : 'paveway', bomb.position, struck);
         this.addCrater(bomb.position, 16);
         this.scene.remove(bomb.mesh);
         this.bombs.splice(i, 1);
@@ -438,13 +480,10 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     }
 
     // Gun: tracers travel, check the targets they pass, and raise dust where they hit the ground.
-    const matrix = new THREE.Matrix4();
-    const quaternion = new THREE.Quaternion();
-    let tracerCount = 0;
-    const line = new THREE.Line3();
-    const closest = V3();
-    // Ground targets do not move within a frame, so lift their gun-collision centres out of the
-    // per-shot loop: one reused Vector3 per target, not two allocated per shot-per-target per frame.
+    const line = (this._shotLine ||= new THREE.Line3());
+    const closest = (this._closest ||= V3());
+    // Ground targets do not move within a step, so lift their gun-collision centres out of the
+    // per-shot loop: one reused Vector3 per target, not two allocated per shot-per-target per step.
     const centres = (this._gunCentres ||= []);
     for (let ti = 0; ti < this.targets.length; ti++) (centres[ti] ||= V3()).copy(this.targets[ti].position).y += 1;
     const prevShot = (this._prevShot ||= V3()), targetStart = (this._targetStart ||= V3());
@@ -461,23 +500,24 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
         if (target.destroyed) continue;
         const centre = centres[ti];
         line.closestPointToPoint(centre, true, closest);
-        if (closest.distanceTo(centre) < (target.ship?18:3.8)) {
-          target.hp--;
-          this.smoke.spawn({ position: closest.clone(), velocity: V3(0, 3, 0), size: 3, alpha: 0.5, life: 1.2 });
-          if (target.hp <= 0) { this.explosion(target.position, 0.35); this.destroyTarget(target); }
+        if (closest.distanceTo(centre) < targetRadius(target)) {
+          this.damage(target, STORES.round.damage, closest);
           hit = true;
           break;
         }
       }
       if(!hit && this.engagement)for(const target of this.engagement.airTargets){
         if(target.destroyed)continue;
-        // The target moves while the round flies, so it is swept over the same frame as the round:
-        // from where it was dt ago to where it is now, not tested at its end position alone.
-        const time=proximityPass(prevShot,shot.position,targetStart.copy(target.position).addScaledVector(target.velocity,-dt),target.position,5.2);
-        if(time!==null){this.engagement.hitAir(target,1,closest.lerpVectors(prevShot,shot.position,time));hit=true;break;}
+        // The target moves while the round flies, so it is swept over the same step as the round:
+        // from where the step found it to where it is now, not tested at its end position alone.
+        if(target.previousPosition)targetStart.copy(target.previousPosition);
+        else targetStart.copy(target.position).addScaledVector(target.velocity,-dt);
+        const time=proximityPass(prevShot,shot.position,targetStart,target.position,targetRadius(target));
+        if(time!==null){this.damage(target,STORES.round.damage,closest.lerpVectors(prevShot,shot.position,time));hit=true;break;}
       }
-      const ground = groundHeight(shot.position.x, shot.position.z);
-      if (!hit && shot.position.y < ground) {
+      // Above every piece of ground there is nothing to hit, so only low rounds ask for the terrain.
+      const ground = hit || shot.position.y > MAX_GROUND ? -Infinity : groundHeight(shot.position.x, shot.position.z);
+      if (shot.position.y < ground) {
         this.spray.spawn({
           position: V3(shot.position.x, ground + 0.6, shot.position.z),
           velocity: V3((Math.random() - 0.5) * 4, 4, (Math.random() - 0.5) * 4),
@@ -485,15 +525,81 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
         });
         hit = true;
       }
-      if (hit || shot.age > 3) { this.shots.splice(i, 1); continue; }
-      if (tracerCount < 64 && camera) {
-        quaternion.setFromUnitVectors(V3(0, 1, 0), shot.velocity.clone().normalize());
-        matrix.compose(shot.position, quaternion, V3(1, 1, 1));
-        this.tracerMesh.setMatrixAt(tracerCount++, matrix);
+      if (hit || shot.age > 3) this.shots.splice(i, 1);
+    }
+    for(let i=this.debris.length-1;i>=0;i--){const p=this.debris[i];p.life-=dt;p.velocity.y-=9.81*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=p.spin.x*dt;p.mesh.rotation.y+=p.spin.y*dt;
+      const ground=groundHeight(p.mesh.position.x,p.mesh.position.z);
+      if(p.mesh.position.y<ground+.1){p.mesh.position.y=ground+.1;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.multiplyScalar(.65);}
+      if(p.life<=0){this.scene.remove(p.mesh);this.debris.splice(i,1);}}
+
+    // Wheel spray and tyre smoke.
+    const groundSpeed = Math.hypot(flight.velocity.x, flight.velocity.z), main = flight.spec.gear.legs[2];
+    if (flight.onGround && groundSpeed > 25 && !flight.crashed) {
+      const { forward, right } = flight.basis();
+      this.sprayTimer = (this.sprayTimer || 0) + dt;
+      while (this.sprayTimer > 0.02) {
+        this.sprayTimer -= 0.02;
+        for (const side of [-1, 1]) {
+          const at = flight.position.clone()
+            .addScaledVector(right, side * main.x)
+            .addScaledVector(forward, -main.z);
+          at.y = groundHeight(at.x, at.z) + 0.35;
+          this.spray.spawn({
+            position: at,
+            velocity: flight.velocity.clone().multiplyScalar(-0.10).add(V3((Math.random() - 0.5) * 4, 1.6 + Math.random() * 2, (Math.random() - 0.5) * 4)),
+            size: 1.6, alpha: clamp((groundSpeed - 25) / 55, 0, 1) * 0.7, life: 0.9,
+          });
+        }
       }
     }
+    const touching = flight.legs.some((leg) => leg.contact);
+    if (touching && !this.wasTouching && groundSpeed > 30) {
+      const { right } = flight.basis();
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const at = flight.position.clone().addScaledVector(right, side * main.x);
+          at.y = groundHeight(at.x, at.z) + 0.3;
+          this.smoke.spawn({
+            position: at,
+            velocity: V3((Math.random() - 0.5) * 8, 2 + Math.random() * 3, (Math.random() - 0.5) * 8),
+            size: 2 + i * 0.6, alpha: 0.55, life: 1.6,
+          });
+        }
+      }
+      if (this.audio) this.audio.touchdown(flight.impact);
+    }
+    this.wasTouching = touching;
+
+    // Smoke columns from the wrecks on the range.
+    this.columnTimer = (this.columnTimer || 0) + dt;
+    if (this.columnTimer >= 0.35) {
+      this.columnTimer -= 0.35;
+      for (const target of this.targets) {
+        if (!target.smokeSource) continue;
+        this.smoke.spawn({
+          position: target.position.clone().add(V3(0, 3, 0)),
+          velocity: V3(1.4, 5.5, 0.7), size: 7, alpha: 0.45, life: 9,
+        });
+        this.fire.spawn({position:target.position.clone().add(V3((Math.random()-.5)*4,1,0)),velocity:V3(0,3,0),size:3,alpha:.65,life:.6});
+        this.sparksAt(target.position,V3(),2);
+      }
+    }
+  }
+
+  // The picture for one frame: tracers, lights, and every sprite moved on by the frame's time. `lag`
+  // is how far behind the last step the frame is, in seconds, so a tracer is drawn where it is now.
+  draw(dt, flight, camera, lag = 0) {
+    const matrix = (this._matrix ||= new THREE.Matrix4()), quaternion = (this._quaternion ||= new THREE.Quaternion());
+    const at = (this._at ||= V3()), along = (this._along ||= V3()), up = (this._up ||= V3(0, 1, 0)), unit = (this._unit ||= V3(1, 1, 1));
+    let tracerCount = 0;
+    for (let i = this.shots.length - 1; i >= 0 && tracerCount < 64 && camera; i--) {
+      const shot = this.shots[i];
+      quaternion.setFromUnitVectors(up, along.copy(shot.velocity).normalize());
+      matrix.compose(at.copy(shot.position).addScaledVector(shot.velocity, -lag), quaternion, unit);
+      this.tracerMesh.setMatrixAt(tracerCount++, matrix);
+    }
+    if (tracerCount || this.tracerMesh.count) this.tracerMesh.instanceMatrix.needsUpdate = true;
     this.tracerMesh.count = tracerCount;
-    this.tracerMesh.instanceMatrix.needsUpdate = true;
 
     // The flash illuminates nearby surfaces briefly; smoke and debris remain after it dies.
     for(const light of this.blastLights)light.intensity=0;
@@ -510,69 +616,14 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       light.intensity=Math.max(light.intensity,22000*blast.strength*Math.exp(-blast.age*10));
       if(blast.age>1.5)this.blasts.splice(i,1);
     }
-    for(let i=this.debris.length-1;i>=0;i--){const p=this.debris[i];p.life-=dt;p.velocity.y-=9.81*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=p.spin.x*dt;p.mesh.rotation.y+=p.spin.y*dt;
-      const ground=groundHeight(p.mesh.position.x,p.mesh.position.z);
-      if(p.mesh.position.y<ground+.1){p.mesh.position.y=ground+.1;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.multiplyScalar(.65);}
-      if(p.life<=0){this.scene.remove(p.mesh);this.debris.splice(i,1);}}
-
-    // Wheel spray and tyre smoke.
-    const groundSpeed = Math.hypot(flight.velocity.x, flight.velocity.z);
-    if (flight.onGround && groundSpeed > 25 && !flight.crashed) {
-      const { forward, right } = flight.basis();
-      this.sprayTimer = (this.sprayTimer || 0) + dt;
-      while (this.sprayTimer > 0.02) {
-        this.sprayTimer -= 0.02;
-        for (const side of [-1, 1]) {
-          const at = flight.position.clone()
-            .addScaledVector(right, side * 1.9)
-            .addScaledVector(forward, -1.2);
-          at.y = groundHeight(at.x, at.z) + 0.35;
-          this.spray.spawn({
-            position: at,
-            velocity: flight.velocity.clone().multiplyScalar(-0.10).add(V3((Math.random() - 0.5) * 4, 1.6 + Math.random() * 2, (Math.random() - 0.5) * 4)),
-            size: 1.6, alpha: clamp((groundSpeed - 25) / 55, 0, 1) * 0.7, life: 0.9,
-          });
-        }
-      }
-    }
-    const touching = flight.legs.some((leg) => leg.contact);
-    if (touching && !this.wasTouching && groundSpeed > 30) {
-      const { right } = flight.basis();
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 6; i++) {
-          const at = flight.position.clone().addScaledVector(right, side * 1.9);
-          at.y = groundHeight(at.x, at.z) + 0.3;
-          this.smoke.spawn({
-            position: at,
-            velocity: V3((Math.random() - 0.5) * 8, 2 + Math.random() * 3, (Math.random() - 0.5) * 8),
-            size: 2 + i * 0.6, alpha: 0.55, life: 1.6,
-          });
-        }
-      }
-      if (this.audio) this.audio.touchdown(flight.impact);
-    }
-    this.wasTouching = touching;
-
-    // Smoke columns from the wrecks on the range.
-    this.columnTimer = (this.columnTimer || 0) + dt;
-    if (this.columnTimer > 0.35) {
-      this.columnTimer = 0;
-      for (const target of this.targets) {
-        if (!target.smokeSource) continue;
-        this.smoke.spawn({
-          position: target.position.clone().add(V3(0, 3, 0)),
-          velocity: V3(1.4, 5.5, 0.7), size: 7, alpha: 0.45, life: 9,
-        });
-        this.fire.spawn({position:target.position.clone().add(V3((Math.random()-.5)*4,1,0)),velocity:V3(0,3,0),size:3,alpha:.65,life:.6});
-        this.sparksAt(target.position,V3(),2);
-      }
-    }
 
     const step = (p, delta) => {
       p.life -= delta;
       if (p.life <= 0) return false;
-      p.position.addScaledVector(p.velocity, delta);
-      p.velocity.multiplyScalar(Math.exp(-delta * 0.8));
+      // The distance covered while the drag slows it, so a puff goes as far at 30 frames as at 120.
+      const slowed = Math.exp(-delta * 0.8);
+      p.position.addScaledVector(p.velocity, (1 - slowed) / 0.8);
+      p.velocity.multiplyScalar(slowed);
       p.size += delta * 3.5;
       p.alpha *= Math.exp(-delta * 0.55);
       return p.alpha > 0.01;
@@ -594,8 +645,8 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.sparks.update(dt,(p,d)=>{p.life-=d;p.velocity.y-=9.81*d;p.velocity.multiplyScalar(Math.exp(-d*.35));p.position.addScaledVector(p.velocity,d);p.alpha=Math.min(1,p.life*2);return p.life>0&&p.position.y>groundHeight(p.position.x,p.position.z);});
     let shadows=0;const shadowMatrix=new THREE.Matrix4();
     for(const target of this.targets){if(!target.destroyed)continue;shadowMatrix.makeScale(26,1,32);shadowMatrix.setPosition(target.position.x+5,groundHeight(target.position.x,target.position.z)+.08,target.position.z+7);this.smokeShadow.setMatrixAt(shadows++,shadowMatrix);}
-    this.smokeShadow.count=shadows;this.smokeShadow.instanceMatrix.needsUpdate=true;
-    this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if(shadows||this.smokeShadow.count)this.smokeShadow.instanceMatrix.needsUpdate=true;
+    this.smokeShadow.count=shadows;
   }
 
   reset() {

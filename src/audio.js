@@ -107,6 +107,8 @@ export class Audio {
       if (firing) {
         const buffer=this.cannon.buffer;this.cannon.stop();this.cannon.disconnect();
         this.cannon=this.context.createBufferSource();this.cannon.buffer=buffer;this.cannon.loop=true;
+        // The loop is cut to one airframe's rate of fire; another's gun plays it faster or slower.
+        this.cannon.playbackRate.value=.065/(flight?.spec.gun.period||.065);
         this.cannon.connect(this.cannonGain);this.cannon.start(now);
       }
       this.cannonGain.gain.setTargetAtTime(firing ? .48 : 0,now,.006);

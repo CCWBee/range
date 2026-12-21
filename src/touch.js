@@ -334,7 +334,7 @@ export class Touch {
     else window.addEventListener('orientationchange', turned);
   }
 
-  // Before input.aim() each frame: tilt into the saved aim, the slider into the throttle.
+  // Once a frame, whatever the sim is doing: the lever's range, the wake lock and the sensor notice.
   update(dt, flight) {
     if (!this.active) return;
     const maxThrottle=flight.spec.throttleMax;
@@ -352,6 +352,13 @@ export class Touch {
       this.fire('notice', 'NO SENSORS · DRAG TO AIM');
     }
     if (flight.crashed || (flight.landed && flight.onGround)) this.markFlown();
+  }
+
+  // Once a simulation step, before the instructor reads the aim: tilt into the saved aim, the slider
+  // into the throttle. The aim is an angle off the heading, so it is taken from the heading at that
+  // step; worked out once a frame it trailed the aircraft by as much as the frame was long.
+  steer(dt, flight) {
+    if (!this.active) return;
     if (this.sensors && this.sample && this.frame) {
       const t = tiltFromUp(this.sample, this.frame);
       const k = 1 - Math.exp(-dt / SMOOTHING);

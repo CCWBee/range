@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { groundHeight, bombStep, MAX_GROUND } from '../physics.js';
 import { TRAFFIC, trafficPose } from './traffic.js';
 import { JERSEY } from './jersey.js';
+import { targetRadius } from './damage.js';
 
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=THREE.MathUtils.clamp;
@@ -177,14 +178,8 @@ export class Engagement {
     this.effects.missileLaunch?.(rocket.position,rocket.velocity,flight.basis().forward);
     this.message(`ROCKET AWAY · ${this.followHint()}`);return true;
   }
-  hitAir(target,damage,point){
-    if(target.destroyed)return;
-    target.hp-=damage;
-    this.effects.sparksAt(point,target.velocity,10);
-    if(target.hp<=0){target.destroyed=true;target.engine=0;target.fall.copy(target.velocity);target.age=0;target.impacted=false;this.effects.explosion(target.position,1,target.velocity);this.effects.confirmKill(target);}
-  }
   update(dt,flight,aim){
-    if(flight.spec.rockets&&this.rocketsRemaining===0){
+    if(flight.spec.rockets&&this.rocketsRemaining===0&&!flight.crashed){
       this.rocketReload=(this.rocketReload||0)+dt;
       if(this.rocketReload>=20){this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets();this.message('ROCKETS RELOADED');}
     }
@@ -214,7 +209,7 @@ export class Engagement {
           const ground=groundHeight(target.position.x,target.position.z),sea=ground<JERSEY.seaLevel;
           if(target.position.y<=(sea?JERSEY.seaLevel:ground+2)){
             target.position.y=sea?JERSEY.seaLevel:ground+2;target.impacted=true;target.fall.set(0,0,0);
-            this.effects.explosion(target.position,1.1);
+            this.effects.detonate('wreckage',target.position);
             if(sea)target.mesh.visible=false;else this.effects.addCrater(target.position,13);
           }
         }
@@ -255,6 +250,7 @@ export class Engagement {
     if(this.laser.active && (!clearSight(flight.position,this.laser.point)||flight.position.distanceTo(this.laser.point)>7000)) {this.laser.active=false;this.message('LASER MASKED');}
     for(let i=this.missiles.length-1;i>=0;i--){
       const m=this.missiles[i],before=_before.copy(m.position);
+      (m.previousPosition ||= V3()).copy(before);
       let expired;
       if(m.rocket){
         m.age+=dt;
@@ -268,12 +264,16 @@ export class Engagement {
       let hit = null;
       if (m.age > .2) for (const target of this.airTargets) {
         if (target.destroyed) continue;
-        const time = proximityPass(before, m.position, target.previousPosition || target.position, target.position,m.rocket?3:18);
+        const time = proximityPass(before, m.position, target.previousPosition || target.position, target.position,m.rocket?targetRadius(target):18);
         if (time !== null) { hit = target; m.position.lerpVectors(before, _end.copy(m.position), time); break; }
       }
-      if(hit)this.hitAir(hit,10,m.position);
-      if(m.rocket)for(const t of this.effects.targets)if(!t.destroyed&&proximityPass(before,m.position,t.position,t.position,t.ship?20:7)!==null){expired=true;break;}
-      if(expired||hit){m.expired=true;if(hit||m.rocket)this.effects.explosion(m.position,m.rocket?.55:.65);this.scene.remove(m.mesh);this.missiles.splice(i,1);}
+      if(m.rocket&&!hit)for(const t of this.effects.targets)if(!t.destroyed&&proximityPass(before,m.position,t.position,t.position,t.ship?20:7)!==null){hit=t;break;}
+      if(expired||hit){
+        m.expired=true;
+        // It goes off on whatever it reached, the ground included; a missile that ran out of time does not.
+        if(hit||m.rocket||m.age<=AAM.life)this.effects.detonate(m.rocket?'rocket':'missile',m.position,hit);
+        this.scene.remove(m.mesh);this.missiles.splice(i,1);
+      }
     }
     this.audio?.seeker?.(s.enabled,s.locked,!!s.target);
   }

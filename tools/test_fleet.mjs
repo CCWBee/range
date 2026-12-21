@@ -31,7 +31,7 @@ console.log('PASS four wing-mounted Hispano muzzle origins and ammunition');
 const ac={resetMissiles(){},resetRockets(){},resetStores(){},releaseRocket(){return f.position.clone();},releaseStore(){return f.position.clone();}};
 const engagement=new Engagement(library,scene,fx,ac,null);
 assert.equal(engagement.airTargets.length,3);
-const bear=engagement.airTargets[1];engagement.hitAir(bear,30,bear.position);assert(bear.destroyed);
+const bear=engagement.airTargets[1];fx.damage(bear,30,bear.position);assert(bear.destroyed);
 bear.age=44.99;engagement.update(.02,f);assert(!bear.destroyed&&bear.hp===bear.maxHp);
 for(let j=0;j<16;j++)assert(engagement.launchRocket(f));assert(!engagement.launchRocket(f));
 engagement.update(20.1,f);assert.equal(engagement.rocketsRemaining,16);
