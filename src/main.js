@@ -290,13 +290,15 @@ function returnToMenu() {
 
 input.on('pause', setPauseUi);
 input.on('start', start);
-input.on('bomb', () => { if (input.locked && !input.paused && !input.devCamera) effects.dropBomb(flight, aircraft); });
+// Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
+const armed = () => input.locked && !input.paused && !input.devCamera;
+input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
 input.on('gear', () => { if (!flight.onGround && !flight.crashed) flight.gear = !flight.gear; });
 input.on('camera', () => chase.toggle());
-input.on('seeker',()=>{if(input.locked&&!input.paused)flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker();});
-input.on('missile',()=>{if(input.locked&&!input.paused)engagement.launch(flight);});
-input.on('target',()=>{if(input.locked&&!input.paused)engagement.select(flight,input.aimState);});
-input.on('laser',()=>{if(input.locked&&!input.paused)engagement.designate(flight,input.aimState);});
+input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker();});
+input.on('missile',()=>{if(armed())engagement.launch(flight);});
+input.on('target',()=>{if(armed())engagement.select(flight,input.aimState);});
+input.on('laser',()=>{if(armed())engagement.designate(flight,input.aimState);});
 input.on('restart', reset);
 input.on('help', () => hud.toggleHelp());
 input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); engagement.message(input.devCamera ? 'MAP CAMERA · WASD move · Q/E down/up · Shift faster · ` return' : 'FLIGHT CAMERA'); });
@@ -520,7 +522,7 @@ function drawFrame(dt, stepSim, aim) {
 // flying, or the loop would overwrite the staged hint with the paused one a tenth of a second later.
 function hudOptions(paused = staged ? false : input.paused) {
   if (!touch?.active) return { paused };
-  const hint = touch.hint(flight, effects, paused);
+  const hint = touch.hint(flight, effects, paused, instructor);
   return { paused, touch: true, hint: hint.text, hintVoice: hint.voice };
 }
 
