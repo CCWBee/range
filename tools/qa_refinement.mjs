@@ -1,7 +1,11 @@
 // Browser checks for immediate touch release, held follow and the rendered effects.
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+// The design library's browser tools: beside this tree, or at JFD_DESIGN_QA on a runner.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
 const out=new URL('../_archive/refinement-qa/',import.meta.url);mkdirSync(out,{recursive:true});
 const chrome=await launch({width:932,height:430,gpu:true});
 try{
