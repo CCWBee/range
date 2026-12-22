@@ -344,9 +344,11 @@ def build():
         spec['make'](s)
         v, order = pack(list(s.main) + list(s.fine))
         main = sum(p['range'][1] for p in s.main)
+        # The stated height is the top of the building itself; a plant room stands above it and is counted in `top`.
         top = max(q[0][1] for q in v)
-        assert abs(top - spec['height']) < 2.6, (name, top)
-        sites.append(dict(name=name, position=[round(s.x, 3), round(s.y, 3), round(s.z, 3)], height=spec['height'], size=spec['size'], replaces=spec['replaces'], walls={str(i): WALLS.get(i) for i in spec['ids']}, baseVertex=len(vertices), vertices=len(v),
+        bare = max(y for p in list(s.main) + list(s.fine) if p['name'] != 'plant' for _, y, _ in p['vertices'])
+        assert abs(bare - spec['height']) < .2, (name, bare)
+        sites.append(dict(name=name, position=[round(s.x, 3), round(s.y, 3), round(s.z, 3)], height=spec['height'], top=round(float(top), 2), size=spec['size'], replaces=spec['replaces'], walls={str(i): WALLS.get(i) for i in spec['ids']}, baseVertex=len(vertices), vertices=len(v),
                           firstIndex=len(index), indices=len(order), indicesWithoutDetail=main, pieces=[dict(name=p['name'], first=p['range'][0], count=p['range'][1]) for p in list(s.main) + list(s.fine)]))
         vertices += v
         index += order

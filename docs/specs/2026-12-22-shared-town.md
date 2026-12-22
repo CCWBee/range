@@ -52,3 +52,5 @@ These are the builder's choices, open to change:
 - 23 directed stretches of road (some of them blind corners between houses) carry no cars, because a car there would clip a building or turn on the spot.
 - 27 landmarks. None is in the game's own list, in that of `feat/jersey-models` (which is the same eight) or in `places.js` on `rebuild/land`. Le Marais flats, in St Clement, get their height from the building table only.
 - The mapped extract is tracked, so the build needs no other project folder.
+- A published height is taken as the top of the building itself, with the plant room above it; `top` in `landmarks.json` gives the whole.
+  The source does not say which it means, so this can be turned round by lowering the walls.

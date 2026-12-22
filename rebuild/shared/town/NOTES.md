@@ -98,7 +98,8 @@ place at a junction. They slow for bends and never stop. Kind 2 is a bus, 1 a va
 - `districts.json` gives the mixes; the table already holds each building's own draw of storeys, roof and wall.
 - A building with flag 8 is replaced by a landmark: draw its landmark for the shape, and its windows 6 cm proud of the
   mapped outline, as the preview does. Their heights and storeys match the landmark's walls. The three churches, whose walls
-  leave the outline, have no windows in the table. Landmark index runs list plain shape first; `indicesWithoutDetail` is the phone's run.
+  leave the outline, have no windows in the table. In `landmarks.json`, `height` is the figure its `size` names, taken as the top of the building
+  itself; a tower block's plant room stands up to 2.1 m above that, and `top` is the height of the whole. Landmark index runs list plain shape first; `indicesWithoutDetail` is the phone's run.
 
 ## Expected cost
 

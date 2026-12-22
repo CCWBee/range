@@ -427,10 +427,16 @@ const marks = JSON.parse(readFileSync(DIR + 'landmarks.json', 'utf8')), body = t
     }
     return wrong.length ? `${wrong.length}: ${[...new Set(wrong)].slice(0, 5).join('; ')}` : '';
   }, good, () => ({ corner: (s, k) => corner(s, k % 3 === 1 ? k + 1 : k % 3 === 2 ? k - 1 : k) }));
-  test('landmarks have their stated height, stand on the ground and replace mapped buildings', ({ corner: at }) => say(marks.sites.filter((s) => {
-    let top = -99, low = 99; for (let k = 0; k < s.indices; k++) { const y = at(s, k)[1]; top = Math.max(top, y); low = Math.min(low, y); }
-    return Math.abs(top - s.height) > 2.6 || low > -1 || Math.abs(s.position[1] - terrainHeight(s.position[0], s.position[2])) > 5 || !s.replaces.every((id) => houses.flags[rowOf.get(id)] & 8);
-  }).length, 'landmarks wrong'), good, () => ({ corner: (s, k) => corner(s, k).map((v, i) => (i === 1 ? v * 1.2 : v)) }));
+  test('landmarks have their stated height, stand on the ground and replace mapped buildings', ({ corner: at }) => {
+    // `height` is the top of the building as its source gives it. A plant room may stand above that, and then `top`
+    // says how high the whole thing reaches.
+    const wrong = marks.sites.filter((s) => {
+      let top = -99, bare = -99, low = 99;
+      for (const p of s.pieces) for (let k = p.first; k < p.first + p.count; k++) { const y = at(s, k)[1]; top = Math.max(top, y); low = Math.min(low, y); if (p.name !== 'plant') bare = Math.max(bare, y); }
+      return !(Math.abs(bare - s.height) <= 0.2 && Math.abs(top - (s.top ?? s.height)) <= 0.2) || low > -1 || Math.abs(s.position[1] - terrainHeight(s.position[0], s.position[2])) > 5 || !s.replaces.every((id) => houses.flags[rowOf.get(id)] & 8);
+    });
+    return say(wrong.length, 'landmarks wrong');
+  }, good, () => ({ corner: (s, k) => corner(s, k).map((v, i) => (i === 1 ? v * 1.2 : v)) }));
   test('landmarks keep within 20,000 triangles', (d) => (d.triangles <= 20000 && marks.sites.reduce((n, s) => n + s.indices / 3, 0) === body.triangles ? '' : `${d.triangles} triangles`), { triangles: body.triangles }, () => ({ triangles: 20001 }));
 }
 
