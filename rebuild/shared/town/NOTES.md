@@ -22,7 +22,7 @@ type, byte offset, scale and unit (value = stored number x scale), so read offse
 | `paths` | x, y, z, heading every half second on 72 closed rounds, 512 wide, 32-bit float | 173,226 | 2.36 MB | 2.78 MB |
 | `traffic` | round, phase, kind, lamp colour | 3,000 | 23 KB | 36 KB |
 | `sealights.json` | 49 lights with cycles and sectors | | small | |
-| `streaks` | harbour lamps and the ways they show in water | 272 (190 phone) | small | |
+| `streaks` | harbour lamps and, for sixteen ways from each, the stretch of open water | 267 (186 phone) | 5 KB | 22 KB |
 | `berths` | place, heading, length, beam, mast, kind | 1,735 boats and a ferry | small | |
 | `landmarks` | 27 buildings, 16-byte vertices, u16 indices | | small | 326 KB |
 
@@ -74,8 +74,13 @@ place at a junction. They slow for bends and never stop. Kind 2 is a bus, 1 a va
 - 27 lights have at least one assumed flash length (`rhythm: "assumed"`), and all 49 need a current light list.
 - La Corbière's lantern is about 14 m from the game's lighthouse model in plan. Use the model's lantern for the
   place and this row for the rhythm.
-- `streakAt` finds the mirror point on the water, or nothing when the way to the eye holds no open water. Draw a quad there
-  along the line to the eye, about from 0.55 to 1.9 of the mirror distance. Fade it as the eye climbs.
+- A streak row holds `near` and `far` for sixteen ways from the lamp: the first stretch over which every direction of that
+  sixteenth is open water, with nothing built between it and the lamp, both ends drawn in by a metre. `far` 0 means none.
+- `streakAt` takes the sector the eye is in and puts the streak's middle at the mirror point, moved onto the stretch
+  when that falls short of it (a high eye, where ripples spread the glint along the water) or beyond it. Draw a quad
+  along the line to the eye from `from` to `to`, never past either: that is 0.55 to 1.9 of the middle, cut to the water.
+  No streak where the water begins behind the eye or ends before 0.55 of the mirror distance. Fade it as the eye climbs.
+  The centre line is held to water, the quad's width is not, so keep it to a few metres.
 
 ## Boats, districts and landmarks
 
@@ -101,7 +106,7 @@ Counted from the data, not timed in a game. Cars drive 100% of trunk road length
 | Item 5 draws | 3 or 4: lamps, cars as points, near car bodies, streaks | 3 | 4 |
 | Points | 4,892 lamps, 3,000 cars | 4,892, 1,500 | 3,000 traffic |
 | Near cars | 100 at 60 triangles, 6,000 | 0 to 50 | 100 at 60 |
-| Streak quads | 272 | 190 | about 500 |
+| Streak quads | up to 267 | up to 186 | about 500 |
 | Light map memory | 4.99 MB and 0.20 MB of colour | 2.10 MB and 0.20 MB | about 6 MB |
 | All houses, walls and roofs | 218,047 triangles with simple pitched roofs | one level fewer | 560,000 |
 | Landmarks | 9,895 triangles | 4,255 | 20,000 |
@@ -120,3 +125,5 @@ Give a boat 46 triangles at most and all of them fit the ceiling.
   flats, Hue Court, the tall hospital wing and which Horizon block is which were matched by address or place.
 - Yard lamps and their brightness are plausible, not mapped.
 - The coloured lamp strings on the St Aubin's Bay promenade are left out.
+- A streak uses one stretch of water each way. Water beyond a pier or pontoon bank in the same direction is not used,
+  so a low eye sees fewer streaks than a high one.

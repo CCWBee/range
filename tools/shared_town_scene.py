@@ -256,22 +256,23 @@ class Scene:
         self.ctx.disable(moderngl.BLEND)
 
     def reflections(self, s):
-        """One quad on the water for each lamp whose mirror point lies on open water."""
+        """One quad on the water for each lamp that has a streak for this eye, by the rule of `streakAt`."""
         rows = []
         eye = np.array(self.eye)
         for i in range(len(s['x'])):
             x, z, h = float(s['x'][i]), float(s['z'][i]), float(s['height'][i])
             d = eye[[0, 2]] - (x, z)
             way, up = np.hypot(*d), eye[1] - SEA
-            if not int(s['open'][i]) >> (round(math.atan2(d[1], d[0]) / (math.pi / 8)) & 15) & 1:
+            if up <= 0 or way == 0:
                 continue
-            f = h / (h + up)
-            if f * way < s['shore'][i]:
-                f = float(s['shore'][i]) / way
+            k = math.floor(math.atan2(d[1], d[0]) / (math.pi / 8) + .5) & 15
+            near, far, mirror = float(s['near'][i][k]), float(s['far'][i][k]), h / (h + up) * way
+            if not far or near >= way or far < .55 * mirror:
+                continue
+            at = max(near, min(far, way, mirror))
             u = d / way
             v = np.array([-u[1], u[0]])
-            c = np.array([x, z]) + d * f
-            a, b = max(float(s['shore'][i]), f * way * .55), f * way * 1.9 + 14
+            a, b = max(near, .55 * at), min(far, way, 1.9 * at + 14)
             middle, half = (a + b) / 2, (b - a) / 2
             wide = .8 + way * .0011
             tint = s['colour'][i] * float(s['intensity'][i]) * 2.1e-4 * (.25 + .75 * math.exp(-up / 500))

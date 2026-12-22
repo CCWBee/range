@@ -365,16 +365,36 @@ test('no two boats overlap', (t) => {
   for (let i = 0; i < t.count; i++) for (let j = i + 1; j < t.count; j++) if (Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < (t.length_[i] + t.length_[j]) / 2 + 2 && !apart(q[i], q[j])) bad++;
   return say(bad, 'pairs overlap');
 }, boats, (t) => { t.x[8] = t.x[9]; t.z[8] = t.z[9]; return t; });
-test('a streak lies on open water, on the line from its lamp to the eye', (t) => {
-  let seen = 0, wrong = 0;
-  for (let i = 0; i < t.count; i++) for (let k = 0; k < 16; k++) {
-    const s = { x: t.x[i], z: t.z[i], height: t.height[i], open: t.open[i], shore: t.shore[i] }, a = k * Math.PI / 8, d = 60 + s.shore;
-    // An eye placed so that its mirror point falls 60 m beyond the shore.
-    const p = ref.streakAt(s, sea.sea, [s.x + 10 * d * Math.cos(a), sea.sea + 9 * s.height, s.z + 10 * d * Math.sin(a)]); if (!p) continue;
-    seen++; if (dry(p[0], p[2])) wrong++;
-  }
-  return seen < 500 ? `only ${seen} streaks` : wrong < seen * 0.1 ? '' : `${wrong} of ${seen} streaks on land`;
-}, mirrors, (t) => { t.open.fill(65535); return t; });
+{
+  // Eyes all round each lamp at many heights and distances, then a ring of eyes round the main harbour. Wherever a
+  // streak is given, its middle and the whole stretch it is drawn along have to be water, on the line to the eye.
+  const row = (t, i) => Object.fromEntries(mirrors.meta.fields.map((f) => [f.name, f.count > 1 ? t[f.name].subarray(i * f.count, (i + 1) * f.count) : t[f.name][i]]));
+  const judge = (t, eyes) => {
+    let seen = 0, land = 0, off = 0;
+    for (let i = 0; i < t.count; i++) {
+      const s = row(t, i);
+      for (const eye of eyes(s)) {
+        const found = ref.streakAt(s, sea.sea, eye); if (!found) continue;
+        const [x, , z] = found.point || found, dx = eye[0] - s.x, dz = eye[2] - s.z, way = Math.hypot(dx, dz), d = Math.hypot(x - s.x, z - s.z);
+        seen++;
+        if (Math.abs((x - s.x) * dz - (z - s.z) * dx) / way > 0.01 || d > way || (x - s.x) * dx + (z - s.z) * dz < 0) off++;
+        const along = found.point ? [d, found.from, found.to, ...[1, 2, 3, 4, 5, 6, 7].map((k) => found.from + (found.to - found.from) * k / 8)] : [d];
+        if (along.some((r) => dry(s.x + dx / way * r, s.z + dz / way * r))) land++;
+      }
+    }
+    return { seen, land, off };
+  };
+  const report = ({ seen, land, off }, least) => (seen < least ? `only ${seen} streaks` : land || off ? `${land} of ${seen} streaks reach land, ${off} off the line to the eye` : '');
+  const round = (s) => Array.from({ length: 48 }, (_, k) => {
+    const a = (k + 0.37) * Math.PI / 24;
+    return [[10, 60], [10, 400], [30, 250], [100, 600], [100, 1500], [300, 1500], [300, 3000], [900, 3000]].map(([up, away]) => [s.x + away * Math.cos(a), sea.sea + up, s.z + away * Math.sin(a)]);
+  }).flat();
+  test('a streak stays on open water, on the line from its lamp to the eye, from all round', (t) => report(judge(t, round), 5000), mirrors,
+    (t) => { if (t.far) t.far.fill(600); else t.open.fill(65535); return t; });
+  const harbourEyes = Array.from({ length: 72 }, (_, k) => [[5, 300], [100, 1500], [300, 1500], [300, 3000], [900, 3000]].map(([up, away]) => [3300 + away * Math.cos(k * Math.PI / 36), sea.sea + up, -5850 + away * Math.sin(k * Math.PI / 36)])).flat();
+  test('streaks seen from eyes round the harbour stay on the water', (t) => report(judge(t, () => harbourEyes), 5000), mirrors,
+    (t) => { if (t.near) t.near.fill(0); else t.shore.fill(0); return t; });
+}
 
 // ---- Landmarks ----
 const marks = JSON.parse(readFileSync(DIR + 'landmarks.json', 'utf8')), body = town.landmarks;

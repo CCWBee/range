@@ -622,8 +622,8 @@
  },
  "streaks": {
   "file": "streaks.bin.gz",
-  "count": 272,
-  "stride": 24,
+  "count": 267,
+  "stride": 84,
   "fields": [
    {
     "name": "x",
@@ -658,26 +658,26 @@
     "unit": "candela towards the water"
    },
    {
-    "name": "shore",
+    "name": "near",
     "type": "u16",
-    "count": 1,
+    "count": 16,
     "offset": 16,
-    "scale": 0.01,
-    "unit": "m from the lamp to the nearest water"
+    "scale": 0.1,
+    "unit": "m from the lamp to where open water starts, sector k centred k sixteenths of a turn from +x towards +z"
    },
    {
-    "name": "open",
+    "name": "far",
     "type": "u16",
-    "count": 1,
-    "offset": 18,
-    "scale": 1,
-    "unit": "bit k: water lies the way of k sixteenths of a turn from +x towards +z"
+    "count": 16,
+    "offset": 48,
+    "scale": 0.1,
+    "unit": "m from the lamp to where that water ends; 0 where the sector has none"
    },
    {
     "name": "colour",
     "type": "u8",
     "count": 3,
-    "offset": 20,
+    "offset": 80,
     "scale": 0.00392156862745098,
     "unit": "linear"
    },
@@ -685,13 +685,13 @@
     "name": "main",
     "type": "u8",
     "count": 1,
-    "offset": 23,
+    "offset": 83,
     "scale": 1,
     "unit": "1 round the main harbour, the phone set"
    }
   ],
   "note": "Main harbour rows come first.",
-  "phone": 190
+  "phone": 186
  },
  "traffic": {
   "file": "traffic.bin.gz",

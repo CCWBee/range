@@ -232,39 +232,66 @@ def ferry(rows, solid_ground):
 
 BERTH = [('x', 'f32', 1, 1, 'm, middle of the hull'), ('z', 'f32', 1, 1, 'm'), ('heading', 'u16', 1, math.tau / 65536, 'radians from +x towards +z, the way the bow points'), ('length', 'u16', 1, .01, 'm as drawn, 0.85 of the real one'),
          ('beam', 'u16', 1, .01, 'm as drawn'), ('mast', 'u8', 1, .1, 'm above the deck at true height, 0 for none'), ('kind', 'u8', 1, 1, 'index into kinds'), ('marina', 'u8', 1, 1, 'index into marinas'), ('spare', 'u8', 1, 1, ''), ('seed', 'u16', 1, 1, '')]
-STREAK = [('x', 'f32', 1, 1, 'm, the lamp'), ('z', 'f32', 1, 1, 'm, the lamp'), ('height', 'f32', 1, 1, 'm, the lamp above the sea'), ('intensity', 'f32', 1, 1, 'candela towards the water'), ('shore', 'u16', 1, .01, 'm from the lamp to the nearest water'),
-          ('open', 'u16', 1, 1, 'bit k: water lies the way of k sixteenths of a turn from +x towards +z'), ('colour', 'u8', 3, 1 / 255, 'linear'), ('main', 'u8', 1, 1, '1 round the main harbour, the phone set')]
+STREAK = [('x', 'f32', 1, 1, 'm, the lamp'), ('z', 'f32', 1, 1, 'm, the lamp'), ('height', 'f32', 1, 1, 'm, the lamp above the sea'), ('intensity', 'f32', 1, 1, 'candela towards the water'),
+          ('near', 'u16', 16, .1, 'm from the lamp to where open water starts, sector k centred k sixteenths of a turn from +x towards +z'),
+          ('far', 'u16', 16, .1, 'm from the lamp to where that water ends; 0 where the sector has none'), ('colour', 'u8', 3, 1 / 255, 'linear'), ('main', 'u8', 1, 1, '1 round the main harbour, the phone set')]
 STREAKS = 500
+REACH = 600            # drawn metres from a lamp that its stretches of water are followed
+SHORTEST, FURTHEST_START, INSIDE = 12, 150, 1.    # m: a stretch shorter or starting further out is left; ends are drawn in
+
+
+def wet_stretches(w, x, z):
+    """(near, far) for each of sixteen sectors round a point: the first stretch of radius along which every way in
+    the sector is over water, with no building between the point and it. (0, 0) where there is none."""
+    apex, step = Point(x, z), math.tau / 16
+    land = w.land.intersection(apex.buffer(REACH + 30, 64))
+    out = []
+    for k in range(16):
+        arc = [k * step + step * (t / 4 - .5) for t in range(5)]
+        outer = (REACH + 1) / math.cos(step / 8)
+        wedge = Polygon([(x, z)] + [(x + outer * math.cos(a), z + outer * math.sin(a)) for a in arc])
+        # Each piece of land in the wedge is connected, so it covers every radius from its nearest point to its furthest.
+        ground_in = land.intersection(wedge)
+        spans = []
+        for part in getattr(ground_in, 'geoms', [ground_in]):
+            if part.is_empty or part.geom_type != 'Polygon' or part.area < 1e-3:
+                continue
+            c = np.asarray(part.exterior.coords)
+            spans.append((part.distance(apex), float(np.hypot(c[:, 0] - x, c[:, 1] - z).max())))
+        at, found = 0., (0., 0.)
+        for lo, hi in sorted(spans) + [(REACH, REACH)]:
+            near, far = math.ceil((at + INSIDE) * 10) / 10, math.floor((min(lo, REACH) - INSIDE) * 10) / 10
+            if far - near >= SHORTEST:
+                found = (near, far)
+                break
+            at = max(at, hi)
+        near, far = found
+        if far and (near > FURTHEST_START or len(w.outline_tree.query(LineString([apex, (x + near * math.cos(k * step), z + near * math.sin(k * step))]), 'intersects'))):
+            near = far = 0.
+        out.append((near, far))
+    return out
 
 
 def streaks(pools):
-    """The lamps nearest to harbour water, and the directions from which each is seen reflected."""
+    """The lamps nearest to harbour water, and for each way from them the water a reflection can lie on."""
     w = world()
     lamps = read_table('lamps')
     points = np.stack([lamps['x'], lamps['z']], -1).astype(float)
     main = {'Elizabeth Marina', 'French Harbour', 'English Harbour', 'La Collette Yacht Basin', 'Old Harbour', 'St Helier Marina'}
     near = {k: unary_union([p for n, p, _ in pools if (n in main) == (k == 1)]) for k in (1, 0)}
     d = {k: shapely.distance(shapely.points(points), near[k]) for k in near}
-    sea = lambda x, z: ~w.on_land(np.stack([x, z], -1))
+    shapely.prepare(w.land)
     rows = []
     for i in np.flatnonzero(np.minimum(d[0], d[1]) < 110):
         k = 1 if d[1][i] <= d[0][i] else 0
         p = Point(points[i])
         shore = p.distance(near[k])
-        mask = 0
-        for q in range(16):
-            r = np.arange(1, 16) * 8. + shore
-            a = q * math.tau / 16
-            wet = sea(points[i, 0] + r * math.cos(a), points[i, 1] + r * math.sin(a))
-            if wet.mean() > .5:
-                edge = r[int(np.argmax(wet))]
-                sight = LineString([p, (p.x + edge * math.cos(a), p.y + edge * math.sin(a))])
-                if not len(w.outline_tree.query(sight, 'intersects')):
-                    mask |= 1 << q
-        if not mask:
+        stretches = wet_stretches(w, float(points[i, 0]), float(points[i, 1]))
+        if not any(far for _, far in stretches):
             continue
         height = float(lamps['ground'][i] + lamps['height'][i]) - SEA
-        rows.append((float(lamps['lumens'][i]) / (math.pi * (1 + shore / 25)), i, dict(x=points[i, 0], z=points[i, 1], height=height, intensity=float(lamps['lumens'][i]) / math.tau, shore=min(655, shore), open=mask, colour=lamps['colour'][i], main=k)))
+        rows.append((float(lamps['lumens'][i]) / (math.pi * (1 + shore / 25)), i, dict(x=points[i, 0], z=points[i, 1], height=height, intensity=float(lamps['lumens'][i]) / math.tau,
+                                                                                       near=[s[0] for s in stretches], far=[s[1] for s in stretches], colour=lamps['colour'][i], main=k)))
     rows.sort(key=lambda r: (-r[0], r[1]))
     return [r[2] for r in rows[:STREAKS]]
 
