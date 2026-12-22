@@ -429,8 +429,8 @@ REPAIRS = {
 
 # The skin's underside is one plan view of the aircraft from below: metres to uv, the same on both wings.
 SKIN_U, SKIN_V, SKIN_SCALE = .2685, .7325, .0496
-# A clean panel of that view, between the painted seams, for the faces of a pylon.
-PANEL = (3.0, 2.75)
+# A panel of that view with no marking on it in either skin, for the faces of a pylon.
+PANEL = (1.52, .09)
 PYLONS = ((2.4, .75), (3.55, 1.85), (4.65, 2.8))      # where they stand, across the span and along it
 PAINTED = ('jet_pylons', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r')
 

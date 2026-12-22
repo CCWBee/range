@@ -275,5 +275,24 @@ class Cells(unittest.TestCase):
         self.assertEqual({k: len(v) for k, v in cells.items()}, {(0, 0): 2})
 
 
+class PaintedParts(unittest.TestCase):
+    """The pylons and gear doors take the airframe's skin, whichever skin is on."""
+
+    def test_no_marking_falls_on_a_pylon_or_a_gear_door(self):
+        manifest = json.loads((build.root / 'assets/library.json').read_text(encoding='utf-8'))
+        assets = pack_library.read_v3(manifest, (build.root / 'assets/library.bin').read_bytes())
+        weights = [(a / 6, b / 6, (6 - a - b) / 6) for a in range(7) for b in range(7 - a)]
+        for skin in ('raf_typhoon_skin', 'raf_typhoon_heritage'):
+            picture = np.asarray(Image.open(build.root / 'textures' / f'{skin}.png').convert('RGB')).astype(int)
+            tall, wide = picture.shape[:2]
+            for name in ('jet_pylons', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r'):
+                for part in assets[name]:
+                    low, high = np.array(part['uvBounds'][:2]), np.array(part['uvBounds'][2:])
+                    corners = (low + part['uv'] / 65535 * (high - low))[part['index'].reshape(-1, 3)]
+                    at = np.einsum('wk,tkc->twc', np.array(weights), corners).reshape(-1, 2)
+                    seen = picture[((1 - at[:, 1]) * tall).astype(int), (at[:, 0] * wide).astype(int)]
+                    self.assertLess(int(np.ptp(seen, axis=1).max()), 60, f'{name} in {skin}')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
