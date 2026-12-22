@@ -9,7 +9,7 @@ export const FAR = 60000;
 // Metres along the camera's own axis; FAR where there is nothing.
 const DISTANCE = `uniform highp sampler2D solid;uniform vec2 range;
 void main(){float d=texelFetch(solid,ivec2(gl_FragCoord.xy),0).r;gl_FragColor=vec4(d>=1.?${FAR.toFixed(1)}:min(${FAR.toFixed(1)},range.y/(d*2.-1.+range.x)),0.,0.,1.);}`;
-const COPY = 'uniform sampler2D from;void main(){gl_FragColor=texelFetch(from,ivec2(gl_FragCoord.xy),0);}';
+const COPY = 'uniform sampler2D from;void main(){gl_FragColor=max(texelFetch(from,ivec2(gl_FragCoord.xy),0),0.);}';
 const FINISH = `varying vec2 q;uniform sampler2D from;uniform float time;
 float hash(vec2 p){vec3 v=fract(vec3(p.xyx)*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
 void main(){

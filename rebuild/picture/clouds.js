@@ -31,10 +31,13 @@ export function layBanks() {
     [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1500, 1290, 6300, 1500, 260, 900, 1.25], [-300, 1330, 5700, 700, 170, 520, 1.1], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
     [640, 610, 9020, 520, 120, 480, .8], [1900, 560, 7000, 1200, 95, 800, .8], [2400, 1470, 6000, 1000, 210, 850, 1.2], [3500, 1180, 4300, 1100, 260, 1000, 1.2],
     [-2700, 1050, 3500, 900, 260, 1100, 1.15], [2900, 1120, 1700, 1000, 230, 900, 1.1],
+    [4700, 900, -9300, 1500, 105, 620, 1.05], [2300, 1010, -9700, 900, 80, 460, .8], [7000, 1130, -6700, 700, 90, 1100, .9],
   ];
   for (let k = 0; k < 34; k++) {
     const a = r() * 6.283, d = 3400 + 8200 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 820 + r() * 560, big = .6 + r(), s = [700 * big + 260, 95 + 105 * big, 560 * big + 240, .62 + .42 * r()];
     if (Math.abs(x - 11) < 1700 + Math.max(0, z) * .35 && z > -2600) continue;
+    // The bright quarter beyond the runway is kept for the long low banks above.
+    if (z < -2600 && Math.abs(Math.atan2(x, -z - 1500) - .50) < .62) continue;
     list.push([x, y, z, ...s]);
   }
   return list;
@@ -111,7 +114,7 @@ void main(){
  vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.)),under=fill(vec3(d.x,-.5,d.z))*.75;
  float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
  // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
- float pw=.085+.50*pow(sat(cw),10.),pe=.085+.50*pow(sat(ce),10.);
+ float pw=.085+.55*pow(sat(cw),8.),pe=.085+.55*pow(sat(ce),8.);
  vec3 aim=normalize(vec3(${(SUNWARD[0] * .7 + WESTWARD[0] * .3).toFixed(3)},.16,${(SUNWARD[1] * .7 + WESTWARD[1] * .3).toFixed(3)}));
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  float u=t0,T=1.,reach=0.,sum=0.,front=0.;vec3 c=vec3(0.);
@@ -132,24 +135,28 @@ void main(){
    if(q>0.){
     float body=sat(q*1.9);body*=mix(body,1.,.30);
     // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
-    float roof=0.,wall=0.;
-    for(int j=0;j<3;j++){float h=j==0?45.:j==1?120.:270.;vec3 u=p+vec3(h*.25,h,-h*.35),v=p+aim*h;float lod=j==0?1.:2.;
-     roof+=shape(u,lod)*h*.55;wall+=shape(v,lod)*h*.55;}
+    float roof,wall;
+    roof=shape(p+vec3(12.,45.,-16.),1.)*38.+shape(p+vec3(30.,120.,-42.),1.5)*80.+shape(p+vec3(68.,270.,-94.),2.)*120.;wall=shape(p+aim*130.,1.5)*230.;
     roof=exp(-roof*.0145);wall=exp(-wall*.0105);
     // Close to, torn structure streams past even in the thick of it.
     float torn=1.;if(t<900.)torn=mix(.10+2.1*textureLod(volume,T1*p/97.,log2(max(1.,foot/.75))).g,1.,smoothstep(250.,900.,t));body*=torn;
+    // Round the eye the bank opens into rooms with walls of cloud between them, so there is something to pass and somewhere to go.
+    float by=1.-smoothstep(250.,900.,t),room=1.;if(by>0.){room=smoothstep(.36,.66,textureLod(volume,T2*p/520.,log2(max(1.,foot/4.))).r);body*=mix(1.,.07+1.25*room,by);}
     float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
     // The small lumps catch the light on the side it comes from.
-    float lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g,lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
-    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.27+1.60*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.35+.65*thin)+under*.12;
+    float lump=fine;if(t<4000.)lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;float lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
+    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.27+1.60*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.12;
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
+    l+=by*(1.-.75*room)*(over*(.30+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.10)*(.6+.6*torn);
     if(sum<=0.)front=u;c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
    }
   }
   u+=s;
  }
  if(sum<.004)return;
+ // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
+ c+=sum*(1.-sum)*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.85*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  c=c*thru+airColour(d)*(1.-thru)*sum;
  sheet=vec4(c,sum)*smoothstep(0.,.10,sum);far_=vec4(front,reach/sum,z,0.);

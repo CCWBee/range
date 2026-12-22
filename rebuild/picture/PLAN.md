@@ -153,6 +153,10 @@ Also open to a better reason.
 - The aircraft is given 1.4 times the sky's light. By the sky alone it is a dark shape, where the concepts have it as the
   brightest solid thing in the frame.
 - How much of the bright band reaches a piece of sea is a slow noise and is not worked out from the banks overhead.
+- A bank is not solid round the eye. Within 900 m it opens into rooms about 500 m across, lit from the open side, so that
+  flying through one has something to pass and a way out. From outside the same bank is closed.
+- Bright rims come from how much of the whole ray is cloud, not from the cloud at one point.
+- Scattered banks are kept out of the bright quarter beyond the runway, where three long low ones are placed by hand.
 - The haze takes less than half its colour from the horizon behind it. All of it made the far sea pink.
 - The two smallest scales of the cloud fade out with distance, so far banks have rounder edges than near ones.
 - `tools/picture_sky.py` writes both sizes of the sky and nothing tidies it afterwards.
