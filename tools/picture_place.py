@@ -14,7 +14,7 @@ def at(x, z):
 N = np.vectorize(n2)
 def scatter(x0, z0, x1, z1, n, lo, hi, small, big, power=2.2):
     x, z = r.uniform(x0, x1, n), r.uniform(z0, z1, n); h, sd, rk = at(x, z); g = N(x / 60, z / 60, 7) + .5 * N(x / 17, z / 17, 8)
-    k = (h > SEA + lo) & (h < SEA + hi) & (rk > .4) & (np.abs(sd) < 260) & (g > -.62 + .5 * r.random(n)) & (np.hypot(x - 2224, z - 2592) > 17); x, z, h = x[k], z[k], h[k]
+    k = (h > SEA + lo) & (h < SEA + hi) & (rk > .4) & (sd > -260) & (sd < 70) & (g > -.62 + .5 * r.random(n)) & (np.hypot(x - 2224, z - 2592) > 17); x, z, h = x[k], z[k], h[k]
     s = small + (big - small) * r.random(len(x)) ** power * (.6 + .6 * np.clip(g[k], 0, 1)); return np.c_[x, h - .22 * s, z, s, r.uniform(0, 6.283, len(x)), r.integers(0, 8, len(x))]
 R = [scatter(1700, 1750, 2750, 2980, 30000, -.8, 13, 1.8, 12), scatter(FINE6[0], FINE6[1], FINE6[2], FINE6[3], 110000, -.8, 9, 2.2, 9)]
 R = np.vstack(R).astype('<f4'); print('rocks', len(R)); open(out + '/rocks.bin', 'wb').write(R.tobytes())

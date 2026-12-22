@@ -81,7 +81,7 @@ def skin():
         r = np.maximum(np.array(r), .001); w = 11.; r = (r ** w).sum(0) ** (1 / w)
         R[i, :, 0] = r * c; R[i, :, 1] = r * s; R[i, :, 2] = zz
     return R
-body = skin(); P, T = grid(body, flip=True); add('jet_body', 'skin', *join((P, T), fan(body[-1])), crease=50)
+body = skin(); P, T = grid(body, flip=True); add('jet_body', 'skin', *join((P, T), fan(body[-1] * [.98, .98, 1] - [0, 0, .52])), crease=50)
 
 def aerofoil(n=11):
     """Half thickness against chord: thin, sharp at the back, a little round in front."""
@@ -131,8 +131,8 @@ P, T = join(pod(1.75, 5.05, .125, (-5.33, -.585, 0)), pod(1.75, 5.05, .125, (5.3
 P, T = join(lathe([(.13, 4.6), (.14, 5.6), (.10, 6.15), (.05, 6.32), (.003, 6.33)], 14, 'z', (0, .30, 0))); add('jet_tail', 'skin', P, T, 45)
 P, T = join(*[box(x - .045, -.99, z - .9, x + .045, -.50, z + .9) for x, z in ((-2.4, .75), (2.4, .75), (-3.55, 1.85), (3.55, 1.85))], *[box(x - .035, -.80, 2.0, x + .035, -.55, 3.8) for x in (-4.65, 4.65)]); add('jet_pylons', 'skin', P, T, 30)
 # A swelling over each main wheel, faired into the root of the wing.
-q = np.linspace(0, np.pi, 11); R = np.array([[[.40 * np.sin(a) * np.cos(b), .26 * np.sin(a) * np.sin(b), -1.05 * np.cos(a)] for b in np.arange(18) / 18 * 2 * np.pi] for a in np.clip(q, .02, np.pi - .02)]); P, T = grid(R, flip=True)
-add('jet_blister', 'skin', *join((P + [1.12, -.47, 1.35], T), (P + [-1.12, -.47, 1.35], T)), crease=70)
+q = np.linspace(0, np.pi, 11); R = np.array([[[.58 * np.sin(a) * np.cos(b), .25 * np.sin(a) * np.sin(b), -1.05 * np.cos(a)] for b in np.arange(18) / 18 * 2 * np.pi] for a in np.clip(q, .02, np.pi - .02)]); P, T = grid(R, flip=True)
+add('jet_blister', 'skin', *join((P + [1.27, -.48, 1.40], T), (P + [-1.27, -.48, 1.40], T)), crease=70)
 # The dark mouth of the intake.
 R = np.array([[[a * .80, -.62 - .36 * (1 - abs(a) ** 6 * .35) * (.5 - .5 * b), -2.62 + .0 * b] for a, b in [(np.cos(t), np.sin(t)) for t in np.arange(32) / 32 * 2 * np.pi]]]); P, T = fan(R[0], True); add('jet_mouth', 'black', P, T)
 # Pipes: petals outside, a hot throat inside with its flame holder. Local z runs aft from the hinge.

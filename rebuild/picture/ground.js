@@ -51,7 +51,7 @@ void main(){
  }
  // Damp everywhere, more or less so slab by slab, thinning to dry crowns and gathering along the joints.
  float gather=exp(-min(e.x,e.y)/.55)*apart;
- float wet=sat(.50+.62*n0+.55*n1+.24*n2+.50*(slab-.5)+.34*streak+.10*gather-.12*lanes-(k>.5?.12+.05*edge:0.));
+ float wet=sat(.48+.66*n0+.60*n1+.30*n2+.36*(slab-.5)+.34*streak+.10*gather-.12*lanes-(k>.5?.12+.05*edge:0.));
  float pool=smoothstep(.74,1.22,wet+.20*n2+.16*gather+.22*n0)*(k>.5?.75:1.);
  c*=mix(1.,.50,wet)*(1.-.45*sat(lanes*(.8+.5*n2)));c*=1.-.55*joint-.35*crack;
  float paint=0.;vec3 pc=vec3(.30,.31,.305);
@@ -63,9 +63,9 @@ void main(){
   paint=max(paint,box(e0,5.4,6.6,wz)*step(ax,size.x-.9));
   paint=max(paint,box(ax,4.6,8.8,w)*box(e0,255.,292.,wz));
   for(int i=0;i<2;i++){float t=140.+float(i)*250.;paint=max(paint,box(ax,5.,5.+1.8,w)*box(e0,t,t+19.,wz)+box(ax,7.6,9.4,w)*box(e0,t,t+19.,wz)*step(float(i),.5));}
-  paint*=.60+.75*fbmOver(wp.xz*vec2(3.1,1.3),4,fz*2.)+.10;paint*=1.-.45*sat(lanes);
+  paint*=.80+.55*fbmOver(wp.xz*vec2(3.1,1.3),4,fz*2.)+.10;paint*=1.-.45*sat(lanes);
  }
- c=mix(c,pc*mix(1.,.62,wet),sat(paint)*.78);
+ c=mix(c,pc*mix(1.15,.85,wet),sat(paint)*.86);
  float occ=1.;
  {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);vec2 uvj=q/22.+.5;
   if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=texture2D(shade,uvj).rgb;occ=1.-mix(s.g*.95,s.b*.9,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
@@ -77,7 +77,7 @@ void main(){
  vec3 R=reflect(V,N);R.y=max(R.y,.004);float cosine=max(.02,-dot(V,N));
  vec3 s=.42*skyAt(R,mix(5.6,2.4,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(6.,3.,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.8,3.4,pool));
  float F=.022+.978*pow(1.-cosine,5.)/(1.+5.*rough*rough+1.8*rough);
- float gloss=mix(mix(.22,1.15,wet*wet),1.25,pool)*mix(1.,.45,joint*(1.-pool))*(k>.5?.6:1.);
+ float gloss=mix(mix(.22,1.10,wet*wet),1.25,pool)*(1.-.45*sat(paint)*(1.-pool))*mix(1.,.45,joint*(1.-pool))*(k>.5?.6:1.);
  c=c*(1.-min(1.,F*gloss))+s*min(1.,F*gloss*1.25+.012*wet)*mix(.35,1.,occ);
  // Reheat on the wet: warmth close round the pipes, and each pipe's own reflection, drawn out towards the eye
  // and broken by the slabs.

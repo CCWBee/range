@@ -105,7 +105,7 @@ export class Jet {
       const pivot = kit.pivots[name], key = m === 'skin' ? name : m; if (cache[key]) return cache[key];
       if (m === 'skin') return cache[key] = surface({ fog, colour: [1.12, 1.12, 1.12], rough: .52, map: paint, seat: pivot?.point });
       if (m === 'pipe') return cache[key] = surface({ fog, colour: [.13, .122, .115], metal: .55, rough: .42 });
-      if (m === 'throat') { const s = cache[key] = surface({ fog, colour: [.05, .045, .04], metal: .2, rough: .7, throat: 1 }); this.pipes.push(s); return s; }
+      if (m === 'throat') { const s = cache[key] = surface({ fog, colour: [.03, .027, .025], metal: .2, rough: .8, throat: 1 }); this.pipes.push(s); return s; }
       if (m === 'black') return cache[key] = surface({ fog, colour: [.008, .009, .01], rough: .9 });
       if (m === 'canopy') return cache[key] = surface({ fog, colour: [.018, .022, .026], rough: .06, opacity: .92 });
       const d = kit.materials[m]; return cache[key] = surface({ fog, colour: d.c, metal: d.m * .6, rough: d.r });
