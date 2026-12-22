@@ -75,7 +75,7 @@ void main(){
  }
  // Grass and mud close over the outer margin in tongues.
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
- gl_FragColor=grade(air(c,wp),keep);
+ gl_FragColor=vec4(air(c,wp),keep);
 }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.2; scene.add(mesh); return mesh;
@@ -105,7 +105,7 @@ void main(){
  // A blade narrower than a pixel is drawn a pixel wide.
  q.xz*=max(1.,d*pixel/.055);q.x+=tip*tip*(.22+.10*sin(time*1.7+o.x*.21+o.y*.13));
  wp=vec3(o.x,-.06,o.y)+q*size*vec3(1.6,1.,1.6);up=tip;tone=seat.z*.5+seat.w*.5;gl_Position=size<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.050,.046,.022),mix(vec3(.105,.105,.045),vec3(.230,.180,.092),tone),up);gl_FragColor=grade(air(c*fill(vec3(0.,1.,0.))*2.4*mix(.35,1.,up),wp),1.);}`,
+    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.050,.046,.022),mix(vec3(.105,.105,.045),vec3(.230,.180,.092),tone),up);gl_FragColor=vec4(air(c*fill(vec3(0.,1.,0.))*2.4*mix(.35,1.,up),wp),1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.4; scene.add(mesh);
   const [x, z, size] = place.verge;

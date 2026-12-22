@@ -1,17 +1,18 @@
 // The code every material shares: how the sky is looked up, what the air does to a colour on its way to
-// the eye, and the last grade. Everything is lit by the same panorama, so everything sits in one picture.
+// the eye. Everything is lit by the same panorama, so everything sits in one picture.
 import * as THREE from '../../vendor/three.module.js';
 
 export const SEA = -82.6;
 export const shared = {
   sky: { value: null }, time: { value: 0 }, resolution: { value: new THREE.Vector2(1920, 1080) },
-  veil: { value: 0 }, pixel: { value: 1 / 1158 }, skyTexel: { value: 8192 },
+  pixel: { value: 1 / 1158 }, skyTexel: { value: 8192 },
 };
 
 export const COMMON = `
 #define SEA ${SEA.toFixed(1)}
-uniform sampler2D sky; uniform float time, veil, pixel, skyTexel; uniform vec2 resolution;
-vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+uniform sampler2D sky; uniform float time, pixel, skyTexel; uniform vec2 resolution;
+// Along an edge with several samples a value read off a corner can run a little below nothing.
+vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
 float sat(float x){return clamp(x,0.,1.);}
 vec2 skyUV(vec3 d){
  float el=degrees(asin(clamp(d.y,-1.,1.)));
@@ -37,18 +38,10 @@ vec3 airThrough(vec3 a,vec3 b){
  return exp(-d*m*vec3(1./25000.,1./21000.,1./17000.));}
 vec3 air(vec3 c,vec3 p){
  vec3 d=p-cameraPosition;float r=length(d);d/=r;vec3 T=airThrough(cameraPosition,p);
- c=c*T+airColour(d)*(1.-T);
- float f=1.-exp(-r*veil);
- return mix(c,fill(normalize(d+vec3(0,.35,0)))*.62,f);}
-vec4 grade(vec3 c,float a){
- vec2 q=gl_FragCoord.xy/resolution-.5;
- c*=1.-.20*smoothstep(.30,1.,length(q*vec2(1.12,.95)));
- c=min(c*1.05,vec3(9.));c=c*(1.+c*.12)/(1.+c*.24);
- float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.05)*mix(vec3(.98,1.,1.03),vec3(1.),sat(l*3.2));
- c=pow(clamp(c,0.,1.),vec3(1./2.2));
- c=mix(c,c*c*(3.-2.*c),.42);
- c+=(hash(gl_FragCoord.xy+fract(time)*61.)-.5)*.010;
- return vec4(c,a);}
+ return c*T+airColour(d)*(1.-T);}
+// A glow is judged by what it adds to a dusk picture on the screen: this is the light that adds so much, and past white
+// it goes on rising.
+vec3 shine(vec3 o){return max(vec3(0.),1.5*(pow(max(o,0.)+.25,vec3(2.2))-.04737));}
 `;
 
 export function material(options) {

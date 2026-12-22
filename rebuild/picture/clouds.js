@@ -1,9 +1,9 @@
 // Cloud with an inside. The banks are laid by hand into a coarse grid that carries, besides how much cloud is
 // there, how much light reaches each part of it from above and from the two bright quarters. A picture at half
-// the size of the screen walks a ray through that grid, tearing its edges with a baked cube of cloud structure,
-// and is laid over the finished world before the aircraft is drawn. Nothing on the ground reaches as high as the
-// lowest cloud, so the picture is laid down at the depth where each ray comes up into the layer: towers and
-// roofs near the eye stay in front of it, and the walk itself never has to ask what is behind it.
+// the size of the screen walks a ray through that grid, tearing its edges with a baked cube of cloud structure. Each ray
+// stops at the first solid thing on its pixel, whatever that is and wherever it flies, so cloud lies in front of a thing,
+// round it or behind it as it does in the air. The picture is then laid over the world, and what is drawn later
+// and has no depth of its own, such as a flame, asks `unclouded` how much of it is left.
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded } from './glsl.js';
 
@@ -76,22 +76,33 @@ export function gridOf(banks) {
   return { m, out };
 }
 
+// How much of the cloud on this pixel lies in front of something that far off, for what is drawn after it.
+export const inCloud = { cloudSheet: { value: null }, cloudReach: { value: null } };
+export const COVER = `uniform sampler2D cloudSheet,cloudReach;
+float unclouded(float t){vec2 q=gl_FragCoord.xy/resolution,r=textureLod(cloudReach,q,0.).rg;return 1.-textureLod(cloudSheet,q,0.).a*smoothstep(r.x,max(r.x+1.,2.*r.y-r.x),t);}`;
+
 const WALK = (steps) => `precision highp sampler3D;
-varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;
+layout(location=0) out highp vec4 sheet;layout(location=1) out highp vec4 far_;
+varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
 const vec3 LO=vec3(${ORIGIN.map((v) => v.toFixed(1)).join()}),SIZE=vec3(${[NX * CELL, NY * RISE, NZ * CELL].map((v) => v.toFixed(1)).join()});
 const mat3 T1=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60),T2=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
 void main(){
  vec3 d=normalize(ray),e=cameraPosition;vec3 inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d));vec3 a=(LO-e)*inv,b=(LO+SIZE-e)*inv,n=min(a,b),f=max(a,b);
- float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));gl_FragColor=vec4(0.);if(t1<=t0)return;
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));
+ // Four pixels of the picture lie under this one: take the nearest solid thing in them and the furthest by turns, so that
+ // along an edge there is always one of each to lay the cloud back from.
+ vec2 most=vec2(textureSize(solid,0))-1.,at=gl_FragCoord.xy*share;float z=0.;bool near=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.;if(near)z=1e9;
+ for(int i=0;i<4;i++){float s=texelFetch(solid,ivec2(min(at+(vec2(i&1,i>>1)-.5)*share*.5,most)),0).r;z=near?min(z,s):max(z,s);}
+ z=min(17000.,z/dot(d,ahead));t1=min(t1,z);sheet=vec4(0.);far_=vec4(17000.,17000.,z,0.);if(t1<=t0)return;
  vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.)),under=fill(vec3(d.x,-.5,d.z))*.75;
  float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
  // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
  float pw=.05+.50*pow(sat(cw),10.),pe=.05+.50*pow(sat(ce),10.);
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- float t=t0,T=1.,reach=0.,sum=0.;vec3 c=vec3(0.);bool first=true;
+ float t=t0,T=1.,reach=0.,sum=0.,front=0.;vec3 c=vec3(0.);bool first=true;
  for(int i=0;i<${steps};i++){
   float s=max(rough.x,t*rough.y);if(first){t+=s*jitter;first=false;}
-  if(t>t1||T<.012)break;
+  if(t>t1){if(t-s>=t1)break;t=t1;}if(T<.012)break;
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
   if(k<.03){t+=s*2.4;continue;}
   float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
@@ -108,7 +119,7 @@ void main(){
     float thin=exp(-q*2.2),A=1.-exp(-q*s*.021);
     vec3 l=over*vec3(.92,1.,1.10)*(.36+.64*m.g)*mix(.42,1.,own)+warm*m.b*pw*mix(.4,1.,own)*(.4+.6*thin)+west*m.a*pe*mix(.4,1.,own)*(.4+.6*thin)+under*.20;
     l*=(.98+.30*thin)*(1.10-.40*fine)*mix(1.,mix(.68,1.32,smoothstep(.22,.72,lump)),mix(1.,.35,smoothstep(500.,2600.,t)));
-    c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
+    if(sum<=0.)front=max(0.,t-s);c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
    }
   }
   t+=s;
@@ -116,39 +127,37 @@ void main(){
  if(sum<.004)return;
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  c=c*thru+airColour(d)*(1.-thru)*sum;
- gl_FragColor=vec4(c,sum)*smoothstep(0.,.10,sum);
+ sheet=vec4(c,sum)*smoothstep(0.,.10,sum);far_=vec4(front,reach/sum,z,0.);
 }`;
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
 export class Clouds {
-  constructor(scene, volume, { part = .5, steps = 110, near = 24, growth = .021 } = {}) {
+  constructor(volume, { part = .5, steps = 110, near = 24, growth = .021 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
-    this.walk = new THREE.Mesh(g, material({ depthTest: false, depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector2(near, growth) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
+    this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector2(near, growth) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
     this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
-    this.sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
-    // Blended, but filed with the solid things, so that the order of drawing is world, cloud, aircraft.
+    this.sheet = new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture;
     this.lay = new THREE.Mesh(g, material({
-      transparent: false, depthTest: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sheet: { value: this.sheet.texture }, corner: this.walk.material.uniforms.corner, reach: { value: new THREE.Vector2(1, 1000) } },
-      vertexShader: 'varying vec2 q;varying vec3 ray;uniform mat4 corner;void main(){q=position.xy*.5+.5;vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
-      fragmentShader: `varying vec2 q;varying vec3 ray;uniform sampler2D sheet;uniform vec2 reach;void main(){
- // Share of the way to the far plane at which the ray meets the underside of the layer; nothing if the eye is above it.
- float k=cameraPosition.y>=${ORIGIN[1].toFixed(1)}?0.:ray.y>0.?min(1.,(${ORIGIN[1].toFixed(1)}-cameraPosition.y)/ray.y):1.,z=max(reach.x,k*reach.y);
- gl_FragDepth=clamp(reach.y*(z-reach.x)/(z*(reach.y-reach.x)),0.,.99999994);
- vec2 h=.5/vec2(textureSize(sheet,0));vec4 s=.25*(textureLod(sheet,q+h,0.)+textureLod(sheet,q-h,0.)+textureLod(sheet,q+vec2(h.x,-h.y),0.)+textureLod(sheet,q+vec2(-h.x,h.y),0.));
- if(s.a<.002)discard;gl_FragColor=grade(s.rgb/s.a,1.)*s.a;gl_FragColor.a=s.a;}`,
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...inCloud, solid: this.walk.material.uniforms.solid, corner: this.walk.material.uniforms.corner, ahead: this.walk.material.uniforms.ahead },
+      vertexShader: FULL,
+      fragmentShader: `varying vec3 ray;uniform sampler2D cloudSheet,cloudReach;uniform highp sampler2D solid;uniform vec3 ahead;void main(){
+ float z=min(17000.,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(ray),ahead));ivec2 most=textureSize(cloudSheet,0)-1;vec2 u=gl_FragCoord.xy/resolution*vec2(textureSize(cloudSheet,0))-.5,f=fract(u);ivec2 o=ivec2(floor(u));
+ // Nine small pixels round this one, each counted by how near it lies and by whether it stopped at the same thing.
+ vec4 s=vec4(0.);float w=0.;
+ for(int j=-1;j<3;j++)for(int i=-1;i<3;i++){ivec2 k=clamp(o+ivec2(i,j),ivec2(0),most);vec2 e=abs(vec2(i,j)-f);if(max(e.x,e.y)>=1.5)continue;float a=(1.5-e.x)*(1.5-e.y),l=texelFetch(cloudReach,k,0).b;a*=exp(-9.*abs(log2(max(z,1.)/max(l,1.))))+1e-4;s+=a*texelFetch(cloudSheet,k,0);w+=a;}
+ s/=w;if(s.a<.002)discard;gl_FragColor=s;}`,
     }));
-    this.lay.frustumCulled = false; this.lay.renderOrder = 15; scene.add(this.lay); this.size = new THREE.Vector2();
+    this.lay.frustumCulled = false; this.over = new THREE.Scene(); this.over.add(this.lay); this.size = new THREE.Vector2();
   }
 
-  // Walks the rays for this view into the small picture.
-  render(renderer, camera) {
-    const u = this.walk.material.uniforms; u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    this.lay.material.uniforms.reach.value.set(camera.near, camera.far);
-    if (!renderer) return;
-    renderer.getDrawingBufferSize(this.size); this.sheet.setSize(Math.ceil(this.size.x * this.part), Math.ceil(this.size.y * this.part));
-    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(null);
+  // Walks the rays for this view into the small picture, each as far as the first solid thing, and lays it over the world.
+  render({ renderer, camera, depth, target, size }) {
+    const u = this.walk.material.uniforms, w = Math.ceil(size.x * this.part), h = Math.ceil(size.y * this.part); u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    camera.getWorldDirection(u.ahead.value); u.solid.value = depth; u.share.value.set(size.x / w, size.y / h); if (this.sheet.width !== w || this.sheet.height !== h) this.sheet.setSize(w, h);
+    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
   }
 
   // How thick the cloud is at a point, for the few metres of it that lie in front of the aircraft.
@@ -163,12 +172,13 @@ export function buildSpray(scene, volume, steps = 22) {
   const box = new THREE.BoxGeometry(34, 7.5, 58); box.translate(0, 3.75, 31);
   const m = material({
     transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, turn: { value: new THREE.Vector4() } },
-    vertexShader: 'varying vec3 lp;void main(){lp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `precision highp sampler3D;varying vec3 lp;uniform sampler3D volume;uniform vec3 eye;uniform float power;
+    uniforms: { ...inCloud, solid: { value: null }, ahead: { value: V3() }, volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, turn: { value: new THREE.Vector4() } },
+    vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `precision highp sampler3D;varying vec3 lp,wp;${COVER}
+uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler3D volume;uniform vec3 eye;uniform float power;
 void main(){
  vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,2.)-eye)*inv,b=(vec3(17.,7.5,60.)-eye)*inv,n=min(a,b),f=max(a,b);
- float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(f.x,min(f.y,f.z));if(t1<=t0)discard;
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(wp-cameraPosition),ahead)),min(f.y,f.z));if(t1<=t0)discard;
  float s=(t1-t0)/${steps}.,jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
  for(int i=0;i<${steps};i++){
   vec3 p=eye+d*(t0+(float(i)+jitter)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
@@ -180,7 +190,7 @@ void main(){
   vec3 l=sky_*(.42+.32*exp(-q*2.))+vec3(1.,.33,.07)*(1.1*exp(-r*1.5)*exp(-z*.13)+.012*exp(-r*.3)*exp(-z*.09));
   c+=T*A*l;T*=1.-A;
  }
- float a_=1.-T;if(a_<.004)discard;gl_FragColor=grade(c/a_,1.)*a_;gl_FragColor.a=a_;}`,
+ float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,
   });
   const mesh = new THREE.Mesh(box, m); mesh.renderOrder = 13; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh);
   mesh.onBeforeRender = (r, s, camera) => { m.uniforms.eye.value.copy(camera.position); mesh.worldToLocal(m.uniforms.eye.value); m.uniformsNeedUpdate = true; };

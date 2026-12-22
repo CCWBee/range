@@ -37,7 +37,7 @@ void main(){
  c+=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
  c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);
- gl_FragColor=grade(air(c,wp),1.);
+ gl_FragColor=vec4(air(c,wp),1.);
 }`;
 
 export class Land {

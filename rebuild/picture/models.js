@@ -1,6 +1,7 @@
 // Everything that stands on the ground or flies: models from the kit, the aircraft, plants, rocks and walls.
 import * as THREE from '../../vendor/three.module.js';
 import { material, SEA } from './glsl.js';
+import { COVER, inCloud } from './clouds.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -31,6 +32,8 @@ void main(){
   float deep=(1.-smoothstep(-.42,.62,lp.z)),lip=length(lp.xy)/.44;
   o=o*.30+power*mix(vec3(1.1,.24,.035),vec3(2.7,1.25,.42),deep*deep)*(.20+1.45*deep*deep)*(.80+.20*noise(vec2(atan(lp.y,lp.x)*5.,time*7.)));
   if(abs(ln.z)>.5&&lp.z<-.5)o+=power*vec3(4.2,2.7,1.35)*exp(-lip*lip*.8);
+  // Held to a few times white, so that the edge of the pipe still blends over its samples.
+  o/=1.+.22*max(o.r,max(o.g,o.b));
  }
  if(facade>.5&&abs(N.y)<.4){
   vec2 t=normalize(vec2(-N.z,N.x));float run=dot(wp.xz,t),foot=distance(wp,cameraPosition)*pixel;vec3 sheen=skyAt(normalize(vec3(R.x,abs(R.y)+.1,R.z)),4.)*.35;
@@ -45,15 +48,15 @@ void main(){
    o=mix(vec3(.07,.075,.08)*light,sheen*.8+in_*mix(vec3(1.,.70,.40),vec3(.92,.90,.80),bay),bar);
   }}
  o+=lamp*base*3.;
- gl_FragColor=grade(air(o,wp),opacity);
+ gl_FragColor=vec4(air(o,wp),opacity);
 }`;
 
-export function surface({ fog = null, colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0 }) {
+export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0 }) {
   return material({
     side: THREE.FrontSide,
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
-      ...(fog ? { veil: fog } : {}), base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, seat: { value: V3(...seat) },
+      base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, seat: { value: V3(...seat) },
       throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade },
     },
   });
@@ -87,7 +90,8 @@ function assemble(kit, name, pick) {
 
 // ---- the aircraft ----------------------------------------------------------------------------------
 const PLUME = `
-varying vec3 lp;uniform vec3 eye;uniform float power;
+${COVER}
+varying vec3 lp,wp;uniform vec3 eye;uniform float power;
 void main(){
  vec3 ray=normalize(lp-eye);float sum=0.,hot=0.;
  float jitter=hash(gl_FragCoord.xy+fract(time)*17.);
@@ -99,21 +103,22 @@ void main(){
   float e=exp(-r*r*3.2)*pow(1.-t,1.6)*flick;sum+=e;hot+=e*exp(-t*13.)*(1.+.8*pow(max(0.,cos(t*58.)),6.));
  }
  vec3 c=vec3(1.0,.30,.075)*sum*.042+vec3(1.4,.80,.42)*hot*.10;
- gl_FragColor=vec4(pow(c*power,vec3(1./1.8)),1.);
+ gl_FragColor=vec4(shine(pow(c*power,vec3(1./1.8)))*unclouded(distance(wp,cameraPosition)),1.);
 }`;
 
 export class Jet {
-  constructor(scene, kit, made, paint) {
-    this.root = new THREE.Group(); scene.add(this.root); this.hinges = {}; this.pipes = []; this.fog = { value: 0 };
-    const cache = {}, fog = this.fog;
+  // Its solid parts go into `scene` and its flames into `air`, which is drawn after the cloud.
+  constructor(scene, air, kit, made, paint) {
+    this.root = new THREE.Group(); scene.add(this.root); this.fire = new THREE.Group(); air.add(this.fire); this.hinges = {}; this.pipes = [];
+    const cache = {};
     const pick = (m, name) => {
       const pivot = kit.pivots[name], key = m === 'skin' ? name : m; if (cache[key]) return cache[key];
-      if (m === 'skin') return cache[key] = surface({ fog, colour: [1.12, 1.12, 1.12], rough: .52, map: paint, seat: pivot?.point });
-      if (m === 'pipe') return cache[key] = surface({ fog, colour: [.13, .122, .115], metal: .55, rough: .42 });
-      if (m === 'throat') { const s = cache[key] = surface({ fog, colour: [.03, .027, .025], metal: .2, rough: .8, throat: 1 }); this.pipes.push(s); return s; }
-      if (m === 'black') return cache[key] = surface({ fog, colour: [.008, .009, .01], rough: .9 });
-      if (m === 'canopy') return cache[key] = surface({ fog, colour: [.018, .022, .026], rough: .06, opacity: .92 });
-      const d = kit.materials[m]; return cache[key] = surface({ fog, colour: d.c, metal: d.m * .6, rough: d.r });
+      if (m === 'skin') return cache[key] = surface({ colour: [1.12, 1.12, 1.12], rough: .52, map: paint, seat: pivot?.point });
+      if (m === 'pipe') return cache[key] = surface({ colour: [.13, .122, .115], metal: .55, rough: .42 });
+      if (m === 'throat') { const s = cache[key] = surface({ colour: [.03, .027, .025], metal: .2, rough: .8, throat: 1 }); this.pipes.push(s); return s; }
+      if (m === 'black') return cache[key] = surface({ colour: [.008, .009, .01], rough: .9 });
+      if (m === 'canopy') return cache[key] = surface({ colour: [.018, .022, .026], rough: .06, opacity: .92 });
+      const d = kit.materials[m]; return cache[key] = surface({ colour: d.c, metal: d.m * .6, rough: d.r });
     };
     const wheels = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r'], from = (name) => made.parts[name] ? made : kit;
     for (const name of new Set([...Object.keys(kit.parts), ...Object.keys(made.parts)])) {
@@ -126,18 +131,16 @@ export class Jet {
     }
     for (const [x, y, z] of [[-2.4, -1.036, .75], [2.4, -1.036, .75], [-3.55, -.981, 1.85], [3.55, -.981, 1.85]]) { const b = assemble(kit, 'bomb', pick); b.position.set(x, y, z); this.root.add(b); (this.stores ||= []).push(b); }
     for (const s of [-1, 1]) { const a = assemble(kit, 'asraam', pick); a.position.set(s * 4.65, -.857, 2.8); this.root.add(a); }
-    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ fog, colour: [.32, .26, .12].map((a, i) => a + d.c[i] * .9 + (d.c[0] + d.c[1] + d.c[2]) * .12), rough: .5 }); }); this.loose.visible = false; scene.add(this.loose);
-    // Drawn over the cloud, which has already been laid on everything behind.
-    for (const o of [this.root, this.loose]) o.traverse((q) => { if (q.isMesh) q.renderOrder = 20; });
+    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.32, .26, .12].map((a, i) => a + d.c[i] * .9 + (d.c[0] + d.c[1] + d.c[2]) * .12), rough: .5 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = [-.576, .576].map((x) => {
       const m = new THREE.Mesh(cone, material({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
-        uniforms: { eye: { value: V3() }, power: { value: 0 } },
-        vertexShader: 'varying vec3 lp;void main(){lp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: PLUME,
+        uniforms: { ...inCloud, eye: { value: V3() }, power: { value: 0 } },
+        vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: PLUME,
       }));
-      m.position.set(x, -.023, 6.12); m.renderOrder = 22; this.root.add(m);
+      m.position.set(x, -.023, 6.12); m.renderOrder = 22; this.fire.add(m);
       m.onBeforeRender = (r, s, camera) => { m.material.uniforms.eye.value.copy(camera.position); m.worldToLocal(m.material.uniforms.eye.value); m.material.uniformsNeedUpdate = true; };
       return m;
     });
@@ -147,6 +150,7 @@ export class Jet {
 
   update(flight, dt) {
     this.root.position.copy(flight.position); this.root.quaternion.copy(flight.attitude);
+    this.fire.position.copy(this.root.position); this.fire.quaternion.copy(this.root.quaternion); this.fire.visible = this.root.visible;
     const s = flight.surfaces, gear = flight.gearPosition;
     this.hinge('jet_canard_l', s.canardL); this.hinge('jet_canard_r', s.canardR); this.hinge('jet_elevon_l', s.elevonL); this.hinge('jet_elevon_r', s.elevonR);
     this.hinge('jet_rudder', s.rudder);
@@ -193,7 +197,7 @@ void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a
  vec3 c=lin(t.rgb);float g=dot(c,vec3(.25,.6,.15));
  // Wind-bitten olive and brown; one in thirty has turned.
  c=mix(vec3(g),c,mix(.50,.95,step(.968,tint)))*mix(vec3(.50,.55,.50),vec3(.74,.70,.62),fract(tint*7.3))*(.75+.5*fract(tint*13.));
- gl_FragColor=grade(air(c,wp),sat(a));}`,
+ gl_FragColor=vec4(air(c,wp),sat(a));}`,
   });
   for (const [i, j, first, count, lo, hi] of index) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', corner); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -259,7 +263,7 @@ void main(){
  vec3 n=normalize(N+(vec3(grain,big,-grain)*.28)*sat(1.4-foot*3.));
  vec3 o=c*fill(n)*mix(.16,1.,ao*ao)*2.1;
  vec3 R=reflect(V,n);float F=.03+.6*pow(1.-sat(-dot(V,n)),4.);o+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),mix(6.4,4.4,wet))*F*mix(.18,.85,wet)*ao;
- gl_FragColor=grade(air(o,wp),1.);}`,
+ gl_FragColor=vec4(air(o,wp),1.);}`,
   }), sets = [];
   for (let k = 0; k < 8; k++) for (const tag of ['a', 'b']) {
     const from = made.parts[`rock${k}${tag}`][0].geometry, g = new THREE.InstancedBufferGeometry(); g.setIndex(from.index); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, from.attributes[a]);
@@ -294,7 +298,7 @@ export function buildWalls(scene, data) {
     fragmentShader: `varying vec3 wp;varying vec2 u;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=wp-cameraPosition;float foot=length(V)*pixel;if(dot(N,V)>0.)N=-N;
  vec2 g=u*vec2(1.7,3.1);g.x+=.5*floor(g.y);vec2 id=floor(g),e=abs(fract(g)-.5);float near=sat(1.5-foot*5.),gap=smoothstep(.36,.48,max(e.x,e.y))*near;
  vec3 c=mix(vec3(.105,.095,.088),vec3(.175,.158,.142),mix(.5,hash(id+4.),near)+.4*fbmOver(wp.xz*.5,3,foot*.5));c=mix(c,vec3(.075,.080,.045),smoothstep(.05,.5,noise(wp.xz*.31))*.6);
- gl_FragColor=grade(air(c*(1.-.6*gap)*fill(N)*2.1*mix(.45,1.,sat(u.y+.3)),wp),1.);}` }), group = new THREE.Group();
+ gl_FragColor=vec4(air(c*(1.-.6*gap)*fill(N)*2.1*mix(.45,1.,sat(u.y+.3)),wp),1.);}` }), group = new THREE.Group();
   for (const c of cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(c.u, 2)); g.setIndex(c.x); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1.6; group.add(mesh); }
   scene.add(group); return group;
 }

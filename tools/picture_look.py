@@ -52,6 +52,7 @@ def do(name, v, blob):
         else: G(name)(k)
         return
     if name == 'size': return target()
+    if name == 'drawBuffers': return G(name)(v[0], blob)
     if name == 'readPixelsInto': return G('readPixels')(*v[:6], V(v[6]))
     if name == 'dropImage': images.pop(v[0], None); return
     if name == 'shaderSource': s = ctypes.c_char_p(blob); n = ctypes.c_int(len(blob)); return G(name)(objects[v[0]], 1, ctypes.byref(s), ctypes.byref(n))
