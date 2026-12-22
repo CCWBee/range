@@ -23,7 +23,7 @@ const server = createServer((q, r) => {
   const zip = /html|js|json|svg|bin/.test(ext); sent += body.length; files.push([path.relative(root, p), body.length]);
   r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': body.length, 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
 });
-await new Promise((r) => server.listen(0, r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}`;
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}`;
 
 const shared = process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href;
 const { chromePath } = await import(shared + 'cdp.mjs');
@@ -56,14 +56,14 @@ const report = { angle, tier, logs, views: {} }, save = () => writeFileSync(path
 const png = (name, url) => writeFileSync(path.join(out, name + (url.startsWith('data:image/jpeg') ? '.jpg' : '.png')), Buffer.from(url.split(',')[1], 'base64'));
 let failed = false;
 try {
-  report.reach = await fetch(base).then((r) => r.status, (e) => String(e)); report.went = [];
+  report.reach = await fetch(base).then((r) => r.status, (e) => String(e)); sent = 0; asked = 0; files.length = 0; report.went = [];
   // Opens the page, and says why if the browser cannot reach it.
   for (let k = 0; k < 4; k++) {
     const answer = await Promise.race([send('Page.navigate', { url: base.replace('127.0.0.1', k % 2 ? 'localhost' : '127.0.0.1') }, sessionId), sleep(40000).then(() => ({ errorText: 'no answer in 40 s' }))]); await sleep(3000);
     const at = await Promise.race([run('location.href+" "+document.readyState+" "+document.title').catch((e) => String(e.message)), sleep(20000).then(() => 'the page did not answer')]);
-    report.went.push({ error: answer.errorText, at, asked }); console.log('open', JSON.stringify(report.went.at(-1))); save(); if (!answer.errorText && at.startsWith('http')) break;
+    report.went.push({ error: answer.errorText, at, asked }); console.log('open', JSON.stringify(report.went.at(-1))); save(); if (at.startsWith('http') || sent > 100000) break;
   }
-  if (!report.went.at(-1).at.startsWith('http')) throw new Error('the page could not be opened');
+  if (!sent) throw new Error('the page could not be opened');
   if (flag('--no-webgl')) { await sleep(6000); report.message = await run('document.getElementById("say").textContent'); }
   else {
     const stop = Date.now() + 300000; let first = null;
