@@ -49,8 +49,12 @@ export class Materials {
 
   // The sharpest level that may be read, counted from a side of 1024; those above it have not come yet.
   from(level) {
-    const gl = this.renderer.getContext(); this.uniforms.matLevel.value = level;
-    for (const t of this.arrays) { this.renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, this.renderer.properties.get(t.texture).__webglTexture); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, level - Math.log2(FULL / this.size)); }
+    this.uniforms.matLevel.value = level; this.open(level - Math.log2(FULL / this.size));
+  }
+
+  open(first) {
+    const gl = this.renderer.getContext();
+    for (const t of this.arrays) { this.renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, this.renderer.properties.get(t.texture).__webglTexture); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, first); }
   }
 
   sendSmall() {
@@ -83,11 +87,12 @@ export class Materials {
     }
     const { scene, camera, u } = this.pass, was = renderer.getRenderTarget(), clear = renderer.autoClear, first = part === 'full' ? FULL : FULL / 2; let left = 0;
     u.colour.value = colour; u.planes.value = planes; u.rows.value = first; renderer.autoClear = false;
+    this.open(0); // A level under the first one that may be read may not be drawn into either.
     for (let n = first; n > (part === 'full' ? first / 2 : map.small); n >>= 1) {
       u.left.value = left; left += n;
       this.arrays.forEach((t, k) => { u.part.value = k; t.viewport.set(0, 0, n, n); renderer.setRenderTarget(t, this.kinds[s.name], Math.log2(this.size / n)); renderer.render(scene, camera); });
     }
-    renderer.setRenderTarget(was); renderer.autoClear = clear; u.colour.value = u.planes.value = null;
+    renderer.setRenderTarget(was); renderer.autoClear = clear; this.from(this.uniforms.matLevel.value); u.colour.value = u.planes.value = null;
     for (const t of [colour, planes]) { t.image.close?.(); t.dispose(); }
   }
 
