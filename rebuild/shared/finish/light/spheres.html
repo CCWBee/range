@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Light · spheres and the aircraft</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#20262e;color:#d5dbe1;font:500 15px/1.4 system-ui,"Segoe UI",sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+nav{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:#0f151ccc;border:0;border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:#c4ccd4;color:#12171d}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#say{position:fixed;left:16px;top:16px;margin:0;max-width:44em;text-shadow:0 1px 5px #0b0f14}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Lighting comparison"></canvas>
+<p id="say" role="status">Loading</p>
+<nav aria-label="View"></nav>
+<script type="module" src="spheres.js"></script>
+</body>
+</html>
