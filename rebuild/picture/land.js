@@ -33,8 +33,8 @@ void main(){
 }`;
 
 export class Land {
-  constructor(scene, base, { deepest = 7, keep = 190, coarse = false, detail = 1 } = {}) {
-    Object.assign(this, { base, deepest, keep, coarse, detail });
+  constructor(scene, base, { deepest = 7, keep = 190, coarse = false, detail = 1, round = 900 } = {}) {
+    Object.assign(this, { base, deepest, keep, coarse, detail, round });
     this.group = new THREE.Group(); scene.add(this.group);
     this.tiles = new Map(); this.active = 0; this.ready = []; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1;
     const position = new Float32Array((N * N + 4 * N) * 3), edge = [];
@@ -55,7 +55,7 @@ export class Land {
       }
       return new THREE.BufferAttribute(new Uint16Array(a), 1);
     };
-    this.fine = index(1); this.rough = index(coarse ? 4 : 2);
+    this.fine = index(1); this.middle = index(2); this.rough = index(coarse ? 4 : 2);
     this.box = new THREE.Box3(); this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4();
   }
 
@@ -72,7 +72,7 @@ export class Land {
       const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
       this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
       const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
-      let split = L < this.deepest && s / d > .5 / this.detail && (seen || d < 900);
+      let split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
       if (split) { split = false; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (this.index[`${L + 1}_${i * 2 + a}_${j * 2 + b}`]) split = true; }
       if (tile) tile.used = this.frame;
       else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
@@ -122,7 +122,7 @@ export class Land {
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; map.needsUpdate = true;
     renderer.initTexture(map); image.close?.();
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
-    geometry.setIndex(L >= 5 && !this.coarse ? this.fine : this.rough);
+    geometry.setIndex(L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough);
     // Only the uniforms differ between tiles, so they share one program.
     const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
