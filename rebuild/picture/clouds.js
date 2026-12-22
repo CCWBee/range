@@ -1,0 +1,181 @@
+// Cloud with an inside. The banks are laid by hand into a coarse grid that carries, besides how much cloud is
+// there, how much light reaches each part of it from above and from the two bright quarters. A picture at half
+// the size of the screen walks a ray through that grid, tearing its edges with a baked cube of cloud structure,
+// and is laid over the finished world before the aircraft is drawn. Nothing on the ground reaches as high as the
+// lowest cloud, so the walk never has to ask what is behind it.
+import * as THREE from '../../vendor/three.module.js';
+import { material, seeded } from './glsl.js';
+
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const NX = 256, NY = 32, NZ = 256, CELL = 100, RISE = 40, ORIGIN = [-12200, 440, -13800];
+// Headings of the two bright quarters, as x and z of a unit step towards each.
+const SUNWARD = [Math.sin(17 * Math.PI / 180), -Math.cos(17 * Math.PI / 180)], WESTWARD = [Math.sin(-99 * Math.PI / 180), -Math.cos(-99 * Math.PI / 180)];
+
+// The structure cube arrives as sixteen by eight pictures of its slices.
+export async function loadVolume(url) {
+  const image = await new THREE.ImageLoader().loadAsync(url), n = 128, c = document.createElement('canvas'); c.width = 16 * n; c.height = 8 * n;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0); const s = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(n * n * n * 2);
+  for (let k = 0, q = 0; k < n; k++) { const ox = k % 16 * n, oy = (k >> 4) * n; for (let j = 0; j < n; j++) for (let i = 0, p = ((oy + j) * c.width + ox) * 4; i < n; i++, p += 4) { out[q++] = s[p]; out[q++] = s[p + 1]; } }
+  return volumeTexture(out, n);
+}
+export function volumeTexture(data, n) {
+  const t = new THREE.Data3DTexture(data, n, n, n); t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.unpackAlignment = 1;
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
+// Where the cloud lies: middle, half extents, and how solid it is. The first few make the break the climb comes
+// out of, the next two hang over the bay, and the rest are scattered low rags, kept clear of the approach.
+export function layBanks() {
+  const r = seeded(9), list = [
+    [-900, 890, 8560, 700, 330, 900, 1.25], [-560, 640, 9060, 430, 170, 430, 1.25], [-2500, 1180, 6100, 1700, 230, 1500, 1.1], [-330, 700, 9290, 200, 75, 210, .75],
+    [560, 640, 9000, 470, 105, 460, 1.15], [1650, 540, 7300, 1000, 80, 760, .85], [2100, 1260, 6300, 900, 190, 900, 1.0], [150, 1440, 6200, 1300, 170, 1000, 1.0],
+    [-2700, 1050, 3950, 760, 210, 1100, 1.0], [2500, 1080, 2300, 1000, 170, 900, .95],
+  ];
+  for (let k = 0; k < 34; k++) {
+    const a = r() * 6.283, d = 3000 + 9000 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 760 + r() * 620, big = .6 + r(), s = [820 * big + 260, 60 + 62 * big, 640 * big + 240, .62 + .4 * r()];
+    if (Math.abs(x - 11) < 1500 + Math.max(0, z) * .35 && z > -2600) continue;
+    list.push([x, y, z, ...s]);
+  }
+  return list;
+}
+
+function lattice(seed) {
+  const r = seeded(seed), v = new Float32Array(64 * 64).map(() => r() * 2 - 1);
+  return (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, w = y - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); const at = (a, b) => v[((b % 64 + 64) % 64) * 64 + (a % 64 + 64) % 64]; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w; };
+}
+
+export function gridOf(banks) {
+  const m = new Float32Array(NX * NY * NZ), at = (i, j, k) => (k * NY + j) * NX + i, a = lattice(3), b = lattice(4);
+  for (const [x, y, z, lx, ly, lz, solid] of banks) {
+    const lo = [x - lx * 1.4, y - ly * 1.3, z - lz * 1.4].map((v, q) => Math.max(0, Math.floor((v - ORIGIN[q]) / [CELL, RISE, CELL][q]))), hi = [x + lx * 1.4, y + ly * 1.5, z + lz * 1.4].map((v, q) => Math.min([NX, NY, NZ][q] - 1, Math.ceil((v - ORIGIN[q]) / [CELL, RISE, CELL][q])));
+    for (let k = lo[2]; k <= hi[2]; k++) for (let i = lo[0]; i <= hi[0]; i++) {
+      const X = ORIGIN[0] + (i + .5) * CELL, Z = ORIGIN[2] + (k + .5) * CELL, n = .60 * a(X / 620, Z / 620) + .34 * b(X / 270, Z / 270), h = Math.hypot((X - x) / lx, (Z - z) / lz), side = 1.12 - h + n * .55; if (side <= 0) continue;
+      const top = y + ly * (.25 + .85 * Math.min(1, side * 1.3) + n * .5), foot = y - ly * (.75 + .25 * b(X / 900, Z / 900));
+      for (let j = lo[1]; j <= hi[1]; j++) {
+        const Y = ORIGIN[1] + (j + .5) * RISE, v = Math.min((Y - foot) / (ly * .34) + .5, (top - Y) / (ly * .75) + .4, side * 1.9); if (v <= 0) continue;
+        const q = at(i, j, k); m[q] = Math.max(m[q], Math.min(1, v) * solid);
+      }
+    }
+  }
+  // Light left after the cloud on the way in: down from the sky, and in level from each bright quarter.
+  const out = new Uint8Array(NX * NY * NZ * 4), up = new Float32Array(NX * NZ);
+  for (let j = NY - 1; j >= 0; j--) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const q = at(i, j, k), c = k * NX + i; up[c] = up[c] * .985 + m[q] * .5; out[q * 4] = Math.min(255, m[q] * 204); out[q * 4 + 1] = 255 * Math.exp(-.30 * up[c]); up[c] += m[q] * .5; }
+  const level = (dir, channel) => {
+    const alongZ = Math.abs(dir[1]) > Math.abs(dir[0]), long = alongZ ? NZ : NX, wide = alongZ ? NX : NZ, sign = Math.sign(alongZ ? dir[1] : dir[0]), lean = (alongZ ? dir[0] / dir[1] : dir[1] / dir[0]) * sign;
+    for (let j = 0; j < NY; j++) {
+      let was = new Float32Array(wide), now = new Float32Array(wide);
+      for (let s = 0; s < long; s++) {
+        const l = sign > 0 ? long - 1 - s : s;
+        for (let w = 0; w < wide; w++) { const f = Math.min(wide - 1.001, Math.max(0, w + lean)), f0 = Math.floor(f), before = was[f0] * (1 - f + f0) + was[f0 + 1] * (f - f0), q = alongZ ? at(w, j, l) : at(l, j, w); now[w] = before * .97 + m[q]; out[q * 4 + channel] = 255 * Math.exp(-.55 * (before + m[q] * .4)); }
+        [was, now] = [now, was];
+      }
+    }
+  };
+  level(SUNWARD, 2); level(WESTWARD, 3);
+  return { m, out };
+}
+
+const WALK = (steps) => `precision highp sampler3D;
+varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;
+const vec3 LO=vec3(${ORIGIN.map((v) => v.toFixed(1)).join()}),SIZE=vec3(${[NX * CELL, NY * RISE, NZ * CELL].map((v) => v.toFixed(1)).join()});
+const mat3 T1=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60),T2=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
+void main(){
+ vec3 d=normalize(ray),e=cameraPosition;vec3 inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d));vec3 a=(LO-e)*inv,b=(LO+SIZE-e)*inv,n=min(a,b),f=max(a,b);
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));gl_FragColor=vec4(0.);if(t1<=t0)return;
+ vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.)),under=fill(vec3(d.x,-.5,d.z))*.75;
+ float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
+ // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
+ float pw=.05+.50*pow(sat(cw),10.),pe=.05+.50*pow(sat(ce),10.);
+ float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float t=t0,T=1.,reach=0.,sum=0.;vec3 c=vec3(0.);bool first=true;
+ for(int i=0;i<${steps};i++){
+  float s=max(rough.x,t*rough.y);if(first){t+=s*jitter;first=false;}
+  if(t>t1||T<.012)break;
+  vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
+  if(k<.03){t+=s*2.4;continue;}
+  float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
+  float q=k*1.24-(1.-big)*1.16;
+  if(q>0.){
+   float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
+   if(t<900.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.45+fine*.72,fine,smoothstep(300.,900.,t));
+   q-=fine*1.02*(1.-.78*sat(q*1.2));q=sat(q*1.35);
+   if(q>0.){
+    // A second look a little higher gives the billows their own shade.
+    float lid=textureLod(volume,(T1*(p+vec3(20.,85.,-60.)))/1310.+vec3(time*.0006),1.5).r,own=exp(-1.5*sat(k*1.18-(1.-lid)*1.02));
+    float thin=exp(-q*2.2),A=1.-exp(-q*s*.021);
+    vec3 l=over*vec3(.92,1.,1.10)*(.20+.80*m.g)*mix(.30,1.,own)+warm*m.b*pw*mix(.4,1.,own)*(.4+.6*thin)+west*m.a*pe*mix(.4,1.,own)*(.4+.6*thin)+under*.20;
+    l*=.98+.30*thin;
+    c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
+   }
+  }
+  t+=s;
+ }
+ if(sum<.002)return;
+ vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
+ c=c*thru+airColour(d)*(1.-thru)*sum;
+ gl_FragColor=vec4(c,sum);
+}`;
+
+const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
+export class Clouds {
+  constructor(scene, volume, { part = .5, steps = 84, near = 24, growth = .030 } = {}) {
+    const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
+    const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
+    this.walk = new THREE.Mesh(g, material({ depthTest: false, depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector2(near, growth) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
+    this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
+    this.sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    // Blended, but filed with the solid things, so that the order of drawing is world, cloud, aircraft.
+    this.lay = new THREE.Mesh(g, material({
+      transparent: false, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sheet: { value: this.sheet.texture } },
+      vertexShader: 'varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,1.,1.);}',
+      fragmentShader: `varying vec2 q;uniform sampler2D sheet;void main(){
+ vec2 h=.5/vec2(textureSize(sheet,0));vec4 s=.25*(textureLod(sheet,q+h,0.)+textureLod(sheet,q-h,0.)+textureLod(sheet,q+vec2(h.x,-h.y),0.)+textureLod(sheet,q+vec2(-h.x,h.y),0.));
+ if(s.a<.002)discard;gl_FragColor=grade(s.rgb/s.a,1.)*s.a;gl_FragColor.a=s.a;}`,
+    }));
+    this.lay.frustumCulled = false; this.lay.renderOrder = 15; scene.add(this.lay); this.size = new THREE.Vector2();
+  }
+
+  // Walks the rays for this view into the small picture.
+  render(renderer, camera) {
+    const u = this.walk.material.uniforms; u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    if (!renderer) return;
+    renderer.getDrawingBufferSize(this.size); this.sheet.setSize(Math.ceil(this.size.x * this.part), Math.ceil(this.size.y * this.part));
+    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(null);
+  }
+
+  // How thick the cloud is at a point, for the few metres of it that lie in front of the aircraft.
+  thickness(p) {
+    const i = Math.floor((p.x - ORIGIN[0]) / CELL), j = Math.floor((p.y - ORIGIN[1]) / RISE), k = Math.floor((p.z - ORIGIN[2]) / CELL);
+    return i < 0 || j < 0 || k < 0 || i >= NX || j >= NY || k >= NZ ? 0 : Math.max(0, this.m[(k * NY + j) * NX + i] - .35) * .02;
+  }
+}
+
+// Water thrown up behind the pipes: a box of torn mist lying on the runway, walked in its own space.
+export function buildSpray(scene, volume, steps = 22) {
+  const box = new THREE.BoxGeometry(34, 7.5, 58); box.translate(0, 3.75, 31);
+  const m = material({
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, turn: { value: new THREE.Vector4() } },
+    vertexShader: 'varying vec3 lp;void main(){lp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `precision highp sampler3D;varying vec3 lp;uniform sampler3D volume;uniform vec3 eye;uniform float power;
+void main(){
+ vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,2.)-eye)*inv,b=(vec3(17.,7.5,60.)-eye)*inv,n=min(a,b),f=max(a,b);
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(f.x,min(f.y,f.z));if(t1<=t0)discard;
+ float s=(t1-t0)/${steps}.,jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
+ for(int i=0;i<${steps};i++){
+  vec3 p=eye+d*(t0+(float(i)+jitter)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
+  // Two jets lie close together and roll outwards from the line between them as they slow.
+  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*smoothstep(60.,30.,z);if(body<.02)continue;
+  vec3 w=vec3(p.x*.055-sign(p.x)*p.y*.05,p.y*.10-time*.10+x*.03,p.z*.030-time*1.05);
+  float m=textureLod(volume,w,0.).r*.72+textureLod(volume,w*2.7+.3,0.).g*.5,q=sat(body*1.9-(1.-m)*1.0);
+  float A=1.-exp(-q*s*.42*power);float r=length(vec2(x-.6,p.y-1.5));
+  vec3 l=sky_*(.42+.32*exp(-q*2.))+vec3(1.,.33,.07)*(1.5*exp(-r*.85)*exp(-z*.11)+.05*exp(-r*.3)*exp(-z*.06));
+  c+=T*A*l;T*=1.-A;
+ }
+ float a_=1.-T;if(a_<.004)discard;gl_FragColor=grade(c/a_,1.)*a_;gl_FragColor.a=a_;}`,
+  });
+  const mesh = new THREE.Mesh(box, m); mesh.renderOrder = 13; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh);
+  mesh.onBeforeRender = (r, s, camera) => { m.uniforms.eye.value.copy(camera.position); mesh.worldToLocal(m.uniforms.eye.value); m.uniformsNeedUpdate = true; };
+  return mesh;
+}
