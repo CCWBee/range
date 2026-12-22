@@ -87,7 +87,7 @@ void main(){
   float side=dot(cross(vec3(0,1,0),normalize(vec3(im.x,0.,im.z))),V)+.0045*n2,rise=V.y-im.y;
   float w=(.36+.55*rough)/len,s1=exp(-pow(side/w,2.)),low=rise<0.?exp(-pow(rise/(.055+.12*rough),2.))+.22*exp(rise/.12):exp(-pow(rise/(.030+.05*rough),2.));
   float hot=power*s1*low*(.35+1.05*wet)*(1.-.55*joint)*mix(.62,1.25,slab);
-  c+=hot*mix(vec3(1.,.27,.035),vec3(1.6,.54,.14),sat(hot*1.5-.35))*1.75;
+  c+=hot*mix(vec3(1.,.27,.035),vec3(1.6,.44,.10),sat(hot*1.5-.35))*1.75;
  }
  // Grass and mud close over the outer margin in tongues.
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;

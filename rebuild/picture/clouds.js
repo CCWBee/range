@@ -105,7 +105,7 @@ void main(){
     // And one closer in, for the shade between the smaller lumps.
     float lump=textureLod(volume,T2*(p+vec3(9.,30.,-22.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;
     float thin=exp(-q*2.2),A=1.-exp(-q*s*.021);
-    vec3 l=over*vec3(.92,1.,1.10)*(.20+.80*m.g)*mix(.30,1.,own)+warm*m.b*pw*mix(.4,1.,own)*(.4+.6*thin)+west*m.a*pe*mix(.4,1.,own)*(.4+.6*thin)+under*.20;
+    vec3 l=over*vec3(.92,1.,1.10)*(.36+.64*m.g)*mix(.42,1.,own)+warm*m.b*pw*mix(.4,1.,own)*(.4+.6*thin)+west*m.a*pe*mix(.4,1.,own)*(.4+.6*thin)+under*.20;
     l*=(.98+.30*thin)*(1.10-.40*fine)*mix(1.,mix(.68,1.32,smoothstep(.22,.72,lump)),mix(1.,.35,smoothstep(500.,2600.,t)));
     c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
    }
@@ -168,10 +168,10 @@ void main(){
  for(int i=0;i<${steps};i++){
   vec3 p=eye+d*(t0+(float(i)+jitter)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
   // Two jets lie close together and roll outwards from the line between them as they slow.
-  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*smoothstep(60.,30.,z);if(body<.02)continue;
+  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*smoothstep(60.,30.,z);body-=.14;if(body<0.)continue;
   vec3 w=vec3(p.x*.085-sign(p.x)*p.y*.07,p.y*.13-time*.10+x*.05,p.z*.046-time*1.05);
   float m=textureLod(volume,w,0.).r*.72+textureLod(volume,w*2.7+.3,0.).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
-  float A=1.-exp(-q*s*.42*power);float r=length(vec2(x-.6,p.y-1.5));
+  float A=1.-exp(-q*s*.62*power);float r=length(vec2(x-.6,p.y-1.5));
   vec3 l=sky_*(.42+.32*exp(-q*2.))+vec3(1.,.33,.07)*(1.1*exp(-r*1.5)*exp(-z*.13)+.012*exp(-r*.3)*exp(-z*.09));
   c+=T*A*l;T*=1.-A;
  }
