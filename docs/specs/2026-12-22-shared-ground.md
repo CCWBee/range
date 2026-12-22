@@ -42,3 +42,11 @@ help, with its source, size and licence. Reading public web pages and source cod
   smoke shape under the slot light, and one blast of each kind as a strip in time. Look at each and correct what looks wrong.
 - A page of notes for a renderer: file layouts, units, how to draw each part, expected draws, triangles and memory
   against the ceilings in items 4, 6 and 8, for desktop and phone.
+
+## Notes from the build
+
+- Files, units and how to draw each part: `rebuild/shared/ground/NOTES.md`. Credits and data worth having: `SOURCES.md` beside it.
+- One command: `python tools/shared_ground_build.py`, with `--twice` or `--check` for the byte comparison. Tests: `node tools/shared_ground_test.mjs` and `python tools/shared_ground_test.py`. Neither is in the project's own test chain.
+- Item 2: the November 2026 publication lists the approach, edge, centreline and slope lamps, so the parent spec's line that the current manual no longer does is out of date.
+- Item 1: 5 MB at 20 cm holds for the runway alone. The whole airfield is 20.9 MB at 20 cm and 83.5 MB at 10 cm, so the renderer keeps a window of cells.
+- Item 4: `tools/picture_puffs.py` is no longer at the tip of `rebuild/picture`; it was read at commit 67c33c0. The full sheets fit the 11 MB ceiling only when compressed.

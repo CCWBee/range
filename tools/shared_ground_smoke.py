@@ -9,7 +9,7 @@ puff can be worn away as it ages without its edge going hard.
 """
 import json, math, os, shutil, time
 import numpy as np
-from numba import njit, prange, set_num_threads
+from numba import njit, prange
 from PIL import Image
 from shared_ground_noise import fbm3, n3, ridge2, sst
 from shared_ground_site import HOME
@@ -127,4 +127,4 @@ def build():
     with open(f'{HOME}/smoke.json', 'w', encoding='utf8', newline='\n') as f: f.write(json.dumps(info, separators=(',', ':')) + '\n')
     print('smoke', f'{time.time() - t0:.0f} s', sizes); return ['smoke.json'] + [f'smoke/{f}{h}.webp' for f in 'ab' for h in ('', '.half')]
 
-if __name__ == '__main__': set_num_threads(8); build()
+if __name__ == '__main__': build()
