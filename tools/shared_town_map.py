@@ -1,6 +1,5 @@
 """The mapped island as the town scripts ask about it: land, water, buildings, roads and built-up ground."""
 import functools
-import json
 
 import numpy as np
 import shapely
@@ -9,7 +8,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
-from shared_town_common import CARRIAGEWAY, ROOT, WIDTH, area, hidden, read_extract
+from shared_town_common import CARRIAGEWAY, WIDTH, area, hidden, read_extract
 
 NOT_HOUSES = ('bunker', 'ruins', 'collapsed', 'roof', 'canopy', 'construction', 'no')
 
@@ -125,9 +124,3 @@ def walk(points, first, step):
 @functools.lru_cache(1)
 def world():
     return World()
-
-
-def apron():
-    """The mapped aprons and the terminal buildings, from the game's own airport file."""
-    a = json.loads((ROOT / 'assets/airport_geometry.json').read_text(encoding='utf-8'))
-    return a
