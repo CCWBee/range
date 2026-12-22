@@ -10,7 +10,7 @@ import { material, seeded } from './glsl.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const NX = 256, NY = 32, NZ = 256, CELL = 100, RISE = 40, ORIGIN = [-12200, 440, -13800];
 // Headings of the two bright quarters, as x and z of a unit step towards each.
-const SUNWARD = [Math.sin(17 * Math.PI / 180), -Math.cos(17 * Math.PI / 180)], WESTWARD = [Math.sin(-99 * Math.PI / 180), -Math.cos(-99 * Math.PI / 180)];
+const SUNWARD = [Math.sin(24 * Math.PI / 180), -Math.cos(24 * Math.PI / 180)], WESTWARD = [Math.sin(-108 * Math.PI / 180), -Math.cos(-108 * Math.PI / 180)];
 
 // The structure cube arrives as sixteen by eight pictures of its slices.
 export async function loadVolume(url) {

@@ -31,7 +31,8 @@ float fbm(vec2 p,int n){float s=0.,a=.5;for(int i=0;i<n;i++){s+=a*noise(p);p=TUR
 float fbmOver(vec2 p,int n,float w){float s=0.,a=.5;for(int i=0;i<n;i++){float k=sat(1.7-2.4*w);if(k<=0.)break;s+=a*k*noise(p);p=TURN*p+7.3;a*=.5;w*=2.02;}return s;}
 vec3 airColour(vec3 d){
  vec3 low=skyAt(normalize(vec3(d.x,.010,d.z)),5.2),high=skyAt(normalize(vec3(d.x,.16,d.z)),6.5);
- return mix(low,high,.42)*vec3(.80,.86,.95);}
+ low=mix(vec3(dot(low,vec3(.25,.6,.15)))*vec3(.92,1.,1.12),low,.45);
+ return mix(low,high,.42)*vec3(.82,.87,.93);}
 vec3 airThrough(vec3 a,vec3 b){
  float d=distance(a,b),H=1500.;float u=(a.y-SEA)/H,v=(b.y-SEA)/H,k=v-u;
  float m=abs(k)<1e-3?exp(-u):(exp(-u)-exp(-v))/k;

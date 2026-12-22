@@ -22,7 +22,8 @@ void main(){
   vec3 n=normalize(ln);float v=(jp.z+8.8)/16.4;vec4 a=texture2D(map,vec2((jp.x+5.7)/22.8,v)),b=texture2D(map,vec2(.5+(jp.y+1.7)/11.4,v)),t=mix(b,a,smoothstep(.48,.62,abs(n.y)));
   c*=lin(t.rgb);ro=mix(rough,t.a,.8);
  }
- vec3 light=fill(N)*mix(.30,1.,ao);
+ // The aircraft is what the eye is on, and a little more of the day is let fall on it than on the ground.
+ vec3 light=fill(N)*mix(.30,1.,ao)*(1.+.42*painted);
  vec3 R=reflect(V,N);float F=mix(mix(.045,.085,painted),.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*ro);
  float lod=mix(1.5,7.6,sat(ro*1.25));
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));

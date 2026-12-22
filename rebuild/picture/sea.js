@@ -11,6 +11,13 @@ export function buildSky(scene) {
     vertexShader: 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: `varying vec3 ray;void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
+ // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in: bent by
+ // slow noise, longer one way than the other, and gone where they would be smaller than a pixel or where the sky is open.
+ if(d.y>.045){
+  vec2 p=d.xz/d.y*vec2(1.,1.5);float foot=pixel/(d.y*d.y)*3.;p+=.5*vec2(noise(p*.9+3.),noise(p*.9+40.));
+  float a=0.,w=.55,f=2.3;for(int i=0;i<6;i++){float k=sat(1.5-2.*foot*f);if(k<=0.)break;float n=noise(p*f+float(i)*11.3);a+=w*k*(i<2?n:.42-1.7*abs(n));f*=2.07;w*=.60;}
+  c*=1.+.30*clamp(a,-.8,.9)*smoothstep(.045,.16,d.y)*(1.-.75*smoothstep(.16,.42,c.g));
+ }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
  gl_FragColor=vec4(c,1.);}`,
   });
@@ -79,6 +86,12 @@ void main(){
  vec3 body=mix(vec3(.0085,.0165,.0225),vec3(.026,.040,.040),exp(-max(off,0.)/70.)*(1.-.4*rocky));
  body*=.8+2.4*max(0.,crest);
  vec3 c=mix(body,mirror,F);
+ // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
+ // under it. How much of the band reaches a piece of water depends on the cloud between, so the sheet comes in patches.
+ float up_=asin(clamp(R.y,0.,1.)),tilt=tan(max(0.,up_-.035)*.5),half_=sin((up_+.035)*.5);
+ vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),5.2);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
+ float gap=smoothstep(-.42,.62,noise(p*.00031+vec2(4.7,1.3))+.45*noise(p*.0011+9.));
+ c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.25+1.05*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.
  float white=0.;
  if(off<230.&&off>-30.){

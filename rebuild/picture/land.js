@@ -17,8 +17,10 @@ vec3 lamplight(vec2 p){
  vec2 at=vec2(float(k%32u),float(k/32u))*64.+u-page*62.+1.;float lux=textureLod(luxMap,at/vec2(textureSize(luxMap,0)),0.).r;
  float t=textureLod(luxTint,(p-luxBox.xy)/(32.*vec2(textureSize(luxTint,0))),0.).r*3.;
  return lux*(t<1.?mix(vec3(1.,.50,.13),vec3(1.,.70,.38),t):t<2.?mix(vec3(1.,.70,.38),vec3(1.,.81,.57),t-1.):mix(vec3(1.,.81,.57),vec3(1.,.92,.82),t-2.));}
+// The paint was lit by an even grey sky. This is how much of that light the sky overhead sends down, colour by colour.
+const vec3 DAY=vec3(.66,.73,.75);
 void main(){
- vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb);float wet=t.a;
+ vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;
  float foot=d*pixel/sqrt(max(.02,-V.y)),texel=place.z/512.;vec3 n=vec3(0,1,0);
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
