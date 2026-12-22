@@ -197,6 +197,11 @@ class World:
             w = np.clip((da - 160) / 200, 0, 1) * np.clip((sd - 20) / 60, 0, 1)
             np.savez(cache, h=(h + (sm - h) * w).astype('f4'), sd=sd, rocky=rocky.astype('f4'))
         g = np.load(cache); s.h, s.sd, s.rocky = g['h'], g['sd'], g['rocky']
+        # Round the airfield the woods give way to heath, and the ploughed ground to grass.
+        def field(q, kind, a):
+            x, z = q[0][:, 0], q[0][:, 1]; off = np.hypot(max(-60 - x.mean(), 0, x.mean() - 620), max(-2250 - z.mean(), 0, z.mean() + 60))
+            return (q, 4 if kind == 3 and off < 620 or kind in (1, 2) and x.mean() < 0 and off < 95 else 1 if kind == 2 and off < 420 else kind, a)
+        v['parcels'] = [field(*p) for p in v['parcels']]
         def bounds(a): return np.array([[*p.min(0), *p.max(0)] for p in a])
         v['roads'] = list(v['roads']) + [(RANGE_TRACK, 5.5, 1)]
         s.pb = bounds([p[0][0] for p in v['parcels']]); s.lb = bounds([l[0] for l in v['lines']]); s.rb = bounds([r[0] for r in v['roads']]); s.bb = bounds(v['builds'])
@@ -306,12 +311,20 @@ if __name__ == '__main__':
         im = w.raster(x - span / 2, z - span / 2, span / n, n); print(round(time.time() - t, 1), 's')
         Image.fromarray((np.clip(im[..., :3], 0, 1) ** (1 / 2.2) * 255).astype('u1')).save(sys.argv[6]); sys.exit()
     out = sys.argv[2]; os.makedirs(out, exist_ok=True); w = World(bake)
-    for f in os.listdir(out):
-        if f.endswith('.tile'): os.remove(f'{out}/{f}')
+    # --blocks 2,4 3,4: paints only these blocks of 2.5 km again and keeps every other tile.
+    only = [tuple(map(int, b.split(','))) for b in sys.argv[sys.argv.index('--blocks') + 1:]] if '--blocks' in sys.argv else None
+    def kept(L, i, j):
+        f = f'{out}/{L}_{i}_{j}.tile'
+        if not os.path.exists(f): return None
+        b = open(f, 'rb').read(); a = np.asarray(Image.open(io.BytesIO(b[12 + struct.unpack('<I', b[:4])[0]:])).convert('RGBA')).astype('f4') / 255; return np.dstack([a[..., :3] ** 2.2, a[..., 3:]])
+    if only is None:
+      for f in os.listdir(out):
+          if f.endswith('.tile'): os.remove(f'{out}/{f}')
     from multiprocessing import Pool
     t = time.time(); made = []; top = {}
+    if only: top = {(i, j): kept(3, i, j) for i in range(8) for j in range(8) if (i, j) not in only}
     with Pool(int(sys.argv[3]) if len(sys.argv) > 3 else 6) as p:
-        for k, im, m in p.imap_unordered(job, [(bake, out, i, j) for i in range(8) for j in range(8)]):
+        for k, im, m in p.imap_unordered(job, [(bake, out, i, j) for i in range(8) for j in range(8) if not only or (i, j) in only]):
             made += m; top[k] = im
     for L in (2, 1, 0):
         nxt = {}
@@ -325,7 +338,7 @@ if __name__ == '__main__':
                 if not got: nxt[i, j] = None; continue
                 im = cv2.resize(big, (512, 512), interpolation=cv2.INTER_AREA); nxt[i, j] = im; save(w, out, L, i, j, im); made.append((L, i, j))
         top = nxt
-    idx = {f'{L}_{i}_{j}': 0 for L, i, j in made}
+    idx = {f[:-5]: 0 for f in sorted(os.listdir(out)) if f.endswith('.tile')}
     for k in idx:
         b = open(f'{out}/{k}.tile', 'rb').read(12); _, lo, hi = struct.unpack('<Iff', b); idx[k] = [round(lo, 1), round(hi, 1)]
     json.dump(idx, open(f'{out}/index.json', 'w'), separators=(',', ':'))
