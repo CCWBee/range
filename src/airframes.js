@@ -11,7 +11,7 @@
 // Fields:
 //   throttleMax   the top of the lever; the Typhoon's 1.12 is reheat, a propeller stops at 1
 //   reheat        whether the engine has an afterburner (the lamp and the extra thrust)
-//   propeller     a piston engine: the touch lever shows MAX not MIL, and the props turn
+//   propeller     a turboprop: the touch lever shows MAX not MIL, and the props turn
 //   bombs, rounds the stores a sortie starts with, and the size of the reload
 //   mass          kilograms: `base` empty of bombs plus `perBomb` for each one still carried
 //   cd0           zero-lift drag coefficient, before the gear, airbrake and bombs add theirs
