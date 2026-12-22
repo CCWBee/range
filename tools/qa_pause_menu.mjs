@@ -33,7 +33,7 @@ for (const mobile of [false, true]) {
     assert(await page.eval(`range.input.running && range.flight.airframe==='wyvern' && document.getElementById('intro').classList.contains('hidden')`), 'Restart in chosen aircraft');
     if(mobile){
       const power=await page.eval(`(()=>{
-        range.touch.throttle=1.12;range.touch.maxThrottle=undefined;range.touch.update(0,range.flight);
+        range.touch.throttle=1.12;range.touch.maxThrottle=undefined;range.touch.update(0,range.flight);range.touch.steer(0,range.flight);
         range.touch.renderThrottle();
         return {max:document.getElementById('quadrant').getAttribute('aria-valuemax'),power:range.flight.throttle,
           label:document.querySelector('#quadrant .gate.mil').textContent,

@@ -258,7 +258,7 @@ no pill labels, no decorative dots, no emoji icons.
   `tools/test_touch.mjs` catches it; a headless run with synthetic `PointerEvent`s on the built
   bundle is how it was found.
 - Every staged ramp screenshot showed a parked aircraft at full reheat, the lever hard against the
-  top stop and the gate reading IDLE, beside IAS 0 KT. The cause is that `Touch.update()` writes the
+  top stop and the gate reading IDLE, beside IAS 0 KT. The cause is that `Touch.steer()` writes the
   layer's own throttle back into `flight` on every frame, so the frame `stage()` paints restores the
   previous cell's lever before anything reads the pose. `stage()` therefore syncs the lever from the
   flight model immediately before its own `frame()` call, and `touchDemo()` enters the layer before

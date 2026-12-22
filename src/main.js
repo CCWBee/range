@@ -642,7 +642,7 @@ function stage(name) {
   // A staged frame is a presentation still, so clear the pause overlay that the interactive pause
   // would show. The normal pause text returns as soon as the viewer clicks to take the controls.
   hud.setStatus('');
-  // One writer for the lever. frame() calls touch.update(), which writes the layer's own throttle
+  // One writer for the lever. frame() calls touch.steer(), which writes the layer's own throttle
   // back into the flight model, so without this the pose's throttle is overwritten by whatever the
   // last staged cell left on the slider and every ramp frame photographed a parked aircraft at full
   // reheat with the gate reading IDLE.
