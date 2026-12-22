@@ -1062,19 +1062,20 @@ void main(){
   buildLamps() {
     const lamps = lampPlacements();
     const glowVertex = `
-attribute float glowSize;
-varying vec2 uvp;
+varying vec2 uvp;varying float above;
 void main(){
  uvp=position.xy+.5;
  vec4 centre=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
  float size=instanceMatrix[0].x;
+ above=dot(position.xy*size,viewMatrix[1].xy);
  gl_Position=projectionMatrix*(centre+vec4(position.xy*size,0.,0.));
 }`;
+    // The ground cuts a glow off in a straight line 0.37 m under a runway lamp, so it fades out before that.
     const glowFragment = `
-varying vec2 uvp;uniform vec3 colour;
+varying vec2 uvp;varying float above;uniform vec3 colour;
 void main(){
  float d=length(uvp-.5)*2.;
- gl_FragColor=vec4(colour,pow(max(0.,1.-d),3.)*.85);
+ gl_FragColor=vec4(colour,pow(max(0.,1.-d),3.)*.85*smoothstep(-.34,.05,above));
 }`;
     const bodyGeometry = this.geometryOf('edge_light') || this.geometryOf('lamp')
       || new THREE.CylinderGeometry(0.16, 0.18, 0.26, 8);
