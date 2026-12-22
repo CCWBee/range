@@ -40,3 +40,15 @@ and licence. Reading public web pages for facts is fine. Credits go in `rebuild/
   that lamps, windows and building shapes can be judged by eye. Look at each and correct what looks wrong.
 - A page of notes for a renderer: file layouts, units, how to draw each part, expected draws, triangles and memory
   against the ceilings in items 5 and 12, for desktop and phone.
+
+## Notes from the build
+
+The numbers, file layouts and drawing rules are in `rebuild/shared/town/NOTES.md`; credits in `SOURCES.md` beside it.
+These are the builder's choices, open to change:
+
+- Nine districts, after the 2005 character appraisal, where the spec says about eight. Elizabeth Castle's rocks go with the Old Harbours.
+- The light map is stored as pages of 64 texels, since most of the island is dark: 5.0 MB on the GPU at 4 m, 2.1 MB at 8 m.
+- Whole storeys light a band at window height, not the full wall. A full wall read as a floodlit slab from 300 m.
+- 23 directed stretches of road (some of them blind corners between houses) carry no cars, because a car there would clip a building or turn on the spot.
+- 27 landmarks, all without a counterpart in the game or in the branches read. Le Marais flats, in St Clement, get their height from the building table only.
+- The mapped extract is tracked, so the build needs no other project folder.
