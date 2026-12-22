@@ -99,4 +99,22 @@ if (!only || only === 'waves') {
   }
 }
 
+if (!only || only === 'smoke') {
+  const { puffsAt, lightShares, toPuff, coverOf } = await load('smoke.mjs'), info = json('smoke.json');
+  const names = Object.keys(info.blasts); say(['fuel', 'soil', 'masonry', 'gun', 'missile', 'water'].every((n) => names.includes(n)), 'the six blasts are there');
+  const copy = (change) => { const t = structuredClone(info); change(t); return t; }, every = (i, n, f, share = 1) => { for (let t = 0; t <= i.blasts[n].lasts + .001; t += .05) f(puffsAt(i, n, t, { share }), t); };
+  hold('no blast has more than 80 puffs at once, or 24 on a phone', (i) => { for (const n of names) for (const [share, most] of [[1, 80], [.3, 24]]) { let m = 0; every(i, n, (p) => { m = Math.max(m, p.length); }, share); if (m > most) return `${n} ${m}`; } return ''; },
+    info, { 'three times the smoke': copy((i) => { i.blasts.fuel.parts[1].count *= 3; }) });
+  hold('each blast begins at once, and is over when it says', (i) => { for (const n of names) { if (!puffsAt(i, n, .04).length) return `${n} has no start`; for (let t = i.blasts[n].lasts + 6; t < i.blasts[n].lasts + 14; t += .5) if (puffsAt(i, n, t).length) return `${n} is still there at ${t}`; const late = puffsAt(i, n, i.blasts[n].lasts); if (late.some((p) => p.fire > 1)) return `${n} still burns`; } return ''; },
+    info, { 'a part that starts late': copy((i) => { for (const p of i.blasts.gun.parts) p.when = [1, 1.1]; }) });
+  hold('the same moment always gives the same puffs, and a moment later nearly the same', (i) => { for (const n of names) { if (JSON.stringify(puffsAt(i, n, .7)) !== JSON.stringify(puffsAt(i, n, .7))) return n; for (let t = .1; t < 4; t += .3) { const a = puffsAt(i, n, t), b = puffsAt(i, n, t + .001); if (a.length === b.length) for (let k = 0; k < a.length; k++) if (a[k].part === b[k].part && Math.hypot(a[k].x - b[k].x, a[k].y - b[k].y, a[k].z - b[k].z) > .08) return `${n} jumps at ${t}`; } } return ''; },
+    info, { 'a throw at the speed of sound': copy((i) => { i.blasts.soil.parts[1].speed = [340, 340]; }) });
+  const high = (n, part, t) => Math.max(...puffsAt(info, n, t).filter((p) => p.part === part).map((p) => p.y), -99);
+  say(high('water', 'dome', .1) > 0 && high('water', 'column', .08) === -99 && high('water', 'column', 1.6) > high('water', 'column', .5) && high('water', 'falling curtain', 2.8) > high('water', 'falling curtain', 4.6), 'water: a dome, then a column that climbs, then a curtain that falls');
+  hold('the shares of the six lights add up to one, whichever way the light comes', (f) => { for (let k = 0; k < 500; k++) { const a = k * 2.4, y = 1 - (k + .5) / 250, r = Math.sqrt(1 - y * y), v = toPuff([Math.cos(a) * r, y, Math.sin(a) * r], [1, 0, 0], [0, 1, 0], [0, 0, -1], k * .37, k % 2 === 1), s = f(v); if (Math.abs(s.reduce((p, q) => p + q, 0) - 1) > 1e-9 || s.some((q) => q < 0)) return `${k}`; } return ''; },
+    lightShares, { 'shares that are not squared': ([x, y, z]) => [Math.max(0, -x), Math.max(0, x), Math.max(0, y), Math.max(0, -y), Math.max(0, -z), Math.max(0, z)] });
+  const turned = lightShares(toPuff([1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, -1], Math.PI / 2, false)); say(Math.abs(turned[3] - 1) < 1e-9 && lightShares(toPuff([1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, -1], 0, true))[0] === 1, 'a puff that is turned or mirrored is still lit from the right side of the world', turned.map((v) => v.toFixed(1)).join(' '));
+  let worse = false; for (let c = 0; c <= 1; c += .02) for (let w = 0; w < 1; w += .05) { const a = coverOf(info, c, 1.5, w); if (coverOf(info, c, 1.5, w + .05) > a || a < 0 || a > 1) worse = true; } say(!worse && coverOf(info, 0, 2, 0) === 0, 'wear only ever thins a puff');
+}
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }

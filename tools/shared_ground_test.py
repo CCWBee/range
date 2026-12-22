@@ -121,6 +121,46 @@ def waves():
     s = -20 + 19 * (np.arange(n) / n); s = s[::-1] if run[1] < 0 else s; e = w.solve(np.repeat(s[:, None], n, 1), 0., came=250.); near, far = (12, 200) if run[1] < 0 else (228, 40)
     turn = lambda k: abs(e['dx'][k, 120]); say(turn(near) < turn(far) and e['grown'][near, 120] > e['grown'][far, 120], 'over a beach the fronts swing to face it and grow', f"{e['grown'][near, 120]:.2f} against {e['grown'][far, 120]:.2f}")
 
+def smoke():
+    from PIL import Image
+    info = json.load(open(f'{HOME}/smoke.json'))
+    for size, tail in (('full', ''), ('half', '.half')):
+        A, B = (np.asarray(Image.open(f'{HOME}/smoke/{f}{tail}.webp').convert('RGBA')).astype('f4') / 255 for f in 'ab'); N = info['sizes'][size]['cell']
+        cells = lambda q: [q[k // 4 * N:k // 4 * N + N, k % 4 * N:k % 4 * N + N] for k in range(12)]; thick = lambda q: q ** 2 * info['deep']; cover = lambda q: 1 - np.exp(-thick(q)); rim = max(2, N // 64)
+        def edges(a):
+            for k, c in enumerate(cells(a[..., 3])):
+                m = np.ones((N, N), bool); m[rim:-rim, rim:-rim] = False
+                if cover(c)[m].max() > .004: return f"{info['shapes'][k]['name']} reaches the edge of its cell: {cover(c)[m].max():.3f}"
+            return ''
+        hold(f'{size}: every shape is empty round the edge of its cell', edges, A, a_sheet_shifted_by_a_tenth_of_a_cell=np.roll(A, N // 10, 1))
+        def soft(a):   # a cut edge jumps from nothing to solid in one texel
+            for k, c in enumerate(cells(cover(a[..., 3]))):
+                j = np.abs(np.diff(c, axis=0))[:, :-1]; i = np.abs(np.diff(c, axis=1))[:-1]
+                if (np.maximum(i, j) > .55).mean() > .0005: return info['shapes'][k]['name']
+            return ''
+        hold(f'{size}: edges are soft all the way round', soft, A, a_hard_cut=np.where(A > .6, A, 0))
+        def carried(d):   # the colour just outside an edge is the colour just inside it, so no dark line is filtered in
+            for q, a in ((d[0][..., :3], d[0][..., 3]), (d[1][..., :3], d[0][..., 3])):
+                c = cover(a); inner = (c > .05) & (c < .4); outer = (c < .01) & ndi.binary_dilation(inner, iterations=3)
+                if q[outer].mean() < .75 * q[inner].mean(): return f'{q[outer].mean():.2f} outside, {q[inner].mean():.2f} inside'
+            return ''
+        hold(f'{size}: light is carried out past the edge', carried, (A, B), black_outside=(np.where(cover(A[..., 3:]) > .02, A, 0), np.where(cover(A[..., 3:]) > .02, B, 0)))
+        def six(d):
+            left, right, above, below, behind, front = d
+            for k in range(12):
+                w = cover(cells(A[..., 3])[k]) * (thick(cells(A[..., 3])[k]) > .5); g = np.mgrid[0:N, 0:N] / N - .5; at = lambda q, ax: (cells(q)[k] * w * g[ax]).sum() / (cells(q)[k] * w).sum(); mean = lambda q: (cells(q)[k] * w).sum() / w.sum()
+                if not (at(left, 1) < at(right, 1) - .01 and at(above, 0) < at(below, 0) - .01): return f"{info['shapes'][k]['name']}: a side light falls on the wrong side"
+                if not mean(front) > mean(behind): return f"{info['shapes'][k]['name']}: brighter from behind than from the front"
+                all_ = sum(map(mean, d)) / 6
+                if not .12 < all_ < .92 or max(map(mean, d)) > 1: return f"{info['shapes'][k]['name']}: {all_:.2f} from all sides together"
+            return ''
+        D = (A[..., 0], A[..., 1], A[..., 2], B[..., 0], B[..., 1], B[..., 2])
+        hold(f'{size}: each light falls on its own side, the front is brightest, and all six give back no more than they had', six, D, left_and_right_changed_over=(D[1], D[0], *D[2:]), above_and_below_changed_over=(*D[:2], D[3], D[2], *D[4:]), lights_twice_as_strong=tuple(q * 2.4 for q in D))
+        def differ(a):
+            c = [ndi.zoom(cover(q), 48 / N, order=1).ravel() for q in cells(a[..., 3])]; m = np.corrcoef(c) - np.eye(12); alike = [(info['shapes'][i]['name'], info['shapes'][j]['name']) for i in range(12) for j in range(i) if m[i, j] > .985]; return str(alike[0]) if alike else ''
+        twice = A.copy(); twice[:N, N:2 * N] = twice[:N, :N]; hold(f'{size}: no two shapes are the same', differ, A, one_used_twice=twice)
+        heat = [(cells(B[..., 3])[k] * cover(cells(A[..., 3])[k])).sum() / cover(cells(A[..., 3])[k]).sum() for k in range(3)]; say(min(heat) > .08, f'{size}: the billows carry fire', ' '.join(f'{h:.2f}' for h in heat))
+
 if __name__ == '__main__':
     for job in sys.argv[1:] or ['pave', 'waves', 'smoke']: print(job); globals()[job]()
     if failed: print(failed, 'failed'); sys.exit(1)

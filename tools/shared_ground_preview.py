@@ -197,6 +197,58 @@ def oblique(top, C, x0, z0, step, sea, cam, right, up, ahead, tan, W, H, out):
                     last = t; t += max(.5, min(12., (p[1] - max(g, sea)) * .5 + .4)) if v[1] < .15 else 1e4
                 for e in range(3): out[j, i, e] += c[e] / 4
 
+SKY, GROUND, SLOT, FIRE = np.array([.21, .26, .34]), np.array([.03, .03, .028]), np.array([2.1, 1.15, .50]), np.array([1., .36, .075])
+
+@njit(cache=True, parallel=True)
+def puff(img, A, B, N, cx, cy, rad, long, floor, spin, mirror, col, row, thick, wear, deep, light, dark, fire):
+    """One lit puff over the picture. `light` is a colour for each of the six stored sides."""
+    H, W = img.shape[:2]; c, s = math.cos(spin), math.sin(spin); r = rad * 1.45 * max(1., long)
+    for y in prange(max(0, int(cy - r)), min(H, floor, int(cy + r) + 1)):
+        t = np.zeros(8)
+        for x in range(max(0, int(cx - r)), min(W, int(cx + r) + 1)):
+            u, v = (x + .5 - cx) / rad, (cy - y - .5) / rad; p, q = u * c + v * s, (-u * s + v * c) / long
+            if mirror: p = -p
+            if abs(p) >= .985 or abs(q) >= .985: continue
+            fx, fy = (p + 1) / 2 * N - .5 + col * N, (1 - q) / 2 * N - .5 + row * N; i, j = int(fx), int(fy); a, b = fx - i, fy - j; t[:] = 0.
+            for k in range(4):
+                w = (a if k & 1 else 1 - a) * (b if k > 1 else 1 - b)
+                for e in range(4): t[e] += w * A[j + (k >> 1), i + (k & 1), e]; t[4 + e] += w * B[j + (k >> 1), i + (k & 1), e]
+            cover = 1 - math.exp(-thick * max(0., t[3] * t[3] * deep - wear * 1.6) * 1.4)
+            if cover < .002: continue
+            for e in range(3):
+                lit = t[0] * light[0, e] + t[1] * light[1, e] + t[2] * light[2, e] + t[4] * light[3, e] + t[5] * light[4, e] + t[6] * light[5, e]
+                heat = fire * t[7] ** 1.7; glow = heat * (1., .36, .075)[e] + max(0., heat - 6) * (0., .16, .06)[e]
+                img[y, x, e] = img[y, x, e] * (1 - cover) + (lit * dark[e] + glow) * cover
+
+def smoke():
+    info = json.load(open(f'{HOME}/smoke.json')); N = info['sizes']['full']['cell']; A, B = (np.asarray(Image.open(f'{HOME}/smoke/{f}.webp').convert('RGBA'), 'f4').astype('f8') / 255 for f in 'ab')
+    times = dict(fuel=[.05, .2, .5, 1, 2, 3.5, 5, 7], soil=[.03, .15, .4, .8, 1.4, 2.2, 3.4, 5], masonry=[.03, .15, .4, .9, 1.8, 3, 4.6, 6.6], gun=[.02, .06, .12, .22, .4, .6, .9, 1.3], missile=[.05, .2, .4, .6, 1, 1.8, 3, 4.2], water=[.05, .2, .5, 1, 1.7, 2.5, 3.6, 5])
+    call = lambda share: json.loads(subprocess.run(['node', f'{TOOLS}/shared_ground_puffs.mjs', json.dumps(times), str(share)], capture_output=True, text=True, check=True).stdout)
+    got = call(1); w = got['shares']; lights = lambda q: sum(np.array(q[k])[:, None] * c for k, c in (('slot', SLOT), ('up', SKY * 1.0), ('down', GROUND))) + SKY * np.array([.18, .18, .1, .05, .12, .22])[:, None]
+    # Every shape on its own: under the sky and the slot, and once more with a fire inside.
+    S = 300; sheet = np.zeros((6 * S + 10, 4 * S, 3)); sheet[:] = np.array([.075, .082, .098])
+    for k in range(12):
+        for f in range(2):
+            c, r = k % 4, k // 4 + 3 * f; kind = info['shapes'][k]['name']; dark = np.array([.05, .046, .044]) if k < 5 else np.array([.18, .14, .10]) if k < 7 else np.array([.38, .35, .31]) if k < 9 else np.array([.58, .61, .63])
+            puff(sheet, A, B, N, (c + .5) * S, (r + .5) * S + 10 * f, S * .5, 1., 9999, 0., False, k % 4, k // 4, 1.6, 0., info['deep'], lights(w), dark, 9. * f)
+    keep(Image.fromarray(film(sheet * 1.5)), 'smoke-shapes')
+    span = dict(fuel=(38, .08), soil=(27, .08), masonry=(37, .10), gun=(4.6, .10), missile=(230, .5), water=(33, .07))
+    for share, tag in ((1, ''), (.3, '-phone')):
+        got = got if share == 1 else call(share); print(tag or 'desktop', {k: max(len(q) for q in v) for k, v in got.items() if k != 'shares'})
+        for name, list_ in times.items():
+            wide, foot = span[name]; PW, PH = (1320, 96) if name == 'missile' else (330, 380); m = PW / wide; frames = []
+            for q in got[name]:
+                img = np.zeros((PH, PW, 3)); base = PH * (1 - foot); y = np.arange(PH)[:, None]; up = np.clip((base - y) / PH, 0, 1); img[:] = [.10, .12, .15] if name == 'missile' else (np.array([.115, .135, .165]) * (1 - .35 * up) + np.array([.30, .17, .075]) * np.exp(-((up - .07) / .035) ** 2))[:, None, :].reshape(PH, 1, 3)
+                if name != 'missile': img[int(base):] = [.030, .045, .055] if name == 'water' else [.040, .040, .026]
+                heat = sum(p['fire'] * p['size'] ** 2 for p in q)
+                for p in sorted(q, key=lambda p: p['z']):   # far ones first
+                    x = PW / 2 + (p['x'] - (105 if name == 'missile' else 0)) * m; L = lights(p); near = heat - p['fire'] * p['size'] ** 2
+                    # The blast's own fire lights the smoke round it from its foot.
+                    d2 = p['x'] ** 2 + (p['y'] - 3) ** 2 + p['z'] ** 2 + 30; L = L + np.array(p['down'])[:, None] * FIRE * min(22., near * .30 / d2); k = p['shape']
+                    puff(img, A, B, N, x, base - p['y'] * m, p['size'] * m, p['stretch'], 9999 if name == 'missile' else int(base + 2 + p['z'] * .8), p['spin'], p['mirror'], k % 4, k // 4, p['thick'], p['wear'], info['deep'], L, np.array(p['dark']), p['fire'])
+                frames.append(img)
+            keep(Image.fromarray(film(np.concatenate(frames if name == 'missile' else [np.concatenate(frames[:4], 1), np.concatenate(frames[4:], 1)]) * 1.5)), f'blast-{name}{tag}')
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); set_num_threads(8)
     for job in sys.argv[1:] or ['plan', 'runway', 'surf', 'smoke']: globals()[job]()
