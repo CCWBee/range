@@ -38,11 +38,13 @@ const TIERS = {
 const HELPERS = `
 window.requestAnimationFrame = () => 0;
 window.__ui = (on) => { for (const id of ['hud','touch','status','fps','intro']) { const e = document.getElementById(id); if (e) e.style.visibility = on ? '' : 'hidden'; } };
+// The aircraft can only be changed from the menu.
+window.__choose = (type) => { const r = range; if (r.input.running) r.returnToMenu(); r.setAircraft(type); if ((r.aircraft.type || 'typhoon') !== type) throw new Error('the page kept the ' + r.aircraft.type); };
 window.__pose = (p) => {
   const r = range, V = r.camera.position.constructor, f = r.flight;
   window.__beside?.removeFromParent(); window.__beside = null;
   const stand = (type) => {
-    r.setAircraft(type); r.stage(p.ramp ? 'ramp' : 'cloud'); r.input.keys.clear(); r.input.devCamera = true;
+    window.__choose(type); r.stage(p.ramp ? 'ramp' : 'cloud'); r.input.keys.clear(); r.input.devCamera = true;
     if (!p.ramp) f.attitude.identity();
     f.gearPosition = p.gear || 0; f.spool = p.spool ?? .75; f.reheat = 0; Object.assign(f, p.controls || { elevon: 0, aileron: 0, rudderAngle: 0 });
     r.aircraft.update(1/60, f, r.camera, 0);
@@ -70,7 +72,7 @@ window.__pose = (p) => {
 // Flown by the page itself for a few seconds towards an aim, then drawn from its own camera.
 window.__fly = (turn, seconds) => {
   const r = range, f = r.flight; window.__beside?.removeFromParent(); window.__beside = null;
-  r.setAircraft('wyvern'); r.stage('cloud'); r.input.devCamera = false; r.input.devPosition = null; r.input.keys.clear();
+  window.__choose('wyvern'); r.stage('cloud'); r.input.devCamera = false; r.input.devPosition = null; r.input.keys.clear();
   r.input.virtualLock = true; r.input.setPaused(false); f.throttle = f.spool = .9;
   const from = f.velocity.clone().normalize(), paint = r.post.render; r.post.render = () => {};
   for (let i = 0; i < seconds * 60; i++) { r.input.worldAim = from.clone().applyAxisAngle(new r.camera.position.constructor(0, 1, 0), -Math.min(1, i / 60) * turn); r.renderOnce(1 / 60); }

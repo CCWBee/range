@@ -15,7 +15,7 @@ Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The b
 Owed before it lands: the page has not been drawn in a browser with the new aircraft. The job waited in the oracle's queue for over an hour
 and was cancelled. Build, `git add -N -f dist/index.html dist/mobile.html`, then one browser job:
 `node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile`
-(`&` hides all but the last exit code, so read each one's PASS lines). A before set needs a build of `67dff7a` passed as `--dist`.
+(`qa_wyvern.mjs` itself has never been run; `&` hides all but the last exit code, so read each one's PASS lines). A before set needs a build of `67dff7a` passed as `--dist`.
 Look first at the blurred propellers, the canopy glass and the phone's 768 px skin, which only a page shows.
 
 21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
