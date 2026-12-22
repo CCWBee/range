@@ -90,7 +90,7 @@ export function placements() {
   add('windsock', [[-30, -520, 0]]);
   add('bowser', [[270, -940, 60]]);
   add('tractor', [[245, -920, 30]]);
-  add('gpu_cart', [[220, -955, 0], [245, -1000, 0]]);
+  add('gpu_cart', [[220, -955, 0], [268, -1000, 0]]);
   add('fire_tender', [[170, -1040, 180]]);
   add('sign', [[65, -700, 0], [70, -1500, 0]]);
 

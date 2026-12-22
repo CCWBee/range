@@ -34,8 +34,9 @@ const POSES = {
   'st-aubins-fort': { eye: [2590, -52, -3010], at: [2499, -70, -2932] },
   'crash-tender': { eye: [158, 4, -1052], at: [170, 1.5, -1040] },
   'tug': { eye: [237, 3, -927], at: [245, 1, -920] },
-  'control-tower': { eye: [285, 14, -1100], at: [364, 18, -1199] },
-  'bowser': { eye: [262, 3, -952], at: [270, 1.3, -940] },
+  'control-tower': { eye: [440, 14, -1130], at: [362, 17, -1200] },
+  'bowser': { eye: [283, 3, -931], at: [270, 1.3, -940] },
+  'power-unit': { eye: [281, 3, -991], at: [268, 1.2, -1000] },
   'coaster': { eye: [4466, -66, -4366], at: [4400, -74, -4304] },
   'hind': { air: 'hind', from: [-13, 4, -15] },
   'mig': { air: 'mig15', from: [-9, 4, -11] },
@@ -43,7 +44,7 @@ const POSES = {
   'gear-side': { jet: [-8.5, -.5, -3], gear: 1 },
   'gear-front': { jet: [-4, -1.0, -11], gear: 1 },
   // The nose two degrees down about the point the flight model rolls the nose wheel on, as in braking.
-  'gear-nose-down': { jet: [-2.6, -1.45, -4.6], look: [0, -1.65, -3.5], gear: 1, pitch: -2, about: [0, -1.83, -4.35] },
+  'gear-nose-down': { jet: [-1.9, -1.2, -7.2], look: [0, -1.75, -3.4], gear: 1, pitch: -2, about: [0, -1.83, -4.35] },
   'gear-up-below': { jet: [-7, -7, -9], gear: 0, air: true },
 };
 const TIERS = {

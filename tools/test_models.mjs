@@ -176,6 +176,24 @@ check('the airfield vehicles are four different vehicles, standing on their whee
   return report;
 });
 
+check('no airfield vehicle stands in a building', () => {
+  const buildings = triangles('jersey_airport'), inside = [];
+  let stood = 0;
+  for (const { asset, places } of placements()) {
+    if (!['bowser', 'tractor', 'gpu_cart', 'fire_tender'].includes(asset)) continue;
+    const { min, max } = library.bounds(asset);
+    for (const [x, z, yaw = 0] of places) {
+      const turn = -yaw * Math.PI / 180, c = Math.cos(turn), s = Math.sin(turn);
+      const hits = [0, .25, .5, .75, 1].flatMap((u) => [0, .5, 1].map((w) => [min.x + (max.x - min.x) * w, min.z + (max.z - min.z) * u]))
+        .filter(([a, b]) => buildings.some((t) => heightOver(t, x + a * c + b * s, z - a * s + b * c) !== null));
+      if (hits.length) inside.push(`${asset} at ${x}, ${z}`);
+      stood++;
+    }
+  }
+  assert.deepEqual(inside, []);
+  return { vehicles: stood };
+});
+
 check('the control tower stands on its mapped plan at its published height', () => {
   const { places: [[x, z]] } = placements().find((p) => p.asset === 'tower');
   const v = triangles('tower').flatMap((t) => t.slice(0, 3)), aloft = v.filter((p) => p[1] > 20);
