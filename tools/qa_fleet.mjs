@@ -1,7 +1,7 @@
-import { pathToFileURL } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-// The harness folder comes from JFD_DESIGN_QA when it is set, else from the design library beside the project.
+import { pathToFileURL } from 'node:url';
+// The design library's browser tools: beside this tree, or at JFD_DESIGN_QA on a runner.
 const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
   ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
   : '../../design/tools/qa/cdp.mjs');
