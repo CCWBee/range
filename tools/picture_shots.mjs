@@ -76,8 +76,11 @@ try {
     report.ready = { serverBytes: sent, gpu: await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'), webgpu: await run('"gpu" in navigator') }; save();
     if (flag('--drive') || angle === 'd3d11') {
       await sleep(2500); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('page', 'data:image/png;base64,' + data);
+      // Gaps between the page's own animation frames while it is flown by keys, with none of the timing code running.
+      await run('(()=>{window.gaps=[];let was=performance.now();const n=(t)=>{const now=performance.now();gaps.push(now-was);was=now;if(window.gaps)requestAnimationFrame(n)};requestAnimationFrame(n);})()');
       const key = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k }, sessionId);
       await key('keyDown', 'ShiftLeft', 'Shift'); await sleep(14000); await key('keyDown', 'KeyS', 's'); await sleep(9000); await key('keyUp', 'KeyS', 's'); await sleep(3000);
+      report.live = await run('(()=>{const g=window.gaps.slice(5).sort((a,b)=>a-b);const q=(p)=>+g[Math.min(g.length-1,g.length*p|0)].toFixed(1);window.gaps=[];return{frames:g.length,median:q(.5),p95:q(.95),p99:q(.99),worst:g.slice(-6).map((v)=>+v.toFixed(1)),over50:g.filter((v)=>v>50).length};})()'); console.log('live', JSON.stringify(report.live));
       report.drive = await run('({x:slice.flight.position.x,y:slice.flight.position.y,z:slice.flight.position.z,ias:slice.flight.ias,crashed:slice.flight.crashed,why:slice.flight.crashReason,air:slice.flight.airborneTime})');
       const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('drive', 'data:image/png;base64,' + shot.data); await key('keyUp', 'ShiftLeft', 'Shift');
     }

@@ -100,7 +100,9 @@ function ready(n) {
   }
 }
 const enlist = () => scene.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group && o !== clouds.lay) queue.push(o); });
-const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+// One channel for every wait: a new one each time leaves so much to clear away that the clearing itself stops the page.
+const bell = new MessageChannel(); let woken = null; bell.port1.onmessage = () => { const r = woken; woken = null; r?.(); };
+const breathe = () => new Promise((r) => { woken = r; bell.port2.postMessage(0); });
 async function settle(limit = 90000) {
   const stop = performance.now() + limit; camera.updateMatrixWorld();
   while (performance.now() < stop) { land.update(camera, renderer, 6); ready(8); if (land.settled && window.slice.ready && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
@@ -140,18 +142,18 @@ const at = (list, k) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 
 // Draws and waits for the picture to be finished, sixty times a second, and says where the time of each slow one went.
 async function time(frames, step, draw_ = draw) {
   const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], rows = []; let triangles = 0, calls = 0;
-  const heap = () => performance.memory?.usedJSHeapSize ?? 0; let held_ = heap();
+  const heap = () => performance.memory?.usedJSHeapSize ?? 0; let held_ = heap(), cleared = 0;
   const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   step(0); await settle(); for (let i = 0; i < 40; i++) { step(i % 4); draw_(); finish(); await breathe(); }
   for (let f = 0, before = performance.now(); f < frames; f++) {
     const start = performance.now(), loaded = land.loaded, made = land.made, dropped = land.dropped, warmed = queue.length; step(f); draw_(); const sent = performance.now(); finish(); const end = performance.now();
-    const now = heap(), grown = now - held_; held_ = now; times.push(end - start); cpu.push(sent - start);
+    const now = heap(), grown = now - held_; held_ = now; if (grown < -2e6) cleared++; times.push(end - start); cpu.push(sent - start);
     rows.push({ frame: f, ms: +(end - start).toFixed(1), land: +cost.land.toFixed(1), scene: +cost.scene.toFixed(1), wait: +(end - sent).toFixed(1), since: +(start - before).toFixed(1), tiles: land.loaded - loaded, made: land.made - made, dropped: land.dropped - dropped, warmed: warmed - queue.length, heapKB: Math.round(grown / 1024) });
     triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls); before = end;
     // Keep to sixty frames a second, so the island arrives at the rate it would for a person flying it.
     do await breathe(); while (performance.now() - start < 1000 / 60);
   }
-  return { frames, median: at(times, .5), p95: at(times, .95), p99: at(times, .99), worst: at(times, 1), cpuMedian: at(cpu, .5), cpuP95: at(cpu, .95), over16: times.filter((t) => t > 16).length, over50: times.filter((t) => t > 50).length, over100: times.filter((t) => t > 100).length, triangles, calls, legs: Array.from({ length: 6 }, (_, i) => at(times.slice(i * frames / 6 | 0, (i + 1) * frames / 6 | 0), .5)), slow: rows.sort((a, b) => b.ms - a.ms).slice(0, 12) };
+  return { frames, cleared, median: at(times, .5), p95: at(times, .95), p99: at(times, .99), worst: at(times, 1), cpuMedian: at(cpu, .5), cpuP95: at(cpu, .95), over16: times.filter((t) => t > 16).length, over50: times.filter((t) => t > 50).length, over100: times.filter((t) => t > 100).length, triangles, calls, legs: Array.from({ length: 6 }, (_, i) => at(times.slice(i * frames / 6 | 0, (i + 1) * frames / 6 | 0), .5)), slow: rows.sort((a, b) => b.ms - a.ms).slice(0, 12) };
 }
 async function fly(seconds = 60, { path = 'plain' } = {}) {
   const line = path === 'hard' ? HARD : PATH, whole = seconds * 60, p = V3(), tangent = V3(), ahead = V3(); let inside = 0;
