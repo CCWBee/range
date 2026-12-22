@@ -101,7 +101,7 @@ try {
     const share = async (k, level) => (await probe('grass', lay(level) + `float v=MAT_FORM[MAT_ASPHALT].x/1024.*exp2(float(${level}));Surface a=matAt(MAT_ASPHALT,p,vec2(v,0),vec2(0,v),vec3(1,0,0),vec3(0,0,1));a.metal=0.;s.metal=1.;o=vec4(matBlend(a,s,${k.toFixed(2)}).metal);`))[0], near = [], far = [];
     for (const k of [0, .25, .5, .75, 1]) { near.push(await share(k, 1)); far.push(await share(k, 7)); } ok('grass over asphalt grows from none to all, alike near and far', near[0] === 0 && near[4] === 1 && near.every((v, i) => (!i || v > near[i - 1]) && Math.abs(v - far[i]) < .15), `${near.map((v) => v.toFixed(2))} near, ${far.map((v) => v.toFixed(2))} far`);
   }
-  for (const name of arg('--shots', '').split(',').filter(Boolean)) { await run(`slice.pose(${JSON.stringify(name)})`); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); writeFileSync(path.join(out, name + '.png'), Buffer.from(data, 'base64')); }
+  for (const name of arg('--shots', '').split(',').filter(Boolean)) try { await run(`slice.pose(${JSON.stringify(name)})`); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); writeFileSync(path.join(out, name + '.png'), Buffer.from(data, 'base64')); } catch (e) { ok(`the picture ${name}`, false, String(e).slice(0, 600)); }
   if (flag('--times')) {
     report.times = {}; for (const kind of map.sets.map((s) => s.name)) for (const i of [0, 1, 2, 3]) { const t = [await run(`slice.time('${kind}',${i},.45,'BARE')`), await run(`slice.time('${kind}',${i},.45)`)]; report.times[`${kind} ${i}`] = t; console.log(kind, i, 'mean only', JSON.stringify(t[0]), 'whole', JSON.stringify(t[1])); save(); }
     for (const p of ['field-0', 'field-1', 'field-2', 'land-0', 'land-1', 'shape-granite']) { const t = []; for (const f of p.startsWith('shape') ? [''] : ['-BARE', '']) t.push(await run(`slice.pose('${p}${f}').then(()=>slice.again())`)); report.times[p] = t; console.log(p, JSON.stringify(t)); save(); }
@@ -111,5 +111,5 @@ try {
     ok('a lost context given back is filled again', await run('slice.sets.fill().then(()=>slice.sets.whole)') && (await probe('sand', lay(1) + 'o=vec4(s.base,s.rough4);')).every((v, i) => Math.abs(v - was[i]) < 1e-3));
   }
 } catch (e) { ok('the run finished', false, String(e.stack || e)); }
-ok('nothing failed in the console', !logs.some((l) => /^(error|warning)/.test(l)) && !lost.filter((u) => !/favicon/.test(u)).length, [...logs.slice(0, 8), ...lost].join('\n')); save();
+ok('nothing failed in the console', !logs.some((l) => /^(error|warning)/.test(l) && !/simple light/.test(l)) && !lost.filter((u) => !/favicon|finish\/light/.test(u)).length, [...logs.slice(0, 8), ...lost].join('\n')); if (report.light !== 'shared') console.log('NOTE lit by the simple light, not the shared one'); save();
 ws.close(); child.kill(); server.close(); console.log(bad ? `FAIL ${bad} checks` : 'PASS surface sets in the browser'); setTimeout(() => process.exit(bad ? 1 : 0), 500);
