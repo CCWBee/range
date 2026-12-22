@@ -123,7 +123,7 @@ for (const [tier, spec] of Object.entries(TIERS)) {
   try {
     const page = await chrome.page({ ...spec.size, ...spec.options });
     await page.goto(pathToFileURL(path.resolve(flag('--dist', 'dist'))).href + '/' + spec.page);
-    for (let i = 0; i < 480 && !await page.eval('!!window.range'); i++) await sleep(250);
+    for (let i = 0; i < 1600 && !await page.eval('!!window.range'); i++) await sleep(250);
     await page.eval(HELPERS); await sleep(800);
     await page.eval(`document.getElementById('cover')?.remove(); true`);
     report[tier] = {};

@@ -24,7 +24,7 @@ RANGE, the self-contained three.js flight demo over Jersey, as a live site.
   The December 2026 build-weight pass (opaque skins as JPEG, the settlement's unused uv dropped,
   minified three.js) took it to 23,555,636 bytes (22.5 MiB) and `dist/mobile.html` to 10,906,179; with
   the world batch's terrain and texture cuts landed beside it (`land/2026-11-28`) the pair was 23,256,626
-  and 10,834,437 bytes; with the rebuilt Wyvern and its painted skin it is 25,244,329 and 11,672,093, which is 970,071 bytes under
+  and 10,834,437 bytes; with the rebuilt Wyvern and its painted skin it is 25,244,519 and 11,672,283, which is 969,881 bytes under
   the cap (26,214,400), so the cap no longer forces the proxy; keeping it is Charles's call (audit item R13).
   It 301s http to https, answers only `/`, `/index.html`, `/mobile.html`, `/mobile`,
   `/apple-touch-icon.png`, `/RANGE.zip` and anything under `/social/` (the og:video and its poster;
@@ -107,7 +107,7 @@ rebuild does not drift with PyPI; bump the pins deliberately.
   `ccwbee.github.io/range` to `range.charlesbee.org`, and the proxy would fetch its own redirect.
 - Making the repo private deletes its Pages config (the qr-decoder outage of 28 July 2026), which
   takes down both addresses.
-- The per-file cap is why this was a proxy. The desktop bundle is now under 25 MiB (25,244,329 bytes on `feat/wyvern`, 22 December 2026, 970,071 to spare: another skin of that size would pass it),
+- The per-file cap is why this was a proxy. The desktop bundle is now under 25 MiB (25,244,519 bytes on `feat/wyvern`, 22 December 2026, 969,881 to spare: another skin of that size would pass it),
   so an assets Worker could host `dist/` directly and the proxy could go; that is Charles's decision (audit item R13).
 - Not built: meshopt compression of the library. Measured on 5 December 2026 on the bytes each page embeds, as base64
   then gzip: 0.93 MB less on the desktop page and 0.40 MB less on the phone's (0.3 MB less in brotli), against a
