@@ -6,11 +6,15 @@ Writes buildings.bin.gz, one row a building, and storeys.bin.gz, the light of ea
 number that comes from the building's seed, the storey and the column (`pane` in rebuild/shared/town/reference.mjs,
 `panes` here), so the sum over a storey and over the building is exact and nothing changes brightness when windows merge.
 """
+import json
+import math
+
 import numpy as np
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 
-from shared_town_common import OUT, Table, area, chance, ground, save_manifest, seed_of, write_gz
+import coast_models
+from shared_town_common import OUT, ROOT, Table, area, chance, ground, save_manifest, seed_of, write_gz
 from shared_town_districts import DISTRICTS, NAMES, ROOFS, TALL, VILLAGE, WALLS, district_index, style_of
 from shared_town_landmarks import SITES, WALLS as BLOCKS
 from shared_town_map import solid, world
@@ -34,9 +38,32 @@ BY_BUILDING = {'house': 'house', 'detached': 'house', 'semidetached_house': 'hou
                'hangar': 'industry', 'parking': 'parking', 'barn': 'farm', 'farm_auxiliary': 'farm', 'public': 'public', 'civic': 'public'}
 
 
+# How far round its own landmark models the game's settlement draws nothing, in drawn metres (model_settlement.py).
+CLEARED = dict(coast_models.MODELLED, **{'Corbière Lighthouse': 20, 'Fort Henry': 30})
+
+
+def drawn_by_game(w):
+    """Ids of the mapped buildings the game draws as its own models: the airport, the wartime structures, the
+    battery and castle buildings, and whatever stands round a landmark it has a model of."""
+    asset = lambda name: json.loads((ROOT / f'assets/{name}.json').read_text(encoding='utf-8'))
+    footprint = {f['id']: f['points'] for f in asset('settlement')['features'] if f['kind'] == 'building'}
+    sites = {}
+    for site in asset('landmarks'):
+        if site['name'] in CLEARED:
+            sites.setdefault(site['name'], site['point'])         # the first of a name, as the settlement takes it
+    assert len(sites) == len(CLEARED), sorted(sites)
+    found = {f['id'] for f in asset('airport_geometry')['buildings']} | coast_models.not_houses()
+    for i, b in enumerate(w.buildings):
+        p = footprint.get(b['id'])
+        c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p)) if p else w.centres[i]
+        if any(math.dist(c, at) < CLEARED[name] for name, at in sites.items()):
+            found.add(b['id'])
+    return found
+
+
 def use_of(b, size, district, land):
     t, kind = b['t'], b['t']['building']
-    if kind in DARK or t.get('man_made') in ('storage_tank', 'tower') or t.get('historic') in ('ruins', 'martello_tower', 'castle', 'fort'):
+    if kind in DARK or t.get('military') == 'bunker' or 'bunker_type' in t or t.get('man_made') in ('storage_tank', 'tower') or t.get('historic') in ('ruins', 'martello_tower', 'castle', 'fort'):
         return 'dark'
     for key, table in (('amenity', {'parking': 'parking', 'place_of_worship': 'church', 'school': 'school', 'college': 'school', 'hospital': 'hospital', 'townhall': 'public', 'library': 'public',
                                     'police': 'public', 'theatre': 'public', 'cinema': 'public', 'marketplace': 'shop', 'pub': 'shop', 'bar': 'shop', 'restaurant': 'shop', 'cafe': 'shop',
@@ -95,7 +122,7 @@ FIELDS = [('id', 'i32', 1, 1, 'OpenStreetMap way, or minus the relation'), ('x',
           ('roof', 'u8', 1, 1, 'index into districts.roofs'), ('colour', 'u8', 1, 1, 'index into districts.walls'), ('lit', 'u8', 1, 1, 'of 256, rooms lit above the ground storey'),
           ('level', 'u8', 1, 1, 'pane strength above'), ('lit0', 'u8', 1, 1, 'of 256, ground storey'), ('level0', 'u8', 1, 1, 'ground storey'),
           ('warmth', 'u8', 1, 1 / 255, 'mean position along the lamp colour ramp'), ('spread', 'u8', 1, 1 / 255, 'half range of warmth from room to room'),
-          ('flags', 'u8', 1, 1, '1 height from a published list, 2 storeys mapped, 4 in St Helier parish, 8 has a landmark model'), ('spare', 'u8', 1, 1, '')]
+          ('flags', 'u8', 1, 1, '1 height from a published list, 2 storeys mapped, 4 in St Helier parish, 8 has a landmark model, 16 drawn by the game itself: draw nothing and light nothing'), ('spare', 'u8', 1, 1, '')]
 
 
 def outside_wall(i, w):
@@ -118,6 +145,7 @@ def build():
     heights = ground(w.centres)
     crowd = w.houses_near(w.centres, 90)
     modelled = {i for s in SITES.values() for i in s['replaces']}
+    theirs = drawn_by_game(w) - modelled                       # a landmark inside one of those circles is still drawn here
     rows, storey_rows = {f[0]: [] for f in FIELDS}, []
     for i, b in enumerate(w.buildings):
         x, z = w.centres[i]
@@ -155,7 +183,7 @@ def build():
         lit, level, lit0, level0, warmth, spread = USES[use]
         seed = seed_of(b['id'], b.get('part', 0), 77)
         run = outside_wall(i, w)
-        columns = int(run // BAY) if (lit or lit0) and (b['id'] in BLOCKS or b['id'] not in modelled) else 0
+        columns = int(run // BAY) if (lit or lit0) and (b['id'] in BLOCKS or b['id'] not in modelled) and b['id'] not in theirs else 0
         if use == 'house' and seed % 1000 < AWAY * 1000:
             lit = lit0 = 0
         numbers = (round(lit * 256) if lit < 1 else 255, level, round(lit0 * 256), level0)
@@ -164,7 +192,7 @@ def build():
         colour = wall if use != 'industry' else ['pale metal', 'grey render', 'dark metal'][seed % 3]
         for name, value in dict(id=b['id'], x=x, z=z, ground=heights[i, 0], seed=seed, glow=light.sum(), columns=columns, first=len(storey_rows), wall=run, height=height, storeys=storeys,
                                 use=USE.index(use), district=index, roof=ROOFS.index(roof), colour=list(WALLS).index(colour), lit=numbers[0], level=level, lit0=numbers[2], level0=level0,
-                                warmth=warmth, spread=spread, flags=flags | (8 if b['id'] in modelled else 0), spare=0).items():
+                                warmth=warmth, spread=spread, flags=flags | (8 if b['id'] in modelled else 0) | (16 if b['id'] in theirs else 0), spare=0).items():
             rows[name].append(value)
         storey_rows += light.tolist()
     entry = Table('buildings', FIELDS, 'In the order of the ids. Footprints are in extract.json.gz under the same ids.').save({k: np.array(v) for k, v in rows.items()})
@@ -175,7 +203,7 @@ def build():
     inside = np.array(rows['flags']) & 4 > 0
     return dict(buildings=len(rows['id']), storeys=len(storey_rows), parish=int(inside.sum()), candela=round(sum(rows['glow']) * UNIT),
                 use={u: rows['use'].count(k) for k, u in enumerate(USE)}, district={n: int(np.sum((np.array(rows['district']) == k) & inside)) for k, n in enumerate(NAMES)},
-                dark=sum(1 for g in rows['glow'] if g == 0))
+                dark=sum(1 for g in rows['glow'] if g == 0), drawn_by_game=int(np.sum(np.array(rows['flags']) & 16 > 0)))
 
 
 if __name__ == '__main__':

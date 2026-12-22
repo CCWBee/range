@@ -220,7 +220,36 @@ test('panes add up to the packed storeys, and storeys to the glow, exactly', ({ 
   })).length, 'buildings that brighten or dim'), { light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) },
   () => ({ light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) * (d > 600 ? 1.05 : 1) }));
 }
-test('garages, bunkers and ruins show no light', ({ list }) => say(list.filter((b) => town.buildings.uses[b.use] === 'dark' && b.glow).length, 'dark buildings lit'), { list: every }, () => ({ list: every.map((b) => ({ ...b, glow: b.glow + 1 })) }));
+{
+  // Which rows must be dark, and which the game already draws, are worked out from the game's own lists and the mapped
+  // tags, not from the table's own columns.
+  const asset = (name) => JSON.parse(readFileSync(new URL(`../assets/${name}.json`, import.meta.url), 'utf8'));
+  const bunkers = new Set(asset('bunkers').map((b) => b.id));
+  const tags = new Map(map.buildings.map((b) => [b.id, b.t]));
+  const shut = (t) => ['garage', 'garages', 'shed', 'bunker', 'ruins', 'collapsed', 'roof', 'canopy', 'construction'].includes(t.building) || t.military === 'bunker' || 'bunker_type' in t;
+  test('garages, bunkers and ruins show no light', ({ list }) => say(list.filter((b) => b.glow && (bunkers.has(b.id) || shut(tags.get(b.id)))).length, 'of them lit'),
+    { list: every }, () => ({ list: every.map((b) => ({ ...b, glow: b.glow + 1 })) }));
+
+  // The game leaves these out of its houses because it has models for them: the airport, the wartime structures, the
+  // Noirmont battery, the buildings inside Elizabeth Castle, and everything close round six landmarks.
+  const airport = new Set(asset('airport_geometry').buildings.map((b) => b.id));
+  const castle = new Set([179261396, 193299238, 211387417, 211387418, 211387419, 211387420, 211387421, 211387422, 211387423, 211387424, 211387425, 211387426, 211387427, 211387428, 211387610, 211388801, 296679217, 296684427]);
+  const reach = { "Saint Aubin's Fort": 30, 'Elizabeth Castle': 80, 'Mont Orgueil Castle': 46, 'Corbière Lighthouse': 20, 'Fort Henry': 30, 'Fort Regent': 135 };
+  const sites = asset('landmarks'), round = Object.entries(reach).map(([name, r]) => [sites.find((s) => s.name === name).point, r]);
+  const footprint = new Map(asset('settlement').features.filter((f) => f.kind === 'building').map((f) => [f.id, f.points]));
+  const theirs = (b) => {
+    const p = footprint.get(b.id);
+    const x = p ? p.reduce((a, q) => a + q[0], 0) / p.length : b.x, z = p ? p.reduce((a, q) => a + q[1], 0) / p.length : b.z;
+    if (airport.has(b.id) || bunkers.has(b.id) || castle.has(b.id) || (p && x > 3790 && x < 4110 && z > -2360 && z < -2150)) return true;
+    return round.some(([at, r]) => Math.hypot(x - at[0], z - at[1]) < r);
+  };
+  // A landmark of this data standing inside one of those circles is still this data's to draw.
+  const drawn = every.filter((b) => !(b.flags & 8) && theirs(b));
+  test(`${drawn.length} buildings the game draws itself are marked and unlit`, ({ list }) => (list.length < 250 ? `only ${list.length} found` : say(list.filter((b) => !(b.flags & 16) || b.glow || b.columns).length, 'lit or unmarked')),
+    { list: drawn }, () => ({ list: drawn.map((b, i) => (i ? b : { ...b, flags: b.flags & ~16 })) }));
+  test('no other building is marked as drawn by the game', ({ list }) => say(list.filter((b) => b.flags & 16 && (b.flags & 8 || !theirs(b))).length, 'marked wrongly'),
+    { list: every }, () => ({ list: every.map((b, i) => (i ? b : { ...b, flags: b.flags | 16 })) }));
+}
 
 // ---- Traffic ----
 const cars = table('traffic'), paths = new Float32Array(unzip(town.paths.file)), tick = town.paths.step;

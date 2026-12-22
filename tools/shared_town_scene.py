@@ -121,6 +121,8 @@ def town(box, landmarks=True):
     for i, o in enumerate(w.outlines):
         if not (box[0] < b['x'][i] < box[1] and box[2] < b['z'][i] < box[3]):
             continue
+        if int(b['flags'][i]) & 16:           # the game's own models stand here
+            continue
         near = [w.outlines[j] for j in w.outline_tree.query(o.buffer(.5)) if j != i and w.areas[j] > 10]
         model = landmarks and int(b['flags'][i]) & 8
         base, height = float(b['ground'][i]), float(b['height'][i])

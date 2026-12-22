@@ -81,6 +81,12 @@ place at a junction. They slow for bends and never stop. Kind 2 is a bus, 1 a va
 
 - Boats: instanced hulls by `kind`, waterline at the sea, bow along `heading`. `length` and `beam` are already at 0.85; `mast` is
   true height. The drying harbours' boats float here, since the game's sea never leaves.
+- A building with flag 16 is one the game already draws with its own models: draw no house there and no windows. The
+  table marks them by the rules of `tools/model_settlement.py`: the airport buildings, everything `coast_models.not_houses()`
+  lists (the wartime structures, the Noirmont battery, the buildings inside Elizabeth Castle) and whatever stands within
+  30 to 135 m of the six landmarks the game has models of. The circles are the settlement's, so some ordinary buildings near
+  Fort Regent are left out as they are in the game. The one landmark of this data inside a circle, The Cedars, keeps flag 8.
+  These rows have no light. The preview draws nothing there.
 - `districts.json` gives the mixes; the table already holds each building's own draw of storeys, roof and wall.
 - A building with flag 8 is replaced by a landmark: draw its landmark for the shape, and its windows 6 cm proud of the
   mapped outline, as the preview does. Their heights and storeys match the landmark's walls. The three churches, whose walls
