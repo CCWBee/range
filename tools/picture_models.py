@@ -185,9 +185,9 @@ place = json.load(open('rebuild/picture/data/place.json')); r = np.random.defaul
 from shapely.geometry import Polygon, Point
 for t in place['terminal']:
     g = Polygon(t).buffer(-3); x0, z0, x1, z1 = g.bounds if not g.is_empty else (0, 0, 0, 0); area = g.area; k = 0
-    for _ in range(int(area / 90)):
+    for _ in range(int(area / 240)):
         x, z = r.uniform(x0, x1), r.uniform(z0, z1); w, d, h = r.uniform(1.5, 5), r.uniform(1.5, 4), r.uniform(.8, 2.6)
-        if g.contains(Point(x, z)): (roof if r.random() < .6 else vent).append(box(-w / 2, 11.6, -d / 2, w / 2, 12.2 + h, d / 2, turn=.35, at=(x, 0, z)))
+        if g.contains(Point(x, z)): (roof if r.random() < .6 else vent).append(box(-w / 2, 8.8, -d / 2, w / 2, 12.1 + h * .35, d / 2, turn=.35, at=(x, 0, z)))
 if roof: add('yard', 'tint', *join(*roof), crease=20, colour=(.34, .35, .36))
 if vent: add('yard', 'tint', *join(*vent), crease=20, colour=(.55, .56, .55))
 cars, glass, tyres = [], [], []

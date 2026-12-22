@@ -31,7 +31,7 @@ const GL = angle === 'd3d11' ? ['--use-gl=angle', '--use-angle=d3d11', '--ignore
 const profile = mkdtempSync(path.join(tmpdir(), 'picture-'));
 // A new profile makes Chrome try one logon with an empty password; ten of those lock the Windows account. This skips it.
 writeFileSync(path.join(profile, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '90000000000000000' } }));
-const child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--no-first-run', '--no-proxy-server', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...GL, 'about:blank'], { stdio: 'ignore' });
+const child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--no-first-run', '--enable-precise-memory-info', '--no-proxy-server', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...GL, 'about:blank'], { stdio: 'ignore' });
 let exited = null; child.on('exit', (c) => { exited = c; });
 let address; for (const stop = Date.now() + 90000; Date.now() < stop && !address;) {
   if (exited !== null) throw new Error(`chrome exited with ${exited}`);
@@ -89,6 +89,7 @@ try {
     }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
+    if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }
     if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { for (const path of ['plain', 'hard']) { report.fly.push(await run(`slice.fly(${+arg('--fly')},{path:'${path}'})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } } }
     if (arg('--fly') || arg('--hold')) { report.hold = []; for (const name of await run('slice.poses')) { report.hold.push(await run(`slice.hold('${name}',${+arg('--hold', 300)})`)); console.log('hold', JSON.stringify({ ...report.hold.at(-1), slow: undefined })); save(); } }
   }

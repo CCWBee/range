@@ -138,14 +138,15 @@ const PATH = new THREE.CatmullRomCurve3([[250, 760, 5600], [330, 420, 3600], [-3
 const HARD = new THREE.CatmullRomCurve3([[130, 880, 9500], [-560, 900, 9050], [-900, 890, 8540], [-760, 800, 7500], [300, 420, 5200], [1700, 0, 3400], [2290, -26, 2560], [2250, -10, 1500], [3000, 60, 1300], [3300, 130, 2700], [2200, 170, 4300], [500, 165, 3900], [11, 105, 2400], [11, 45, 800], [11, 8, -420], [11, 5, -900], [11, 5, -1500]].map((p) => V3(...p)), false, 'centripetal');
 const at = (list, k) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * k))].toFixed(2);
 // Draws and waits for the picture to be finished, sixty times a second, and says where the time of each slow one went.
-async function time(frames, step) {
+async function time(frames, step, draw_ = draw) {
   const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], rows = []; let triangles = 0, calls = 0;
+  const heap = () => performance.memory?.usedJSHeapSize ?? 0; let held_ = heap();
   const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-  step(0); await settle(); for (let i = 0; i < 40; i++) { step(i % 4); draw(); finish(); await breathe(); }
+  step(0); await settle(); for (let i = 0; i < 40; i++) { step(i % 4); draw_(); finish(); await breathe(); }
   for (let f = 0, before = performance.now(); f < frames; f++) {
-    const start = performance.now(), loaded = land.loaded, made = land.made, dropped = land.dropped, warmed = queue.length; step(f); draw(); const sent = performance.now(); finish(); const end = performance.now();
-    times.push(end - start); cpu.push(sent - start);
-    rows.push({ frame: f, ms: +(end - start).toFixed(1), land: +cost.land.toFixed(1), scene: +cost.scene.toFixed(1), wait: +(end - sent).toFixed(1), since: +(start - before).toFixed(1), tiles: land.loaded - loaded, made: land.made - made, dropped: land.dropped - dropped, warmed: warmed - queue.length, programs: renderer.info.programs.length });
+    const start = performance.now(), loaded = land.loaded, made = land.made, dropped = land.dropped, warmed = queue.length; step(f); draw_(); const sent = performance.now(); finish(); const end = performance.now();
+    const now = heap(), grown = now - held_; held_ = now; times.push(end - start); cpu.push(sent - start);
+    rows.push({ frame: f, ms: +(end - start).toFixed(1), land: +cost.land.toFixed(1), scene: +cost.scene.toFixed(1), wait: +(end - sent).toFixed(1), since: +(start - before).toFixed(1), tiles: land.loaded - loaded, made: land.made - made, dropped: land.dropped - dropped, warmed: warmed - queue.length, heapKB: Math.round(grown / 1024) });
     triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls); before = end;
     // Keep to sixty frames a second, so the island arrives at the rate it would for a person flying it.
     do await breathe(); while (performance.now() - start < 1000 / 60);
@@ -163,6 +164,8 @@ async function fly(seconds = 60, { path = 'plain' } = {}) {
   });
   return { path, seconds, inCloud: inside, ...r, ...measure() };
 }
+// The same clock, wait and pace with an empty picture: a long frame here is the machine or the browser, not the drawing.
+async function blank(frames = 3600) { held = true; const r = await time(frames, () => {}, () => { const s = performance.now(); while (performance.now() - s < 1.4); renderer.setRenderTarget(null); renderer.clear(); cost.land = cost.scene = 0; }); return { name: 'blank', ...r }; }
 // Times one of the fixed views, held, with the sea and cloud moving.
 async function hold(name, frames = 300) { await pose(name); const r = await time(frames, () => { clock += 1 / 60; }); return { name, ...r }; }
 
@@ -202,7 +205,7 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, fly, hold, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, clouds, sea, jet, draw, restart, textures,
+window.slice = { pose, view, fly, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }

@@ -30,7 +30,7 @@ void main(){
  if(throat>.5){
   // Hottest at the flame holder, falling off along the walls to the lip.
   float deep=smoothstep(.62,-.42,lp.z),lip=length(lp.xy)/.44;
-  o=o*.30+power*mix(vec3(1.1,.24,.035),vec3(2.7,1.25,.42),deep*deep)*(.55+1.1*deep)*(.80+.20*noise(vec2(atan(lp.y,lp.x)*5.,time*7.)));
+  o=o*.30+power*mix(vec3(1.1,.24,.035),vec3(2.7,1.25,.42),deep*deep)*(.20+1.45*deep*deep)*(.80+.20*noise(vec2(atan(lp.y,lp.x)*5.,time*7.)));
   if(abs(ln.z)>.5&&lp.z<-.5)o+=power*vec3(4.2,2.7,1.35)*exp(-lip*lip*.8);
  }
  if(facade>.5&&abs(N.y)<.4){

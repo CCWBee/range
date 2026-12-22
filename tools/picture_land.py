@@ -136,12 +136,12 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, 
                 r = 116 - 50 * f + 16 * fin; g = 101 - 38 * f + 14 * fin; b = 81 - 18 * f + 12 * fin; m = .05 * fin * (1 - f)
                 w = .22 + .55 * f + .3 * sst(.2, .5, e) * f
             e = 0.0
-            if rk > .05 and k != 6 and (d < 42 + 26 * mid or slope[j, i] > .62) and abs(d) < 260:
+            if rk > .05 and k != 6 and (d < 52 + 16 * abs(mid) or slope[j, i] > .62) and abs(d) < 260:
                 e = fbm2(x / 22, z / 22, 311, 4.0); c = fbm2(x / 13, z / 13, 301, 4.6 + lo * .9, .62) - .55 * max(0.0, 1 - abs(n2((x + .6 * z) / 5.2 + e, (z - .6 * x) / 13, 302)) * 7) - .3 * max(0.0, 1 - abs(n2((x - .5 * z) / 11, (z + .5 * x) / 4.6 + e, 303)) * 7)
-                t = max(sst(42, 14, d + 24 * mid), sst(.62, .95, slope[j, i] + .2 * e)) * min(1.0, rk * 1.4)
+                t = max(sst(50, 24, d + 14 * mid), sst(.62, .95, slope[j, i] + .2 * e)) * min(1.0, rk * 2.4)
                 q = sst(5.2, 1.6, y + 1.8 * e)
                 lich = sst(.1, .4, e) * (1 - q)
-                br = (82 + 4 * lich) * (1 - q) + 34 * q; bg = (79 + 5 * lich) * (1 - q) + 36 * q; bb = (80 - 9 * lich) * (1 - q) + 40 * q
+                br = (84 + 3 * lich) * (1 - q) + 34 * q; bg = (81 + 3 * lich) * (1 - q) + 36 * q; bb = (84 - 3 * lich) * (1 - q) + 40 * q
                 s = max(.30, .84 + .46 * c + .24 * fin)
                 r += (br * s - r) * t; g += (bg * s - g) * t; b += (bb * s - b) * t; m = m * (1 - t) + t * 2.0 * c
                 pl = sst(.34, .48, -c + .6 * e) * q * sst(.4, 1.4, y); w = max(w * (1 - t), t * (.18 + .3 * q + .5 * pl)); m *= 1 - pl * t
