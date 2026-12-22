@@ -11,7 +11,7 @@ export function buildSky(scene) {
     vertexShader: 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: `varying vec3 ray;void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
- c=mix(c,airColour(d),smoothstep(.012,-.002,d.y));
+ c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
  // Inside a bank the sky goes with everything else.
  c=mix(c,fill(normalize(d+vec3(0,.35,0)))*.62,1.-exp(-veil*2600.));
  gl_FragColor=grade(c,1.);}`,
@@ -88,17 +88,17 @@ void main(){
   float lace=foamNet(p*.16+vec2(time*.05,-time*.04),fp<.5?5:fp<1.6?4:3),big=noise(p*.017+4.),mid=noise(p*.052-time*.03);
   float o=off+7.*mid+10.*big;
   float beat=o/27.+time*.085+.55*big,run=fract(beat),id=floor(beat);
-  float line=smoothstep(.0,.10,run)*smoothstep(.62,.10,run)*step(.0,noise(p*vec2(.012,.012)+id*7.3)+.42);
-  float surf=line*smoothstep(120.,45.,o)*(1.-rocky)*(.75+.7*lace);
-  surf=max(surf,(1.-rocky)*smoothstep(9.,0.,o-3.+5.*sin(time*.4+big*5.))*(.55+lace));
+  float line=smoothstep(.0,.10,run)*(1.-smoothstep(.10,.62,run))*step(.0,noise(p*vec2(.012,.012)+id*7.3)+.42);
+  float surf=line*(1.-smoothstep(45.,120.,o))*(1.-rocky)*(.75+.7*lace);
+  surf=max(surf,(1.-rocky)*(1.-smoothstep(0.,9.,o-3.+5.*sin(time*.4+big*5.)))*(.55+lace));
   float swell=.5+.5*sin(time*.5+big*6.+off*.10);
-  float torn=rocky*smoothstep(15.+22.*max(0.,big+.3*mid),0.,off-4.*swell)*(.36+.32*swell+.95*lace+.35*mid);
-  torn+=rocky*smoothstep(75.,6.,off)*smoothstep(.12,.75,lace+.75*big+.35*mid-.12)*.42;
+  float torn=rocky*(1.-smoothstep(0.,15.+22.*max(0.,big+.3*mid),off-4.*swell))*(.36+.32*swell+.95*lace+.35*mid);
+  torn+=rocky*(1.-smoothstep(6.,75.,off))*smoothstep(.12,.75,lace+.75*big+.35*mid-.12)*.42;
   white=sat(max(smoothstep(.12,.75,surf),smoothstep(.12,1.05,torn)))*mix(.5,1.,sh.z);
  }
  // A few crests break out at sea where the wind is strongest.
  float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;
- if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*smoothstep(9.,2.,along)*.5);}
+ if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*(1.-smoothstep(2.,9.,along))*.5);}
  c=mix(c,fill(vec3(0,1,0))*vec3(1.42,1.36,1.28),sat(white)*.88);
  gl_FragColor=grade(air(c,wp),1.);
 }`,

@@ -53,7 +53,7 @@ void main(){
  vec3 hit=mix(o,e,h/(h+e.y));vec4 base=projectionMatrix*viewMatrix*vec4(hit+vec3(0.,.05,0.),1.),p=viewMatrix*vec4(o.x,-h,o.z,1.);
  float r=max(.10,d*pixel*1.8);p.xy+=vec2(position.x*r,position.y*r*(1.+7.*graze)-r*3.2*graze);q=position.xy;
  vec4 t=projectionMatrix*p;t.z=(base.z/base.w-.00002)*t.w;gl_Position=power<.03||d>1500.||e.y<.2?vec4(2.,2.,2.,1.):t;}`,
-    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float a=exp(-q.x*q.x*4.)*smoothstep(1.,0.,abs(q.y))*(.75+.25*sin(q.y*21.+time));gl_FragColor=vec4(c*a,1.);}',
+    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float a=exp(-q.x*q.x*4.)*(1.-smoothstep(0.,1.,abs(q.y)))*(.75+.25*sin(q.y*21.+time));gl_FragColor=vec4(c*a,1.);}',
   }), 4);
 }
 
@@ -92,7 +92,7 @@ export function buildStreaks(scene, rows) {
     vertexShader: `attribute vec4 from,to;varying vec2 q;varying vec3 c;uniform float pixel;
 void main(){vec3 e=cameraPosition,o=mix(from.xyz,vec3(to.x,from.y,to.y),position.y*.5+.5);float d=distance(o,e);vec2 way=normalize(to.xy-from.xz),side=vec2(-way.y,way.x);
  o.xz+=side*position.x*max(1.1,d*pixel*1.6);o.y+=.25;q=position.xy;c=vec3(1.,.62,.26)*min(.55,from.w)*mix(vec3(1.),vec3(1.,1.25,1.7),to.z);gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`,
-    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float t=q.y*.5+.5,a=exp(-q.x*q.x*3.)*smoothstep(0.,.25,t)*smoothstep(1.,.45,t)*(.7+.3*sin(q.y*34.+time*2.1+q.x*3.));gl_FragColor=vec4(c*a,1.);}',
+    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float t=q.y*.5+.5,a=exp(-q.x*q.x*3.)*smoothstep(0.,.25,t)*(1.-smoothstep(.45,1.,t))*(.7+.3*sin(q.y*34.+time*2.1+q.x*3.));gl_FragColor=vec4(c*a,1.);}',
   }), 4.2);
   const was = new THREE.Vector3(1e9, 0, 0);
   return { update(eye) {
@@ -123,7 +123,7 @@ void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),e=cameraPosition.xz-
  gl_Position=seen(o,tone,white>.5?90.+2600.*pow(ahead,10.):42.,.22);}` }), 10);
   // The road each one lights ahead of itself.
   const pool = add(scene, g, lamps({ uniforms, vertexShader: `${DRIVE}varying vec2 q;varying float k;
-void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),side=vec2(-way.y,way.x);float d=distance(p.xyz,cameraPosition);q=position.xy;k=smoothstep(1800.,700.,d);vec3 o=p.xyz;o.xz+=way*(12.+position.y*11.)+side*position.x*4.;o.y+=.35+d*.0012;gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(o,1.);}`,
+void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),side=vec2(-way.y,way.x);float d=distance(p.xyz,cameraPosition);q=position.xy;k=(1.-smoothstep(700.,1800.,d));vec3 o=p.xyz;o.xz+=way*(12.+position.y*11.)+side*position.x*4.;o.y+=.35+d*.0012;gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(o,1.);}`,
     fragmentShader: 'varying vec2 q;varying float k;void main(){float t=q.y*.5+.5;float a=exp(-q.x*q.x*4./(.12+t))*smoothstep(0.,.12,t)*pow(1.-t,1.4);gl_FragColor=vec4(vec3(1.,.80,.55)*a*k*.16,1.);}' }), 3.9);
   // A body for the ones near enough to be seen: a low block with a cabin.
   const p = [], x = [], box = (a, b, c, d, e, f, w) => { const s = p.length / 4; for (const [X, Y, Z] of [[a, b, c], [d, b, c], [d, b, f], [a, b, f], [a * w, e, c * w], [d * w, e, c * w], [d * w, e, f * w], [a * w, e, f * w]]) p.push(X, Y, Z, w < 1 ? 1 : 0); for (const [i, j, k, l] of [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0], [4, 7, 6, 5]]) x.push(s + i, s + j, s + k, s + i, s + k, s + l); };

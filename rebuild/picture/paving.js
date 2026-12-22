@@ -93,7 +93,7 @@ void paving(vec2 p,float across,float along,out vec3 colour,out vec3 data){
  colour=textureGrad(farColour,uv,dx/reach,dy/reach).rgb;data=textureGrad(farData,uv,dx/reach,dy/reach).rgb;
  vec2 page=floor(g/field.zw);ivec2 n=ivec2(page);if(n.x<0||n.y<0||n.x>=textureSize(pages,0).x||n.y>=textureSize(pages,0).y)return;
  vec2 slot=floor(texelFetch(pages,n,0).rg*255.+.5),m=g-page*field.zw,cell=floor(m/25.);m-=cell*25.;float part=cell.y*2.+cell.x;
- float fine=slot.x>.5?smoothstep(.16,.09,small):0.,middle=slot.y>.5?smoothstep(.48,.26,small):0.;
+ float fine=slot.x>.5?(1.-smoothstep(.09,.16,small)):0.,middle=slot.y>.5?(1.-smoothstep(.26,.48,small)):0.;
  if(middle>0.&&fine<1.){vec3 q=vec3((1.5+m/.2)/128.,(slot.y-1.)*8.+part);colour=mix(colour,textureGrad(midColour,q,dx/25.6,dy/25.6).rgb,middle);data=mix(data,textureGrad(midData,q,dx/25.6,dy/25.6).rgb,middle);}
  if(fine>0.){vec3 q=vec3((3.+m/.1)/256.,(slot.x-1.)*8.+part);colour=mix(colour,textureGrad(nearColour,q,dx/25.6,dy/25.6).rgb,fine);data=mix(data,textureGrad(nearData,q,dx/25.6,dy/25.6).rgb,fine);}
 }`;

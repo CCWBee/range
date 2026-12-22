@@ -28,7 +28,7 @@ void main(){
  vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.25,1.,ao*ao);
  if(throat>.5){
   // Hottest at the flame holder, falling off along the walls to the lip.
-  float deep=smoothstep(.62,-.42,lp.z),lip=length(lp.xy)/.44;
+  float deep=(1.-smoothstep(-.42,.62,lp.z)),lip=length(lp.xy)/.44;
   o=o*.30+power*mix(vec3(1.1,.24,.035),vec3(2.7,1.25,.42),deep*deep)*(.20+1.45*deep*deep)*(.80+.20*noise(vec2(atan(lp.y,lp.x)*5.,time*7.)));
   if(abs(ln.z)>.5&&lp.z<-.5)o+=power*vec3(4.2,2.7,1.35)*exp(-lip*lip*.8);
  }
@@ -36,7 +36,7 @@ void main(){
   vec2 t=normalize(vec2(-N.z,N.x));float run=dot(wp.xz,t),foot=distance(wp,cameraPosition)*pixel;vec3 sheen=skyAt(normalize(vec3(R.x,abs(R.y)+.1,R.z)),4.)*.35;
   if(facade<1.5){
    // Windows in a rendered wall, two storeys to a floor of eight metres, a few rooms lit.
-   vec2 k=vec2(3.2,3.7),g=vec2(run,wp.y-.2)/k,id=floor(g),u=fract(g),aa=vec2(foot)/k*.7+.01;vec2 e=smoothstep(vec2(.30,.24)+aa,vec2(.30,.24)-aa,abs(u-vec2(.5,.52)));
+   vec2 k=vec2(3.2,3.7),g=vec2(run,wp.y-.2)/k,id=floor(g),u=fract(g),aa=vec2(foot)/k*.7+.01;vec2 e=(1.-smoothstep(vec2(.30,.24)-aa,vec2(.30,.24)+aa,abs(u-vec2(.5,.52))));
    float lit=step(.74,hash(id+floor(t*3.)))*(.35+.8*hash(id*3.));o=mix(o,sheen+lit*vec3(.95,.60,.28),e.x*e.y*.94);
   }else{
    // Glass from floor to eaves with the lights on behind it: brightest at the ceiling, broken by posts and by what stands inside.
@@ -179,7 +179,7 @@ export function buildPlants(scene, index, data, atlas, { share = 1, reach = [520
 void main(){
  vec3 o=vec3(place.x+spot.x*1250.,spot.y*65535./256.-100.,place.y+spot.z*1250.);float code=floor(spot.w*65535.+.5),kind=floor(code/4096.),size=mod(code,4096.)/200.;
  vec3 e=cameraPosition-o;float d=length(e);e/=d;
- float far=kind<3.5?reach.x:reach.y;fade=smoothstep(far,far*.8,d);
+ float far=kind<3.5?reach.x:reach.y;fade=(1.-smoothstep(far*.8,far,d));
  vec3 side=normalize(vec3(e.z,0.,-e.x)+vec3(1e-5,0.,0.)),up=normalize(cross(e,side));if(up.y<0.)up=-up;
  float el=degrees(asin(clamp(e.y,0.,1.))),row=el<10.?0.:el<28.?1.:el<49.?2.:el<74.?3.:4.;
  float cy=kind<3.5?.5:kind<6.5?.32:.22,ext=kind<3.5?.54:.56,unit=size/(kind<3.5?1.:.72);
@@ -255,7 +255,7 @@ void main(){
  float high=wp.y-SEA,tide=high+.9*big;
  vec3 c=mix(vec3(.150,.132,.124),vec3(.215,.188,.172),sat(.5+big))*(1.+.42*grain)*(1.-.50*joint*sat(1.5-foot*4.));
  c=mix(c,vec3(.175,.160,.098),smoothstep(.10,.45,big+.3*grain)*smoothstep(5.,9.,tide)*sat(N.y)*.55);
- float wet=smoothstep(4.6,1.6,tide);c*=mix(1.,.30,wet);c=mix(c,vec3(.022,.026,.018),smoothstep(2.0,.7,tide)*.7);
+ float wet=(1.-smoothstep(1.6,4.6,tide));c*=mix(1.,.30,wet);c=mix(c,vec3(.022,.026,.018),(1.-smoothstep(.7,2.0,tide))*.7);
  vec3 n=normalize(N+(vec3(grain,big,-grain)*.28)*sat(1.4-foot*3.));
  vec3 o=c*fill(n)*mix(.16,1.,ao*ao)*2.1;
  vec3 R=reflect(V,n);float F=.03+.6*pow(1.-sat(-dot(V,n)),4.);o+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),mix(6.4,4.4,wet))*F*mix(.18,.85,wet)*ao;
