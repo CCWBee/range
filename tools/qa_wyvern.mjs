@@ -87,11 +87,13 @@ window.__pose = (p) => {
   r.aircraft.root.visible = false; const without = count(); r.aircraft.root.visible = true; const all = count();
   return { calls: all[0] - without[0], triangles: all[1] - without[1], frameCalls: all[0] };
 };
+// Waits for the frame just drawn: reading a pixel back does, where finish() only sends the work off.
+window.__drawn = () => { const gl = range.renderer.getContext(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
 // The shader programs at the end of loading, once the aircraft is chosen, parked at idle and as the throttle opens, with
 // the time each of those frames took.
 window.__programs = () => {
   const r = range, f = r.flight, count = () => r.renderer.info.programs.length, out = { loaded: count() };
-  const frame = (name) => { const from = count(), t = performance.now(); r.renderOnce(0); r.renderer.getContext().finish(); out[name] = { ms: Math.round(performance.now() - t), built: r.renderer.info.programs.slice(from).map((p) => p.name) }; };
+  const frame = (name) => { window.__drawn(); const from = count(), t = performance.now(); r.renderOnce(0); window.__drawn(); out[name] = { ms: Math.round(performance.now() - t), built: r.renderer.info.programs.slice(from).map((p) => p.name) }; };
   r.input.running && r.returnToMenu(); frame('menu'); r.setAircraft('wyvern'); frame('chosen'); r.stage('ramp'); frame('parked');
   for (const spool of [.05, .12, 1]) { f.spool = spool; f.throttle = spool; frame('spool' + spool); }
   out.late = ['parked', 'spool0.05', 'spool0.12', 'spool1'].flatMap((k) => out[k].built);
@@ -99,7 +101,7 @@ window.__programs = () => {
 };
 window.__time = (frames) => {
   const r = range; window.__fly(0, 1); r.input.setPaused(true); r.input.devCamera = false; const gl = r.renderer.getContext();
-  const run = (on) => { (r.aircraft.wyvern.root || r.aircraft.wyvern).visible = on; const t = []; for (let i = 0; i < frames + 20; i++) { r.renderer.shadowMap.needsUpdate = true; const t0 = performance.now(); r.post.render(r.scene, r.camera, 40, 0); gl.finish(); if (i >= 20) t.push(performance.now() - t0); } t.sort((a, b) => a - b); return +t[t.length >> 1].toFixed(2); };
+  const run = (on) => { (r.aircraft.wyvern.root || r.aircraft.wyvern).visible = on; const t = []; for (let i = 0; i < frames + 20; i++) { r.renderer.shadowMap.needsUpdate = true; const t0 = performance.now(); r.post.render(r.scene, r.camera, 40, 0); window.__drawn(); if (i >= 20) t.push(performance.now() - t0); } t.sort((a, b) => a - b); return +t[t.length >> 1].toFixed(2); };
   const g = gl.getExtension('WEBGL_debug_renderer_info');
   const out = { with: [], without: [], gpu: g ? gl.getParameter(g.UNMASKED_RENDERER_WEBGL) : '?' };
   for (let k = 0; k < 3; k++) { out.with.push(run(true)); out.without.push(run(false)); }
@@ -127,13 +129,13 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     await page.eval(HELPERS); await sleep(800);
     await page.eval(`document.getElementById('cover')?.remove(); true`);
     report[tier] = {};
+    const programs = report[tier].programs = await page.eval('window.__programs()');
+    console.log(JSON.stringify({ tier, programs }));
+    if (programs.late.length && !args.includes('--measure')) { failed = true; console.log(`FAIL ${tier}: shaders first built in play: ${programs.late}`); }
     if (flag('--frames')) {
       report[tier].time = await page.eval(`window.__time(${+flag('--frames')})`);
       console.log(JSON.stringify({ tier, medianFrameMs: report[tier].time })); continue;
     }
-    const programs = report[tier].programs = await page.eval('window.__programs()');
-    console.log(JSON.stringify({ tier, programs }));
-    if (programs.late.length && !args.includes('--measure')) { failed = true; console.log(`FAIL ${tier}: shaders first built in play: ${programs.late}`); }
     const shoot = async (name, code, ui) => {
       const got = await page.eval(`(()=>{try{window.__ui(${ui});return ${code};}catch(e){return {error:String(e&&e.stack||e)};}})()`);
       if (got.error) failed = true;
