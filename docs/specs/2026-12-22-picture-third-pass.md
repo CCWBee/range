@@ -58,3 +58,31 @@ spend this pass on savings, the phone build or texture compression. What he name
    land, with verges, width and shine that change, not as lines drawn on it. Heath and fields have texture, standing
    water and wear.
 4. **Clouds** (stage 2), as already set out there.
+
+## A second model's reviews, and what to take from them
+
+`docs/reviews/2026-12-22-picture-art.md` (the pictures) and `docs/reviews/2026-12-22-picture-code.md` (the renderer, with methods and
+shader sketches). Read both before stage 2 or 3. They judged the captures of the second pass. These are advice: test each
+method and drop what does not look better. Checked against the code and the pictures so far: the brightness gaps below,
+the sparse samples in `PLUME`, and seven `smoothstep` calls with descending edges, which GLSL leaves undefined
+(`models.js`, `paving.js`, `sea.js`; stage 2 fixes them first).
+
+Take as the lead, in this order:
+
+1. **One source of daylight across sky, wet concrete and sea.** The concepts are a dark, cold world lit through one narrow
+   opening; ours is evenly lit with a sunset behind it. At take-off the covered left horizon measures 165 of 255 against
+   the concept's 91; the bomb run's foreground 39 against 19 and its far left horizon 56 against 105. Stage 2 owns the
+   sky and the light that falls from it, and re-bakes what depends on it; stage 3 matches ground, concrete and sea to it.
+   The measured values are guides to the relations between areas, not numbers to hit at the cost of the picture.
+2. **Reflections by surface slope**, one for each nozzle, from the real half-vector, broken by joints and pools, with the
+   spray lit from the true nozzle positions (code review, section 1).
+3. **Cloud from overlapping lobes** with uneven bases, wisps outside the body, and light marched towards the opening
+   (section 4). Opaque things go to a target with a depth texture, and the cloud walk stops at that depth.
+4. **A baked coastal strip** at three levels of detail, because the ground's far triangles are up to 78 m wide and cannot hold
+   the shoreline (section 2). Foam comes in broken fronts, not repeated outlines of the beach.
+5. **Roads that keep their own coordinates through the bake**, with crown, ruts, shoulders and drainage, and standing
+   water on the heath where water would gather (section 3).
+
+Limits on that advice: St Ouen's beach stays sand and the airport stays where it is. A camera may move to frame a pose as
+the concept does, but no fault is fixed by moving the camera off it, and each fix is also judged from views nobody staged.
+Compare new captures with the old at the old framing as well.
