@@ -364,11 +364,11 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     if (flight.rounds <= 0 || flight.crashed) return false;
     const forward = flight.basis().forward;
     const gun = flight.spec.gun;
-    for (const x of gun.muzzles) {
+    for (const [i, x] of gun.muzzles.entries()) {
     if (flight.rounds <= 0) break;
     flight.rounds--;
     const position = gun.wing
-      ? V3(x,-.08,-2.8).applyQuaternion(flight.attitude).add(flight.position)
+      ? V3(...(gun.ports?.[i]||[x,-.08,-2.8])).applyQuaternion(flight.attitude).add(flight.position)
       : flight.position.clone().addScaledVector(forward,8);
     const direction = gun.wing
       ? flight.position.clone().addScaledVector(forward,400).sub(position).normalize() : forward;

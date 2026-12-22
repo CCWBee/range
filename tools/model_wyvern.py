@@ -114,6 +114,7 @@ def into_blend():
         m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         m.diffuse_color = (*d['colour'], 1)
         m['colour'], m['metallic'], m['roughness'] = d['colour'], d['metallic'], d['roughness']
+        m['maps'] = json.dumps({k: v for k, v in d.items() if k not in ('colour', 'metallic', 'roughness')})
 
     def shelve(o):
         for c in list(o.users_collection):

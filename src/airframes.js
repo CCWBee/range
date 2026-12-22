@@ -32,7 +32,8 @@
 //   thrust(...)   newtons from the engine's spool and reheat state, speed, mach and density
 //   gun           `period` seconds between shots, `speed` muzzle velocity in m/s, `muzzles` the
 //                 lateral offsets of each barrel; `wing` mounts them in the wings and converges
-//                 them 400 m ahead, otherwise one shot leaves the nose along the line of flight
+//                 them 400 m ahead, otherwise one shot leaves the nose along the line of flight.
+//                 `ports` are the ends of the modelled barrels, where a wing gun's shots are drawn from
 //   store         the heavy store on keys 2 and 3: its cap's `name`, its mesh `asset`, whether it
 //                 is a `torpedo` (unguided, called by its own name) or a laser-guided Paveway, and
 //                 the `reloaded` notice
@@ -135,13 +136,14 @@ export const SPECS = {
         { x: 2.2, y: -2.4, z: -1.3, belly: -1.15, k: 340000, share: 0.38 },
       ],
     },
-    tips: [[0, 0, -7], [0, -2, -6.4], [-6.7, 0, 1.4], [6.7, 0, 1.4]],
+    tips: [[0, 0, -5.5], [0, -1.98, -4.92], [-6.7, -0.17, 0.05], [6.7, -0.17, 0.05]],
     // The propeller turns 3,560 shp into thrust at 80 per cent, up to what its disc can pull standing
     // still; the jet pipe adds 1,100 lbf.
     thrust(spool, reheat, speed, mach, thrustScale) {
       return (Math.min(42000, 2124000 / Math.max(40, speed)) + 4893) * (0.015 + 0.985 * Math.min(1, spool)) * thrustScale;
     },
-    gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true },
+    gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true,
+      ports: [[-2.89, -0.539, -1.355], [-2.33, -0.567, -1.424], [2.33, -0.567, -1.424], [2.89, -0.539, -1.355]] },
     store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, reloaded: 'TORPEDO RELOADED', away: 'TORPEDO AWAY' },
     designator: false,
     rockets: true,

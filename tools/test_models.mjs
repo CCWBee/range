@@ -13,6 +13,9 @@ import { shoreSample } from '../src/shore.js';
 import { drawnGround } from './ground_at.mjs';
 import { Engagement } from '../src/engagement.js';
 import { Effects } from '../src/effects.js';
+import { SPECS } from '../src/airframes.js';
+import { Flight } from '../physics.js';
+import { WyvernModel, WYVERN_MOUNTS, gearStages } from '../src/wyvern.js';
 
 const path = process.argv[2]?.endsWith('.json') ? process.argv[2] : fileURLToPath(new URL('../assets/library.json', import.meta.url));
 const library = new Library(JSON.parse(readFileSync(path, 'utf8')), new Uint8Array(readFileSync(path.replace(/json$/, 'bin'))));
@@ -322,6 +325,196 @@ check('the Typhoon gear hangs from the airframe and folds inside it', () => {
     report[name.slice(4)] = +proud.toFixed(3);
     assert(proud < .06, `${name} stands ${proud.toFixed(2)} m out of the skin when stowed`);
   }
+  return report;
+});
+
+// --- The Wyvern --------------------------------------------------------------------------------
+// The whole aircraft as src/wyvern.js poses it, as world triangles by asset: `gear` 0 to 1, `squash` metres of oleo.
+function wyvern({ gear = 1, squash = 0, controls = {}, spool = 0 } = {}) {
+  const model = new WyvernModel(library, () => ({ uniforms: { strength: { value: 0 } } }));
+  const legs = [0, 1, 2].map(() => ({ compression: squash / .35, spin: 0 }));
+  model.update(0, { gearPosition: gear, elevon: 0, aileron: 0, rudderAngle: 0, spool, legs, crashed: false, ...controls });
+  model.root.updateMatrixWorld(true);
+  const parts = {}, v = new THREE.Vector3(), m = new THREE.Matrix4();
+  model.root.traverse((o) => {
+    if (!o.isMesh || !o.geometry.getIndex() || !/^(wyvern|rp3|torpedo)/.test(o.parent.name) && !o.isInstancedMesh) return;
+    const p = o.geometry.getAttribute('position'), index = o.geometry.getIndex();
+    for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
+      if (o.isInstancedMesh) { o.getMatrixAt(k, m); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
+      const at = Array.from({ length: p.count }, (_, i) => v.fromBufferAttribute(p, i).applyMatrix4(m).toArray());
+      const list = parts[o.isInstancedMesh ? `rp3 ${k}` : o.parent.name] ||= [];
+      for (let i = 0; i < index.count; i += 3) list.push([at[index.getX(i)], at[index.getX(i + 1)], at[index.getX(i + 2)]]);
+    }
+  });
+  return { model, parts };
+}
+const named = (parts, pattern) => Object.entries(parts).filter(([n]) => pattern.test(n)).flatMap(([, t]) => t);
+const corners = (list) => list.flat();
+const low = (list) => Math.min(...corners(list).map((p) => p[1]));
+const boxOf = (list) => [0, 1, 2].map((k) => { const a = corners(list).map((p) => p[k]); return [Math.min(...a), Math.max(...a)]; });
+const apart = (a, b) => Math.max(...a.map(([lo, hi], k) => Math.max(b[k][0] - hi, lo - b[k][1])));
+// How near two sets of triangles come, from the corners and the middles of the sides of each; `enough` when no nearer.
+function clearance(a, b, enough = .1) {
+  const tri = new THREE.Triangle(), p = new THREE.Vector3(), q = new THREE.Vector3(), all = [boxOf(a), boxOf(b)];
+  let best = enough;
+  for (const [from, to, near, far] of [[a, b, all[0], all[1]], [b, a, all[1], all[0]]]) {
+    const targets = to.map((t) => [t, boxOf([t])]).filter(([, box]) => apart(box, near) < enough);
+    const points = new Map(from.filter((t) => apart(boxOf([t]), far) < enough)
+      .flatMap((t) => [...t, ...[0, 1, 2].map((i) => t[i].map((v, k) => (v + t[(i + 1) % 3][k]) / 2))]).map((c) => [c.join(), c]));
+    for (const c of points.values()) for (const [t, box] of targets) {
+      if (Math.max(box[0][0] - c[0], c[0] - box[0][1], box[1][0] - c[1], c[1] - box[1][1], box[2][0] - c[2], c[2] - box[2][1]) >= best) continue;
+      tri.a.fromArray(t[0]); tri.b.fromArray(t[1]); tri.c.fromArray(t[2]);
+      best = Math.min(best, tri.closestPointToPoint(p.fromArray(c), q).distanceTo(p));
+    }
+  }
+  return best;
+}
+
+check('the Wyvern is the published length, span and propeller, and its shapes agree with the flight model', () => {
+  const { parts } = wyvern({ gear: 0 }), all = boxOf(named(parts, /^wyvern/));
+  const size = all.map(([a, b]) => b - a);
+  assert(Math.abs(size[0] - 13.41) < .06, `span ${size[0].toFixed(2)} m against 13.41`);
+  // To the rudder's edge; the arrester hook reaches a little past it.
+  const long = boxOf(named(parts, /^wyvern_(prop|rudder)/))[2];
+  assert(Math.abs(long[1] - long[0] - 12.88) < .06, `length ${(long[1] - long[0]).toFixed(2)} m against 12.88`);
+  const disc = Math.max(...corners(named(parts, /prop_front/)).map((p) => Math.hypot(p[0], p[1])));
+  assert(Math.abs(disc * 2 - 3.96) < .03, `propeller ${(disc * 2).toFixed(2)} m against 3.96`);
+  const { tips, gun } = SPECS.wyvern;
+  for (const tip of tips) {
+    const near = Math.min(...corners(named(parts, /^wyvern/)).map((p) => Math.hypot(...p.map((v, k) => v - tip[k]))).concat(Math.abs(Math.hypot(tip[0], tip[1]) - disc) + Math.abs(tip[2] - WYVERN_MOUNTS.propeller.front)));
+    assert(near < .25, `strike point ${tip} is ${near.toFixed(2)} m from the aircraft`);
+  }
+  for (const port of gun.ports) assert(Math.min(...corners(parts.wyvern_body).map((p) => Math.hypot(...p.map((v, k) => v - port[k])))) < .05, `a shot leaves from ${port}, off the end of a barrel`);
+  return { span: +size[0].toFixed(2), length: +(long[1] - long[0]).toFixed(2), propeller: +(disc * 2).toFixed(2) };
+});
+
+check('the Wyvern shows no face from behind, gear up or down', () => {
+  const report = {};
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const gear of [0, 1]) {
+    const { parts } = wyvern({ gear });
+    const all = Object.entries(parts).filter(([n]) => !/canopy/.test(n)).flatMap(([n, t]) => t.map((q) => [...q, n]));
+    const sides = all.map(([a, b, c]) => [a, b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])]);
+    let met = 0;
+    const behind = {};
+    for (let i = 0; i < 1500; i++) {
+      const h = random() * 2 - 1, a = random() * Math.PI * 2, r = Math.sqrt(1 - h * h), d = [Math.cos(a) * r, h, Math.sin(a) * r];
+      const aim = i % 2 ? [(random() - .5) * 12.6, -.5, random() * 2.6 - 1.1] : [(random() - .5) * 1.3, random() * 1.6 - .6, random() * 11 - 4];
+      const from = aim.map((v, k) => v - d[k] * 20);
+      let first = Infinity, name = null;
+      for (let j = 0; j < sides.length; j++) {
+        const [o, u, w] = sides[j];
+        const px = d[1] * w[2] - d[2] * w[1], py = d[2] * w[0] - d[0] * w[2], pz = d[0] * w[1] - d[1] * w[0];
+        const det = u[0] * px + u[1] * py + u[2] * pz;
+        if (Math.abs(det) < 1e-9) continue;
+        const tx = from[0] - o[0], ty = from[1] - o[1], tz = from[2] - o[2], s = (tx * px + ty * py + tz * pz) / det;
+        if (s < 0 || s > 1) continue;
+        const qx = ty * u[2] - tz * u[1], qy = tz * u[0] - tx * u[2], qz = tx * u[1] - ty * u[0], t = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
+        if (t < 0 || s + t > 1) continue;
+        const far = (w[0] * qx + w[1] * qy + w[2] * qz) / det;
+        if (far > 0 && far < first) { first = far; name = det > 0 ? null : all[j][3]; }
+      }
+      if (first < Infinity) { met++; if (name) behind[name] = (behind[name] || 0) + 1; }
+    }
+    const count = Object.values(behind).reduce((s, v) => s + v, 0);
+    assert(count / met < .004, `${count} of ${met} lines of sight end on the back of a face: ${JSON.stringify(behind)}`);
+    report[gear ? 'down' : 'up'] = `${count} of ${met}`;
+  }
+  return report;
+});
+
+check('the Wyvern gear folds inside its skin, behind doors that lie in it', () => {
+  const { parts } = wyvern({ gear: 0 });
+  const shut = /^wyvern_(body|flap|aileron|door|pivot_door|tail_door|leg_[lr])/;
+  const leg = new Set(named(parts, /leg_[lr]/));
+  const skin = named(parts, shut).map((t) => ({ t, leg: leg.has(t), x: [Math.min(...t.map((p) => p[0])), Math.max(...t.map((p) => p[0]))], z: [Math.min(...t.map((p) => p[2])), Math.max(...t.map((p) => p[2]))] }));
+  const heights = (x, z, list = skin) => list.filter((s) => x >= s.x[0] && x <= s.x[1] && z >= s.z[0] && z <= s.z[1]).map((s) => heightOver(s.t, x, z)).filter((h) => h !== null);
+  const wing = skin.filter((s) => !s.leg);
+  const report = {};
+  for (const [name, list] of Object.entries(parts)) {
+    if (!/^wyvern_(leg|slider|wheel)/.test(name)) continue;
+    // A main leg carries the door over it, so it is held to the wing's skin about the well it lies in.
+    const round = /leg_[lr]/.test(name) ? [[0, 0], [-.35, 0], [.35, 0], [0, -.45], [0, .45]] : [[-.02, 0], [.02, 0]];
+    let proud = -Infinity;
+    for (const [x, y, z] of corners(list)) {
+      const h = round.flatMap(([a, b]) => heights(x + a, z + b, /leg_[lr]/.test(name) ? wing : skin));
+      proud = Math.max(proud, h.length ? Math.max(Math.min(...h) - y, y - Math.max(...h)) : 9);
+    }
+    report[name.slice(7)] = +(-proud).toFixed(3);
+    assert(proud < .012, `${name} stands ${proud.toFixed(3)} m out of the skin when it is up`);
+  }
+  // Shut, a door is part of the skin: its rim meets the edge of the opening it was cut from.
+  for (const name of Object.keys(parts).filter((n) => /door/.test(n))) {
+    const gap = clearance(parts[name], parts.wyvern_body);
+    assert(gap < .02, `${name} is ${gap.toFixed(3)} m off the skin`);
+  }
+  return report;
+});
+
+check('the Wyvern stands on the points the flight model rolls on, at any compression', () => {
+  const report = {};
+  for (const squash of [0, .12, .28]) {
+    const { parts } = wyvern({ squash });
+    SPECS.wyvern.gear.legs.forEach((leg, i) => {
+      const wheel = parts[`wyvern_wheel_${'tlr'[i]}`], box = boxOf(wheel);
+      const off = [box[1][0] - leg.y - squash, (box[0][0] + box[0][1]) / 2 - leg.x];
+      assert(off.every((d) => Math.abs(d) < .03), `wheel ${i} is ${off.map((d) => d.toFixed(3))} m off its contact at ${squash} m`);
+      assert(Math.abs((box[2][0] + box[2][1]) / 2 - leg.z) < (squash ? .15 : .03), `wheel ${i} is off fore and aft`);
+      assert(Math.abs((box[1][1] - box[1][0]) - (box[2][1] - box[2][0])) < .012, `wheel ${i} is not round`);
+    });
+    // The two halves of a leg still overlap, so there is no gap in the strut.
+    for (const tag of 'tlr') assert(clearance(parts[`wyvern_leg_${tag}`], parts[`wyvern_slider_${tag}`]) < .05, `leg ${tag} has come apart at ${squash} m`);
+    report[squash] = +low(named(parts, /wheel_l/)).toFixed(3);
+  }
+  return report;
+});
+
+check('the Wyvern stores hang from its rails, clear of the propellers, the gear and the ground', () => {
+  const report = {};
+  const { parts } = wyvern({ gear: 0 }), rounds = Object.keys(parts).filter((n) => /^rp3/.test(n));
+  assert.equal(rounds.length, 16);
+  for (const n of [...rounds, 'torpedo17']) assert(clearance(parts[n], parts.wyvern_body) < .03, `${n} hangs from nothing, ${clearance(parts[n], parts.wyvern_body).toFixed(3)} m clear`);
+  for (let i = 0; i < 16; i++) for (let j = 0; j < i; j++) assert(clearance(parts[rounds[i]], parts[rounds[j]], .2) > .015, `rounds ${i} and ${j} touch`);
+  const nose = Math.min(...corners(named(parts, /^(rp3|torpedo)/)).map((p) => p[2])), propeller = Math.max(...corners(named(parts, /prop/)).map((p) => p[2]));
+  report.propeller = +(nose - propeller).toFixed(2);
+  assert(nose > propeller + .3, `a store reaches ${nose.toFixed(2)} m, the propellers ${propeller.toFixed(2)}`);
+  let least = Infinity;
+  for (let gear = 0; gear <= 1.0001; gear += .1) {
+    const { parts: p } = wyvern({ gear }), moving = named(p, /^wyvern_(leg|slider|wheel|door|pivot_door|tail_door)/);
+    if (moving.length) least = Math.min(least, clearance(moving, named(p, /^(rp3|torpedo)/), .3));
+  }
+  report.gear = +least.toFixed(3);
+  assert(least > .04, `the gear passes ${least.toFixed(3)} m from a store`);
+  // Oleos hard down, sat on three wheels and with the tail up.
+  const { parts: down } = wyvern({ squash: .28 }), wheel = (tag) => { const c = boxOf(down[`wyvern_wheel_${tag}`]); return [(c[2][0] + c[2][1]) / 2, c[1][0]]; };
+  const [mz, my] = wheel('l'), [tz, ty] = wheel('t');
+  for (const [name, pitch] of [['threePoint', Math.atan2(ty - my, tz - mz)], ['tailUp', 0]]) {
+    const over = Math.min(...corners(named(down, /^(rp3|torpedo|wyvern_prop|wyvern_(door|pivot_door|flap))/)).map(([, y, z]) => (y - my) * Math.cos(pitch) - (z - mz) * Math.sin(pitch)));
+    report[name] = +over.toFixed(3);
+    assert(over > .05, `${name}: ${over.toFixed(3)} m from the ground`);
+  }
+  return report;
+});
+
+check('the Wyvern control surfaces go the way the aircraft does, and keep to their gaps', () => {
+  const aft = (parts, name) => { const list = corners(parts[name]), z = Math.max(...list.map((p) => p[2])), edge = list.filter((p) => p[2] > z - .12); return [0, 1].map((k) => edge.reduce((s, p) => s + p[k], 0) / edge.length); };
+  const rest = wyvern({ gear: 0 }).parts, report = {};
+  const flown = (keys) => {
+    const f = new Flight(); f.airframe = 'wyvern'; f.reset();
+    f.position.set(0, 2000, 0); f.velocity.set(0, 0, -130); f.attitude.identity();
+    f.gear = false; f.gearPosition = 0; f.onGround = f.grounded = f.stopped = false; f.airborneTime = 30; f.throttle = f.spool = .7;
+    for (let i = 0; i < 24; i++) f.step(1 / 120, keys);
+    return { parts: wyvern({ gear: 0, controls: { elevon: f.elevon, aileron: f.aileron, rudderAngle: f.rudderAngle } }).parts, omega: f.omega };
+  };
+  const pull = flown({ pitch: 1 }), roll = flown({ roll: 1 }), yaw = flown({ yaw: 1 });
+  for (const side of 'lr') assert(aft(pull.parts, `wyvern_elevator_${side}`)[1] > aft(rest, `wyvern_elevator_${side}`)[1] + .01, 'the elevators rise to raise the nose');
+  assert(-roll.omega.z > 0 && aft(roll.parts, 'wyvern_aileron_r')[1] > aft(rest, 'wyvern_aileron_r')[1] + .005 && aft(roll.parts, 'wyvern_aileron_l')[1] < aft(rest, 'wyvern_aileron_l')[1] - .005, 'the right aileron rises and the left falls to roll right');
+  assert(-yaw.omega.y > 0 && aft(yaw.parts, 'wyvern_rudder')[0] > .01, 'the rudder goes right to turn right');
+  const landing = wyvern({ gear: 1 }).parts;
+  for (const side of 'lr') report[`flap_${side}`] = +(aft(rest, `wyvern_flap_in_${side}`)[1] - Math.min(...corners(landing[`wyvern_flap_in_${side}`]).map((p) => p[1]))).toFixed(2);
+  assert(report.flap_l > .3 && report.flap_r > .3, 'the flaps go down with the wheels');
+  assert.deepEqual(gearStages(0), { doors: 0, legs: 0, flaps: 0 }); assert.deepEqual(gearStages(1), { doors: 1, legs: 1, flaps: 1 });
   return report;
 });
 

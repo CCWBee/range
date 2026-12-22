@@ -22,7 +22,6 @@ Sources
 import math
 
 import numpy as np
-from scipy.spatial import Delaunay
 
 from shapes import Pieces, fan
 
@@ -57,8 +56,13 @@ def swatch(name):
     return px(c + s * (SWATCHES.index(name) + .5), r + s / 2)
 
 
+ROOT_TAIL, SQUEEZE = 1.64, .17                       # behind this the root's trailing fillet is drawn short, to fit the chart
+
+
 def chart_wing(x, z, side):
     c, r = WING[side]
+    if z > ROOT_TAIL:
+        z = ROOT_TAIL + (z - ROOT_TAIL) * SQUEEZE
     return px(c + (x + SPAN) * SCALE, r + (z + 1.36) * SCALE)
 
 
@@ -113,11 +117,63 @@ def lerp(table, t, column=1):
 
 
 def smooth_table(rows):
-    """Monotone cubic through a table, so a lofted outline has no corners at its measured points."""
-    from scipy.interpolate import PchipInterpolator
+    """Monotone cubic through a table (Fritsch and Carlson's slopes, as scipy's PCHIP), so a lofted outline has
+    no corners at its measured points. Called with a number or an array, it gives a row for each."""
     a = np.array(rows, float)
-    f = PchipInterpolator(a[:, 0], a[:, 1:], axis=0)
-    return lambda t: f(np.clip(t, a[0, 0], a[-1, 0]))
+    x, y = a[:, 0], a[:, 1:]
+    h = np.diff(x)[:, None]
+    m = np.diff(y, axis=0) / h
+    d = np.zeros_like(y)
+    if len(x) == 2:
+        d[:] = m[0]
+    else:
+        w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+        same = m[:-1] * m[1:] > 0
+        with np.errstate(divide='ignore', invalid='ignore'):
+            d[1:-1] = np.where(same, (w1 + w2) / (w1 / m[:-1] + w2 / m[1:]), 0)
+        for end, h0, h1, m0, m1 in ((0, h[0], h[1], m[0], m[1]), (-1, h[-1], h[-2], m[-1], m[-2])):
+            e = ((2 * h0 + h1) * m0 - h0 * m1) / (h0 + h1)
+            e = np.where(np.sign(e) != np.sign(m0), 0, e)
+            d[end] = np.where((np.sign(m0) != np.sign(m1)) & (np.abs(e) > 3 * np.abs(m0)), 3 * m0, e)
+
+    def at(t):
+        t = np.clip(np.asarray(t, float), x[0], x[-1])
+        k = np.clip(np.searchsorted(x, t, side='right') - 1, 0, len(x) - 2)
+        g = (x[k + 1] - x[k])[..., None]
+        u = (t - x[k])[..., None] / g
+        return (y[k] * (1 + 2 * u) * (1 - u) ** 2 + d[k] * g * u * (1 - u) ** 2
+                + y[k + 1] * u ** 2 * (3 - 2 * u) + d[k + 1] * g * u ** 2 * (u - 1))
+    return at
+
+
+def delaunay(points):
+    """Triangles over plan points: no point lies inside another triangle's circle (Bowyer and Watson)."""
+    p = np.array(points, float)
+    middle, reach = p.mean(0), 50 * max(1.0, float(np.ptp(p)))
+    # Points on a straight line or a circle have no single answer; a nudge far below a millimetre picks one.
+    k = np.arange(len(p))
+    p = p + 1e-7 * np.column_stack([np.sin(k * 12.9898), np.cos(k * 78.233)])
+    p = np.vstack([p, middle + (0, 3 * reach), middle + (-3 * reach, -2 * reach), middle + (3 * reach, -2 * reach)])
+    n = len(p) - 3
+
+    def circle(t):
+        a, b, c = p[list(t)]
+        e = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+        o = np.array(((a @ a) * (b[1] - c[1]) + (b @ b) * (c[1] - a[1]) + (c @ c) * (a[1] - b[1]),
+                      (a @ a) * (c[0] - b[0]) + (b @ b) * (a[0] - c[0]) + (c @ c) * (b[0] - a[0]))) / e
+        return (*o, float((a - o) @ (a - o)))
+    found = {(n, n + 1, n + 2): circle((n, n + 1, n + 2))}
+    for i in range(n):
+        hit = [t for t, (u, v, r) in found.items() if (p[i, 0] - u) ** 2 + (p[i, 1] - v) ** 2 < r]
+        edges = {}
+        for t in hit:
+            del found[t]
+            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                edges[frozenset(e)] = None if frozenset(e) in edges else e
+        for e in edges.values():
+            if e:
+                found[(*e, i)] = circle((*e, i))
+    return [t for t in found if max(t) < n]
 
 
 def outward(vertices, faces, away):
@@ -212,7 +268,7 @@ def over_bay(corners):
     for u in np.linspace(0, 1, 7):
         for w in np.linspace(0, 1, 7):
             x, y, z = (q[0] * (1 - u) + q[1] * u) * (1 - w) + (q[3] * (1 - u) + q[2] * u) * w
-            if y < wing_up(x, z) and inside((x, z), whole):
+            if y < wing_up(x, z) - .08 and inside((x, z), whole):
                 return True
     return False
 
@@ -280,14 +336,14 @@ def fuselage(out):
         c, s = math.cos(a), math.sin(a)
         b = len(vanes)
         vanes += [(c * .54, s * .54, -3.55), (c * .66, s * .66, -3.55), (c * .66, s * .66, -3.3), (c * .54, s * .54, -3.3)]
-        vanes += [(x + s * .012, y - c * .012, z) for x, y, z in vanes[-4:]]
+        vanes += [(x + s * .004, y - c * .004, z) for x, y, z in vanes[-4:]]
         vf += [(b + 3, b + 2, b + 1, b), (b + 4, b + 5, b + 6, b + 7)]
     out.add('Intake vane', SKIN, vanes, vf)
     out.tone('steel')
     wall = [(math.cos(i * math.tau / 18) * .72, math.sin(i * math.tau / 18) * .72, -3.25) for i in range(18)]
     out.add('Intake wall', SKIN, wall, outward(wall, [tuple(range(18))], lambda c: (0, 0, -1)))
     out.tone('dark')
-    spin(out, 'Gearbox cowl', [(-4.29, .30), (-4.29, .532), (-4.1, .555), (-3.8, .572), (-3.2, .575)], 'spinner')
+    spin(out, 'Gearbox cowl', [(-4.29, .512), (-4.29, .532), (-4.1, .555), (-3.8, .572), (-3.2, .575)], 'spinner')
 
 
 def spin(out, name, profile, colour, sides=24, at=(0, 0, 0)):
@@ -465,6 +521,16 @@ def near_edge(p, poly):
     return best
 
 
+def leg_doors():
+    """The leg's part of the well as two outlines: what rides on the leg, and the piece about the pivot, which
+    would swing up through the wing if it rode with it."""
+    b, d, c, a = bay_outline()[1]
+    k = .60
+    mid = lambda p, q: (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
+    aft, fore = mid(b, d), mid(a, c)
+    return dense([b, aft, fore, a]), dense([aft, d, c, fore]), aft, d
+
+
 def bay():
     wheel, leg = bay_outline()
     wheel_d, leg_d = dense(wheel), dense(leg)
@@ -475,17 +541,37 @@ def bay():
     return whole, wheel_d, leg_d
 
 
+def turn2(a, b):
+    return a[0] * b[1] - a[1] * b[0]
+
+
 def patch(outline, extra=(), hole=None, inner=None):
     """Triangles of a plan region: its outline, loose points inside and an optional hole."""
     points = list(outline) + (list(hole) if hole else []) + list(extra)
-    t = Delaunay(np.array(points))
+    edges = [e for ring in (outline, hole or []) for e in zip(ring, list(ring[1:]) + list(ring[:1]))]
+    while True:                                        # a side the triangles cross is halved until they follow it
+        t = delaunay(points)
+        have = {frozenset((f[i], f[i - 1])) for f in t for i in range(3)}
+        index = {tuple(p): i for i, p in enumerate(points)}
+        lost = [e for e in edges if frozenset((index[tuple(e[0])], index[tuple(e[1])])) not in have]
+        if not lost:
+            break
+        for a, b in lost:
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            points.append(m)
+            edges.remove((a, b))
+            edges += [(a, m), (m, b)]
     keep = []
-    for f in t.simplices:
-        c = np.array(points)[f].mean(0)
+    for f in t:
+        c = np.array(points)[list(f)].mean(0)
         if inside(c, outline) and not (hole and inside(c, hole)):
-            a, b, d = np.array(points)[f]
-            if abs(np.cross(b - a, d - a)) > 1e-7:
+            a, b, d = np.array(points)[list(f)]
+            if abs(turn2(b - a, d - a)) > 1e-7:
                 keep.append(tuple(int(i) for i in f))
+    area = lambda p: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1]))) / 2
+    covered = sum(abs(turn2(np.array(points[b]) - points[a], np.array(points[c]) - points[a])) / 2 for a, b, c in keep)
+    wanted = area(list(outline)) - (area(list(hole)) if hole else 0)
+    assert abs(covered - wanted) < 2e-3, f'the triangles cross an outline: {covered} for {wanted}'
     return points, keep
 
 
@@ -538,7 +624,7 @@ def wing(out, side):
             while rim[loop[-1]] != start:
                 loop.append(rim[loop[-1]])
             loose = {tuple(np.round(p, 6)) for q in touched for p in q} - set(loop)
-            loose = [p for p in loose if not inside(p, bay_all) and near_edge(p, bay_all) > .05]
+            loose = [p for p in loose if not inside(p, bay_all) and near_edge(p, bay_all) > .09]
             pts, tris = patch(loop, loose, bay_all)
             for t in tris:
                 faces.append(tuple(vertex(*pts[i]) for i in t))
@@ -712,10 +798,15 @@ def fairing(out, side):
     f = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(2) for i in range(n)]
     out.add('Pipe lip', SKIN, v, outward(v, f, lambda p: (side, 0, 0)), True)
     out.tone('steel')
-    deep = np.array((side * -.26, -.01, -.34))
-    v = [tuple(p) for p in lips[2]] + [tuple(c + deep + (p - c) * .8) for p in lips[2]]
-    f = outward(v, [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)], lambda p: c + deep / 2 - p)
-    f += outward(v, [tuple(range(n, 2 * n))], lambda p: -deep)
+    # The pipe runs forward and in until it meets the body, whose skin closes the fairing behind it.
+    back = []
+    for p in lips[2]:
+        y, z = c[1] - .01 + (p[1] - c[1]) * .8, c[2] - .24 + (p[2] - c[2]) * .8
+        back.append((side * (ring_width(z, y) + .025), y, z))
+    v = [tuple(p) for p in lips[2]] + back
+    run = np.mean(back, 0) - c
+    f = outward(v, [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)], lambda p: c + run / 2 - p)
+    f += outward(v, [tuple(range(n, 2 * n))], lambda p: (side, 0, 0))
     out.add('Jet pipe', SKIN, v, f, True)
     out.tone('soot')
 
@@ -933,17 +1024,21 @@ def hood(z, lift=0.0, sides=14):
     if z < BOW:
         flat = .165 + .02 * (z + .99) / .83
         top = float(_ROOF(z)[0])
+        # Its upper corners come no higher than the bow they meet.
+        half = [q for q in arch if q[0] >= 0][::-1]
+        corner = min(top, float(np.interp(flat, [q[0] for q in half], [q[1] for q in half])))
         screen = []
         for k in range(sides + 1):
             t = k / sides
             if t < .36:
                 q = t / .36
-                screen.append((w + (flat - w) * q, y + (top - y) * q ** 1.05))
+                screen.append((w + (flat - w) * q, y + (corner - y) * q ** 1.05))
             elif t > .64:
                 q = (1 - t) / .36
-                screen.append((-w - (flat - w) * q, y + (top - y) * q ** 1.05))
+                screen.append((-w - (flat - w) * q, y + (corner - y) * q ** 1.05))
             else:
-                screen.append((flat * (1 - 2 * (t - .36) / .28), top))
+                across = 1 - 2 * (t - .36) / .28
+                screen.append((flat * across, top - (top - corner) * across ** 2))
         u = max(0.0, (z - BOW + .0275) / .0275)
         arch = [(a[0] * u + b[0] * (1 - u), a[1] * u + b[1] * (1 - u)) for a, b in zip(arch, screen)]
     m = np.array((0, y + h * .3))
@@ -966,16 +1061,19 @@ def canopy():
     return out
 
 
-def ribbon(out, name, outer, inner, colour='spinner', lean=0):
+def ribbon(out, name, outer, inner, colour='spinner', lean=0, back=True):
     """A flat bar between two lines, with its thickness inwards left out: only ever seen from outside or
     through the glass, so both faces are drawn."""
     n = len(outer)
     v = list(outer) + list(inner)
-    f = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
+    f = [t for i in range(n - 1) for t in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))]
     w = len(v)
     look = lambda c: np.array((c[0], c[1] - 1.1, lean))
     f = outward(v, f, look)
-    v = v + [tuple(np.array(p) - .012 * look(p) / max(.05, np.linalg.norm(look(p)))) for p in v]
+    if not back:
+        out.add(name, SKIN, v, f, False)
+        return out.tone(colour)
+    v = v + [tuple(np.array(p) - .003 * look(p) / max(.05, np.linalg.norm(look(p)))) for p in v]
     f = f + [tuple(k + w for k in reversed(q)) for q in f]
     out.add(name, SKIN, v, f, False)
     out.tone(colour)
@@ -985,7 +1083,7 @@ def framing(out):
     for z, wide in ((BOW - .01375, .0275), (BOW + .01375, .0275), (.27, .03), (.575, .03), (.875, .045)):
         a = [(x, y, z - wide / 2) for x, y in hood(z - wide / 2, .006)]
         b = [(x, y, z + wide / 2) for x, y in hood(z + wide / 2, .006)]
-        ribbon(out, 'Canopy frame', a, b, lean=-.8 if z < BOW else 0)
+        ribbon(out, 'Canopy frame', a, b, lean=-.8 if z < BOW else 0, back=z > BOW)
     zs = [-.985, -.78, -.52, BOW - .0275]
     k = round(.36 * 14)
     for side in (1, -1):
@@ -1051,11 +1149,11 @@ def cockpit(out):
     for s in (1, -1):
         out.ellipsoid('Pilot shoulder', SKIN, (s * .20, 1.20, .43), (.085, .10, .10), 8, 4)
         out.tone('cloth')
-        out.rod('Pilot arm', SKIN, (s * .235, 1.18, .42), (s * .20, .93, .16), .055, 8, .045)
+        out.rod('Pilot arm', SKIN, (s * .235, 1.18, .42), (s * .20, .93, .16), .055, 6, .045)
         out.tone('cloth')
-        out.rod('Pilot forearm', SKIN, (s * .20, .93, .16), (s * .05 if s > 0 else -.27, .92, -.08), .045, 8, .04)
+        out.rod('Pilot forearm', SKIN, (s * .20, .93, .16), (s * .05 if s > 0 else -.27, .92, -.08), .045, 6, .04)
         out.tone('cloth')
-        out.rod('Pilot thigh', SKIN, (s * .11, .74, .40), (s * .15, .80, -.06), .085, 8, .07)
+        out.rod('Pilot thigh', SKIN, (s * .11, .74, .40), (s * .15, .80, -.06), .085, 6, .07)
         out.tone('cloth')
         out.rod('Harness', SKIN, (s * .09, 1.33, .36), (s * .06, .86, .30), .02, 5)
         out.tone('green')
@@ -1121,7 +1219,7 @@ def fittings(out):
         for z in (-.45, .75):
             a = math.radians(42)
             pad = (side * TORPEDO_R * math.sin(a), TORPEDO[1] + TORPEDO_R * math.cos(a), z)
-            out.rod('Crutch arm', SKIN, (side * .25, wing_low(.25, z) + .03, z), pad, .026, 6)
+            out.rod('Crutch arm', SKIN, (side * .25, wing_low(.25, z) + .03, z), pad, .026, 5)
             out.tone('grey')
             out.box('Crutch pad', SKIN, (pad[0] * 1.03, pad[1] + .01, z), (.08, .03, .13))
             out.tone('dark')
@@ -1130,7 +1228,7 @@ def fittings(out):
     # Arrester hook, stowed under the tail cone with the claw behind it.
     hook = [(0, -.335, 5.62), (0, -.27, 6.4), (0, -.135, 7.02), (0, -.03, 7.30), (0, -.05, 7.42), (0, -.12, 7.44), (0, -.17, 7.38)]
     for a, b in zip(hook, hook[1:]):
-        out.rod('Arrester hook', SKIN, a, b, .032 if a[2] < 7 else .026, 6)
+        out.rod('Arrester hook', SKIN, a, b, .032 if a[2] < 7 else .026, 5)
         out.tone('steel')
     out.box('Hook shoe', SKIN, (0, -.15, 7.40), (.10, .05, .08))
     out.tone('steel')
@@ -1177,9 +1275,9 @@ def propeller(way):
     """Four blades and their half of the spinner about the origin. way 1 turns clockwise seen from behind."""
     out = Painted()
     if way > 0:
-        spin(out, 'Spinner', [(-.58, 0), (-.568, .055), (-.51, .145), (-.40, .238), (-.28, .308), (-.10, .38), (.06, .426), (.225, .463), (.225, .30)], 'spinner')
+        spin(out, 'Spinner', [(-.58, 0), (-.568, .055), (-.51, .145), (-.40, .238), (-.28, .308), (-.10, .38), (.06, .426), (.225, .463), (.225, .45), (.26, .45)], 'spinner')
     else:
-        spin(out, 'Spinner ring', [(-.25, .30), (-.25, .467), (-.10, .492), (.05, .514), (.125, .524), (.125, .30)], 'spinner')
+        spin(out, 'Spinner ring', [(-.25, .452), (-.25, .467), (-.10, .492), (.125, .524), (.125, .51), (.16, .51)], 'spinner')
     chord = smooth_table([(.36, .135), (.50, .16), (.75, .235), (1.1, .305), (1.45, .315), (1.75, .285), (1.88, .235), (1.95, .16), (RADIUS, .05)])
     thick = smooth_table([(.36, .125), (.50, .10), (.75, .062), (1.1, .042), (1.45, .031), (1.75, .022), (1.88, .016), (1.95, .011), (RADIUS, .005)])
     rs = [.34, .50, .72, 1.0, 1.35, 1.68, 1.80, 1.90, 1.955, RADIUS]
@@ -1295,7 +1393,7 @@ def main_leg(side):
     at = lambda d: p - SLIDE * d
     # Pivot barrel along the hinge, the cylinder below it.
     axis, angle = main_turn()
-    out.rod('Pivot barrel', SKIN, m(p - axis * .12), m(p + axis * .12), .075, 12)
+    out.rod('Pivot barrel', SKIN, m(p - axis * .06), m(p + axis * .06), .05, 10)
     out.tone('metal')
     out.rod('Oleo cylinder', SKIN, m(at(-.02)), m(at(.86)), .078, 14, .072)
     out.tone('metal')
@@ -1309,10 +1407,10 @@ def main_leg(side):
     out.rod('Brake pipe', SKIN, m(at(.10) - back * .085), m(at(.80) - back * .085), .011, 5, caps=False)
     out.tone('dark')
     # The door is a piece of the wing's lower skin when the leg is stowed; turn it back from there.
-    leg = bay()[2]
+    leg = leg_doors()[0]
     turn = lambda q: m(rotate((side * q[0], q[1], q[2]), axis, -angle, PIVOT))
     door(out, 'Leg door', leg, side, turn)
-    for d in (.28, .66):
+    for d in (.52, .76):
         stowed_at = np.array(rotate(at(d), axis, angle, PIVOT))
         low = (stowed_at[0], wing_low(stowed_at[0], stowed_at[2]) + .02, stowed_at[2])
         out.rod('Door bracket', SKIN, m(at(d)), m(rotate(low, axis, -angle, PIVOT)), .02, 6)
@@ -1351,6 +1449,16 @@ def main_wheel():
     out = Painted()
     tyre(out, (0, 0, 0), WHEEL_R, WHEEL_W)
     return out
+
+
+def pivot_door(side):
+    """The small door about the leg's pivot, hinged along its aft edge."""
+    out = Painted()
+    _, outline, a, b = leg_doors()
+    door(out, 'Pivot door', outline, side)
+    ends = [np.array((side * x, wing_low(x, z), z)) for x, z in (a, b)]
+    axis = (ends[1] - ends[0]) * side
+    return out, tuple((ends[0] + ends[1]) / 2), tuple(axis / np.linalg.norm(axis))
 
 
 def inner_door(side):
@@ -1417,7 +1525,7 @@ def tail_door(side):
     e = .005
     v = [(side * x, y, z) for (x, y), z in zip(edge, zs)] + [(side * e, y, z) for y, z in zip(low, zs)]
     n = len(zs)
-    f = outward(v, [(k, k + 1, n + k + 1, n + k) for k in range(n - 1)], lambda c: (0, -1, 0))
+    f = outward(v, [t for k in range(n - 1) for t in ((k, k + 1, n + k + 1), (k, n + k + 1, n + k))], lambda c: (0, -1, 0))
     uv = []
     for k, z in enumerate(zs):
         half = ring(z)
@@ -1429,7 +1537,7 @@ def tail_door(side):
         run = sum(math.dist(a, b) for a, b in zip(half, half[1:]))
         uv.append(px(FUSE[0] + (z - FUSE[2]) * SCALE, FUSE_ROW + side * run * SCALE))
     out.skin('Tail door', 'fuselage', v, f, uv, False)
-    inner = [(x, y + .014, z) for x, y, z in v]
+    inner = [(x, y + .002, z) for x, y, z in v]
     out.add('Tail door lining', SKIN, inner, [t[::-1] for t in f])
     out.tone('well')
     a, b = np.array(v[0]), np.array(v[n - 1])
@@ -1519,6 +1627,8 @@ def assets():
         out[f'wyvern_wheel_{tag}'] = (shift(main_wheel(), at), (at, (1, 0, 0), (0, 0)))
         p, point = inner_door(side)
         out[f'wyvern_door_{tag}'] = (p, (point, (0, 0, 1), (0, -side * math.radians(94))))
+        p, point, axis = pivot_door(side)
+        out[f'wyvern_pivot_door_{tag}'] = (p, (point, axis, (0, -math.radians(100))))
         p, point, axis = tail_door(side)
         out[f'wyvern_tail_door_{tag}'] = (p, (point, axis, (0, side * math.radians(98))))
     p, point, axis = rudder()

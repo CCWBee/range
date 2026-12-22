@@ -12,6 +12,7 @@ import { AIRPORT } from '../src/airport.js';
 import { SPECS } from '../src/airframes.js';
 import { Library, buildMaterials, buildGeometries } from '../src/loader.js';
 import { Aircraft } from '../src/aircraft.js';
+import { WYVERN_MOUNTS } from '../src/wyvern.js';
 
 const dt = 1 / 120, DEG = 180 / Math.PI, KT = 0.514444;
 const V3 = (...v) => new THREE.Vector3(...v), clamp = THREE.MathUtils.clamp;
@@ -86,7 +87,7 @@ const ahead = V3(0, 0, -1);
   for (let t = 0; t < 45 && !f.crashed; t += dt) {
     const Vr = 1.12 * f.stallSpeed;
     f.step(dt, ins.update(dt, f, { direction: aimFromAngles(f, 0, f.ias >= Vr ? 0.12 : 0), active: true }, { throttle: 1 }));
-    if (f.onGround) { drift = Math.max(drift, Math.abs(f.position.x - AIRPORT.spawn[0])); propLow = Math.min(propLow, V3(0, -2, -6.4).applyQuaternion(f.attitude).y + f.position.y); }
+    if (f.onGround) { drift = Math.max(drift, Math.abs(f.position.x - AIRPORT.spawn[0])); propLow = Math.min(propLow, V3(0, -1.98, -4.92).applyQuaternion(f.attitude).y + f.position.y); }
     if (!off && !f.onGround) off = { t: r1(t), kmh: Math.round(f.ias * 3.6), run: Math.round(AIRPORT.spawn[1] - f.position.z) };
   }
   assert(!f.crashed && off && off.run < 1000 && drift < 1 && f.position.y > 60, `take-off ${JSON.stringify({ off, drift, y: f.position.y, why: f.crashReason })}`);
@@ -204,23 +205,28 @@ const ahead = V3(0, 0, -1);
   const lowest = (object) => { object.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(object, true).min.y; };
   aircraft.update(dt, f, null, 0);
   aircraft.root.updateMatrixWorld(true);
-  const wheels = aircraft.wyvernGear.map((leg) => lowest(leg.group));
+  const wheels = aircraft.wyvern.legs.map((leg) => lowest(leg.wheel.group));
   for (const [i, y] of wheels.entries()) assert(Math.abs(y) < 0.03, `wheel ${i} is ${y} m off the runway`);
-  const propeller = Math.min(...aircraft.props.map(lowest)), torpedo = lowest(aircraft.torpedo);
+  const propeller = Math.min(...aircraft.wyvern.props.map((p) => lowest(p.group))), torpedo = lowest(aircraft.wyvern.torpedo);
   assert(propeller > 0.3, `the propeller disc clears the runway by ${propeller}`);
   assert(torpedo > 0.05, `the torpedo clears it by ${torpedo}`);
-  // The tyres are still round: as tall as they are long.
-  const tyre = new THREE.Box3();
-  aircraft.wyvernGear[1].meshes.filter((m) => /rubber/.test(m.mesh.name)).forEach((m) => { m.mesh.geometry.computeBoundingBox(); tyre.union(m.mesh.geometry.boundingBox); });
-  const size = tyre.getSize(V3());
-  assert(Math.abs(size.y - size.z) < 0.03, `tyre ${size.y} by ${size.z}`);
   assert(aircraft.contactShadow.visible, 'and it has a contact shadow, as the Typhoon has');
   // In the air with the wheels down the oleos hang free, on the points the flight model tests.
   const g = airborne({ gear: 1 });
   aircraft.update(dt, g, null, 0);
-  const hang = aircraft.wyvernGear.map((leg, i) => lowest(leg.group) - g.position.y - SPECS.wyvern.gear.legs[i].y);
+  const hang = aircraft.wyvern.legs.map((leg, i) => lowest(leg.wheel.group) - g.position.y - SPECS.wyvern.gear.legs[i].y);
   assert(hang.every((d) => Math.abs(d) < 0.03), `hanging wheels are off their contact points by ${hang}`);
   g.gearPosition = 0; aircraft.update(dt, g, null, 0);
-  assert(aircraft.wyvernGear.every((leg) => !leg.group.visible), 'and the gear is away when it is up');
+  assert(aircraft.wyvern.legs.every((leg) => !leg.upper.group.visible), 'and the gear is away when it is up');
+  // A rocket leaves from its own rail, and the next load is back on all of them.
+  const from = aircraft.releaseRocket(0).sub(g.position);
+  assert(from.distanceTo(V3(...WYVERN_MOUNTS.rockets[0])) < 1e-6 && aircraft.wyvern.rockets.every((m) => m.count === 15), 'one round goes, fifteen stay');
+  aircraft.resetRockets(); assert(aircraft.wyvern.rockets.every((m) => m.count === 16));
+  aircraft.releaseStore(0); assert(!aircraft.wyvern.torpedo.visible); aircraft.resetStores(); assert(aircraft.wyvern.torpedo.visible);
+  // Blades while they can be followed, a disc once they cannot.
+  g.spool = 0; aircraft.update(dt, g, null, 0);
+  assert(aircraft.wyvern.props.every((p) => !p.disc.visible && p.blade.every((b) => b.geometry.drawRange.count === b.all)), 'blades at idle');
+  g.spool = 0.9; aircraft.update(dt, g, null, 0);
+  assert(aircraft.wyvern.props.every((p) => p.disc.visible && p.blade.every((b) => b.geometry.drawRange.count === b.boss && b.boss > 0 && b.boss < b.all)), 'a disc and the spinner in flight');
   pass('the Wyvern model stands on its own wheels', { wheels: wheels.map(r2), propeller: r2(propeller), torpedo: r2(torpedo) });
 }
