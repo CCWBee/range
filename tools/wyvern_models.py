@@ -1638,7 +1638,35 @@ def assets():
     out['wyvern_wheel_t'] = (shift(tail_wheel(), TAIL_WHEEL), (TAIL_WHEEL, (1, 0, 0), (0, 0)))
     out['rp3'] = (rp3(), None)
     out['torpedo17'] = (torpedo(), None)
+    for pieces, _ in out.values():
+        for p in pieces:
+            tidy(p)
     return out
+
+
+def tidy(piece):
+    """Drop the faces with no area, which have no direction to face: a side that has shrunk to a point leaves a
+    triangle, and corners in a line leave the triangles that have some area."""
+    v = [np.array(q, float) for q in piece['vertices']]
+    uv = piece.get('uv') or [tuple((0, 0) for _ in f) for f in piece['faces']]
+
+    def area(a, b, c):
+        return float(np.linalg.norm(np.cross(v[b] - v[a], v[c] - v[a]))) / 2
+    faces, charts = [], []
+    for f, t in zip(piece['faces'], uv):
+        keep = [i for i in range(len(f)) if np.linalg.norm(v[f[i]] - v[f[i - 1]]) > 2e-5]
+        if len(keep) == 4 and min(area(f[0], f[1], f[2]), area(f[0], f[2], f[3]), area(f[1], f[2], f[3]), area(f[0], f[1], f[3])) < 2e-8:
+            splits = [[(0, 1, 2), (0, 2, 3)], [(1, 2, 3), (0, 1, 3)]]
+            parts = max(splits, key=lambda two: min(area(*(f[i] for i in q)) for q in two))
+        else:
+            parts = [keep]
+        for q in parts:
+            if len(q) > 3 or len(q) == 3 and area(*(f[i] for i in q)) > 2e-8:
+                faces.append(tuple(f[i] for i in q))
+                charts.append(tuple(t[i] for i in q))
+    piece['faces'] = faces
+    if piece.get('uv'):
+        piece['uv'] = charts
 
 
 def shift(pieces, by):

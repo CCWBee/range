@@ -12,6 +12,7 @@ import { AIRPORT } from '../src/airport.js';
 import { SPECS } from '../src/airframes.js';
 import { Library, buildMaterials, buildGeometries } from '../src/loader.js';
 import { Aircraft } from '../src/aircraft.js';
+import { ChaseCamera } from '../src/camera.js';
 import { WYVERN_MOUNTS } from '../src/wyvern.js';
 
 const dt = 1 / 120, DEG = 180 / Math.PI, KT = 0.514444;
@@ -190,6 +191,45 @@ const ahead = V3(0, 0, -1);
   pass('Wyvern answers the mouse without stalling, breaking or losing height', report);
 }
 
+// --- A hard turn: the nose does not swing after it, and the picture does not lose the aircraft ------------
+{
+  const f = airborne({ x: -9000, y: 1200, V: 140, throttle: 1 }), ins = new Instructor(), chase = new ChaseCamera(16 / 9);
+  const aim = { active: true, direction: V3(0, 0, -1) };
+  let turn = 0, off = 0, low = 0, high = 0;
+  for (let i = 0; i < 25 * 120; i++) {
+    turn = Math.min(1.6, turn + 100 / DEG * dt); // the mouse goes round at 100 degrees a second
+    aim.direction.set(Math.sin(turn), 0, -Math.cos(turn));
+    f.step(dt, ins.update(dt, f, aim, {}));
+    if (i / 120 > 1.5) { low = Math.min(low, f.beta * DEG); high = Math.max(high, f.beta * DEG); }
+    if (i % 2) continue;
+    chase.update(1 / 60, f, aim, true, i === 0);
+    off = Math.max(off, Math.abs(f.position.clone().project(chase.camera).y));
+  }
+  assert(high - low < 5, `the nose swings ${r1(low)} to ${r1(high)} degrees off the path after the roll`);
+  assert(off < 0.92, `its middle stays in the picture: ${r2(off)} of the way to the edge`);
+  pass('Wyvern turns hard without wagging its tail or leaving the picture', { swing: [r1(low), r1(high)], picture: r2(off) });
+}
+
+// --- Held back near the stall: the elevators settle -------------------------------------------------
+{
+  const swings = [];
+  for (const V of [65, 75, 90, 120]) {
+    const f = airborne({ x: -9000, V, throttle: 0.6 }), ins = new Instructor(), down = V3(0, -Math.sin(0.5), -Math.cos(0.5));
+    f.velocity.copy(down).multiplyScalar(V); f.attitude.setFromUnitVectors(ahead, down);
+    let last = 0, from = 0, going = 0, count = 0;
+    for (let i = 0; i < 8 * 120; i++) {
+      f.step(dt, ins.update(dt, f, { direction: V3(0, 0.35, -0.94), active: true }, { pitch: 1 }));
+      const g = Math.sign(f.elevon - last);
+      if (g && going && g !== going) { if (i > 240 && Math.abs(last - from) * DEG > 5) count++; from = last; }
+      if (g) going = g;
+      last = f.elevon;
+    }
+    swings.push(count);
+  }
+  assert(swings.every((n) => n <= 1), `the elevators swing by more than five degrees ${swings} times in six seconds`);
+  pass('Wyvern holds a hard pull near the stall without slamming its elevators', { swings });
+}
+
 // --- The packed model stands on those wheels ----------------------------------------------------
 {
   const read = (p) => readFileSync(new URL(p, import.meta.url));
@@ -218,6 +258,16 @@ const ahead = V3(0, 0, -1);
   assert(hang.every((d) => Math.abs(d) < 0.03), `hanging wheels are off their contact points by ${hang}`);
   g.gearPosition = 0; aircraft.update(dt, g, null, 0);
   assert(aircraft.wyvern.legs.every((leg) => !leg.upper.group.visible), 'and the gear is away when it is up');
+  // Rolling, the tyre turns with the ground under it: a point on its top goes forwards.
+  const roll = airborne({ gear: 1 }), main = aircraft.wyvern.legs[1];
+  roll.legs[1].spin = 10; aircraft.update(0, roll, null, 0);
+  const mark = () => { aircraft.root.updateMatrixWorld(true); return main.wheel.group.localToWorld(V3(0, main.radius, 0)); };
+  main.wheel.group.rotation.x = 0; const top = mark(); aircraft.update(dt, roll, null, 0);
+  const went = top.z - mark().z;
+  assert(Math.abs(went - 10 * 0.31 * dt) < 1e-3, `the top of the tyre goes forwards at the speed of the ground: ${went}`);
+  // Steering to the right swings the tail wheel's own front to the left, as it stands behind.
+  roll.surfaces.steering = 0.4; aircraft.update(dt, roll, null, 0);
+  assert(V3(0, 0, -1).applyQuaternion(aircraft.wyvern.legs[0].slider.group.quaternion).x < -0.3, 'the tail wheel steers');
   // A rocket leaves from its own rail, and the next load is back on all of them.
   const from = aircraft.releaseRocket(0).sub(g.position);
   assert(from.distanceTo(V3(...WYVERN_MOUNTS.rockets[0])) < 1e-6 && aircraft.wyvern.rockets.every((m) => m.count === 15), 'one round goes, fifteen stay');

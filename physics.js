@@ -308,14 +308,18 @@ export class Flight {
     // The integrator leaks while the third wheel carries load: the loop cannot close with the
     // nose or the tail held, and a wound-up integrator would otherwise hold full nose-up after release.
     if (this.legs[0].contact) this._pitchIntegral *= Math.exp(-dt / 0.3);
-    const elevonRaw = -(0.9 * qErr + 1.2 * this._pitchIntegral) / qn;
+    const gain = a.elevatorGain, hold = gain * 4 / 3;
+    const elevonRaw = -(gain * qErr + hold * this._pitchIntegral) / qn;
     const windingUp = (elevonRaw <= -0.44 && qErr > 0) || (elevonRaw >= 0.44 && qErr < 0);
     if (!windingUp) this._pitchIntegral = clamp(this._pitchIntegral + qErr * dt, -0.3, 0.3);
-    const elevonTarget = clamp(-(0.9 * qErr + 1.2 * this._pitchIntegral) / qn, -0.44, 0.44);
+    const elevonTarget = clamp(-(gain * qErr + hold * this._pitchIntegral) / qn, -0.44, 0.44);
     this.elevon += clamp(elevonTarget - this.elevon, -3.5 * dt, 3.5 * dt);
     const aileronTarget = clamp(0.8 * (rollIn * pMax(speed, this.bombs, gp, spec) - p) / qn, -0.35, 0.35);
     this.aileron += clamp(aileronTarget - this.aileron, -5 * dt, 5 * dt);
-    this.rudderAngle = clamp(-yawIn * 0.52 * clamp(1 - speed / 600, 0.4, 1) - 1.5 * beta + 0.15 * r, -0.52, 0.52);
+    // The rudder feet: an airframe with `coordination` answers any yaw rate beyond what its roll and its bank call for,
+    // so the nose does not swing from side to side after a hard roll.
+    const slack = a.coordination && speed >= 40 ? r - p * Math.tan(clamp(alpha, -0.4, 0.4)) + G0 * right.y / speed : 0;
+    this.rudderAngle = clamp(-yawIn * 0.52 * clamp(1 - speed / 600, 0.4, 1) - 1.5 * beta + 0.15 * r + (a.coordination || 0) * slack, -0.52, 0.52);
     // Nose wheel steering authority falls with the square of speed, so that full deflection asks
     // for about a third of a g of lateral acceleration whatever the speed. A gentler schedule lets
     // a taxi turn command 0.9 g, which lifts the inner main wheel and rolls the aircraft over: the

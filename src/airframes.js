@@ -19,7 +19,10 @@
 //                 per radian up to `alphaStall`, `clMax` there, `flapLift` added with the gear down;
 //                 `cdGear`, `cdBomb` each, `induced` (drag per lift squared); then side force, roll,
 //                 pitch and yaw per radian of sideslip, of half-span or half-chord rate, and of
-//                 control surface. Signs as in physics.js.
+//                 control surface. Signs as in physics.js. `coordination` is the rudder, in radians per
+//                 rad/s, that answers a yaw rate the bank and the roll do not call for; 0 leaves it out.
+//                 `elevatorGain` is the elevator, in radians per rad/s of pitch rate still wanted at
+//                 15 kPa: too high for the wing's size and the elevators slam from stop to stop near the stall
 //   inertia       kg m2 at full mass, about the pitch, yaw and roll axes
 //   limits        what the controls ask for at most: `pull` and `push` as g and rad/s, `roll` as
 //                 rad/s reached at `speed` m/s and cut by full stores and by the gear; `breaks` is
@@ -63,6 +66,7 @@ export const SPECS = {
       rollBeta: -0.06, rollP: -0.32, rollR: 0.10, rollAileron: 0.11,
       pitch0: -0.02, pitchAlpha: -0.30, pitchQ: -7.5, pitchElevator: -1.2,
       yawBeta: 0.10, yawR: -0.28, yawP: -0.02, yawRudder: -0.09, yawAileron: 0.012,
+      coordination: 0, elevatorGain: 0.9,
     },
     inertia: { pitch: 105000, yaw: 120000, roll: 24000 },
     limits: {
@@ -120,6 +124,7 @@ export const SPECS = {
       rollBeta: -0.05, rollP: -0.45, rollR: 0.10, rollAileron: 0.11,
       pitch0: -0.02, pitchAlpha: -0.55, pitchQ: -11, pitchElevator: -1.2,
       yawBeta: 0.10, yawR: -0.18, yawP: -0.03, yawRudder: -0.08, yawAileron: 0.006,
+      coordination: 1, elevatorGain: 0.5,
     },
     inertia: { pitch: 56000, yaw: 82000, roll: 32000 },
     limits: {

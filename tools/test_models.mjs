@@ -333,7 +333,7 @@ check('the Typhoon gear hangs from the airframe and folds inside it', () => {
 function wyvern({ gear = 1, squash = 0, controls = {}, spool = 0 } = {}) {
   const model = new WyvernModel(library, () => ({ uniforms: { strength: { value: 0 } } }));
   const legs = [0, 1, 2].map(() => ({ compression: squash / .35, spin: 0 }));
-  model.update(0, { gearPosition: gear, elevon: 0, aileron: 0, rudderAngle: 0, spool, legs, crashed: false, ...controls });
+  model.update(0, { gearPosition: gear, elevon: 0, aileron: 0, rudderAngle: 0, surfaces: { steering: 0 }, spool, legs, crashed: false, ...controls });
   model.root.updateMatrixWorld(true);
   const parts = {}, v = new THREE.Vector3(), m = new THREE.Matrix4();
   model.root.traverse((o) => {

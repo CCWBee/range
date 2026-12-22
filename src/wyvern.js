@@ -17,6 +17,7 @@ export const WYVERN_MOUNTS = {
   propeller: { radius: 1.98, front: -4.92, rear: -4.43 },
 };
 
+const TYRE = 0.31;                                     // metres, the radius the flight model's wheels spin at
 const LEGS = ['t', 'l', 'r'];                          // in the order of the airframe's wheel contacts
 const part = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 const eased = (t) => t * t * (3 - 2 * t);
@@ -116,7 +117,8 @@ export class WyvernModel {
     const upper = this.hinge(`wyvern_leg_${tag}`);
     const slider = this.hinge(`wyvern_slider_${tag}`, upper.group, upper.point);
     const wheel = this.hinge(`wyvern_wheel_${tag}`, slider.group, slider.point);
-    return { upper, slider, wheel, name: `wyvern_leg_${tag}` };
+    const box = this.library.bounds(`wyvern_wheel_${tag}`);
+    return { upper, slider, wheel, radius: (box.max.y - box.min.y) / 2, name: `wyvern_leg_${tag}` };
   }
 
   propellers() {
@@ -203,13 +205,15 @@ export class WyvernModel {
       for (const name of ['flap_in', 'flap_out']) this.turn(`wyvern_${name}_${side}`, this.hinges[`wyvern_${name}_${side}`].range[1] * stage.flaps);
       for (const name of ['door', 'pivot_door', 'tail_door']) this.turn(`wyvern_${name}_${side}`, this.hinges[`wyvern_${name}_${side}`].range[1] * stage.doors);
     }
-    this.legs.forEach(({ upper, slider, wheel, name }, i) => {
+    this.legs.forEach(({ upper, slider, wheel, radius, name }, i) => {
       upper.group.visible = flight.gearPosition > 0.005;
       this.turn(name, upper.range[0] * (1 - stage.legs));
       // The lower half runs up the leg until the tyre stands where the flight model has the ground.
       const travel = clamp(flight.legs[i].compression * 0.35, 0, slider.range[1] * slider.axis.y);
       slider.group.position.copy(slider.home).addScaledVector(slider.axis, travel / slider.axis.y);
-      wheel.group.rotation.x += flight.legs[i].spin * dt;
+      // Rolling forwards, the top of the tyre goes towards the nose. The flight model's figure is for its own tyre.
+      wheel.group.rotation.x -= flight.legs[i].spin * TYRE / radius * dt;
+      if (i === 0) slider.group.rotation.y = flight.surfaces.steering * stage.legs;
     });
 
     const rate = flight.crashed ? 0 : propellerRate(flight.spool), smear = bladeSmear(rate);
