@@ -87,6 +87,8 @@ try {
     for (const v of (arg('--views', '')).split(',').filter(Boolean)) {
       const [name, ...n] = v.split(':'); try { report.views[name] = await run(`slice.view(${n.join(',')})`); png(name, await run('slice.grab("image/jpeg",.93)')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
     }
+    // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
+    if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { report.fly.push(await run(`slice.fly(${+arg('--fly')})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } }
   }
 } catch (e) { report.failure = String(e.stack || e); failed = true; }

@@ -48,10 +48,9 @@ export function buildSea(scene, far, near, { waves = 24 } = {}) {
     fragmentShader: `varying vec3 wp;uniform sampler2D shoreFar,shoreNear;
 vec3 shoreAt(vec2 p){
  vec2 a=(p-vec2(-7000.,-14000.))/20000.,b=(p-vec2(-4200.,-1000.))/8192.;
- vec2 e=min(b,1.-b);
- if(min(e.x,e.y)>.004){vec3 t=textureLod(shoreNear,b,0.).rgb;float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*260.,t.gb);}
- e=min(a,1.-a);if(min(e.x,e.y)<0.)return vec3(600.,0.,1.);
- vec3 t=textureLod(shoreFar,a,0.).rgb;float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*600.,t.gb);}
+ vec2 e=min(b,1.-b),g=min(a,1.-a);bool inner=min(e.x,e.y)>.004;
+ vec3 t=vec3(1.,0.,1.);if(inner)t=textureLod(shoreNear,b,0.).rgb;else if(min(g.x,g.y)>=0.)t=textureLod(shoreFar,a,0.).rgb;
+ float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*(inner?260.:600.),t.gb);}
 // Foam lies in a net of torn threads, not in blots.
 float foamNet(vec2 p,int n){float s=0.,a=.5;p+=vec2(noise(p*.6+5.),noise(p*.6+25.))*.7;for(int i=0;i<n;i++){float k=noise(p);s+=a*(1.-3.2*abs(k));p=TURN*p+7.3;a*=.55;}return s*.9;}
 vec2 slope=vec2(0.),q,vh;float lost=0.,crest=0.,along,across,group;

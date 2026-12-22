@@ -121,7 +121,7 @@ function measure() {
 const PATH = new THREE.CatmullRomCurve3([[250, 760, 5600], [330, 420, 3600], [-300, 120, 1900], [500, 20, 1380], [1500, -20, 1700], [2320, -15, 2790], [3150, 60, 2350], [2700, 170, 900], [1100, 110, 120], [60, 34, -420], [11, 26, -1100], [-260, 240, -2500]].map((p) => V3(...p)), false, 'centripetal');
 async function fly(seconds = 60, { every = null } = {}) {
   held = true; jet.root.visible = true; jet.loose.visible = false; $('read').hidden = true; say(''); clock = 40; putAt({ at: PATH.points[0].toArray(), heading: 0, speed: 200, gear: 0, power: 1.12 });
-  const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], frames = Math.round(seconds * 60), p = V3(), q = V3(), tangent = V3(), ahead = V3(); let triangles = 0, calls = 0;
+  const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], gaps = [], frames = Math.round(seconds * 60), p = V3(), q = V3(), tangent = V3(), ahead = V3(); let triangles = 0, calls = 0, loaded = 0;
   const step = (f) => {
     const t = clamp(f / 3600, 0, .9995); PATH.getPointAt(t, p); PATH.getTangentAt(t, tangent); PATH.getTangentAt(Math.min(1, t + .012), ahead);
     const h = Math.atan2(tangent.x, -tangent.z); let turn = Math.atan2(ahead.x, -ahead.z) - h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -133,13 +133,13 @@ async function fly(seconds = 60, { every = null } = {}) {
   for (let f = 0; f < frames; f++) {
     const start = performance.now(); step(f); draw(); const sent = performance.now();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); const end = performance.now();
-    times.push(end - start); cpu.push(sent - start); triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls);
+    times.push(end - start); cpu.push(sent - start); gaps.push(land.loaded - loaded); loaded = land.loaded; triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls);
     if (every) await every(f);
     // Keep to sixty frames a second, so the island arrives at the rate it would for a person flying it.
     do await breathe(); while (performance.now() - start < 1000 / 60);
   }
   const at = (list, k) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * k))].toFixed(2);
-  const slow = times.map((t, i) => [+t.toFixed(1), i]).sort((a, b) => b[0] - a[0]).slice(0, 8);
+  const slow = times.map((t, i) => [+t.toFixed(1), i, +cpu[i].toFixed(1), gaps[i]]).sort((a, b) => b[0] - a[0]).slice(0, 8);
   const legs = []; for (let i = 0; i < 6; i++) legs.push(at(times.slice(i * frames / 6 | 0, (i + 1) * frames / 6 | 0), .5));
   return { seconds, frames, median: at(times, .5), p95: at(times, .95), p99: at(times, .99), worst: at(times, 1), cpuMedian: at(cpu, .5), cpuP95: at(cpu, .95), legs, slow, over16: times.filter((t) => t > 16).length, triangles, calls, ...measure() };
 }
