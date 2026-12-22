@@ -42,8 +42,8 @@ thesis, tokens and the primitive registry.
   abandoned atlas bake lives in `_archive/abandoned-bake/`.
 - `tools/coast_models.py` (Noirmont, Fort Henry, the St Ouen's sea wall, every other mapped bunker, gun
   pit and coastal tower), `tools/castle_models.py` (Elizabeth Castle, St Aubin's Fort) and
-  `tools/fleet_models.py` (ASRAAM, the three traffic aircraft, coaster, airfield vehicles, repairs to
-  other assets) hold shapes as plain geometry on `tools/shapes.py`, with their sources and what is an
+  `tools/fleet_models.py` (ASRAAM, the three traffic aircraft, coaster, airfield vehicles, control tower,
+  repairs to other assets, the skin on the pylons and gear doors) hold shapes as plain geometry on `tools/shapes.py`, with their sources and what is an
   estimate. `tools/model_coast.py` puts them into the blend and exports, in one Blender run of about
   two minutes; it can be run again. `assets/bunkers.json` (from `tools/prepare_bunkers.py`) lists the
   mapped buildings that are not houses, which the settlement leaves out.
@@ -245,8 +245,13 @@ no pill labels, no decorative dots, no emoji icons.
 - The ground the page draws is not `terrainHeight`: it is a mesh of 39 m squares (78 m on the phone), so
   beside a cliff or a sea wall it can stand metres off the physics height and bury a model that was placed
   on it. `tools/ground_at.mjs` gives all three heights for a point; place a model by the higher drawn one.
-- `coastal_defences` runs round the whole island, so packing to 16 bits moves its corners by up to 0.1 m.
-  Detail finer than that belongs in an asset of its own.
+- `coastal_defences` runs round the whole island. The blend keeps it as one collection; `pack_library.py`
+  cuts it into 2.4 km cells (`CELLED`, assets `coastal_defences_<column>_<row>`), without which it is drawn
+  in full in every frame and shadow pass and its corners move by up to 0.1 m in packing (0.03 m in cells).
+  Code that wants all of it matches the prefix.
+- A part that should wear the airframe's paint names itself in `PAINTED` in `tools/fleet_models.py`: its uv
+  are read off the skin's plan of the underside. In Blender, update the view layer after moving a part and
+  before reading its world matrix, or the uv come from where it used to be.
 - The exporter must read UVs per loop, not per vertex, or the baked atlas maps to nonsense.
 - The Claude-in-Chrome automation tab blocks `file://` (serve over HTTP instead) and force-darkens
   pages, so use the headless tool for images. It also freezes `requestAnimationFrame`, so

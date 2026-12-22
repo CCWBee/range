@@ -70,11 +70,11 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   `compileWait` above 0 and a small `firstFrame` mean the parallel-compile path ran, which nothing
   here can exercise), the two stacked switches, the Wyvern's props and cockpit column (ROCKET and
   TORPEDO caps), swipe-to-look feel, frame cost.
-- **Models still below the best of them** (survey of 21 December 2026, worst first, less what is done): the Wyvern's
-  undercarriage stands on bare tubes; the town's flat roofs have no parapets; the bowser is still the old box
-  cab; the control tower is a plain block; the Land Rover is in the library but nothing
-  places it. The gear doors carry 627 texels a metre of the older
-  panel tile against the airframe's 98 of its own skin, so they read as a different paint.
+- **Models still below the best of them** (the full survey, family by family with the Typhoon's gear, pylons and
+  canopy, is `docs/notes/models-survey.md`), worst first: the Wyvern's undercarriage stands on bare tubes
+  (waits for `feat/play-quality`, which moves those meshes); the town's flat roofs have no parapets (about
+  66,000 triangles as geometry, too many); the Typhoon's airbrake and dorsal aerial wear the older panel
+  tile; the Land Rover is in the library but nothing places it.
 - **Typhoon nose wheel**: the drawn wheel is now at z -3.15, behind the intake lip, and the physics contact
   stays at -4.35 (`LEG_POINTS` in `physics.js`; `feat/play-quality` moves it to the Typhoon's `gear.legs`
   in `src/airframes.js`, so once that lands change it there). On the flat the two agree. Pitched on its
