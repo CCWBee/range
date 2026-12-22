@@ -1,0 +1,153 @@
+// The painted island: a quadtree of tiles, each with its own heights and its own picture, fetched as the
+// view needs them. A tile stays on screen until every tile that replaces it has arrived.
+import * as THREE from '../../vendor/three.module.js';
+import { material } from './glsl.js';
+
+const N = 65, X0 = -7000, Z0 = -14000, SPAN = 20000;
+
+const VERTEX = `
+attribute float h;varying vec3 wp;varying vec2 uvp;uniform vec3 place;
+void main(){uvp=position.xz;wp=vec3(place.x+position.x*place.z,h,place.y+position.z*place.z);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
+const FRAGMENT = `
+varying vec3 wp;varying vec2 uvp;uniform sampler2D map;uniform vec3 place;
+void main(){
+ vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb);float wet=t.a;
+ vec3 V=wp-cameraPosition;float d=length(V);V/=d;
+ float foot=d*pixel/max(.12,-V.y),texel=place.z/512.;vec3 n=vec3(0,1,0);
+ // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
+ if(foot<texel*1.3&&d<1400.){
+  vec2 p=wp.xz;float s=0.,a=.30,w=texel*2.2;
+  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
+  c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
+  n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
+ }
+ if(wet>.03){
+  vec3 R=reflect(V,n);R.y=abs(R.y)+.02;float F=.03+.97*pow(1.-sat(-dot(V,n)),5.);
+  float gloss=smoothstep(.55,.95,wet);
+  vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
+  c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
+ }
+ if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
+ gl_FragColor=grade(air(c,wp),1.);
+}`;
+
+export class Land {
+  constructor(scene, base, { deepest = 7, keep = 190, coarse = false, detail = 1 } = {}) {
+    Object.assign(this, { base, deepest, keep, coarse, detail });
+    this.group = new THREE.Group(); scene.add(this.group);
+    this.tiles = new Map(); this.active = 0; this.ready = []; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1;
+    const position = new Float32Array((N * N + 4 * N) * 3), edge = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 3; position[k] = i / (N - 1); position[k + 2] = j / (N - 1); }
+    for (let i = 0; i < N; i++) edge.push(i);
+    for (let i = 0; i < N; i++) edge.push(i * N + N - 1);
+    for (let i = 0; i < N; i++) edge.push((N - 1) * N + N - 1 - i);
+    for (let i = 0; i < N; i++) edge.push((N - 1 - i) * N);
+    edge.forEach((e, q) => { for (let c = 0; c < 3; c++) position[(N * N + q) * 3 + c] = position[e * 3 + c]; });
+    this.edge = edge; this.position = new THREE.BufferAttribute(position, 3);
+    const index = (step) => {
+      const a = [];
+      for (let j = 0; j < N - 1; j += step) for (let i = 0; i < N - 1; i += step) {
+        const p = j * N + i, q = p + step, r = p + step * N, s = r + step; a.push(p, r, q, q, r, s);
+      }
+      for (let side = 0; side < 4; side++) for (let i = 0; i < N - 1; i += step) {
+        const q = side * N + i; a.push(edge[q], edge[q + step], N * N + q, edge[q + step], N * N + q + step, N * N + q);
+      }
+      return new THREE.BufferAttribute(new Uint16Array(a), 1);
+    };
+    this.fine = index(1); this.rough = index(coarse ? 4 : 2);
+    this.box = new THREE.Box3(); this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4();
+  }
+
+  async start() { this.index = await fetch(this.base + 'index.json').then((r) => r.json()); }
+
+  rect(L, i, j) { const s = SPAN / (1 << L); return [X0 + i * s, Z0 + j * s, s]; }
+
+  // Which tiles this view wants, and which it can draw now.
+  choose(eye) {
+    const want = [], draw = [];
+    const visit = (L, i, j) => {
+      const key = `${L}_${i}_${j}`; if (!this.index[key]) return true;
+      const [x, z, s] = this.rect(L, i, j), [lo, hi] = this.index[key];
+      const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
+      this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
+      const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
+      let split = L < this.deepest && s / d > .46 / this.detail;
+      if (split) { split = false; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (this.index[`${L + 1}_${i * 2 + a}_${j * 2 + b}`]) split = true; }
+      if (tile) tile.used = this.frame;
+      else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
+      if (split) {
+        const mark = draw.length; let all = true;
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) all = visit(L + 1, i * 2 + a, j * 2 + b) && all;
+        if (all) return true;
+        if (tile?.mesh) { draw.length = mark; if (seen) draw.push(tile); return true; }
+        return false;
+      }
+      if (!tile?.mesh) return false;
+      if (seen) draw.push(tile);
+      return true;
+    };
+    visit(0, 0, 0);
+    want.sort((a, b) => b[1] - a[1]);
+    return { want, draw };
+  }
+
+  async fetchTile(key) {
+    const tile = { key, mesh: null, used: this.frame }; this.tiles.set(key, tile); this.active++;
+    try {
+      const data = await fetch(`${this.base}${key}.tile`).then((r) => { if (!r.ok) throw new Error(`status ${r.status}`); return r.arrayBuffer(); });
+      this.bytes += data.byteLength;
+      const size = new DataView(data).getUint32(0, true);
+      const heights = new Response(new Blob([new Uint8Array(data, 12, size)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+      const picture = createImageBitmap(new Blob([new Uint8Array(data, 12 + size)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const [hb, image] = await Promise.all([heights, picture]);
+      const d = new Int16Array(hb), h = new Float32Array(N * N + 4 * N), L = +key[0], drop = 3 + SPAN / (1 << L) / 60;
+      let row = 0;
+      for (let j = 0; j < N; j++) {
+        row = (row + d[j * N]) & 65535; let v = row; h[j * N] = v / 256 - 100;
+        for (let i = 1; i < N; i++) { v = (v + d[j * N + i]) & 65535; h[j * N + i] = v / 256 - 100; }
+      }
+      this.edge.forEach((e, q) => { h[N * N + q] = h[e] - drop; });
+      this.ready.push({ tile, h, image, L });
+    } catch (error) {
+      this.tiles.delete(key); this.failed = (this.failed || 0) + 1;
+      if (this.failed < 4) console.warn('tile', key, error.message);
+    }
+    this.active--;
+  }
+
+  finish({ tile, h, image, L }, renderer) {
+    const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j);
+    const map = new THREE.Texture(image); map.flipY = false; map.generateMipmaps = true;
+    map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; map.needsUpdate = true;
+    renderer.initTexture(map); image.close?.();
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
+    geometry.setIndex(L >= 5 && !this.coarse ? this.fine : this.rough);
+    // Only the uniforms differ between tiles, so they share one program.
+    const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
+    tile.mesh = mesh; tile.map = map; this.group.add(mesh); this.loaded++;
+  }
+
+  drop(tile) {
+    this.group.remove(tile.mesh); const g = tile.mesh.geometry;
+    g.deleteAttribute('position'); g.setIndex(null); g.dispose();
+    tile.mesh.material.dispose(); tile.map.dispose(); this.tiles.delete(tile.key);
+  }
+
+  update(camera, renderer, uploads = 1) {
+    this.frame++;
+    this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix);
+    for (let k = 0; k < uploads && this.ready.length; k++) this.finish(this.ready.shift(), renderer);
+    const { want, draw } = this.choose(camera.position);
+    for (const [key] of want) { if (this.active >= 10) break; if (!this.tiles.has(key)) this.fetchTile(key); }
+    for (const t of this.drawn || []) if (t.mesh) t.mesh.visible = false;
+    for (const t of draw) t.mesh.visible = true;
+    this.drawn = draw; this.missing = want.length;
+    if (this.tiles.size > this.keep && this.frame % 30 === 0) {
+      const old = [...this.tiles.values()].filter((t) => t.mesh && t.used < this.frame - 60 && t.key[0] > '3').sort((a, b) => a.used - b.used);
+      for (const t of old.slice(0, this.tiles.size - this.keep)) this.drop(t);
+    }
+  }
+
+  get settled() { return !this.active && !this.ready.length && !this.missing; }
+}

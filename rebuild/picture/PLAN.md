@@ -1,0 +1,46 @@
+# Picture: the plan
+
+Thesis: the frame is the subject. Decide what each part of the picture must do, do the heavy work
+offline at the resolution it is seen at, and keep the page to one forward pass with no shadow maps and no
+post chain. The light in all five concepts is one thing: a dusk after rain, with the sun behind a deck of
+cloud and a clear slot at the horizon. There are no cast sun shadows in any of them. So the light can be
+baked: sky light, occlusion and a soft directional term go into the ground, the cloud and the models.
+
+## What each part has to do
+
+| Part | Job in the frame | How it is drawn | Running cost |
+|---|---|---|---|
+| Sky | The top half: a heavy, varied deck with a pale gold slot under it | A volume of cloud marched offline into one 8192 x 2048 panorama, rows packed towards the horizon | One full screen lookup |
+| Cloud banks | Depth in the air, something to fly through | Puffs marched offline with six light directions each, drawn as soft sprites lit at run time, fading at the camera and at the ground | Overdraw only |
+| Land | Dark, varied, real places; never one brown sheet | A quadtree of 512 px tiles painted offline from the map data at up to 0.3 m a pixel, sky light and occlusion already in them, wetness in alpha; heights in the same file | One texture lookup, one mesh a tile |
+| Near ground | Holds up at 10 to 60 m, where a tile runs out | Noise evaluated in the shader at the scale of the pixel, faded out by footprint | Near pixels only |
+| Rock and surf | The coast's edge | Rock is raised in the heights by the bake; foam is drawn by the sea from a baked distance to the waterline | Part of land and sea |
+| Sea | Scale, sheen under the slot, no repeat | One sheet; a sum of waves in unrelated directions, each removed as it falls under a pixel and turned into roughness, reflecting the panorama | Arithmetic, no tiled map |
+| Trees, hedges | Give the land its grain at 300 m | Crowns built and shaded offline from several heights, one quad each | Instances |
+| Houses | Read as houses, some lit | Walls and pitched roofs from the real footprints, built on load; windows in the shader | One mesh a cell |
+| Pavement | Half of three frames: wet slabs and pools | The real pavement outline, slabs, joints and pools in the shader, reflecting the panorama, lamps and reheat | Near pixels only |
+| Aircraft | The one bright, precise object | The existing Typhoon, repacked without the rest of the library, lit by the same panorama | About 30 draws |
+| Air | Separates near, middle and far | One function in every shader: extinction by colour and height, towards the colour of the horizon in that direction | A few instructions |
+| Grade | One picture | The same last function in every shader: curve, corners, dither | A few instructions |
+
+## Sums
+
+- A 1920 wide frame at 50 degrees needs about 22 pixels a degree. The panorama gives 22.8 across and
+  about 35 near the horizon.
+- Ground seen from 60 m at a slant of 200 m is about 0.17 m a pixel; from 300 m, 0.3 to 0.6. Tiles reach
+  0.61 m over the slice, 0.3 m at La Corbiere and 1.2 m over the rest. Below that is shader detail.
+- First frame target 12 MB: engine and place data about 1.5 MB compressed, sky under 2, puffs under 1,
+  aircraft under 1, first tiles 3 to 4.
+- A tile is 1.4 MB in memory with its mips. 150 tiles: 210 MB on a desktop. A phone keeps 60 and stops a
+  level sooner: about 85 MB.
+
+## The slot
+
+The brief's poses look along the runway and up St Ouen's Bay, two directions a quarter turn apart, and the
+concepts have the light ahead in both. The slot therefore runs round that quarter of the horizon and closes
+on the other side, which is also what a clearing front does.
+
+## Riskiest part
+
+Cloud that holds from any side, and painted ground that reads as land from the air rather than as a map.
+Both go into the first capture, the cloud from extra headings and heights as well as its pose.

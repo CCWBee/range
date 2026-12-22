@@ -1,0 +1,86 @@
+// Serves the tree, opens the slice in headless Chrome and photographs it.
+//   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
+//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60] [--width 1920 --height 1080] [--check]
+// Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
+// frame, and with --fly the frame times. Times mean something only with --angle d3d11 on a real GPU.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; }, flag = (n) => process.argv.includes(n);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(root, arg('--out', 'out/picture')); mkdirSync(out, { recursive: true });
+const angle = arg('--angle', 'swiftshader'), width = +arg('--width', 1920), height = +arg('--height', 1080), tier = arg('--tier', 'desktop');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
+let sent = 0; const files = [], squeezed = new Map();
+const server = createServer((q, r) => {
+  const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!p.startsWith(root) || !existsSync(p)) { r.writeHead(404); r.end(); return; }
+  const ext = path.extname(p); let body = squeezed.get(p); if (!body) { body = readFileSync(p); if (/html|js|json|svg|bin/.test(ext)) body = gzipSync(body); squeezed.set(p, body); }
+  const zip = /html|js|json|svg|bin/.test(ext); sent += body.length; files.push([path.relative(root, p), body.length]);
+  r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': body.length, 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}`;
+
+const shared = process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href;
+const { chromePath } = await import(shared + 'cdp.mjs');
+const GL = angle === 'd3d11' ? ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-webgl', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'];
+const profile = mkdtempSync(path.join(tmpdir(), 'picture-'));
+const child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...GL, 'about:blank'], { stdio: 'ignore' });
+let exited = null; child.on('exit', (c) => { exited = c; });
+let address; for (const stop = Date.now() + 90000; Date.now() < stop && !address;) {
+  if (exited !== null) throw new Error(`chrome exited with ${exited}`);
+  try { const l = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); if (l[1]) address = `ws://127.0.0.1:${l[0].trim()}${l[1].trim()}`; } catch { /* not written yet */ }
+  await sleep(100);
+}
+const ws = new WebSocket(address); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+let id = 0; const pending = new Map(), logs = [];
+ws.onmessage = (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(m.error.message)) : res(m.result); return; }
+  if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 1500));
+  if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 1500));
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') logs.push('error: ' + m.params.entry.text + ' ' + (m.params.entry.url || ''));
+};
+const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+for (const d of ['Page', 'Runtime', 'Log']) await send(`${d}.enable`, {}, sessionId);
+await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: +arg('--dsf', 1), mobile: false }, sessionId);
+if (flag('--no-webgl')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext=()=>null;' }, sessionId);
+if (flag('--no-webgpu')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' }, sessionId);
+const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
+const report = { angle, tier, logs, views: {} }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+const png = (name, url) => writeFileSync(path.join(out, name + (url.startsWith('data:image/jpeg') ? '.jpg' : '.png')), Buffer.from(url.split(',')[1], 'base64'));
+let failed = false;
+try {
+  await send('Page.navigate', { url: base }, sessionId);
+  if (flag('--no-webgl')) { await sleep(6000); report.message = await run('document.getElementById("say").textContent'); }
+  else {
+    const stop = Date.now() + 300000; let first = null;
+    while (Date.now() < stop) {
+      if (!first && await run('!!window.slice?.first')) { first = report.first = { ...(await run('window.slice.first')), serverBytes: sent, files: [...files].sort((a, b) => b[1] - a[1]).slice(0, 14) }; }
+      if (await run('!!window.slice?.ready')) break; if (logs.some((l) => l.startsWith('exception'))) break; await sleep(150);
+    }
+    report.ready = { serverBytes: sent, gpu: await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'), webgpu: await run('"gpu" in navigator') }; save();
+    if (flag('--drive')) {
+      await sleep(2500); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('page', 'data:image/png;base64,' + data);
+      const key = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k }, sessionId);
+      await key('keyDown', 'ShiftLeft', 'Shift'); await sleep(14000); await key('keyDown', 'KeyS', 's'); await sleep(9000); await key('keyUp', 'KeyS', 's'); await sleep(3000);
+      report.drive = await run('({x:slice.flight.position.x,y:slice.flight.position.y,z:slice.flight.position.z,ias:slice.flight.ias,crashed:slice.flight.crashed,why:slice.flight.crashReason,air:slice.flight.airborneTime})');
+      const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('drive', 'data:image/png;base64,' + shot.data); await key('keyUp', 'ShiftLeft', 'Shift');
+    }
+    for (const name of (arg('--poses', 'ramp,takeoff,cloud,bomb,landing,coast-low,town-far')).split(',').filter((n) => n && n !== 'none')) {
+      try { report.views[name] = await run(`slice.pose(${JSON.stringify(name)})`); png(name, await run('slice.grab()')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
+    }
+    for (const v of (arg('--views', '')).split(',').filter(Boolean)) {
+      const [name, ...n] = v.split(':'); try { report.views[name] = await run(`slice.view(${n.join(',')})`); png(name, await run('slice.grab("image/jpeg",.93)')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
+    }
+    if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { report.fly.push(await run(`slice.fly(${+arg('--fly')})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } }
+  }
+} catch (e) { report.failure = String(e.stack || e); failed = true; }
+report.sent = sent; save(); console.log(JSON.stringify({ first: report.first, ready: report.ready, message: report.message, drive: report.drive, failure: report.failure, logs: logs.slice(0, 12) }, null, 1));
+const errors = logs.filter((l) => /^(error|exception)/.test(l)); console.log(errors.length ? 'FAIL console errors ' + errors.length : 'PASS no console errors');
+ws.close(); child.kill(); server.close(); setTimeout(() => process.exit(flag('--check') && (failed || errors.length) ? 1 : 0), 500);

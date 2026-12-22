@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>RANGE · south-west coast</title>
+<link rel="icon" href="../../assets/icon/favicon.svg">
+<script type="importmap">{"imports":{"../../vendor/three.module.js":"../../vendor/three.module.min.js"}}</script>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#20262e;color:#d5dbe1;font:500 15px/1.4 system-ui,"Segoe UI",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#read{position:fixed;left:calc(28px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;gap:2px 14px;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #0b0f14cc}
+#read b{font-weight:600;font-size:21px;text-align:right}#read span{align-self:center;color:#b3bdc7}
+#say{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;max-width:34em;margin:auto;font-size:18px;text-shadow:0 1px 6px #0b0f14}
+#lever{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:52px;height:44vh;border-radius:8px;background:#0f151c66;display:none}
+#lever i{position:absolute;left:0;right:0;height:40px;border-radius:8px;background:#c4ccd4cc}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Flight view"></canvas>
+<div id="read" hidden><b id="speed">0</b><span>mph</span><b id="height">0</b><span>ft</span><b id="power">0</b><span>% power</span></div>
+<div id="lever" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0"><i></i></div>
+<div id="say" role="status">Loading</div>
+<noscript>This page needs JavaScript to draw the flight.</noscript>
+<script type="module">
+import('./main.js').catch((error) => { document.getElementById('say').textContent = 'The flight could not be loaded. Check the connection, then reload the page.'; console.error(error); });
+</script>
+</body>
+</html>
