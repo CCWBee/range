@@ -40,6 +40,10 @@ draw calls; phone from 8.9 per cent fewer (`gear-up-below`, 86,665 to 78,926) to
 cent more on desktop and 3.1 to 20.0 more on the phone, nearly all of it `coastal_defences` drawn whole in
 every pass. No frame time was taken on a real GPU. On the same job: no console errors, and `qa_ui`,
 `qa_black_frames` and `qa_shell --check` pass.
+Owed before or straight after the merge, no runner being free: `node tools/qa_fleet.mjs`, and a look at
+`node tools/qa_models.mjs --out out/models-qa/after --poses control-tower,bowser,power-unit,gear-side,gear-front,gear-nose-down,gear-up-below`
+(the control tower, bowser and nose-down cameras moved after the last capture, the power unit's is new, and
+the pylons took a different panel of the skin).
 
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
 that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
