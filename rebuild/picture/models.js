@@ -421,8 +421,10 @@ void main(){
 void main(){
  vec4 a=texture2D(mapA,q),b=texture2D(mapB,q);float cover=a.a*fade;if(cover<.004)discard;
  cover*=smoothstep(SEA-10.,SEA+160.,wp.y)*.5+.5;
+ // From above no sky shines through: the top is lit from the front, and the thin parts stack up.
+ float over=smoothstep(.10,.55,toward.y);cover=1.-pow(1.-cover,1.+1.6*over);
  float c=cos(spin),s=sin(spin);vec3 rx=right*c+up*s,ry=up*c-right*s;
- vec3 o=a.r*fill(-rx)+a.g*fill(rx)+a.b*fill(ry)*1.7+b.r*fill(-ry)+b.g*skyAt(normalize(-toward+vec3(0,.12,0)),6.6)*1.1+b.b*fill(toward);
+ vec3 o=a.r*fill(-rx)+a.g*fill(rx)+a.b*fill(ry)*1.7+b.r*fill(-ry)+b.g*skyAt(normalize(-toward+vec3(0,.12,0)),6.6)*1.1*(1.-.92*over)+(b.b*(1.+1.5*over)+.35*over)*fill(toward);
  o*=.185;o*=mix(1.10,.78,cover);
  gl_FragColor=grade(air(o,wp),1.)*cover;gl_FragColor.a=cover;
 }`,
