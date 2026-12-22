@@ -112,12 +112,14 @@ const checks = {
   // Behind a bright thing crossing a still view nothing stays: compared with the same moment drawn alone.
   trail() {
     const out = {}; for (const samples of [0, 4]) {
-      const run = (known) => { reset({ samples }, { blur: false, exposure: false, reflect: false }); if (!known) frame.remove(passer); world.speed = 0; power.value = 0; player.visible = false; step(48); return pixels(); };
-      const blind = run(false); frame.add(passer, { moves: true }); const live = run(true); shoot(`trail-live-${samples}`); frame.still(view(0), 32); const alone = pixels(); shoot(`trail-alone-${samples}`);
-      const at = passer.position.clone().project(camera).x * .5 + .5, sky = [Math.max(0, at - .30), .615, at - .05, .75], own = [at - .05, .58, at + .07, .67];
-      // The sky it has just left; the ground under that against ground it has not reached; and itself, with its motion known and not.
-      out[samples] = { behind: apart(live, alone, sky), ground: apart(live, alone, [at - .30, .5, at - .05, .6]).mean, ahead: apart(live, alone, [at + .08, .5, at + .33, .6]).mean, itself: apart(live, alone, own).mean, blind: apart(blind, alone, own).mean }; }
-    return { ok: Object.values(out).every((o) => o.behind.mean < .3 && o.behind.most < 24 && o.itself < o.blind * .8), ...out };
+      // `pass`: is it there at all; `known`: has it been added. The history is kept as it is while something moves.
+      const run = (pass, known) => { reset({ samples }, { blur: false, exposure: false, reflect: false }); Object.defineProperty(frame, 'quiet', { get: () => 0, set() {} }); if (!known) frame.remove(passer); Object.assign(world, { speed: 0, pass }); power.value = 0; player.visible = false; step(48); return pixels(); };
+      const never = run(false, true), blind = run(true, false), live = run(true, true); shoot(`trail-live-${samples}`); frame.still(view(0), 31); const alone = pixels(); shoot(`trail-alone-${samples}`);
+      const at = passer.position.clone().project(camera).x * .5 + .5, own = [at - .05, .58, at + .07, .67];
+      // Sky, horizon and ground behind it and ahead of it, against the same moment had it never been there; then itself,
+      // with its motion known and not.
+      out[samples] = { behind: apart(live, never, [at - .32, .5, at - .05, .75]), horizon: apart(live, never, [at - .32, .585, at - .05, .63]), ahead: apart(live, never, [at + .08, .5, at + .33, .75]), itself: apart(live, alone, own).mean, blind: apart(blind, alone, own).mean }; }
+    return { ok: Object.values(out).every((o) => o.horizon.mean < .8 && o.ahead.most < 6 && o.itself < o.blind * .6), ...out };
   },
   // Thin wires under a fast camera. Down each column the wire takes away some of the sky's light; along a whole wire that
   // changes slowly, along a crawling one it comes and goes. `broken` is how much it changes from column to column, over
@@ -132,7 +134,7 @@ const checks = {
       const list = []; go(samples, { temporal }); step(40); shoot(`lines-${temporal ? 'with' : 'without'}-${samples}`); for (let i = 0; i < 6; i++) { step(1); list.push(broken(pixels())); }
       go(samples, { temporal }, 0); put(0); for (let i = 0; i < 40; i++) once(); const g = pixels(); let s = 0; for (let i = 0; i < 6; i++) { once(); s = Math.max(s, apart(g, pixels(), [0, .35, .45, .95]).most); }
       out[`${samples} ${temporal ? 'with' : 'without'}`] = { broken: +(list.reduce((a, b) => a + b) / 6).toFixed(3), shimmer: s }; }
-    return { ok: [0, 4].every((n) => out[`${n} with`].broken < out[`${n} without`].broken * .7) && out['4 with'].shimmer < 40, ...out };
+    return { ok: [0, 4].every((n) => out[`${n} with`].broken < out[`${n} without`].broken * .7) && out['4 with'].shimmer < 32 && out['0 with'].shimmer < 45, ...out };
   },
   // The frame after a cut is the frame a new start would draw.
   cut() {

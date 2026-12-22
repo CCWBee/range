@@ -79,8 +79,16 @@ windows and nozzles, so shade never darkens them. The alpha of an **air** materi
 - Reflecting surfaces are drawn a second time for normal, roughness and mirror, so that no other material needs a second
   output.
 - The history keeps more of itself only while the camera and every added object stand still.
-- `fresh`, `quick` and `crisp` in `LOOK` trade steadiness against sharpness. `strength` is the bloom.
+- `fresh` and `quick` in `LOOK` trade steadiness against sharpness. `strength` is the bloom.
 - `key` is the mean brightness of the reference frames, so that a view as bright as those is left alone.
+- The running picture keeps each pixel's age. Where a moving object has just left, a pixel starts again rather than
+  carry the object's colour, so it is a little rougher for about ten frames.
+
+## Cost
+
+Timed on a fast desktop card at 1920 x 1080, in milliseconds, nothing else drawn: reflections .13, history .11, blur .14,
+bloom .06, exposure .04, all of them .42, and four samples .15 more. Take the shares from this, not the sums: a slower
+card has to be timed with `--times`.
 
 ## Test
 

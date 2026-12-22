@@ -118,7 +118,7 @@ export class Frame {
         const side = block(this.size.y, look);
         this.pass('speed', made.speed, { open_: Math.min(1.5, look.shutter / dt), most: reach(this.size.y, look) }, S.SPEED);
         this.pass('fastest', made.fastest, { from: made.speed.texture }, S.FASTEST, { BLOCK: side }); this.pass('around', made.around, { from: made.fastest.texture }, S.AROUND);
-        this.pass('smear', made.smeared, { from: picture, speed: made.speed.texture, around: made.around.texture, tile: side * 4 }, S.SMEAR, { TAPS: figures.taps }); picture = made.smeared.texture;
+        this.pass(on.temporal ? 'smear' : 'smear0', made.smeared, { from: picture, speed: made.speed.texture, around: made.around.texture, tile: side * 4 }, S.SMEAR, on.temporal ? { TAPS: figures.taps, AGED: 1 } : { TAPS: figures.taps }); picture = made.smeared.texture;
       }
       // 7. Bloom, exposure, and once, for everything, the grade.
       if (on.bloom || on.exposure) {
@@ -127,8 +127,8 @@ export class Frame {
         if (on.exposure) { made.stops.reverse(); this.pass('meter', made.stops[0], { from: h.at(-1).texture, was: made.stops[1].texture, look: [look.follow, look.darkest, look.brightest, 0], key: look.key, share: this.fresh ? 1 : share(dt, look) }, S.METER); }
         if (on.bloom) for (let i = h.length - 2; i >= 0; i--) this.pass('grow', h[i], { from: h[i + 1].texture, px: [1 / h[i + 1].width, 1 / h[i + 1].height], spread: look.spread }, S.GROW, {}, {}, true);
       }
-      const last = {}; if (on.bloom) last.BLOOM = 1; if (on.exposure) last.EXPOSE = 1; if (on.temporal) last.CRISP = 1;
-      this.pass(`finish${on.bloom ? 'b' : ''}${on.exposure ? 'e' : ''}${on.temporal ? 'c' : ''}`, target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, crisp: look.crisp, stops: made.stops[0]?.texture ?? null, edge: [look.corners, look.grain], clock }, S.FINISH, last);
+      const last = {}; if (on.bloom) last.BLOOM = 1; if (on.exposure) last.EXPOSE = 1;
+      this.pass(`finish${on.bloom ? 'b' : ''}${on.exposure ? 'e' : ''}`, target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, stops: made.stops[0]?.texture ?? null, edge: [look.corners, look.grain], clock }, S.FINISH, last);
     } finally {
       camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plainBack);
       r.autoClear = held.clear; r.setClearColor(held.colour, held.alpha); r.setRenderTarget(held.target);

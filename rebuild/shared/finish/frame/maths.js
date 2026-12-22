@@ -20,8 +20,6 @@ export const LOOK = {
   shutter: 1 / 110, longest: .036,
   // How much of each new frame goes into the history: at rest, and where things move fast across the picture.
   fresh: .09, quick: .3,
-  // How much of the edge the history softened is given back.
-  crisp: .6,
   // Corners, grain.
   corners: .20, grain: .010,
 };
