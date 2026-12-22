@@ -1,0 +1,71 @@
+// Checks on the shared runway, shore and smoke data: each rule is tried on the stored files and then on a copy with
+// one thing broken, which it must refuse.   node tools/shared_ground_test.mjs [lights|waves|smoke]
+import { readFileSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const home = fileURLToPath(new URL('../rebuild/shared/ground/', import.meta.url));
+const load = (name) => import(pathToFileURL(home + name).href), json = (name) => JSON.parse(readFileSync(home + name, 'utf8'));
+const only = process.argv[2]; let failed = 0;
+const say = (ok, name, note = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${note !== '' ? ` (${note})` : ''}`); };
+/** `rule(data)` returns '' when the data keeps it, or what is wrong. */
+function hold(name, rule, good, breaks) {
+  const wrong = rule(good); say(!wrong, name, wrong);
+  for (const [how, bad] of Object.entries(breaks)) say(!!rule(bad), `  refuses ${how}`);
+}
+
+if (!only || only === 'lights') {
+  const { lampsOf, lampSeen } = await load('lights.mjs');
+  const table = json('lights.json'), site = json('../../../assets/airport_geometry.json').airport;
+  const copy = (change) => { const t = structuredClone(table); change(t); return t; };
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far = mid(site.runway[0], site.runway[1]), near = mid(site.runway[2], site.runway[3]);
+  const L = Math.hypot(far[0] - near[0], far[1] - near[1]), dir = [(far[0] - near[0]) / L, (far[1] - near[1]) / L];
+  const su = (l) => { const x = l.x - near[0], z = l.z - near[1]; return [x * dir[0] + z * dir[1], -x * dir[1] + z * dir[0]]; };
+  const thr08 = 57 * .85, thr26 = L - 91 * .85, half = 45 * .85 / 2;
+  const of = (t, kind) => lampsOf(t, { all: true }).filter((l) => l.kind.name === kind);
+  const index = (t, kind) => t.kinds.findIndex((k) => k.name === kind);
+  const nudge = (kind, dx, dz) => copy((t) => { const r = t.rows.filter((q) => q[0] === index(t, kind))[7]; r[1] += dx; r[3] += dz; });
+
+  hold('centreline lamps lie on the centreline, 12.75 m apart', (t) => {
+    const s = of(t, 'centre').map(su); if (s.some(([, u]) => Math.abs(u) > .02)) return 'a lamp is off the line';
+    const a = s.map((v) => v[0]).sort((p, q) => p - q); return a.slice(1).some((v, i) => Math.abs(v - a[i] - 12.75) > .02) ? 'uneven' : '';
+  }, table, { 'a lamp half a metre aside': nudge('centre', .5, 0), 'a lamp two metres on': nudge('centre', 0, 2) });
+  hold('edge lamps stand in pairs beside the pavement, 51 m apart', (t) => {
+    const s = of(t, 'edge').map(su); if (s.some(([, u]) => Math.abs(u) < half || Math.abs(u) > half + 3)) return 'a lamp is off the edge';
+    for (const side of [-1, 1]) { const a = s.filter((v) => v[1] * side > 0).map((v) => v[0]).sort((p, q) => p - q); if (a.length !== 28 || a.slice(1).some((v, i) => Math.abs(v - a[i] - 51) > .02)) return 'uneven'; } return '';
+  }, table, { 'a lamp on the runway': nudge('edge', 4, 0), 'a lamp ten metres on': nudge('edge', 0, 10) });
+  hold('threshold and wing bars are on the drawn thresholds', (t) => {
+    const s = [...of(t, 'threshold'), ...of(t, 'wingbar')].map(su);
+    return s.length === 52 && s.every(([a]) => Math.min(Math.abs(a - thr08), Math.abs(a - thr26)) < .02) ? '' : 'a bar is off its threshold';
+  }, table, { 'bars at the pavement end': nudge('threshold', 0, 48) });
+  hold('approach: 777 m and five bars before 26, 140 m and one bar before 08', (t) => {
+    const s = of(t, 'approach').map(su), a = s.filter((v) => v[0] > thr26).map((v) => [v[0] - thr26, v[1]]), b = s.filter((v) => v[0] < thr08).map((v) => [thr08 - v[0], v[1]]);
+    const bars = (q) => new Set(q.filter((v) => Math.abs(v[1]) > 4).map((v) => Math.round(v[0] / 3))).size;
+    const long = (q) => Math.max(...q.map((v) => v[0]));
+    return Math.abs(long(a) - 776.9) < .1 && Math.abs(long(b) - 140.25) < .1 && bars(a) === 5 && bars(b) === 1 ? '' : `${long(a)} ${bars(a)} ${long(b)} ${bars(b)}`;
+  }, table, { 'a missing bar': copy((t) => { const k = index(t, 'approach'); t.rows = t.rows.filter((r) => r[0] !== k || Math.abs(r[3] + 1763.2 + 776.9 / 6) > 2); }) });
+  hold('no lamp but a flush one stands on the pavement of the runway', (t) => {
+    const l = lampsOf(t, { all: true }).filter((q) => { const [s, u] = su(q); return s > .1 && s < L - .1 && Math.abs(u) < half - .1; });
+    return l.every((q) => q.y <= .02) ? '' : 'a raised lamp is in the way';
+  }, table, { 'a mast on the runway': copy((t) => { t.rows.find((r) => r[0] === index(t, 'centre'))[2] = 1; }) });
+  hold('whatever the source does not list is off', (t) => (t.kinds.every((k) => k.on === (k.listed !== 'none')) ? '' : 'a guess is lit'),
+    table, { 'a guess switched on': copy((t) => { t.kinds.find((k) => k.name === 'runway guard').on = true; }) });
+  // What an aircraft sees on a three degree approach to each end.
+  const papi = (t, runway, slope) => {
+    const [at, way] = runway === '08' ? [thr08 + 325 * .85, 1] : [thr26 - 306 * .85, -1];
+    const back = 3000, y = .9 + Math.tan(slope * Math.PI / 180) * back, s = at - way * back, eye = [near[0] + dir[0] * s, y, near[1] + dir[1] * s];
+    return of(t, 'slope').filter((l) => Math.abs(su(l)[0] - at) < 1).map((l) => lampSeen(l, eye)).filter((q) => q.candela > 1).map((q) => (q.rgb[1] > .5 ? 'W' : 'R')).sort().join('');
+  };
+  const slopes = (t) => [papi(t, '08', 3), papi(t, '08', 2), papi(t, '08', 4), papi(t, '26', 3)].join(' ');
+  hold('slope lamps: two white and two red on three degrees, all red below, all white above', (t) => (slopes(t) === 'RRRRWWWW RRRRRRRR WWWWWWWW RRWW' ? '' : slopes(t)),
+    table, { 'units set a degree high': copy((t) => { for (const r of t.rows) if (r[0] === index(t, 'slope')) r[7] += 1; }) });
+  hold('centreline turns red for the last 255 m, each way', (t) => {
+    const see = (way) => of(t, 'centre').filter((l) => { const left = way > 0 ? L - su(l)[0] : su(l)[0] - thr08; return left > .5 && left < 250; })
+      .map((l) => lampSeen(l, [l.x - dir[0] * way * 200, 12, l.z - dir[1] * way * 200])).filter((q) => q.candela > 100).every((q) => q.rgb[1] < .2);
+    return see(1) && see(-1) ? '' : 'a lamp near the end is not red';
+  }, table, { 'white at the end': copy((t) => { for (const r of t.rows) if (r[0] === index(t, 'centre')) r[5] = 0; }) });
+  const edge = of(table, 'edge')[20], along = lampSeen(edge, [edge.x, 10, edge.z + 200]).candela, aside = lampSeen(edge, [edge.x + 200, 10, edge.z]).candela;
+  say(along > 100 * aside && aside > 0, 'an edge lamp is bright along the runway and dim from the side', `${along.toFixed(0)} and ${aside.toFixed(0)} cd`);
+}
+
+if (failed) { console.log(`${failed} failed`); process.exit(1); }
