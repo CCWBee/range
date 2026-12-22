@@ -62,7 +62,7 @@ fewer parts, not a second renderer.
 | Cloud walk | half size, 110 steps | two fifths size, 44 steps |
 | Grass by the runway | 34,000 tussocks | none |
 | Rocks | to 2.6 km | to 1.3 km |
-| Chimneys | drawn | left out |
+| Chimneys, field walls | drawn | left out |
 
 Baked, so nothing to drop: sky light, ground occlusion, cloud lighting, tree and rock shading. There is no
 shadow pass and no post chain, and the one extra target is the small cloud picture, on either tier.

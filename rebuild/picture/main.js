@@ -214,5 +214,5 @@ houses = buildHouses(scene, houseData, { chimneys: TIER.chimneys });
 for (const l of lamps) { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }
 lamps = buildLamps(scene, place, houses.lamps);
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
-rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); buildWalls(scene, wallData);
+rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
 enlist(); window.slice.ready = true;
