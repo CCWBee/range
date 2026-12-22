@@ -38,3 +38,23 @@ GTX 1660 at 1920 x 1080: median at most 10 ms and 95th percentile at most 16 ms 
 flyable frame under 12 MB. Phone: no draw or texture total higher than now, ground textures compressed for the graphics
 card, and explain why the phone build takes as long as the desktop one (finding 11). No console errors. The project's
 test chain passes. Nothing downloaded; note in `PLAN.md` where a free scan or map would help, with its size and licence.
+
+## The owner's notes on the second pass (added while stage 1 was running; every later stage follows them)
+
+He finds the build a lot closer to the concepts, with the faults now small ones and not large ones. The look comes first
+and speed after: "Optimisation can always come after". So the Limits above are measured and reported in this pass, but a
+miss does not hold back something that looks right, short of a build that cannot be flown smoothly on the test card. Do not
+spend this pass on savings, the phone build or texture compression. What he named, in order:
+
+1. **The engines' light on the wet runway** (stage 3, `concepts/takeoff.png`). Two long orange streaks that run towards
+   the viewer from under each nozzle, broken by the slabs, joints and pools they cross, brightest in standing water and
+   dim on damp concrete, with the spray lit from inside. Not a blotch, and not cut off by the frame. It must hold
+   from any chase angle and speed, since the player sees it on every take-off.
+2. **The terrain seen from the air, the coastline above all** (stage 3, `concepts/cloud-break.png` and `bomb-run.png`).
+   The concept's island has a dark, crisp, broken edge of rock and foam, with the runway and lights standing out; ours is
+   a dim, smooth strip. The coast needs rocks, gullies, wet sand and surf in its outline, and the land behind needs
+   clear tone and relief at 1 to 10 km.
+3. **Roads and the ground's surface** (stage 3, `concepts/bomb-run.png`). Roads and tracks read as worn, wet surfaces lying in the
+   land, with verges, width and shine that change, not as lines drawn on it. Heath and fields have texture, standing
+   water and wear.
+4. **Clouds** (stage 2), as already set out there.
