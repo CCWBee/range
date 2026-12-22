@@ -9,8 +9,9 @@ a renderer that takes the aircraft over. Working choices, the agent's and open t
 type was never given), flaps that run out with the wheels because there is no flap control, `coordination` and `elevatorGain` in the
 Wyvern's figures, and a camera tilt that keeps it inside the top and bottom of the picture in a fast turn
 (`keepInPicture` in the airframe table, off for the Typhoon).
-Found on the Typhoon and left alone, for Charles to say: its rudder is drawn turning the wrong way, its wheels turn
-backwards, and its elevons slam 50 degrees from side to side about three times a second when held back near the stall.
+Three old faults of the Typhoon are fixed: its rudder and its wheels are drawn turning the right way, and its elevons no longer
+slam from side to side when held back near the stall (`aero.pullArrest`; above twice the stalling speed its flight is the same to
+the last digit). Left alone: its tyres are drawn 0.26 m and 0.36 m in radius and turn at the rate of a 0.31 m one.
 `feat/look-merge` also changes `src/aircraft.js`, `src/effects.js`, `CLAUDE.md` and this file, so expect conflicts there: in `aircraft.js` the
 Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
 The main legs (`wyvern_leg_l`, `wyvern_leg_r`) carry the doors that close the wells, so a renderer that takes the

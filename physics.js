@@ -25,6 +25,7 @@ const _invAtt = new THREE.Quaternion();
 
 export const G0 = 9.81;
 export const RHO0 = 1.225;
+const ELEVATOR_STOP = 0.44; // radians, either way
 // The Typhoon's mass with all four bombs, from the airframe table.
 export const MASS_FULL = massWith(SPECS.typhoon, SPECS.typhoon.bombs);
 
@@ -119,6 +120,13 @@ export function speedOfSound(h) {
 export function qMax(V, spec = SPECS.typhoon) {
   const v = Math.max(V, 5), { pull, push } = spec.limits;
   return { pull: Math.min(pull.g * G0 / v, pull.rate), push: Math.min(push.g * G0 / v, push.rate) };
+}
+
+// The pitch acceleration (rad/s2) of the elevators hard over at the present airspeed and weight.
+export function pitchPower(flight) {
+  const { aero: a, inertia } = flight.spec;
+  return flight.qbar * a.area * a.chord * Math.abs(a.pitchElevator) * ELEVATOR_STOP
+    / (inertia.pitch * flight.mass / massWith(flight.spec, flight.spec.bombs));
 }
 
 // Roll rate limit (rad/s), reduced by stores and by the gear.
@@ -310,9 +318,9 @@ export class Flight {
     if (this.legs[0].contact) this._pitchIntegral *= Math.exp(-dt / 0.3);
     const gain = a.elevatorGain, hold = gain * 4 / 3;
     const elevonRaw = -(gain * qErr + hold * this._pitchIntegral) / qn;
-    const windingUp = (elevonRaw <= -0.44 && qErr > 0) || (elevonRaw >= 0.44 && qErr < 0);
+    const windingUp = (elevonRaw <= -ELEVATOR_STOP && qErr > 0) || (elevonRaw >= ELEVATOR_STOP && qErr < 0);
     if (!windingUp) this._pitchIntegral = clamp(this._pitchIntegral + qErr * dt, -0.3, 0.3);
-    const elevonTarget = clamp(-(gain * qErr + hold * this._pitchIntegral) / qn, -0.44, 0.44);
+    const elevonTarget = clamp(-(gain * qErr + hold * this._pitchIntegral) / qn, -ELEVATOR_STOP, ELEVATOR_STOP);
     this.elevon += clamp(elevonTarget - this.elevon, -3.5 * dt, 3.5 * dt);
     const aileronTarget = clamp(0.8 * (rollIn * pMax(speed, this.bombs, gp, spec) - p) / qn, -0.35, 0.35);
     this.aileron += clamp(aileronTarget - this.aileron, -5 * dt, 5 * dt);

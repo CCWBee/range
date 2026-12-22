@@ -99,7 +99,8 @@ no pill labels, no decorative dots, no emoji icons.
   runs each over three.js's real shader sources and again over sources with a chunk renamed, which
   must throw. `tools/test_airframes.mjs` (chained) flies the Typhoon and asserts the figures
   pinned from before the airframe table, then calls the renderer modules that read the table.
-  Also chained: `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
+  Also chained: `test_typhoon.mjs` (its rudder and wheels turn the right way as drawn, and its elevons settle near the stall),
+  `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
   its wheels, a hard turn and a held stall), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
   `test_damage.mjs` (every store on every kind of target) and `test_tiers.mjs` (the desktop's and the
   phone's hints speak, fall silent and turn for home on the same conditions).
@@ -254,7 +255,11 @@ no pill labels, no decorative dots, no emoji icons.
   of drawn movement in `tools/test_sim.mjs`.
 - An aircraft whose elevators flap from stop to stop when held back near the stall: the pitch loop's gain is too high for that
   wing's size, and the rate limit turns it into a cycle. `aero.elevatorGain` in `src/airframes.js` sets it for each airframe; the
-  check is the swing count in `tools/test_wyvern.mjs`. The Typhoon still does it (`probe_sortie.mjs typhoon --verbose`, the stall).
+  check is the swing count in `tools/test_wyvern.mjs`. The Typhoon
+  did it for another reason, and lowering its gain moves the pinned figures: below twice its stalling speed the instructor let the nose rise
+  faster than the elevons could stop it before the angle of attack limit. `aero.pullArrest` (used in `control.js`) bounds that rate, and
+  `tools/test_typhoon.mjs` counts the swings. A limit cycle needs a large push to start, so try mouse throws from level flight
+  as well as a held key: 0.3 passes the held key and fails the throws.
 - `model_wyvern.py` runs in Blender's own Python, which has numpy and no scipy.
 - A tail wheel is leg 0, the steered third wheel, as the nose wheel is; `gear.tailwheel` turns its steering
   round and changes the instructor's roll-out, which holds the tail up until the wing is done flying.
