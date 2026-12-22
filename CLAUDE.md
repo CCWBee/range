@@ -260,6 +260,10 @@ no pill labels, no decorative dots, no emoji icons.
   faster than the elevons could stop it before the angle of attack limit. `aero.pullArrest` (used in `control.js`) bounds that rate, and
   `tools/test_typhoon.mjs` counts the swings. A limit cycle needs a large push to start, so try mouse throws from level flight
   as well as a held key: 0.3 passes the held key and fails the throws.
+- A Typhoon rudder drawn the wrong way after a re-export: its sign is held in two places. The packed hinge comes from
+  `tools/import_raf_typhoon.py` with its axis up, so a positive angle swings the trailing edge right, and `src/aircraft.js` passes
+  `-s.rudder` to suit. The spec and `build_rudder` in `tools/model_range.py` use the opposite axis (positive is left), so a rudder exported from
+  that script needs the minus taken out. The check is the rudder test in `tools/test_typhoon.mjs`, which reads the drawn edge.
 - `model_wyvern.py` runs in Blender's own Python, which has numpy and no scipy.
 - A tail wheel is leg 0, the steered third wheel, as the nose wheel is; `gear.tailwheel` turns its steering
   round and changes the instructor's roll-out, which holds the tail up until the wing is done flying.

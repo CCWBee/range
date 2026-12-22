@@ -361,7 +361,8 @@ export class Aircraft {
     this.setHinge('jet_canard_r', s.canardR);
     this.setHinge('jet_elevon_l', s.elevonL);
     this.setHinge('jet_elevon_r', s.elevonR);
-    // A positive hinge angle swings the trailing edge right, which is negative rudder in the flight model.
+    // The packed hinge points up, so a positive angle swings the trailing edge right: negative rudder in the flight
+    // model. A hinge packed the other way needs this sign turned with it.
     this.setHinge('jet_rudder', -s.rudder);
     this.setHinge('jet_airbrake', s.airbrake * 0.9);
 

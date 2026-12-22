@@ -11,7 +11,9 @@ Wyvern's figures, and a camera tilt that keeps it inside the top and bottom of t
 (`keepInPicture` in the airframe table, off for the Typhoon).
 Three old faults of the Typhoon are fixed: its rudder and its wheels are drawn turning the right way, and its elevons no longer
 slam from side to side when held back near the stall (`aero.pullArrest`; above twice the stalling speed its flight is the same to
-the last digit). Left alone: its tyres are drawn 0.26 m and 0.36 m in radius and turn at the rate of a 0.31 m one.
+the last digit). A pull held right round a loop slows to that range over the top, so a loop entered below about 220 m/s leaves the top on a
+slightly different path: metres apart at 10 s, up to about 500 m after 20 s of holding it. Held back in the stall it sinks faster at its worst
+(37 m/s, 24 before) and loses about the same height (233 m, 226 before). Left alone: its tyres are drawn 0.26 m and 0.36 m in radius and turn at the rate of a 0.31 m one.
 `feat/look-merge` also changes `src/aircraft.js`, `src/effects.js`, `CLAUDE.md` and this file, so expect conflicts there: in `aircraft.js` the
 Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
 The main legs (`wyvern_leg_l`, `wyvern_leg_r`) carry the doors that close the wells, so a renderer that takes the

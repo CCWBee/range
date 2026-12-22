@@ -25,7 +25,7 @@
 //                 15 kPa: too high for the wing's size and the elevators slam from stop to stop near the stall.
 //                 `pullArrest` is the share of the elevators' power the instructor counts on to stop a
 //                 pull at its greatest angle of attack, below twice the stalling speed: too high and they
-//                 slam there in the same way (0.25 does on the Typhoon); 0 leaves the limit out
+//                 slam there in the same way (the Typhoon fails its swing count at 0.3); 0 leaves the limit out
 //   inertia       kg m2 at full mass, about the pitch, yaw and roll axes
 //   limits        what the controls ask for at most: `pull` and `push` as g and rad/s, `roll` as
 //                 rad/s reached at `speed` m/s and cut by full stores and by the gear; `breaks` is
