@@ -102,7 +102,7 @@ export class Jet {
       if (name.startsWith('jet_nozzle')) { const s = surface({ colour: [.15, .14, .135], metal: .25, rough: .6, nozzle: true }); this.nozzles.push(s); return s; }
       if (cache[m]) return cache[m];
       const d = kit.materials[m];
-      if (m === 'raf_airframe') return cache[m] = surface({ colour: [2.75, 2.58, 2.42], metal: 0, rough: 1, map: skin });
+      if (m === 'raf_airframe') return cache[m] = surface({ colour: [3.85, 3.45, 3.12], metal: 0, rough: 1, map: skin });
       if (m === 'canopy') return cache[m] = surface({ colour: [.02, .025, .03], metal: 0, rough: .08, opacity: .86 });
       return cache[m] = surface({ colour: d.c, metal: d.m * .6, rough: d.r });
     };
@@ -133,7 +133,7 @@ export class Jet {
         vertexShader: 'varying vec2 q;void main(){q=position.xy/.40;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader: `varying vec2 q;uniform float power;void main(){float r=length(q),a=atan(q.y,q.x);
  float f=.75+.25*sin(a*9.+noise(q*4.+time*9.)*2.);float core=exp(-r*r*2.6);
- vec3 c=mix(vec3(1.,.36,.08),vec3(1.,.82,.50),core)*(.35+.9*core)*f*smoothstep(1.,.86,r);gl_FragColor=vec4(c*power,1.);}`,
+ vec3 c=mix(vec3(1.,.36,.08),vec3(1.,.90,.68),core)*(.35+1.7*core)*f*smoothstep(1.,.86,r);gl_FragColor=vec4(c*power,1.);}`,
       }));
       disc.position.set(x, -.023, 5.62); disc.renderOrder = 11; this.root.add(disc);
       return { m, disc };
