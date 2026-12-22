@@ -52,6 +52,7 @@ def do(name, v, blob):
         else: G(name)(k)
         return
     if name == 'size': return target()
+    if name == 'readPixelsInto': return G('readPixels')(*v[:6], V(v[6]))
     if name == 'dropImage': images.pop(v[0], None); return
     if name == 'shaderSource': s = ctypes.c_char_p(blob); n = ctypes.c_int(len(blob)); return G(name)(objects[v[0]], 1, ctypes.byref(s), ctypes.byref(n))
     if name in ('compileShader', 'linkProgram', 'useProgram', 'bindVertexArray'): return G(name)(objects[v[0]])
@@ -91,7 +92,7 @@ def do(name, v, blob):
             if sub and len(v) == 6 and not three: return G(name)(*v[:4], w, h, fmt, kind, blob)
             if not sub and len(v) == 5: return G(name)(v[0], v[1], v[2], w, h, 0, fmt, kind, blob)
             return G(name)(*v, blob)
-        if name.startswith('compressed'): return G(name)(*v, len(blob), blob)
+        if name.startswith('compressed'): return G(name)(*v[:-1], V(v[-1])) if not blob else G(name)(*v, len(blob), blob)
         if name == 'texImage2D' and isinstance(v[-1], int) and len(v) == 9 and blob is None: v = v[:8]
         return G(name)(*v, blob)
     # A browser cuts a fraction off a whole number argument.

@@ -134,18 +134,23 @@ export class Land {
     if (k >= 0) {
       // A tile let go of earlier hands its buffers over, so flying on makes no new ones.
       const mesh = this.spare.splice(k, 1)[0], map = mesh.material.uniforms.map.value, a = mesh.geometry.attributes.h;
-      map.image = image; map.needsUpdate = true; renderer.initTexture(map); image.close?.(); a.array.set(h); a.needsUpdate = true;
+      this.send(map, image, renderer); a.array.set(h); a.needsUpdate = true;
       mesh.material.uniforms.place.value.set(x, z, s); tile.mesh = mesh; this.loaded++; return;
     }
-    const map = new THREE.Texture(image); map.flipY = false; map.generateMipmaps = true;
-    map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; map.needsUpdate = true;
-    renderer.initTexture(map); image.close?.();
+    const map = new THREE.Texture(); map.flipY = false; map.generateMipmaps = true;
+    map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; this.send(map, image, renderer);
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
     // Only the uniforms differ between tiles, so they share one program.
     const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
+  }
+
+  // Packed on the graphics card where that was asked for and can be done, and as it came otherwise.
+  send(map, image, renderer) {
+    if (this.squeeze) this.squeeze.fill(map, image); else { map.image = image; map.needsUpdate = true; renderer.initTexture(map); }
+    image.close?.();
   }
 
   drop(tile) {

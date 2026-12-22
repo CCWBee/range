@@ -11,6 +11,7 @@ import { loadKit, Jet, buildPlants, buildAirfield, buildRocks, buildWalls } from
 import { buildPavement, buildGrass } from './ground.js';
 import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks } from './town.js';
 import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats } from './lights.js';
+import { Squeeze } from './squeeze.js';
 import { Paving } from './paving.js';
 import { Clouds, loadVolume, buildSpray } from './clouds.js';
 
@@ -57,6 +58,7 @@ const wide = renderer.capabilities.maxTextureSize >= 8192;
 if (!wide) TIER.skyTexel = 4096;
 shared.skyTexel.value = TIER.skyTexel;
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
+land.squeeze = phone ? Squeeze.on(renderer) : null;
 const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
 const [sky, kit, made, paint, shade, far, near, place, volume, verge, fieldLamps] = await Promise.all([
   picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
@@ -132,10 +134,10 @@ async function view(x, y, z, heading, tilt, fov = 50) {
   $('read').hidden = true; say(''); const settled = await settle(); draw(); draw(); return { settled, ...measure() };
 }
 function measure() {
-  const tile = 512 * 512 * 4 * 4 / 3, tiles = [...land.tiles.values()].filter((t) => t.mesh).length;
+  const tile = 512 * 512 * (land.squeeze ? 1 : 4) * 4 / 3, tiles = [...land.tiles.values()].filter((t) => t.mesh).length;
   return {
     size: [renderer.domElement.width, renderer.domElement.height], triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, tiles, drawn: land.drawn?.length,
-    textureMB: +((textures.reduce((n, t) => n + t[1], 0) + tiles * tile + clouds.sheet.width * clouds.sheet.height * 8) / 1048576).toFixed(1),
+    textureMB: +((textures.reduce((n, t) => n + t[1], 0) + (land.made || 0) * tile + (land.squeeze ? 1.6e6 : 0) + clouds.sheet.width * clouds.sheet.height * 8) / 1048576).toFixed(1),
   };
 }
 
