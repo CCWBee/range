@@ -22,7 +22,7 @@ const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
   ? { ratio: 1.5, most: 1024, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
-  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 110 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
+  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
 
 const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (!context) {

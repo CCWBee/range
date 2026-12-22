@@ -25,19 +25,31 @@ export function volumeTexture(data, n) {
 }
 
 // Where the cloud lies: middle, half extents, and how solid it is. The first few make the break the climb comes
-// out of, the next two hang over the bay, and the rest are scattered low rags, kept clear of the approach.
+// out of, the next hang over the bay, and the rest are scattered, kept clear of the approach.
 export function layBanks() {
   const r = seeded(9), list = [
-    [-900, 890, 8560, 700, 330, 900, 1.25], [-560, 640, 9060, 430, 170, 430, 1.25], [-2500, 1180, 6100, 1700, 230, 1500, 1.1], [-330, 700, 9290, 200, 75, 210, .75],
-    [560, 640, 9000, 470, 105, 460, 1.15], [1650, 540, 7300, 1000, 80, 760, .85], [2100, 1260, 6300, 900, 190, 900, 1.0], [150, 1440, 6200, 1300, 170, 1000, 1.0],
-    [-2700, 1050, 3950, 760, 210, 1100, 1.0], [2500, 1080, 2300, 1000, 170, 900, .95],
+    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1500, 1290, 6300, 1500, 260, 900, 1.25], [-300, 1330, 5700, 700, 170, 520, 1.1], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
+    [640, 610, 9020, 520, 120, 480, .8], [1900, 560, 7000, 1200, 95, 800, .8], [2400, 1470, 6000, 1000, 210, 850, 1.2], [3500, 1180, 4300, 1100, 260, 1000, 1.2],
+    [-2700, 1050, 3500, 900, 260, 1100, 1.15], [2900, 1120, 1700, 1000, 230, 900, 1.1],
   ];
   for (let k = 0; k < 34; k++) {
-    const a = r() * 6.283, d = 3000 + 9000 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 760 + r() * 620, big = .6 + r(), s = [820 * big + 260, 60 + 62 * big, 640 * big + 240, .62 + .4 * r()];
-    if (Math.abs(x - 11) < 1500 + Math.max(0, z) * .35 && z > -2600) continue;
+    const a = r() * 6.283, d = 3400 + 8200 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 820 + r() * 560, big = .6 + r(), s = [700 * big + 260, 95 + 105 * big, 560 * big + 240, .62 + .42 * r()];
+    if (Math.abs(x - 11) < 1700 + Math.max(0, z) * .35 && z > -2600) continue;
     list.push([x, y, z, ...s]);
   }
   return list;
+}
+
+// A bank is a heap of round lobes: large ones through its middle, smaller ones over its shoulders, torn pieces hanging
+// under it and thin scraps beside it.
+export function heap([x, y, z, lx, ly, lz, solid], seed) {
+  const r = seeded(seed * 77 + 5), out = [], wide = Math.min(lx, lz);
+  const put = (a, d, h, size, tall, s) => out.push([x + Math.cos(a) * d * lx, y + h * ly, z + Math.sin(a) * d * lz, Math.max(210, size), Math.max(95, tall), s]);
+  for (let k = 0, n = Math.round(5 + lx * lz / 160000); k < n; k++) { const d = Math.sqrt(r()) * .78, size = wide * (.42 + .30 * r()) * (1.1 - .45 * d); put(r() * 6.283, d, -.18 + .30 * r() * (1 - d), size, Math.min(size * .8, ly * (1.05 - .3 * d)), solid); }
+  for (let k = 0, n = Math.round(6 + lx * lz / 110000); k < n; k++) { const d = .25 + .80 * r(), size = wide * (.16 + .22 * r()); put(r() * 6.283, d, .15 + .75 * r() * (1.15 - d), size, size * .75, solid * .9); }
+  for (let k = 0, n = Math.round(4 + lx * lz / 150000); k < n; k++) { const size = 180 + 170 * r(); put(r() * 6.283, .95 * Math.sqrt(r()), -.62 - .45 * r(), size, size * (.45 + .4 * r()), solid * .62); }
+  for (let k = 0; k < 6; k++) { const size = 220 + 240 * r(); put(r() * 6.283, 1.02 + .35 * r(), -.7 + 1.1 * r(), size, size * .42, solid * .55); }
+  return out;
 }
 
 function lattice(seed) {
@@ -46,18 +58,19 @@ function lattice(seed) {
 }
 
 export function gridOf(banks) {
-  const m = new Float32Array(NX * NY * NZ), at = (i, j, k) => (k * NY + j) * NX + i, a = lattice(3), b = lattice(4);
-  for (const [x, y, z, lx, ly, lz, solid] of banks) {
-    const lo = [x - lx * 1.4, y - ly * 1.3, z - lz * 1.4].map((v, q) => Math.max(0, Math.floor((v - ORIGIN[q]) / [CELL, RISE, CELL][q]))), hi = [x + lx * 1.4, y + ly * 1.5, z + lz * 1.4].map((v, q) => Math.min([NX, NY, NZ][q] - 1, Math.ceil((v - ORIGIN[q]) / [CELL, RISE, CELL][q])));
+  const m = new Float32Array(NX * NY * NZ), at = (i, j, k) => (k * NY + j) * NX + i, a = lattice(3), b = lattice(4), N = [NX, NY, NZ], C = [CELL, RISE, CELL];
+  banks.forEach((bank, seed) => { for (const [x, y, z, R, H, solid] of heap(bank, seed)) {
+    const mid = [x, y, z], half = [R * 1.35, H * 1.35, R * 1.35], lo = mid.map((v, q) => Math.max(1, Math.floor((v - half[q] - ORIGIN[q]) / C[q]))), hi = mid.map((v, q) => Math.min(N[q] - 2, Math.ceil((v + half[q] - ORIGIN[q]) / C[q])));
     for (let k = lo[2]; k <= hi[2]; k++) for (let i = lo[0]; i <= hi[0]; i++) {
-      const X = ORIGIN[0] + (i + .5) * CELL, Z = ORIGIN[2] + (k + .5) * CELL, n = .60 * a(X / 620, Z / 620) + .34 * b(X / 270, Z / 270), h = Math.hypot((X - x) / lx, (Z - z) / lz), side = 1.12 - h + n * .55; if (side <= 0) continue;
-      const top = y + ly * (.25 + .85 * Math.min(1, side * 1.3) + n * .5), foot = y - ly * (.75 + .25 * b(X / 900, Z / 900));
+      const X = ORIGIN[0] + (i + .5) * CELL, Z = ORIGIN[2] + (k + .5) * CELL, u = (X - x + 130 * a(X / 430, Z / 430)) / R, w = (Z - z + 130 * b(X / 430, Z / 430)) / R, flat = u * u + w * w; if (flat >= 1.5) continue;
+      // It thins out before the grid's own border, which would cut it straight.
+      const rim = Math.min(1, Math.min(i, k, NX - 1 - i, NZ - 1 - k) / 9);
       for (let j = lo[1]; j <= hi[1]; j++) {
-        const Y = ORIGIN[1] + (j + .5) * RISE, v = Math.min((Y - foot) / (ly * .34) + .5, (top - Y) / (ly * .75) + .4, side * 1.9); if (v <= 0) continue;
-        const q = at(i, j, k); m[q] = Math.max(m[q], Math.min(1, v) * solid);
+        const v = (Y => (Y > 0 ? Y : Y * 1.25))((ORIGIN[1] + (j + .5) * RISE - y + 35 * b(X / 700, Z / 700)) / H), e = 1.12 - Math.sqrt(flat + v * v); if (e <= 0) continue;
+        const q = at(i, j, k), was = m[q] / 1.25, more = Math.min(1, e * 1.15) * solid / 1.25 * rim * Math.min(1, j / 3, (NY - 1 - j) / 3); m[q] = 1.25 * (was + more * (1 - was));
       }
     }
-  }
+  } });
   // Light left after the cloud on the way in: down from the sky, and in level from each bright quarter.
   const out = new Uint8Array(NX * NY * NZ * 4), up = new Float32Array(NX * NZ);
   for (let j = NY - 1; j >= 0; j--) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const q = at(i, j, k), c = k * NX + i; up[c] = up[c] * .985 + m[q] * .5; out[q * 4] = Math.min(255, m[q] * 204); out[q * 4 + 1] = 255 * Math.exp(-.30 * up[c]); up[c] += m[q] * .5; }
@@ -86,6 +99,7 @@ layout(location=0) out highp vec4 sheet;layout(location=1) out highp vec4 far_;
 varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
 const vec3 LO=vec3(${ORIGIN.map((v) => v.toFixed(1)).join()}),SIZE=vec3(${[NX * CELL, NY * RISE, NZ * CELL].map((v) => v.toFixed(1)).join()});
 const mat3 T1=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60),T2=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
+float shape(vec3 p,float lod){float k=textureLod(grid,(p-LO)/SIZE,0.).r*1.25;return k<.03?0.:sat((k*1.34-(1.-textureLod(volume,T1*p/1310.+vec3(time*.0006),lod).r)*.95-(1.-textureLod(volume,T2*p/610.,lod+1.).r)*.62)*1.7);}
 void main(){
  vec3 d=normalize(ray),e=cameraPosition;vec3 inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d));vec3 a=(LO-e)*inv,b=(LO+SIZE-e)*inv,n=min(a,b),f=max(a,b);
  float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));
@@ -97,32 +111,43 @@ void main(){
  vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.)),under=fill(vec3(d.x,-.5,d.z))*.75;
  float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
  // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
- float pw=.05+.50*pow(sat(cw),10.),pe=.05+.50*pow(sat(ce),10.);
+ float pw=.085+.50*pow(sat(cw),10.),pe=.085+.50*pow(sat(ce),10.);
+ vec3 aim=normalize(vec3(${(SUNWARD[0] * .7 + WESTWARD[0] * .3).toFixed(3)},.16,${(SUNWARD[1] * .7 + WESTWARD[1] * .3).toFixed(3)}));
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- float t=t0,T=1.,reach=0.,sum=0.,front=0.;vec3 c=vec3(0.);bool first=true;
+ float u=t0,T=1.,reach=0.,sum=0.,front=0.;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
-  float s=max(rough.x,t*rough.y);if(first){t+=s*jitter;first=false;}
-  if(t>t1){if(t-s>=t1)break;t=t1;}if(T<.012)break;
+  if(u>=t1||T<.012)break;
+  // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
+  float s=max(rough.x,u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
-  if(k<.03){t+=s*2.4;continue;}
+  if(k<.03){u+=s*2.4;continue;}
   float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
-  float q=k*1.24-(1.-big)*1.16;
+  float q=k*1.34-(1.-big)*.95;
+  if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
   if(q>0.){
    float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
-   if(t<900.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.45+fine*.72,fine,smoothstep(300.,900.,t));
-   q-=fine*1.22*(1.-.70*sat(q*1.05));q=sat(q*1.5);
+   if(t<900.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(300.,900.,t));
+   // The finer structure eats in from outside, so a lobe keeps its round middle and its rim runs out in threads.
+   q-=fine*(1.05+.75*(1.-m.g))*(1.-.86*sat(q*1.6));
    if(q>0.){
-    // A second look a little higher gives the billows their own shade.
-    float lid=textureLod(volume,(T1*(p+vec3(20.,85.,-60.)))/1310.+vec3(time*.0006),1.5).r,own=exp(-1.5*sat(k*1.18-(1.-lid)*1.02));
-    // And one closer in, for the shade between the smaller lumps.
-    float lump=textureLod(volume,T2*(p+vec3(9.,30.,-22.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;
-    float thin=exp(-q*2.2),A=1.-exp(-q*s*.021);
-    vec3 l=over*vec3(.92,1.,1.10)*(.36+.64*m.g)*mix(.42,1.,own)+warm*m.b*pw*mix(.4,1.,own)*(.4+.6*thin)+west*m.a*pe*mix(.4,1.,own)*(.4+.6*thin)+under*.20;
-    l*=(.98+.30*thin)*(1.10-.40*fine)*mix(1.,mix(.68,1.32,smoothstep(.22,.72,lump)),mix(1.,.35,smoothstep(500.,2600.,t)));
-    if(sum<=0.)front=max(0.,t-s);c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
+    float body=sat(q*1.9);body*=mix(body,1.,.30);
+    // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
+    float roof=0.,wall=0.;
+    for(int j=0;j<3;j++){float h=j==0?45.:j==1?120.:270.;vec3 u=p+vec3(h*.25,h,-h*.35),v=p+aim*h;float lod=j==0?1.:2.;
+     roof+=shape(u,lod)*h*.55;wall+=shape(v,lod)*h*.55;}
+    roof=exp(-roof*.0145);wall=exp(-wall*.0105);
+    // Close to, torn structure streams past even in the thick of it.
+    float torn=1.;if(t<900.)torn=mix(.10+2.1*textureLod(volume,T1*p/97.,log2(max(1.,foot/.75))).g,1.,smoothstep(250.,900.,t));body*=torn;
+    float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
+    // The small lumps catch the light on the side it comes from.
+    float lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g,lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
+    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.27+1.60*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.35+.65*thin)+under*.12;
+    // Inside, the light comes from all round and most from where the sky is open.
+    l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
+    if(sum<=0.)front=u;c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
    }
   }
-  t+=s;
+  u+=s;
  }
  if(sum<.004)return;
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
@@ -132,7 +157,7 @@ void main(){
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
 export class Clouds {
-  constructor(volume, { part = .5, steps = 110, near = 24, growth = .021 } = {}) {
+  constructor(volume, { part = .5, steps = 128, near = 16, growth = .019 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));

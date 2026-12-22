@@ -13,7 +13,8 @@ a = p.parse_args(); W, H = map(int, a.size.split('x')); out = os.path.abspath(a.
 steps = [dict(name=n, run=f"return await slice.pose('{n}')", save=f'{out}/{n}.png') for n in a.poses.split(',') if n]
 for v in filter(None, a.views.split(',')):
     n, *k = v.split(':'); steps.append(dict(name=n, run=f"return await slice.view({','.join(k)})", save=f'{out}/{n}.png'))
-steps += [dict(name='eval', run=e) for e in a.eval]
+# An eval that starts with @name also saves the picture it leaves behind.
+steps += [dict(name=e[1:].split(' ', 1)[0], run=e.split(' ', 1)[1], save=f"{out}/{e[1:].split(' ', 1)[0]}.png") if e.startswith('@') else dict(name='eval', run=e) for e in a.eval]
 ctx = moderngl.create_standalone_context(require=430)
 dll = ctypes.WinDLL('opengl32'); dll.wglGetProcAddress.restype = ctypes.c_void_p; dll.wglGetProcAddress.argtypes = [ctypes.c_char_p]; known = {}
 class Call(ctypes._CFuncPtr): _flags_, _restype_ = 0, ctypes.c_int

@@ -17,7 +17,7 @@ const { Flight } = await import('../physics.js'), flight = new Flight(); jet.upd
 const shared = new URL('../rebuild/shared/town/', import.meta.url).href, town = await T.loadTown(data, shared), houses = T.buildHouses(scene, town), traffic = await T.loadTraffic(data, shared, town.all, town.head), table = await (await fetch(field + 'lights.json')).json();
 T.buildLandmarks(scene, town); I.buildFieldLamps(scene, table); const lamps = I.buildTownLamps(scene, { ...town, rooms: houses.rooms }); lamps.update(new THREE.Vector3(0, 100, 0), 1); I.buildCars(scene, traffic.rows, traffic.roads, 3000); I.buildBoats(scene, town.berths); I.buildStreaks(scene, town.streaks);
 const used = traffic.rows.start.reduce((n, v, i) => Math.max(n, v + traffic.rows.count[i]), 0); let low = 0; for (let i = 0; i < used; i++) if (traffic.roads[i * 4 + 1] / 256 - 100 < -83) low++; ok('no car drives under the sea', !low, `${low} of ${used} road points`);
-const clouds = new C.Clouds(null); scene.add(clouds.lay, clouds.walk); ok('the approach is clear of cloud', clouds.thickness(new THREE.Vector3(11, 460, 900)) === 0); ok('the left-hand bank is solid', clouds.thickness(new THREE.Vector3(-900, 890, 8560)) > 0);
+const clouds = new C.Clouds(null); scene.add(clouds.lay, clouds.walk); ok('the approach is clear of cloud', clouds.thickness(new THREE.Vector3(11, 460, 900)) === 0); ok('the left-hand bank is solid', clouds.thickness(new THREE.Vector3(-1250, 960, 8250)) > 0);
 const land = new L.Land(scene, new URL('land/', here).href);
 let triangles = 0; const materials = new Map();
 scene.traverse((o) => {
