@@ -100,7 +100,7 @@ if (!only || only === 'waves') {
 }
 
 if (!only || only === 'smoke') {
-  const { puffsAt, lightShares, toPuff, coverOf } = await load('smoke.mjs'), info = json('smoke.json');
+  const { puffsAt, lastsOf = () => NaN, lightShares, toPuff, coverOf } = await load('smoke.mjs'), info = json('smoke.json');
   const names = Object.keys(info.blasts); say(['fuel', 'soil', 'masonry', 'gun', 'missile', 'water'].every((n) => names.includes(n)), 'the six blasts are there');
   const copy = (change) => { const t = structuredClone(info); change(t); return t; }, every = (i, n, f, share = 1) => { for (let t = 0; t <= i.blasts[n].lasts + .001; t += .05) f(puffsAt(i, n, t, { share }), t); };
   hold('no blast has more than 80 puffs at once, or 24 on a phone', (i) => { for (const n of names) for (const [share, most] of [[1, 80], [.3, 24]]) { let m = 0; every(i, n, (p) => { m = Math.max(m, p.length); }, share); if (m > most) return `${n} ${m}`; } return ''; },
@@ -112,10 +112,50 @@ if (!only || only === 'smoke') {
       for (const share of [1, .3]) for (let seed = 1; seed <= 40; seed++) for (const after of [0, .05, .5, 3, 9]) { const left = puffsAt(i, n, i.blasts[n].lasts + after, { seed, share }).length; if (left) return `${n}: ${left} puffs ${after} s after its ${i.blasts[n].lasts} s, seed ${seed}, share ${share}`; }
     } return '';
   }, info, { 'a part that starts late': copy((i) => { for (const p of i.blasts.gun.parts) p.when = [1, 1.1]; }), 'a blast that says it is over early': copy((i) => { i.blasts.fuel.lasts -= 2; }) });
-  hold('the same moment always gives the same puffs, and a moment later nearly the same', (i) => { for (const n of names) { if (JSON.stringify(puffsAt(i, n, .7)) !== JSON.stringify(puffsAt(i, n, .7))) return n; for (let t = .1; t < 4; t += .3) { const a = puffsAt(i, n, t), b = puffsAt(i, n, t + .001); if (a.length === b.length) for (let k = 0; k < a.length; k++) if (a[k].part === b[k].part && Math.hypot(a[k].x - b[k].x, a[k].y - b[k].y, a[k].z - b[k].z) > .08) return `${n} jumps at ${t}`; } } return ''; },
+  hold('the same moment always gives the same puffs, and a moment later nearly the same', (i) => { for (const n of names) { if (JSON.stringify(puffsAt(i, n, .7)) !== JSON.stringify(puffsAt(i, n, .7))) return n; for (let t = .1; t < 8; t += .3) { const a = puffsAt(i, n, t), b = new Map(puffsAt(i, n, t + .001).map((p, k) => [p.id ?? k, p])); for (const [k, p] of a.entries()) { const q = b.get(p.id ?? k), most = .08 + (p.axis ? i.blasts[n].speed * .0011 : 0); if (q && q.part === p.part && Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > most) return `${n} jumps at ${t}`; } } } return ''; },
     info, { 'a throw at the speed of sound': copy((i) => { i.blasts.soil.parts[1].speed = [340, 340]; }) });
   const high = (n, part, t) => Math.max(...puffsAt(info, n, t).filter((p) => p.part === part).map((p) => p.y), -99);
   say(high('water', 'dome', .1) > 0 && high('water', 'column', .08) === -99 && high('water', 'column', 1.6) > high('water', 'column', .5) && high('water', 'falling curtain', 2.8) > high('water', 'falling curtain', 4.6), 'water: a dome, then a column that climbs, then a curtain that falls');
+  // The jets, not the mist, must cover the lowest 10 m without a break. A puff's solid middle is taken as 0.45 of its
+  // length either side of its centre.
+  hold('the water column stands on the water until it falls, on a phone as well', (i) => {
+    for (const share of [1, .3]) for (let seed = 1; seed <= 20; seed++) for (let t = .3; t <= 2.8; t += .1) {
+      const jets = puffsAt(i, 'water', t, { share, seed }).filter((p) => p.part !== 'base mist' && p.part !== 'dome').map((p) => [p.y - p.size * p.stretch * .45, p.y + p.size * p.stretch * .45]).sort((a, b) => a[0] - b[0]);
+      let reach = .5; for (const [low, high] of jets) { if (low > reach) break; reach = Math.max(reach, high); }
+      const top = Math.max(...jets.map((j) => j[1]));
+      if (reach < Math.min(top, 10)) return `broken at ${reach.toFixed(1)} m, ${t.toFixed(1)} s, seed ${seed}, share ${share}`;
+    } return '';
+  }, info, { 'jets thrown with nothing left at the foot': copy((i) => { i.blasts.water.parts = i.blasts.water.parts.filter((p) => p.name !== 'stem'); }) });
+  // A missile's own flight: six seconds of burn at 900 m/s through a turn of 2.5 km radius.
+  const bend = (s) => [2500 * Math.sin(.36 * s), 100 + 20 * s, 2500 * (1 - Math.cos(.36 * s))], burn = 6;
+  const flown = (i, t, share, seed = 1) => puffsAt(i, 'missile', t, { share, seed, path: bend, burn });
+  hold('the motor light rides the missile all through its burn, on a phone as well', (i) => {
+    for (const share of [1, .3]) for (let t = .01; t < burn; t += .013) {
+      const head = bend(t), lit = flown(i, t, share).some((p) => p.fire >= 10 && Math.hypot(p.x - head[0], p.y - head[1], p.z - head[2]) <= p.size * p.stretch * .6 + .5);
+      if (!lit) return `dark at ${t.toFixed(2)} s, share ${share}`;
+    }
+    for (let t = burn + .2; t < burn + 6; t += .1) if (flown(i, t, 1).some((p) => p.fire > 1)) return `still alight at ${t.toFixed(1)} s`; return '';
+  }, info, { 'a motor that stops early': copy((i) => { i.blasts.missile.parts = i.blasts.missile.parts.filter((p) => !p.ride); }) });
+  // The trail: from where the oldest smoke was laid to where the missile is, every point of the flight lies inside the
+  // solid middle of some puff, which is a line along the puff's own axis.
+  const holed = (i, t, share) => {
+    const puffs = flown(i, t, share).filter((p) => p.part === 'trail'); if (!puffs.length) return t < burn + 3 ? 'no trail' : '';
+    const from = Math.min(...puffs.map((p) => p.born ?? 0)), to = Math.min(t, burn);
+    for (let s = from; s <= to; s += 6 / 900) {
+      const q = bend(s), near = puffs.some((p) => {
+        const a = p.axis ?? [1, 0, 0], d = [q[0] - p.x, q[1] - p.y, q[2] - p.z], along = d[0] * a[0] + d[1] * a[1] + d[2] * a[2], half = p.size * p.stretch * .65;
+        const past = Math.max(0, Math.abs(along) - half), aside = Math.sqrt(Math.max(0, d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along)); return Math.hypot(past, aside) <= 5;
+      });
+      if (!near) return `a hole where the missile was at ${s.toFixed(2)} s, seen at ${t.toFixed(2)} s, share ${share}`;
+    } return '';
+  };
+  hold('the trail has no gap from its old end to the missile, on a phone as well', (i) => {
+    for (const share of [1, .3]) for (let t = .05; t < burn + 3.5; t += .097) { const wrong = holed(i, t, share); if (wrong) return wrong; } return '';
+  }, info, { 'puffs shorter than the ground they have to cover': copy((i) => { i.blasts.missile.parts[1].reach = 3; }), 'smoke that dies out of order': copy((i) => { i.blasts.missile.parts[1].life = [1, 4]; }) });
+  hold('a motor that stops early leaves nothing behind after its trail has had its time', (i) => {
+    const over = lastsOf(i, 'missile', 2); if (!(over < i.blasts.missile.lasts)) return `${over}`;
+    for (const share of [1, .3]) if (puffsAt(i, 'missile', over, { share, burn: 2 }).length) return `still there at ${over} s`; return '';
+  }, info, { 'a trail that outlives it': copy((i) => { i.blasts.missile.lasts -= 2; }) });
   hold('the shares of the six lights add up to one, whichever way the light comes', (f) => { for (let k = 0; k < 500; k++) { const a = k * 2.4, y = 1 - (k + .5) / 250, r = Math.sqrt(1 - y * y), v = toPuff([Math.cos(a) * r, y, Math.sin(a) * r], [1, 0, 0], [0, 1, 0], [0, 0, -1], k * .37, k % 2 === 1), s = f(v); if (Math.abs(s.reduce((p, q) => p + q, 0) - 1) > 1e-9 || s.some((q) => q < 0)) return `${k}`; } return ''; },
     lightShares, { 'shares that are not squared': ([x, y, z]) => [Math.max(0, -x), Math.max(0, x), Math.max(0, y), Math.max(0, -y), Math.max(0, -z), Math.max(0, z)] });
   const turned = lightShares(toPuff([1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, -1], Math.PI / 2, false)); say(Math.abs(turned[3] - 1) < 1e-9 && lightShares(toPuff([1, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, -1], 0, true))[0] === 1, 'a puff that is turned or mirrored is still lit from the right side of the world', turned.map((v) => v.toFixed(1)).join(' '));

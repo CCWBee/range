@@ -1376,8 +1376,8 @@
 "sha256": "f6102c806f3adb646abffadfc24467016779dc07d43672b8f8908745a66714e0"
 },
 "smoke.json": {
-"bytes": 5812,
-"sha256": "3e31a30a7f0c38659e8e900f9d3c2d277ad590524c4b45d40d3024139233dfde"
+"bytes": 6298,
+"sha256": "fb6b5e34c935e6d8f70ce0c9d79dbbfc491d7b74c2d5cd7eee7727bed59860de"
 },
 "smoke/a.half.webp": {
 "bytes": 164688,

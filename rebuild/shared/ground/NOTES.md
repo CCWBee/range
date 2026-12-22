@@ -56,18 +56,22 @@ Twelve shapes, four cells by three, 384 px each; `.half` is 192 px for the phone
 - Thickness: optical depth `A * A * 4`. `coverOf` turns it into cover and wears a puff away from its thin parts in.
 - Light from direction `v` in the puff's frame: square the components and give each to the side it comes from (`lightShares`). They add up to one. `toPuff` handles spin and mirroring.
 
+**Loading.** Alpha is thickness in `a` and fire in `b`, and the light in RGB matters where alpha is 0, so nothing may premultiply or colour-convert these files. Decode with `createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })`, keep `UNPACK_PREMULTIPLY_ALPHA_WEBGL` false and `UNPACK_COLORSPACE_CONVERSION_WEBGL` at `NONE` for uploads from anything else, and never pass them through a 2D canvas. The colour space rule holds for the pavement's data maps too.
+
 Lighting: `rgb = dark * (sky from above and a little from all round + slot by its direction + fire from below) + glow * fire^1.7`. Sky is blue-grey, the slot warm and low, and fire light is orange, falling off with distance from the blast's foot. Blend with cover, far to near, and fade where a puff meets the ground.
 
 | Blast | In time | Most puffs, desktop and phone (share 0.3) |
 | --- | --- | --- |
-| `fuel`, 11 s | a fireball, half as bright every 0.34 s, rises and rolls; black smoke with an orange belly climbs from 0.35 s; the ground burns to 7 s | 43, 12 |
+| `fuel`, 11 s | a fireball, half as bright every 0.34 s, rises and rolls; black smoke with an orange belly climbs from 0.35 s; the ground burns to 7 s | 49, 15 |
 | `soil`, 6 s | a flash of 0.3 s; earth thrown up in jets that fall by 2.5 s; tan dust hangs and thins | 50, 15 |
 | `masonry`, 8 s | flash; pale burst; a low bank rolls outwards from 0.2 s | 42, 11 |
 | `gun`, 1.6 s | a spark of 0.09 s, a spurt, a small puff | 7, 3 |
-| `missile`, 5 s | a bright motor point lays puffs stretched along the path; they widen and thin | 60, 18 |
-| `water`, 7.2 s | a dome in the first half second; a column to 1.7 s; a curtain that falls from 1.5 s; mist on the surface | 41, 11 |
+| `missile`, 10 s | the motor's light goes with the missile for 6 s and lays smoke behind it, which lasts 4 s | 63, 20 |
+| `water`, 7.2 s | a dome in the first half second; a column to 1.7 s on a low stem that holds its foot; a curtain that falls from 1.5 s; mist on the surface | 50, 18 |
 
-Pass `path(seconds)` to `puffsAt` for the missile's own flight. `src/damage.js` still decides what was hit. The seconds, sizes and colours in `smoke.recipes.json` are our own judgement and are edited there by hand; the build copies them into `smoke.json`.
+The counts are the highest over forty seeds. Each blast has nothing left at its stated seconds, so it can be dropped then. The seconds, sizes and colours in `smoke.recipes.json` are our own judgement and are edited there by hand; the build copies them into `smoke.json`.
+
+**The missile** is a continuous emitter. Call `puffsAt(info, 'missile', seconds, { path, burn })`, where `path(s)` gives where the missile was `s` seconds after launch and `burn` is when its motor stopped: 6 s in the game, less if it hit something first. `lastsOf(info, 'missile', burn)` says when the last smoke has gone. `src/damage.js` still decides what was hit. A trail puff is laid every 0.065 s (0.217 s on a phone) and is as long as the ground it covers, at the game's speeds tens to some 250 m, far longer than it is wide. Draw it as a quad facing the eye with its long side along the puff's `axis` as projected: length `2 * size * stretch * |axis across the view|`, never less than `2 * size`, and the same turn for `toPuff`. `spin` is that turn for an eye looking along -z only. The trail is straight pieces between the points laid, a couple of metres off a hard turn at most. A renderer with a ribbon of its own can use the sheet's `trail` cell along it instead.
 
 ## Against the ceilings
 
@@ -75,12 +79,12 @@ Counted from the files, or an expectation where marked. Nothing has been drawn i
 
 | | Ceiling | This data, desktop | Phone |
 | --- | --- | --- | --- |
-| Runway memory | 21 MB at 10 cm, 5 MB at 20 cm | 20.6 and 5.2 MB for the runway alone; 10.5 MB for the window above, plus 3.2 MB far map | 20 cm only, 48 cells: 2.1 MB, plus far map |
+| Runway memory | 21 MB at 10 cm, 5 MB at 20 cm | 20.6 and 5.2 MB for the runway alone; 10.5 MB for the window above, plus 3.2 MB far map | 20 cm only, 48 cells: 2.1 MB in ASTC 4x4, plus far map. **8.4 MB as RGBA8, over** |
 | Runway, before the first frame | 0.6 MB | far map 0.33 MB, lamps 0.06 MB, leaving room for about two nearby 20 cm pages | the same |
 | Runway draws and triangles | 2 draws, 600 more lamps | expected 2 (pavement in the ground's own pass, lamps 1, spray 1); 409 runway lamps are 818 triangles, all 1,177 are 2,354. All lamps together are over the count, so fade the taxiways | 409 lamps |
 | Shore | 11 MB for 25 km, 1 draw for foam, no triangles | 6.8 MB for the 13.8 km here; expected 1 draw; no triangles | every second cell: 1.7 MB, no foam map |
-| Smoke sheets | 11 MB | 4.7 MB in BC7 with mips. **18.9 MB as RGBA8, over**: compress, or use the half sheets at 4.7 MB | half sheets: 4.7 MB RGBA8, 1.2 MB compressed |
-| Smoke puffs | 80 puffs, 6 draws; phone 24 | at most 60, 120 triangles; expected 1 draw a blast | at most 18 |
+| Smoke sheets | 11 MB | 4.7 MB in BC7 with mips. **18.9 MB as RGBA8, over**: compress, or use the half sheets at 4.7 MB | half sheets: 4.7 MB RGBA8, 1.2 MB in ASTC 4x4 |
+| Smoke puffs | 80 puffs, 6 draws; phone 24 | at most 63, 126 triangles; expected 1 draw a blast | at most 20 |
 
 ## Not certain
 
@@ -88,5 +92,6 @@ Counted from the files, or an expectation where marked. Nothing has been drawn i
 - The aerodrome chart does not show the white side stripes. They are kept because the game and the concept frames have them.
 - Lamp brightness, beams and the number of lamps in a bar follow the general standard, not a survey. The runway 26 slope lamps' side is read off a chart.
 - Holding points were read off the chart to about 5 m and then moved to the mapped centreline. B1, D, E, F and A2 moved under 4 m; A3, A5, B2, J1 and M 4 to 7 m; A1, A4 and the one blocking G 10 to 12 m; G and H 21 to 23 m; the one blocking F 31 m.
-- Every memory figure marked BC7 needs a compressed texture made from these files. That step is not here: a WebP drawn as it comes is RGBA8, four times the size.
+- Every compressed memory figure needs a compressed texture made from these files. That step is not here: a WebP drawn as it comes is RGBA8, four times the size.
+- Phones generally have no BC7. ASTC 4x4 is the same size; a phone without it has ETC2, which keeps the three separate channels of the data map less well, so check the pools' edges there. A UASTC basis file transcodes to BC7, ASTC or ETC2.
 - Pools stop at slab joints where one slab sits lower than the next, so some have straight sides.

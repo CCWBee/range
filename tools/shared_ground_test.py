@@ -1,7 +1,7 @@
 """Checks on the shared pavement map, the wave solver and the smoke sheets, on the stored files. Each rule is tried on
 the real thing and then on a copy with one thing broken, which it must refuse.
 
-    python tools/shared_ground_test.py [pave] [waves] [smoke]
+    python tools/shared_ground_test.py [pave] [waves] [smoke] [trail]
 """
 import json, os, sys
 import numpy as np
@@ -125,6 +125,34 @@ def waves():
     hold('a straight shore gets the same swell all along it, right up to the side the swell slants in from', even, 400, no_margin_beyond_that_side=0)
     turn = lambda k: abs(e['dx'][k, 120]); say(turn(near) < turn(far) and e['grown'][near, 120] > e['grown'][far, 120], 'over a beach the fronts swing to face it and grow', f"{e['grown'][near, 120]:.2f} against {e['grown'][far, 120]:.2f}")
 
+def trail():
+    """What is drawn of a missile's trail: the stored sheet, read along the flight, shows smoke at every step of it that
+    was laid less than three seconds before."""
+    import subprocess
+    from PIL import Image
+    info = json.load(open(f'{HOME}/smoke.json')); times = [.3, 1., 2.2, 3.7, 5.1, 5.9, 6.6, 8.]
+    flight = lambda s: np.stack([850 * s, 140 * np.sin(1.4 * s), 0 * s], -1)
+    for size, share in (('full', 1), ('half', .3)):
+        N = info['sizes'][size]['cell']; thick = np.asarray(Image.open(f'{HOME}/smoke/a{"" if size == "full" else ".half"}.webp').convert('RGBA'), 'f4')[..., 3] / 255
+        run = subprocess.run(['node', os.path.join(ROOT, 'tools', 'shared_ground_puffs.mjs'), json.dumps({'missile': times}), str(share)], capture_output=True, text=True, check=True)
+        got = [[p for p in q if p['part'] == 'trail'] for q in json.loads(run.stdout)['missile']]
+        def gaps(change):
+            for t, puffs in zip(times, got):
+                puffs = [{**p, 'stretch': p['stretch'] * change.get('stretch', 1), 'wear': change.get('wear', p['wear'])} for p in puffs]; s = np.arange(max(0, t - 3), min(t, info['blasts']['missile']['burn']) - .004, .002)
+                if not len(s): continue
+                at = flight(s); best = np.zeros(len(s))
+                for p in puffs:
+                    axis = np.array(p['axis']); side = np.array([-axis[1], axis[0], 0.]); d = at - np.array([p['x'], p['y'], p['z']]); q = d @ axis / (p['size'] * p['stretch']); near = np.abs(q) < .98
+                    k = p['shape']; cell = thick[k // info['columns'] * N:, k % info['columns'] * N:][:N, :N]; # The trail is straight pieces between the points laid, so smoke up to 2 m off the flown curve counts.
+                    off = ((d[near] @ side)[:, None] + np.linspace(-1, 1, 41) * (.6 * p['size'] + 2)) / p['size']
+                    u = -off if p['mirror'] else off; col = np.clip(((u + 1) / 2 * N).astype(int), 0, N - 1); row = np.clip(((1 - q[near]) / 2 * N).astype(int), 0, N - 1)
+                    code = cell[row[:, None], col]; c = 1 - np.exp(-p['thick'] * np.maximum(0, code * code * info['deep'] - p['wear'] * 1.6) * 1.4)
+                    best[near] = np.maximum(best[near], c.max(1))
+                bare = float((best < .08).mean())
+                if bare > .002: return f'{bare:.0%} of the flight has no smoke at {t} s'
+            return ''
+        hold(f'{size}: no gap along a missile trail as drawn', gaps, {}, puffs_half_as_long={'stretch': .5}, smoke_worn_to_shreds={'wear': 1.2})
+
 def smoke():
     from PIL import Image
     info = json.load(open(f'{HOME}/smoke.json'))
@@ -166,5 +194,5 @@ def smoke():
         heat = [(cells(B[..., 3])[k] * cover(cells(A[..., 3])[k])).sum() / cover(cells(A[..., 3])[k]).sum() for k in range(3)]; say(min(heat) > .08, f'{size}: the billows carry fire', ' '.join(f'{h:.2f}' for h in heat))
 
 if __name__ == '__main__':
-    for job in sys.argv[1:] or ['pave', 'waves', 'smoke']: print(job); globals()[job]()
+    for job in sys.argv[1:] or ['pave', 'waves', 'smoke', 'trail']: print(job); globals()[job]()
     if failed: print(failed, 'failed'); sys.exit(1)
