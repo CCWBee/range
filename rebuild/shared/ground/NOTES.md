@@ -42,7 +42,14 @@ Two tides: `low` with the sea at -85.8 m and `middle` at -82.6 m. Load one, the 
 | growth | height over height in the open sea. Falls to zero over the last 130 m offshore, where the open sea takes over |
 | survives | the tallest wave that can still be here after every bar it has crossed |
 
-Upload arrival and depth as RG16 or two half floats (32 bits at 0.01 s and 0.01 m lose nothing), the rest as RGBA8. One tide is 6.8 MB for 13.8 km of shore, 1.1 to 1.3 MB to download. That is 12.3 MB for 25 km, a little over the 11 MB guessed; stream by tile, or drop depth to 8 bits to reach 10.8 MB.
+`texelsOf` gives the two texture arrays to upload, one layer of 66 x 66 a tile (195 and 182 layers):
+
+- arrival and depth in `RG16UI`, exactly as stored. Read it with `texelFetch` and blend the four cells in the shader as `shoreAt` does. It is core WebGL2 and needs no extension.
+- the rest in `RGBA8`, which may be filtered in the ordinary way.
+
+Do not use half floats: arrival runs to 486 s, and above 256 s a half float moves in steps of 0.25 s, which covers 41 % of the live cells at low tide and 46 % at middle tide, is out by up to 0.12 s and roughens the fronts. Filtered 16-bit textures need `EXT_texture_norm16`, which many phones lack.
+
+One tide is 8 bytes a cell, 6.8 MB for 13.8 km of shore, 1.1 to 1.3 MB to download. That is 12.3 MB for 25 km, a little over the 11 MB guessed, so load only the tiles near the camera.
 
 `waveAt(field, x, z, time)` is the sum to copy into the shader: two trains, 11 s and 7.3 s. Each wave has its own height, varying along its crest. It breaks where it is offered more height than can stand, its front then steepens, and its foam fades over 5.5 s. Displace the sea by `height`, and feed `foam` into the foam map or use it directly. Blend by growth into the slice's own open sea. Drop the second train on the phone.
 

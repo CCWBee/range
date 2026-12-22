@@ -69,7 +69,9 @@ if (!only || only === 'lights') {
 }
 
 if (!only || only === 'waves') {
-  const { unpackWaves, shoreAt, waveAt } = await load('waves.mjs'), info = json('waves.json');
+  const { unpackWaves, shoreAt, waveAt, texelsOf } = await load('waves.mjs'), info = json('waves.json');
+  // What a half float keeps of a number: eleven bits.
+  const half = (v) => { if (!v) return 0; const step = 2 ** (Math.max(-14, Math.floor(Math.log2(Math.abs(v)))) - 10); return Math.round(v / step) * step; };
   for (const tide of Object.keys(info.tides)) {
     const field = unpackWaves(info, tide, gunzipSync(readFileSync(`${home}waves/${tide}.bin.gz`))), { side } = field, n = side * side;
     const copy = (key, change) => { const f = { ...field, [key]: field[key].slice() }; change(f[key]); return f; };
@@ -90,6 +92,14 @@ if (!only || only === 'waves') {
     hold(`${tide}: tiles agree where they meet`, (f) => {
       for (const [i, j] of info.tides[tide].tiles) { const b = field.index.get(`${i + 1},${j}`), a = field.index.get(`${i},${j}`); if (b === undefined) continue; for (let r = 0; r < side; r++) if (f.arrival[a * n + r * side + 65] !== f.arrival[b * n + r * side + 1]) return `${i},${j}`; } return '';
     }, field, { 'one tile a second late': copy('arrival', (a) => { for (let k = 30 * n; k < 31 * n; k++) a[k] += 100; }) });
+    // The textures the notes ask for give back every stored value; half floats, which were once advised, do not.
+    const uploaded = texelsOf?.(field);
+    hold(`${tide}: arrival and depth come back exactly from the textures a renderer is told to make`, (read) => {
+      let time = 0, deep = 0; for (let k = 0; k < field.arrival.length; k++) { const [a, d] = read(k); time = Math.max(time, Math.abs(a - field.arrival[k] * info.units.arrival)); deep = Math.max(deep, Math.abs(d - (field.depth[k] - info.units.depth.zero) * info.units.depth.scale)); }
+      return time < .005 && deep < .005 ? '' : `out by ${time.toFixed(3)} s and ${deep.toFixed(3)} m`;
+    }, (k) => [uploaded.timing[2 * k] * info.units.arrival, (uploaded.timing[2 * k + 1] - info.units.depth.zero) * info.units.depth.scale],
+    { 'two half floats': (k) => [half(field.arrival[k] * info.units.arrival), half((field.depth[k] - info.units.depth.zero) * info.units.depth.scale)] });
+    say(uploaded.shape.every((v, i) => v === [side, side, info.tides[tide].tiles.length][i]) && uploaded.shape[2] <= 256 && uploaded.shape.every((v) => v > 0) && [0, 1, 2, 3].every((c) => uploaded.rest[4 * 12345 + c] === [field.dirX, field.dirZ, field.growth, field.survives][c][12345]), `${tide}: one layer a tile, within the 256 every device has`, `${uploaded.shape[2]} layers`);
     // The reference function: smooth in time, foam only where something breaks, crests that move towards the shore.
     let jump = 0, foamAtSea = 0, foamAshore = 0, tallest = 0, most = 0; for (const [x, z] of wet) { const s = shoreAt(field, x, z); let before = waveAt(field, x, z, 100); for (let t = 100.05; t < 125; t += .05) { const w = waveAt(field, x, z, t); jump = Math.max(jump, Math.abs(w.height - before.height)); tallest = Math.max(tallest, w.height); most = Math.max(most, w.foam); if (s.depth > 14) foamAtSea = Math.max(foamAtSea, w.foam); if (s.depth < 2 && w.foam > .4) foamAshore++; before = w; } }
     say(jump < .45 && tallest > 1 && tallest < 7 && most <= 1, `${tide}: the surface never jumps`, `${jump.toFixed(2)} m in a twentieth of a second at most, crest ${tallest.toFixed(1)} m`);

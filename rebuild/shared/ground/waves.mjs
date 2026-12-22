@@ -16,6 +16,18 @@ export function unpackWaves(info, tideName, bytes) {
     arrival: wide(planes[0], planes[1]), depth: wide(planes[2], planes[3]), dirX: byte(planes[4]), dirZ: byte(planes[5]), growth: byte(planes[6]), survives: byte(planes[7]) };
 }
 
+/** The fields as two texture arrays, one layer a tile. `timing` is RG16UI, arrival and depth exactly as stored: read it
+ *  with texelFetch and blend the four cells in the shader, as `shoreAt` does. A half float holds arrival only to a quarter
+ *  of a second past 256 s, and these run to 486 s. `rest` is RGBA8: dir x, dir z, growth, survives, and may be filtered. */
+export function texelsOf(field) {
+  const n = field.arrival.length, timing = new Uint16Array(2 * n), rest = new Uint8Array(4 * n);
+  for (let k = 0; k < n; k++) {
+    timing[2 * k] = field.arrival[k]; timing[2 * k + 1] = field.depth[k];
+    rest[4 * k] = field.dirX[k]; rest[4 * k + 1] = field.dirZ[k]; rest[4 * k + 2] = field.growth[k]; rest[4 * k + 3] = field.survives[k];
+  }
+  return { timing, rest, shape: [field.side, field.side, n / (field.side * field.side)] };
+}
+
 /** Every stored value at a point, blended between four cells; null outside the strip. */
 export function shoreAt(field, x, z) {
   const { info, side } = field, u = (x - info.origin[0]) / info.step - .5, v = (z - info.origin[1]) / info.step - .5;
