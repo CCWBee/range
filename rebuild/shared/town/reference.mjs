@@ -123,12 +123,13 @@ export function seaLight(light, x, z, seconds) {
 // the lamp, the stretch of open water that way. The streak's middle is the mirror point, moved onto that stretch when
 // it falls short of it or beyond; `point` is the middle and `from` and `to` are the metres from the lamp, towards the
 // eye, over which to draw it. Null when that way has no water, when the water starts behind the eye, or when it ends
-// before the nearest part of the streak (0.55 of the mirror distance).
+// before the nearest part of the streak (0.55 of the mirror distance). A streak moved out to the water keeps the
+// length its mirror point gives it, so that a lamp set well back does not throw a long bar.
 export function streakAt(s, sea, eye) {
   const dx = eye[0] - s.x, dz = eye[2] - s.z, way = Math.hypot(dx, dz), up = eye[1] - sea;
   if (up <= 0 || way === 0) return null;
   const k = Math.round(Math.atan2(dz, dx) / (Math.PI / 8)) & 15, near = s.near[k], far = s.far[k], mirror = s.height / (s.height + up) * way;
   if (!far || near >= way || far < .55 * mirror) return null;
   const d = Math.max(near, Math.min(far, way, mirror));
-  return { point: [s.x + dx / way * d, sea, s.z + dz / way * d], from: Math.max(near, .55 * d), to: Math.min(far, way, 1.9 * d + 14) };
+  return { point: [s.x + dx / way * d, sea, s.z + dz / way * d], from: Math.max(near, .55 * d), to: Math.min(far, way, d + .9 * Math.min(d, mirror) + 14) };
 }

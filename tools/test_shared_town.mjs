@@ -384,21 +384,23 @@ test('no two boats overlap', (t) => {
   // streak is given, its middle and the whole stretch it is drawn along have to be water, on the line to the eye.
   const row = (t, i) => Object.fromEntries(mirrors.meta.fields.map((f) => [f.name, f.count > 1 ? t[f.name].subarray(i * f.count, (i + 1) * f.count) : t[f.name][i]]));
   const judge = (t, eyes) => {
-    let seen = 0, land = 0, off = 0;
+    let seen = 0, land = 0, off = 0, long = 0;
     for (let i = 0; i < t.count; i++) {
       const s = row(t, i);
       for (const eye of eyes(s)) {
         const found = ref.streakAt(s, sea.sea, eye); if (!found) continue;
         const [x, , z] = found.point || found, dx = eye[0] - s.x, dz = eye[2] - s.z, way = Math.hypot(dx, dz), d = Math.hypot(x - s.x, z - s.z);
         seen++;
+        // Never longer than the streak at the mirror point would be, 0.55 to 1.9 of its distance and 14 m.
+        if (found.to - found.from > 1.35 * s.height / (s.height + eye[1] - sea.sea) * way + 14.01) long++;
         if (Math.abs((x - s.x) * dz - (z - s.z) * dx) / way > 0.01 || d > way || (x - s.x) * dx + (z - s.z) * dz < 0) off++;
         const along = found.point ? [d, found.from, found.to, ...[1, 2, 3, 4, 5, 6, 7].map((k) => found.from + (found.to - found.from) * k / 8)] : [d];
         if (along.some((r) => dry(s.x + dx / way * r, s.z + dz / way * r))) land++;
       }
     }
-    return { seen, land, off };
+    return { seen, land, off, long };
   };
-  const report = ({ seen, land, off }, least) => (seen < least ? `only ${seen} streaks` : land || off ? `${land} of ${seen} streaks reach land, ${off} off the line to the eye` : '');
+  const report = ({ seen, land, off, long }, least) => (seen < least ? `only ${seen} streaks` : land || off || long ? `${land} of ${seen} streaks reach land, ${off} off the line to the eye, ${long} stretched` : '');
   const round = (s) => Array.from({ length: 48 }, (_, k) => {
     const a = (k + 0.37) * Math.PI / 24;
     return [[10, 60], [10, 400], [30, 250], [100, 600], [100, 1500], [300, 1500], [300, 3000], [900, 3000]].map(([up, away]) => [s.x + away * Math.cos(a), sea.sea + up, s.z + away * Math.sin(a)]);

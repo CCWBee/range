@@ -274,7 +274,7 @@ class Scene:
             at = max(near, min(far, way, mirror))
             u = d / way
             v = np.array([-u[1], u[0]])
-            a, b = max(near, .55 * at), min(far, way, 1.9 * at + 14)
+            a, b = max(near, .55 * at), min(far, way, at + .9 * min(at, mirror) + 14)
             middle, half = (a + b) / 2, (b - a) / 2
             wide = .8 + way * .0011
             tint = s['colour'][i] * float(s['intensity'][i]) * 2.1e-4 * (.25 + .75 * math.exp(-up / 500))

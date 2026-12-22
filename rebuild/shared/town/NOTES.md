@@ -4,6 +4,9 @@ For whoever puts this into a renderer. `python tools/shared_town_build.py` rebui
 builds byte for byte, `node tools/test_shared_town.mjs` checks the packed files, and
 `python tools/shared_town_preview.py` draws `out/town/`. `reference.mjs` holds each rule below as a small plain function;
 port those and test the port against them.
+The build and the checks also read four of the game's tracked files, `assets/settlement.json`, `airport_geometry.json`,
+`bunkers.json` and `landmarks.json`, and the build uses `tools/coast_models.py`, to know what the game already draws.
+Rebuild after any of them changes.
 
 ## Layout
 
@@ -102,7 +105,8 @@ place at a junction. They slow for bends and never stop. Kind 2 is a bus, 1 a va
   sixteenth is open water, with nothing built between it and the lamp, both ends drawn in by a metre. `far` 0 means none.
 - `streakAt` takes the sector the eye is in and puts the streak's middle at the mirror point, moved onto the stretch
   when that falls short of it (a high eye, where ripples spread the glint along the water) or beyond it. Draw a quad
-  along the line to the eye from `from` to `to`, never past either: that is 0.55 to 1.9 of the middle, cut to the water.
+  along the line to the eye from `from` to `to`, never past either: that is 0.55 to 1.9 of the mirror distance and
+  14 m, cut to the water, and no longer than that when the middle has been moved.
   No streak where the water begins behind the eye or ends before 0.55 of the mirror distance. Fade it as the eye climbs.
   The centre line is held to water, the quad's width is not, so keep it to a few metres.
 
