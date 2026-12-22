@@ -196,7 +196,8 @@ def build():
             rows[name].append(value)
         storey_rows += light.tolist()
     entry = Table('buildings', FIELDS, 'In the order of the ids. Footprints are in extract.json.gz under the same ids.').save({k: np.array(v) for k, v in rows.items()})
-    entry.update(uses=USE, unit=UNIT, merge=dict(panes=[550, 700], storeys=[1700, 2200], note='metres over which one form fades into the next'))
+    entry.update(uses=USE, unit=UNIT, merge=dict(panes=[900, 1100], storeys=[1700, 2200], phone=dict(panes=[550, 700], storeys=[1700, 2200]),
+                                           note='metres over which one form fades into the next; `phone` is the pair for the phone'))
     save_manifest('buildings', entry)
     write_gz(OUT / 'storeys.bin.gz', np.array(storey_rows, '<u2').tobytes())
     save_manifest('storeys', dict(file='storeys.bin.gz', type='u16', count=len(storey_rows), unit='pane units, the sum over one storey'))

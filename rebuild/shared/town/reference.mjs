@@ -72,7 +72,10 @@ export function wallLight(b, along, up, distance, merge, unit) {
   let light = f.glow * b.glow / (b.wall * b.height);
   // Openings lie from a third of the way up a storey to four fifths, and take the middle two fifths of a bay.
   if (v < .32 || v >= .8) return light * unit;
-  light += f.storeys * b.storeyLight[storey] / (b.wall * rise * .48);
+  // A band is brighter and dimmer along its length, four columns or so to a wave. The waves are whole ones round the
+  // wall, so the storey's total is what it was.
+  const waves = Math.max(1, b.columns >> 2), phase = (hash(b.seed, storey, 65536) & 1023) / 1024;
+  light += f.storeys * b.storeyLight[storey] / (b.wall * rise * .48) * (1 + .8 * Math.cos(2 * Math.PI * (waves * along / b.wall + phase)));
   if (f.panes && u >= .3 && u < .7) light += f.panes * pane(b, storey, column) / (bay * .4 * rise * .48);
   return light * unit;
 }

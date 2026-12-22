@@ -315,14 +315,24 @@
   "unit": 0.2,
   "merge": {
    "panes": [
-    550,
-    700
+    900,
+    1100
    ],
    "storeys": [
     1700,
     2200
    ],
-   "note": "metres over which one form fades into the next"
+   "phone": {
+    "panes": [
+     550,
+     700
+    ],
+    "storeys": [
+     1700,
+     2200
+    ]
+   },
+   "note": "metres over which one form fades into the next; `phone` is the pair for the phone"
   }
  },
  "districts": {

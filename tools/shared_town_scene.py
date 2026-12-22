@@ -54,7 +54,9 @@ void main() {
     float u = pl.x / bay - float(column), v = pl.y / rise - float(storey);
     int row = int(fa.z + storey);
     float band = step(.32, v) * step(v, .8) / .48;
-    light = heat(he.x) * (s1 * s2 * float(fa.y) / (sz.x * sz.y) + s1 * (1. - s2) * band * float(texelFetch(storeyLight, ivec2(row % 1024, row / 1024), 0).r) / (sz.x * rise));
+    float waves = float(max(1u, uint(sz.z) >> 2)), phase = float(hash(fa.x, storey, 65536u) & 1023u) / 1024.;
+    float broken = 1. + .8 * cos(6.2831853 * (waves * pl.x / sz.x + phase));
+    light = heat(he.x) * (s1 * s2 * float(fa.y) / (sz.x * sz.y) + s1 * (1. - s2) * band * broken * float(texelFetch(storeyLight, ivec2(row % 1024, row / 1024), 0).r) / (sz.x * rise));
     uint h = hash(fa.x, storey, column >> 1);
     uint share = storey == 0u ? fb.z : fb.x, level = storey == 0u ? fb.w : fb.y;
     if (s1 < 1. && u >= .3 && u < .7 && v >= .32 && v < .8 && (h & 255u) < share)

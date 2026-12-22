@@ -47,15 +47,17 @@ type, byte offset, scale and unit (value = stored number x scale), so read offse
 `along` runs round the outside wall only: skip the edges another building stands against, and stretch so that the total is
 `wall`. `up` is from `ground`. The shader is `wallLight`, and a working GLSL copy is `WALL_F` in `tools/shared_town_scene.py`.
 
-1. Up to 550 m: panes. `hash(seed, storey, column >> 1)` lights a room; the low byte is compared with `lit` (`lit0` at
+1. Up to 900 m: panes. `hash(seed, storey, column >> 1)` lights a room; the low byte is compared with `lit` (`lit0` at
    street level), the next seven bits set the strength, bits 15 to 22 the colour. Two windows are one room.
-2. 550 to 700 m: cross-fade to storeys, a band of light at window height from the `storeys` row.
+2. 900 to 1,100 m: cross-fade to storeys, a band of light at window height from the `storeys` row. The band is brighter and
+   dimmer along the wall, about four columns to a wave, so that it reads as rooms and not as a stripe; whole waves go round
+   the wall, so the storey's total is unchanged.
 3. 1,700 to 2,200 m: cross-fade to one glow over the whole wall. As a point it is `glow x unit / pi` candela.
 
-Sums are whole numbers, so panes add up to the storey and storeys to the glow exactly; a test holds the total within
-0.2 per cent from 100 m to 6 km. The distances are four numbers in the manifest. At 1080 lines a room is still a few pixels wide
-at 700 m, so in the preview from 300 m the bands arrive a little early; a desktop with room to spare could move the first
-fade out to 900 to 1,100 m without touching the data.
+The distances are `merge` in the manifest for a desktop and `merge.phone` for the phone, where the first fade is 550 to
+700 m. Sums are whole numbers, so panes add up to the storey and storeys to the glow exactly; tests hold the total within
+0.2 per cent from 100 m to 6 km for both. In the preview from 300 m, rooms read one by one to about a kilometre and the
+town beyond still reads as broken rows of light more than as windows.
 
 Rooms never change through the evening. To switch some off, raise the threshold by time, and expect the sums to need the same.
 

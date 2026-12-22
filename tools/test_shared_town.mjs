@@ -212,12 +212,18 @@ test('panes add up to the packed storeys, and storeys to the glow, exactly', ({ 
 }).length, 'buildings whose sums differ'), { list: every }, () => ({ list: every.map((b) => ({ ...b, glow: Math.round(b.columns * (b.lit0 * b.level0 + (b.storeys - 1) * b.lit * b.level) / 256) })) }));
 {
   // Walk over the wall of a spread of buildings, adding up its luminance, from 100 m to 6 km.
-  const some = bright.filter((_, i) => i % 97 === 0), far = [100, 500, 600, 650, 900, 1700, 1900, 2100, 2500, 6000];
+  const some = bright.filter((_, i) => i % 97 === 0), far = [100, 500, 600, 650, 900, 950, 1000, 1050, 1700, 1900, 2100, 2500, 6000];
   test(`light leaving ${some.length} buildings is the same from 100 m to 6 km as windows merge`, ({ light }) => say(some.filter((b) => far.some((d) => {
     const bay = b.wall / b.columns, rise = b.height / b.storeys, n = 20, m = 25; let sum = 0;
     for (let c = 0; c < b.columns; c++) for (let s = 0; s < b.storeys; s++) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) sum += light(b, (c + (i + 0.5) / n) * bay, (s + (j + 0.5) / m) * rise, d);
     return Math.abs(sum * bay / n * rise / m / (b.glow * unit) - 1) > 0.002;
   })).length, 'buildings that brighten or dim'), { light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) },
+  () => ({ light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) * (d > 600 ? 1.05 : 1) }));
+  test('the same holds with the phone\'s shorter fade', ({ light }) => say(some.filter((b) => far.some((d) => {
+    const bay = b.wall / b.columns, rise = b.height / b.storeys, n = 20, m = 25; let sum = 0;
+    for (let c = 0; c < b.columns; c++) for (let s = 0; s < b.storeys; s++) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) sum += light(b, (c + (i + 0.5) / n) * bay, (s + (j + 0.5) / m) * rise, d);
+    return Math.abs(sum * bay / n * rise / m / (b.glow * unit) - 1) > 0.002;
+  })).length, 'buildings that brighten or dim'), { light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge.phone || merge, unit) },
   () => ({ light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) * (d > 600 ? 1.05 : 1) }));
 }
 {
