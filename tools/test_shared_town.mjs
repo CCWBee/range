@@ -13,7 +13,7 @@ const town = JSON.parse(readFileSync(DIR + 'town.json', 'utf8'));
 const map = JSON.parse(Buffer.from(unzip('extract.json.gz')).toString('utf8'));
 const table = (name) => {
   const meta = town[name], buffer = unzip(meta.file), out = { count: meta.count, meta, buffer };
-  for (const f of meta.fields) out[f.name] = ref.column(meta, buffer, f.name);
+  for (const f of meta.fields) out[f.name === 'count' ? 'count_' : f.name] = ref.column(meta, buffer, f.name);
   return out;
 };
 const copy = (t) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, ArrayBuffer.isView(v) ? v.slice() : v]));
@@ -221,6 +221,78 @@ test('panes add up to the packed storeys, and storeys to the glow, exactly', ({ 
   () => ({ light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) * (d > 600 ? 1.05 : 1) }));
 }
 test('garages, bunkers and ruins show no light', ({ list }) => say(list.filter((b) => town.buildings.uses[b.use] === 'dark' && b.glow).length, 'dark buildings lit'), { list: every }, () => ({ list: every.map((b) => ({ ...b, glow: b.glow + 1 })) }));
+
+// ---- Traffic ----
+const cars = table('traffic'), paths = new Float32Array(unzip(town.paths.file)), tick = town.paths.step;
+const times = [0, 1.37, 59.99, 611.25, 3600.1, 86400.4];
+const car = (i) => ({ start: cars.start[i], count: cars.count_[i], phase: cars.phase[i] });
+const DRIVEN = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'trunk_link', 'primary_link', 'tertiary_link'];
+const carriageways = lineIndex(map.roads.filter((r) => DRIVEN.includes(r.t.highway)).map((r) => ({ p: r.p, half: WIDTH[r.t.highway] / 2, id: r })));
+const places = (f, list = times) => list.flatMap((t) => Array.from({ length: town.traffic.count }, (_, i) => f.at(car(i), t)));
+const drivenBy = { at: (c, t) => ref.carAt(c, paths, tick, t) };
+test('every car is on a carriageway, between samples as well as on them', (f) => say(places(f).filter(([x, , z]) => {
+  let best = 99; carriageways(x, z, (d, s) => { best = Math.min(best, d - s.half); }); return best > 0;
+}).length, 'cars off the road'), drivenBy, () => ({ at: (c, t) => { const p = ref.carAt(c, paths, tick, t); return [p[0] + 4, p[1], p[2], p[3]]; } }));
+test('no car is in the sea or indoors', (f) => say(places(f, [0, 611.25]).filter(([x, , z]) => !dry(x, z) || (() => {
+  const b = inBuilding(x, z); if (!b) return false;
+  let under = false; carriageways(x, z, (d, s) => { if (d < s.half + 1 && (s.id.t.tunnel || s.id.t.covered)) under = true; });
+  return !under;
+})()).length, 'cars in the sea or indoors'), drivenBy, () => ({ at: (c, t) => { const p = ref.carAt(c, paths, tick, t); return [p[0] + 60, p[1], p[2], p[3]]; } }));
+test('cars keep left on two-way roads', (f) => {
+  let seen = 0, right = 0;
+  for (const [x, , z, h] of places(f)) {
+    // Only where one road is near, so that the side is not in doubt at a junction.
+    const near = new Set(); let best = 99, seg = null;
+    carriageways(x, z, (d, s) => { if (d < 14) near.add(s.id); if (d < best) { best = d; seg = s; } });
+    if (near.size !== 1 || seg.id.t.oneway || seg.id.t.junction) continue;
+    const m = Math.hypot(seg.bx - seg.ax, seg.bz - seg.az), sx = (seg.bx - seg.ax) / m, sz = (seg.bz - seg.az) / m, fx = Math.cos(h), fz = Math.sin(h);
+    if (Math.abs(sx * fx + sz * fz) < 0.94) continue;
+    seen++; // up cross forward is left: (fz, -fx)
+    if ((x - seg.ax) * -sz * Math.sign(sx * fx + sz * fz) + (z - seg.az) * sx * Math.sign(sx * fx + sz * fz) > -0.1) right++;
+  }
+  return seen < 4000 ? `only ${seen} cars to judge` : say(right, `of ${seen} cars on the wrong side`);
+}, drivenBy, () => ({ at: (c, t) => { const p = ref.carAt(c, paths, tick, -t); return [p[0], p[1], p[2], p[3] + Math.PI]; } }));
+test('on the bay road a car heading for St Aubin is on the seaward side', (f) => {
+  // West along the shore of the bay is towards +z, and the sea is towards +x.
+  let seen = 0, wrong = 0;
+  const road = lineIndex(map.roads.filter((r) => r.t.highway === 'trunk' && r.t.name === 'Route de la Haule' && !r.t.oneway).map((r) => ({ p: r.p })));
+  for (const [x, , z, h] of places(f)) {
+    if (z < -3420 || z > -3250) continue;
+    let best = 99, seg; road(x, z, (d, s) => { if (d < best) { best = d; seg = s; } });
+    if (best > 4) continue;
+    seen++; const onLine = seg.ax + (seg.bx - seg.ax) * (z - seg.az) / (seg.bz - seg.az);
+    if ((x > onLine) !== (Math.sin(h) > 0)) wrong++;
+  }
+  return seen < 20 ? `only ${seen} cars seen` : say(wrong, `of ${seen} cars on the landward side`);
+}, drivenBy, () => ({ at: (c, t) => { const p = ref.carAt(c, paths, tick, t); return [p[0], p[1], p[2], p[3] + Math.PI]; } }));
+{
+  // Follow one car of each round right round, a frame at a time, across the place where the round closes.
+  const rounds = new Map(); for (let i = 0; i < town.traffic.count; i++) if (!rounds.has(cars.start[i])) rounds.set(cars.start[i], i);
+  const frame = 1 / 20;
+  test(`no car on any of ${rounds.size} rounds stops, jumps or shows a seam`, (f) => {
+    let bad = 0;
+    for (const i of rounds.values()) {
+      const c = car(i), lap = c.count * tick; let last = f.at(c, 0), slow = 99, fast = 0;
+      for (let t = frame; t < lap + 2; t += frame) { const p = f.at(c, t), v = Math.hypot(p[0] - last[0], p[2] - last[2]) / frame; slow = Math.min(slow, v); fast = Math.max(fast, v); last = p; }
+      if (slow < 2 || fast > 17 * 0.85 * 1.05) bad++;
+    }
+    return say(bad, 'rounds with a stop or a jump');
+  }, drivenBy, () => ({ at: (c, t) => ref.carAt({ ...c, count: c.count - 20 }, paths, tick, t) }));
+}
+test('car heights are on the ground', (f) => say(places(f, [0, 611.25]).filter(([x, y, z]) => Math.abs(y - terrainHeight(x, z)) > 1.2).length, 'cars off the ground'), drivenBy, () => ({ at: (c, t) => { const p = ref.carAt(c, paths, tick, t); return [p[0], p[1] + 2, p[2], p[3]]; } }));
+{
+  const lengths = {}; for (const r of map.roads) if (DRIVEN.includes(r.t.highway)) for (let k = 1; k < r.p.length; k++) lengths[r.t.highway] = (lengths[r.t.highway] || 0) + Math.hypot(r.p[k][0] - r.p[k - 1][0], r.p[k][1] - r.p[k - 1][1]);
+  const flowOf = (f, n) => { // cars a kilometre of drawn road, for the first n rows
+    const on = {}; for (const t of times) for (let i = 0; i < n; i++) { const [x, , z] = f.at(car(i), t); let best = 99, kind; carriageways(x, z, (d, s) => { if (d - s.half < best) { best = d - s.half; kind = s.id.t.highway; } }); on[kind] = (on[kind] || 0) + 1; }
+    return ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential'].map((k) => on[k] / times.length / lengths[k] * 1000 * town.traffic.count / n);
+  };
+  let shown;
+  test('busier classes of road carry more cars', (f) => { const v = flowOf(f, 3000); shown = shown || v; return v.every((q, i) => i === 0 || q < v[i - 1]) ? '' : `cars a kilometre ${v.map((q) => q.toFixed(1))}`; }, drivenBy,
+    () => ({ at: (c, t) => { const p = map.roads.filter((r) => r.t.highway === 'residential')[c.start % 700].p[0]; return [p[0], 0, p[1], 0]; } }));
+  console.log(`     cars a kilometre, trunk to residential: ${shown.map((q) => q.toFixed(1)).join(', ')}`);
+  test('the first half of the cars is a fair half for the phone', (f) => { const a = flowOf(f, 3000), b = flowOf(f, 1500); return a.slice(0, 3).every((q, i) => Math.abs(b[i] / q - 1) < 0.15) ? '' : `halves differ: ${a.map((q, i) => (b[i] / q).toFixed(2))}`; }, drivenBy,
+    () => ({ at: (c, t) => ref.carAt({ ...c, start: 0, count: 200 }, paths, tick, t).map((v, k) => (c.phase < 0.5 && k === 0 ? v + 500 : v)) }));
+}
 
 console.log(failed ? `${failed} failed` : 'All shared town checks passed');
 process.exit(failed ? 1 : 0);

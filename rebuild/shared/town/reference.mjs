@@ -78,3 +78,17 @@ export function wallLight(b, along, up, distance, merge, unit) {
 // A building's far glow as one point: its mean intensity in candela over every level direction. Light leaving a wall
 // falls off with the cosine, which averages 1/pi right round.
 export const glowIntensity = (b, unit) => b.glow * unit / Math.PI;
+
+// ---- Traffic ----
+
+// Where a car is at a time in seconds: [x, y, z, heading]. `paths` is the table as floats, four to a texel, and a car
+// has the start, count and phase of its row. Nothing is remembered from one frame to the next.
+export function carAt(car, paths, step, seconds) {
+  let s = (car.phase * car.count + seconds / step) % car.count;
+  if (s < 0) s += car.count;
+  const i = Math.min(Math.floor(s), car.count - 1), f = s - i, a = (car.start + i) * 4, b = (car.start + (i + 1) % car.count) * 4;
+  const mix = (k) => paths[a + k] * (1 - f) + paths[b + k] * f;
+  let turn = paths[b + 3] - paths[a + 3];
+  turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+  return [mix(0), mix(1), mix(2), paths[a + 3] + turn * f];
+}

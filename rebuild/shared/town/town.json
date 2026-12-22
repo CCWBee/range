@@ -472,10 +472,85 @@
   "unit": "position along ramp, 0 to 255; linear colours with the brightest channel at 1",
   "gpuBytes": 202752
  },
+ "paths": {
+  "file": "paths.bin.gz",
+  "type": "f32",
+  "channels": [
+   "x",
+   "y",
+   "z",
+   "heading"
+  ],
+  "size": [
+   512,
+   339
+  ],
+  "step": 0.5,
+  "count": 173226,
+  "rounds": 72,
+  "unit": "metres and radians from +x towards +z; one texel each half second",
+  "gpuBytes": 2777088
+ },
  "storeys": {
   "file": "storeys.bin.gz",
   "type": "u16",
   "count": 21680,
   "unit": "pane units, the sum over one storey"
+ },
+ "traffic": {
+  "file": "traffic.bin.gz",
+  "count": 3000,
+  "stride": 12,
+  "fields": [
+   {
+    "name": "start",
+    "type": "u32",
+    "count": 1,
+    "offset": 0,
+    "scale": 1,
+    "unit": "first texel of the round in paths.bin"
+   },
+   {
+    "name": "count",
+    "type": "u16",
+    "count": 1,
+    "offset": 4,
+    "scale": 1,
+    "unit": "texels in the round, half a second each"
+   },
+   {
+    "name": "phase",
+    "type": "u16",
+    "count": 1,
+    "offset": 6,
+    "scale": 1.52587890625e-05,
+    "unit": "share of the round already driven at time 0"
+   },
+   {
+    "name": "kind",
+    "type": "u8",
+    "count": 1,
+    "offset": 8,
+    "scale": 1,
+    "unit": "0 car, 1 van, 2 bus"
+   },
+   {
+    "name": "lamp",
+    "type": "u8",
+    "count": 1,
+    "offset": 9,
+    "scale": 0.00392156862745098,
+    "unit": "headlamp colour: 0 warm halogen, 1 white"
+   },
+   {
+    "name": "seed",
+    "type": "u16",
+    "count": 1,
+    "offset": 10,
+    "scale": 1,
+    "unit": "body colour and the like"
+   }
+  ],
+  "note": "Any first n rows are a fair sample: 1,500 for the phone."
  }
 }
