@@ -361,7 +361,8 @@ export class Aircraft {
     this.setHinge('jet_canard_r', s.canardR);
     this.setHinge('jet_elevon_l', s.elevonL);
     this.setHinge('jet_elevon_r', s.elevonR);
-    this.setHinge('jet_rudder', s.rudder);
+    // A positive hinge angle swings the trailing edge right, which is negative rudder in the flight model.
+    this.setHinge('jet_rudder', -s.rudder);
     this.setHinge('jet_airbrake', s.airbrake * 0.9);
 
     // Nozzles: the petal ring closes radially as the engine spools up.
@@ -384,7 +385,8 @@ export class Aircraft {
     // Lower strut geometry slides into the upper sleeve. Wheels retain their circular shape.
     for (let i = 0; i < 3; i++) {
       const leg = flight.legs[i];
-      if (this.wheels[i]) this.wheels[i].rotation.x += leg.spin * dt;
+      // Rolling forwards, the top of the tyre goes towards the nose.
+      if (this.wheels[i]) this.wheels[i].rotation.x -= leg.spin * dt;
       const name = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r'][i];
       const entry = this.pivoted[name];
       if (entry && entry.legLength) {
