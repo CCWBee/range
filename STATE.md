@@ -76,8 +76,10 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   places it. The gear doors carry 627 texels a metre of the older
   panel tile against the airframe's 98 of its own skin, so they read as a different paint.
 - **Typhoon nose wheel**: the drawn wheel is now at z -3.15, behind the intake lip, and the physics contact
-  stays at -4.35 (`LEG_POINTS` in `physics.js`). On the flat the two agree; moving the contact is a flight
-  model change.
+  stays at -4.35 (`LEG_POINTS` in `physics.js`; `feat/play-quality` moves it to the Typhoon's `gear.legs`
+  in `src/airframes.js`, so once that lands change it there). On the flat the two agree. Pitched on its
+  wheels the drawn tyre stands off or into the ground by 1.2 m times the sine of the pitch, 4 cm at two
+  degrees. Moving the contact is a flight model change, for that branch or after it.
 - **og:video link preview, held on branch `og-video`** (`f43274b`, 31 October 2026): the museum
   Typhoon's loop and poster in `social/`, the og and twitter tags early in both bundles, byte ranges
   for `/social/*.mp4` in the proxy. Kept off `master` because Pages publishes `master` on every push
@@ -104,8 +106,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   Tree cells are 1.5 km (`CELL` in `src/world.js`): about 0.83 to 0.96 M tree triangles over the
   three passes, against 3 M before and the audit's "well under 1 M"; 1 km would be about 0.64 M for
   roughly 166 more draw calls than the 120 allowed. The 1.5 km is an agent's working choice, open to
-  change. The `rock_1` to `rock_3` and `groyne` meshes stay in `assets/library.json` until the next
-  Blender export (nothing places them now); `src/effects.js` still declares its own `RANGE_PADS`.
+  change. `src/effects.js` still declares its own `RANGE_PADS`.
   The world batch is not pixel-identical to the build before it. Captured in one runner job (poses
   coast, landing, cloud, island, both tiers, each build twice, 5 December 2026), the pixels that are
   stable within each build and differ between builds are: 557 from the terrain triangle drop, of which
@@ -119,8 +120,8 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
 - **Parked backlog**, not shipped by `2412d91` and kept in `docs/notes/state-history.md` ("Backlog" and the
   17 September "Deferred" paragraph): Wyvern fidelity (borrowed Typhoon aero and three-leg gear model,
   IAS ceiling near 135 m/s against the real 616 km/h, rockets with no hp model), the `landmark_granite`
-  retint, generic buildings, cliffs and harbour refinement, the Typhoon gear, pylon and canopy Blender
-  audit, and a simplification sweep.
+  retint, generic buildings, cliffs and harbour refinement, and a simplification sweep. The Typhoon gear,
+  pylon and canopy audit that stood here is done: `docs/notes/models-survey.md`.
 - **Build-weight pass, 5 December 2026 (`fix/build`, landed on `master`, not pushed)**: checks owed after it is pushed, and choices
   that are the agent's, open to change by Charles. After landing, watch the first `Publish RANGE` run
   (the new `python tools/test_build.py` step runs on CI's Pillow 12.3.0 and numpy 2.5.3, not the

@@ -213,7 +213,9 @@ no pill labels, no decorative dots, no emoji icons.
   planform is traced from the packed library. `build.py` inlines `favicon.svg` as a data: URL and
   copies `apple-touch-icon.png` beside the bundles, the one relative reference `DependencyCheck`
   allows, because iOS will not take a home-screen icon from a data: URL.
-- Blender: `"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" --python tools\start_blender.py`
+- Blender: the blend is saved by Blender 5.2.3 LTS. Do not save it from 5.0, which is also installed: an
+  older version can drop what a newer one wrote.
+  `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --python tools\start_blender.py`
   starts Blender with the MCP add-on on 127.0.0.1:9876; `python tools\blender_call.py <script.py>`
   runs a script inside it (no argument: prints the scene). Bakes run in a background process:
   `blender.exe -b assets\RANGE.blend -P tools\bake_jet.py`, never through the socket.
