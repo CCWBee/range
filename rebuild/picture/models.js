@@ -90,7 +90,7 @@ void main(){
   float flick=1.+.22*sin(t*41.-time*63.+s.x*9.)+.15*sin(t*23.-time*47.);
   float e=exp(-r*r*3.2)*pow(1.-t,1.6)*flick;sum+=e;hot+=e*exp(-t*13.)*(1.+.8*pow(max(0.,cos(t*58.)),6.));
  }
- vec3 c=vec3(1.0,.30,.075)*sum*.030+vec3(1.4,.80,.42)*hot*.10;
+ vec3 c=vec3(1.0,.30,.075)*sum*.042+vec3(1.4,.80,.42)*hot*.10;
  gl_FragColor=vec4(pow(c*power,vec3(1./1.8)),1.);
 }`;
 
@@ -102,7 +102,7 @@ export class Jet {
       if (name.startsWith('jet_nozzle')) { const s = surface({ colour: [.34, .33, .33], metal: .35, rough: .55, nozzle: true }); this.nozzles.push(s); return s; }
       if (cache[m]) return cache[m];
       const d = kit.materials[m];
-      if (m === 'raf_airframe') return cache[m] = surface({ colour: [2.15, 2.02, 1.90], metal: 0, rough: 1, map: skin });
+      if (m === 'raf_airframe') return cache[m] = surface({ colour: [2.75, 2.58, 2.42], metal: 0, rough: 1, map: skin });
       if (m === 'canopy') return cache[m] = surface({ colour: [.02, .025, .03], metal: 0, rough: .08, opacity: .86 });
       return cache[m] = surface({ colour: d.c, metal: d.m * .6, rough: d.r });
     };
@@ -350,11 +350,11 @@ void main(){
  c=c*(1.-F*gloss)+mix(dull,clear,pool)*min(1.,F*gloss*lift)*mix(.45,1.,occ);
  // Reheat on the wet: a broad warmth and a long streak under the pipes.
  if(power>.01)for(int i=0;i<2;i++){
-  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.20,.0)*c*9./(3.+r2);
+  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.40,.04)*c*9./(3.+r2);
   vec3 im=vec3(fires[i].x,-fires[i].y,fires[i].z)-cameraPosition;float len=length(im);im/=len;
   float side=dot(cross(vec3(0,1,0),normalize(vec3(im.x,0.,im.z))),V),rise=V.y-im.y;
-  float s=exp(-pow(side/(.55/len*mix(1.6,1.,pool)),2.))*exp(-pow(rise/(rise<0.?.115:.03),2.));
-  float hot=power*s*(.75+.45*n2);c*=mix(vec3(1.),vec3(1.1,.62,.40),sat(hot*1.6));c+=hot*vec3(1.,.27,.018)*(.30+1.25*gloss);
+  float s=exp(-pow(side/(.80/len*mix(1.6,1.,pool)),2.))*exp(-pow(rise/(rise<0.?.115:.15),2.));
+  float hot=power*s*(.75+.45*n2);c*=mix(vec3(1.),vec3(1.1,.62,.40),sat(hot*1.6));c+=hot*vec3(1.,.33,.03)*(.32+.85*gloss);
  }
  gl_FragColor=grade(air(c,wp),1.);
 }`,
@@ -423,7 +423,7 @@ void main(){
  cover*=smoothstep(SEA-10.,SEA+160.,wp.y)*.5+.5;
  float c=cos(spin),s=sin(spin);vec3 rx=right*c+up*s,ry=up*c-right*s;
  vec3 o=a.r*fill(-rx)+a.g*fill(rx)+a.b*fill(ry)*1.7+b.r*fill(-ry)+b.g*skyAt(normalize(-toward+vec3(0,.12,0)),6.6)*1.1+b.b*fill(toward);
- o*=.20;o*=mix(1.12,.80,cover);
+ o*=.185;o*=mix(1.10,.78,cover);
  gl_FragColor=grade(air(o,wp),1.)*cover;gl_FragColor.a=cover;
 }`,
     });
@@ -448,7 +448,7 @@ export function layBanks() {
   const bank = (x, y, z, lx, ly, lz, n, size, scud = .3, thick = 1) => {
     for (let i = 0; i < n; i++) {
       const u = r() * 2 - 1, v = r() * 2 - 1, w = r() * 2 - 1, k = Math.sqrt(Math.max(.05, 1 - u * u * .7 - w * w * .5)), row = r() < scud ? 2 + Math.floor(r() * 2) : Math.floor(r() * 2);
-      puffs.push([x + u * lx, y + v * ly * k, z + w * lz, size * (.6 + .75 * r()) * (.7 + .4 * k), row * 4 + Math.floor(r() * 4), (r() - .5) * .7, thick * (row > 1 ? .55 : .85) * (.65 + .35 * r()), 1.25 + .5 * r()]);
+      puffs.push([x + u * lx, y + v * ly * k, z + w * lz, size * (.6 + .75 * r()) * (.7 + .4 * k), row * 4 + Math.floor(r() * 4), (r() - .5) * .7, thick * (row > 1 ? .66 : .95) * (.65 + .35 * r()), 1.25 + .5 * r()]);
     }
   };
   // The break the climb comes out of: a tall wall to the left, a shelf over it, rags below and to the right.

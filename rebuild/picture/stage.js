@@ -42,6 +42,6 @@ export function wetWork(flight, clock, pavement, spray) {
   if (low > .01) spray.puffs.forEach((q, i) => {
     const life = (i / n + clock * .9) % 1, side = Math.sin(i * 12.9898) , lift = Math.abs(Math.sin(i * 78.233)), back = 9 + 34 * life + 4 * lift;
     const at = V3(side * (1.2 + 9 * life), 0, back).applyAxisAngle(V3(0, 1, 0), euler.y);
-    q[0] = p.x + at.x; q[1] = .4 + lift * (1 + 5.5 * life); q[2] = p.z + at.z; q[3] = 2.6 + 7 * life; q[4] = 8 + i % 8; q[5] = i; q[6] = low * .85 * Math.sin(Math.PI * Math.min(1, life * 1.05)) ** .7; q[7] = 1.4;
+    q[0] = p.x + at.x; q[1] = .4 + lift * (1 + 5.5 * life); q[2] = p.z + at.z; q[3] = 2.6 + 7 * life; q[4] = 8 + i % 8; q[5] = i; q[6] = low * .5 * Math.sin(Math.PI * Math.min(1, life * 1.05)) ** .7; q[7] = 1.4;
   });
 }
