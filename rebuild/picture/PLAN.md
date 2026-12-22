@@ -71,27 +71,37 @@ Counts from the running page in headless Chrome, seven fixed views, phone drawn 
 
 | | Desktop, 1920 x 1080 | Phone |
 |---|---|---|
-| Triangles | 346k to 1,052k | 167k to 330k |
-| Draw calls | 122 to 202 | 107 to 156 |
-| Textures in memory, uncompressed with mips | 491 to 559 MB | 253 to 336 MB |
-| Sent before the first frame, compressed | 8.3 MB | 9.0 MB |
+| Triangles | 512k to 2,200k | 178k to 863k |
+| Draw calls | 150 to 271 | 130 to 209 |
+| Textures in memory, uncompressed with mips | 468 to 536 MB | 148 to 247 MB |
+| Sent before the first frame, compressed | 7.7 MB | 8.7 MB |
+| Sent by the time every part is ready | 11.5 to 12.4 MB | 11.6 MB |
 
-The texture figure is worked out from sizes, not read from a driver. The phone's is too high. The next steps
-are a compressed GPU format for the ground tiles (a quarter of the memory or less), smaller cloud sheets and
-a half-size sea map. The phone also sends more than it should: the plant and cloud files want phone copies.
-Neither has been tried on a real phone.
+The most triangles on either are at the lighthouse reef, where the granite blocks are.
+
+The texture figure is worked out from sizes, not read from a driver. The next steps are a
+compressed GPU format for the ground tiles (a quarter of the memory or less) and fewer granite blocks. The
+phone also sends more than it should: the plant and cloud files want phone copies. None of it has been tried
+on a real phone.
 
 ## Frame times
 
-`slice.fly(60)`, 3,600 frames, each timed until the GPU has finished it, on a GTX 1660 in Chrome (Direct3D 11):
+3,600 frames a flight, each timed until the GPU has finished it, on a GTX 1660 in headless Chrome (Direct3D 11).
+The plain path is the first pass's; the hard one climbs through the left-hand bank (290 frames inside cloud),
+passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, first flight | 7.4 ms | 10.7 ms | 13.6 ms | 26 | 239 ms |
-| Desktop, second flight | 7.4 ms | 11.2 ms | 13.6 ms | 25 | 497 ms |
-| Phone parts, 1266 x 585 | 7.2 ms | 10.6 ms | 12.3 ms | 18 | 236 ms |
+| Desktop, 1920 x 1080, plain, twice | 7.4, 7.4 ms | 10.1, 10.0 ms | 11.7, 11.4 ms | 16, 11 | 30, 30 ms |
+| Desktop, hard, twice | 7.7, 7.8 ms | 10.2, 10.2 ms | 11.8, 11.6 ms | 12, 9 | 31, 33 ms |
+| Phone parts, 1266 x 585, plain | 7.6 ms | 9.2 ms | 10.1 ms | 7 | 26 ms |
+| Phone parts, hard | 7.3 ms | 9.1 ms | 10.1 ms | 6 | 26 ms |
+| Desktop, held for 300 frames, seven views | 6.0 to 8.2 ms | 7.9 to 9.2 ms | 8.4 to 11.7 ms | 0 or 1 | 9 to 23 ms |
 
-Open: seven or eight frames in each flight stall for more than 100 ms, mostly at different places each time.
-The cause is not known. The timed flight now records, for each slow frame, the time spent before the GPU and
-the tiles that arrived, and `tools/picture_shots.mjs` times the same page idle, to tell the page from the
-machine.
+The phone parts take as long as the desktop's on this card, so these times say little about a phone.
+
+Earlier runs stalled for 100 to 500 ms several times a flight. The timer made a new message channel for every
+wait, thousands a second, and each stall was the browser clearing them away: the heap fell by 10 to 39 MB in
+the same frame, and the stalls came just as well with nothing drawn. With one channel kept for every wait no
+flight has a frame over 50 ms, and nor has the page's own animation loop in 25 seconds of keyed flight. One
+frame of about 110 ms remains in the run that draws nothing; it is spent waiting on the graphics process.
