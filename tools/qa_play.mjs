@@ -56,13 +56,16 @@ for (const [tier, file, width, height] of [['desktop', 'index.html', 1200, 750],
         r.input.devPosition=null;r.input.keys.clear();
         out.max=ship.maxHp;r.effects.detonate('rocket',ship.position,ship);out.hp=ship.hp;out.sunk=ship.destroyed;
         r.input.worldAim=f.position.clone().set(0,-.05,-1).normalize();
-        for(let i=0;i<3;i++)r.renderOnce(1/60);
+        // Longer than the tenth of a second between the readouts' updates, so they show this flight.
+        for(let i=0;i<12;i++)r.renderOnce(1/60);
+        out.alt=+document.getElementById('alt').textContent;out.ias=+document.getElementById('speed').textContent;
         const mark=[...document.querySelectorAll('.target-mark')].find(g=>/COASTER/.test(g.textContent));
         out.tick=mark?.children[0].getAttribute('d');return out;})()`);
       await shot('coaster-half');
       assert.equal(checks.dead, 0, `${tier}: weapon keys are dead from the map camera`);
       assert.equal(checks.live, 1, `${tier}: and live in the aircraft`);
       assert(checks.hp === checks.max / 2 && !checks.sunk, `${tier}: a rocket takes half the coaster's hit points ${JSON.stringify(checks)}`);
+      assert(checks.alt > 40 && checks.alt < 75 && checks.ias > 450, `${tier}: the readouts are this flight's ${JSON.stringify(checks)}`);
       assert.equal(checks.tick, 'M-4,-14 H4', `${tier}: and its bar is half as long`);
       console.log('PASS', tier, 'map camera, rocket damage and the bar', JSON.stringify(checks));
     }
