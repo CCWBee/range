@@ -16,16 +16,16 @@ type, byte offset, scale and unit (value = stored number x scale), so read offse
 
 | File | Holds | Rows | Bytes gzipped | On the GPU |
 |---|---|---|---|---|
-| `lamps` | position, ground height, height above it, lumens, linear colour, facing, beam, kind, flags (1 mapped) | 4,892 | 78 KB | 117 KB |
-| `light4` | lux on level ground, 4 m, half floats in 579 pages | | 1.22 MB | 4.99 MB |
-| `light8` | the same at 8 m, 236 pages, for the phone | | 330 KB | 2.10 MB |
+| `lamps` | position, ground height, height above it, lumens, linear colour, facing, beam, kind, flags (1 mapped) | 4,276 | 68 KB | 102 KB |
+| `light4` | lux on level ground, 4 m, half floats in 446 pages | | 0.88 MB | 3.67 MB |
+| `light8` | the same at 8 m, 193 pages, for the phone | | 240 KB | 1.84 MB |
 | `lightcolour` | colour of the pooled light, 32 m, place along a four-colour ramp | | 25 KB | 0.20 MB |
 | `buildings` | use, storeys, height, roof, wall, district, lit share, seed, glow | 10,777 | 308 KB | 474 KB |
 | `storeys` | light of each storey, u16 | 21,691 | 30 KB | 43 KB |
 | `paths` | x, y, z, heading every half second on 72 closed rounds, 512 wide, 32-bit float | 173,226 | 2.36 MB | 2.78 MB |
 | `traffic` | round, phase, kind, lamp colour | 3,000 | 23 KB | 36 KB |
 | `sealights.json` | 50 lights with cycles and sectors | | small | |
-| `streaks` | harbour lamps and, for sixteen ways from each, the stretch of open water | 267 (186 phone) | 10 KB | 22 KB |
+| `streaks` | harbour lamps and, for sixteen ways from each, the stretch of open water | 234 (162 phone) | 9 KB | 19 KB |
 | `berths` | place, heading, length, beam, mast, kind | 1,735 boats and a ferry | small | |
 | `landmarks` | 27 buildings, 16-byte vertices, u16 indices | | small | 326 KB |
 
@@ -45,7 +45,7 @@ page draws, which is a mesh of 39 m squares and 78 m on the phone. Against the p
 
 | Under the drawn ground by | Desktop, over 0.5 m | Desktop, over 2 m | Phone, over 0.5 m | Phone, over 2 m |
 |---|---|---|---|---|
-| Lamp bases, of 4,892 (worst 2.4 m and 5.6 m) | 40 | 3 | 410 | 48 |
+| Lamp bases, of the 4,892 first made (worst 2.4 m and 5.6 m) | 40 | 3 | 410 | 48 |
 | Cars at one moment, of 3,000 desktop, 1,500 phone (worst 2.6 m and 5.1 m) | 50 | 3 | 168 | 26 |
 
 Lift lamps and cars to the renderer's own drawn ground (the higher of the two heights), or draw the roads on a mesh fine
@@ -133,9 +133,9 @@ Counted from the data, not timed in a game. Cars drive 100% of trunk road length
 | | Desktop | Phone | Ceiling |
 |---|---|---|---|
 | Item 5 draws | 3 or 4: lamps with the sea lights, cars as points, near car bodies, streaks | 3 | 4 |
-| Points | 4,892 lamps and 50 sea lights, 3,000 cars | 4,942, 1,500 | 3,000 traffic |
+| Points | 4,276 lamps and 50 sea lights, 3,000 cars | 4,326, 1,500 | 3,000 traffic |
 | Near cars | 100 at 60 triangles, 6,000 | 0 to 50 | 100 at 60 |
-| Streak quads | up to 267 | up to 186 | about 500 |
+| Streak quads | up to 234 | up to 162 | about 500 |
 | Light map memory | 4.99 MB and 0.20 MB of colour | 2.10 MB and 0.20 MB | about 6 MB |
 | All houses, walls and roofs | 203,058 triangles with simple pitched roofs | one level fewer | 560,000 |
 | Landmarks | 9,895 triangles | 4,255 | 20,000 |
@@ -146,13 +146,13 @@ Give a boat 46 triangles at most and all of them fit the ceiling.
 
 ## Known limits
 
-- Lamps along country main roads follow the spec's rule. Many of those roads are probably dark in life.
+- Main roads are dark between the villages, except where the map says a stretch is lit. That is a rule and not a survey.
 - Heights are storeys times a district's storey height, apart from 18 outlines with a published height and 512 with
   a mapped storey count.
   Tags above eight storeys were ignored, because the ones checked were wrong.
 - The La Collette chimney's height is published but its place beside the hall is an estimate. The Cedars, La Collette
   flats, Hue Court, the tall hospital wing and which Horizon block is which were matched by address or place.
 - Yard lamps and their brightness are plausible, not mapped.
-- The coloured lamp strings on the St Aubin's Bay promenade are left out.
+- The coloured lamp strings along St Aubin's Bay are not in these tables; the picture build places its own along the promenade.
 - A streak uses one stretch of water each way. Water beyond a pier or pontoon bank in the same direction is not used,
   so a low eye sees fewer streaks than a high one.
