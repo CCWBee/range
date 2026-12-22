@@ -7,7 +7,7 @@
 // from a sample, and the aim direction the instructor is handed. The class owns the overlay.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
-import { RANGE_CENTRE, RANGE_LEG_RADIUS, returnLeg } from './hud.js';
+import { RANGE_CENTRE, RANGE_LEG_RADIUS, returnLeg, stallWarning, leavingBox } from './hud.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -334,7 +334,7 @@ export class Touch {
     else window.addEventListener('orientationchange', turned);
   }
 
-  // Before input.aim() each frame: tilt into the saved aim, the slider into the throttle.
+  // Once a frame, whatever the sim is doing: the lever's range, the wake lock and the sensor notice.
   update(dt, flight) {
     if (!this.active) return;
     const maxThrottle=flight.spec.throttleMax;
@@ -352,6 +352,13 @@ export class Touch {
       this.fire('notice', 'NO SENSORS · DRAG TO AIM');
     }
     if (flight.crashed || (flight.landed && flight.onGround)) this.markFlown();
+  }
+
+  // Once a simulation step, before the instructor reads the aim: tilt into the saved aim, the slider
+  // into the throttle. The aim is an angle off the heading, so it is taken from the heading at that
+  // step; worked out once a frame it trailed the aircraft by as much as the frame was long.
+  steer(dt, flight) {
+    if (!this.active) return;
     if (this.sensors && this.sample && this.frame) {
       const t = tiltFromUp(this.sample, this.frame);
       const k = 1 - Math.exp(-dt / SMOOTHING);
@@ -421,7 +428,7 @@ export class Touch {
   // sentence case, 'notice' for the aircraft's own upper case and 'warning' for the stall. A
   // coaching line says nothing at all to a player who has flown before; an act-now line always
   // speaks. The engagement notice still overrides the lot.
-  hint(flight, effects, paused) {
+  hint(flight, effects, paused, instructor = null) {
     const say = (text, voice) => ({ text, voice });
     const coach = (text) => say(this.veteran ? '' : text);
     const silent = say('');
@@ -442,8 +449,8 @@ export class Touch {
     if (!this.sensors && this.fallbackNoted && flight.airborneTime < 8) return say('NO SENSORS · DRAG TO AIM', 'notice');
     // The gear comes up by itself and the retraction asked for nothing, so this branch is silent.
     if (flight.gear && flight.airborneTime < 6) return silent;
-    if (flight.stall || flight.alpha > 0.28) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
-    if (Math.abs(flight.position.x) > 11000 || Math.abs(flight.position.z) > 12000) return say('Turn back towards the airfield.');
+    if (stallWarning(flight, instructor) || flight.alpha > 0.28 + flight.alphaShift) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
+    if (leavingBox(flight)) return say('Turn back towards the airfield.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap BOMB over the target.');

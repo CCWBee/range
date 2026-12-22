@@ -1,8 +1,9 @@
 // The airframe table (src/airframes.js) and what reads it. Run: node tools/test_airframes.mjs
-// (chained from test_flight.mjs). Two kinds of check. The pinned figures were measured on the code
-// from before the table existed (commit 533a470, where physics.js compared `airframe === 'wyvern'`),
-// by flying each airframe through the public Flight API, so they show the refactor changed no
-// number. The rest call the table's own functions and assert what they return.
+// (chained from test_flight.mjs). Two kinds of check. The Typhoon's pinned figures were measured on
+// the code from before the table existed (commit 533a470, where physics.js compared
+// `airframe === 'wyvern'`), by flying it through the public Flight API, so they show that no change
+// since has touched it. The Wyvern has its own figures now: tools/test_wyvern.mjs checks those
+// against the published aircraft. The rest call the table's own functions and assert what they return.
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { Flight, MASS_FULL } from '../physics.js';
@@ -27,9 +28,9 @@ function fly(airframe) {
   for (let i = 0; i < 12 * 120; i++) f.step(dt, { throttle: 1, pitch: i > 8 * 120 ? 0.5 : 0 });
   const run = { x: r4(f.position.x), y: r4(f.position.y), z: r4(f.position.z), v: r4(f.velocity.length()), mass: f.mass, spool: r5(f.spool), reheat: r5(f.reheat), throttle: r5(f.throttle) };
   const g = made(airframe);
-  g.position.set(AIRPORT.spawn[0], 1500, -500); g.velocity.set(0, 0, -(airframe === 'wyvern' ? 130 : 230));
+  g.position.set(AIRPORT.spawn[0], 1500, -500); g.velocity.set(0, 0, -230);
   g.attitude.setFromEuler(new THREE.Euler(0.04, 0, 0, 'YXZ')); g.gear = false; g.gearPosition = 0; g.bombs = 0;
-  g.onGround = g.grounded = false; g.throttle = g.spool = airframe === 'wyvern' ? 1 : 1.1;
+  g.onGround = g.grounded = false; g.throttle = g.spool = 1.1;
   for (let i = 0; i < 20 * 120; i++) g.step(dt, { throttle: 0, pitch: 0.1, roll: i > 600 ? 0.3 : 0, airbrake: i > 1500 });
   const climb = { x: r4(g.position.x), y: r4(g.position.y), z: r4(g.position.z), v: r4(g.velocity.length()), mass: g.mass, mach: r5(g.mach), reheat: r5(g.reheat), alpha: r5(g.alpha) };
   return { start, maxThrottle, minThrottle, run, climb };
@@ -41,17 +42,10 @@ const PINNED = {
     run: { x: 11.3, y: 17.9639, z: -839.3415, v: 79.5821, mass: 15200, spool: 1.11783, reheat: 0.97119, throttle: 1.12 },
     climb: { x: 391.2565, y: 1634.7124, z: -6304.1002, v: 297.147, mass: 14200, mach: 0.89056, reheat: 0.83333, alpha: -0.00735 },
   },
-  wyvern: {
-    start: { bombs: 1, rounds: 400, mass: 15200, stall: 64.58264757151831 }, maxThrottle: 1, minThrottle: 0,
-    run: { x: 11.3, y: 1.7078, z: -626.1038, v: 32.8131, mass: 10350, spool: 0.99817, reheat: 0, throttle: 1 },
-    climb: { x: 294.2421, y: 1325.7954, z: -2789.1914, v: 126.1822, mass: 9500, mach: 0.37674, reheat: 0, alpha: 0.02332 },
-  },
 };
 
-for (const name of ['typhoon', 'wyvern']) {
-  assert.deepEqual(fly(name), PINNED[name], `${name} flies the figures measured before the table`);
-  pass(`${name} flight figures match the pre-table model`, PINNED[name].climb);
-}
+assert.deepEqual(fly('typhoon'), PINNED.typhoon, 'the Typhoon flies the figures measured before the table');
+pass('typhoon flight figures match the pre-table model', PINNED.typhoon.climb);
 assert.deepEqual(fly(undefined), PINNED.typhoon, 'a Flight with no airframe set flies as the Typhoon');
 pass('a Flight with no airframe set flies as the Typhoon', {});
 
@@ -74,7 +68,7 @@ const T = SPECS.typhoon, W = SPECS.wyvern;
 assert.equal(T.throttleMax, 1.12); assert.equal(W.throttleMax, 1);
 assert.equal(T.bombs, 4); assert.equal(W.bombs, 1);
 assert.equal(T.rounds, 150); assert.equal(W.rounds, 400);
-assert.equal(T.cd0, 0.021); assert.equal(W.cd0, 0.035);
+assert.equal(T.cd0, 0.021); assert.equal(W.cd0, 0.0275);
 assert.equal(T.gun.period, 0.065); assert.equal(W.gun.period, 0.08);
 assert.equal(T.gun.speed, 1020); assert.equal(W.gun.speed, 840);
 assert.deepEqual(T.gun.muzzles, [0]); assert.deepEqual(W.gun.muzzles, [-2.55, -2, 2, 2.55]);
@@ -88,16 +82,19 @@ for (const spool of [0, 0.3, 0.9, 1, 1.12]) for (const reheat of [0, 0.5, 1]) fo
   const scale = Math.pow(0.8, 0.75);
   assert.equal(T.thrust(spool, reheat, speed, mach, scale),
     120000 * (0.04 + 0.96 * Math.min(spool, 1)) * scale * (1 + 0.25 * mach) + 60000 * reheat * scale * (1 + 0.4 * mach));
-  assert.equal(W.thrust(spool, reheat, speed, mach, scale),
-    Math.min(42000, 2700000 / Math.max(40, speed)) * (.015 + .985 * Math.min(1, spool)) * scale);
+  assert.equal(W.thrust(spool, reheat, speed, mach, scale), W.thrust(spool, 0, speed, 0, scale), 'no reheat and no ram effect on the propeller');
 }
-pass('thrust matches the pre-table expressions over a grid', {});
+pass("the Typhoon's thrust matches the pre-table expression over a grid", {});
 
 // Every entry has every field, so a third airframe cannot be added half-described.
-const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'skins', 'help', 'text'];
+const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'skins', 'help', 'text'];
 for (const [name, spec] of Object.entries(SPECS)) {
   for (const key of SHAPE) assert(key in spec, `${name} lacks ${key}`);
   assert.deepEqual(Object.keys(spec).sort(), [...SHAPE].sort(), `${name} carries only the documented fields`);
+  assert.deepEqual(Object.keys(spec.aero).sort(), Object.keys(T.aero).sort(), `${name} has every coefficient`);
+  assert(Object.values(spec.aero).every(Number.isFinite), `${name}'s coefficients are numbers`);
+  assert.equal(spec.gear.legs.length, 3); assert(spec.tips.length >= 3, `${name}'s nose and wingtips can strike`);
+  assert(Math.abs(spec.gear.legs.reduce((s, l) => s + l.share, 0) - 1) < 1e-9, `${name}'s legs share the whole weight`);
   assert(spec.gun.muzzles.length > 0 && spec.gun.period > 0 && spec.gun.speed > 0, `${name}'s gun`);
   assert.equal(typeof spec.thrust(1, 0, 100, 0.3, 1), 'number');
   for (const key of ['gun', 'bomb', 'seeker', 'missile']) assert.equal(typeof spec.help[key], 'string', `${name} help.${key}`);

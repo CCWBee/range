@@ -1,6 +1,10 @@
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+// The design library's browser tools: beside this tree, or at JFD_DESIGN_QA on a runner.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
 const out = new URL('../_archive/pause-qa/', import.meta.url);
 mkdirSync(out, { recursive: true });
 for (const mobile of [false, true]) {
@@ -29,7 +33,7 @@ for (const mobile of [false, true]) {
     assert(await page.eval(`range.input.running && range.flight.airframe==='wyvern' && document.getElementById('intro').classList.contains('hidden')`), 'Restart in chosen aircraft');
     if(mobile){
       const power=await page.eval(`(()=>{
-        range.touch.throttle=1.12;range.touch.maxThrottle=undefined;range.touch.update(0,range.flight);
+        range.touch.throttle=1.12;range.touch.maxThrottle=undefined;range.touch.update(0,range.flight);range.touch.steer(0,range.flight);
         range.touch.renderThrottle();
         return {max:document.getElementById('quadrant').getAttribute('aria-valuemax'),power:range.flight.throttle,
           label:document.querySelector('#quadrant .gate.mil').textContent,

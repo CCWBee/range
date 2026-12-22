@@ -82,3 +82,27 @@ function shotsOver(seconds, fps, period, firing = () => true) {
   assert(Math.max(...after) - Math.min(...after) <= 1, 'the carried-over timer holds the spread to one round');
   pass('the old rule spread by frame rate, the new one does not', { before, after });
 }
+{
+  // The sound: each airframe's loop repeats at its own rate of fire, played at its own pitch.
+  const node = () => ({ connect(to) { return to; }, disconnect() {}, start() {}, stop() {}, setPosition() {}, setOrientation() {},
+    ...Object.fromEntries(['gain', 'frequency', 'playbackRate', 'Q'].map((k) => [k, { value: 1, setTargetAtTime() {}, setValueAtTime() {} }])) });
+  globalThis.window = { AudioContext: class {
+    constructor() { Object.assign(this, { sampleRate: 48000, currentTime: 0, destination: node(), listener: node() }); }
+    resume() {}
+    createBuffer(channels, length, sampleRate) { const data = new Float32Array(length); return { length, sampleRate, duration: length / sampleRate, getChannelData: () => data }; }
+    createGain() { return node(); } createOscillator() { return node(); } createBiquadFilter() { return node(); }
+    createBufferSource() { return node(); } createPanner() { return node(); }
+  } };
+  const { Audio } = await import('../src/audio.js'), { SPECS } = await import('../src/airframes.js');
+  const audio = new Audio(); audio.start();
+  const heard = {};
+  for (const name of ['typhoon', 'wyvern', 'typhoon']) {
+    audio.setGun(true, { spec: SPECS[name] });
+    const { buffer, playbackRate } = audio.cannon;
+    assert.equal(playbackRate.value, 1, `${name}: the reports keep their pitch`);
+    assert(Math.abs(buffer.duration / 16 - SPECS[name].gun.period) < 1e-4, `${name}: and come at the gun's rate`);
+    heard[name] = +(buffer.duration / 16).toFixed(4);
+    audio.setGun(false);
+  }
+  console.log('PASS', 'the gun is heard at its own rate and at one pitch', JSON.stringify(heard));
+}

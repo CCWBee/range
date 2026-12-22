@@ -25,16 +25,22 @@ thesis, tokens and the primitive registry.
   `MAINTENANCE.md`, `CLAUDE.md`, `docs/`, `concepts/`, `screenshots/` or `deploy/` starts no run;
   README.md still does, since the build reads its credits).
 - `physics.js`: rigid-body flight model with a rate-command fly-by-wire loop and three wheel
-  contacts. `control.js`: the mouse-aim instructor. `src/`: renderer modules (loader, world,
+  contacts. `control.js`: the mouse-aim instructor. `src/sim.js`: the clock. Everything that decides an
+  outcome (controls, flight, traffic, gun, stores, hits, reloads) runs in its 120 Hz step, and each frame
+  is drawn between the last two steps, so code that draws reads a blended `flight.position` and code that
+  decides never runs per frame. `Effects` is split the same way: `step` decides, `draw` paints.
+  `src/damage.js`: what every store does to hit points, the one place a store's effect is set.
+  `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
-  differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, drag, thrust,
-  gun, store and designator, the help wording). `Flight.spec` returns the entry for `flight.airframe`
+  differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
+  coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
+  designator, the help wording). `Flight.spec` returns the entry for `flight.airframe`
   (a name the table does not know flies as the Typhoon) and all code reads fields of it; nothing
   compares `airframe === 'wyvern'`. A third aircraft is a new entry there, a mesh in the library and a
-  line in `AIRFRAME_LEGENDS` in `src/main.js`. `tools/test_airframes.mjs` pins the figures both
-  airframes flew before the table existed.
+  line in `AIRFRAME_LEGENDS` in `src/main.js`. `tools/test_airframes.mjs` pins the figures the
+  Typhoon flew before the table existed; `tools/test_wyvern.mjs` holds the Wyvern to the published S.4.
 - `assets/RANGE.blend` (Git LFS) is exported by `tools/export_meshes.py` to `assets/meshes.json`
   plus `meshes.bin` (version 2, untracked), which `tools/pack_library.py` packs into
   `assets/library.json` plus `library.bin` (version 3, tracked, the one format the loader reads).
@@ -77,8 +83,12 @@ no pill labels, no decorative dots, no emoji icons.
   asserts what they return, not how the world looks. `tools/test_shader_inject.mjs` (also chained)
   builds the library, world, effects and aircraft in node, records every `onBeforeCompile` hook,
   runs each over three.js's real shader sources and again over sources with a chunk renamed, which
-  must throw. `tools/test_airframes.mjs` (chained) flies each airframe and asserts the figures
+  must throw. `tools/test_airframes.mjs` (chained) flies the Typhoon and asserts the figures
   pinned from before the airframe table, then calls the renderer modules that read the table.
+  Also chained: `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
+  its wheels), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
+  `test_damage.mjs` (every store on every kind of target) and `test_tiers.mjs` (the desktop's and the
+  phone's hints speak, fall silent and turn for home on the same conditions).
   `tools/test_hud.mjs` (chained, on a stand-in DOM) holds the HUD to no writes when nothing changed and
   to target labels that give way to the player's jet.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
@@ -112,10 +122,11 @@ no pill labels, no decorative dots, no emoji icons.
   the browser harnesses (`qa_fleet.mjs` and the rest) need it on the runner: ship it for the job with
   `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
   shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
-  `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight` and `qa_black_frames` read the design library's
-  `cdp.mjs` from `$JFD_DESIGN_QA`, which the runner sets; `qa_fleet`, `qa_east_coast`,
-  `qa_pause_menu` and `qa_refinement` still look for `../design/tools/qa/cdp.mjs` beside the tree, so a
-  job running one of them copies `$JFD_DESIGN_QA` there first.
+  `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight`, `qa_black_frames`, `qa_fleet`, `qa_east_coast`,
+  `qa_pause_menu`, `qa_refinement` and `qa_play` all read the design library's `cdp.mjs` from
+  `$JFD_DESIGN_QA`, which the runner sets.
+- Play QA: `node tools/qa_play.mjs [dist-dir] [out-dir]` parks both aircraft on both tiers, drives the
+  same take-off roll at 30 and 60 frames, and checks the map camera, rocket damage and the target bar.
 - The tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the
   return from portrait). `tools/test_touch.mjs` drives that through the real constructor with the page
   stubbed, but only a phone shows that the next sensor sample reads level: on the Pages URL (sensors
@@ -207,6 +218,13 @@ no pill labels, no decorative dots, no emoji icons.
 
 ## Gotchas
 
+- The ground shuddering under a steady aircraft, worst at 144 Hz: a frame that draws whole 120 Hz steps
+  moves by one step here and none there. `Sim.present` draws between steps and `Sim.restore` puts the
+  true positions back before the next step. Anything new that moves in the step and is looked at closely
+  carries a `previousPosition` and joins the lists `frame()` passes to `present`. The check is the spread
+  of drawn movement in `tools/test_sim.mjs`.
+- A tail wheel is leg 0, the steered third wheel, as the nose wheel is; `gear.tailwheel` turns its steering
+  round and changes the instructor's roll-out, which holds the tail up until the wing is done flying.
 - Shader chunk injections go through `inject()` in `src/loader.js`, never a bare
   `.replace('#include <...>', ...)`: `String.replace` does nothing when a chunk is renamed, which
   would leave land cover, sea or facades unpainted with no error after a three.js upgrade (audit
@@ -240,7 +258,7 @@ no pill labels, no decorative dots, no emoji icons.
   `tools/test_touch.mjs` catches it; a headless run with synthetic `PointerEvent`s on the built
   bundle is how it was found.
 - Every staged ramp screenshot showed a parked aircraft at full reheat, the lever hard against the
-  top stop and the gate reading IDLE, beside IAS 0 KT. The cause is that `Touch.update()` writes the
+  top stop and the gate reading IDLE, beside IAS 0 KT. The cause is that `Touch.steer()` writes the
   layer's own throttle back into `flight` on every frame, so the frame `stage()` paints restores the
   previous cell's lever before anything reads the pose. `stage()` therefore syncs the lever from the
   flight model immediately before its own `frame()` call, and `touchDemo()` enters the layer before

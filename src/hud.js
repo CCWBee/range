@@ -35,7 +35,15 @@ const AIRFIELD_CENTRE = V3(0, 0, -900);
 // disagreed at the boundary otherwise, which is worse than either line being wrong on its own.
 // Spec: docs/specs/2026-09-10-range-touch-cockpit.md section 3.3.
 export const RANGE_LEG_RADIUS = 2600;
-export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || flight.bombs === 0);
+// Home when something on the range has been destroyed, or when the bombs are gone and there is nothing
+// else to attack it with: a torpedo away still leaves the rockets.
+export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || (flight.bombs === 0 && !flight.spec.rockets));
+
+// The stall warning both tiers give: stalled, or slow enough that the instructor is holding the nose
+// down. The height and sideways limits of the flying area are shared for the same reason.
+export const stallWarning = (flight, instructor) => !flight.onGround && !flight.crashed
+  && (flight.stall || (instructor?.state.stallGuard || 0) > .3);
+export const leavingBox = (flight) => Math.abs(flight.position.x) > 11000 || Math.abs(flight.position.z) > 12000;
 
 // Label order: the selected target first, then the nearest.
 const byLabelRank = (a, b) => (b.selected - a.selected) || (a.distance - b.distance);
@@ -200,9 +208,9 @@ export class Hud {
     setText(el.weapons, flight.spec.rockets
       ? `20 MM ${count(flight.rounds, reload.rounds, 12)} · TORPEDO ${count(flight.bombs, reload.bombs, 25)} · RP-3 ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`
       : `27 MM ${count(flight.rounds, reload.rounds, 12)} · PAVEWAY ${count(flight.bombs, reload.bombs, 25)} · IR MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`);
-    const stallWarning = !flight.onGround && !flight.crashed && (flight.stall || instructor.state.stallGuard > .3);
-    setText(el.instructor, stallWarning ? 'STALL · LOWER NOSE' : '');
-    el.instructor.classList.toggle('stall-warning',stallWarning);
+    const stalling = stallWarning(flight, instructor);
+    setText(el.instructor, stalling ? 'STALL · LOWER NOSE' : '');
+    el.instructor.classList.toggle('stall-warning',stalling);
 
     setText(el.objective, '');
     this.updateHint(flight, input, effects, options);
@@ -264,11 +272,12 @@ export class Hud {
       return `${km} behind`;
     };
     // The instructor rotates at 1.12 times the stall speed, which follows the aircraft's mass: 260
-    // km/h for the Typhoon, about 215 for the Wyvern with its torpedo.
+    // km/h for the Typhoon, about 225 for the Wyvern with its torpedo.
     const vr = 1.12 * flight.stallSpeed;
     let hint;
     if (options.paused) {
-      hint = 'Click to take the controls back.';
+      // The status block already says how to resume, as it does on touch.
+      hint = '';
     } else if (!input.locked) {
       hint = 'Click the view to take the controls. The aircraft flies towards the circle.';
     } else if (flight.crashed) {
@@ -283,17 +292,19 @@ export class Hud {
       else if (flight.ias < vr * 0.93) hint = 'Accelerating. Keep straight with Q and E.';
       else if (flight.ias < vr * 1.04) hint = `Rotate at ${Math.round(vr * 3.6 / 10) * 10} km/h: raise the circle above the centre and hold it there.`;
       else hint = 'Airborne shortly. Press G once the wheels are clear.';
+    } else if (flight.stall || flight.alpha > 0.28 + flight.alphaShift) {
+      hint = 'High angle of attack. Lower the circle and let the speed build.';
+    } else if (leavingBox(flight)) {
+      hint = 'Leaving the coastal box. Turn back towards the airfield.';
     } else if (flight.gear && flight.position.y > 60) {
       hint = 'Press G to raise the gear, then climb away on the runway heading.';
-    } else if (flight.stall || flight.alpha > 0.28) {
-      hint = 'High angle of attack. Lower the circle and let the speed build.';
-    } else if (rangeDistance < 2600 && torpedo) {
+    } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Over the range. Space fires the cannon; 5 or Alt + X fires a rocket.';
-    } else if (rangeDistance < 2600 && flight.bombs > 0) {
+    } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
       hint = 'Range ahead. End selects a target; L designates it. Press 2 to release a Paveway.';
-    } else if (rangeDistance < 2600) {
+    } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Bombs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
-    } else if (effects && (effects.rangeHit > 0 || (!torpedo && flight.bombs === 0))) {
+    } else if (returnLeg(flight, effects)) {
       const height = flight.position.y;
       if (!flight.gear && height < 700) hint = 'Gear down at 335 km/h with G, then hold the threshold in the circle.';
       else if (flight.gear && height < 60) hint = 'Flare: bring the circle to the horizon and let the speed decay onto the runway.';
@@ -304,9 +315,6 @@ export class Hud {
       hint = torpedo
         ? `Fly the circle. The range is ${where(RANGE_CENTRE)}; drop the torpedo low and level towards the coaster.`
         : `Fly the circle. The range is ${where(RANGE_CENTRE)}; the impact diamond shows where a bomb lands.`;
-    }
-    if (Math.abs(flight.position.x) > 11000 || Math.abs(flight.position.z) > 12000) {
-      hint = 'Leaving the coastal box. Turn back towards the airfield.';
     }
     // Touch mode supplies its own wording for the same sortie, and its voice with it: the
     // instructor is sentence case in the ink, the aircraft is upper case in the advisory amber,

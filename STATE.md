@@ -2,6 +2,50 @@
 
 ## Where it stands
 
+21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
+pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome
+in fixed steps and draws between them; `src/damage.js` puts every store on hit points; the two tiers' hints
+follow one set of conditions. The working choices are the agent's and open to change: the damage and blast
+figures in `src/damage.js` (one rocket no longer sinks the coaster, two do), the Wyvern's inertia, stability
+derivatives and control limits, which no published figure was found for, and the length of its legs, which the
+code stretches to clear the propeller until the model has them. The two stall speeds behind its lift come from a
+search engine's summary of the pilot's notes; the scan itself could not be opened, so check them against it.
+The host that has the scan refused it again on 22 December 2026 (403). The message of commit `4881cca` still
+says the Wyvern "stalls at the speeds in the pilot's notes": that is wrong, and whoever lands the branch says so
+in the merge message or rewords it before the first push. The published figures (wing, span, power, 383 mph at
+sea level, 380 mph at 10,000 ft) are from Wikipedia's Westland Wyvern page, which cites D. N. James, Westland
+Aircraft since 1915.
+
+What the damage table changes in play, all of it the agent's working choice and waiting for Charles. Distances
+are metres from the target's centre at which one undamaged target is destroyed, on `master` and then here:
+
+| Store | Coaster | Range vehicle | In the air, before | In the air, now (MiG, Hind, Tu-95) |
+|---|---|---|---|---|
+| Rocket | 26 to never (two needed) | 18 to 13 | direct hit only, within 3 | 5, never, never |
+| Heat-seeking missile | 31 to never | 21 to 12 | its own target only | 10, 8, never |
+| Paveway, torpedo | 57 to 38 | 39 to 39 | no effect | 35, 32, 15 |
+| Falling wreck | 53 to 18 | 36 to 26 | no effect | 20, 15, never |
+
+Beyond those distances a blast now takes part of the hit points, where it took nothing. A rocket in flight goes
+off within 5.2 m of an aircraft, 3 m before, and takes 6 points from it, 10 before: the Hind (8) now needs two
+rockets where it needed one, and the Tu-95 (18) three where it needed two. A missile still goes off within 18 m
+of the target it follows and takes 10. A heat-seeking missile that strikes the ground or the sea explodes
+and hurts what is near; it vanished before. An aircraft blowing up in the air no longer hurts what is under it.
+The Wyvern's gun loop now repeats at its own rate of fire (12.5 a second; it played the Typhoon's 15.4), with
+the sound of each report unchanged.
+
+An older fault, not from this branch: captures show a faint grid of pale dots round the propeller, runway
+lights and sky, and stray white pixels along the runway edges. It is in the captures of `master`'s bundle too, and
+`src/post.js` is unchanged here. Very bright single pixels spread by the bloom blur are a likely cause, not
+proved, and all the captures are from a software renderer. For the lighting branch, to look at on a real GPU.
+
+On 22 December 2026 the checks owed on `master` ran on BaseBee: `qa_touch` and its contrast gates (27 cells
+and 507 text boxes, the intros, no failures) and `qa_east_coast` pass on the bundle built from `master` and
+on this branch's, as do `qa_play`, `qa_fleet`, `qa_hud_feedback`, `qa_ui`, `qa_shell --check`, `qa_hud_mutations`,
+`qa_refinement` and the desktop `qa_black_frames`. The captures are in `out/qa/` of the worktree, untracked.
+`qa_pause_menu`, `qa_black_frames --tier mobile` and `qa_play` ran again on BaseBee on the bundle of `11e71de`
+and pass on both tiers. Owed on this branch: a real phone's tilt, and frame time on a real GPU.
+
 20 December 2026: the five fix batches from the 28 November audit (`out/2026-11-28-audit.md`, untracked
 in the main checkout) and wave 2 are on local `master`. They landed in this order: `land/2026-11-28` (world,
 build, shell and combat), `fix2/hud` (R05 and R32: the HUD writes only on change, and target labels keep
@@ -12,8 +56,7 @@ a push publishes Pages, so it waits for Charles. The desktop page is 23,268,759 
 Checked on the merged tree on 20 December 2026: `test_flight.mjs`, `test_build.py`, the Worker test and
 `build.py` on this PC; on BaseBee `qa_fleet`, `qa_black_frames` (both tiers), `qa_hud_feedback`, `qa_ui`,
 `qa_shell --check` and `qa_hud_mutations` (5.2 DOM changes a frame on the phone page). All pass, and the
-logs and captures are in `out/2026-12-20-land/`. Still owed: the `qa_touch` contrast gates on the merged
-tree, a second capture of wave 2 against the build before it (the runner dropped that job part way, after
+logs and captures are in `out/2026-12-20-land/`. Still owed: a second capture of wave 2 against the build before it (the runner dropped that job part way, after
 its first pair of pose captures), and any frame time on a real GPU.
 
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
@@ -93,8 +136,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   cent of a frame at most in the worst pose, and none of it lies along the horizon, so the sky skip's
   margin is not the cause.
 - **Parked backlog**, not shipped by `2412d91` and kept in `docs/notes/state-history.md` ("Backlog" and the
-  17 September "Deferred" paragraph): Wyvern fidelity (borrowed Typhoon aero and three-leg gear model,
-  IAS ceiling near 135 m/s against the real 616 km/h, rockets with no hp model), the `landmark_granite`
+  17 September "Deferred" paragraph): the `landmark_granite`
   retint, generic buildings, cliffs and harbour refinement, the Typhoon gear, pylon and canopy Blender
   audit, and a simplification sweep.
 - **Build-weight pass, 5 December 2026 (`fix/build`, landed on `master`, not pushed)**: checks owed after it is pushed, and choices
@@ -119,10 +161,9 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   disagreed), the R30 Ctrl binding, and whether leaving after a crash or on the stop screen should
   still prompt (the guard keys on `running`, which stays true there), which goes with the R33 sortie
   result.
-- **Combat batch (`fix/combat`, landed on `master`, not pushed)**: R44 sweeps a gun round
-  against the target from its position one step back, up to about 1.7 m off for the MiG against a
-  5.2 m hit radius; sweeping from a `previousPosition` saved at the start of the frame would close
-  that. The allocation probe reads about 36 MB over 7,200 steps (from 57.5 MB) with the seeker
+- **Combat batch (`fix/combat`, landed on `master`, not pushed)**: the R44 remainder is closed on
+  `feat/play-quality`: a gun round is swept from the target's saved `previousPosition` within the same step.
+  The allocation probe reads about 36 MB over 7,200 steps (from 57.5 MB) with the seeker
   sequence hash `57297a0e99db24ee` unchanged; the rest is outside the brief.
 - **Saved, not landed (20 December 2026)**: work that was uncommitted or on no branch, kept locally.
   `fix/hud` holds the first HUD attempt (superseded by `fix2/hud`). `saved/2026-12-20/main-untracked` holds
