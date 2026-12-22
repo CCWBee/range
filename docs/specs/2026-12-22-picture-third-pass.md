@@ -99,3 +99,11 @@ difference, fix it, and repeat for at least three rounds. Keep each pair in `out
 Two more things worth trying in stage 3, kept only if they look better: middle-sized objects where the player is low and slow
 (lamps, signs, drains, fences, vehicles, wet ruts by the runway and lanes), and slight motion blur of the near ground at speed,
 never of the aircraft or the sights.
+
+## Stage 2 also lays the base for the finish
+
+Read `docs/specs/2026-12-22-light-and-finish.md`. Stage 2 makes the frame's base described there: solid things into one half-float
+target with sampleable depth, `grade` taken out of every material into one last pass, and fire, lamps and lit windows allowed
+to be brighter than white. The picture must look the same or better after that change alone; show it with a before and after.
+Bloom, temporal anti-aliasing, motion blur, contact shadows and screen reflections are being built apart on `feat/finish`: do
+not write them here, in any stage. Stages 3 and later return linear light from every material and never grade.
