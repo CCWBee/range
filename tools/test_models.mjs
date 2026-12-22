@@ -518,6 +518,30 @@ check('the Wyvern control surfaces go the way the aircraft does, and keep to the
   return report;
 });
 
+check('the Wyvern propellers turn opposite ways, and their blur lies over the blades it replaces', () => {
+  const report = {};
+  const { model } = wyvern({ gear: 0, spool: .05 });
+  const legs = [0, 1, 2].map(() => ({ compression: 0, spin: 0 }));
+  const step = (dt) => { model.update(dt, { gearPosition: 0, elevon: 0, aileron: 0, rudderAngle: 0, surfaces: { steering: 0 }, spool: .05, legs, crashed: false }); model.root.updateMatrixWorld(true); };
+  // The angle of one blade seen from behind, clockwise from the top, within the quarter turn it repeats in.
+  const quarter = Math.PI / 2, wrap = (a) => ((a + quarter / 2) % quarter + quarter) % quarter - quarter / 2;
+  const blade = (p) => {
+    let x = 0, y = 0; const v = new THREE.Vector3();
+    p.group.traverse((o) => { if (!o.isMesh) return; const at = o.geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld); if (Math.hypot(v.x, v.y) < 1.2) continue; const a = Math.atan2(v.x, v.y) * 4; x += Math.cos(a); y += Math.sin(a); } });
+    return Math.atan2(y, x) / 4;
+  };
+  step(0);
+  for (const p of model.props) {
+    const from = blade(p); step(.01); const turned = wrap(blade(p) - from);
+    const { turn, way } = p.disc.material.uniforms, drawn = wrap(turn.value * way.value);
+    assert(Math.sign(turned) === p.way && Math.abs(turned) > .05, `${p.name} turns ${turned.toFixed(2)}`);
+    assert(Math.abs(wrap(blade(p) - drawn)) < .04, `${p.name}: the blur is ${wrap(blade(p) - drawn).toFixed(2)} rad off the blades`);
+    report[p.name.slice(12)] = +turned.toFixed(3);
+  }
+  return report;
+});
+
 check('retired headland rocks and groynes are out of the library', () => {
   const left = ['rock_1', 'rock_2', 'rock_3', 'groyne'].filter((n) => library.has(n));
   assert.deepEqual(left, []);
