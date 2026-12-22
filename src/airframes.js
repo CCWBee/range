@@ -105,7 +105,7 @@ export const SPECS = {
     mass: { base: 9500, perBomb: 850 },
     // Published for the S.4: 355 sq ft of wing, 44 ft span, 3,560 shp with 1,100 lbf of jet thrust, and
     // 383 mph at sea level. The drag is what makes that power give that speed. The two greatest lift
-    // coefficients are the pilot's notes' stalls at 21,200 lb: about 115 kt clean, 105 kt with the
+    // coefficients assume stalls at 21,200 lb of about 115 kt clean (not a confirmed figure), 105 kt with the
     // flaps and wheels down. The lift slope is the lifting-line value for the wing's aspect ratio of
     // 5.45, and the derivatives are ordinary ones for a straight-winged, tailed propeller aircraft.
     cd0: 0.0275,

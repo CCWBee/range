@@ -1,6 +1,6 @@
 // The Wyvern flies on its own figures and stands on its own wheels. Run: node tools/test_wyvern.mjs
 // (chained from test_flight.mjs). The published figures are for the S.4: 355 sq ft, 44 ft, 383 mph
-// (616 km/h) at sea level and 380 mph at 10,000 ft, and stalls near 115 kt clean and 105 kt with the
+// (616 km/h) at sea level and 380 mph at 10,000 ft. The stalls are assumed, near 115 kt clean and 105 kt with the
 // flaps and wheels down at 21,200 lb. The rest flies it through the instructor as a player does, and
 // stands the real packed model on the runway.
 import assert from 'node:assert/strict';
@@ -76,7 +76,7 @@ const ahead = V3(0, 0, -1);
     assert(Math.abs(stall - f.stallSpeed) < 5, `flown stall ${stall} against ${f.stallSpeed}`);
     flown[gear ? 'dirtyKt' : 'cleanKt'] = r1(stall / KT);
   }
-  pass('Wyvern stalls where the notes say', { predictedClean: r1(at(0)), predictedDirty: r1(at(1)), ...flown });
+  pass('Wyvern stalls at the assumed speeds', { predictedClean: r1(at(0)), predictedDirty: r1(at(1)), ...flown });
 }
 
 // --- Take-off through the instructor, straight down the runway --------------------------------
