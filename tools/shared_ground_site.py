@@ -70,12 +70,32 @@ def stands():
 # Mapped centrelines, by their order in the source file, under the names the airport uses now.
 _NAMES = ['B', 'G', 'F', 'E', 'D', 'H', 'A', 'M', 'J', 'H', 'J', 'J', 'F', 'G', 'G', 'E', 'E', 'M', 'D', 'D']
 
-def taxiways():
-    """[(name, points)] for every taxiway centreline."""
+def turns(l):
+    """The cosine of the turn at each inner corner of a line: 1 runs straight on, -1 comes back on itself."""
+    d = np.diff(l, axis=0); d = d / np.hypot(*d.T)[:, None]; return (d[:-1] * d[1:]).sum(1)
+
+def rounded(l):
+    """The mapped corners of a centreline cut into a curve. Its ends stay, and so does the tip of a pair of fillets
+    drawn as one line down and back."""
+    if len(l) < 3: return l
+    back = [0, *(np.flatnonzero(turns(l) < 0) + 1), len(l) - 1]; parts = []
+    for i, j in zip(back[:-1], back[1:]):
+        q = l[i:j + 1]
+        for _ in range(3 if len(q) > 2 else 0):
+            a, b = q[:-1], q[1:]; q = np.concatenate([q[:1], np.stack([a * .75 + b * .25, a * .25 + b * .75], 1).reshape(-1, 2)[1:-1], q[-1:]])
+        parts.append(q if not parts else q[1:])
+    return np.concatenate(parts)
+
+def mapped():
+    """[(name, points)] for every taxiway centreline as the map has it, corners and all."""
     rows = json.load(open(os.path.join(ROOT, 'assets', 'map_refinement.json'), encoding='utf8'))
     lines = [np.array(f['points'], float) for f in rows if f['tags'].get('aeroway') == 'taxiway']
     assert len(lines) == len(_NAMES)
     return list(zip(_NAMES, lines))
+
+def taxiways():
+    """[(name, points)] for every taxiway centreline as it is painted."""
+    return [(n, rounded(l)) for n, l in mapped()]
 
 def aprons():
     rows = json.load(open(os.path.join(ROOT, 'assets', 'map_refinement.json'), encoding='utf8'))
@@ -98,11 +118,13 @@ def nearest(line, p):
 
 def holds():
     """{name: (point, unit vector along the taxiway away from the runway, sort, metres moved to reach the line)}"""
-    out = {}; lines = taxiways()
+    out = {}; lines = mapped()
     for name, (end, past, side, way, sort) in HOLDS.items():
         s = THR08 + past * SCALE if end == '08' else THR26 - past * SCALE
         p = place(s, side * SCALE)
-        q, along, off = nearest(max((l for n, l in lines if n == way), key=lambda l: np.hypot(*np.diff(l, axis=0).T).sum()), p)
+        # The taxiway itself is wanted, not the pair of fillets that joins it to the next.
+        fillet = lambda l: 10. if len(l) > 2 and turns(l).min() < 0 else 0.
+        q, along, off = nearest(min((l for n, l in lines if n == way), key=lambda l: nearest(l, p)[2] + fillet(l)), p)
         if runway_of(q + along)[1] < runway_of(q)[1]: along = -along
         out[name] = (q, along, sort, off)
     return out
