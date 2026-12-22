@@ -388,7 +388,7 @@ check('the Wyvern is the published length, span and propeller, and its shapes ag
   return { span: +size[0].toFixed(2), length: +(long[1] - long[0]).toFixed(2), propeller: +(disc * 2).toFixed(2) };
 });
 
-check('the Wyvern shows no face from behind, gear up or down', () => {
+check('the Wyvern shows no face from behind, gear up or down, and no wheel or strut when it is up', () => {
   const report = {};
   let seed = 7;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -397,12 +397,12 @@ check('the Wyvern shows no face from behind, gear up or down', () => {
     const all = Object.entries(parts).filter(([n]) => !/canopy/.test(n)).flatMap(([n, t]) => t.map((q) => [...q, n]));
     const sides = all.map(([a, b, c]) => [a, b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])]);
     let met = 0;
-    const behind = {};
+    const behind = {}, peeping = [];
     for (let i = 0; i < 1500; i++) {
       const h = random() * 2 - 1, a = random() * Math.PI * 2, r = Math.sqrt(1 - h * h), d = [Math.cos(a) * r, h, Math.sin(a) * r];
       const aim = i % 2 ? [(random() - .5) * 12.6, -.5, random() * 2.6 - 1.1] : [(random() - .5) * 1.3, random() * 1.6 - .6, random() * 11 - 4];
       const from = aim.map((v, k) => v - d[k] * 20);
-      let first = Infinity, name = null;
+      let first = Infinity, name = null, struck = null;
       for (let j = 0; j < sides.length; j++) {
         const [o, u, w] = sides[j];
         const px = d[1] * w[2] - d[2] * w[1], py = d[2] * w[0] - d[0] * w[2], pz = d[0] * w[1] - d[1] * w[0];
@@ -413,10 +413,12 @@ check('the Wyvern shows no face from behind, gear up or down', () => {
         const qx = ty * u[2] - tz * u[1], qy = tz * u[0] - tx * u[2], qz = tx * u[1] - ty * u[0], t = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
         if (t < 0 || s + t > 1) continue;
         const far = (w[0] * qx + w[1] * qy + w[2] * qz) / det;
-        if (far > 0 && far < first) { first = far; name = det > 0 ? null : all[j][3]; }
+        if (far > 0 && far < first) { first = far; name = det > 0 ? null : all[j][3]; struck = all[j][3]; }
       }
+      if (!gear && /slider|wheel|leg_t/.test(struck)) peeping.push(struck);
       if (first < Infinity) { met++; if (name) behind[name] = (behind[name] || 0) + 1; }
     }
+    assert.equal(peeping.length, 0, `with the gear up these can be seen: ${peeping}`);
     const count = Object.values(behind).reduce((s, v) => s + v, 0);
     assert(count / met < .004, `${count} of ${met} lines of sight end on the back of a face: ${JSON.stringify(behind)}`);
     report[gear ? 'down' : 'up'] = `${count} of ${met}`;
