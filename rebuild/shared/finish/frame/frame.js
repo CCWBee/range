@@ -17,7 +17,8 @@ export class Frame {
     // The larger float needs an extension that some phones lack.
     this.fine = renderer.extensions.has('EXT_color_buffer_float'); this.far = this.fine ? 1e6 : 6e4;
     this.was = { view: M4(), lens: V4(), projection: M4() }; this.now = { lens: V4(), plain: V4(), projection: M4(), step: M4() };
-    this.count = 0; this.fresh = true; this.passes = {};
+    // Frames since anything in view, or the camera, last moved.
+    this.count = 0; this.quiet = 0; this.fresh = true; this.passes = {};
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.sheet = new THREE.Mesh(g); this.sheet.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.sheet); this.flat.matrixWorldAutoUpdate = false; this.eye = new THREE.Camera();
     this.movers = new THREE.Scene(); this.mirrors = new THREE.Scene(); this.movers.matrixWorldAutoUpdate = this.mirrors.matrixWorldAutoUpdate = false;
@@ -81,7 +82,7 @@ export class Frame {
     // Jitter: both the projection and its inverse, so that what is found from a pixel agrees with what is drawn there.
     const plain = camera.projectionMatrix.clone(), plainBack = camera.projectionMatrixInverse.clone(), P = camera.projectionMatrix.elements;
     now.projection.copy(plain); now.plain.set(P[0], P[5], P[8], P[9]); if (this.fresh) was.lens.copy(now.plain);
-    if (on.temporal) { const [x, y] = SHIFTS[this.count % SHIFTS.length]; P[8] += 2 * x / this.size.x; P[9] += 2 * y / this.size.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
+    if (on.temporal) { const [x, y] = this.shift = SHIFTS[this.count % SHIFTS.length]; P[8] += 2 * x / this.size.x; P[9] += 2 * y / this.size.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     now.lens.set(P[0], P[5], P[8], P[9]); now.step.multiplyMatrices(was.view, camera.matrixWorld);
     u.f_view.value = camera.matrixWorldInverse; u.turn.value = on.temporal ? this.count % 64 : 0;
     const view = Object.assign(this.view, { camera, dt, clock, colour: made.scene.texture, depth: made.distance.texture, sky: this.far });
@@ -100,7 +101,7 @@ export class Frame {
       if (mirrors) {
         r.setRenderTarget(made.surface); r.clear(true, false, false); r.render(this.mirrors, camera); u.surface.value = made.surface.texture;
         this.pass('near4', made.near[0], { from: made.distance.texture }, S.NEAREST); this.pass('near4', made.near[1], { from: made.near[0].texture }, S.NEAREST); this.pass('near4', made.near[2], { from: made.near[1].texture }, S.NEAREST);
-        this.pass('trace', made.traced, { near4: made.near[0].texture, near16: made.near[1].texture, near64: made.near[2].texture, thick: [.35, .012] }, S.TRACE, { WALK: figures.walk });
+        this.pass('trace', made.traced, { near4: made.near[0].texture, near16: made.near[1].texture, near64: made.near[2].texture, thick: [.2, .01] }, S.TRACE, { WALK: figures.walk });
       }
       const defines = {}; if (shaded) defines.SHADE = 1; if (mirrors) defines.GATHER = figures.gather;
       this.pass(`join${shaded ? 's' : ''}${mirrors ? 'r' : ''}`, made.lit, { shade: shaded, traced: made.traced?.texture ?? null }, S.JOIN(this.sky?.code ?? ''), defines, mirrors ? this.sky.uniforms : {});
@@ -110,7 +111,7 @@ export class Frame {
       // 5. The running picture.
       if (on.temporal) {
         const [to, from] = this.count & 1 ? [made.held[1], made.held[0]] : [made.held[0], made.held[1]];
-        this.pass('settle', to, { fresh_: picture, held: from.texture, share: this.fresh ? 1 : Math.max(look.fresh, 1 / (this.count + 1)) }, S.SETTLE); picture = to.texture;
+        this.pass('settle', to, { fresh_: picture, held: from.texture, share: this.fresh ? 1 : Math.max(look.fresh, 1 / (this.count + 1)), still: this.quiet > 1 ? 1 : 0, quick: look.quick, shift: this.shift }, S.SETTLE); picture = to.texture;
       }
       // 6. Motion blur.
       if (on.blur && !this.fresh && dt > 0) {
@@ -126,8 +127,8 @@ export class Frame {
         if (on.exposure) { made.stops.reverse(); this.pass('meter', made.stops[0], { from: h.at(-1).texture, was: made.stops[1].texture, look: [look.follow, look.darkest, look.brightest, 0], key: look.key, share: this.fresh ? 1 : share(dt, look) }, S.METER); }
         if (on.bloom) for (let i = h.length - 2; i >= 0; i--) this.pass('grow', h[i], { from: h[i + 1].texture, px: [1 / h[i + 1].width, 1 / h[i + 1].height], spread: look.spread }, S.GROW, {}, {}, true);
       }
-      const last = {}; if (on.bloom) last.BLOOM = 1; if (on.exposure) last.EXPOSE = 1;
-      this.pass(`finish${on.bloom ? 'b' : ''}${on.exposure ? 'e' : ''}`, target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, stops: made.stops[0]?.texture ?? null, edge: [look.corners, look.grain], clock }, S.FINISH, last);
+      const last = {}; if (on.bloom) last.BLOOM = 1; if (on.exposure) last.EXPOSE = 1; if (on.temporal) last.CRISP = 1;
+      this.pass(`finish${on.bloom ? 'b' : ''}${on.exposure ? 'e' : ''}${on.temporal ? 'c' : ''}`, target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, crisp: look.crisp, stops: made.stops[0]?.texture ?? null, edge: [look.corners, look.grain], clock }, S.FINISH, last);
     } finally {
       camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plainBack);
       r.autoClear = held.clear; r.setClearColor(held.colour, held.alpha); r.setRenderTarget(held.target);
@@ -148,15 +149,16 @@ export class Frame {
 
   follow(camera, dt) {
     const e = camera.matrixWorld.elements, to = { x: e[12], y: e[13], z: e[14], fx: -e[8], fy: -e[9], fz: -e[10], wide: camera.projectionMatrix.elements[5] };
-    if (this.seen && jumped(this.seen, to, dt)) this.fresh = true; this.seen = to;
+    if (this.seen && jumped(this.seen, to, dt)) this.fresh = true;
+    this.quiet = this.seen && Object.keys(to).every((k) => Math.abs(to[k] - this.seen[k]) < 1e-5) ? this.quiet + 1 : 0; this.seen = to;
   }
 
   // Brings the stand-ins into line with what they stand for; false when none can be seen.
   list(scene) {
     let any = false;
     for (const p of this.parts) {
-      if (p.mesh.parent !== scene) continue; let shown = true; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
-      p.mesh.visible = shown; if (!shown) continue; any = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = p.source.count;
+      if (p.mesh.parent !== scene) continue; let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
+      p.mesh.visible = shown; if (p.was && (shown !== before || (shown && !p.was.equals(p.source.matrixWorld)))) this.quiet = 0; if (!shown) continue; any = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = p.source.count;
       if (p.was && (p.fresh || this.fresh)) { p.was.copy(p.source.matrixWorld); p.fresh = false; }
     }
     return any;

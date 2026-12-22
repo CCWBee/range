@@ -13,13 +13,15 @@ export const EFFECTS = ['shade', 'reflect', 'temporal', 'blur', 'bloom', 'exposu
 export const LOOK = {
   // Exposure in stops: how much of the way to an even picture it goes, its bounds, and the seconds it takes. `key` is
   // the mean of log2 brightness at which nothing changes.
-  key: -4.6, follow: .3, darkest: -.3, brightest: .3, seconds: 2.5,
+  key: -3.9, follow: .3, darkest: -.3, brightest: .3, seconds: 2.5,
   // Bloom: the linear brightness it starts from, how softly, and how much of it is laid back.
-  from: 1.1, knee: .5, strength: .12, spread: .8,
+  from: 1.1, knee: .5, strength: .085, spread: .8,
   // Motion blur: the time the shutter stands open, in seconds, and the longest smear as a share of the height.
   shutter: 1 / 110, longest: .036,
-  // How much of each new frame goes into the history.
-  fresh: .09,
+  // How much of each new frame goes into the history: at rest, and where things move fast across the picture.
+  fresh: .09, quick: .3,
+  // How much of the edge the history softened is given back.
+  crisp: .6,
   // Corners, grain.
   corners: .20, grain: .010,
 };

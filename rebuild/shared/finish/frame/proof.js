@@ -111,23 +111,28 @@ const checks = {
   },
   // Behind a bright thing crossing a still view nothing stays: compared with the same moment drawn alone.
   trail() {
-    const out = {}; for (const samples of [0, 4]) { reset({ samples }, { blur: false, exposure: false, reflect: false }); world.speed = 0; power.value = 0; player.visible = false; step(48); const live = pixels(); shoot(`trail-live-${samples}`); frame.still(view(0), 32); const alone = pixels(); shoot(`trail-alone-${samples}`);
-      // The band of sky and ground the passer has just left.
-      const at = passer.position.clone().project(camera).x * .5 + .5; out[samples] = { at, behind: apart(live, alone, [Math.max(0, at - .30), .40, at - .10, .75]), all: apart(live, alone) }; }
-    return { ok: Object.values(out).every((o) => o.behind.mean < .6 && o.all.mean < 1.2), ...out };
-  },
-  // Thin wires under a fast camera, against many shifted pictures averaged: nearer with the history than without.
-  lines() {
     const out = {}; for (const samples of [0, 4]) {
-      const err = {}; let truth; const box = [0, .35, .45, .95];
-      const go = (set) => { reset({ samples }, { ...NONE, ...set }); player.visible = false; power.value = 0; world.pass = false; world.speed = 60; world.swing = -30; world.lift = 3; step(40); };
-      go({}); { const n = 48, sum = new Float32Array(canvas.width * canvas.height * 4), base = camera.projectionMatrix.clone(); for (let i = 0; i < n; i++) { camera.projectionMatrix.copy(base); camera.projectionMatrix.elements[8] += 2 * ((i * .7548777 % 1) - .5) / canvas.width; camera.projectionMatrix.elements[9] += 2 * ((i * .5698403 % 1) - .5) / canvas.height; once(); const p = pixels(); for (let k = 0; k < p.length; k++) sum[k] += p[k] / n; } camera.updateProjectionMatrix(); truth = sum; }
-      once(); err.without = apart(pixels(), truth, box).mean; shoot(`lines-without-${samples}`);
-      go({ temporal: true }); err.with = apart(pixels(), truth, box).mean; shoot(`lines-with-${samples}`);
-      // How much the picture shimmers from one frame to the next while nothing moves.
-      const still = (set) => { go(set); world.speed = 0; put(world.t); for (let i = 0; i < 40; i++) once(); const a = pixels(); let s = 0; for (let i = 0; i < 6; i++) { once(); s = Math.max(s, apart(a, pixels(), box).most); } return s; };
-      err.shimmer = still({ temporal: true }); out[samples] = err; }
-    return { ok: out[0].with < out[0].without && out[4].with <= out[4].without * 1.15, ...out };
+      const run = (known) => { reset({ samples }, { blur: false, exposure: false, reflect: false }); if (!known) frame.remove(passer); world.speed = 0; power.value = 0; player.visible = false; step(48); return pixels(); };
+      const blind = run(false); frame.add(passer, { moves: true }); const live = run(true); shoot(`trail-live-${samples}`); frame.still(view(0), 32); const alone = pixels(); shoot(`trail-alone-${samples}`);
+      const at = passer.position.clone().project(camera).x * .5 + .5, sky = [Math.max(0, at - .30), .615, at - .05, .75], own = [at - .05, .58, at + .07, .67];
+      // The sky it has just left; the ground under that against ground it has not reached; and itself, with its motion known and not.
+      out[samples] = { behind: apart(live, alone, sky), ground: apart(live, alone, [at - .30, .5, at - .05, .6]).mean, ahead: apart(live, alone, [at + .08, .5, at + .33, .6]).mean, itself: apart(live, alone, own).mean, blind: apart(blind, alone, own).mean }; }
+    return { ok: Object.values(out).every((o) => o.behind.mean < .3 && o.behind.most < 24 && o.itself < o.blind * .8), ...out };
+  },
+  // Thin wires under a fast camera. Down each column the wire takes away some of the sky's light; along a whole wire that
+  // changes slowly, along a crawling one it comes and goes. `broken` is how much it changes from column to column, over
+  // its mean. `shimmer` is the most any pixel changes between two frames when nothing moves.
+  lines() {
+    const out = {}, w = canvas.width, h = canvas.height;
+    const go = (samples, set, speed = 60) => { reset({ samples }, { ...NONE, ...set }); player.visible = false; power.value = 0; Object.assign(world, { pass: false, speed, swing: -30, lift: 3 }); };
+    const broken = (p) => { let change = 0, sum = 0, n = 0; for (const y of [7.4, 8.1, 8.8]) { let last = null; const at = (z) => V3(-44, y, camera.position.z - z).project(camera); for (let x = 4; x < w * .27; x++) {
+      let a = 5, b = 900; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if ((at(m).x * .5 + .5) * w < x + .5) a = m; else b = m; } const c = Math.round((at(a).y * .5 + .5) * h - .5), v = (k) => { const i = ((c + k) * w + x) * 4; return p[i] + p[i + 1] + p[i + 2]; }; if (poles.some((z) => Math.abs((V3(-44, y, z).project(camera).x * .5 + .5) * w - x) < 7)) { last = null; continue; }
+      let d = 0; for (let k = -2; k <= 2; k++) d += (v(-4) + v(4)) / 2 - v(k); if (last !== null) { change += Math.abs(d - last); sum += d; n++; } last = d; } } return +(change / Math.max(1, sum)).toFixed(3); };
+    for (const samples of [0, 4]) for (const temporal of [false, true]) {
+      const list = []; go(samples, { temporal }); step(40); shoot(`lines-${temporal ? 'with' : 'without'}-${samples}`); for (let i = 0; i < 6; i++) { step(1); list.push(broken(pixels())); }
+      go(samples, { temporal }, 0); put(0); for (let i = 0; i < 40; i++) once(); const g = pixels(); let s = 0; for (let i = 0; i < 6; i++) { once(); s = Math.max(s, apart(g, pixels(), [0, .35, .45, .95]).most); }
+      out[`${samples} ${temporal ? 'with' : 'without'}`] = { broken: +(list.reduce((a, b) => a + b) / 6).toFixed(3), shimmer: s }; }
+    return { ok: [0, 4].every((n) => out[`${n} with`].broken < out[`${n} without`].broken * .7) && out['4 with'].shimmer < 40, ...out };
   },
   // The frame after a cut is the frame a new start would draw.
   cut() {
@@ -152,8 +157,8 @@ const checks = {
     const out = {}; for (const samples of [0, 4]) {
       const go = (reflect, name) => { reset({ samples }, { ...NONE, temporal: true, reflect }); world.speed = 30; world.pass = false; step(60); if (name) shoot(name); return pixels(); };
       const on = go(true, `reflect-on-${samples}`), off = go(false, `reflect-off-${samples}`); out[samples] = { lamps: apart(on, off, [0, 0, 1, .45]), above: apart(on, off, [0, .75, 1, 1]) }; }
-    const bare = (reflect) => { reset({}, { ...NONE, temporal: true, reflect }); const hid = scene.children.filter((o) => o !== ground && o !== dome); hid.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); power.value = 0; world.pass = false; world.speed = 0; player.visible = false; step(20); const p = pixels(); hid.forEach((o) => { o.visible = o.userData.was; }); return p; };
-    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .5 && out[4].lamps.mean > .5 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
+    const bare = (reflect) => { reset({}, { ...NONE, reflect }); const hid = scene.children.filter((o) => o !== ground && o !== dome); hid.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); power.value = 0; world.pass = false; world.speed = 0; player.visible = false; step(20); const p = pixels(); shoot(`empty-${reflect ? 'on' : 'off'}`); hid.forEach((o) => { o.visible = o.userData.was; }); return p; };
+    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .4 && out[4].lamps.mean > .4 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
   },
   // The blur moves the ground and leaves the player's aircraft alone, at any rate of frames.
   blur() {
@@ -161,7 +166,7 @@ const checks = {
     const on = go(true, 1 / 60, 'blur-on'), off = go(false, 1 / 60, 'blur-off'), slow = go(true, 1 / 30), fast = go(true, 1 / 120); const w = canvas.width, h = canvas.height;
     // Pixels well inside the aircraft: along the body and the fin.
     let most = 0; for (let k = 0; k < 40; k++) { const v = V3(0, .8, -4 + k * .22).applyMatrix4(player.matrixWorld).project(camera), i = (Math.round((v.y * .5 + .5) * h) * w + Math.round((v.x * .5 + .5) * w)) * 4; for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(on[i + c] - off[i + c])); }
-    const near = [0, 0, .3, .25], r = { ground: apart(on, off, near), player: most, at30: apart(slow, off, near), at120: apart(fast, off, near) }; return { ok: r.ground.mean > .4 && most <= 1 && Math.abs(r.at30.mean / r.ground.mean - 1) < .35 && Math.abs(r.at120.mean / r.ground.mean - 1) < .35, ...r };
+    const near = [0, .3, .4, .55], r = { ground: apart(on, off, near), player: most, at30: apart(slow, off, near), at120: apart(fast, off, near) }; return { ok: r.ground.mean > .4 && most <= 1 && Math.abs(r.at30.mean / r.ground.mean - 1) < .35 && Math.abs(r.at120.mean / r.ground.mean - 1) < .35, ...r };
   },
   bloom() {
     const go = (bloom) => { reset({}, { ...NONE, temporal: true, bloom }); world.pass = false; step(30); shoot(`bloom-${bloom ? 'on' : 'off'}`); return pixels(); }; const on = go(true), off = go(false);
