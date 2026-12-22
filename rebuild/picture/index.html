@@ -25,7 +25,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="say" role="status">Loading</div>
 <noscript>This page needs JavaScript to draw the flight.</noscript>
 <script type="module">
-import('./main.js').catch((error) => { document.getElementById('say').textContent = 'The flight could not be loaded. Check the connection, then reload the page.'; console.error(error); });
+// A reason the page has already given stands; anything else is a part that did not arrive.
+import('./main.js').catch((error) => { if (error.said) return; const say = document.getElementById('say'); say.hidden = false; say.textContent = 'The flight could not be loaded. Check the connection, then reload the page.'; console.error(error); });
 </script>
 </body>
 </html>

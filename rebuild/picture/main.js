@@ -20,7 +20,7 @@ const TIER = phone
 const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
 if (!context) {
   say('This flight needs WebGL 2, which this browser has switched off or does not have. Turn on hardware acceleration in the browser settings, or open the page in a current version of Chrome, Edge, Firefox or Safari.');
-  throw new Error('WebGL 2 is not available');
+  throw Object.assign(new Error('WebGL 2 is not available'), { said: true });
 }
 const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = true; renderer.sortObjects = true;
