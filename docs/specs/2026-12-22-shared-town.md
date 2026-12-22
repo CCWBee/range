@@ -54,3 +54,15 @@ These are the builder's choices, open to change:
 - The mapped extract is tracked, so the build needs no other project folder.
 - A published height is taken as the top of the building itself, with the plant room above it; `top` in `landmarks.json` gives the whole.
   The source does not say which it means, so this can be turned round by lowering the walls.
+- Buildings the game already draws keep their rows, with flag 16 and no light. The first fade from rooms to storey bands
+  is 900 to 1,100 m on a desktop and 550 to 700 m on the phone, and the bands are broken along the wall.
+
+For whoever merges, all outside what this work may write:
+
+- `.github/workflows/pages.yml`, under `paths`, add `- '!rebuild/**'`, or a push touching only this data republishes an unchanged page.
+- `CLAUDE.md`, under Layout: "`rebuild/shared/town/` holds packed town and night light data for a renderer (`NOTES.md`
+  there). `python tools/shared_town_build.py [--twice]` rebuilds it; `node tools/test_shared_town.mjs` checks it and is not
+  part of `tools/test_flight.mjs`."
+- `STATE.md`: the data exists and no renderer reads it; frame times, lamp brightness and lit shares are unproven; and the
+  open questions are the country main road lamps, a current light list, the promenade's lamp strings and whether the
+  landmarks look right.

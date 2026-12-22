@@ -26,9 +26,28 @@ type, byte offset, scale and unit (value = stored number x scale), so read offse
 | `berths` | place, heading, length, beam, mast, kind | 1,735 boats and a ferry | small | |
 | `landmarks` | 27 buildings, 16-byte vertices, u16 indices | | small | 326 KB |
 
-`extract.json.gz` holds the mapped outlines under the ids `buildings` uses. It is an input, not something to send.
+`extract.json.gz` holds the mapped outlines under the ids `buildings` uses, with roads and water. It is an input, not
+something to send, and `buildings` has only a centre and a wall length. So house outlines have to come from the
+renderer's own house bake, matched by id (10,160 of the 10,777 rows are in `assets/settlement.json`, the other 617 only
+in the extract), or from an outline table that is not packed here: each outline as 0.1 m steps from its row's centre,
+simplified to 0.25 m, comes to about 171 KB gzipped.
 
-`paths` is the heaviest thing to send. Nothing in the first frame needs it, so fetch it after.
+Everything here but the extract is about 4.5 MB gzipped, 2.2 MB without `paths`, and about 4.7 MB with house outlines
+added. `paths` is the heaviest thing to send. Nothing in the first frame needs it, so fetch it after.
+
+## Ground
+
+`ground` in the lamp and building tables and `y` in `paths` are the physics height (`terrainHeight`), not the surface a
+page draws, which is a mesh of 39 m squares and 78 m on the phone. Against the present game's meshes:
+
+| Under the drawn ground by | Desktop, over 0.5 m | Desktop, over 2 m | Phone, over 0.5 m | Phone, over 2 m |
+|---|---|---|---|---|
+| Lamp bases, of 4,892 (worst 2.4 m and 5.6 m) | 40 | 3 | 410 | 48 |
+| Cars at one moment, of 3,000 desktop, 1,500 phone (worst 2.6 m and 5.1 m) | 50 | 3 | 168 | 26 |
+
+Lift lamps and cars to the renderer's own drawn ground (the higher of the two heights), or draw the roads on a mesh fine
+enough to follow them. A coarse phone terrain left alone buries car lights and some lamp posts; the lamp heads themselves
+stay above it.
 
 ## Lamps and the light map
 
@@ -114,7 +133,7 @@ Counted from the data, not timed in a game. Cars drive 100% of trunk road length
 | Near cars | 100 at 60 triangles, 6,000 | 0 to 50 | 100 at 60 |
 | Streak quads | up to 267 | up to 186 | about 500 |
 | Light map memory | 4.99 MB and 0.20 MB of colour | 2.10 MB and 0.20 MB | about 6 MB |
-| All houses, walls and roofs | 218,047 triangles with simple pitched roofs | one level fewer | 560,000 |
+| All houses, walls and roofs | 203,058 triangles with simple pitched roofs | one level fewer | 560,000 |
 | Landmarks | 9,895 triangles | 4,255 | 20,000 |
 | Boats | 1,735 at up to 46, 79,810 | hulls only past 500 m | 80,000 |
 | Item 12 draws | 4 to 6: walls, roofs, landmarks, hulls, masts, ferry | 4 or 5 | 8 |
