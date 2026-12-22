@@ -7,15 +7,17 @@ import { shared, SEA } from './glsl.js';
 import { Land } from './land.js';
 import { buildSky, buildSea } from './sea.js';
 import { POSES, stage, frame, wetWork } from './stage.js';
-import { loadKit, Jet, buildHouses, buildPlants, buildPavement, buildLamps, buildAirfield, Banks, layBanks } from './models.js';
+import { loadKit, Jet, buildHouses, buildPlants, buildLamps, buildAirfield, buildRocks, buildWalls } from './models.js';
+import { buildPavement, buildGrass } from './ground.js';
+import { Clouds, loadVolume, buildSpray } from './clouds.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rad = THREE.MathUtils.degToRad;
 const $ = (id) => document.getElementById(id), canvas = $('view'), say = (text) => { $('say').textContent = text; $('say').hidden = !text; };
 const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
-  ? { ratio: 1.5, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 60, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, bank: .5, chimneys: false }
-  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, bank: 1, chimneys: true };
+  ? { ratio: 1.5, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 60, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false }
+  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 84 }, grass: 34000, chimneys: true };
 
 const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
 if (!context) {
@@ -23,7 +25,7 @@ if (!context) {
   throw Object.assign(new Error('WebGL 2 is not available'), { said: true });
 }
 const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
-renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = true; renderer.sortObjects = true;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.sortObjects = true;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 1.2, 95000);
 scene.matrixWorldAutoUpdate = true;
 
@@ -49,18 +51,19 @@ const wide = renderer.capabilities.maxTextureSize >= 8192;
 if (!wide) TIER.skyTexel = 4096;
 shared.skyTexel.value = TIER.skyTexel;
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
-const [sky, kit, skin, shade, far, near, place, puffA, puffB] = await Promise.all([
-  picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), picture(new URL('../../textures/raf_typhoon_skin.png', import.meta.url).href, { flip: true }),
+const [sky, kit, made, paint, shade, far, near, place, volume, verge] = await Promise.all([
+  picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp'),
   picture(data + 'shade.png'), picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false }),
-  fetch(data + 'place.json').then((r) => r.json()), picture(data + 'puffs_a.webp'), picture(data + 'puffs_b.webp'), land.start(),
+  fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), land.start(),
 ]);
 shared.sky.value = sky;
 buildSky(scene); const sea = buildSea(scene, far, near, { waves: TIER.waves });
-const pavement = buildPavement(scene, place, shade), jet = new Jet(scene, kit, skin);
-buildAirfield(scene, kit, place);
-const banks = new Banks(scene, puffA, puffB, layBanks().filter((p, i) => TIER.bank === 1 || i % 2 === 0));
-const spray = new Banks(scene, puffA, puffB, Array.from({ length: phone ? 14 : 34 }, () => [0, -500, 0, 1, 8, 0, 0, 1]));
-let lamps = buildLamps(scene, place, []), houses = null, plants = null;
+const pavement = buildPavement(scene, place, shade, verge), jet = new Jet(scene, kit, made, paint);
+buildAirfield(scene, kit, made, groundHeight);
+renderer.initTexture(volume); textures.push(['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
+const clouds = new Clouds(scene, volume, TIER.cloud), spray = buildSpray(scene, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
+renderer.info.autoReset = false;
+let lamps = buildLamps(scene, place, []), houses = null, plants = null, rocks = null;
 
 // ---- the camera ------------------------------------------------------------------------------------
 const rig = { heading: 0, pitch: 0, offset: V3(), fresh: true };
@@ -81,14 +84,23 @@ function draw() {
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
   jet.update(flight); wetWork(flight, clock, pavement, spray);
-  land.update(camera, renderer, uploads); plants?.update(camera.position);
-  shared.veil.value = banks.update(camera.position, forward); if (spray.mesh.visible) spray.update(camera.position, forward);
-  renderer.render(scene, camera);
+  let was = performance.now(); land.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward);
+  jet.fog.value = clouds.thickness(jet.root.position); renderer.info.reset();
+  was = performance.now(); clouds.render(renderer, camera); renderer.render(scene, camera); ready(2); cost.scene = performance.now() - was;
 }
+// Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
+const cost = { land: 0, scene: 0 }, queue = [], corner = new THREE.WebGLRenderTarget(1, 1);
+function ready(n) {
+  for (; n > 0 && queue.length; n--) {
+    const m = queue.pop(), was = [m.visible, m.frustumCulled]; m.visible = true; m.frustumCulled = false;
+    renderer.setRenderTarget(corner); renderer.render(m, camera); renderer.setRenderTarget(null); [m.visible, m.frustumCulled] = was;
+  }
+}
+const enlist = () => scene.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group && o !== clouds.lay) queue.push(o); });
 const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 async function settle(limit = 90000) {
   const stop = performance.now() + limit; camera.updateMatrixWorld();
-  while (performance.now() < stop) { land.update(camera, renderer, 6); if (land.settled && houses && plants) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
+  while (performance.now() < stop) { land.update(camera, renderer, 6); ready(8); if (land.settled && window.slice.ready && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
   return false;
 }
 
@@ -99,7 +111,7 @@ const putAt = (p) => { stage(flight, p); rig.fresh = true; }, look = (p) => fram
 async function pose(name) {
   const p = POSES[name]; if (!p) throw new Error(`No pose called ${name}. The poses are ${Object.keys(POSES).join(', ')}.`);
   held = true; clock = 40; putAt(p); look(p); jet.root.visible = true; jet.loose.visible = !!p.loose;
-  if (p.loose) { jet.loose.position.set(...p.loose).applyQuaternion(flight.attitude).add(flight.position); jet.loose.quaternion.setFromEuler(new THREE.Euler(rad(-14), -rad(p.heading), 0, 'YXZ')); }
+  if (p.loose) { jet.loose.position.set(...p.loose).applyQuaternion(flight.attitude).add(flight.position); jet.loose.quaternion.setFromEuler(new THREE.Euler(rad(-30), -rad(p.heading) + rad(42), 0, 'YXZ')); }
   for (const s of jet.stores) s.visible = true;
   $('read').hidden = true; say(''); const settled = await settle(); draw(); draw();
   return { name, settled, ...measure() };
@@ -113,36 +125,43 @@ function measure() {
   const tile = 512 * 512 * 4 * 4 / 3, tiles = [...land.tiles.values()].filter((t) => t.mesh).length;
   return {
     size: [renderer.domElement.width, renderer.domElement.height], triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, tiles, drawn: land.drawn?.length,
-    textureMB: +((textures.reduce((n, t) => n + t[1], 0) + tiles * tile) / 1048576).toFixed(1), veil: +shared.veil.value.toFixed(4),
+    textureMB: +((textures.reduce((n, t) => n + t[1], 0) + tiles * tile + clouds.sheet.width * clouds.sheet.height * 8) / 1048576).toFixed(1),
   };
 }
 
 // ---- the timed path --------------------------------------------------------------------------------
 const PATH = new THREE.CatmullRomCurve3([[250, 760, 5600], [330, 420, 3600], [-300, 120, 1900], [500, 20, 1380], [1500, -20, 1700], [2320, -15, 2790], [3150, 60, 2350], [2700, 170, 900], [1100, 110, 120], [60, 34, -420], [11, 26, -1100], [-260, 240, -2500]].map((p) => V3(...p)), false, 'centripetal');
-async function fly(seconds = 60, { every = null } = {}) {
-  held = true; jet.root.visible = true; jet.loose.visible = false; $('read').hidden = true; say(''); clock = 40; putAt({ at: PATH.points[0].toArray(), heading: 0, speed: 200, gear: 0, power: 1.12 });
-  const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], gaps = [], frames = Math.round(seconds * 60), p = V3(), q = V3(), tangent = V3(), ahead = V3(); let triangles = 0, calls = 0, loaded = 0;
-  const step = (f) => {
-    const t = clamp(f / 3600, 0, .9995); PATH.getPointAt(t, p); PATH.getTangentAt(t, tangent); PATH.getTangentAt(Math.min(1, t + .012), ahead);
-    const h = Math.atan2(tangent.x, -tangent.z); let turn = Math.atan2(ahead.x, -ahead.z) - h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    q.copy(tangent); flight.position.copy(p); flight.velocity.copy(q).multiplyScalar(PATH.getLength() / 60); flight.reheat = f % 1800 < 900 ? 1 : 0; flight.spool = 1;
-    flight.attitude.setFromEuler(new THREE.Euler(Math.asin(tangent.y) + .05, -h, -clamp(turn * 6, -1.1, 1.1), 'YXZ')); clock += 1 / 60; chase(1 / 60); uploads = 1;
-  };
-  step(0); await settle();
-  for (let i = 0; i < 40; i++) { step(i % 4); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); await breathe(); }
-  for (let f = 0; f < frames; f++) {
-    const start = performance.now(); step(f); draw(); const sent = performance.now();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); const end = performance.now();
-    times.push(end - start); cpu.push(sent - start); gaps.push(land.loaded - loaded); loaded = land.loaded; triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls);
-    if (every) await every(f);
+// The harder one: through the cloud bank, low over La Corbiere and down a full approach to the runway.
+const HARD = new THREE.CatmullRomCurve3([[130, 880, 9500], [-560, 900, 9050], [-900, 890, 8540], [-760, 800, 7500], [300, 420, 5200], [1700, 0, 3400], [2290, -26, 2560], [2250, -10, 1500], [3000, 60, 1300], [3300, 130, 2700], [2200, 170, 4300], [500, 165, 3900], [11, 105, 2400], [11, 45, 800], [11, 8, -420], [11, 5, -900], [11, 5, -1500]].map((p) => V3(...p)), false, 'centripetal');
+const at = (list, k) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * k))].toFixed(2);
+// Draws and waits for the picture to be finished, sixty times a second, and says where the time of each slow one went.
+async function time(frames, step) {
+  const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], rows = []; let triangles = 0, calls = 0;
+  const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  step(0); await settle(); for (let i = 0; i < 40; i++) { step(i % 4); draw(); finish(); await breathe(); }
+  for (let f = 0, before = performance.now(); f < frames; f++) {
+    const start = performance.now(), loaded = land.loaded, made = land.made, dropped = land.dropped, warmed = queue.length; step(f); draw(); const sent = performance.now(); finish(); const end = performance.now();
+    times.push(end - start); cpu.push(sent - start);
+    rows.push({ frame: f, ms: +(end - start).toFixed(1), land: +cost.land.toFixed(1), scene: +cost.scene.toFixed(1), wait: +(end - sent).toFixed(1), since: +(start - before).toFixed(1), tiles: land.loaded - loaded, made: land.made - made, dropped: land.dropped - dropped, warmed: warmed - queue.length, programs: renderer.info.programs.length });
+    triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls); before = end;
     // Keep to sixty frames a second, so the island arrives at the rate it would for a person flying it.
     do await breathe(); while (performance.now() - start < 1000 / 60);
   }
-  const at = (list, k) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * k))].toFixed(2);
-  const slow = times.map((t, i) => [+t.toFixed(1), i, +cpu[i].toFixed(1), gaps[i]]).sort((a, b) => b[0] - a[0]).slice(0, 8);
-  const legs = []; for (let i = 0; i < 6; i++) legs.push(at(times.slice(i * frames / 6 | 0, (i + 1) * frames / 6 | 0), .5));
-  return { seconds, frames, median: at(times, .5), p95: at(times, .95), p99: at(times, .99), worst: at(times, 1), cpuMedian: at(cpu, .5), cpuP95: at(cpu, .95), legs, slow, over16: times.filter((t) => t > 16).length, triangles, calls, ...measure() };
+  return { frames, median: at(times, .5), p95: at(times, .95), p99: at(times, .99), worst: at(times, 1), cpuMedian: at(cpu, .5), cpuP95: at(cpu, .95), over16: times.filter((t) => t > 16).length, over50: times.filter((t) => t > 50).length, over100: times.filter((t) => t > 100).length, triangles, calls, legs: Array.from({ length: 6 }, (_, i) => at(times.slice(i * frames / 6 | 0, (i + 1) * frames / 6 | 0), .5)), slow: rows.sort((a, b) => b.ms - a.ms).slice(0, 12) };
 }
+async function fly(seconds = 60, { path = 'plain' } = {}) {
+  const line = path === 'hard' ? HARD : PATH, whole = seconds * 60, p = V3(), tangent = V3(), ahead = V3(); let inside = 0;
+  held = true; jet.root.visible = true; jet.loose.visible = false; $('read').hidden = true; say(''); clock = 40; putAt({ at: line.points[0].toArray(), heading: 0, speed: 200, gear: 0, power: 1.12 });
+  const r = await time(whole, (f) => {
+    const t = clamp(f / 3600, 0, .9995); line.getPointAt(t, p); line.getTangentAt(t, tangent); line.getTangentAt(Math.min(1, t + .012), ahead);
+    const h = Math.atan2(tangent.x, -tangent.z); let turn = Math.atan2(ahead.x, -ahead.z) - h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    flight.position.copy(p); flight.velocity.copy(tangent).multiplyScalar(line.getLength() / 60); flight.reheat = f % 1800 < 900 ? 1 : 0; flight.spool = 1; if (clouds.thickness(camera.position) > 0) inside++;
+    flight.attitude.setFromEuler(new THREE.Euler(Math.asin(tangent.y) + .05, -h, -clamp(turn * 6, -1.1, 1.1), 'YXZ')); clock += 1 / 60; chase(1 / 60);
+  });
+  return { path, seconds, inCloud: inside, ...r, ...measure() };
+}
+// Times one of the fixed views, held, with the sea and cloud moving.
+async function hold(name, frames = 300) { await pose(name); const r = await time(frames, () => { clock += 1 / 60; }); return { name, ...r }; }
 
 // ---- flying ----------------------------------------------------------------------------------------
 const keys = {}, aim = { active: false, direction: V3(0, 0, -1), x: 0, y: 0 };
@@ -159,7 +178,7 @@ if (matchMedia('(pointer: coarse)').matches) lever.style.display = 'block';
 
 function restart() { flight.reset(); held = false; clock = 0; aim.active = false; aim.x = aim.y = 0; rig.fresh = true; jet.root.visible = true; jet.loose.visible = false; say(''); $('read').hidden = false; }
 const axis = (a, b) => (a ? 1 : 0) - (b ? 1 : 0);
-let last = 0, owed = 0, text = ''; const was = V3(0, 1e6), at = V3(), wasTurned = new THREE.Quaternion(), turned = new THREE.Quaternion();
+let last = 0, owed = 0, text = ''; const was = V3(0, 1e6), here = V3(), wasTurned = new THREE.Quaternion(), turned = new THREE.Quaternion();
 function tick(now) {
   requestAnimationFrame(tick); if (held) { last = now; return; }
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; owed += dt; clock += dt;
@@ -170,9 +189,9 @@ function tick(now) {
   while (owed >= 1 / 120) { was.copy(flight.position); wasTurned.copy(flight.attitude); flight.step(1 / 120, instructor.update(1 / 120, flight, aim, k)); owed -= 1 / 120; }
   if (flight.airborneTime > 6 && flight.gear && flight.position.y > 60 && flight.ias > 120 && matchMedia('(pointer: coarse)').matches) flight.gear = false;
   // Drawn between the last two steps, so the ground passes evenly at any refresh rate; then put back.
-  at.copy(flight.position); turned.copy(flight.attitude); const part = owed * 120;
-  if (at.distanceToSquared(was) < 100) { flight.position.lerpVectors(was, at, part); flight.attitude.slerpQuaternions(wasTurned, turned, part); }
-  chase(dt); draw(); flight.position.copy(at); flight.attitude.copy(turned);
+  here.copy(flight.position); turned.copy(flight.attitude); const part = owed * 120;
+  if (here.distanceToSquared(was) < 100) { flight.position.lerpVectors(was, here, part); flight.attitude.slerpQuaternions(wasTurned, turned, part); }
+  chase(dt); draw(); flight.position.copy(here); flight.attitude.copy(turned);
   const next = [Math.round(flight.ias * 2.23694), Math.round((flight.position.y - SEA) * 3.28084 / 10) * 10, Math.round(flight.throttle * 100)], joined = next.join();
   if (joined !== text) { text = joined; $('speed').textContent = next[0]; $('height').textContent = next[1]; $('power').textContent = next[2]; lever.firstElementChild.style.bottom = `${flight.throttle / ceiling * (lever.clientHeight - 40)}px`; lever.setAttribute('aria-valuenow', next[2]); }
   if (flight.crashed) say(phone ? 'Crashed. Tap to start again.' : 'Crashed. Press R to start again.');
@@ -180,16 +199,17 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, fly, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, banks, sea, jet, draw, restart, textures,
+window.slice = { pose, view, fly, hold, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }
 draw(); window.slice.first = { ms: Math.round(performance.now()), bytes: bytes(), tiles: land.loaded };
 say(''); $('read').hidden = false; requestAnimationFrame(tick);
 
-const [houseData, plantData, atlas] = await Promise.all([fetch(data + 'houses.bin').then((r) => r.arrayBuffer()), fetch(data + 'plants.bin').then((r) => r.arrayBuffer()), picture(data + 'plants.webp')]);
+const [houseData, plantData, rockData, wallData, atlas] = await Promise.all([fetch(data + 'houses.bin').then((r) => r.arrayBuffer()), ...['plants', 'rocks', 'walls'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
 houses = buildHouses(scene, houseData, { chimneys: TIER.chimneys });
 for (const l of lamps) { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }
 lamps = buildLamps(scene, place, houses.lamps);
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
-window.slice.ready = true;
+rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); buildWalls(scene, wallData);
+enlist(); window.slice.ready = true;

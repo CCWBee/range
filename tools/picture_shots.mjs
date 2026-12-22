@@ -1,8 +1,8 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60] [--width 1920 --height 1080] [--check]
+//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
-// frame, and with --fly the frame times. Times mean something only with --angle d3d11 on a real GPU.
+// frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -89,7 +89,8 @@ try {
     }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
-    if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { report.fly.push(await run(`slice.fly(${+arg('--fly')})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } }
+    if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { for (const path of ['plain', 'hard']) { report.fly.push(await run(`slice.fly(${+arg('--fly')},{path:'${path}'})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } } }
+    if (arg('--fly') || arg('--hold')) { report.hold = []; for (const name of await run('slice.poses')) { report.hold.push(await run(`slice.hold('${name}',${+arg('--hold', 300)})`)); console.log('hold', JSON.stringify({ ...report.hold.at(-1), slow: undefined })); save(); } }
   }
 } catch (e) { report.failure = String(e.stack || e); failed = true; }
 report.sent = sent; report.asked = asked; report.lost = lost; save(); console.log(JSON.stringify({ first: report.first, ready: report.ready, message: report.message, drive: report.drive, failure: report.failure, asked, lost, logs: logs.slice(0, 12) }, null, 1));

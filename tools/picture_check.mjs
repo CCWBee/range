@@ -9,13 +9,13 @@ import path from 'node:path';
 
 globalThis.fetch = async (u) => { const b = readFileSync(fileURLToPath(u)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b) }; };
 const here = new URL('../rebuild/picture/', import.meta.url), data = new URL('data/', here).href;
-const THREE = await import('../vendor/three.module.js'), M = await import('../rebuild/picture/models.js'), S = await import('../rebuild/picture/sea.js'), L = await import('../rebuild/picture/land.js');
+const THREE = await import('../vendor/three.module.js'), M = await import('../rebuild/picture/models.js'), S = await import('../rebuild/picture/sea.js'), L = await import('../rebuild/picture/land.js'), C = await import('../rebuild/picture/clouds.js'), G = await import('../rebuild/picture/ground.js');
 let bad = 0; const ok = (name, pass, note = '') => { console.log(`${pass ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!pass) bad++; };
 const scene = new THREE.Scene(), buf = async (f) => (await fetch(data + f)).arrayBuffer(), place = await (await fetch(data + 'place.json')).json();
-S.buildSky(scene); S.buildSea(scene, null, null); const kit = await M.loadKit(data), jet = new M.Jet(scene, kit, null); M.buildAirfield(scene, kit, place); M.buildPavement(scene, place, null);
+S.buildSky(scene); S.buildSea(scene, null, null); const kit = await M.loadKit(data), made = await M.loadKit(data, 'made'), jet = new M.Jet(scene, kit, made, null); M.buildAirfield(scene, kit, made, () => 0); const rocks = M.buildRocks(scene, made, await buf('rocks.bin')); rocks.update(new THREE.Vector3(2375, -20, 2960), new THREE.Vector3(-.7, 0, -.7)); M.buildWalls(scene, await buf('walls.bin')); G.buildPavement(scene, place, null, null); G.buildGrass(scene, place, null); C.buildSpray(scene, null);
 const { Flight } = await import('../physics.js'), flight = new Flight(); jet.update(flight, 0); flight.gearPosition = 0; flight.reheat = 1; jet.update(flight, 0);
 const houses = M.buildHouses(scene, await buf('houses.bin')); M.buildLamps(scene, place, houses.lamps); const plants = M.buildPlants(scene, place.plants, await buf('plants.bin'), null); plants.update(new THREE.Vector3(0, 100, 0));
-const banks = new M.Banks(scene, null, null, M.layBanks()); ok('cloud fog outside the banks is thin', banks.update(new THREE.Vector3(11, 60, -1000), new THREE.Vector3(0, 0, -1)) < .0005); console.log('puffs', banks.puffs.length);
+const clouds = new C.Clouds(scene, null); clouds.lay.parent.add(clouds.walk); ok('the approach is clear of cloud', clouds.thickness(new THREE.Vector3(11, 460, 900)) === 0); ok('the left-hand bank is solid', clouds.thickness(new THREE.Vector3(-900, 890, 8560)) > 0);
 const land = new L.Land(scene, new URL('land/', here).href);
 let triangles = 0; const materials = new Map();
 scene.traverse((o) => {
