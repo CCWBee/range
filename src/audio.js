@@ -50,18 +50,29 @@ export class Audio {
     this.seekerGain=context.createGain();this.seekerGain.gain.value=0;
     this.seekerTone.connect(this.seekerGain).connect(this.master);this.seekerTone.start();
 
-    // One continuous, cadence-shaped cannon loop. Gating its gain avoids overlapping reports.
-    const cannon = context.createBuffer(1, Math.round(context.sampleRate*.065)*16, context.sampleRate);
-    const samples = cannon.getChannelData(0), period = Math.round(context.sampleRate*.065);
-    for (let i=0;i<samples.length;i++) {
-      const t=(i%period)/context.sampleRate;
-      samples[i]=(Math.random()*2-1)*Math.exp(-t*85)*.65 + Math.sin(t*2*Math.PI*92)*Math.exp(-t*48)*.55;
-    }
-    this.cannon = context.createBufferSource();this.cannon.buffer=cannon;this.cannon.loop=true;
+    this.cannonLoops = new Map();
+    this.cannon = context.createBufferSource();this.cannon.buffer=this.cannonLoop(.065);this.cannon.loop=true;
     this.cannonGain=context.createGain();this.cannonGain.gain.value=0;
     this.cannonPanner=context.createPanner();this.cannonPanner.panningModel='HRTF';
     this.cannonPanner.refDistance=30;this.cannonPanner.rolloffFactor=.6;
     this.cannon.connect(this.cannonGain).connect(this.cannonPanner).connect(this.master);this.cannon.start();
+  }
+
+  // One continuous cannon loop of sixteen reports at a gun's own rate of fire, built once for each
+  // rate. Every report sounds the same at any rate; only the gap between them differs. Gating the
+  // loop's gain avoids overlapping reports.
+  cannonLoop(seconds) {
+    let loop = this.cannonLoops.get(seconds);
+    if (loop) return loop;
+    const rate = this.context.sampleRate, period = Math.round(rate*seconds);
+    loop = this.context.createBuffer(1, period*16, rate);
+    const samples = loop.getChannelData(0);
+    for (let i=0;i<samples.length;i++) {
+      const t=(i%period)/rate;
+      samples[i]=(Math.random()*2-1)*Math.exp(-t*85)*.65 + Math.sin(t*2*Math.PI*92)*Math.exp(-t*48)*.55;
+    }
+    this.cannonLoops.set(seconds, loop);
+    return loop;
   }
 
   toggleMute() {
@@ -105,10 +116,9 @@ export class Audio {
     const now=this.context.currentTime;
     if (firing !== this.gunActive) {
       if (firing) {
-        const buffer=this.cannon.buffer;this.cannon.stop();this.cannon.disconnect();
-        this.cannon=this.context.createBufferSource();this.cannon.buffer=buffer;this.cannon.loop=true;
-        // The loop is cut to one airframe's rate of fire; another's gun plays it faster or slower.
-        this.cannon.playbackRate.value=.065/(flight?.spec.gun.period||.065);
+        this.cannon.stop();this.cannon.disconnect();
+        this.cannon=this.context.createBufferSource();this.cannon.loop=true;
+        this.cannon.buffer=this.cannonLoop(flight?.spec.gun.period||.065);
         this.cannon.connect(this.cannonGain);this.cannon.start(now);
       }
       this.cannonGain.gain.setTargetAtTime(firing ? .48 : 0,now,.006);
