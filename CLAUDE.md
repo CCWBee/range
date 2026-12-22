@@ -41,7 +41,8 @@ thesis, tokens and the primitive registry.
   `tools/model_range.py` and the `model_*.py` and `build_*.py` scripts author the meshes. The
   abandoned atlas bake lives in `_archive/abandoned-bake/`.
 - `tools/coast_models.py` (Noirmont, Fort Henry, the St Ouen's sea wall, every other mapped bunker, gun
-  pit and coastal tower) and `tools/fleet_models.py` (ASRAAM, Mi-24, coaster, power unit, repairs to
+  pit and coastal tower), `tools/castle_models.py` (Elizabeth Castle, St Aubin's Fort) and
+  `tools/fleet_models.py` (ASRAAM, the three traffic aircraft, coaster, airfield vehicles, repairs to
   other assets) hold shapes as plain geometry on `tools/shapes.py`, with their sources and what is an
   estimate. `tools/model_coast.py` puts them into the blend and exports, in one Blender run of about
   two minutes; it can be run again. `assets/bunkers.json` (from `tools/prepare_bunkers.py`) lists the

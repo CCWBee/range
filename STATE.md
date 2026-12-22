@@ -25,8 +25,12 @@ elsewhere. It now follows the drawn ground, with a deck behind, and is left out 
 where the mapped line runs up the headland. Repairs: Fort Regent's and the terminal's roofs (they faced
 down), the ASRAAM's flat fins, the Typhoon's nose leg and gear doors, the Mi-24, the coaster, the ground
 power unit. `rock_1` to `rock_3` and `groyne` are gone.
-Library 9,715,504 to 9,768,252 bytes and 341,109 to 344,705 triangles; desktop page 23,268,759 to 23,382,631
-bytes, phone 10,846,570 to 11,158,474.
+22 December 2026, same branch: Elizabeth Castle and St Aubin's Fort on their mapped outlines, the MiG-15 and
+the Tu-95 redrawn at published size, and a tug, a Land Rover and a crash tender in place of one box at three
+sizes. The Tu-95's propellers moved with its engines (`src/engagement.js`, one line).
+Library 9,715,504 to 9,769,312 bytes and 341,109 to 345,639 triangles; desktop page 23,268,759 to 23,390,594
+bytes, phone 10,846,570 to 11,172,472 (its settlement 1,576,752 of 1,750,000). `test_flight.mjs`,
+`test_build.py` and `build.py` pass on this PC. The browser captures (`tools/qa_models.mjs`) are still owed.
 
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
 that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
@@ -63,11 +67,9 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   `compileWait` above 0 and a small `firstFrame` mean the parallel-compile path ran, which nothing
   here can exercise), the two stacked switches, the Wyvern's props and cockpit column (ROCKET and
   TORPEDO caps), swipe-to-look feel, frame cost.
-- **Models still below the best of them** (survey of 21 December 2026, worst first): the airport's tractor,
-  Land Rover and fire tender are one box shape at three sizes; the MiG-15 has slab wings and an opaque
-  canopy; the Tu-95 has no engine intakes, tail turret or glazing beyond one blister; Elizabeth Castle and
-  St Aubin's Fort are rectangles rather than their mapped outlines; the Wyvern's undercarriage stands on
-  bare tubes; the town's flat roofs have no parapets. The gear doors carry 627 texels a metre of the older
+- **Models still below the best of them** (survey of 21 December 2026, worst first, less what is done): the Wyvern's
+  undercarriage stands on bare tubes; the town's flat roofs have no parapets; the bowser is still the old box
+  cab; the control tower is a plain block. The gear doors carry 627 texels a metre of the older
   panel tile against the airframe's 98 of its own skin, so they read as a different paint.
 - **Typhoon nose wheel**: the drawn wheel is now at z -3.15, behind the intake lip, and the physics contact
   stays at -4.35 (`LEG_POINTS` in `physics.js`). On the flat the two agree; moving the contact is a flight
