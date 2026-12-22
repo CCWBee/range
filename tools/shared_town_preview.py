@@ -141,6 +141,40 @@ def bay():
     p.save('bay')
 
 
+def label(image, lines, at=(16, 14)):
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype('arial.ttf', 20)
+    except OSError:
+        font = None
+    for k, (text, colour) in enumerate(lines):
+        draw.rectangle([at[0], at[1] + k * 28 + 3, at[0] + 18, at[1] + k * 28 + 21], fill=colour)
+        draw.text((at[0] + 28, at[1] + k * 28), text, fill=(235, 238, 240), font=font)
+
+
+def districts():
+    """Each building in its own wall colour over a tint for its district, darker the lower it stands."""
+    d = json.loads((OUT / 'districts.json').read_text(encoding='utf-8'))
+    from shapely.geometry import Polygon
+    p = Plan(1500, 4500, -7800, -4500, 1.7)
+    tints = [(90, 78, 60), (52, 92, 118), (118, 70, 58), (60, 110, 96), (108, 96, 48), (128, 58, 88), (72, 72, 128), (62, 96, 58), (70, 74, 78)]
+    image = np.zeros((p.size[1], p.size[0], 3)) + [16, 22, 32]
+    image = np.where(p.fill([world().land])[..., None] > .5, [44, 48, 50], image)
+    for row, tint in zip(d['districts'], tints):
+        a = p.fill([Polygon(q['outline'], q['holes']) for q in row['polygons']])[..., None] * p.fill([world().land])[..., None]
+        image = image * (1 - a * .75) + a * .75 * np.array(tint)
+    picture = Image.fromarray(image.astype('u1'))
+    draw = ImageDraw.Draw(picture)
+    b, w = read_table('buildings'), world()
+    walls = list(d['walls'].values())
+    for o, colour, storeys, flags in zip(w.outlines, b['colour'], b['storeys'], b['flags']):
+        shade = (np.array(walls[int(colour)]) * (.55 + .12 * min(6, int(storeys)))) ** (1 / 2.2)
+        for part in getattr(o, 'geoms', [o]):
+            draw.polygon([p.px(*q) for q in part.exterior.coords], fill=tuple(int(min(1, c) * 255) for c in shade), outline=(255, 120, 60) if int(storeys) > 7 else None)
+    label(picture, [(r['name'], t) for r, t in zip(d['districts'], tints)])
+    save(picture, 'districts')
+
+
 if __name__ == '__main__':
     names = sys.argv[1:] or ['island', 'sthelier', 'bay', 'districts', 'bay900', 'esplanade300', 'landmarks']
     for each in names:

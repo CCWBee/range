@@ -177,5 +177,50 @@ test('the phone map holds the same light as the desktop map', (f) => {
   return Math.abs(r - 1) < 0.06 ? '' : `ratio ${r.toFixed(3)}`;
 }, { read: readLight('light8') }, (f) => ({ read: (x, z) => f.read(x, z) * 1.1 }));
 
+// ---- Districts ----
+const districts = JSON.parse(readFileSync(DIR + 'districts.json', 'utf8')), houses = table('buildings');
+const rowOf = new Map();
+for (let i = 0; i < houses.count; i++) rowOf.set(houses.id[i], i);
+const parishRings = map.parishes.find((p) => p.name === 'St Helier').rings;
+const holding = (list, x, z) => list.flatMap((d, k) => (d.polygons.some((p) => inRing(x, z, p.outline) && !p.holes.some((h) => inRing(x, z, h))) ? [k] : []));
+test('each building in the parish is in one district, the one its row names', (d) => {
+  let inside = 0, wrong = 0;
+  for (let i = 0; i < houses.count; i++) {
+    const x = houses.x[i], z = houses.z[i]; if (!parishRings.some((r) => inRing(x, z, r))) continue;
+    inside++; const at = holding(d.list, x, z); if (at.length !== 1 || at[0] !== houses.district[i] || !(houses.flags[i] & 4)) wrong++;
+  }
+  return inside < 2000 ? `only ${inside} buildings` : say(wrong, 'buildings in no district, or two');
+}, { list: districts.districts }, (d) => ({ list: d.list.map((q, k) => (k === 5 ? d.list[6] : q)) }));
+test('ordinary buildings keep to the storeys and walls of their district', (t) => say(count(t.count, (i) => {
+  if (!(t.flags[i] & 4) || t.flags[i] & 3 || !['house', 'flats', 'office', 'shop', 'hotel'].includes(town.buildings.uses[t.use[i]])) return false;
+  const d = districts.districts[t.district[i]], top = Math.max(...Object.keys(d.storeys).map(Number));
+  return t.storeys[i] > top || !(town.districts.walls[t.colour[i]] in d.walls);
+}), 'buildings out of character'), houses, (t) => { t.storeys[houses.flags.findIndex((f, i) => f === 4 && town.buildings.uses[houses.use[i]] === 'shop')] = 9; return t; });
+test('heights from the published list reach the table', (t) => say(districts.tall.filter((q) => { const i = rowOf.get(q.id); return i === undefined || Math.abs(t.height[i] - q.height) > 0.13 || t.storeys[i] !== q.storeys; }).length, 'tall buildings wrong'),
+  houses, (t) => { t.height[rowOf.get(districts.tall[0].id)] = 9; return t; });
+test('building ground heights are the ground of the game', (t) => say(count(t.count, (i) => Math.abs(t.ground[i] - terrainHeight(t.x[i], t.z[i])) > 0.05), 'buildings off the ground'), houses, (t) => { t.ground[9] -= 1; return t; });
+
+// ---- Windows ----
+const storeyLight = new Uint16Array(unzip(town.storeys.file)), { merge, unit } = town.buildings;
+const building = (i) => ({ ...Object.fromEntries(town.buildings.fields.map((f) => [f.name, houses[f.name][i]])), storeyLight: storeyLight.subarray(houses.first[i], houses.first[i] + houses.storeys[i]) });
+const every = Array.from({ length: houses.count }, (_, i) => building(i));
+const bright = every.filter((b) => b.glow > 0);
+test('panes add up to the packed storeys, and storeys to the glow, exactly', ({ list }) => say(list.filter((b) => {
+  let whole = 0;
+  for (let s = 0; s < b.storeys; s++) { let sum = 0; for (let c = 0; c < b.columns; c++) sum += ref.pane(b, s, c); if (sum !== b.storeyLight[s]) return true; whole += sum; }
+  return whole !== b.glow;
+}).length, 'buildings whose sums differ'), { list: every }, () => ({ list: every.map((b) => ({ ...b, glow: Math.round(b.columns * (b.lit0 * b.level0 + (b.storeys - 1) * b.lit * b.level) / 256) })) }));
+{
+  // Walk over the wall of a spread of buildings, adding up its luminance, from 100 m to 6 km.
+  const some = bright.filter((_, i) => i % 97 === 0), far = [100, 500, 600, 650, 900, 1700, 1900, 2100, 2500, 6000];
+  test(`light leaving ${some.length} buildings is the same from 100 m to 6 km as windows merge`, ({ light }) => say(some.filter((b) => far.some((d) => {
+    const bay = b.wall / b.columns, rise = b.height / b.storeys, n = 20, m = 25; let sum = 0;
+    for (let c = 0; c < b.columns; c++) for (let s = 0; s < b.storeys; s++) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) sum += light(b, (c + (i + 0.5) / n) * bay, (s + (j + 0.5) / m) * rise, d);
+    return Math.abs(sum * bay / n * rise / m / (b.glow * unit) - 1) > 0.002;
+  })).length, 'buildings that brighten or dim'), { light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) },
+  () => ({ light: (b, a, u, d) => ref.wallLight(b, a, u, d, merge, unit) * (d > 600 ? 1.05 : 1) }));
+}
+test('garages, bunkers and ruins show no light', ({ list }) => say(list.filter((b) => town.buildings.uses[b.use] === 'dark' && b.glow).length, 'dark buildings lit'), { list: every }, () => ({ list: every.map((b) => ({ ...b, glow: b.glow + 1 })) }));
+
 console.log(failed ? `${failed} failed` : 'All shared town checks passed');
 process.exit(failed ? 1 : 0);

@@ -32,3 +32,49 @@ export function lightAt(meta, buffer, x, z) {
   const at = (p, q) => halfToFloat(texels[(Math.floor(page / meta.atlas.across) * meta.page + q) * wide + page % meta.atlas.across * meta.page + p]);
   return (at(a0, b0) * (1 - fa) + at(a0 + 1, b0) * fa) * (1 - fb) + (at(a0, b0 + 1) * (1 - fa) + at(a0 + 1, b0 + 1) * fa) * fb;
 }
+
+const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ---- Windows ----
+
+export function hash(seed, a, b) {
+  let h = (seed ^ Math.imul(a, 0x85EBCA6B) ^ Math.imul(b, 0xC2B2AE35)) >>> 0;
+  h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D);
+  h = Math.imul(h ^ h >>> 12, 0x297A2D39);
+  return (h ^ h >>> 15) >>> 0;
+}
+
+// The light of one window in pane units, 0 when the room is dark. A room is two windows wide.
+export function pane(b, storey, columnAt) {
+  const h = hash(b.seed, storey, columnAt >> 1);
+  if ((h & 255) >= (storey ? b.lit : b.lit0)) return 0;
+  return 1 + ((storey ? b.level : b.level0) * (80 + (h >>> 8 & 127)) >> 7);
+}
+
+// Where a room sits on the lamp colour ramp.
+export function warmth(b, storey, columnAt) {
+  return Math.max(0, Math.min(1, b.warmth + b.spread * ((hash(b.seed, storey, columnAt >> 1) >>> 15 & 255) / 127.5 - 1)));
+}
+
+// How far each of the three forms counts at a distance; they always sum to 1.
+export function forms(distance, merge) {
+  const storeys = smooth(...merge.panes, distance), glow = smooth(...merge.storeys, distance);
+  return { panes: 1 - storeys, storeys: storeys * (1 - glow), glow: storeys * glow };
+}
+
+// Luminance in candela per square metre at a place on the wall: `along` metres round the outside wall and `up`
+// metres above the ground. Integrated over the wall it is the building's light at every distance.
+export function wallLight(b, along, up, distance, merge, unit) {
+  if (!b.columns || along < 0 || along >= b.wall || up < 0 || up >= b.height) return 0;
+  const bay = b.wall / b.columns, rise = b.height / b.storeys, f = forms(distance, merge);
+  const column = Math.min(b.columns - 1, Math.floor(along / bay)), storey = Math.min(b.storeys - 1, Math.floor(up / rise));
+  const u = along / bay - column, v = up / rise - storey;
+  let light = f.glow * b.glow / (b.wall * b.height) + f.storeys * b.storeyLight[storey] / (b.wall * rise);
+  // The opening: the middle two fifths of a bay, from a third of the way up the storey to four fifths.
+  if (f.panes && u >= .3 && u < .7 && v >= .32 && v < .8) light += f.panes * pane(b, storey, column) / (bay * .4 * rise * .48);
+  return light * unit;
+}
+
+// A building's far glow as one point: its mean intensity in candela over every level direction. Light leaving a wall
+// falls off with the cosine, which averages 1/pi right round.
+export const glowIntensity = (b, unit) => b.glow * unit / Math.PI;
