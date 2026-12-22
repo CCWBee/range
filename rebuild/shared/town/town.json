@@ -1,0 +1,217 @@
+{
+ "lamps": {
+  "file": "lamps.bin.gz",
+  "count": 4892,
+  "stride": 24,
+  "fields": [
+   {
+    "name": "x",
+    "type": "f32",
+    "count": 1,
+    "offset": 0,
+    "scale": 1,
+    "unit": "m south"
+   },
+   {
+    "name": "z",
+    "type": "f32",
+    "count": 1,
+    "offset": 4,
+    "scale": 1,
+    "unit": "m west"
+   },
+   {
+    "name": "ground",
+    "type": "f32",
+    "count": 1,
+    "offset": 8,
+    "scale": 1,
+    "unit": "m, y of the game's ground here"
+   },
+   {
+    "name": "lumens",
+    "type": "u16",
+    "count": 1,
+    "offset": 12,
+    "scale": 2,
+    "unit": "lm"
+   },
+   {
+    "name": "height",
+    "type": "u8",
+    "count": 1,
+    "offset": 14,
+    "scale": 0.1,
+    "unit": "m above ground"
+   },
+   {
+    "name": "facing",
+    "type": "u8",
+    "count": 1,
+    "offset": 15,
+    "scale": 0.00390625,
+    "unit": "turns from +x towards +z, the way the light is thrown"
+   },
+   {
+    "name": "colour",
+    "type": "u8",
+    "count": 3,
+    "offset": 16,
+    "scale": 0.00392156862745098,
+    "unit": "linear red, green, blue"
+   },
+   {
+    "name": "beam",
+    "type": "u8",
+    "count": 1,
+    "offset": 19,
+    "scale": 0.00392156862745098,
+    "unit": "k in 1 + k cos(angle from facing)"
+   },
+   {
+    "name": "kind",
+    "type": "u8",
+    "count": 1,
+    "offset": 20,
+    "scale": 1,
+    "unit": "index into lampKinds"
+   },
+   {
+    "name": "flags",
+    "type": "u8",
+    "count": 1,
+    "offset": 21,
+    "scale": 1,
+    "unit": "1 mapped, 2 fixed to a wall"
+   },
+   {
+    "name": "seed",
+    "type": "u16",
+    "count": 1,
+    "offset": 22,
+    "scale": 1,
+    "unit": "any use"
+   }
+  ],
+  "note": "Sorted by 256 m cell. Mapped lamps have flag 1; all others are placed by rule.",
+  "kinds": [
+   "street",
+   "main road",
+   "path",
+   "quay",
+   "apron",
+   "seafront",
+   "mapped",
+   "yard"
+  ]
+ },
+ "light4": {
+  "file": "light4.bin.gz",
+  "origin": [
+   -6144,
+   -13312
+  ],
+  "step": 4,
+  "size": [
+   3072,
+   4224
+  ],
+  "page": 64,
+  "inner": 62,
+  "index": {
+   "type": "u16",
+   "offset": 0,
+   "size": [
+    50,
+    69
+   ],
+   "none": 65535
+  },
+  "atlas": {
+   "type": "f16",
+   "offset": 6900,
+   "size": [
+    2048,
+    1216
+   ],
+   "across": 32
+  },
+  "pages": 579,
+  "unit": "lux on level ground, linear",
+  "max": 57.01,
+  "gpuBytes": 4987636
+ },
+ "light8": {
+  "file": "light8.bin.gz",
+  "origin": [
+   -6144,
+   -13312
+  ],
+  "step": 8,
+  "size": [
+   1536,
+   2112
+  ],
+  "page": 64,
+  "inner": 62,
+  "index": {
+   "type": "u16",
+   "offset": 0,
+   "size": [
+    25,
+    35
+   ],
+   "none": 65535
+  },
+  "atlas": {
+   "type": "f16",
+   "offset": 1752,
+   "size": [
+    2048,
+    512
+   ],
+   "across": 32
+  },
+  "pages": 236,
+  "unit": "lux on level ground, linear",
+  "max": 45.32,
+  "gpuBytes": 2098902
+ },
+ "lightcolour": {
+  "file": "lightcolour.bin.gz",
+  "type": "u8",
+  "origin": [
+   -6144,
+   -13312
+  ],
+  "step": 32,
+  "size": [
+   384,
+   528
+  ],
+  "ramp": [
+   [
+    1,
+    0.5,
+    0.13
+   ],
+   [
+    1,
+    0.7,
+    0.38
+   ],
+   [
+    1,
+    0.81,
+    0.57
+   ],
+   [
+    1,
+    0.92,
+    0.82
+   ]
+  ],
+  "unit": "position along ramp, 0 to 255; linear colours with the brightest channel at 1",
+  "gpuBytes": 202752
+ }
+}
