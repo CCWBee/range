@@ -73,6 +73,7 @@ def pave():
         for u in np.arange(-19, 19, .05): x, z = place(s + 900, np.full(len(s), u)).T; x2, z2 = place(s + 520, np.full(len(s), u)).T; o = info['origin']; r[((z - o[1]) / .1).astype(int), ((x - o[0]) / .1).astype(int)] = g[((z2 - o[1]) / .1).astype(int), ((x2 - o[0]) / .1).astype(int)]
         return r
     hold('no two hundred metres of runway look like another', alike, g, two_hundred_metres_used_twice=repeat)
+    alike(g); print(f'     the closest pair agree {alike.seen:.2f}, where 1 is the same')
     # The gutter round a cell is the neighbour's own ground, so nothing shows where two cells meet.
     from PIL import Image
     def gutters(shift):
@@ -112,13 +113,16 @@ def waves():
     gap = base.copy(); shut = base.copy(); shut[100:110, :] = 10.
     a, b, c = (w.solve(y, 0., came=came) for y in (gap, wall, shut)); behind = 60 if run[1] < 0 else 150
     say(np.nanmax(np.abs(np.gradient(a['T'][20:-20, 20:-20], 4.)[0] / run[1] * a['speed'][30, 30] - 1)) < .03, 'a plane swell over a flat bed keeps its speed and its way')
-    say(np.abs(a['grown'][5:-5, 80:-80] - 1).max() < .05, 'and its height', f"{a['grown'][5:-5, 80:-80].min():.2f} to {a['grown'][5:-5, 80:-80].max():.2f}")
+    flat = w.solve(gap, 0., came=250.)['grown']; say(np.abs(flat - 1).max() < .02, 'and its height, over the whole grid', f'{flat.min():.2f} to {flat.max():.2f}')
     say((b['T'][behind, 200] > a['T'][behind, 200] + 10) and b['grown'][behind, 200] < .5 * a['grown'][behind, 200], 'a wall is gone round, late and weaker', f"{b['T'][behind, 200] - a['T'][behind, 200]:.0f} s later, {b['grown'][behind, 200]:.2f} of the height")
     say(not c['reached'][:95 if run[1] < 0 else 0].any() and not c['reached'][115 if run[1] > 0 else n:].any(), 'nothing gets behind a wall from shore to shore')
     # A bank half way in takes the top off, and the deep water behind does not give it back.
     bar = base.copy(); bar[118:126] = -2.; d = w.solve(bar, 0., came=came); lee = 90 if run[1] < 0 else 150; sea = 170 if run[1] < 0 else 60
     say(d['cap'][lee, 120] < 2.3 and d['cap'][sea, 120] > 8, 'a bar two metres down leaves no breaker much over two metres behind it', f"{d['cap'][lee, 120]:.1f} m behind, {d['cap'][sea, 120]:.0f} m before")
     s = -20 + 19 * (np.arange(n) / n); s = s[::-1] if run[1] < 0 else s; e = w.solve(np.repeat(s[:, None], n, 1), 0., came=250.); near, far = (12, 200) if run[1] < 0 else (228, 40)
+    def even(beyond):   # a straight shore gives the same swell all along it, up to both sides of the grid
+        g = w.solve(np.repeat(s[:, None], n, 1), 0., came=250., beyond=beyond)['grown'][20:-20]; mid = g[:, 120:121]; off = np.abs(g[:, 20:] / mid - 1).max(); return f'{off:.2f} apart' if off > .03 else ''
+    hold('a straight shore gets the same swell all along it, right up to the side the swell slants in from', even, 400, no_margin_beyond_that_side=0)
     turn = lambda k: abs(e['dx'][k, 120]); say(turn(near) < turn(far) and e['grown'][near, 120] > e['grown'][far, 120], 'over a beach the fronts swing to face it and grow', f"{e['grown'][near, 120]:.2f} against {e['grown'][far, 120]:.2f}")
 
 def smoke():

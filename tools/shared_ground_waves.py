@@ -120,7 +120,14 @@ def carry(order, W, T, wet, dx, dz, E, cap, limit, spread):
         if n == 0: E[j, i] = 0; cap[j, i] = 0; continue
         E[j, i] = (into + spread * side) / (max(out, .45) + spread * n); cap[j, i] = min(limit[j, i], (tall + spread * sidecap) / (weight + spread * n))
 
-def solve(y, sea, period=PERIOD, came=FROM, step=STEP):
+def solve(y, sea, period=PERIOD, came=FROM, step=STEP, beyond=400):
+    """`solve_grid` on a bed carried on `beyond` cells past the side the swell slants in from. Swell set along a side
+    keeps its open sea pace over a bed that shelves, so it runs ahead of the fronts that have been slowed and turned;
+    the margin keeps that away from what is returned."""
+    run = -bearing(came)[0]; pad = (beyond if run > .01 else 0, beyond if run < -.01 else 0); f = solve_grid(np.pad(y, ((0, 0), pad), mode='edge'), sea, period, came, step)
+    return {k: v[:, pad[0]:pad[0] + y.shape[1]] for k, v in f.items()}
+
+def solve_grid(y, sea, period, came, step):
     """All the fields over one grid of bed heights whose rows run along z and columns along x."""
     depth = sea - y; wet = depth > .05; run = -bearing(came)          # which way the open swell travels
     smoothed = ndi.gaussian_filter(np.where(wet, depth, 0), 1.5) / (ndi.gaussian_filter(wet.astype('f8'), 1.5) + 1e-9); d = np.where(wet, np.clip(smoothed, .12, None), 0)

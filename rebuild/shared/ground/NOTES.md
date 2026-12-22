@@ -87,4 +87,6 @@ Counted from the files, or an expectation where marked. Nothing has been drawn i
 - Where the runway changes from concrete to grooved asphalt is a choice, 260 m from the west end and 520 m from the east.
 - The aerodrome chart does not show the white side stripes. They are kept because the game and the concept frames have them.
 - Lamp brightness, beams and the number of lamps in a bar follow the general standard, not a survey. The runway 26 slope lamps' side is read off a chart.
-- Holding points D, E, B1, F and A2 lie within 4 m of the chart. H, G, A1 and the one blocking F were moved 12 to 31 m to reach the mapped centreline.
+- Holding points were read off the chart to about 5 m and then moved to the mapped centreline. B1, D, E, F and A2 moved under 4 m; A3, A5, B2, J1 and M 4 to 7 m; A1, A4 and the one blocking G 10 to 12 m; G and H 21 to 23 m; the one blocking F 31 m.
+- Every memory figure marked BC7 needs a compressed texture made from these files. That step is not here: a WebP drawn as it comes is RGBA8, four times the size.
+- Pools stop at slab joints where one slab sits lower than the next, so some have straight sides.

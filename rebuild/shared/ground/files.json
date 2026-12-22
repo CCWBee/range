@@ -1409,14 +1409,14 @@
 },
 "waves.json": {
 "bytes": 3195,
-"sha256": "c6ad47eaa5260f326de297dfa685c7ed76c713259cebb69d76c8b382a798b9a2"
+"sha256": "fbb5ef1b3909abe6c2486a83d8f5c99af012b84b5189ee36e99b31482b9e94f0"
 },
 "waves/low.bin.gz": {
-"bytes": 1080084,
-"sha256": "183b92b97f5b616de9e2d45afb031bb9b76e4d12a4ae1442ebd6f0eb61ded0c8"
+"bytes": 1071824,
+"sha256": "b1bce8cd6f7970e39dcc3851e50ff3d482d75a248d01d30737685e6e8d46cd0f"
 },
 "waves/middle.bin.gz": {
-"bytes": 1322953,
-"sha256": "3bc1d44eb3f30791465d31f0182c6c4cd06c315766fa2af5957b71fb5f074885"
+"bytes": 1314018,
+"sha256": "c3583cc15e8fd3640720a3de682ec6b4296067f440b9f5308900255b9f2e8a3d"
 }
 }
