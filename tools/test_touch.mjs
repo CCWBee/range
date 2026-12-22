@@ -247,7 +247,7 @@ globalThis.document ||= new EventTarget();
   for (const numeral of [150, 4, 2, 0, 112]) {
     assert(String(numeral).length <= 3, `numeral ${numeral} is over 3 glyphs`);
   }
-  // The lists are a ceiling on the markup too. GUN, BOMB, MIL and IDLE are literals in index.html
+  // The lists are a ceiling on the markup too. GUN, PAVEWAY, MIL and IDLE are literals in index.html
   // rather than written from these exports, so without this a nine-glyph legend typed into the page
   // would pass every other assertion in this file.
   const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');

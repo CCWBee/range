@@ -1,7 +1,7 @@
 // Scripted practice traffic. These routes and damage values are gameplay settings.
 export const TRAFFIC = [
   {asset:'mig15',name:'MIG-15',centre:[-700,1050,-4400],radius:2100,rate:.095,phase:0,hp:6,heat:1,bank:-.32},
-  {asset:'tu95',name:'TU-95 BEAR',centre:[-1100,1650,-6900],radius:3300,rate:.061,phase:2.1,hp:18,heat:2.5,bank:-.22},
+  {asset:'tu95',name:'TU-95 BEAR',centre:[-1100,1650,-6900],radius:3300,rate:.061,phase:2.1,hp:12,heat:2.5,bank:-.22},
   {asset:'hind',name:'MI-24 HIND',centre:[2300,150,-5100],radius:900,rate:.052,phase:4.1,hp:8,heat:.65,bank:-.15},
 ];
 export function trafficPose(target,time) {

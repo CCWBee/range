@@ -28,7 +28,8 @@ are metres from the target's centre at which one undamaged target is destroyed, 
 
 Beyond those distances a blast now takes part of the hit points, where it took nothing. A rocket in flight goes
 off within 5.2 m of an aircraft, 3 m before, and takes 6 points from it, 10 before: the Hind (8) now needs two
-rockets where it needed one, and the Tu-95 (18) three where it needed two. A missile still goes off within 18 m
+rockets where it needed one, and the Tu-95 (12) still needs two, on Charles's word of
+22 December 2026 ("two for a tu is enough"); the table's Tu-95 column was measured at 18. A missile still goes off within 18 m
 of the target it follows and takes 10. A heat-seeking missile that strikes the ground or the sea explodes
 and hurts what is near; it vanished before. An aircraft blowing up in the air no longer hurts what is under it.
 The Wyvern's gun loop now repeats at its own rate of fire (12.5 a second; it played the Typhoon's 15.4), with

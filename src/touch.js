@@ -25,7 +25,7 @@ const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
 // state word cannot be added that will not fit the 54 px of usable cap.
 // Spec: docs/specs/2026-09-10-range-touch-cockpit.md sections 4.3 and 7.
-export const CAP_LEGENDS = ['GUN', 'BOMB', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE'];
+export const CAP_LEGENDS = ['GUN', 'PAVEWAY', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE'];
 export const GATE_LEGENDS = { mil: 'MIL', idle: 'IDLE', brake: 'BRAKE' };
 
 // A cap's numeral line is always a bare number: the gun and bomb magazines, the missiles left, or
@@ -112,7 +112,7 @@ export function autoGear(flight) {
   return flight.gear;
 }
 
-// BOMB: designate first when the laser is off (designate is a toggle, so never with it on), then
+// PAVEWAY: designate first when the laser is off (designate is a toggle, so never with it on), then
 // release. The Paveway still releases ballistically when the designator finds nothing.
 export function releaseBomb(engagement, effects, flight, aircraft, aim) {
   if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
@@ -453,7 +453,7 @@ export class Touch {
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
-    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap BOMB over the target.');
+    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap PAVEWAY over the target.');
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (returnLeg(flight, effects)) {
       const height = flight.position.y;

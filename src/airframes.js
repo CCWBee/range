@@ -36,7 +36,7 @@
 //   store         the heavy store on keys 2 and 3: its cap's `name`, its mesh `asset`, whether it
 //                 is a `torpedo` (unguided, called by its own name) or a laser-guided Paveway, and
 //                 the `reloaded` notice
-//   designator    carries a laser designator, so L and the BOMB cap designate
+//   designator    carries a laser designator, so L and the PAVEWAY cap designate
 //   rockets       fires RP-3 rockets in place of the heat-seeking missile
 //   separateModel its mesh is a group of its own, not the Typhoon's parts (src/aircraft.js)
 //   skins         the intro's grey and heritage skin switch applies
@@ -83,7 +83,7 @@ export const SPECS = {
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
     },
     gun: { period: 0.065, speed: 1020, muzzles: [0], wing: false },
-    store: { name: 'BOMB', asset: 'bomb', torpedo: false, reloaded: 'PAVEWAYS RELOADED', away: null },
+    store: { name: 'PAVEWAY', asset: 'bomb', torpedo: false, reloaded: 'PAVEWAYS RELOADED', away: null },
     designator: true,
     rockets: false,
     separateModel: false,

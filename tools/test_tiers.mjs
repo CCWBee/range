@@ -84,6 +84,6 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   // Over the range both call for the weapon in hand.
   const over = RANGE_CENTRE.clone().setY(800);
   assert(/rocket/i.test(desktop(flying('wyvern', { position: over.clone() }), effects())) && /ROCKET/.test(phone(flying('wyvern', { position: over.clone() }), effects()).text));
-  assert(/Paveway/.test(desktop(flying('typhoon', { position: over.clone() }), effects())) && /BOMB/.test(phone(flying('typhoon', { position: over.clone() }), effects()).text));
+  assert(/Paveway/.test(desktop(flying('typhoon', { position: over.clone() }), effects())) && /PAVEWAY/.test(phone(flying('typhoon', { position: over.clone() }), effects()).text));
   pass('over the range both tiers name the weapon the aircraft carries', {});
 }
