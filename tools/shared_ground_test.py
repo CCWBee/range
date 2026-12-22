@@ -142,7 +142,7 @@ def trail():
                 if not len(s): continue
                 at = flight(s); best = np.zeros(len(s))
                 for p in puffs:
-                    axis = np.array(p['axis']); side = np.array([-axis[1], axis[0], 0.]); d = at - np.array([p['x'], p['y'], p['z']]); q = d @ axis / (p['size'] * p['stretch']); near = np.abs(q) < .98
+                    axis = np.array(p['axis']); side = np.array([-axis[1], axis[0], 0.]); d = at - np.array([p['x'], p['y'], p['z']]); q = d @ axis / (p['size'] * p['stretch']); near = (np.abs(q) < .98) & (d @ axis >= p['ends'][0] - 1) & (d @ axis <= p['ends'][1] + 1)   # smoke drifts, and its cut with it
                     k = p['shape']; cell = thick[k // info['columns'] * N:, k % info['columns'] * N:][:N, :N]; # The trail is straight pieces between the points laid, so smoke up to 2 m off the flown curve counts.
                     off = ((d[near] @ side)[:, None] + np.linspace(-1, 1, 41) * (.6 * p['size'] + 2)) / p['size']
                     u = -off if p['mirror'] else off; col = np.clip(((u + 1) / 2 * N).astype(int), 0, N - 1); row = np.clip(((1 - q[near]) / 2 * N).astype(int), 0, N - 1)

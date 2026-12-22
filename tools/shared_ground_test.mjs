@@ -92,7 +92,7 @@ if (!only || only === 'waves') {
     hold(`${tide}: tiles agree where they meet`, (f) => {
       for (const [i, j] of info.tides[tide].tiles) { const b = field.index.get(`${i + 1},${j}`), a = field.index.get(`${i},${j}`); if (b === undefined) continue; for (let r = 0; r < side; r++) if (f.arrival[a * n + r * side + 65] !== f.arrival[b * n + r * side + 1]) return `${i},${j}`; } return '';
     }, field, { 'one tile a second late': copy('arrival', (a) => { for (let k = 30 * n; k < 31 * n; k++) a[k] += 100; }) });
-    // The textures the notes ask for give back every stored value; half floats, which were once advised, do not.
+    // The textures the notes ask for give back every stored value, where half floats would not.
     const uploaded = texelsOf?.(field);
     hold(`${tide}: arrival and depth come back exactly from the textures a renderer is told to make`, (read) => {
       let time = 0, deep = 0; for (let k = 0; k < field.arrival.length; k++) { const [a, d] = read(k); time = Math.max(time, Math.abs(a - field.arrival[k] * info.units.arrival)); deep = Math.max(deep, Math.abs(d - (field.depth[k] - info.units.depth.zero) * info.units.depth.scale)); }
@@ -154,7 +154,7 @@ if (!only || only === 'smoke') {
     for (let s = from; s <= to; s += 6 / 900) {
       const q = bend(s), near = puffs.some((p) => {
         const a = p.axis ?? [1, 0, 0], d = [q[0] - p.x, q[1] - p.y, q[2] - p.z], along = d[0] * a[0] + d[1] * a[1] + d[2] * a[2], half = p.size * p.stretch * .65;
-        const past = Math.max(0, Math.abs(along) - half), aside = Math.sqrt(Math.max(0, d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along)); return Math.hypot(past, aside) <= 5;
+        const [back, ahead] = p.ends ?? [-half, half], past = Math.max(0, Math.max(back, -half) - along, along - Math.min(ahead, half)), aside = Math.sqrt(Math.max(0, d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along)); return Math.hypot(past, aside) <= 5;
       });
       if (!near) return `a hole where the missile was at ${s.toFixed(2)} s, seen at ${t.toFixed(2)} s, share ${share}`;
     } return '';
@@ -162,6 +162,19 @@ if (!only || only === 'smoke') {
   hold('the trail has no gap from its old end to the missile, on a phone as well', (i) => {
     for (const share of [1, .3]) for (let t = .05; t < burn + 3.5; t += .097) { const wrong = holed(i, t, share); if (wrong) return wrong; } return '';
   }, info, { 'puffs shorter than the ground they have to cover': copy((i) => { i.blasts.missile.parts[1].reach = 3; }), 'smoke that dies out of order': copy((i) => { i.blasts.missile.parts[1].life = [1, 4]; }) });
+  // Smoke and flame are drawn only where the missile has been: not ahead of it, not behind where it was launched.
+  hold('nothing of the trail or flame is drawn past the missile or back past the launch, on a phone as well', (cut) => {
+    for (const share of [1, .3]) for (let t = .02; t < burn + 3.5; t += .097) {
+      const flownTo = Math.min(t, burn), way = []; for (let s = 0; s < flownTo; s += 6 / 900) way.push(bend(s)); way.push(bend(flownTo));
+      for (const p of flown(info, t, share).map(cut)) {
+        const half = p.size * p.stretch, [back, ahead] = p.ends ?? [-half, half];
+        for (const a of [Math.max(back, -.85 * half), Math.min(ahead, .85 * half)]) {
+          const x = p.x + p.axis[0] * a, y = p.y + p.axis[1] * a, z = p.z + p.axis[2] * a, off = Math.min(...way.map((q) => Math.hypot(x - q[0], y - q[1], z - q[2])));
+          if (off > 8) return `${p.part} drawn ${off.toFixed(0)} m from anywhere the missile has been, at ${t.toFixed(2)} s, share ${share}`;
+        }
+      }
+    } return '';
+  }, (p) => p, { 'long puffs with no cut at the missile': (p) => ({ ...p, ends: undefined }) });
   hold('a motor that stops early leaves nothing behind after its trail has had its time', (i) => {
     const over = lastsOf(i, 'missile', 2); if (!(over < i.blasts.missile.lasts)) return `${over}`;
     for (const share of [1, .3]) if (puffsAt(i, 'missile', over, { share, burn: 2 }).length) return `still there at ${over} s`; return '';

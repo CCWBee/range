@@ -200,15 +200,16 @@ def oblique(top, C, x0, z0, step, sea, cam, right, up, ahead, tan, W, H, out):
 SKY, GROUND, SLOT, FIRE = np.array([.21, .26, .34]), np.array([.03, .03, .028]), np.array([2.1, 1.15, .50]), np.array([1., .36, .075])
 
 @njit(cache=True, parallel=True)
-def puff(img, A, B, N, cx, cy, rad, long, floor, spin, mirror, col, row, thick, wear, deep, light, dark, fire):
-    """One lit puff over the picture. `light` is a colour for each of the six stored sides."""
+def puff(img, A, B, N, cx, cy, rad, long, floor, spin, mirror, col, row, thick, wear, deep, light, dark, fire, back=-1e9, ahead=1e9):
+    """One lit puff over the picture. `light` is a colour for each of the six stored sides. `back` and `ahead` are how far
+    from the centre along the long side, in pixels, it may be drawn."""
     H, W = img.shape[:2]; c, s = math.cos(spin), math.sin(spin); r = rad * 1.45 * max(1., long)
     for y in prange(max(0, int(cy - r)), min(H, floor, int(cy + r) + 1)):
         t = np.zeros(8)
         for x in range(max(0, int(cx - r)), min(W, int(cx + r) + 1)):
             u, v = (x + .5 - cx) / rad, (cy - y - .5) / rad; p, q = u * c + v * s, (-u * s + v * c) / long
             if mirror: p = -p
-            if abs(p) >= .985 or abs(q) >= .985: continue
+            if abs(p) >= .985 or abs(q) >= .985 or not back <= q * long * rad <= ahead: continue
             fx, fy = (p + 1) / 2 * N - .5 + col * N, (1 - q) / 2 * N - .5 + row * N; i, j = int(fx), int(fy); a, b = fx - i, fy - j; t[:] = 0.
             for k in range(4):
                 w = (a if k & 1 else 1 - a) * (b if k > 1 else 1 - b)
@@ -232,8 +233,8 @@ def flight(got, A, B, N, deep, lights):
             # Each panel is centred on the middle height of what it shows.
             base = head[1] if wider == 1 else (min(p['y'] for p in q) + max(p['y'] for p in q)) / 2 if q else 0.
             for p in q:
-                ax, ay = p['axis'][0], p['axis'][1]; long = p['stretch'] * math.hypot(ax, ay); k = p['shape']; rad = p['size'] * m * wider
-                puff(panel, A, B, N, (p['x'] - x0) * m, PH / 2 - (p['y'] - base) * m, rad, max(1., long / wider), 9999, p['spin'], p['mirror'], k % 4, k // 4, p['thick'], p['wear'], deep, lights(p), np.array(p['dark']), p['fire'])
+                ax, ay = p['axis'][0], p['axis'][1]; seen = math.hypot(ax, ay); long = p['stretch'] * seen; k = p['shape']; rad = p['size'] * m * wider
+                puff(panel, A, B, N, (p['x'] - x0) * m, PH / 2 - (p['y'] - base) * m, rad, max(1., long / wider), 9999, p['spin'], p['mirror'], k % 4, k // 4, p['thick'], p['wear'], deep, lights(p), np.array(p['dark']), p['fire'], p['ends'][0] * seen * m, p['ends'][1] * seen * m)
         row[:, LEFT:LEFT + 6] = 0; rows.append(row); rows.append(np.zeros((3, LEFT + RIGHT + 6, 3)))
     return np.concatenate(rows)
 

@@ -20,7 +20,9 @@ const lay = (axis) => Math.atan2(-axis[0], axis[1]);
 /** The puffs of blast `name`, `t` seconds after it starts, far ones first is left to the caller. `share` below 1 keeps
  *  only that part of each count and makes the puffs a little larger, for a phone. Positions are metres from the blast.
  *  A missile takes `path(seconds)`, where it was at that moment, and `burn`, when its motor stopped. Puffs laid along
- *  the path carry `axis`, the direction of their long side; `stretch` is that side over the short one. */
+ *  the path carry `axis`, the direction of their long side; `stretch` is that side over the short one; and `ends`, how
+ *  far back and forward of the centre along `axis`, in metres, they may be drawn, so that none runs past the missile or
+ *  behind where it was launched. */
 export function puffsAt(info, name, t, { seed = 1, share = 1, wind = [0, 0], path = null, burn = info.blasts[name].burn } = {}) {
   const blast = info.blasts[name], way = path ?? ((s) => [s * blast.speed, 0, 0]), out = [];
   blast.parts.forEach((p, part) => {
@@ -29,7 +31,7 @@ export function puffsAt(info, name, t, { seed = 1, share = 1, wind = [0, 0], pat
       const at = way(t), { axis } = stretchOf(way, Math.max(0, t - .01), Math.max(.01, t));
       const size = mix(p.size[0], p.size[1], 1 - Math.exp(-t / p.size[2])), back = size * p.stretch[0] * .5;
       out.push({ id: part * 100000, born: 0, part: p.name, shape: p.shapes[0], size, x: at[0] - axis[0] * back, y: at[1] - axis[1] * back, z: at[2] - axis[2] * back, axis,
-        spin: lay(axis), mirror: false, stretch: p.stretch[0], thick: p.thick, wear: 0, dark: p.dark, fire: p.fire[0] });
+        spin: lay(axis), mirror: false, stretch: p.stretch[0], ends: [-size * p.stretch[0], back], thick: p.thick, wear: 0, dark: p.dark, fire: p.fire[0] });
       return;
     }
     // A part either throws `count` puffs, or lays one along the path every `every` seconds while the motor burns.
@@ -48,10 +50,16 @@ export function puffsAt(info, name, t, { seed = 1, share = 1, wind = [0, 0], pat
       if (p.fall > .5 && y < -size * .8) continue;
       let stretch = p.stretch ? mix(p.stretch[0], p.stretch[1], Math.min(1, f * 2)) : 1;
       // Long enough that its solid middle, `reach` of its length, meets the puffs either side of it.
-      if (laid) stretch = Math.max(stretch, laid.long / 2 / (p.reach * size));
+      let ends;
+      if (laid) {
+        stretch = Math.max(stretch, laid.long / 2 / (p.reach * size));
+        // Cut at the missile and at the launch point. Only the puffs laid next to either can reach it.
+        const half = size * stretch, head = Math.min(t, burn), at = (s) => Math.max(-half, Math.min(half, way(s).reduce((sum, v, i) => sum + (v - laid.middle[i]) * laid.axis[i], 0)));
+        ends = [start < 2 * gap ? at(0) : -half, head - start <= 3 * gap ? at(head) : half];
+      }
       out.push({ id: part * 100000 + k, born: start, part: p.name, shape: p.shapes[Math.floor(r(6) * p.shapes.length) % p.shapes.length], size, x: from[0] + away[0] * p.at[0] + away[0] * p.speed[0] * push * slowed + wind[0] * age * Math.min(1, age), y, z: from[2] + away[1] * p.at[0] + away[1] * p.speed[0] * push * slowed + wind[1] * age * Math.min(1, age),
         // Smoke may turn and be mirrored; what falls stays upright and is only mirrored; a trail lies along its path.
-        axis: laid?.axis, spin: laid ? lay(laid.axis) : p.upright ? 0 : (r(7) * 2 - 1) * Math.PI + (r(8) - .5) * .5 * age, mirror: r(9) > .5, stretch, thick: p.thick * soft * (1 - f * f * .75), wear: p.wear * f ** 1.3, dark: p.dark, fire: p.fire[0] * Math.pow(.5, age / p.fire[1]) * soft });
+        axis: laid?.axis, spin: laid ? lay(laid.axis) : p.upright ? 0 : (r(7) * 2 - 1) * Math.PI + (r(8) - .5) * .5 * age, mirror: r(9) > .5, stretch, ends, thick: p.thick * soft * (1 - f * f * .75), wear: p.wear * f ** 1.3, dark: p.dark, fire: p.fire[0] * Math.pow(.5, age / p.fire[1]) * soft });
     }
   });
   return out;
