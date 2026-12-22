@@ -72,7 +72,7 @@ try {
       if (await run('!!window.slice?.ready')) break; if (Date.now() > stop - 1000) throw new Error('the page was not ready in time: ' + await run('document.getElementById("say")?.textContent ?? document.body.innerText.slice(0,300)')); if (logs.some((l) => l.startsWith('exception'))) break; await sleep(150);
     }
     report.ready = { serverBytes: sent, gpu: await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'), webgpu: await run('"gpu" in navigator') }; save();
-    if (flag('--drive')) {
+    if (flag('--drive') || angle === 'd3d11') {
       await sleep(2500); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('page', 'data:image/png;base64,' + data);
       const key = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k }, sessionId);
       await key('keyDown', 'ShiftLeft', 'Shift'); await sleep(14000); await key('keyDown', 'KeyS', 's'); await sleep(9000); await key('keyUp', 'KeyS', 's'); await sleep(3000);
