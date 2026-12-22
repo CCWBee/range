@@ -68,7 +68,7 @@ thesis, tokens and the primitive registry.
   `og-range-card-2026-11-04.mp4` (og:video, a 6 s loop whose frame 0 is that card, made by
   `tools/thumb/loop.py` on branch `look`), both 1200 × 630.
   `index.html` names them in its `og:` and `twitter:` tags, directly after the meta description so
-  they sit inside the first 4,096 bytes of the 23.3 MB desktop bundle; `tools/build.py` asserts that
+  they sit inside the first 4,096 bytes of the 25.2 MB desktop bundle; `tools/build.py` asserts that
   for both bundles and copies the folder to `dist/social/`. To replace them, add new files with a new
   dated name (the Worker caches `/social/*` for a year as immutable, so a name is never reused),
   change the URLs and the alt text in `index.html`, and leave the old files until the new ones
@@ -137,7 +137,7 @@ no pill labels, no decorative dots, no emoji icons.
   `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
   shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
   `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight`, `qa_black_frames`, `qa_fleet`, `qa_east_coast`,
-  `qa_pause_menu`, `qa_refinement` and `qa_play` all read the design library's `cdp.mjs` from
+  `qa_pause_menu`, `qa_refinement`, `qa_play`, `qa_models` and `qa_wyvern` all read the design library's `cdp.mjs` from
   `$JFD_DESIGN_QA`, which the runner sets.
 - Play QA: `node tools/qa_play.mjs [dist-dir] [out-dir]` parks both aircraft on both tiers, drives the
   same take-off roll at 30 and 60 frames, and checks the map camera, rocket damage and the target bar.

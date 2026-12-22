@@ -1,11 +1,14 @@
 // The Wyvern in the built page: eight angles, the gear going down, the stores, beside the Typhoon, and the chase
 // camera in flight, on both tiers, with the draw calls and triangles the aircraft adds to a frame.
 //
-//   node tools/qa_wyvern.mjs --out DIR [--dist DIR] [--tier desktop|mobile] [--poses a,b]
+//   node tools/qa_wyvern.mjs --out DIR [--dist DIR] [--tier desktop|mobile] [--poses a,b] [--measure] [--angle d3d11 --frames 200]
 //
-// Fails on a console error. Captures of two builds are comparable only from one job; run it through a runner
+// Fails on a console error, and on a shader that is first built after the aircraft is chosen, as the throttle opens;
+// --measure prints that count for an older build without failing on it. --frames takes no pictures and times the
+// chase view with the aircraft and without it, which means something only on a GPU (--angle d3d11). Captures of two builds are comparable only from one job; run it through a runner
 // that sets JFD_DESIGN_QA.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
@@ -13,7 +16,14 @@ const args = process.argv.slice(2);
 const flag = (name, fallback = null) => { const i = args.indexOf(name); return i < 0 ? fallback : args[i + 1]; };
 const out = path.resolve(flag('--out', 'out/wyvern-qa')), only = flag('--poses')?.split(',');
 mkdirSync(out, { recursive: true });
-const cdp = process.env.JFD_DESIGN_QA ? pathToFileURL(path.join(process.env.JFD_DESIGN_QA, 'cdp.mjs')).href : new URL('../../design/tools/qa/cdp.mjs', import.meta.url).href;
+let cdp = process.env.JFD_DESIGN_QA ? pathToFileURL(path.join(process.env.JFD_DESIGN_QA, 'cdp.mjs')) : new URL('../../design/tools/qa/cdp.mjs', import.meta.url);
+if (flag('--angle')) { // the shared harness draws in software: a copy of it that asks for the GPU
+  const text = readFileSync(cdp, 'utf8'), gpu = text.replace('--use-angle=swiftshader', '--use-angle=' + flag('--angle')).replace("'--enable-unsafe-swiftshader', ", '');
+  if (gpu === text) throw new Error('the harness no longer names its renderer');
+  const copy = path.join(tmpdir(), `range-cdp-${process.pid}.mjs`);
+  writeFileSync(copy, gpu); cdp = pathToFileURL(copy);
+}
+cdp = cdp.href;
 const { launch, sleep } = await import(cdp);
 
 // `eye` and `at` are in the aircraft's own frame. `gear` 0 to 1, `spool` turns the propellers.
@@ -26,6 +36,12 @@ const POSES = {
   'ramp-gear': { eye: [5.6, -1.2, -7], at: [0.6, -0.9, -0.6], gear: 1, ramp: true, spool: 0 },
   'gear-100': { eye: [5, -5, -12], gear: 1 }, 'gear-070': { eye: [5, -5, -12], gear: 0.7 }, 'gear-045': { eye: [5, -5, -12], gear: 0.45 },
   'gear-020': { eye: [5, -5, -12], gear: 0.2 }, 'gear-000': { eye: [5, -5, -12], gear: 0 },
+  // Straight up at the wing, wheels away and nothing hung on it: no well may show.
+  'wells-shut': { eye: [0.4, -9, 0.4], at: [0, 0, 0.3], bare: true }, 'wells-shut-quarter': { eye: [5, -5, -7], at: [0, 0, 0], bare: true },
+  // The changeover from blades to blur, and full power.
+  'spool-006': { eye: [6, 1.6, -9.5], at: [0, 0, -4.2], spool: .06 }, 'spool-009': { eye: [6, 1.6, -9.5], at: [0, 0, -4.2], spool: .09 },
+  'spool-011': { eye: [6, 1.6, -9.5], at: [0, 0, -4.2], spool: .11 }, 'spool-030': { eye: [6, 1.6, -9.5], at: [0, 0, -4.2], spool: .3 },
+  'spool-100': { eye: [6, 1.6, -9.5], at: [0, 0, -4.2], spool: 1 },
   'controls': { eye: [9, 7, 13], controls: { elevon: -0.3, aileron: 0.3, rudderAngle: -0.35 } },
   'beside': { eye: [14, 5, -24], at: [-7, 0, 1], beside: [-15, 0, 0] },
   'beside-ramp': { eye: [13, 2.2, -20], at: [-7, -0.4, 1], beside: [-15, 0, 0], gear: 1, ramp: true, spool: 0 },
@@ -47,6 +63,8 @@ window.__pose = (p) => {
     window.__choose(type); r.stage(p.ramp ? 'ramp' : 'cloud'); r.input.keys.clear(); r.input.devCamera = true;
     if (!p.ramp) f.attitude.identity();
     f.gearPosition = p.gear || 0; f.spool = p.spool ?? .75; f.reheat = 0; Object.assign(f, p.controls || { elevon: 0, aileron: 0, rudderAngle: 0 });
+    const w = r.aircraft.wyvern;
+    if (w?.torpedo) { r.aircraft.resetStores(); r.aircraft.resetRockets(); if (p.bare) { w.torpedo.visible = false; for (const m of w.rockets) m.visible = false; } }
     r.aircraft.update(1/60, f, r.camera, 0);
   };
   if (p.beside) {
@@ -68,6 +86,24 @@ window.__pose = (p) => {
   r.world.oceanMaterial.uniforms.time.value = 40;
   r.aircraft.root.visible = false; const without = count(); r.aircraft.root.visible = true; const all = count();
   return { calls: all[0] - without[0], triangles: all[1] - without[1], frameCalls: all[0] };
+};
+// The shader programs at the end of loading, once the aircraft is chosen, parked at idle and as the throttle opens, with
+// the time each of those frames took.
+window.__programs = () => {
+  const r = range, f = r.flight, count = () => r.renderer.info.programs.length, out = { loaded: count() };
+  const frame = (name) => { const from = count(), t = performance.now(); r.renderOnce(0); r.renderer.getContext().finish(); out[name] = { ms: Math.round(performance.now() - t), built: r.renderer.info.programs.slice(from).map((p) => p.name) }; };
+  r.input.running && r.returnToMenu(); frame('menu'); r.setAircraft('wyvern'); frame('chosen'); r.stage('ramp'); frame('parked');
+  for (const spool of [.05, .12, 1]) { f.spool = spool; f.throttle = spool; frame('spool' + spool); }
+  out.late = ['parked', 'spool0.05', 'spool0.12', 'spool1'].flatMap((k) => out[k].built);
+  return out;
+};
+window.__time = (frames) => {
+  const r = range; window.__fly(0, 1); r.input.setPaused(true); r.input.devCamera = false; const gl = r.renderer.getContext();
+  const run = (on) => { r.aircraft.wyvern.root.visible = on; const t = []; for (let i = 0; i < frames + 20; i++) { r.renderer.shadowMap.needsUpdate = true; const t0 = performance.now(); r.post.render(r.scene, r.camera, 40, 0); gl.finish(); if (i >= 20) t.push(performance.now() - t0); } t.sort((a, b) => a - b); return +t[t.length >> 1].toFixed(2); };
+  const g = gl.getExtension('WEBGL_debug_renderer_info');
+  const out = { with: [], without: [], gpu: g ? gl.getParameter(g.UNMASKED_RENDERER_WEBGL) : '?' };
+  for (let k = 0; k < 3; k++) { out.with.push(run(true)); out.without.push(run(false)); }
+  return out;
 };
 // Flown by the page itself for a few seconds towards an aim, then drawn from its own camera.
 window.__fly = (turn, seconds) => {
@@ -91,6 +127,13 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     await page.eval(HELPERS); await sleep(800);
     await page.eval(`document.getElementById('cover')?.remove(); true`);
     report[tier] = {};
+    if (flag('--frames')) {
+      report[tier].time = await page.eval(`window.__time(${+flag('--frames')})`);
+      console.log(JSON.stringify({ tier, medianFrameMs: report[tier].time })); continue;
+    }
+    const programs = report[tier].programs = await page.eval('window.__programs()');
+    console.log(JSON.stringify({ tier, programs }));
+    if (programs.late.length && !args.includes('--measure')) { failed = true; console.log(`FAIL ${tier}: shaders first built in play: ${programs.late}`); }
     const shoot = async (name, code, ui) => {
       const got = await page.eval(`(()=>{try{window.__ui(${ui});return ${code};}catch(e){return {error:String(e&&e.stack||e)};}})()`);
       if (got.error) failed = true;
@@ -106,4 +149,5 @@ for (const [tier, spec] of Object.entries(TIERS)) {
   } finally { await chrome.close(); }
 }
 writeFileSync(path.join(out, 'counts.json'), JSON.stringify(report, null, 1));
+console.log(failed ? 'FAIL the Wyvern in the built page' : 'PASS the Wyvern in the built page');
 process.exit(failed ? 1 : 0);
