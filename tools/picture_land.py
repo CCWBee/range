@@ -321,6 +321,7 @@ if __name__ == '__main__':
       for f in os.listdir(out):
           if f.endswith('.tile'): os.remove(f'{out}/{f}')
     from multiprocessing import Pool
+    from picture_land import job  # by its own name, so that what is compiled can be read back by the other scripts
     t = time.time(); made = []; top = {}
     if only: top = {(i, j): kept(3, i, j) for i in range(8) for j in range(8) if (i, j) not in only}
     with Pool(int(sys.argv[3]) if len(sys.argv) > 3 else 6) as p:
