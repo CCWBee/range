@@ -26,6 +26,9 @@ def ground(xs, zs, base, sd, rocky, out):
             c = fbm2(x / 44, z / 44, 101, 4.0, .5)
             n = 1.25 * sst(-.12, .5, c + .5 * fbm2(x / 150, z / 150, 111, 3.0)) - .42 + .34 * fbm2(x / 11, z / 11, 102, 4.0, .55)
             m = fbm2(x / 150, z / 150, 111, 3.0)
+            # Granite breaks into blocks: flat tops, steep sides, and slots along two sets of joints.
+            f = n * 3.6 + .5 * n2(x / 19, z / 19, 103); fl = np.floor(f); n = .42 * n + .58 * (fl + sst(.30, .74, f - fl)) / 3.6
+            n -= .20 * max(0.0, 1 - abs(n2((x + .6 * z) / 15, (z - .6 * x) / 34, 104)) * 6) + .16 * max(0.0, 1 - abs(n2((x - .5 * z) / 31, (z + .5 * x) / 13, 105)) * 6)
             e = max(0.0, -d)
             reach = 26 + 60 * max(0.0, m + .25) + 170 * cor * max(0.0, m + .42)
             p = SEA + n * (4.8 + 3.2 * cor) + m * 5 + 1.4 - 4.6 * e / reach
@@ -134,7 +137,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, 
                 t = max(sst(42, 14, d + 24 * mid), sst(.62, .95, slope[j, i] + .2 * e)) * min(1.0, rk * 1.4)
                 q = sst(5.2, 1.6, y + 1.8 * e)
                 lich = sst(.1, .4, e) * (1 - q)
-                br = (96 + 14 * lich) * (1 - q) + 40 * q; bg = (80 + 11 * lich) * (1 - q) + 40 * q; bb = (69 + 0 * lich) * (1 - q) + 41 * q
+                br = (77 + 17 * lich) * (1 - q) + 35 * q; bg = (69 + 15 * lich) * (1 - q) + 36 * q; bb = (63 + 4 * lich) * (1 - q) + 38 * q
                 s = max(.25, .86 + .7 * c + .18 * fin)
                 r += (br * s - r) * t; g += (bg * s - g) * t; b += (bb * s - b) * t; m = m * (1 - t) + t * 2.0 * c
                 pl = sst(.34, .48, -c + .6 * e) * q * sst(.4, 1.4, y); w = max(w * (1 - t), t * (.18 + .3 * q + .5 * pl)); m *= 1 - pl * t

@@ -6,6 +6,7 @@ import { Instructor } from '../../control.js';
 import { shared, SEA } from './glsl.js';
 import { Land } from './land.js';
 import { buildSky, buildSea } from './sea.js';
+import { POSES, stage, frame, wetWork } from './stage.js';
 import { loadKit, Jet, buildHouses, buildPlants, buildPavement, buildLamps, buildAirfield, Banks, layBanks } from './models.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rad = THREE.MathUtils.degToRad;
@@ -74,25 +75,12 @@ function chase(dt) {
 }
 
 // ---- one frame -------------------------------------------------------------------------------------
-const forward = V3(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const forward = V3();
 let clock = 0, uploads = 1;
-function shadeAndSpray() {
-  const p = flight.position, u = pavement.material.uniforms; euler.setFromQuaternion(flight.attitude);
-  u.jet.value.set(p.x, p.y, p.z, -euler.y); u.power.value = flight.reheat;
-  for (const [i, x] of [-.576, .576].entries()) u.fires.value[i].set(x, -.1, 7.4).applyQuaternion(flight.attitude).add(p);
-  // Water thrown up off the runway by the jet pipes at low height.
-  const low = clamp(1 - (p.y - 2) / 22, 0, 1) * clamp((flight.reheat - .1) * 2, 0, 1) * (p.x > -40 && p.x < 60 && p.z < -380 && p.z > -1850 ? 1 : .0), n = spray.puffs.length;
-  spray.mesh.visible = low > .01;
-  if (low > .01) spray.puffs.forEach((q, i) => {
-    const life = (i / n + clock * .9) % 1, side = Math.sin(i * 12.9898) , lift = Math.abs(Math.sin(i * 78.233)), back = 9 + 34 * life + 4 * lift;
-    const at = V3(side * (1.2 + 9 * life), 0, back).applyAxisAngle(V3(0, 1, 0), euler.y);
-    q[0] = p.x + at.x; q[1] = .4 + lift * (1 + 5.5 * life); q[2] = p.z + at.z; q[3] = 2.2 + 6 * life; q[4] = 8 + i % 8; q[5] = i; q[6] = low * .34 * Math.sin(Math.PI * Math.min(1, life * 1.05)) ** .7; q[7] = 1.4;
-  });
-}
 function draw() {
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
-  jet.update(flight); shadeAndSpray();
+  jet.update(flight); wetWork(flight, clock, pavement, spray);
   land.update(camera, renderer, uploads); plants?.update(camera.position);
   shared.veil.value = banks.update(camera.position, forward); if (spray.mesh.visible) spray.update(camera.position, forward);
   renderer.render(scene, camera);
@@ -105,31 +93,9 @@ async function settle(limit = 90000) {
 }
 
 // ---- staged views ----------------------------------------------------------------------------------
-// Aircraft: place, heading, pitch and bank in degrees, speed. Camera: distance, how far above the tail line,
-// its own tilt, swing round the aircraft, field of view.
-const POSES = {
-  ramp: { at: [11.3, 0, -476.3], heading: 0, speed: 0, gear: 1, power: 0, cam: [18, 22.5, -9.8, 0, 50] },
-  takeoff: { at: [11.3, 3.6, -900], heading: 1, pitch: 9, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [20.5, 11.5, -3.8, -4, 50] },
-  cloud: { at: [130, 880, 5450], heading: -1, pitch: 5, bank: 0, speed: 200, gear: 0, power: 1.12, cam: [20.5, 17, -6, 0, 50] },
-  bomb: { at: [900, 270, 560], heading: -96, pitch: 1, bank: -8, speed: 155, gear: 0, power: .96, cam: [31, 21.5, -14, -5, 50], loose: [2.2, -13, 3] },
-  landing: { at: [11.3, 32, -100], heading: 0, pitch: 6, speed: 84, gear: 1, power: .5, cam: [16.8, 23, -11.8, 0, 50] },
-  'coast-low': { at: [2790, SEA + 60, 3230], heading: -42, pitch: 2, bank: -6, speed: 150, gear: 0, power: .9, cam: [30, 9, -3.5, -6, 52] },
-  'town-far': { at: [2500, SEA + 900, 1500], heading: 4, pitch: 2, bank: 0, speed: 180, gear: 0, power: .85, cam: [30, 14, -7.5, 0, 50] },
-};
 let held = false;
-function putAt(p) {
-  flight.reset(); const h = rad(p.heading);
-  flight.position.set(p.at[0], p.at[1] || flight.position.y, p.at[2]);
-  flight.attitude.setFromEuler(new THREE.Euler(rad(p.pitch || 0), -h, -rad(p.bank || 0), 'YXZ'));
-  flight.velocity.set(Math.sin(h), 0, -Math.cos(h)).multiplyScalar(p.speed); flight.gear = !!p.gear; flight.gearPosition = p.gear; flight.throttle = flight.spool = p.power; flight.reheat = p.power > 1 ? 1 : 0;
-  flight.surfaces.nozzle = clamp(p.power, 0, 1); if (p.speed) { flight.grounded = flight.onGround = false; flight.airborneTime = 5; for (const l of flight.legs) l.compression = 0; flight.surfaces.canardL = flight.surfaces.canardR = -.06; }
-  rig.fresh = true;
-}
-function look(p) {
-  const [distance, above, tilt, swing, fov] = p.cam, h = rad(p.heading), a = rad(above), s = h + rad(swing);
-  camera.position.set(flight.position.x - Math.sin(s) * Math.cos(a) * distance, flight.position.y + .4 + Math.sin(a) * distance, flight.position.z + Math.cos(s) * Math.cos(a) * distance);
-  camera.rotation.set(rad(tilt), -h - rad(swing) * .55, 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix();
-}
+const putAt = (p) => { stage(flight, p); rig.fresh = true; }, look = (p) => frame(camera, flight, p);
+// Holds one of the fixed views once everything it needs has arrived.
 async function pose(name) {
   const p = POSES[name]; if (!p) throw new Error(`No pose called ${name}. The poses are ${Object.keys(POSES).join(', ')}.`);
   held = true; clock = 40; putAt(p); look(p); jet.root.visible = true; jet.loose.visible = !!p.loose;

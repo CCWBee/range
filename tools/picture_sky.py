@@ -65,16 +65,18 @@ def behind(e, az, open_, glow):
     return out
 
 @njit(cache=True, parallel=True)
-def render(W, H, img, j0, j1):
+def render(W, H, img, j0, j1, i0, i1):
     lin = 2.0
     for j in prange(j0, j1):
         e = 90 * ((j + 0.5) / H) ** 1.4
         se = np.sin(np.radians(e)); ce = np.cos(np.radians(e))
         de = np.radians(90 * 1.4 * ((j + 0.5) / H) ** 0.4 / H)
-        for i in range(W):
+        for i in range(i0, i1):
             az = (i + 0.5) / W * 360
             sa = np.sin(np.radians(az)); ca = np.cos(np.radians(az))
             open_, glow = slot(az)
+            # Which of the two bright quarters lights the cloud on this heading.
+            turn = sst(162, 198, az) * (1 - sst(288, 342, az))
             far = 150000 * (1 - open_) + (26000 + 9000 * n2(3 + 2.6 * sa, 3 + 2.6 * ca, 41) - 5500 * glow) * open_
             bg = behind(e, az, open_, glow)
             t0 = BASE / se; t1 = min(TOP / se, 90000.0)
@@ -93,9 +95,9 @@ def render(W, H, img, j0, j1):
                     if d <= 0.003: continue
                     # Light through the cloud above, and along the ground from the slot.
                     up = field(x, y + 140, z, 3.0, far) * 140 + field(x, y + 380, z, 2.0, far) * 300
-                    gx = 0.62; gz = -0.78
-                    if az > 180 and az < 315: gx = -0.97; gz = 0.2
-                    side = field(x + gx * 330, y - 30, z + gz * 330, 3.0, far) * 330 + field(x + gx * 1200, y - 80, z + gz * 1200, 2.0, far) * 900
+                    side = 0.0
+                    if turn < 1: side += (1 - turn) * (field(x + 205, y - 30, z - 257, 3.0, far) * 330 + field(x + 744, y - 80, z - 936, 2.0, far) * 900)
+                    if turn > 0: side += turn * (field(x - 320, y - 30, z + 66, 3.0, far) * 330 + field(x - 1164, y - 80, z + 240, 2.0, far) * 900)
                     lu = np.exp(-up * 0.0125); ls = np.exp(-side * 0.0085)
                     hgt = (y - BASE) / (TOP - BASE)
                     near = np.exp(-max(0.0, far - t * ce) / 9000)
@@ -119,7 +121,7 @@ if __name__ == '__main__':
     set_num_threads(8)
     img = np.zeros((H, W, 3), np.float32)
     t = time.time()
-    render(W, H, img, 0, H)
+    render(W, H, img, 0, H, 0, W)
     print('march', round(time.time() - t), 's', img.reshape(-1, 3).mean(0), np.isnan(img).sum())
     np.save(out + '.npy', img)
     rng = np.random.default_rng(1)

@@ -33,11 +33,13 @@ export function buildSea(scene, far, near, { waves = 24 } = {}) {
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geometry.setIndex(index);
   // Each wave: direction times wave number, steepness, speed, phase. Long swell from the open west (+z), chop
   // spread more and more widely about it.
-  const random = seeded(77), sum = [];
+  const random = seeded(77), sum = []; let last = -1;
   for (let i = 0; i < waves; i++) {
-    const t = i / (waves - 1), length = 165 * Math.pow(.62 / 165, t) * (.85 + .3 * random()), k = 2 * Math.PI / length;
-    const angle = -Math.PI / 2 + .22 + (random() + random() - 1) * (.35 + 1.35 * t);
-    const steep = (.026 + .030 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * (i < 3 ? .8 : 1);
+    const t = i / (waves - 1), length = 120 * Math.pow(.5 / 120, t) * (.92 + .16 * random()), k = 2 * Math.PI / length;
+    const angle = -Math.PI / 2 + .22 + (random() + random() - 1) * (.7 + 1.9 * t);
+    const steep = i < 4 ? .015 : .024 + .066 * Math.sin(Math.PI * Math.min(1, t * .86)) ** 1.5;
+    const band = length > 34 ? 0 : length > 10 ? 1 : length > 2.8 ? 2 : 3;
+    if (band !== last) sum.push(`q=p+b${band}*${[7, 9, 2.8, .75][band]};group=1.+${[.45, .7, .75, .7][band]}*b${band}.x+.3*b0.y;`); last = band;
     sum.push(`wave(vec2(${(Math.cos(angle) * k).toFixed(5)},${(Math.sin(angle) * k).toFixed(5)}),${steep.toFixed(4)}*${t > .35 ? 'gust' : '1.'},${Math.sqrt(9.81 * k).toFixed(3)},${(random() * 6.28).toFixed(2)});`);
   }
   const m = material({
@@ -50,10 +52,13 @@ vec3 shoreAt(vec2 p){
  if(min(e.x,e.y)>.004){vec3 t=textureLod(shoreNear,b,0.).rgb;float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*260.,t.gb);}
  e=min(a,1.-a);if(min(e.x,e.y)<0.)return vec3(600.,0.,1.);
  vec3 t=textureLod(shoreFar,a,0.).rgb;float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*600.,t.gb);}
+// Foam lies in a net of torn threads, not in blots.
+float foamNet(vec2 p,int n){float s=0.,a=.5;p+=vec2(noise(p*.6+5.),noise(p*.6+25.))*.7;for(int i=0;i<n;i++){float k=noise(p);s+=a*(1.-3.2*abs(k));p=TURN*p+7.3;a*=.55;}return s*.9;}
 vec2 slope=vec2(0.),q,vh;float lost=0.,crest=0.,along,across,group;
 void wave(vec2 k,float A,float om,float ph){
- float l=length(k),f=abs(dot(k,vh))*along,s=abs(k.x*vh.y-k.y*vh.x)*across,w=exp(-.28*(f*f+s*s)),a=dot(k,q)-om*time+ph;
- slope+=k/l*A*cos(a)*w*group;lost+=.5*A*A*(1.-w*w);crest+=sin(a)*A*w;}
+ float l=length(k),f=abs(dot(k,vh))*along*.62,s=abs(k.x*vh.y-k.y*vh.x)*max(across,along*.34),w=exp(-.20*(f*f+s*s)),a=dot(k,q)-om*time+ph;
+ // Crests are narrower than troughs, more so as a wave steepens.
+ float s1=sin(a),e=exp(.95*(s1-1.));slope+=k/l*A*1.9*cos(a)*e*w*group;lost+=.62*A*A*(1.-w*w);crest+=(e-.45)*A*1.6*w;}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;vec2 p=wp.xz;
  across=d*pixel;along=across/max(.004,-V.y);vh=normalize(V.xz+1e-5);
@@ -61,8 +66,9 @@ void main(){
  // Wind lies unevenly on the water: long lanes and patches of rougher and smoother sea.
  float lane=fbm(vec2(p.x*.00042+p.y*.0001,p.y*.0013)+3.,3)+.6*noise(p*.0052);
  float gust=clamp(1.+1.15*lane,.35,1.9)*mix(.55,1.,smoothstep(20.,260.,off));
- q=p+vec2(noise(p*.011),noise(p*.011+50.))*9.+vec2(noise(p*.07+9.),noise(p*.07-9.))*1.1;
- group=1.+.55*noise(p*.0067+vec2(0.,time*.02));
+ // No crest runs straight for long: each band of waves is bent and broken up by drifting noise of its own size.
+ vec2 b0=vec2(noise(p*.0045),noise(p*.0045+50.)),b1=vec2(noise(p*.026+time*.03),noise(p*.026+70.)),b2=vec2(0.),b3=vec2(0.);
+ if(along<14.)b2=vec2(noise(p*.095-time*.05),noise(p*.095+90.));if(along<4.)b3=vec2(noise(p*.37+time*.12),noise(p*.37+30.));
  ${sum.join('\n ')}
  float sigma=sqrt(lost+.00012);
  vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
@@ -80,21 +86,21 @@ void main(){
  float white=0.;
  if(off<230.&&off>-30.){
   float fp=max(across,along*.35);
-  float lace=fbm(p*.23+vec2(time*.10,-time*.07),fp<.7?5:fp<2.?3:2),big=noise(p*.017+4.),mid=noise(p*.052-time*.03);
+  float lace=foamNet(p*.16+vec2(time*.05,-time*.04),fp<.5?5:fp<1.6?4:3),big=noise(p*.017+4.),mid=noise(p*.052-time*.03);
   float o=off+7.*mid+10.*big;
   float beat=o/27.+time*.085+.55*big,run=fract(beat),id=floor(beat);
   float line=smoothstep(.0,.10,run)*smoothstep(.62,.10,run)*step(.0,noise(p*vec2(.012,.012)+id*7.3)+.42);
   float surf=line*smoothstep(120.,45.,o)*(1.-rocky)*(.75+.7*lace);
   surf=max(surf,(1.-rocky)*smoothstep(9.,0.,o-3.+5.*sin(time*.4+big*5.))*(.55+lace));
   float swell=.5+.5*sin(time*.5+big*6.+off*.10);
-  float torn=rocky*smoothstep(26.+30.*max(0.,big),0.,off-5.*swell)*(.34+.3*swell+1.35*lace+.35*mid);
-  torn+=rocky*smoothstep(95.,10.,off)*smoothstep(.10,.42,lace+.5*mid-.12)*.55;
-  white=sat(max(smoothstep(.12,.75,surf),smoothstep(.16,.80,torn)))*mix(.5,1.,sh.z);
+  float torn=rocky*smoothstep(15.+22.*max(0.,big+.3*mid),0.,off-4.*swell)*(.36+.32*swell+.95*lace+.35*mid);
+  torn+=rocky*smoothstep(75.,6.,off)*smoothstep(.12,.75,lace+.75*big+.35*mid-.12)*.42;
+  white=sat(max(smoothstep(.12,.75,surf),smoothstep(.12,1.05,torn)))*mix(.5,1.,sh.z);
  }
  // A few crests break out at sea where the wind is strongest.
- float cap=smoothstep(.62,.80,noise(p*vec2(.055,.10)+vec2(time*.05,time*.22))+.32*lane)*smoothstep(5.,1.2,along*.5)*.55;
- white=max(white,cap*(.5+fbm(p*.6,3)));
- c=mix(c,fill(vec3(0,1,0))*1.05,sat(white)*.88);
+ float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;
+ if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*smoothstep(9.,2.,along)*.5);}
+ c=mix(c,fill(vec3(0,1,0))*vec3(1.42,1.36,1.28),sat(white)*.88);
  gl_FragColor=grade(air(c,wp),1.);
 }`,
   });

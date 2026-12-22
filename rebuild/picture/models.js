@@ -12,15 +12,15 @@ attribute vec3 color;varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
 void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=mat3(modelMatrix)*normal;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const SURFACE_FRAGMENT = `
 varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
-uniform vec3 base;uniform float metal,rough,mapped,power,nozzle,opacity,lamp;uniform sampler2D map;
+uniform vec3 base;uniform float metal,rough,mapped,power,nozzle,opacity,lamp,facade;uniform sampler2D map;
 void main(){
  vec3 N=normalize(wn),V=normalize(wp-cameraPosition);if(dot(N,V)>0.)N=-N;
  vec3 c=base;if(mapped>.5){vec4 t=texture2D(map,uvp);c*=lin(t.rgb);}
  float ao=shade.r;
  // Rain has streaked the paint along the airflow, and the metal is a little uneven.
- float grime=.5+.5*fbm(vec2(lp.x*5.,lp.z*.55+lp.y*2.),4);c*=mix(1.,.80+.36*grime,mapped);
+ float grime=.5+.5*fbm(vec2(lp.x*5.,lp.z*.55+lp.y*2.),4);c*=mix(1.,.84+.28*grime,mapped);
  vec3 light=fill(N)*mix(.35,1.,ao);
- vec3 R=reflect(V,N);float F=mix(.045,.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.6*rough);
+ vec3 R=reflect(V,N);float F=mix(.045,.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*rough);
  float lod=mix(1.5,7.6,sat(rough*1.25));
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
  vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.3,1.,ao);
@@ -30,16 +30,22 @@ void main(){
   o=mix(o,o*.45,.6);
   o+=power*inner*mix(vec3(1.3,.26,.035),vec3(1.9,.72,.20),smoothstep(.3,-.5,lp.z))*(.45+.75*ring*smoothstep(.62,-.2,lp.z));
  }
+ if(facade>.5&&abs(N.y)<.4){
+  // Rows of glazing between bands of wall, a few rooms lit.
+  float run=abs(N.x)>abs(N.z)?wp.z:wp.x,foot=distance(wp,cameraPosition)*pixel;vec2 g=vec2(run/3.4,(wp.y-.4)/3.9),id=floor(g),u=fract(g);vec2 aa=foot/vec2(3.4,3.9)+.01;
+  float w=smoothstep(.05,.05+aa.x,u.x)*smoothstep(.95,.95-aa.x,u.x)*smoothstep(.26,.26+aa.y,u.y)*smoothstep(.80,.80-aa.y,u.y);
+  o*=1.-.22*smoothstep(.88,.98,u.y);float lit=step(.70,hash(id+7.));
+  o=mix(o,skyAt(normalize(vec3(R.x,abs(R.y)+.1,R.z)),4.)*.35+lit*vec3(.80,.52,.26)*(.5+.6*hash(id*3.)),w*.92);}
  o+=lamp*base*3.;
  gl_FragColor=grade(air(o,wp),opacity);
 }`;
 
-export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, nozzle = false, opacity = 1, lamp = 0 }) {
+export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, nozzle = false, opacity = 1, lamp = 0, facade = 0 }) {
   return material({
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
       base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, mapped: { value: map ? 1 : 0 },
-      nozzle: { value: nozzle ? 1 : 0 }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp },
+      nozzle: { value: nozzle ? 1 : 0 }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade },
     },
   });
 }
@@ -95,7 +101,7 @@ export class Jet {
       if (name.startsWith('jet_nozzle')) { const s = surface({ colour: [.34, .33, .33], metal: .35, rough: .55, nozzle: true }); this.nozzles.push(s); return s; }
       if (cache[m]) return cache[m];
       const d = kit.materials[m];
-      if (m === 'raf_airframe') return cache[m] = surface({ colour: [1.06, 1.08, 1.10], metal: .08, rough: .52, map: skin });
+      if (m === 'raf_airframe') return cache[m] = surface({ colour: [2.15, 2.02, 1.90], metal: 0, rough: 1, map: skin });
       if (m === 'canopy') return cache[m] = surface({ colour: [.02, .025, .03], metal: 0, rough: .08, opacity: .86 });
       return cache[m] = surface({ colour: d.c, metal: d.m * .6, rough: d.r });
     };
@@ -261,7 +267,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
     fragmentShader: `varying vec3 wp;varying vec3 q;varying float tint,fade;uniform sampler2D atlas;
 void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a),.0001)+.5;if(a<.03)discard;
- vec3 c=lin(t.rgb)*mix(vec3(.74,.78,.76),vec3(1.16,1.05,.92),tint);
+ vec3 c=lin(t.rgb)*mix(vec3(.52,.56,.57),vec3(.86,.78,.72),tint);
  gl_FragColor=grade(air(c,wp),sat(a));}`,
   });
   for (const [i, j, first, count, lo, hi] of index) {
@@ -305,7 +311,7 @@ void main(){
  vec2 cell=g/bay,id=floor(cell),u=(fract(cell)-.5)*bay;
  float slab=hash(id+3.),slab2=hash(id+17.);float detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
  float n1=fbm(wp.xz*.055,4),n2=fbm(wp.xz*vec2(.62,.40)+9.,4),n3=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;
- vec3 c=mix(vec3(.036,.040,.047),vec3(.058,.063,.071),sat(.5+.55*(slab-.5)+n1*.6+.35*n2));
+ vec3 c=mix(vec3(.037,.037,.040),vec3(.060,.060,.065),sat(.5+.55*(slab-.5)+n1*.6+.35*n2));
  if(k>.5)c=vec3(.023,.024,.027)*(1.+.5*n2);
  c*=1.+.20*n3;
  // Joints between the slabs, dark and holding water, with the odd patch and crack.
@@ -317,7 +323,7 @@ void main(){
  if(runway){float ends=exp(-pow((z-210.)/170.,2.))+.8*exp(-pow((size.y-z-210.)/170.,2.));float lanes=exp(-pow((abs(x)-2.6)/1.7,2.))+.35*exp(-pow(x/5.,2.));c*=1.-.55*sat(ends*lanes*(.8+.5*n2));}
  // Water: it lies in the low slabs and thins to a sheen elsewhere.
  float low=n1*1.15+.42*n2+.62*(slab-.5)-.10*(k>.5?.5:0.)+.05*n3;
- float pool=smoothstep(.16,.30,low),sheen=smoothstep(-.42,.22,low);
+ float pool=smoothstep(.20,.34,low)*mix(.5,1.,sat(1.25-fz*.22)),sheen=smoothstep(-.42,.22,low);
  float paint=0.;vec3 pc=vec3(.42,.43,.42);
  if(runway){
   float w=fx*1.1+.01,wz=fz*1.1+.02,ax=abs(x),e0=min(z,size.y-z);
@@ -343,11 +349,11 @@ void main(){
  c=c*(1.-F*gloss)+mix(dull,clear,pool)*min(1.,F*gloss*lift)*mix(.45,1.,occ);
  // Reheat on the wet: a broad warmth and a long streak under the pipes.
  if(power>.01)for(int i=0;i<2;i++){
-  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.27,.05)*c*22./(3.+r2);
+  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.27,.03)*c*9./(3.+r2);
   vec3 im=vec3(fires[i].x,-fires[i].y,fires[i].z)-cameraPosition;float len=length(im);im/=len;
   float side=dot(cross(vec3(0,1,0),normalize(vec3(im.x,0.,im.z))),V),rise=V.y-im.y;
   float s=exp(-pow(side/(.55/len*mix(1.6,1.,pool)),2.))*exp(-pow(rise/(rise<0.?.115:.03),2.));
-  c+=power*vec3(1.,.33,.075)*s*(.10+.55*gloss)*(.75+.45*n2);
+  c+=power*vec3(1.,.31,.05)*s*(.10+.55*gloss)*(.75+.45*n2);
  }
  gl_FragColor=grade(air(c,wp),1.);
 }`,
@@ -365,7 +371,7 @@ export function buildLamps(scene, place, street) {
   for (let i = 0; i <= 10; i++) { const p = along(d, c, i / 10), q = along(a, b, i / 10); add(p[0], .25, p[1] + 2, 'green', .8, 1); add(q[0], .25, q[1] - 2, 'red', .8, 1); }
   for (let k = 1; k <= 6; k++) for (let i = -2; i <= 2; i++) add(10.5 + i * 3, -.2, -389 + 60 * k, 'white', .8);
   for (let i = 0; i < 4; i++) add(-22 - i * 6, .8, -690, i < 2 ? 'white' : 'red', 1.1, 1);
-  for (const [outer] of place.pave) { let run = 0; for (let i = 1; i < outer.length; i++) { const p = outer[i - 1], q = outer[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); for (; run < l; run += 34) { const s = along(p, q, run / l); if (s[0] > 42) add(s[0], .3, s[1], 'blue', .7, 1); } run -= l; } }
+  for (const [outer] of place.pave) { let run = 0; for (let i = 1; i < outer.length; i++) { const p = outer[i - 1], q = outer[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); for (; run < l; run += 61) { const s = along(p, q, run / l); if (s[0] > 42) add(s[0], .3, s[1], 'blue', .5, 1); } run -= l; } }
   for (const [x, y, z, k] of street) add(x, y, z, k === 2 ? 'cool' : 'warm', .85);
   const quad = new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
   const make = (list, mirrored) => {
@@ -377,7 +383,7 @@ export function buildLamps(scene, place, street) {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec4 at;attribute vec3 tone;varying vec2 q;varying vec3 c;uniform float pixel,veil;
 void main(){vec3 o=at.xyz;float d=distance(o,cameraPosition),lost=exp(-d/9000.-d*veil);
- vec4 p=viewMatrix*vec4(o,1.);float px=d*pixel,r=max(.55*at.w,px*2.1);float power=min(1.,pow(.55*at.w/(px*2.1),.8))*1.15;
+ vec4 p=viewMatrix*vec4(o,1.);float px=d*pixel,r=max(.17*at.w,px*1.9);float power=min(1.,pow(.75*at.w/(px*2.1),.8));
  ${mirrored ? `vec3 e=cameraPosition;float t=o.y/(o.y+e.y);vec3 hit=mix(o,e,t);
  vec4 base=projectionMatrix*viewMatrix*vec4(hit+vec3(0.,.05,0.),1.);p=viewMatrix*vec4(o.x,-o.y,o.z,1.);
  float graze=1.-abs(normalize(o-e).y);p.xy+=position.xy*vec2(r*.62,r*(1.+5.5*graze))-vec2(0.,r*2.2*graze);c=tone*power*lost*(.10+.42*pow(graze,6.));
@@ -416,7 +422,7 @@ void main(){
  cover*=smoothstep(SEA-10.,SEA+160.,wp.y)*.5+.5;
  float c=cos(spin),s=sin(spin);vec3 rx=right*c+up*s,ry=up*c-right*s;
  vec3 o=a.r*fill(-rx)+a.g*fill(rx)+a.b*fill(ry)*1.7+b.r*fill(-ry)+b.g*skyAt(normalize(-toward+vec3(0,.12,0)),6.6)*1.1+b.b*fill(toward);
- o*=.285;
+ o*=.20;o*=mix(1.12,.80,cover);
  gl_FragColor=grade(air(o,wp),1.)*cover;gl_FragColor.a=cover;
 }`,
     });
@@ -445,13 +451,15 @@ export function layBanks() {
     }
   };
   // The break the climb comes out of: a tall wall to the left, a shelf over it, rags below and to the right.
-  bank(-900, 1010, 3950, 420, 230, 900, 26, 330, .15); bank(-640, 760, 4650, 210, 170, 420, 18, 210, .35, .9); bank(-1500, 1120, 2300, 700, 150, 700, 18, 380, .2);
-  bank(-420, 700, 4860, 130, 80, 220, 12, 130, .8, .75); bank(520, 700, 4800, 170, 55, 330, 14, 140, .85, .7); bank(1750, 560, 2900, 620, 60, 480, 16, 260, .7, .8);
-  bank(1500, 1190, 2700, 600, 90, 500, 13, 300, .5, .9); bank(300, 1290, 1800, 900, 70, 500, 14, 280, .6, .8);
+  bank(-960, 980, 8350, 330, 260, 760, 30, 290, .1); bank(-600, 760, 9000, 190, 170, 260, 22, 165, .3, .95); bank(-2100, 1150, 6400, 700, 150, 700, 18, 380, .2);
+  bank(-190, 690, 9200, 80, 60, 110, 14, 75, .8, .8); bank(330, 715, 9150, 110, 26, 140, 16, 75, .85, .8); bank(1500, 470, 7600, 420, 30, 300, 12, 150, .75, .8);
+  bank(1150, 1330, 7300, 420, 60, 380, 13, 210, .3, .95); bank(-100, 1420, 7000, 600, 50, 400, 12, 220, .4, .85);
+  // Another over the bay, on the way in.
+  bank(-1650, 960, 3950, 420, 180, 700, 22, 290, .2); bank(1900, 900, 2300, 600, 90, 500, 14, 280, .5, .85);
   // Elsewhere, scattered low banks and rags under the deck.
   for (let k = 0; k < 34; k++) {
     const a = r() * 6.283, d = 2600 + 9000 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d;
-    if (Math.abs(x - 11) < 1300 && z > -2600 && z < 7000) continue;
+    if (Math.abs(x - 11) < 1300 + Math.max(0, z) * .35 && z > -2600) continue;
     const y = 640 + r() * 560, big = .6 + r();
     bank(x, y, z, 500 * big, 55 + 50 * big, 420 * big, Math.round(7 + 7 * big), 210 + 130 * big, .55, .85);
   }
@@ -459,7 +467,7 @@ export function layBanks() {
 }
 
 export function buildAirfield(scene, kit, place) {
-  const cache = {}, pick = (m) => cache[m] ||= surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r, lamp: m === 'landmark_window' ? 1 : 0 });
+  const cache = {}, pick = (m) => cache[m] ||= surface({ colour: kit.materials[m].c.map((v, i) => v * (m === 'landmark_white' ? [1.7, 1.55, 1.42][i] : .8)), metal: kit.materials[m].m * .4, rough: kit.materials[m].r, lamp: m === 'landmark_window' ? 1 : 0, facade: m === 'airport_render' ? 1 : 0 });
   for (const [name, x, z, turn] of [['tower', 370, -1175, 0], ['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0], ['windsock', -30, -520, 0], ['jersey_airport', 0, 0, 0], ['landmark_3', 0, 0, 0]]) {
     if (!kit.parts[name]) continue;
     const g = assemble({ ...kit, parts: { [name]: kit.parts[name].filter((p) => p.material !== 'landmark_rock') } }, name, pick);

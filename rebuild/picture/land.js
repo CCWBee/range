@@ -16,7 +16,7 @@ void main(){
  float foot=d*pixel/max(.12,-V.y),texel=place.z/512.;vec3 n=vec3(0,1,0);
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
  if(foot<texel*1.3&&d<1400.){
-  vec2 p=wp.xz;float s=0.,a=.30,w=texel*2.2;
+  vec2 p=wp.xz;float s=0.,a=.40,w=texel*2.2;
   for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
   c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
@@ -28,6 +28,7 @@ void main(){
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);
  gl_FragColor=grade(air(c,wp),1.);
 }`;
 
@@ -71,7 +72,7 @@ export class Land {
       const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
       this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
       const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
-      let split = L < this.deepest && s / d > .46 / this.detail;
+      let split = L < this.deepest && s / d > .5 / this.detail && (seen || d < 900);
       if (split) { split = false; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (this.index[`${L + 1}_${i * 2 + a}_${j * 2 + b}`]) split = true; }
       if (tile) tile.used = this.frame;
       else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
