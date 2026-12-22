@@ -86,3 +86,16 @@ Take as the lead, in this order:
 Limits on that advice: St Ouen's beach stays sand and the airport stays where it is. A camera may move to frame a pose as
 the concept does, but no fault is fixed by moving the camera off it, and each fix is also judged from views nobody staged.
 Compare new captures with the old at the old framing as well.
+
+## Close-up references: model to a picture of the thing itself
+
+The five concept frames show whole scenes, so nobody has had a picture of what one rock, road or nozzle should look like
+close to. Close-up references in the same light are in the main checkout, `out/refs/`: `cloud.png` (stage 2), and
+`reheat.png`, `reef.png`, `coastline.png`, `road.png` and `verge.png` (stage 3). They are made pictures, not photographs of
+the island: take surface, edge, scale and light from them, never layout, and the five concept frames win where they differ.
+If one is missing, make do without it. For each: set the running game's nearest view beside the reference, name the largest
+difference, fix it, and repeat for at least three rounds. Keep each pair in `out/` so that the critique can see it.
+
+Two more things worth trying in stage 3, kept only if they look better: middle-sized objects where the player is low and slow
+(lamps, signs, drains, fences, vehicles, wet ruts by the runway and lanes), and slight motion blur of the near ground at speed,
+never of the aircraft or the sights.
