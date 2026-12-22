@@ -159,7 +159,7 @@ if (matchMedia('(pointer: coarse)').matches) lever.style.display = 'block';
 
 function restart() { flight.reset(); held = false; clock = 0; aim.active = false; aim.x = aim.y = 0; rig.fresh = true; jet.root.visible = true; jet.loose.visible = false; say(''); $('read').hidden = false; }
 const axis = (a, b) => (a ? 1 : 0) - (b ? 1 : 0);
-let last = 0, owed = 0, text = '';
+let last = 0, owed = 0, text = ''; const was = V3(0, 1e6), at = V3(), wasTurned = new THREE.Quaternion(), turned = new THREE.Quaternion();
 function tick(now) {
   requestAnimationFrame(tick); if (held) { last = now; return; }
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; owed += dt; clock += dt;
@@ -167,9 +167,12 @@ function tick(now) {
   if (aim.id == null && document.pointerLockElement !== canvas) { aim.x *= Math.exp(-dt * 2); aim.y *= Math.exp(-dt * 1.2); }
   const h = rig.heading + aim.x, e = clamp((flight.onGround ? 0 : rig.pitch) + aim.y, -1.3, 1.3); aim.direction.set(Math.sin(h) * Math.cos(e), Math.sin(e), -Math.cos(h) * Math.cos(e));
   const k = { pitch: axis(keys.ArrowDown || keys.KeyS, keys.ArrowUp || keys.KeyW), roll: axis(keys.ArrowRight || keys.KeyD, keys.ArrowLeft || keys.KeyA), yaw: axis(keys.KeyE, keys.KeyQ), throttle: axis(keys.ShiftLeft, keys.ControlLeft), brake: !!keys.KeyB || (flight.onGround && flight.landed), airbrake: !!keys.Space };
-  while (owed >= 1 / 120) { flight.step(1 / 120, instructor.update(1 / 120, flight, aim, k)); owed -= 1 / 120; }
+  while (owed >= 1 / 120) { was.copy(flight.position); wasTurned.copy(flight.attitude); flight.step(1 / 120, instructor.update(1 / 120, flight, aim, k)); owed -= 1 / 120; }
   if (flight.airborneTime > 6 && flight.gear && flight.position.y > 60 && flight.ias > 120 && matchMedia('(pointer: coarse)').matches) flight.gear = false;
-  chase(dt); draw();
+  // Drawn between the last two steps, so the ground passes evenly at any refresh rate; then put back.
+  at.copy(flight.position); turned.copy(flight.attitude); const part = owed * 120;
+  if (at.distanceToSquared(was) < 100) { flight.position.lerpVectors(was, at, part); flight.attitude.slerpQuaternions(wasTurned, turned, part); }
+  chase(dt); draw(); flight.position.copy(at); flight.attitude.copy(turned);
   const next = [Math.round(flight.ias * 2.23694), Math.round((flight.position.y - SEA) * 3.28084 / 10) * 10, Math.round(flight.throttle * 100)], joined = next.join();
   if (joined !== text) { text = joined; $('speed').textContent = next[0]; $('height').textContent = next[1]; $('power').textContent = next[2]; lever.firstElementChild.style.bottom = `${flight.throttle / ceiling * (lever.clientHeight - 40)}px`; lever.setAttribute('aria-valuenow', next[2]); }
   if (flight.crashed) say(phone ? 'Crashed. Tap to start again.' : 'Crashed. Press R to start again.');
