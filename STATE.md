@@ -12,6 +12,11 @@ Found on the Typhoon and left alone, for Charles to say: its rudder is drawn tur
 backwards, and its elevons slam 50 degrees from side to side about three times a second when held back near the stall.
 `feat/look-merge` also changes `src/aircraft.js`, `src/effects.js`, `CLAUDE.md` and this file, so expect conflicts there: in `aircraft.js` the
 Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
+Owed before it lands: the page has not been drawn in a browser with the new aircraft. The job waited in the oracle's queue for over an hour
+and was cancelled. Build, `git add -N -f dist/index.html dist/mobile.html`, then one browser job:
+`node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile`
+(`&` hides all but the last exit code, so read each one's PASS lines). A before set needs a build of `67dff7a` passed as `--dist`.
+Look first at the blurred propellers, the canopy glass and the phone's 768 px skin, which only a page shows.
 
 21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
 pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome
