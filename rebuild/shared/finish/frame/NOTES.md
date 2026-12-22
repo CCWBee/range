@@ -72,7 +72,7 @@ windows and nozzles, so shade never darkens them. The alpha of an **air** materi
 - A wet material that already draws its own streaks for lamps will show them twice. Use one or the other.
 - Reflections are traced at half size, so a thin pole breaks up in them.
 - Under a fast camera the history makes thin lines whole but a little softer than the four-sample picture alone.
-- With no samples a wire thinner than a pixel still flickers when all is still. Four samples more than halve it.
+- With no samples a wire thinner than a pixel still flickers when all is still. Four samples lessen it.
 
 ## Choices made here, open to change
 
