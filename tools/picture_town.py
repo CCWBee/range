@@ -1,0 +1,81 @@
+"""The lit town for the page, packed from the shared town data: every building with its outline, walls, roof and rooms, and
+every lamp standing on the ground this page draws.
+Run after picture_land.py: python tools/picture_town.py BAKE OUT"""
+import sys, os, json, gzip, zlib
+import numpy as np
+from shapely.geometry import Polygon
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from picture_land import World
+from shared_town_light import read_table
+from shared_town_common import read_extract
+BAKE, OUT = sys.argv[1], sys.argv[2]
+w = World(BAKE); drawn = lambda x, z: w.heights(np.asarray(x, 'f8').reshape(-1, 1), np.asarray(z, 'f8').reshape(-1, 1))[0].ravel()
+parts = {}; order = []
+def put(name, a, note=''): parts[name] = a; order.append(name)
+
+# --- buildings
+B = read_table('buildings'); outline = {}
+for f in read_extract()['buildings']: outline.setdefault(f['id'], []).append(f)
+terminal = [Polygon(f['points']).buffer(4) for f in json.load(open('assets/map_refinement.json')) if f.get('closed') and f['tags'].get('aeroway') == 'terminal']
+rows, bits, flat, points = [], [], [], []; missing = 0
+for i in range(len(B['id'])):
+    cx, cz = float(B['x'][i]), float(B['z'][i]); fl = int(B['flags'][i])
+    if fl & 8 or np.hypot(cx - 2224, cz - 2592) < 12: continue
+    c = outline.get(int(B['id'][i]))
+    if not c: missing += 1; continue
+    p = min((Polygon(f['p']).buffer(0) for f in c if len(f['p']) > 2), key=lambda q: np.hypot(q.centroid.x - cx, q.centroid.y - cz))
+    if p.is_empty or p.area < 9 or any(p.intersects(t) for t in terminal): continue
+    if p.geom_type != 'Polygon': p = max(p.geoms, key=lambda g: g.area)
+    p = p.simplify(.4); r = np.array(p.exterior.coords)[:-1]
+    if Polygon(r).exterior.is_ccw: r = r[::-1]
+    q = p.minimum_rotated_rectangle; e = np.array(q.exterior.coords)[:4]; a, b = e[1] - e[0], e[2] - e[1]
+    if np.hypot(*a) < np.hypot(*b): a, b = b, a
+    L, W = np.hypot(*a), np.hypot(*b); m = e.mean(0); ring = np.vstack([r, e]); g = drawn(ring[:, 0], ring[:, 1])
+    boxy = p.area / q.area > .8 or len(r) <= 4; n, first = (0, 0) if boxy else (len(r), len(flat))
+    if n: flat += [tuple(v) for v in r]
+    tall = float(np.clip(B['height'][i], 2.4, 62)); lights = not fl & 16
+    rows.append([m[0], m[1], np.arctan2(a[1], a[0]), L, W, tall, g.min(), g.max() - g.min(), n, first])
+    bits.append([int(B['seed'][i]) & 0xffff | int(B['storeys'][i]) << 16 | int(B['use'][i]) << 24,
+                 (int(B['lit'][i]) | int(B['level'][i]) << 8 | int(B['lit0'][i]) << 16 | int(B['level0'][i]) << 24) if lights else 0,
+                 int(B['colour'][i]) | int(B['roof'][i]) << 8 | int(round(float(B['warmth'][i]) * 255)) << 16 | int(round(float(B['spread'][i]) * 255)) << 24,
+                 int(B['glow'][i]) if lights else 0])
+put('houses', np.array(rows, '<f4')); put('rooms', np.array(bits, '<u4')); put('outlines', np.array(flat, '<f4'))
+
+# --- lamps: x, y, z, candela, then colour and kind
+T = read_table('lamps'); x, z = np.asarray(T['x'], 'f8'), np.asarray(T['z'], 'f8'); y = np.maximum(drawn(x, z), T['ground'])
+# Coloured strings hang from post to post round the long bay: bulbs of five colours, sagging between the posts.
+KIND = 5; bay = [i for i in range(len(x)) if T['kind'][i] == KIND and 1200 < x[i] < 2560 and -5700 < z[i] < -2560]
+STRING = np.array([[1, .13, .06], [1, .62, .10], [.20, 1, .28], [.16, .40, 1], [1, .85, .60]]); bulbs = []; left = set(bay); at = min(bay, key=lambda i: z[i]); k = 0
+while left:
+    left.discard(at)
+    if not left: break
+    to = min(left, key=lambda i: np.hypot(x[i] - x[at], z[i] - z[at])); d = np.hypot(x[to] - x[at], z[to] - z[at])
+    if d < 60:
+        n = max(2, int(d / 1.9))
+        for s in range(n):
+            t = (s + .5) / n; bulbs.append([x[at] + (x[to] - x[at]) * t, (y[at] + (y[to] - y[at]) * t) + 5.0 - 4 * t * (1 - t) * 1.1, z[at] + (z[to] - z[at]) * t, 26, *STRING[k % 5]]); k += 1
+    at = to
+bulbs = np.array(bulbs); lamp = np.c_[x, y + T['height'], z, T['lumens'] / (2 * np.pi)]
+put('lamps', np.vstack([lamp, bulbs[:, :4]]).astype('<f4'))
+tone = np.c_[np.round(np.asarray(T['colour'], 'f8').reshape(-1, 3) * 255), T['kind']]; put('tones', np.vstack([tone, np.c_[np.round(bulbs[:, 4:] * 255), np.full(len(bulbs), 8)]]).astype('u1'))
+
+# --- the road each car follows, lifted to the drawn ground
+P = json.load(open('rebuild/shared/town/town.json'))['paths']; a = np.frombuffer(gzip.decompress(open('rebuild/shared/town/paths.bin.gz', 'rb').read()), '<f4').reshape(-1, 4)
+n = P['count']; h = np.concatenate([drawn(a[:n][i:i + 20000, 0], a[:n][i:i + 20000, 2]) for i in range(0, n, 20000)]); lift = np.maximum(h, a[:n, 1])
+# Sixteen bits each, as steps from the row above, pack to a third of the floats: 0.2 m on the plan and 5 mm up.
+q = np.c_[np.round((a[:n, 0] + 7000) / 20000 * 65535), np.round((lift + 100) * 256), np.round((a[:n, 2] + 14000) / 20000 * 65535), np.round((a[:n, 3] / (2 * np.pi) % 1) * 65535)].astype('i8')
+print('road lifted by over half a metre at', int((h - a[:n, 1] > .5).sum()), 'of', n)
+full = np.zeros((P['size'][0] * P['size'][1], 4), 'i8'); full[:n] = q; step = np.diff(full, axis=0, prepend=0) & 65535
+put('roads', np.stack([step & 255, step >> 8]).astype('u1').transpose(0, 2, 1))
+
+head = {}; body = bytearray()
+for k in order:
+    while len(body) % 4: body.append(0)
+    a = parts[k]; head[k] = dict(at=len(body), shape=list(a.shape), type=a.dtype.str.strip('<|')); body += a.tobytes()
+json.dump(head, open(f'{OUT}/town.json', 'w'), separators=(',', ':'))
+for name, keep in (('town', order[:-1]), ('roads', order[-1:])):
+    lo = min(head[k]['at'] for k in keep); hi = max(head[k]['at'] + parts[k].nbytes for k in keep)
+    for k in keep: head[k]['at'] -= lo
+    data = gzip.compress(bytes(body[lo:hi]), 9, mtime=0); open(f'{OUT}/{name}.bin.gz', 'wb').write(data); print(name, len(data))
+json.dump(head, open(f'{OUT}/town.json', 'w'), separators=(',', ':'))
+print(len(rows), 'buildings', missing, 'without an outline', len(flat), 'corners', len(x), 'lamps', len(bulbs), 'bulbs')

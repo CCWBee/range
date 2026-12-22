@@ -9,7 +9,14 @@ const VERTEX = `
 attribute float h;varying vec3 wp;varying vec2 uvp;uniform vec3 place;
 void main(){uvp=position.xz;wp=vec3(place.x+position.x*place.z,h,place.y+position.z*place.z);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
 const FRAGMENT = `
-varying vec3 wp;varying vec2 uvp;uniform sampler2D map;uniform vec3 place;
+varying vec3 wp;varying vec2 uvp;uniform sampler2D map,luxMap,luxTint;uniform highp usampler2D luxIndex;uniform vec4 luxBox;uniform vec3 place;
+// What the lamps throw on the ground here, in lux, and its colour: pages of 62 texels that carry their neighbours' border.
+vec3 lamplight(vec2 p){
+ vec2 u=(p-luxBox.xy)/luxBox.z,page=floor(u/62.);ivec2 n=ivec2(page),size=textureSize(luxIndex,0);if(n.x<0||n.y<0||n.x>=size.x||n.y>=size.y)return vec3(0.);
+ uint k=texelFetch(luxIndex,n,0).r;if(k==65535u)return vec3(0.);
+ vec2 at=vec2(float(k%32u),float(k/32u))*64.+u-page*62.+1.;float lux=textureLod(luxMap,at/vec2(textureSize(luxMap,0)),0.).r;
+ float t=textureLod(luxTint,(p-luxBox.xy)/(32.*vec2(textureSize(luxTint,0))),0.).r*3.;
+ return lux*(t<1.?mix(vec3(1.,.50,.13),vec3(1.,.70,.38),t):t<2.?mix(vec3(1.,.70,.38),vec3(1.,.81,.57),t-1.):mix(vec3(1.,.81,.57),vec3(1.,.92,.82),t-2.));}
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb);float wet=t.a;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;
@@ -27,6 +34,7 @@ void main(){
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
+ c+=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
  c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);
  gl_FragColor=grade(air(c,wp),1.);
@@ -56,10 +64,14 @@ export class Land {
       return new THREE.BufferAttribute(new Uint16Array(a), 1);
     };
     this.fine = index(1); this.middle = index(2); this.rough = index(coarse ? 4 : 2);
+    const blank = (a, format, type, internal) => { const t = new THREE.DataTexture(a, 1, 1, format, type); if (internal) t.internalFormat = internal; t.needsUpdate = true; return t; };
+    this.lamplight = { luxMap: { value: blank(new Uint8Array(4)) }, luxTint: { value: blank(new Uint8Array(4)) }, luxIndex: { value: blank(new Uint32Array([65535]), THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI') }, luxBox: { value: new THREE.Vector4(0, 0, 4, .16) } };
     this.box = new THREE.Box3(); this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4();
   }
 
   async start() { this.index = await fetch(this.base + 'index.json').then((r) => r.json()); }
+
+  lit({ map, index, colour }, meta) { const l = this.lamplight; l.luxMap.value = map; l.luxIndex.value = index; l.luxTint.value = colour; l.luxBox.value.set(meta.origin[0], meta.origin[1], meta.step, .16); }
 
   rect(L, i, j) { const s = SPAN / (1 << L); return [X0 + i * s, Z0 + j * s, s]; }
 
@@ -131,7 +143,7 @@ export class Land {
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
     // Only the uniforms differ between tiles, so they share one program.
-    const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }

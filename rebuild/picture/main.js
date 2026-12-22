@@ -7,8 +7,11 @@ import { shared, SEA } from './glsl.js';
 import { Land } from './land.js';
 import { buildSky, buildSea } from './sea.js';
 import { POSES, stage, frame, wetWork } from './stage.js';
-import { loadKit, Jet, buildHouses, buildPlants, buildLamps, buildAirfield, buildRocks, buildWalls } from './models.js';
+import { loadKit, Jet, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
 import { buildPavement, buildGrass } from './ground.js';
+import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks } from './town.js';
+import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats } from './lights.js';
+import { Paving } from './paving.js';
 import { Clouds, loadVolume, buildSpray } from './clouds.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rad = THREE.MathUtils.degToRad;
@@ -16,8 +19,8 @@ const $ = (id) => document.getElementById(id), canvas = $('view'), say = (text) 
 const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
-  ? { ratio: 1.5, most: 1024, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false }
-  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 110 }, grass: 34000, chimneys: true };
+  ? { ratio: 1.5, most: 1024, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
+  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 110 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
 
 const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
 if (!context) {
@@ -54,19 +57,21 @@ const wide = renderer.capabilities.maxTextureSize >= 8192;
 if (!wide) TIER.skyTexel = 4096;
 shared.skyTexel.value = TIER.skyTexel;
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
-const [sky, kit, made, paint, shade, far, near, place, volume, verge] = await Promise.all([
+const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
+const [sky, kit, made, paint, shade, far, near, place, volume, verge, fieldLamps] = await Promise.all([
   picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
   picture(data + 'shade.png'), picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
-  fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), land.start(),
+  fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 shared.sky.value = sky;
 buildSky(scene); const sea = buildSea(scene, far, near, { waves: TIER.waves });
-const pavement = buildPavement(scene, place, shade, verge), jet = new Jet(scene, kit, made, paint);
+const pavement = buildPavement(scene, place, shade, verge, paving), jet = new Jet(scene, kit, made, paint);
 buildAirfield(scene, kit, made, groundHeight);
-renderer.initTexture(volume); textures.push(['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
+renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(scene, volume, TIER.cloud), spray = buildSpray(scene, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
 renderer.info.autoReset = false;
-let lamps = buildLamps(scene, place, []), houses = null, plants = null, rocks = null;
+buildFieldLamps(scene, fieldLamps);
+let plants = null, rocks = null; const moving = [];
 
 // ---- the camera ------------------------------------------------------------------------------------
 const rig = { heading: 0, pitch: 0, offset: V3(), fresh: true };
@@ -87,7 +92,7 @@ function draw() {
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
   jet.update(flight); wetWork(flight, clock, pavement, spray);
-  let was = performance.now(); land.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward);
+  let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
   jet.fog.value = clouds.thickness(jet.root.position); renderer.info.reset();
   was = performance.now(); clouds.render(renderer, camera); renderer.render(scene, camera); ready(2); cost.scene = performance.now() - was;
 }
@@ -105,7 +110,7 @@ const bell = new MessageChannel(); let woken = null; bell.port1.onmessage = () =
 const breathe = () => new Promise((r) => { woken = r; bell.port2.postMessage(0); });
 async function settle(limit = 90000) {
   const stop = performance.now() + limit; camera.updateMatrixWorld();
-  while (performance.now() < stop) { land.update(camera, renderer, 6); ready(8); if (land.settled && window.slice.ready && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
+  while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(8); if (land.settled && paving.settled && window.slice.ready && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
   return false;
 }
 
@@ -123,7 +128,7 @@ async function pose(name) {
 }
 // A free camera with no aircraft, for looking at the place from anywhere.
 async function view(x, y, z, heading, tilt, fov = 50) {
-  held = true; clock = 40; jet.root.visible = jet.loose.visible = false; camera.position.set(x, y, z); camera.rotation.set(rad(tilt), -rad(heading), 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix();
+  held = true; clock = 40; jet.root.visible = jet.loose.visible = false; camera.position.set(x, y, z); camera.rotation.set(rad(tilt), -rad(heading), 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); flight.reheat = 0;
   $('read').hidden = true; say(''); const settled = await settle(); draw(); draw(); return { settled, ...measure() };
 }
 function measure() {
@@ -214,10 +219,12 @@ flight.reset(); chase(0); camera.updateMatrixWorld();
 draw(); window.slice.first = { ms: Math.round(performance.now()), bytes: bytes(), tiles: land.loaded };
 say(''); $('read').hidden = false; requestAnimationFrame(tick);
 
-const [houseData, plantData, rockData, wallData, atlas] = await Promise.all([fetch(data + 'houses.bin').then((r) => r.arrayBuffer()), ...['plants', 'rocks', 'walls'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
-houses = buildHouses(scene, houseData, { chimneys: TIER.chimneys });
-for (const l of lamps) { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }
-lamps = buildLamps(scene, place, houses.lamps);
+const [built, plantData, rockData, wallData, atlas] = await Promise.all([loadTown(data, town, TIER.town), ...['plants', 'rocks', 'walls'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
+const houses = buildHouses(scene, built, { chimneys: TIER.chimneys }), light = lightMap(built.light);
+land.lit(light, built.light.meta); textures.push(['light on the ground', light.bytes], ['rooms', built.rooms.byteLength]);
+buildLandmarks(scene, built, { detail: !phone });
+moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }), buildStreaks(scene, built.streaks), buildBoats(scene, built.berths));
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
 rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
+const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); moving.push(buildCars(scene, traffic.rows, traffic.roads, TIER.cars));
 enlist(); window.slice.ready = true;

@@ -1,10 +1,11 @@
 // The airfield underfoot: wet concrete, its worn margin, and the grass that stands beside it.
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded } from './glsl.js';
+import { PAVING } from './paving.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function buildPavement(scene, place, shade, verge) {
+export function buildPavement(scene, place, shade, verge, paving) {
   const p = [], kind = [], index = [];
   const lay = (polygons, y, k) => {
     for (const [outer, ...holes] of polygons) {
@@ -15,70 +16,51 @@ export function buildPavement(scene, place, shade, verge) {
   };
   lay(place.shoulder, .010, 1); lay(place.pave, .022, 0);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(index);
-  const [, , c, d] = place.runway, [a, b] = place.runway, south = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], north = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], length = Math.hypot(north[0] - south[0], north[1] - south[1]);
   const m = material({
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40, alphaToCoverage: true,
     uniforms: {
-      start: { value: new THREE.Vector2(...south) }, axis: { value: new THREE.Vector2((north[0] - south[0]) / length, (north[1] - south[1]) / length) }, size: { value: new THREE.Vector2(Math.abs(b[0] - a[0]) / 2, length) },
-      shade: { value: shade }, verge: { value: verge }, yard: { value: V3(...place.verge) }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 },
+      ...paving.uniforms, shade: { value: shade }, verge: { value: verge }, yard: { value: V3(...place.verge) }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 },
     },
     vertexShader: 'attribute float kind;varying vec3 wp;varying float k;void main(){wp=position;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying float k;uniform vec2 start,axis,size;uniform sampler2D shade,verge;uniform vec4 jet;uniform vec3 fires[2],yard;uniform float power;
-float box(float x,float a,float b,float w){return sat((x-a)/w+.5)*sat((b-x)/w+.5);}
+    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D shade,verge;uniform vec4 jet;uniform vec3 fires[2],yard;uniform float power;
+${PAVING}
 void main(){
- vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y);
- vec2 r=wp.xz-start;float z=dot(r,axis),x=dot(r,vec2(-axis.y,axis.x));bool runway=abs(x)<size.x+.3&&z>-1.&&z<size.y+1.&&k<.5;
- vec2 g=runway?vec2(x,z):wp.xz;vec2 bay=runway?vec2(4.78,6.1):vec2(5.6,5.6);
- vec2 cell=g/bay,id=floor(cell),u=(fract(cell)-.5)*bay;
- // Slabs too small to tell apart are averaged, or the distance would sparkle.
- float apart=sat(2.2-fz*.42),slab=mix(.5,hash(id+3.),apart),slab2=hash(id+17.),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
- float n0=fbmOver(wp.xz*.017+4.,3,fz*.017),n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6),n3=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;
- vec3 c=mix(vec3(.050,.050,.053),vec3(.086,.085,.088),sat(.5+.7*(slab-.5)+n1*.5+.45*n2));
- float edge=k>.5?texture2D(verge,(wp.xz-yard.xy)/yard.z).r*40.:0.,grit=0.;
- if(k>.5){
-  // Broken asphalt giving way to gravel, mud and then grass.
+ vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
+ float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6);
+ vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,sheen,edge=0.,grit=0.,paint=0.;
+ if(k<.5){
+  vec3 t,m;paving(wp.xz,fx,fz,t,m);
+  c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
+  // Slabs a shade apart when dry are well apart when wet.
+  c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,.95,paint);
+  film=min(1.,2.*m.b);float soft=clamp(max(fx*.2,fz*.03),.004,.085);pool=smoothstep(.503-soft*1.2,.503+soft*.55,m.b);
+  float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
+  c*=1.-mix(.6,.34,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film)*(1.+.2*grain);
+  // What the wheels have polished and what drains last runs the length of the field, so the sheen does too.
+  vec2 way=vec2(wp.x-wp.z*.001,wp.z);float lane=.6*noise(vec2(way.x*.30+7.,way.y*.0060))+.5*noise(vec2(way.x*.85,way.y*.019+3.))*sat(1.8-fx*2.);if(wp.x<-12.||wp.x>36.)lane=.45*n1+.25*n2;
+  float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)+.60*brink*brink)*max(.12,1.+2.1*lane)+.04;
+  // The film lies over the slabs' own relief, which tips it a little one way or the other.
+  float h=m.r*.08;if(detail>0.){vec3 a=dFdx(wp),b=dFdy(wp);vec2 e=vec2(dFdx(h),dFdy(h));float q=a.x*b.z-b.x*a.z;if(abs(q)>1e-9)tilt=clamp(vec2(e.x*b.z-e.y*a.z,e.y*a.x-e.x*b.x)/q,-.12,.12)*detail;}
+ }else{
+  // Broken asphalt giving way to gravel, mud and then grass, with water in its ruts.
+  edge=texture2D(verge,(wp.xz-yard.xy)/yard.z).r*40.;float n0=fbmOver(wp.xz*.017+4.,3,fz*.017);
   grit=noise(wp.xz*9.)*sat(1.5-fz*5.)+.7*noise(wp.xz*21.)*fine;c=mix(vec3(.034,.034,.037),vec3(.062,.055,.046),smoothstep(1.2,4.6,edge+2.2*n2+1.4*n1))*(1.+.5*n2+.42*grit);
+  film=sat(.62+.5*n0+.5*n1+.3*n2-.05*edge);pool=smoothstep(.40,.46+fz*.02,.55*n1+.55*n0+.35*n2-.02*edge);c*=mix(1.,.55,film);rough=mix(.55,.34,film);sheen=.62*film*film;
  }
- c*=1.+.20*n3;
- vec2 e=bay*.5-abs(u);float jw=.030;vec2 jf=vec2(fx,fz)*.7+.012;
- float joint=max(box(e.x,-1.,jw,jf.x)*sat(jw*2.2/jf.x),box(e.y,-1.,jw,jf.y)*sat(jw*2.2/jf.y))*step(k,.5);
- float crack=(1.-smoothstep(.0,.03+fz*.4,abs(n2+.35*n1-.06)))*step(.86,slab2)*sat(1.3-fz*8.)*step(k,.5);
- float lanes=0.,streak=0.;
- if(runway){
-  float ends=exp(-pow((z-240.)/210.,2.))+.8*exp(-pow((size.y-z-240.)/210.,2.));lanes=(exp(-pow((abs(x)-2.6)/1.9,2.))+.35*exp(-pow(x/5.,2.)))*sat(ends);
-  // Wheels have worn shallow lanes down its length, and the rain lies longest in them.
-  streak=.9*noise(vec2(x*.34+7.,z*.0045))+.6*noise(vec2(x*.95,z*.016+3.))*sat(1.8-fx*2.);
- }
- // Damp everywhere, more or less so slab by slab, thinning to dry crowns and gathering along the joints.
- float gather=exp(-min(e.x,e.y)/.55)*apart;
- float wet=sat(.48+.66*n0+.60*n1+.30*n2+.36*(slab-.5)+.34*streak+.10*gather-.12*lanes-(k>.5?.12+.05*edge:0.));
- float pool=smoothstep(.74,1.22,wet+.20*n2+.16*gather+.22*n0)*(k>.5?.75:1.);
- c*=mix(1.,.50,wet)*(1.-.45*sat(lanes*(.8+.5*n2)));c*=1.-.55*joint-.35*crack;
- float paint=0.;vec3 pc=vec3(.30,.31,.305);
- if(runway){
-  float w=fx*1.1+.01,wz=fz*1.1+.02,ax=abs(x),e0=min(z,size.y-z);
-  paint=max(paint,box(ax,size.x-1.7,size.x-.9,w)*step(6.,e0));
-  if(e0>70.)paint=max(paint,box(ax,-1.,.42,w)*box(abs(mod(z,48.)-24.),-1.,14.,wz));
-  float bar=fract((ax-1.6)/2.9)*2.9;paint=max(paint,box(bar,.45,2.25,w)*box(ax,1.6,1.6+2.9*5.,w)*box(e0,9.,36.,wz));
-  paint=max(paint,box(e0,5.4,6.6,wz)*step(ax,size.x-.9));
-  paint=max(paint,box(ax,4.6,8.8,w)*box(e0,255.,292.,wz));
-  for(int i=0;i<2;i++){float t=140.+float(i)*250.;paint=max(paint,box(ax,5.,5.+1.8,w)*box(e0,t,t+19.,wz)+box(ax,7.6,9.4,w)*box(e0,t,t+19.,wz)*step(float(i),.5));}
-  paint*=.80+.55*fbmOver(wp.xz*vec2(3.1,1.3),4,fz*2.)+.10;paint*=1.-.45*sat(lanes);
- }
- c=mix(c,pc*mix(1.15,.85,wet),sat(paint)*.86);
  float occ=1.;
  {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);vec2 uvj=q/22.+.5;
   if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=texture2D(shade,uvj).rgb;occ=1.-mix(s.g*.95,s.b*.9,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
  c*=fill(vec3(0,1,0))*2.6*occ;
  // The sheen: the sky drawn out upwards by the roughness of the surface, and gathering to a mirror only
  // where water stands.
- float rough=mix(mix(.52,.12,wet),.012,pool)*(1.+.25*n3);
- vec3 N=vec3(0.,1.,0.);N.xz+=vec2(n2,n1)*.020*(1.-pool)+vec2(noise(wp.xz*2.1+time*.35),noise(wp.xz*2.1+40.-time*.3))*.004*pool*detail;N=normalize(N);
+ rough=mix(rough,.02,pool);
+ vec3 N=vec3(0.,1.,0.);N.xz-=tilt*(1.-pool);N.xz+=vec2(n2,n1)*.012*(1.-pool)+vec2(noise(wp.xz*2.1+time*.35),noise(wp.xz*2.1+40.-time*.3))*.004*pool*detail;N=normalize(N);
  vec3 R=reflect(V,N);R.y=max(R.y,.004);float cosine=max(.02,-dot(V,N));
- vec3 s=.42*skyAt(R,mix(5.6,2.4,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(6.,3.,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.8,3.4,pool));
+ vec3 s=.42*skyAt(R,mix(5.4,2.0,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(6.,2.6,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.8,3.,pool));
  float F=.022+.978*pow(1.-cosine,5.)/(1.+5.*rough*rough+1.8*rough);
- float gloss=mix(mix(.22,1.10,wet*wet),1.25,pool)*(1.-.45*sat(paint)*(1.-pool))*mix(1.,.45,joint*(1.-pool))*(k>.5?.6:1.);
- c=c*(1.-min(1.,F*gloss))+s*min(1.,F*gloss*1.25+.012*wet)*mix(.35,1.,occ);
+ float gloss=mix(max(.05,sheen),1.6,pool)*(k>.5?.8:1.);
+ c=c*(1.-min(1.,F*gloss))+s*min(1.,F*gloss*1.25+.010*film)*mix(.35,1.,occ);
+ float wet=max(film*.8,pool);
  // Reheat on the wet: warmth close round the pipes, and each pipe's own reflection, drawn out towards the eye
  // and broken by the slabs.
  if(power>.01)for(int i=0;i<2;i++){
@@ -86,7 +68,7 @@ void main(){
   vec3 im=vec3(fires[i].x,-fires[i].y,fires[i].z)-cameraPosition;float len=length(im);im/=len;
   float side=dot(cross(vec3(0,1,0),normalize(vec3(im.x,0.,im.z))),V)+.0045*n2,rise=V.y-im.y;
   float w=(.36+.55*rough)/len,s1=exp(-pow(side/w,2.)),low=rise<0.?exp(-pow(rise/(.055+.12*rough),2.))+.22*exp(rise/.12):exp(-pow(rise/(.030+.05*rough),2.));
-  float hot=power*s1*low*(.35+1.05*wet)*(1.-.55*joint)*mix(.62,1.25,slab);
+  float hot=power*s1*low*(.35+1.05*wet);
   c+=hot*mix(vec3(1.,.27,.035),vec3(1.6,.44,.10),sat(hot*1.5-.35))*1.75;
  }
  // Grass and mud close over the outer margin in tongues.
