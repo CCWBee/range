@@ -87,7 +87,7 @@ for (const spool of [0, 0.3, 0.9, 1, 1.12]) for (const reheat of [0, 0.5, 1]) fo
 pass("the Typhoon's thrust matches the pre-table expression over a grid", {});
 
 // Every entry has every field, so a third airframe cannot be added half-described.
-const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'skins', 'help', 'text'];
+const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'keepInPicture', 'skins', 'help', 'text'];
 for (const [name, spec] of Object.entries(SPECS)) {
   for (const key of SHAPE) assert(key in spec, `${name} lacks ${key}`);
   assert.deepEqual(Object.keys(spec).sort(), [...SHAPE].sort(), `${name} carries only the documented fields`);

@@ -99,7 +99,7 @@ window.__programs = () => {
 };
 window.__time = (frames) => {
   const r = range; window.__fly(0, 1); r.input.setPaused(true); r.input.devCamera = false; const gl = r.renderer.getContext();
-  const run = (on) => { r.aircraft.wyvern.root.visible = on; const t = []; for (let i = 0; i < frames + 20; i++) { r.renderer.shadowMap.needsUpdate = true; const t0 = performance.now(); r.post.render(r.scene, r.camera, 40, 0); gl.finish(); if (i >= 20) t.push(performance.now() - t0); } t.sort((a, b) => a - b); return +t[t.length >> 1].toFixed(2); };
+  const run = (on) => { (r.aircraft.wyvern.root || r.aircraft.wyvern).visible = on; const t = []; for (let i = 0; i < frames + 20; i++) { r.renderer.shadowMap.needsUpdate = true; const t0 = performance.now(); r.post.render(r.scene, r.camera, 40, 0); gl.finish(); if (i >= 20) t.push(performance.now() - t0); } t.sort((a, b) => a - b); return +t[t.length >> 1].toFixed(2); };
   const g = gl.getExtension('WEBGL_debug_renderer_info');
   const out = { with: [], without: [], gpu: g ? gl.getParameter(g.UNMASKED_RENDERER_WEBGL) : '?' };
   for (let k = 0; k < 3; k++) { out.with.push(run(true)); out.without.push(run(false)); }
