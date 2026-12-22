@@ -68,4 +68,35 @@ if (!only || only === 'lights') {
   say(along > 100 * aside && aside > 0, 'an edge lamp is bright along the runway and dim from the side', `${along.toFixed(0)} and ${aside.toFixed(0)} cd`);
 }
 
+if (!only || only === 'waves') {
+  const { unpackWaves, shoreAt, waveAt } = await load('waves.mjs'), info = json('waves.json');
+  for (const tide of Object.keys(info.tides)) {
+    const field = unpackWaves(info, tide, gunzipSync(readFileSync(`${home}waves/${tide}.bin.gz`))), { side } = field, n = side * side;
+    const copy = (key, change) => { const f = { ...field, [key]: field[key].slice() }; change(f[key]); return f; };
+    const at = (i, j) => [info.origin[0] + (i + .5) * info.step, info.origin[1] + (j + .5) * info.step];
+    // Cells picked evenly over the strip: every wave there must have come from open water, over water all the way.
+    const starts = []; for (const [i, j] of info.tides[tide].tiles) for (let k = 0; k < 9; k++) starts.push(at(i * 64 + 7 + (k % 3) * 24, j * 64 + 9 + Math.floor(k / 3) * 23));
+    const wet = starts.filter(([x, z]) => { const s = shoreAt(field, x, z); return s && s.depth > .3 && s.survives > .2 && s.growth > .02; });
+    hold(`${tide}: every wave runs back along its own way to deeper water and never over land`, (f) => {
+      let bad = 0, out = 0; for (const [x0, z0] of wet) {
+        let x = x0, z = z0, s = shoreAt(f, x, z), last = s.arrival; const first = s.depth;
+        for (let k = 0; k < 600; k++) { x -= s.dir[0] * 3; z -= s.dir[1] * 3; const q = shoreAt(f, x, z); if (!q) { out++; break; } if (q.depth < -.05 || q.arrival > last + .25) { bad++; break; } last = Math.min(last, q.arrival); s = q; }
+      } return bad > wet.length * .02 || out < wet.length * .9 ? `${bad} of ${wet.length} cross land or run backwards, ${out} reach the open sea` : '';
+    }, field, { 'waves turned about': { ...copy('dirX', (a) => a.forEach((v, k) => { a[k] = 256 - v; })), dirZ: field.dirZ.map((v) => 256 - v) }, 'arrival that does not follow the seabed': copy('arrival', (a) => a.forEach((v, k) => { a[k] = 40000 - v / 2; })) });
+    hold(`${tide}: nothing stands on dry land above the run-up`, (f) => { for (let k = 0; k < f.depth.length; k++) if (f.survives[k] && f.depth[k] < 1000 - 62) return `cell ${k}`; return ''; },
+      field, { 'a wave on a hill': copy('survives', (a) => { a[field.depth.findIndex((d) => d < 900)] = 20; }) });
+    hold(`${tide}: no wave stands higher than its depth can hold`, (f) => { let bad = 0, all = 0; for (let k = 0; k < f.depth.length; k++) { const d = (f.depth[k] - 1000) / 100; if (d < 1 || !f.survives[k] || f.survives[k] === 255) continue; all++; if (f.survives[k] * info.units.survives > .78 * d + 1.2) bad++; } return bad > all * .01 ? `${bad} of ${all}` : ''; },
+      field, { 'twice the height': copy('survives', (a) => a.forEach((v, k) => { a[k] = Math.min(254, v * 3); })) });
+    hold(`${tide}: tiles agree where they meet`, (f) => {
+      for (const [i, j] of info.tides[tide].tiles) { const b = field.index.get(`${i + 1},${j}`), a = field.index.get(`${i},${j}`); if (b === undefined) continue; for (let r = 0; r < side; r++) if (f.arrival[a * n + r * side + 65] !== f.arrival[b * n + r * side + 1]) return `${i},${j}`; } return '';
+    }, field, { 'one tile a second late': copy('arrival', (a) => { for (let k = 30 * n; k < 31 * n; k++) a[k] += 100; }) });
+    // The reference function: smooth in time, foam only where something breaks, crests that move towards the shore.
+    let jump = 0, foamAtSea = 0, foamAshore = 0, tallest = 0, most = 0; for (const [x, z] of wet) { const s = shoreAt(field, x, z); let before = waveAt(field, x, z, 100); for (let t = 100.05; t < 125; t += .05) { const w = waveAt(field, x, z, t); jump = Math.max(jump, Math.abs(w.height - before.height)); tallest = Math.max(tallest, w.height); most = Math.max(most, w.foam); if (s.depth > 14) foamAtSea = Math.max(foamAtSea, w.foam); if (s.depth < 2 && w.foam > .4) foamAshore++; before = w; } }
+    say(jump < .45 && tallest > 1 && tallest < 7 && most <= 1, `${tide}: the surface never jumps`, `${jump.toFixed(2)} m in a twentieth of a second at most, crest ${tallest.toFixed(1)} m`);
+    say(foamAtSea < .02 && foamAshore > 500, `${tide}: foam lies in the shallows and never in deep water`, `${foamAtSea.toFixed(3)} at sea`);
+    let onward = 0, tried = 0; for (const [x, z] of wet) { const s = shoreAt(field, x, z), q = shoreAt(field, x + s.dir[0] * 8, z + s.dir[1] * 8); if (!q || q.depth < .3) continue; tried++; if (q.arrival > s.arrival) onward++; }
+    say(onward > tried * .98, `${tide}: a crest gets to the shoreward side later`, `${onward} of ${tried}`);
+  }
+}
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
