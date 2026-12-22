@@ -67,8 +67,8 @@ Counts from the running page in headless Chrome, seven fixed views, phone drawn 
 
 | | Desktop, 1920 x 1080 | Phone |
 |---|---|---|
-| Triangles | 346k to 1,052k | 139k to 330k |
-| Draw calls | 122 to 202 | 105 to 156 |
+| Triangles | 346k to 1,052k | 167k to 330k |
+| Draw calls | 122 to 202 | 107 to 156 |
 | Textures in memory, uncompressed with mips | 491 to 559 MB | 253 to 336 MB |
 | Sent before the first frame, compressed | 8.3 MB | 9.0 MB |
 
