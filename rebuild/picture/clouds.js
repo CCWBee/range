@@ -2,7 +2,8 @@
 // there, how much light reaches each part of it from above and from the two bright quarters. A picture at half
 // the size of the screen walks a ray through that grid, tearing its edges with a baked cube of cloud structure,
 // and is laid over the finished world before the aircraft is drawn. Nothing on the ground reaches as high as the
-// lowest cloud, so the walk never has to ask what is behind it.
+// lowest cloud, so the picture is laid down at the depth where each ray comes up into the layer: towers and
+// roofs near the eye stay in front of it, and the walk itself never has to ask what is behind it.
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded } from './glsl.js';
 
@@ -129,9 +130,12 @@ export class Clouds {
     this.sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
     // Blended, but filed with the solid things, so that the order of drawing is world, cloud, aircraft.
     this.lay = new THREE.Mesh(g, material({
-      transparent: false, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sheet: { value: this.sheet.texture } },
-      vertexShader: 'varying vec2 q;void main(){q=position.xy*.5+.5;gl_Position=vec4(position.xy,1.,1.);}',
-      fragmentShader: `varying vec2 q;uniform sampler2D sheet;void main(){
+      transparent: false, depthTest: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sheet: { value: this.sheet.texture }, corner: this.walk.material.uniforms.corner, reach: { value: new THREE.Vector2(1, 1000) } },
+      vertexShader: 'varying vec2 q;varying vec3 ray;uniform mat4 corner;void main(){q=position.xy*.5+.5;vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
+      fragmentShader: `varying vec2 q;varying vec3 ray;uniform sampler2D sheet;uniform vec2 reach;void main(){
+ // Share of the way to the far plane at which the ray meets the underside of the layer; nothing if the eye is above it.
+ float k=cameraPosition.y>=${ORIGIN[1].toFixed(1)}?0.:ray.y>0.?min(1.,(${ORIGIN[1].toFixed(1)}-cameraPosition.y)/ray.y):1.,z=max(reach.x,k*reach.y);
+ gl_FragDepth=clamp(reach.y*(z-reach.x)/(z*(reach.y-reach.x)),0.,.99999994);
  vec2 h=.5/vec2(textureSize(sheet,0));vec4 s=.25*(textureLod(sheet,q+h,0.)+textureLod(sheet,q-h,0.)+textureLod(sheet,q+vec2(h.x,-h.y),0.)+textureLod(sheet,q+vec2(-h.x,h.y),0.));
  if(s.a<.002)discard;gl_FragColor=grade(s.rgb/s.a,1.)*s.a;gl_FragColor.a=s.a;}`,
     }));
@@ -141,6 +145,7 @@ export class Clouds {
   // Walks the rays for this view into the small picture.
   render(renderer, camera) {
     const u = this.walk.material.uniforms; u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    this.lay.material.uniforms.reach.value.set(camera.near, camera.far);
     if (!renderer) return;
     renderer.getDrawingBufferSize(this.size); this.sheet.setSize(Math.ceil(this.size.x * this.part), Math.ceil(this.size.y * this.part));
     renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(null);
