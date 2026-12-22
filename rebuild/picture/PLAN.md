@@ -44,3 +44,35 @@ on the other side, which is also what a clearing front does.
 
 Cloud that holds from any side, and painted ground that reads as land from the air rather than as a map.
 Both go into the first capture, the cloud from extra headings and heights as well as its pose.
+
+## The phone
+
+`?tier=phone`, or any device whose main pointer is a finger. It is the same page, files and shaders with
+fewer parts, not a second renderer.
+
+| Part | Desktop | Phone |
+|---|---|---|
+| Sky panorama | 8192 across | 4096 across |
+| Ground tiles | down to 0.3 m a pixel, all round to 900 m | one level sooner, all round to 220 m |
+| Ground mesh | full grid near | half grid near, quarter grid beyond |
+| Trees and hedges | all, to 5.2 km and 1.9 km | 45 per cent, to 2.6 km and 0.9 km |
+| Waves | 24 | 13 |
+| Cloud puffs | all | half |
+| Chimneys | drawn | left out |
+
+Baked, so nothing to drop: sky light, ground occlusion, cloud lighting, tree and rock shading. There is no
+shadow pass, no second render target and no post chain on either tier.
+
+Counts from the running page in headless Chrome, seven fixed views, phone drawn at 1266 x 585:
+
+| | Desktop, 1920 x 1080 | Phone |
+|---|---|---|
+| Triangles | 346k to 1,052k | 139k to 330k |
+| Draw calls | 122 to 202 | 105 to 156 |
+| Textures in memory, uncompressed with mips | 491 to 559 MB | 253 to 336 MB |
+| Sent before the first frame, compressed | 8.3 MB | 9.0 MB |
+
+The texture figure is worked out from sizes, not read from a driver. The phone's is too high. The next steps
+are a compressed GPU format for the ground tiles (a quarter of the memory or less), smaller cloud sheets and
+a half-size sea map. The phone also sends more than it should: the plant and cloud files want phone copies.
+Neither has been tried on a real phone.
