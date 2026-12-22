@@ -33,6 +33,8 @@ const GL = angle === 'd3d11'
   ? ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-webgl', '--enable-gpu-rasterization']
   : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'];
 const profile = mkdtempSync(path.join(tmpdir(), 'range-shell-'));
+// A new profile makes Chrome try one logon with an empty password; ten of those lock the Windows account. This skips it.
+writeFileSync(path.join(profile, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '90000000000000000' } }));
 const child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0',
   `--user-data-dir=${profile}`, '--window-size=1500,900', '--disk-cache-size=1', '--no-first-run', '--no-default-browser-check',
   '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
