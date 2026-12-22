@@ -57,11 +57,16 @@ def plant(seed, form):
         for _ in range(16): blobs.append(np.array([r.uniform(-.38, .38), r.uniform(.16, .62), r.uniform(-.38, .38), r.uniform(.14, .27)]))
     else:
         for _ in range(18): blobs.append(np.array([r.uniform(-.42, .42), r.uniform(.05, .34), r.uniform(-.42, .42), r.uniform(.08, .18)]))
-    B = np.array(blobs); pts, nor, tone = [], [], []
-    m = 34000 if form == 0 else 52000
-    k = r.choice(len(B), m, p=B[:, 3] ** 2 / (B[:, 3] ** 2).sum()); d = r.normal(size=(m, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
-    P = B[k, :3] + d * B[k, 3:4] * r.uniform(.72, 1.12, (m, 1)); P[:, 1] = np.maximum(P[:, 1], .01)
-    clump = r.uniform(.75, 1.2, len(B))[k]
+    # Each mass carries smaller sprays on its outside, which break up the round outline.
+    B = np.array(blobs); sprays = []
+    for b in B:
+        for _ in range(9):
+            d = r.normal(size=3); d[1] = abs(d[1]) * .8 - .15; d /= np.linalg.norm(d); sprays.append(np.r_[b[:3] + d * b[3] * r.uniform(.6, 1.15), b[3] * r.uniform(.22, .48)])
+    B = np.vstack([B * [1, 1, 1, .8], sprays]); reach = np.abs(B[:, [0, 2]]).max(1) + B[:, 3]; B[:, [0, 2]] *= np.minimum(1, .47 / np.maximum(reach, 1e-6))[:, None]
+    m = 40000 if form == 0 else 52000
+    k = r.choice(len(B), m, p=B[:, 3] ** 1.6 / (B[:, 3] ** 1.6).sum()); d = r.normal(size=(m, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
+    P = B[k, :3] + d * B[k, 3:4] * r.uniform(.45, 1.18, (m, 1)); P[:, 1] = np.maximum(P[:, 1], .01)
+    clump = r.uniform(.7, 1.25, len(B))[k]
     # Shade: how much crown lies above and outside each leaf.
     G = 28; g = np.zeros((G, G, G)); q = np.clip(((P + [.5, 0, .5]) * G).astype(int), 0, G - 1); np.add.at(g, (q[:, 0], q[:, 1], q[:, 2]), 1)
     g = np.minimum(g, 14) / 14; over = np.cumsum(g[:, ::-1], 1)[:, ::-1] - g
