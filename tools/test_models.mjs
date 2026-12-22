@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from '../vendor/three.module.js';
 import { Library, buildMaterials, buildGeometries } from '../src/loader.js';
 import { LANDMARKS } from '../src/landmarks.js';
-import { placements } from '../src/world.js';
+import { World, placements } from '../src/world.js';
 import { shoreSample } from '../src/shore.js';
 import { drawnGround } from './ground_at.mjs';
 import { Engagement } from '../src/engagement.js';
@@ -53,7 +53,7 @@ check('no asset shows the back of a face to a viewer above it', () => {
   let down = 0;
   for (const name of Object.keys(library.geometries)) {
     if (TWO_SIDED.test(name)) continue;
-    // Packing to 16 bits (0.2 m on the asset that runs round the coast) can turn over a sliver, so on
+    // Packing to 16 bits moves corners by centimetres on a wide asset and can turn over a sliver, so on
     // the ground a face counts once it is 0.3 m wide.
     const least = /^(settlement|mobile|coastal|landmark|jersey)/.test(name) ? .3 : 0;
     const all = triangles(name), cell = 12, bins = new Map();
@@ -222,6 +222,19 @@ check('the coastal defences are in cells the camera can leave out', () => {
   const spans = cells.map((n) => { const b = library.bounds(n); return Math.max(b.max.x - b.min.x, b.max.z - b.min.z); });
   assert(Math.max(...spans) < 3600, `one asset is ${Math.max(...spans).toFixed(0)} m across`);
   return { cells: cells.length, widest: Math.round(Math.max(...spans)) };
+});
+
+check('the page draws every coastal defence, each cell a mesh of its own', () => {
+  const named = Object.keys(library.geometries).filter((n) => n.startsWith('coastal_defences'));
+  const parts = new Set(named.flatMap((n) => library.geometries[n].map((p) => p.geometry)));
+  const world = new World(null, library, { tier: 'desktop' });
+  world.buildScenery();
+  const meshes = [];
+  world.scene.traverse((o) => { if (o.isMesh && parts.has(o.geometry)) meshes.push(o); });
+  assert.equal(meshes.length, parts.size, `${meshes.length} of ${parts.size} parts are in the scene`);
+  const radii = meshes.map((o) => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius; });
+  assert(meshes.every((o) => o.frustumCulled) && Math.max(...radii) < 2200, `the widest is ${Math.max(...radii).toFixed(0)} m in radius`);
+  return { meshes: meshes.length, widestRadius: Math.round(Math.max(...radii)) };
 });
 
 check('no bunker or Martello tower is drawn as a house', () => {
