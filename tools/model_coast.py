@@ -1,8 +1,8 @@
-"""Put the shapes of coast_models.py and fleet_models.py into the blend, and export the library.
+"""Put the shapes of coast_models.py, castle_models.py and fleet_models.py into the blend, and export the library.
 
     blender -b assets/RANGE.blend -P tools/model_coast.py
 
-Replaces Fort Henry and the St Ouen's sea wall, adds Noirmont and the island's other fortifications,
+Replaces Fort Henry, Elizabeth Castle, St Aubin's Fort and the St Ouen's sea wall, adds Noirmont and the island's other fortifications,
 takes the houses that stood on those footprints out of the settlement, applies the repairs in
 fleet_models.REPAIRS and retires the assets nothing places. Everything replaced goes to an unlinked
 archive collection, and a copy of the blend is left in _archive/ first. Safe to run again: each run
@@ -20,6 +20,7 @@ from mathutils import Vector
 ROOT = Path(bpy.data.filepath).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.dont_write_bytecode = True
+import castle_models  # noqa: E402
 import coast_models  # noqa: E402
 import fleet_models  # noqa: E402
 
@@ -84,6 +85,8 @@ wall, report = coast_models.st_ouen_wall()
 forts, elsewhere = coast_models.fortifications()
 replace('landmark_4', coast_models.fort_henry(), 'coast_models')
 replace('landmark_7', noirmont, 'coast_models')
+replace('landmark_1', castle_models.elizabeth_castle(), 'castle_models')
+replace('landmark_0', castle_models.st_aubins_fort(), 'castle_models')
 
 defences = collection('coastal_defences')
 gone = 0
@@ -98,7 +101,7 @@ for r in report:
     print('  ', r)
 
 mapped = coast_models.features()
-footprints = [mapped[i]['points'] for i in there + elsewhere]
+footprints = [mapped[i]['points'] for i in there + elsewhere + list(coast_models.CASTLE_BUILDINGS)]
 removed = 0
 for c in list(scene.collection.children):
     if 'settlement_' not in c.name or c.name.startswith('archive_'):

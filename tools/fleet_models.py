@@ -48,7 +48,7 @@ def hind():
     out.ellipsoid('Gunner canopy', glass, (0, .48, -5.75), (.54, .62, 1.0), 16, 10)
     out.ellipsoid('Pilot canopy', glass, (0, .98, -4.1), (.60, .66, 1.05), 16, 10)
     for z, y in ((-5.75, .48), (-4.1, .98)):
-        out.plate('Canopy frame', green, [(-.56, y + .02, z), (-.40, y + .46, z), (0, y + .655, z), (.40, y + .46, z), (.56, y + .02, z)], (0, 0, 1), .07)
+        out.plate('Canopy frame', green, [(-.62, y, z), (-.46, y + .49, z), (0, y + .69, z), (.46, y + .49, z), (.62, y, z)], (0, 0, 1), .07)
     # The two engines side by side ahead of the mast, dust separators in front, exhausts turned out.
     out.body('Gearbox fairing', green, [(-2.9, .35, .30, 1.25), (-1.8, .62, .48, 1.38), (.6, .60, .46, 1.36), (2.4, .30, .26, 1.1), (3.4, .12, .12, .95)], 16)
     for s in (-1, 1):
@@ -91,6 +91,128 @@ def gpu_cart():
         for z in (-.65, .85):
             out.rod('Wheel', 'dark', (x - .08, .23, z), (x + .08, .23, z), .23, 12)
     out.rod('Drawbar', 'dark', (0, .28, -1.0), (0, .22, -2.0), .04, 6)
+    return out
+
+
+def foil(x, y, front, chord, thick, n=7):
+    """One wing section at span station x, leading edge at `front`: a closed ring, round at the nose."""
+    rise = lambda t: thick * (1.48 * math.sqrt(t) - .63 * t - 1.76 * t ** 2 + 1.42 * t ** 3 - .5 * t ** 4)
+    t = [(1 - math.cos(math.pi * k / (n - 1))) / 2 for k in range(n)]
+    return [(x, y + rise(v), front + chord * v) for v in t] + [(x, y - rise(v), front + chord * v) for v in t[-2:0:-1]]
+
+
+def mig15():
+    """10.1 m long and across, wings swept 35 degrees with two degrees of droop, tailplane two thirds up
+    the fin. Dimensions: Wikipedia, Mikoyan-Gurevich MiG-15."""
+    out = Pieces()
+    skin, dark, glass = 'mig_aluminium', 'weapon_dark', 'fleet_glass'
+    out.body('Fuselage', skin, [(-5.05, .60, .60, 0), (-4.8, .69, .68, 0), (-4.1, .76, .82, .08), (-2.6, .80, .90, .12), (-1, .80, .90, .06),
+                                (1, .75, .80, 0), (3, .58, .62, .02), (4.9, .40, .42, .04), (5.05, .38, .40, .04)], 28)
+    out.body('Intake', dark, [(-5.075, .53, .53, 0), (-5.04, .53, .53, 0)], 24)
+    out.box('Intake splitter', skin, (0, 0, -5.08), (.12, 1.08, .06))
+    out.body('Jet pipe', dark, [(5.04, .32, .34, .04), (5.08, .30, .32, .04)], 20)
+    out.ellipsoid('Canopy', glass, (0, .93, -2.35), (.44, .50, 1.15), 18, 10)
+    out.body('Canopy fairing', skin, [(-1.9, .30, .30, .98), (-.9, .24, .26, .92), (.6, .06, .08, .82)], 14)
+    out.plate('Windscreen bow', skin, [(-.44, .93, -2.85), (-.33, 1.31, -2.85), (0, 1.45, -2.85), (.33, 1.31, -2.85), (.44, .93, -2.85)], (0, 0, 1), .05)
+    droop = lambda x: -.05 - (x - .6) * .035
+    for s in (-1, 1):
+        out.loft('Wing', skin, [foil(s * x, droop(x), front, chord, t) for x, front, chord, t in ((.55, -1.95, 2.75, .30), (3.0, -.24, 2.05, .22), (4.95, 1.13, 1.5, .13), (5.04, 1.35, 1.1, .05))])
+        for x in (2.0, 3.65):
+            front = -1.95 + (x - .55) * .70
+            out.plate('Wing fence', skin, [(s * x, droop(x), front + .05), (s * x, droop(x) + .32, front + .45), (s * x, droop(x) + .30, front + 1.75), (s * x, droop(x), front + 1.95)], (1, 0, 0), .035)
+        out.loft('Tailplane', skin, [foil(s * x, 2.22, front, chord, t) for x, front, chord, t in ((.02, 3.35, 1.15, .11), (1.75, 4.55, .72, .06))])
+        out.rod('Cannon', dark, (s * .38, -.52, -4.5), (s * .38, -.54, -5.35), .042, 8)
+    fin = [foil(0, 0, front, chord, t) for front, chord, t in ((1.75, 3.0, .20), (3.35, 1.55, .14), (4.05, 1.0, .07))]
+    heights = (.45, 2.25, 3.15)
+    out.loft('Fin', skin, [[(y, h, z) for _, y, z in ring] for ring, h in zip(fin, heights)])
+    return out
+
+
+def bear():
+    """Tu-95MS: 46.2 m long, 50.1 m across, wings swept 35 degrees. Dimensions: Wikipedia, Tupolev Tu-95;
+    the sections, the 2.9 m fuselage and the nacelles are by eye. The propellers are the bear_prop asset,
+    set on the four nacelles by src/engagement.js at z -8.5 (inner) and -4 (outer)."""
+    out = Pieces()
+    skin, glass, metal, dark = 'fleet_grey', 'fleet_glass', 'fleet_metal', 'weapon_dark'
+    out.body('Fuselage', skin, [(-22.6, .72, .72, -.30), (-21.4, 1.02, 1.06, -.18), (-19.4, 1.32, 1.42, 0), (-17, 1.45, 1.5, .02), (-10, 1.45, 1.45, 0),
+                                (6, 1.45, 1.45, 0), (12, 1.22, 1.30, .14), (17, .86, .98, .40), (20.4, .62, .72, .56)], 28)
+    out.ellipsoid('Nose radome', metal, (0, -.32, -22.6), (.73, .73, 1.4), 24, 10)
+    out.rod('Refuelling probe', skin, (0, .62, -21.6), (0, .82, -24.9), .10, 8, end=.05)
+    # The flight deck stands up from the nose, glazed at the front and sides.
+    out.body('Flight deck', skin, [(-19.9, .30, .14, 1.12), (-19.0, .86, .52, 1.22), (-17.6, 1.0, .62, 1.28), (-15.2, .84, .52, 1.12), (-12.6, .30, .20, 1.24)], 20)
+    out.body('Windscreen', glass, [(-19.7, .44, .25, 1.145), (-19.0, .885, .55, 1.22), (-18.55, .93, .58, 1.24)], 20)
+    out.box('Windscreen post', skin, (0, 1.60, -19.05), (.07, .42, .12))
+    for s in (-1, 1):
+        for z in (-18.15, -17.45):
+            out.box('Side window', glass, (s * .925, 1.50, z), (.13, .34, .5))
+    out.ellipsoid('Ventral radome', metal, (0, -1.35, -13.4), (.95, .62, 1.9), 18, 8)
+    # The tail gunner's glazing over a pair of cannon.
+    out.body('Tail position', skin, [(20.2, .62, .72, .56), (21.3, .52, .58, .60), (21.9, .34, .40, .52)], 18)
+    out.ellipsoid('Tail glazing', glass, (0, .98, 20.95), (.42, .44, .75), 14, 8)
+    for s in (-1, 1):
+        out.rod('Tail cannon', dark, (s * .13, .44, 21.7), (s * .13, .44, 22.9), .05, 8)
+
+    lead = lambda x: -8.2 + x * .72
+    chord = lambda x: 8.6 - x * .212
+    for s in (-1, 1):
+        out.loft('Wing', skin, [foil(s * x, .22 + .012 * x, lead(x), chord(x), t, 9) for x, t in ((.9, .56), (7, .44), (14, .32), (24.2, .15), (25.05, .06))])
+        for x in (4.6, 10.5, 18.2):
+            out.plate('Wing fence', skin, [(s * x, .3 + .012 * x, lead(x) + .1), (s * x, .92 + .012 * x, lead(x) + .8), (s * x, .84 + .012 * x, lead(x) + chord(x) * .8), (s * x, .3 + .012 * x, lead(x) + chord(x) * .92)], (1, 0, 0), .06)
+        out.loft('Tailplane', skin, [foil(s * x, .95, 15.0 + x * .80, 4.4 - x * .27, t) for x, t in ((.3, .24), (7.2, .09), (7.35, .03))])
+        for x, front, back in ((7, -8.05, 8.6), (14, -3.55, 6.6)):
+            long = back - front
+            out.body('Engine nacelle', skin, [(front, .62, .62, .2), (front + .7, .74, .86, .10), (front + 2.6, .84, 1.02, .02), (front + 6, .84, 1.05, 0),
+                                              (front + long * .72, .66, .78, .10), (front + long * .92, .30, .36, .20), (back, .06, .08, .24)], 18, x=s * x)
+            out.body('Spinner', metal, [(front - 1.75, .05, .05, .2), (front - 1.5, .24, .24, .2), (front - .95, .43, .43, .2), (front - .05, .56, .56, .2)], 16, x=s * x)
+            out.box('Chin intake', dark, (s * x, -.50, front + .36), (.86, .30, .42))
+            for side in (-1, 1):
+                out.rod('Exhaust', dark, (s * x + side * .70, .30, front + 3.0), (s * x + side * .98, .28, front + 3.9), .24, 10)
+    fin = [[(y, h, z) for _, y, z in foil(0, 0, front, c, t)] for h, front, c, t in ((.8, 11.4, 8.6, .40), (2.2, 13.2, 6.7, .34), (7.4, 17.5, 3.5, .16), (7.6, 17.9, 2.7, .06))]
+    out.loft('Fin', skin, fin)
+    return out
+
+
+def vehicle(cab, bonnet, wheels, radius, extras=()):
+    """An airfield vehicle from its cab and body boxes: (centre z, centre y, width, height, length)."""
+    out = Pieces()
+    body = 'hangar'
+    z, y, w, h, l = bonnet
+    out.box('Body', body, (0, y, z), (w, h, l))
+    z, y, w, h, l = cab
+    out.box('Cab', body, (0, y, z), (w, h, l), top=.90)
+    # Glass stands just proud of the tapering cab, on all four sides.
+    out.box('Cab glass', 'glass', (0, y + h * .14, z), (w * .975, h * .42, l * .975 + .03), top=.955)
+    half = max(w, bonnet[2]) / 2           # clear of the wider of the cab and the body
+    for wz in wheels:
+        for x in (-1, 1):
+            out.rod('Wheel', 'dark', (x * (half - .22), radius, wz), (x * (half + .04), radius, wz), radius, 14)
+    for name, material, centre, size in extras:
+        out.box(name, material, centre, size)
+    return out
+
+
+def tractor():
+    """An aircraft tug: a low heavy body with a small cab at the back, 4.4 m long."""
+    return vehicle((1.0, 1.45, 1.7, 1.0, 1.35), (0, .75, 2.0, .75, 4.4), (-1.35, 1.35), .48,
+                   (('Front bumper', 'dark', (0, .55, -2.26), (2.0, .3, .14)), ('Rear bumper', 'dark', (0, .55, 2.26), (2.0, .3, .14)),
+                    ('Grille', 'dark', (0, .85, -2.205), (1.2, .35, .02)), ('Tow hitch', 'dark', (0, .5, 2.42), (.18, .14, .3)), ('Beacon', 'glass', (0, 2.0, 1.0), (.18, .14, .18))))
+
+
+def landrover():
+    """A long wheelbase utility vehicle, 4.6 m by 1.8 m and 2 m high."""
+    return vehicle((.65, 1.45, 1.75, 1.05, 3.1), (0, .78, 1.8, .55, 4.6), (-1.45, 1.35), .39,
+                   (('Front bumper', 'dark', (0, .55, -2.36), (1.8, .16, .12)), ('Grille', 'dark', (0, .82, -2.305), (.9, .3, .02)),
+                    ('Spare wheel', 'dark', (0, 1.1, 2.4), (.7, .7, .2)), ('Beacon', 'glass', (0, 2.04, -.3), (.8, .1, .16))))
+
+
+def fire_tender():
+    """A six-wheeled airfield crash tender, 10 m long, with a roof monitor."""
+    out = vehicle((-4.0, 1.95, 2.55, 1.7, 1.9), (.9, 1.75, 2.6, 2.1, 7.4), (-3.7, 1.7, 3.3), .62,
+                  (('Chassis', 'dark', (0, .72, 0), (2.3, .3, 9.8)), ('Front bumper', 'dark', (0, .75, -5.02), (2.6, .35, .2)),
+                   ('Locker, left', 'dark', (-1.31, 1.7, .6), (.02, 1.0, 1.3)), ('Locker, right', 'dark', (1.31, 1.7, .6), (.02, 1.0, 1.3)),
+                   ('Locker, left rear', 'dark', (-1.31, 1.9, 2.5), (.02, .7, 1.3)), ('Locker, right rear', 'dark', (1.31, 1.9, 2.5), (.02, .7, 1.3)),
+                   ('Monitor base', 'dark', (0, 2.95, -2.2), (.4, .3, .4)), ('Beacons', 'glass', (0, 2.86, -4.2), (1.6, .14, .2))))
+    out.rod('Monitor', 'dark', (0, 3.1, -2.1), (0, 3.35, -3.5), .09, 8)
     return out
 
 
@@ -199,15 +321,8 @@ def gorey_shoulder():
 
 
 def assets():
-    return {'asraam': asraam(), 'hind': hind(), 'gpu_cart': gpu_cart(), 'practice_ship': practice_ship(), 'jet_detail': jet_detail()}
-
-
-def fences():
-    out = Pieces()
-    for s in (-1, 1):
-        for x in (2.0, 3.65):
-            out.box('Wing fence', 'mig_aluminium', (s * x, .13, .25), (.03, .34, 1.24))
-    return out
+    return {'asraam': asraam(), 'hind': hind(), 'gpu_cart': gpu_cart(), 'practice_ship': practice_ship(), 'jet_detail': jet_detail(),
+            'mig15': mig15(), 'tu95': bear(), 'tractor': tractor(), 'landrover': landrover(), 'fire_tender': fire_tender()}
 
 
 def main_stay(side):
@@ -235,7 +350,6 @@ REPAIRS = {
     'jet_gear_main_r': dict(drop=('Main drag stay',), near=[(1.44, -.92, 1.62)], add=lambda: main_stay(1)),
     'jet_door_main_l': dict(drop=('Main gear door',), everything=True, add=lambda: main_door(-1), move_hinge=(0, .112, 0)),
     'jet_door_main_r': dict(drop=('Main gear door',), everything=True, add=lambda: main_door(1), move_hinge=(0, .112, 0)),
-    'mig15': dict(drop=('Wing fence',), near=[(s * x, .13, .25) for s in (-1, 1) for x in (2.0, 3.65)], add=fences),
     'landmark_2': dict(add=gorey_shoulder),
     'landmark_5': dict(drop=('Scalloped parade roof', 'Glazed perimeter'), open_parts=('landmark_window', 2304), add=regent_roof),
     'jersey_airport': dict(face_up='Terminal roof', face_up_material='airport_roof'),

@@ -3,7 +3,7 @@
     python tools/preview_models.py --out out/preview/library.json [--library assets/library.json]
         [--terrain name=x0,x1,z0,z1 ...]
 
-The shapes in coast_models.py and fleet_models.py are plain geometry, so a change to them can be drawn
+The shapes in coast_models.py, castle_models.py and fleet_models.py are plain geometry, so a change to them can be drawn
 (tools/model_sheet.py) and tested (LIBRARY=... node tools/test_library.mjs) before the blend is
 touched. The blend stays the source: the library that ships is the Blender export. --terrain adds a
 patch of the drawn desktop terrain as an asset, for a picture of a model on its ground.
@@ -19,6 +19,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import castle_models  # noqa: E402
 import coast_models  # noqa: E402
 import fleet_models  # noqa: E402
 from model_sheet import open_library  # noqa: E402
@@ -167,10 +168,12 @@ def swapped(library):
     wall, report = coast_models.st_ouen_wall()
     forts, elsewhere = coast_models.fortifications()
     mapped = coast_models.features()
-    footprints = [mapped[i]['points'] for i in there + elsewhere]
+    footprints = [mapped[i]['points'] for i in there + elsewhere + list(coast_models.CASTLE_BUILDINGS)]
     print('house triangles removed:', without_houses(assets, footprints))
     assets['landmark_4'] = parts(coast_models.fort_henry())
     assets['landmark_7'] = parts(noirmont)
+    assets['landmark_1'] = parts(castle_models.elizabeth_castle())
+    assets['landmark_0'] = parts(castle_models.st_aubins_fort())
     kept = []
     for q in assets['coastal_defences']:
         middle = positions(q)[q['index'].astype(int)].reshape(-1, 3, 3).mean(1)

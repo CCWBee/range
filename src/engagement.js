@@ -122,7 +122,7 @@ export class Engagement {
       mesh.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
       const rotors=[];
       if(route.asset==='tu95') for(const x of [-14,-7,7,14]) for(const sign of [-1,1]) {
-        const rotor=library.asset('bear_prop');rotor.position.set(x,.2,-4+sign*.35);mesh.add(rotor);rotors.push({mesh:rotor,axis:'z',sign});
+        const rotor=library.asset('bear_prop');rotor.position.set(x,.2,(Math.abs(x)>10?-4:-8.5)+sign*.35);mesh.add(rotor);rotors.push({mesh:rotor,axis:'z',sign});
       }
       if(route.asset==='hind') {
         const rotor=library.asset('hind_rotor');rotor.position.set(0,2.1,-.5);mesh.add(rotor);rotors.push({mesh:rotor,axis:'y',sign:1});

@@ -46,6 +46,9 @@ STONE, ROCK, WHITE, DARK = 'landmark_granite', 'landmark_rock', 'landmark_white'
 
 # Sites whose own model already stands where the map has the building.
 MODELLED = {'Mont Orgueil Castle': 46, 'Elizabeth Castle': 80, "Saint Aubin's Fort": 30, 'Fort Regent': 135}
+# The buildings castle_models.py draws inside Elizabeth Castle, bunkers included.
+CASTLE_BUILDINGS = (179261396, 193299238, 211387417, 211387418, 211387419, 211387420, 211387421, 211387422, 211387423,
+                    211387424, 211387425, 211387426, 211387427, 211387428, 211387610, 211388801, 296679217, 296684427)
 NOIRMONT_BOX = (3640, 4260, -2360, -2150)
 
 
@@ -87,7 +90,7 @@ def bunkers():
     for entry in json.loads((ROOT / 'assets/bunkers.json').read_text()):
         points = mapped[entry['id']]['points']
         x, z = centre_of(points)
-        if any(math.dist((x, z), s['point']) < MODELLED[s['name']] for s in sites.values()):
+        if entry['id'] in CASTLE_BUILDINGS or any(math.dist((x, z), s['point']) < MODELLED[s['name']] for s in sites.values()):
             continue
         out.append(dict(entry, points=points, name=mapped[entry['id']]['name'], centre=(x, z)))
     return out
@@ -106,7 +109,7 @@ def battery_stores():
 
 def not_houses():
     """Ids of the mapped buildings that are drawn here, for the settlement to leave out."""
-    return {b['id'] for b in bunkers()} | set(battery_stores())
+    return {b['id'] for b in bunkers()} | set(battery_stores()) | set(CASTLE_BUILDINGS)
 
 
 # ------------------------------------------------------------------------------- shared structures
@@ -477,8 +480,8 @@ def wall_length(out, pts, crest, foot, beach, back, concrete, toe, deck):
     else:           # battered face under a projecting coping
         section = [(-1.25, foot), (-.2, minus(.4)), (-.4, minus(.4)), (-.4, crest), (.55, crest), (.55, minus(1.5))]
     deep = section[-1][0]
-    # The deck starts half a metre above the foot of the granite back, so packing cannot open the joint.
-    behind = [(deep, minus(1.0)), (deep + deck, minus(1.05)), (deep + deck + 3.2, [min(c - 1.4, b) for c, b in zip(crest, back)])]
+    # The deck starts inside the wall and above the foot of its back, so packing cannot open the joint.
+    behind = [(deep - .3, minus(1.0)), (deep + deck, minus(1.05)), (deep + deck + 3.2, [min(c - 1.4, b) for c, b in zip(crest, back)])]
     for part, stuff, name in ((section, material, 'Sea wall'), (behind, CONCRETE if deck > 3 or concrete else GRANITE, 'Promenade')):
         rows = [row(d, ys) for d, ys in part]
         for a, b in zip(rows, rows[1:]):

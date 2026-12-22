@@ -10,6 +10,8 @@ import { Library, buildMaterials, buildGeometries } from '../src/loader.js';
 import { LANDMARKS } from '../src/landmarks.js';
 import { shoreSample } from '../src/shore.js';
 import { drawnGround } from './ground_at.mjs';
+import { Engagement } from '../src/engagement.js';
+import { Effects } from '../src/effects.js';
 
 const path = process.argv[2]?.endsWith('.json') ? process.argv[2] : fileURLToPath(new URL('../assets/library.json', import.meta.url));
 const library = new Library(JSON.parse(readFileSync(path, 'utf8')), new Uint8Array(readFileSync(path.replace(/json$/, 'bin'))));
@@ -98,6 +100,79 @@ check('Noirmont and Fort Henry stand on their mapped sites', () => {
   const mp1 = height('landmark_7', 4087.3, -2185.3) - SEA;
   assert(Math.abs(mp1 - desktop(4071, -2214) + SEA) < 5, `MP1's roof is at ${mp1.toFixed(1)} m`);
   return { keep: +keep.toFixed(1), tower: +tower.toFixed(1), mp1: +mp1.toFixed(1) };
+});
+
+check("Elizabeth Castle and St Aubin's Fort fill their mapped plans", () => {
+  const span = (asset) => {
+    const v = triangles(asset).flatMap((t) => t.slice(0, 3)), size = (k) => (Math.max(...v.map((p) => p[k])) - Math.min(...v.map((p) => p[k]))) / .85;
+    return [size(0), size(2)];
+  };
+  const top = (asset, x, z) => Math.max(...triangles(asset).map((t) => heightOver(t, x, z) ?? -Infinity)) - SEA;
+  // The castle's curtain is mapped 347 m by 321 m, the fort's 67 m by 50 m; rock and masonry may stand 12 m outside.
+  const report = {};
+  for (const [asset, name, wide, deep] of [['landmark_1', 'castle', 347, 321], ['landmark_0', 'fort', 67, 50]]) {
+    const [x, z] = span(asset);
+    assert(x > wide - 4 && x < wide + 12 && z > deep - 4 && z < deep + 12, `the ${name} is ${x.toFixed(0)} by ${z.toFixed(0)} m against ${wide} by ${deep}`);
+    report[name] = [Math.round(x), Math.round(z)];
+  }
+  // The keep rises over the lower ward; the curtain shows over the drawn ground all round on both tiers.
+  assert(top('landmark_1', 3545.2, -4976.5) > top('landmark_1', 3540, -5045) + 20, 'the upper keep stands over the parade');
+  let least = Infinity;
+  for (const [x, z] of [[3302.2, -5169.1], [3349.9, -5204.9], [3423.3, -5122.4], [3501.4, -5070.7], [3564.1, -5104.1], [3594.6, -5054.2], [3408.1, -5040.7], [3476.1, -5048.1]]) {
+    const near = Math.max(...triangles('landmark_1').flatMap((t) => t.slice(0, 3)).filter((v) => Math.hypot(v[0] - x, v[2] - z) < 14).map((v) => v[1]));
+    least = Math.min(least, near - Math.max(desktop(x, z), mobile(x, z)));
+  }
+  assert(least > 3, `the curtain stands ${least.toFixed(1)} m over the ground`);
+  return { ...report, curtain: +least.toFixed(1) };
+});
+
+check('the traffic is the size of the aircraft, and the Tu-95 propellers turn clear of it', () => {
+  const box = (asset, parts = () => true) => {
+    const v = triangles(asset).filter(parts).flatMap((t) => t.slice(0, 3));
+    return [0, 1, 2].map((k) => Math.max(...v.map((p) => p[k])) - Math.min(...v.map((p) => p[k])));
+  };
+  const mig = box('mig15'), bear = box('tu95');
+  assert(Math.abs(mig[0] - 10.08) < .15, `the MiG-15 is ${mig[0].toFixed(2)} m across`);
+  assert(Math.abs(bear[0] - 50.1) < .3, `the Tu-95 is ${bear[0].toFixed(1)} m across`);
+  assert(bear[2] > 45.5 && bear[2] < 48.5, `the Tu-95 is ${bear[2].toFixed(1)} m long`);   // 46.2 m, and the probe
+  const stand = { has: () => true, asset: () => new THREE.Group() }, scene = new THREE.Scene();
+  const engagement = new Engagement(stand, scene, new Effects(stand, scene, new THREE.PlaneGeometry(1, 1), null), { resetMissiles() {}, resetRockets() {} }, null);
+  const { rotors } = engagement.airTargets.find((t) => t.route.asset === 'tu95');
+  const hulls = triangles('tu95'), reach = 2.8;
+  assert.equal(rotors.length, 8);
+  let struck = 0, bare = 0;
+  for (const { mesh: { position: p } } of rotors) {
+    const near = hulls.flatMap((t) => t.slice(0, 3)).map((v) => [Math.hypot(v[0] - p.x, v[1] - p.y), v[2] - p.z]);
+    // Outside the spinner's half metre nothing may pass through the blades; within it there is a spinner.
+    struck += near.filter(([r, z]) => r > .62 && r < reach && Math.abs(z) < .05).length;
+    if (!near.some(([r, z]) => r < .62 && z < 0 && z > -2.4) || !near.some(([r, z]) => r < .62 && z > 0 && z < 1.5)) bare++;
+  }
+  assert.equal(struck, 0, `${struck} corners of the airframe lie in a propeller disc`);
+  assert.equal(bare, 0, `${bare} propellers have no nacelle behind and spinner ahead`);
+  return { mig15: mig.map((v) => +v.toFixed(1)), tu95: bear.map((v) => +v.toFixed(1)) };
+});
+
+check('the airfield vehicles are three different vehicles, standing on their wheels', () => {
+  const report = {}, outlines = [];
+  for (const name of ['tractor', 'landrover', 'fire_tender']) {
+    const v = triangles(name).flatMap((t) => t.slice(0, 3)), size = [0, 1, 2].map((k) => Math.max(...v.map((p) => p[k])) - Math.min(...v.map((p) => p[k])));
+    const wheels = triangles(name).filter((t) => t[3] === 'dark').flatMap((t) => t.slice(0, 3));
+    assert(Math.abs(Math.min(...v.map((p) => p[1]))) < .05, `the ${name} stands on the ground`);
+    // The widest thing below axle height is a wheel, so none is hidden inside the body.
+    const low = (list) => Math.max(...list.filter((p) => p[1] < .4).map((p) => Math.abs(p[0])));
+    assert(low(wheels) >= low(v) - 1e-3, `the ${name}'s wheels are inside its body`);
+    report[name] = size.map((s) => +s.toFixed(1));
+    // Side view: the roof line at twenty stations from nose to tail, as a share of the height.
+    const nose = Math.min(...v.map((p) => p[2])), all = triangles(name);
+    outlines.push(Array.from({ length: 20 }, (_, i) => Math.max(0, ...all.map((t) => heightOver(t, 0, nose + (i + .5) / 20 * size[2]) ?? 0)) / size[1]));
+  }
+  const lengths = Object.values(report).map((s) => s[2]);
+  assert(lengths[2] > 2 * lengths[0], 'the crash tender is over twice as long as the tug');
+  for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+    const unlike = outlines[a].filter((h, i) => Math.abs(h - outlines[b][i]) > .15).length;
+    assert(unlike >= 4, `vehicles ${a} and ${b} share one side view`);
+  }
+  return report;
 });
 
 check('no bunker or Martello tower is drawn as a house', () => {
