@@ -27,7 +27,7 @@ ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
  float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6);
- vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,sheen,edge=0.,grit=0.,paint=0.;
+ vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,sheen,still=1.,edge=0.,grit=0.,paint=0.;
  if(k<.5){
   vec3 t,m;paving(wp.xz,fx,fz,t,m);
   c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
@@ -38,7 +38,9 @@ void main(){
   c*=1.-mix(.6,.34,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film)*(1.+.2*grain);
   // What the wheels have polished and what drains last runs the length of the field, so the sheen does too.
   vec2 way=vec2(wp.x-wp.z*.001,wp.z);float lane=.6*noise(vec2(way.x*.30+7.,way.y*.0060))+.5*noise(vec2(way.x*.85,way.y*.019+3.))*sat(1.8-fx*2.);if(wp.x<-12.||wp.x>36.)lane=.45*n1+.25*n2;
-  float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)+.60*brink*brink)*max(.12,1.+2.1*lane)+.04;
+  float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)*max(.10,1.+3.1*lane)+.95*brink*brink*max(.35,1.+1.1*lane))*mix(1.,.45,paint)+.03;
+  // Standing water is stirred in some places and still in others, so no pool is one flat tone.
+  still=clamp(1.+1.5*lane+.35*n2,.42,1.25);
   // The film lies over the slabs' own relief, which tips it a little one way or the other.
   float h=m.r*.08;if(detail>0.){vec3 a=dFdx(wp),b=dFdy(wp);vec2 e=vec2(dFdx(h),dFdy(h));float q=a.x*b.z-b.x*a.z;if(abs(q)>1e-9)tilt=clamp(vec2(e.x*b.z-e.y*a.z,e.y*a.x-e.x*b.x)/q,-.12,.12)*detail;}
  }else{
@@ -58,7 +60,7 @@ void main(){
  vec3 R=reflect(V,N);R.y=max(R.y,.004);float cosine=max(.02,-dot(V,N));
  vec3 s=.42*skyAt(R,mix(5.4,2.0,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(6.,2.6,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.8,3.,pool));
  float F=.022+.978*pow(1.-cosine,5.)/(1.+5.*rough*rough+1.8*rough);
- float gloss=mix(max(.05,sheen),1.6,pool)*(k>.5?.8:1.);
+ float gloss=mix(max(.05,sheen),1.6*still,pool)*(k>.5?.8:1.);
  c=c*(1.-min(1.,F*gloss))+s*min(1.,F*gloss*1.25+.010*film)*mix(.35,1.,occ);
  float wet=max(film*.8,pool);
  // Reheat on the wet: warmth close round the pipes, and each pipe's own reflection, drawn out towards the eye
