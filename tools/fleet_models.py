@@ -9,6 +9,11 @@ Sources
   ASRAAM: 2.9 m by 166 mm (MBDA product sheet, as before).
   MiG-15 and Tu-95MS: length and span as published, the rest by eye; see their functions.
   Tug, Land Rover and crash tender: typical of their kinds, by eye, not one make's figures.
+  Bowser: a two-axle airfield refueller, typical of its kind, by eye.
+  Control tower: 39.2 m high (Wikipedia, List of tallest buildings and structures in Jersey) and 14.1 m
+    across at its widest (OpenStreetMap way 178479976). The heights and widths between are read off a
+    photograph taken from below (Wikimedia Commons, Jersey Airport control tower.jpg, 2012), so they are
+    estimates. The centre at its foot is way 178479977; two storeys, their height by eye.
   Practice coaster: an invented 62 m ship; only its shape is refined.
 """
 import json
@@ -218,6 +223,68 @@ def fire_tender():
     return out
 
 
+def bowser():
+    """An airfield refueller, 7.6 m long: a forward cab, an oval tank on a chassis, a pump cabinet behind."""
+    out = vehicle((-2.95, 1.62, 2.3, 1.65, 1.5), (-2.95, .72, 2.4, .5, 1.6), (-2.7, 1.9), .5,
+                  (('Chassis', 'dark', (0, .72, .3), (1.1, .26, 6.6)), ('Front bumper', 'dark', (0, .55, -3.8), (2.4, .3, .14)),
+                   ('Grille', 'dark', (0, .78, -3.755), (1.3, .3, .02)), ('Beacon', 'glass', (0, 2.52, -2.95), (1.1, .12, .18)),
+                   ('Pump cabinet', 'hangar', (0, 1.35, 3.3), (2.3, 1.3, .8)), ('Pump controls', 'dark', (0, 1.45, 3.705), (1.7, .8, .02)),
+                   ('Tank cradle', 'dark', (0, .98, .35), (1.5, .3, 4.9)), ('Walkway', 'dark', (0, 2.63, .35), (.5, .05, 4.4)),
+                   ('Manhole', 'dark', (0, 2.70, -.6), (.42, .12, .42)), ('Manhole', 'dark', (0, 2.70, 1.4), (.42, .12, .42)),
+                   ('Rear bumper', 'dark', (0, .6, 3.8), (2.3, .22, .12))))
+    out.body('Tank', 'hangar', [(-2.05, .9, .6, 1.75), (-1.9, 1.15, .84, 1.75), (2.6, 1.15, .84, 1.75), (2.75, .9, .6, 1.75)], 24)
+    for x in (-1, 1):
+        out.box('Mudguard', 'dark', (x * 1.0, 1.06, 1.9), (.42, .06, 1.3))
+    return out
+
+
+# The tower's foot and the two-storey centre round it, in plan metres from the tower's own middle.
+TOWER_AT = (363.7, -1198.6)
+CENTRE_PLAN = [(358.9, -1202.2), (357.9, -1200.4), (357.7, -1199.2), (357.8, -1197.1), (359.0, -1194.8), (357.9, -1192.4), (354.5, -1193.9),
+               (353.2, -1191.2), (332.9, -1199.8), (342.3, -1221.8), (361.9, -1213.5), (360.2, -1209.5), (365.0, -1207.4), (363.7, -1204.6),
+               (361.8, -1204.3), (360.3, -1203.5)]
+
+
+def control_tower():
+    """A round clad shaft, a cone opening to a gallery, and the glazed control room under a pale roof.
+    Plans at 85 per cent as the rest of the island, heights in full."""
+    out = Pieces()
+    k = .85
+    at = lambda name, material, profile, sides=24, **o: out.revolve(name, material, (0, 0, 0), [(r * k, y) for r, y in profile], sides, **o)
+    at('Shaft', 'metal', [(3.56, -.5), (3.56, 22.3)], cap_top=False)
+    at('Cone', 'concrete', [(3.56, 22.3), (6.95, 32.4)], smooth=False, cap_top=False)
+    at('Gallery', 'concrete', [(6.95, 32.4), (7.05, 32.75), (6.3, 33.4), (4.4, 33.45)], smooth=False, cap_top=False)
+    at('Collar', 'metal', [(4.4, 33.4), (4.4, 34.85)], cap_top=False)
+    at('Control room', 'glass', [(4.4, 34.85), (5.05, 37.55)], 16, smooth=False, cap_top=False)
+    at('Roof', 'marking', [(5.05, 37.5), (5.25, 37.6), (5.2, 38.7), (3.9, 39.05), (.02, 39.2)], smooth=False, cap_top=False)
+    for i in range(16):
+        a = i * math.tau / 16
+        c, s = math.cos(a) * k, math.sin(a) * k
+        out.rod('Mullion', 'metal', (4.42 * c, 34.85, 4.42 * s), (5.07 * c, 37.55, 5.07 * s), .06, 4, smooth=False)
+    # The stair windows, one above another up one side.
+    for y in (6.0, 9.4, 12.8, 16.2, 19.6):
+        out.box('Stair window', 'glass', (3.50 * k, y, 0), (.2, 2.0, 1.0))
+    # The aerial frame on the roof.
+    ring = [(3.2 * k * math.cos(i * math.tau / 6), 3.2 * k * math.sin(i * math.tau / 6)) for i in range(6)]
+    for (x, z), (u, v) in zip(ring, ring[1:] + ring[:1]):
+        out.rod('Aerial frame', 'metal', (x, 40.2, z), (u, 40.2, v), .05, 4, smooth=False, caps=False)
+        out.rod('Aerial', 'metal', (x, 39.0, z), (x, 41.4, z), .04, 4, smooth=False, caps=False)
+    plan = [(x - TOWER_AT[0], z - TOWER_AT[1]) for x, z in CENTRE_PLAN]
+    out.prism('Centre', 'airport_render', plan, -.5, 7.2)
+    out.prism('Centre roof', 'airport_roof', offset_loop(plan, .25), 7.2, 7.6, floor=True)
+    # A strip of windows a storey along each long wall.
+    p = clockwise(plan)
+    for (ax, az), (bx, bz) in zip(p, p[1:] + p[:1]):
+        long = math.dist((ax, az), (bx, bz))
+        if long < 8:
+            continue
+        nx, nz = (bz - az) / long, -(bx - ax) / long
+        for y in (2.0, 5.4):
+            line = [(ax + (bx - ax) * t + nx * .05, az + (bz - az) * t + nz * .05) for t in (.08, .92)]
+            out.strip('Window strip', 'glass', [(x, y - .6, z) for x, z in line], [(x, y + .6, z) for x, z in line])
+    return out
+
+
 def practice_ship():
     out = Pieces()
     hull, deck, red, white, glass = 'ship_hull', 'ship_deck', 'ship_red', 'landmark_white', 'landmark_window'
@@ -324,7 +391,7 @@ def gorey_shoulder():
 
 def assets():
     return {'asraam': asraam(), 'hind': hind(), 'gpu_cart': gpu_cart(), 'practice_ship': practice_ship(), 'jet_detail': jet_detail(),
-            'mig15': mig15(), 'tu95': bear(), 'tractor': tractor(), 'landrover': landrover(), 'fire_tender': fire_tender()}
+            'bowser': bowser(), 'tower': control_tower(), 'mig15': mig15(), 'tu95': bear(), 'tractor': tractor(), 'landrover': landrover(), 'fire_tender': fire_tender()}
 
 
 def main_stay(side):
@@ -356,3 +423,38 @@ REPAIRS = {
     'landmark_5': dict(drop=('Scalloped parade roof', 'Glazed perimeter'), open_parts=('landmark_window', 2304), add=regent_roof),
     'jersey_airport': dict(face_up='Terminal roof', face_up_material='airport_roof'),
 }
+
+
+# ------------------------------------------------------------------ parts painted with the airframe's skin
+
+# The skin's underside is one plan view of the aircraft from below: metres to uv, the same on both wings.
+SKIN_U, SKIN_V, SKIN_SCALE = .2685, .7325, .0496
+# A clean panel of that view, between the painted seams, for the faces of a pylon.
+PANEL = (3.0, 2.75)
+PYLONS = ((2.4, .75), (3.55, 1.85), (4.65, 2.8))      # where they stand, across the span and along it
+PAINTED = ('jet_pylons', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r')
+
+
+def turn(p, axis, angle):
+    a = math.sqrt(sum(v * v for v in axis))
+    x, y, z = (v / a for v in axis)
+    c, s, d = math.cos(angle), math.sin(angle), sum(u * v for u, v in zip(p, (x, y, z))) * (1 - math.cos(angle))
+    return (p[0] * c + (y * p[2] - z * p[1]) * s + x * d, p[1] * c + (z * p[0] - x * p[2]) * s + y * d, p[2] * c + (x * p[1] - y * p[0]) * s + z * d)
+
+
+def skin_uv(name, corner, normal, hinge=None):
+    """Where a corner of a painted part falls on the skin. A door takes the paint it covers when shut; a
+    pylon's sides take the clean panel, its height running across the span."""
+    x, y, z = corner
+    if hinge:
+        point, axis, stowed = hinge
+        x, _, z = (v + o for v, o in zip(turn(tuple(v - o for v, o in zip(corner, point)), axis, stowed), point))
+    else:
+        side, along = min(PYLONS, key=lambda s: abs(s[0] - abs(x)))
+        depth = -.45 - y
+        x, z = PANEL[0] + abs(x) - side, PANEL[1] + z - along
+        if abs(normal[0]) >= max(abs(normal[1]), abs(normal[2])):
+            x = PANEL[0] + depth
+        elif abs(normal[2]) > abs(normal[1]):
+            z += depth
+    return SKIN_U - SKIN_SCALE * z, SKIN_V + SKIN_SCALE * x

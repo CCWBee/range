@@ -34,12 +34,16 @@ const POSES = {
   'st-aubins-fort': { eye: [2590, -52, -3010], at: [2499, -70, -2932] },
   'crash-tender': { eye: [158, 4, -1052], at: [170, 1.5, -1040] },
   'tug': { eye: [237, 3, -927], at: [245, 1, -920] },
+  'control-tower': { eye: [285, 14, -1100], at: [364, 18, -1199] },
+  'bowser': { eye: [262, 3, -952], at: [270, 1.3, -940] },
   'coaster': { eye: [4466, -66, -4366], at: [4400, -74, -4304] },
   'hind': { air: 'hind', from: [-13, 4, -15] },
   'mig': { air: 'mig15', from: [-9, 4, -11] },
   'bear': { air: 'tu95', from: [-32, 12, -40] },
   'gear-side': { jet: [-8.5, -.5, -3], gear: 1 },
   'gear-front': { jet: [-4, -1.0, -11], gear: 1 },
+  // The nose two degrees down about the point the flight model rolls the nose wheel on, as in braking.
+  'gear-nose-down': { jet: [-2.6, -1.45, -4.6], look: [0, -1.65, -3.5], gear: 1, pitch: -2, about: [0, -1.83, -4.35] },
   'gear-up-below': { jet: [-7, -7, -9], gear: 0, air: true },
 };
 const TIERS = {
@@ -51,9 +55,14 @@ window.requestAnimationFrame = () => 0;
 window.__pose = (p) => {
   const r = range, V = r.camera.position.constructor, f = r.flight;
   r.stage(p.jet && p.gear ? 'ramp' : 'cloud'); r.input.keys.clear(); r.input.devCamera = true;
+  if (p.pitch) {
+    const pivot = new V(...p.about).applyQuaternion(f.attitude).add(f.position), Q = f.attitude.constructor;
+    f.attitude.multiply(new Q().setFromAxisAngle(new V(1, 0, 0), p.pitch * Math.PI / 180));
+    f.position.copy(pivot).sub(new V(...p.about).applyQuaternion(f.attitude));
+  }
   if (p.jet) { f.gearPosition = p.gear; f.gearTarget = p.gear; r.aircraft.update(0, f, r.camera, 0); }
   let eye, at;
-  if (p.jet) { at = f.position.clone(); eye = new V(...p.jet).applyQuaternion(f.attitude).add(at); }
+  if (p.jet) { at = new V(...(p.look || [0, 0, 0])).applyQuaternion(f.attitude).add(f.position); eye = new V(...p.jet).applyQuaternion(f.attitude).add(f.position); }
   else if (p.air) { const t = r.engagement.airTargets.find((t) => t.route.asset === p.air); if (!t) throw new Error(p.air + ' is not flying');
     t.mesh.updateMatrixWorld(true); at = t.mesh.position.clone(); eye = t.mesh.localToWorld(new V(...p.from)); }
   else { eye = new V(...p.eye); at = new V(...p.at); }

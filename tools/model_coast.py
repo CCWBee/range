@@ -159,6 +159,29 @@ for name in fleet_models.RETIRED:
         c.name = 'archive_' + name
         c.use_fake_user = True
 
+bpy.context.view_layer.update()      # the repairs above moved parts and hinges
+for name in fleet_models.PAINTED:
+    c = bpy.data.collections[name]
+    pivot = next((o for o in c.objects if o.type == 'EMPTY' and 'axis' in o), None)
+    hinge = pivot and (tuple(pivot.location), tuple(pivot['axis']), pivot['range'][0])
+    for o in c.objects:
+        if o.type != 'MESH':
+            continue
+        mesh = o.data
+        mesh.materials.clear()
+        mesh.materials.append(bpy.data.materials['raf_airframe'])
+        layer = mesh.uv_layers.active or mesh.uv_layers.new(name='skin')
+        turned = o.matrix_world.to_3x3().inverted().transposed()
+        for polygon in mesh.polygons:
+            polygon.material_index = 0
+            normal = (turned @ polygon.normal).normalized()
+            for k in polygon.loop_indices:
+                corner = o.matrix_world @ mesh.vertices[mesh.loops[k].vertex_index].co
+                layer.data[k].uv = fleet_models.skin_uv(name, tuple(corner), tuple(normal), hinge)
+        o['preserve_uv'] = True
+        o['tint'] = [1, 1, 1]
+    print('painted', name, len(c.objects))
+
 bpy.context.view_layer.update()
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'assets/RANGE.blend'))

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from '../vendor/three.module.js';
 import { Library, buildMaterials, buildGeometries } from '../src/loader.js';
 import { LANDMARKS } from '../src/landmarks.js';
+import { placements } from '../src/world.js';
 import { shoreSample } from '../src/shore.js';
 import { drawnGround } from './ground_at.mjs';
 import { Engagement } from '../src/engagement.js';
@@ -152,9 +153,9 @@ check('the traffic is the size of the aircraft, and the Tu-95 propellers turn cl
   return { mig15: mig.map((v) => +v.toFixed(1)), tu95: bear.map((v) => +v.toFixed(1)) };
 });
 
-check('the airfield vehicles are three different vehicles, standing on their wheels', () => {
+check('the airfield vehicles are four different vehicles, standing on their wheels', () => {
   const report = {}, outlines = [];
-  for (const name of ['tractor', 'landrover', 'fire_tender']) {
+  for (const name of ['tractor', 'landrover', 'fire_tender', 'bowser']) {
     const v = triangles(name).flatMap((t) => t.slice(0, 3)), size = [0, 1, 2].map((k) => Math.max(...v.map((p) => p[k])) - Math.min(...v.map((p) => p[k])));
     const wheels = triangles(name).filter((t) => t[3] === 'dark').flatMap((t) => t.slice(0, 3));
     assert(Math.abs(Math.min(...v.map((p) => p[1]))) < .05, `the ${name} stands on the ground`);
@@ -168,11 +169,59 @@ check('the airfield vehicles are three different vehicles, standing on their whe
   }
   const lengths = Object.values(report).map((s) => s[2]);
   assert(lengths[2] > 2 * lengths[0], 'the crash tender is over twice as long as the tug');
-  for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+  for (const [a, b] of [[0, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3]]) {
     const unlike = outlines[a].filter((h, i) => Math.abs(h - outlines[b][i]) > .15).length;
     assert(unlike >= 4, `vehicles ${a} and ${b} share one side view`);
   }
   return report;
+});
+
+check('the control tower stands on its mapped plan at its published height', () => {
+  const { places: [[x, z]] } = placements().find((p) => p.asset === 'tower');
+  const v = triangles('tower').flatMap((t) => t.slice(0, 3)), aloft = v.filter((p) => p[1] > 20);
+  const middle = [0, 2].map((k) => (Math.max(...aloft.map((p) => p[k])) + Math.min(...aloft.map((p) => p[k]))) / 2);
+  assert(Math.hypot(x + middle[0] - 363.7, z + middle[1] + 1198.6) < 1, `the tower stands at ${(x + middle[0]).toFixed(0)}, ${(z + middle[1]).toFixed(0)}`);
+  const wide = (Math.max(...aloft.map((p) => p[0])) - Math.min(...aloft.map((p) => p[0]))) / .85;
+  assert(Math.abs(wide - 14.1) < .3, `it is ${wide.toFixed(1)} m across`);
+  const roof = Math.max(...triangles('tower').map((t) => heightOver(t, .3, .2) ?? -Infinity));
+  assert(Math.abs(roof - 39.2) < .3, `its roof is at ${roof.toFixed(1)} m`);
+  return { wide: +wide.toFixed(1), roof: +roof.toFixed(1) };
+});
+
+check('the pylons and gear doors wear the airframe skin at its own scale', () => {
+  // Metres of surface to one unit of uv, over a part's faces by area.
+  const scale = (name) => {
+    let surface = 0, chart = 0;
+    for (const { geometry: g, materialName } of library.geometries[name]) {
+      assert.equal(materialName, 'raf_airframe', `${name} is painted ${materialName}`);
+      const p = g.getAttribute('position'), t = g.getAttribute('uv'), index = g.getIndex();
+      // The plan of the underside is the upper left quarter of the picture; past it there is no paint.
+      for (let i = 0; i < t.count; i++) assert(t.getX(i) > .01 && t.getX(i) < .465 && t.getY(i) > .5 && t.getY(i) < .99, `${name} runs off the painted underside at ${t.getX(i).toFixed(2)}, ${t.getY(i).toFixed(2)}`);
+      for (let i = 0; i < index.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => index.getX(i + k));
+        const at = (k) => [p.getX(k), p.getY(k), p.getZ(k)], n = cross([at(a), at(b), at(c)]);
+        // The two broad sides; the edges of a thin plate take a sliver of the picture each.
+        if (Math.abs(n[0]) < .8 * Math.hypot(...n)) continue;
+        surface += Math.hypot(...n);
+        chart += Math.abs((t.getX(b) - t.getX(a)) * (t.getY(c) - t.getY(a)) - (t.getX(c) - t.getX(a)) * (t.getY(b) - t.getY(a)));
+      }
+    }
+    return Math.sqrt(surface / chart);
+  };
+  const report = {};
+  for (const name of ['jet_pylons', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r']) {
+    const metres = scale(name);
+    assert(metres > 15 && metres < 27, `${name} has ${metres.toFixed(1)} m to the picture against the belly's 20`);
+    report[name.slice(4)] = +metres.toFixed(1);
+  }
+  return report;
+});
+
+check('the coastal defences are in cells the camera can leave out', () => {
+  const cells = Object.keys(library.geometries).filter((n) => n.startsWith('coastal_defences'));
+  const spans = cells.map((n) => { const b = library.bounds(n); return Math.max(b.max.x - b.min.x, b.max.z - b.min.z); });
+  assert(Math.max(...spans) < 3600, `one asset is ${Math.max(...spans).toFixed(0)} m across`);
+  return { cells: cells.length, widest: Math.round(Math.max(...spans)) };
 });
 
 check('no bunker or Martello tower is drawn as a house', () => {
@@ -194,7 +243,7 @@ check('no bunker or Martello tower is drawn as a house', () => {
 
 check("the St Ouen's sea wall follows the coastline and shows above the drawn ground on both tiers", () => {
   const { walls } = JSON.parse(readFileSync(fileURLToPath(new URL('../assets/shore.json', import.meta.url)), 'utf8'));
-  const coast = triangles('coastal_defences').filter((t) => /seawall/.test(t[3]) && latlon(t[0][0], t[0][2])[1] < -2.22);
+  const coast = Object.keys(library.geometries).filter((n) => n.startsWith('coastal_defences')).flatMap(triangles).filter((t) => /seawall/.test(t[3]) && latlon(t[0][0], t[0][2])[1] < -2.22);
   let stations = 0, buried = 0, off = 0, gaps = 0, worst = Infinity;
   for (const way of walls) {
     const [lat, lon] = latlon(...way.points[way.points.length >> 1]);

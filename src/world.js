@@ -84,7 +84,7 @@ export function placements() {
   const list = [];
   const add = (asset, places) => list.push({ asset, places });
 
-  add('tower', [[370, -1175, 0]]);
+  add('tower', [[363.7, -1198.6, 0]]);
   add('fire_station', [[153, -1050, 180]]);
   add('fuel_tank', [[395, -850, 0], [410, -850, 0]]);
   add('windsock', [[-30, -520, 0]]);
@@ -965,7 +965,7 @@ void main(){
     // Real footprints are merged in Blender into spatial chunks, allowing ordinary frustum
     // culling without one draw call per building. No downloaded tiles are needed at runtime.
     for (const name of Object.keys(this.library.manifest.assets)) {
-      if (!name.startsWith('settlement_') && name!=='coastal_defences') continue;
+      if (!name.startsWith('settlement_') && !name.startsWith('coastal_defences')) continue;
       const group=this.library.asset(name);
       group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=true;}});
       this.scene.add(group);

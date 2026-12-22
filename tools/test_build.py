@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image
 
 import build
+import pack_library
 
 
 def decode(url):
@@ -243,6 +244,35 @@ class TextureEncoding(unittest.TestCase):
         a = np.asarray(Image.open(path).convert('RGB')).astype(int)
         b = np.asarray(Image.open(io.BytesIO(data)).convert('RGB')).astype(int)
         self.assertLess(np.abs(a - b).max(), 16)
+
+
+class Cells(unittest.TestCase):
+    """pack_library.split_cells: an island-wide asset shared out by plan cell."""
+
+    def part(self, squares):
+        position, index = [], []
+        for x, z, size in squares:
+            k = len(position)
+            position += [(x, 0, z), (x + size, 0, z), (x + size, 0, z + size), (x, 0, z + size)]
+            index += [k, k + 1, k + 2, k, k + 2, k + 3]
+        n = len(position)
+        return dict(material='stone', position=np.array(position, '<f4'), normal=np.zeros((n, 3), '<f4'), uv=None,
+                    color=np.arange(n * 3, dtype=np.uint8).reshape(n, 3), index=np.array(index, '<u4'))
+
+    def corners(self, part):
+        return sorted(tuple(part['position'][i]) + tuple(part['color'][i]) for i in part['index'])
+
+    def test_every_triangle_lands_in_one_cell_with_its_own_corners(self):
+        whole = self.part([(10, 10, 5), (110, 10, 5), (-30, 10, 5)])
+        cells = pack_library.split_cells([whole], 100)
+        self.assertEqual(sorted(cells), [(-1, 0), (0, 0), (1, 0)])
+        self.assertEqual(sorted(c for parts in cells.values() for p in parts for c in self.corners(p)), self.corners(whole))
+
+    def test_shapes_that_touch_stay_together_across_a_cell_line_and_across_materials(self):
+        wall = self.part([(60, 10, 30), (90, 10, 30)])
+        deck = self.part([(60, 40, 30)])
+        cells = pack_library.split_cells([wall, deck], 100)
+        self.assertEqual({k: len(v) for k, v in cells.items()}, {(0, 0): 2})
 
 
 if __name__ == '__main__':

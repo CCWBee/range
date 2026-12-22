@@ -159,6 +159,15 @@ def repaired(name, qs, repair, pivots):
     return out
 
 
+def painted(name, q, hinge):
+    """A packed part in the airframe's skin; its uv follow fleet_models.skin_uv."""
+    at = positions(q) + (np.array(hinge[0]) if hinge else 0)
+    uv = np.array([fleet_models.skin_uv(name, tuple(v), tuple(n / 127), hinge) for v, n in zip(at, q['normal'].astype(float))])
+    lo, hi = uv.min(0), uv.max(0)
+    return dict(q, material='raf_airframe', uvBounds=[*map(float, lo), *map(float, hi)],
+                uv=np.round((uv - lo) / np.where(hi > lo, hi - lo, 1) * 65535).astype('<u2'))
+
+
 def swapped(library):
     assets = dict(library['assets'])
     # A library exported since the repairs were made already has them.
@@ -175,13 +184,16 @@ def swapped(library):
     assets['landmark_1'] = parts(castle_models.elizabeth_castle())
     assets['landmark_0'] = parts(castle_models.st_aubins_fort())
     kept = []
-    for q in assets['coastal_defences']:
+    for q in [q for name in list(assets) if name.startswith('coastal_defences') for q in assets.pop(name)]:
         middle = positions(q)[q['index'].astype(int)].reshape(-1, 3, 3).mean(1)
         keep = np.array([not coast_models.is_st_ouen_wall(x, z) for x, _, z in middle])
         kept.append(keep_triangles(q, keep))
     assets['coastal_defences'] = [dict(q, uv=None, uvBounds=None) for q in kept] + parts(list(wall) + list(forts))
     for name, pieces in fleet_models.assets().items():
         assets[name] = parts(pieces, 1.0)
+    for name in fleet_models.PAINTED:
+        p = library['manifest']['pivots'].get(name)
+        assets[name] = [painted(name, q, p and (p['point'], p['axis'], p['range'][0])) for q in assets[name]]
     for name in fleet_models.RETIRED:
         assets.pop(name, None)
     return assets
