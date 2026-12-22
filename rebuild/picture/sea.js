@@ -39,7 +39,7 @@ export function buildSea(scene, far, near, { waves = 24 } = {}) {
     const angle = -Math.PI / 2 + .22 + (random() + random() - 1) * (.7 + 1.9 * t);
     const steep = i < 4 ? .015 : .024 + .066 * Math.sin(Math.PI * Math.min(1, t * .86)) ** 1.5;
     const band = length > 34 ? 0 : length > 10 ? 1 : length > 2.8 ? 2 : 3;
-    if (band !== last) sum.push(`q=p+b${band}*${[7, 9, 2.8, .75][band]};group=1.+${[.45, .7, .75, .7][band]}*b${band}.x+.3*b0.y;`); last = band;
+    if (band !== last) sum.push(`q=p+b${band}*${['7.', '9.', '2.8', '.75'][band]};group=1.+${[.45, .7, .75, .7][band]}*b${band}.x+.3*b0.y;`); last = band;
     sum.push(`wave(vec2(${(Math.cos(angle) * k).toFixed(5)},${(Math.sin(angle) * k).toFixed(5)}),${steep.toFixed(4)}*${t > .35 ? 'gust' : '1.'},${Math.sqrt(9.81 * k).toFixed(3)},${(random() * 6.28).toFixed(2)});`);
   }
   const m = material({

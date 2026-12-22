@@ -10,7 +10,7 @@ export const POSES = {
   ramp: { at: [11.3, 0, -476.3], heading: 0, speed: 0, gear: 1, power: 0, cam: [20.5, 21, -9.8, 0, 50] },
   takeoff: { at: [11.3, 3.6, -900], heading: 1, pitch: 9, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [23.5, 10.5, -3.8, -4, 50] },
   cloud: { at: [130, 880, 9500], heading: -1, pitch: 5, bank: 0, speed: 200, gear: 0, power: 1.12, cam: [23.5, 16.5, -6, 0, 50] },
-  bomb: { at: [900, 270, 430], heading: -96, pitch: 1, bank: -8, speed: 155, gear: 0, power: .96, cam: [31, 21.5, -14, -5, 50], loose: [1.2, -5.4, 9] },
+  bomb: { at: [900, 270, 430], heading: -96, pitch: 1, bank: -8, speed: 155, gear: 0, power: .96, cam: [31, 21.5, -14, -5, 50], loose: [1.4, -4.6, 1] },
   landing: { at: [11.3, 32, -100], heading: 0, pitch: 6, speed: 84, gear: 1, power: .5, cam: [19.6, 21.5, -11.8, 0, 50] },
   'coast-low': { at: [2375, SEA + 60, 2960], heading: -46, pitch: 2, bank: -7, speed: 150, gear: 0, power: .9, cam: [30, 9, -4.5, 4, 52, 10] },
   'town-far': { at: [2500, SEA + 900, 1500], heading: 4, pitch: 2, bank: 0, speed: 180, gear: 0, power: .85, cam: [30, 14, -7.5, 0, 50] },
@@ -42,6 +42,6 @@ export function wetWork(flight, clock, pavement, spray) {
   if (low > .01) spray.puffs.forEach((q, i) => {
     const life = (i / n + clock * .9) % 1, side = Math.sin(i * 12.9898) , lift = Math.abs(Math.sin(i * 78.233)), back = 9 + 34 * life + 4 * lift;
     const at = V3(side * (1.2 + 9 * life), 0, back).applyAxisAngle(V3(0, 1, 0), euler.y);
-    q[0] = p.x + at.x; q[1] = .4 + lift * (1 + 5.5 * life); q[2] = p.z + at.z; q[3] = 2.2 + 6 * life; q[4] = 8 + i % 8; q[5] = i; q[6] = low * .34 * Math.sin(Math.PI * Math.min(1, life * 1.05)) ** .7; q[7] = 1.4;
+    q[0] = p.x + at.x; q[1] = .4 + lift * (1 + 5.5 * life); q[2] = p.z + at.z; q[3] = 2.6 + 7 * life; q[4] = 8 + i % 8; q[5] = i; q[6] = low * .85 * Math.sin(Math.PI * Math.min(1, life * 1.05)) ** .7; q[7] = 1.4;
   });
 }

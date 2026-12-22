@@ -25,9 +25,9 @@ void main(){
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
  vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.3,1.,ao);
  if(nozzle>.5){
-  float r=length(lp.xy),inner=step(dot(normalize(ln.xy+1e-4),lp.xy),0.)*step(.12,r);
+  float r=length(lp.xy),inner=gl_FrontFacing&&dot(ln.xy,lp.xy)>0.?0.:step(.12,r);
   float ring=.55+.45*sin(atan(lp.y,lp.x)*18.);
-  o=mix(o,o*.45,.6);
+  o*=mix(.62,.16,inner);
   o+=power*inner*mix(vec3(1.3,.26,.035),vec3(1.9,.72,.20),smoothstep(.3,-.5,lp.z))*(.45+.75*ring*smoothstep(.62,-.2,lp.z));
  }
  if(facade>.5&&abs(N.y)<.4){
@@ -42,6 +42,7 @@ void main(){
 
 export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, nozzle = false, opacity = 1, lamp = 0, facade = 0 }) {
   return material({
+    side: nozzle ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
       base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, mapped: { value: map ? 1 : 0 },
@@ -322,8 +323,8 @@ void main(){
  // Rubber where the wheels touch, darkest at each end.
  if(runway){float ends=exp(-pow((z-210.)/170.,2.))+.8*exp(-pow((size.y-z-210.)/170.,2.));float lanes=exp(-pow((abs(x)-2.6)/1.7,2.))+.35*exp(-pow(x/5.,2.));c*=1.-.55*sat(ends*lanes*(.8+.5*n2));}
  // Water: it lies in the low slabs and thins to a sheen elsewhere.
- float low=n1*1.15+.42*n2+.62*(slab-.5)-.10*(k>.5?.5:0.)+.05*n3;
- float pool=smoothstep(.20,.34,low)*mix(.5,1.,sat(1.25-fz*.22)),sheen=smoothstep(-.42,.22,low);
+ float low=n1*1.15+.42*n2+.26*(slab-.5)+.05-.10*(k>.5?.5:0.)+.05*n3;
+ float pool=smoothstep(.20,.34,low)*mix(.34,1.,sat(1.25-fz*.18)),sheen=smoothstep(-.42,.22,low);
  float paint=0.;vec3 pc=vec3(.42,.43,.42);
  if(runway){
   float w=fx*1.1+.01,wz=fz*1.1+.02,ax=abs(x),e0=min(z,size.y-z);
@@ -349,11 +350,11 @@ void main(){
  c=c*(1.-F*gloss)+mix(dull,clear,pool)*min(1.,F*gloss*lift)*mix(.45,1.,occ);
  // Reheat on the wet: a broad warmth and a long streak under the pipes.
  if(power>.01)for(int i=0;i<2;i++){
-  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.27,.03)*c*9./(3.+r2);
+  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.20,.0)*c*9./(3.+r2);
   vec3 im=vec3(fires[i].x,-fires[i].y,fires[i].z)-cameraPosition;float len=length(im);im/=len;
   float side=dot(cross(vec3(0,1,0),normalize(vec3(im.x,0.,im.z))),V),rise=V.y-im.y;
   float s=exp(-pow(side/(.55/len*mix(1.6,1.,pool)),2.))*exp(-pow(rise/(rise<0.?.115:.03),2.));
-  c+=power*vec3(1.,.31,.05)*s*(.10+.55*gloss)*(.75+.45*n2);
+  float hot=power*s*(.75+.45*n2);c*=mix(vec3(1.),vec3(1.1,.62,.40),sat(hot*1.6));c+=hot*vec3(1.,.27,.018)*(.30+1.25*gloss);
  }
  gl_FragColor=grade(air(c,wp),1.);
 }`,
@@ -461,7 +462,7 @@ export function layBanks() {
     const a = r() * 6.283, d = 2600 + 9000 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d;
     if (Math.abs(x - 11) < 1300 + Math.max(0, z) * .35 && z > -2600) continue;
     const y = 640 + r() * 560, big = .6 + r();
-    bank(x, y, z, 500 * big, 55 + 50 * big, 420 * big, Math.round(7 + 7 * big), 210 + 130 * big, .55, .85);
+    bank(x, y, z, 820 * big, 40 + 34 * big, 640 * big, Math.round(9 + 9 * big), 170 + 120 * big, .7, .8);
   }
   return puffs;
 }
