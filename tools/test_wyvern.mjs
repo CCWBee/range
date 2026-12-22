@@ -209,6 +209,22 @@ const ahead = V3(0, 0, -1);
   assert(off < 0.92, `its middle stays in the picture: ${r2(off)} of the way to the edge`);
   pass('Wyvern turns hard without wagging its tail or leaving the picture', { swing: [r1(low), r1(high)], picture: r2(off) });
 }
+{ // The tilt that does it is the Wyvern's alone: the Typhoon's camera looks along its own view line, however hard the turn.
+  const f = new Flight(); f.reset(); f.position.set(-9000, 1200, 0); f.velocity.set(0, 0, -250); f.throttle = f.spool = 1;
+  f.gear = false; f.gearPosition = 0; f.onGround = f.grounded = f.stopped = false; f.airborneTime = 30;
+  const ins = new Instructor(), chase = new ChaseCamera(16 / 9), aim = { active: true, direction: V3(0, 0, -1) }, looks = V3();
+  let turn = 0, tilt = 0;
+  for (let i = 0; i < 12 * 120; i++) {
+    turn = Math.min(2.8, turn + 200 / DEG * dt);
+    aim.direction.set(Math.sin(turn) * .8, .6, -Math.cos(turn) * .8);
+    f.step(dt, ins.update(dt, f, aim, {}));
+    if (i % 2) continue;
+    chase.update(1 / 60, f, aim, true, i === 0);
+    tilt = Math.max(tilt, chase.camera.getWorldDirection(looks).angleTo(chase.lookDirection) * DEG);
+  }
+  assert(tilt < 1e-3, `the Typhoon's view is tilted by ${tilt} degrees`);
+  pass('the Typhoon keeps its own view in a hard turn', { tilt: +tilt.toFixed(6) });
+}
 
 // --- Held back near the stall: the elevators settle -------------------------------------------------
 {
@@ -239,7 +255,15 @@ const ahead = V3(0, 0, -1);
   console.log = () => {};
   const aircraft = new Aircraft(library, scene, new THREE.PlaneGeometry(1, 1));
   console.log = log;
+  // Built while the page loads and out of sight, so that every shader it needs is compiled before a sortie: choosing
+  // it and opening the throttle bring in no material that was not there.
+  aircraft.prepare('wyvern');
+  const materials = () => { const all = new Set(); scene.traverse((o) => { if (o.material) all.add(o.material); }); return all; };
+  const loaded = materials();
+  assert(!aircraft.wyvern.root.visible && aircraft.type === undefined && aircraft.typhoonChildren.every((o) => o.visible || aircraft.flames?.includes(o)), 'loading it leaves the Typhoon on show');
   aircraft.setType('wyvern');
+  { const h = airborne(); h.spool = 1; aircraft.update(dt, h, null, 0); }
+  assert.deepEqual([...materials()].filter((m) => !loaded.has(m)).map((m) => m.name || m.type), [], 'materials first met in play');
   const f = made();
   for (let i = 0; i < 120; i++) f.step(dt, { brake: true });
   const lowest = (object) => { object.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(object, true).min.y; };
@@ -257,7 +281,8 @@ const ahead = V3(0, 0, -1);
   const hang = aircraft.wyvern.legs.map((leg, i) => lowest(leg.wheel.group) - g.position.y - SPECS.wyvern.gear.legs[i].y);
   assert(hang.every((d) => Math.abs(d) < 0.03), `hanging wheels are off their contact points by ${hang}`);
   g.gearPosition = 0; aircraft.update(dt, g, null, 0);
-  assert(aircraft.wyvern.legs.every((leg) => !leg.upper.group.visible), 'and the gear is away when it is up');
+  assert(aircraft.wyvern.legs.every((leg) => !leg.slider.group.visible), 'the wheels are away when they are up');
+  assert(aircraft.wyvern.legs.slice(1).every((leg) => leg.upper.group.visible), 'and the doors on the main legs close the wing');
   // Rolling, the tyre turns with the ground under it: a point on its top goes forwards.
   const roll = airborne({ gear: 1 }), main = aircraft.wyvern.legs[1];
   roll.legs[1].spin = 10; aircraft.update(0, roll, null, 0);

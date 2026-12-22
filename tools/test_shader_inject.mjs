@@ -64,7 +64,7 @@ try {
       for (const stage of ['buildOcean', 'buildTerrain', 'buildPavement', 'buildAirportSurface', 'buildTyreMarks', 'buildScenery', 'buildLamps', 'buildClutter', 'buildWoodland']) world[stage]();
     }
     new Effects(library, new THREE.Scene(), new THREE.PlaneGeometry(1, 1), null);
-    new Aircraft(library, new THREE.Scene(), new THREE.PlaneGeometry(1, 1));
+    new Aircraft(library, new THREE.Scene(), new THREE.PlaneGeometry(1, 1)).prepare('wyvern');
   } finally { console.log = log; }
 } finally {
   if (original) Object.defineProperty(proto, 'onBeforeCompile', original); else delete proto.onBeforeCompile;

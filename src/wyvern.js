@@ -2,6 +2,7 @@
 // doors, two propellers that blur as they turn, the stores and the lamps. Hinges come from the library's
 // pivots table and the mounts from WYVERN_MOUNTS; both are plain figures in the body frame.
 import * as THREE from '../vendor/three.module.js';
+import { inject } from './loader.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -36,17 +37,18 @@ export const propellerRate = (spool) => 9 + 96 * clamp(spool, 0, 1);
 export const bladeSmear = (rate) => Math.PI / 2 * eased(part(rate, 11, 46));
 export const BLADES_UNTIL = 0.10;
 
-const DISC_FRAGMENT = `
+const DISC_COMMON = `#include <common>
 varying vec2 at;
 uniform float smear, turn, way;
-uniform vec3 light;
 const float QUARTER=1.5707963;
 float half_(float r){                 // half the angle a blade covers at a radius
  float chord=mix(.15,.31,smoothstep(.45,1.2,r))*(1.-.9*smoothstep(1.80,1.98,r));
  return chord*.86/(2.*r);
 }
 float covered(float d,float h){return max(0.,min(d+smear*.5,h)-max(d-smear*.5,-h))/max(smear,1e-3);}
-void main(){
+`;
+const DISC_PAINT = `#include <map_fragment>
+{
  float r=length(at);
  if(r>1.98||r<.38)discard;
  float a=atan(at.x,at.y)*way-turn;
@@ -54,17 +56,26 @@ void main(){
  float h=half_(r);
  float c=covered(d,h)+covered(d-QUARTER,h)+covered(d+QUARTER,h);
  float tip=smoothstep(1.785,1.80,r);
- vec3 colour=mix(vec3(.018,.019,.021),vec3(.42,.27,.035),tip)*light;
- gl_FragColor=vec4(colour,min(1.,c)*smoothstep(.38,.44,r)*(1.+tip*.6));
+ // The yellow counts for more than its share of the smear, and never for more than a solid blade.
+ diffuseColor=vec4(mix(vec3(.018,.019,.021),vec3(.42,.27,.035),tip),min(1.,c*(1.+tip*.6))*smoothstep(.38,.44,r));
 }`;
 
-function discMaterial(way) {
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { smear: { value: 0 }, turn: { value: 0 }, way: { value: way }, light: { value: V3(1, 1, 1) } },
-    vertexShader: 'varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: DISC_FRAGMENT,
+// The same kind of paint as the blades, so the disc takes the sun, sky and haze as the blades it stands in for do.
+function discMaterial(uniforms) {
+  const material = new THREE.MeshStandardMaterial({
+    name: 'wyvern_disc', roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = inject(shader.vertexShader, [
+      ['#include <common>', '#include <common>\nvarying vec2 at;'],
+      ['#include <begin_vertex>', '#include <begin_vertex>\nat=position.xy;'],
+    ], 'propeller disc vertex shader');
+    shader.fragmentShader = inject(shader.fragmentShader, [
+      ['#include <common>', DISC_COMMON], ['#include <map_fragment>', DISC_PAINT],
+    ], 'propeller disc fragment shader');
+  };
+  return material;
 }
 
 export class WyvernModel {
@@ -127,12 +138,13 @@ export class WyvernModel {
     this.props = [['wyvern_prop_front', 1], ['wyvern_prop_rear', -1]].map(([name, way]) => {
       const { group } = this.hinge(name);
       const blades = group.children[0];
-      const disc = new THREE.Mesh(sheet, discMaterial(way));
+      const blur = { smear: { value: 0 }, turn: { value: 0 }, way: { value: way } };
+      const disc = new THREE.Mesh(sheet, discMaterial(blur));
       disc.position.copy(group.position);
       disc.frustumCulled = false;                      // keeps the disc out of the outline the HUD's labels avoid
       disc.visible = false;
       this.root.add(disc);
-      return { name, way, group, blades, disc, angle: 0 };
+      return { name, way, group, blades, disc, blur, angle: 0 };
     });
     // The spinner's halves stay when the blades give way to the disc: the blades are everything beyond them.
     for (const p of this.props) this.split(p);
@@ -162,7 +174,8 @@ export class WyvernModel {
     this.rounds = WYVERN_MOUNTS.rockets.map((at) => new THREE.Matrix4().makeTranslation(...at));
     this.gone = new Set();
     this.rockets = this.library.parts('rp3').map(({ geometry, material }) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, this.rounds.length);
+      // A material of their own: one shared by instanced and single meshes changes program at every switch between them.
+      const mesh = new THREE.InstancedMesh(geometry, material.clone(), this.rounds.length);
       mesh.castShadow = mesh.receiveShadow = true;
       this.root.add(mesh);
       return mesh;
@@ -206,7 +219,10 @@ export class WyvernModel {
       for (const name of ['door', 'pivot_door', 'tail_door']) this.turn(`wyvern_${name}_${side}`, this.hinges[`wyvern_${name}_${side}`].range[1] * stage.doors);
     }
     this.legs.forEach(({ upper, slider, wheel, radius, name }, i) => {
-      upper.group.visible = flight.gearPosition > 0.005;
+      // A main leg carries the door that closes the wing under it, so it is always drawn; what lies behind doors is not.
+      const out = flight.gearPosition > 0.005;
+      slider.group.visible = out;
+      upper.group.visible = out || i > 0;
       this.turn(name, upper.range[0] * (1 - stage.legs));
       // The lower half runs up the leg until the tyre stands where the flight model has the ground.
       const travel = clamp(flight.legs[i].compression * 0.35, 0, slider.range[1] * slider.axis.y);
@@ -223,8 +239,8 @@ export class WyvernModel {
       const blurred = smear > BLADES_UNTIL;
       p.disc.visible = blurred;
       for (const { geometry, boss, all } of p.blade) geometry.setDrawRange(0, blurred ? boss : all);
-      Object.assign(p.disc.material.uniforms.smear, { value: smear });
-      p.disc.material.uniforms.turn.value = p.angle + (p.way < 0 ? Math.PI / 4 : 0);
+      p.blur.smear.value = smear;
+      p.blur.turn.value = p.angle + (p.way < 0 ? Math.PI / 4 : 0);
     }
     for (const lamp of this.lamps) lamp.uniforms.strength.value = 0.85;
   }

@@ -89,14 +89,19 @@ export class Aircraft {
   // The airframe's table entry; the Typhoon until setType says otherwise.
   get spec() { return specOf(this.type); }
 
+  // Builds an airframe's model, hidden until setType shows it, so that the page can compile its shaders as it loads.
+  prepare(type) {
+    this.typhoonChildren||=[...this.root.children];
+    if(!SPECS[type].separateModel||this.wyvern)return;
+    this.wyvern=new WyvernModel(this.library,(...lamp)=>this.lamp(...lamp));
+    this.wyvern.root.visible=false;
+    this.root.add(this.wyvern.root);
+  }
+
   setType(type) {
     if (!Object.hasOwn(SPECS, type)) return false;
     const spec=SPECS[type];
-    if (!this.typhoonChildren) this.typhoonChildren=[...this.root.children];
-    if (spec.separateModel && !this.wyvern) {
-      this.wyvern=new WyvernModel(this.library,(...lamp)=>this.lamp(...lamp));
-      this.root.add(this.wyvern.root);
-    }
+    this.prepare(type);
     this.type=type;
     for(const child of this.typhoonChildren)child.visible=!spec.separateModel;
     if(this.wyvern)this.wyvern.root.visible=spec.separateModel;

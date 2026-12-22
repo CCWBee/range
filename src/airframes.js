@@ -43,6 +43,7 @@
 //   designator    carries a laser designator, so L and the PAVEWAY cap designate
 //   rockets       fires RP-3 rockets in place of the heat-seeking missile
 //   separateModel its mesh is a group of its own, not the Typhoon's parts (src/aircraft.js)
+//   keepInPicture the chase camera tilts in a hard turn to hold the aircraft inside the picture
 //   skins         the intro's grey and heritage skin switch applies
 //   help          the desktop help sheet's wording for the weapon keys
 //   text          the notices that name the aircraft
@@ -92,6 +93,7 @@ export const SPECS = {
     designator: true,
     rockets: false,
     separateModel: false,
+    keepInPicture: false,
     skins: true,
     help: {
       gun: '27 mm cannon',
@@ -153,6 +155,7 @@ export const SPECS = {
     designator: false,
     rockets: true,
     separateModel: true,
+    keepInPicture: true,
     skins: false,
     help: {
       gun: 'Four wing-mounted Hispano cannons',

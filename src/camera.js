@@ -138,12 +138,12 @@ export class ChaseCamera {
     if (s.up.lengthSq() < 1e-6) s.up.copy(WORLD_UP);
     camera.up.copy(s.up).normalize();
     camera.lookAt(s.look);
-    // A hard turn can swing the view faster than the aircraft follows it. Tilt just enough to hold the aircraft inside
-    // the top and bottom of the ordinary picture; the zoom may still look past it.
+    // A hard turn can swing the view faster than a slow-turning aircraft follows it. For an airframe that asks for it,
+    // tilt just enough to hold it inside the top and bottom of the ordinary picture; the zoom may still look past it.
     const place = s.local.copy(flight.position).sub(camera.position).applyQuaternion(camera.quaternion.clone().invert());
     const rise = Math.atan2(place.y, Math.max(1, -place.z)), edge = lerp(50, 58, clamp(speed / 300, 0, 1)) * Math.PI / 360;
     const over = Math.abs(rise) - edge * .8;
-    if (over > 0) camera.rotateX(Math.sign(rise) * (over - edge * .08 * (1 - Math.exp(-over / (edge * .08)))));
+    if (flight.spec.keepInPicture && over > 0) camera.rotateX(Math.sign(rise) * (over - edge * .08 * (1 - Math.exp(-over / (edge * .08)))));
 
     // C orbits the view without changing the instructor's saved world direction.
     if (input) {

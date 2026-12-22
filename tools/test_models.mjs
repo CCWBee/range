@@ -329,14 +329,15 @@ check('the Typhoon gear hangs from the airframe and folds inside it', () => {
 });
 
 // --- The Wyvern --------------------------------------------------------------------------------
-// The whole aircraft as src/wyvern.js poses it, as world triangles by asset: `gear` 0 to 1, `squash` metres of oleo.
-function wyvern({ gear = 1, squash = 0, controls = {}, spool = 0 } = {}) {
+// The aircraft as src/wyvern.js poses and shows it, as world triangles by asset: `gear` 0 to 1, `squash` metres of oleo.
+// `hidden` adds the parts it does not draw in that pose.
+function wyvern({ gear = 1, squash = 0, controls = {}, spool = 0, hidden = false } = {}) {
   const model = new WyvernModel(library, () => ({ uniforms: { strength: { value: 0 } } }));
   const legs = [0, 1, 2].map(() => ({ compression: squash / .35, spin: 0 }));
   model.update(0, { gearPosition: gear, elevon: 0, aileron: 0, rudderAngle: 0, surfaces: { steering: 0 }, spool, legs, crashed: false, ...controls });
   model.root.updateMatrixWorld(true);
   const parts = {}, v = new THREE.Vector3(), m = new THREE.Matrix4();
-  model.root.traverse((o) => {
+  model.root[hidden ? 'traverse' : 'traverseVisible']((o) => {
     if (!o.isMesh || !o.geometry.getIndex() || !/^(wyvern|rp3|torpedo)/.test(o.parent.name) && !o.isInstancedMesh) return;
     const p = o.geometry.getAttribute('position'), index = o.geometry.getIndex();
     for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
@@ -426,8 +427,44 @@ check('the Wyvern shows no face from behind, gear up or down, and no wheel or st
   return report;
 });
 
+check('no open well shows from below the Wyvern with its gear up', () => {
+  // The lowest height over a grid of points under each wing, first of the doors alone, then of all that is drawn.
+  const step = .01, lowest = (list) => {
+    const out = new Map();
+    for (const t of list) {
+      const [x, z] = [0, 2].map((k) => [Math.min(...t.map((p) => p[k])), Math.max(...t.map((p) => p[k]))]);
+      for (let i = Math.ceil(x[0] / step); i * step <= x[1]; i++) for (let j = Math.ceil(z[0] / step); j * step <= z[1]; j++) {
+        const h = heightOver(t, i * step, j * step), key = `${i},${j}`;
+        if (h !== null && h < (out.get(key) ?? Infinity)) out.set(key, h);
+      }
+    }
+    return out;
+  };
+  const doors = lowest(named(wyvern({ gear: 0, hidden: true }).parts, /^wyvern_(leg_[lr]|door|pivot_door|tail_door)/));
+  const drawn = lowest(named(wyvern({ gear: 0 }).parts, /^wyvern/));
+  // Behind a missing door the first thing met is the roof of the well.
+  const open = [...doors].filter(([key, h]) => (drawn.get(key) ?? Infinity) > h + .02);
+  assert(doors.size > 8000, `the grid covers the doors: ${doors.size}`);
+  assert.equal(open.length, 0, `${(open.length * step * step).toFixed(2)} square metres of well stand open`);
+  // Between one door and the next, and the skin round them, there is a shut line and nothing wider: the widest opening
+  // is measured across whichever way it is narrower.
+  const slot = new Set();
+  for (const [key, h] of doors) {
+    const [i, j] = key.split(',').map(Number);
+    for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if ((drawn.get(`${i + a},${j + b}`) ?? h) > h + .08) slot.add(`${i + a},${j + b}`);
+  }
+  let widest = 0;
+  for (const key of slot) {
+    const [i, j] = key.split(',').map(Number);
+    const run = (a, b) => { let n = 1; for (const s of [1, -1]) for (let k = s; slot.has(`${i + a * k},${j + b * k}`); k += s) n++; return n; };
+    widest = Math.max(widest, Math.min(run(1, 0), run(0, 1)));
+  }
+  assert(widest <= 2, `a gap ${widest} cm wide beside a door looks up into a well`);
+  return { doorArea: +(doors.size * step * step).toFixed(2), widestShutLineCm: widest };
+});
+
 check('the Wyvern gear folds inside its skin, behind doors that lie in it', () => {
-  const { parts } = wyvern({ gear: 0 });
+  const { parts } = wyvern({ gear: 0, hidden: true });
   const shut = /^wyvern_(body|flap|aileron|door|pivot_door|tail_door|leg_[lr])/;
   const leg = new Set(named(parts, /leg_[lr]/));
   const skin = named(parts, shut).map((t) => ({ t, leg: leg.has(t), x: [Math.min(...t.map((p) => p[0])), Math.max(...t.map((p) => p[0]))], z: [Math.min(...t.map((p) => p[2])), Math.max(...t.map((p) => p[2]))] }));
@@ -536,7 +573,7 @@ check('the Wyvern propellers turn opposite ways, and their blur lies over the bl
   step(0);
   for (const p of model.props) {
     const from = blade(p); step(.01); const turned = wrap(blade(p) - from);
-    const { turn, way } = p.disc.material.uniforms, drawn = wrap(turn.value * way.value);
+    const { turn, way } = p.blur, drawn = wrap(turn.value * way.value);
     assert(Math.sign(turned) === p.way && Math.abs(turned) > .05, `${p.name} turns ${turned.toFixed(2)}`);
     assert(Math.abs(wrap(blade(p) - drawn)) < .04, `${p.name}: the blur is ${wrap(blade(p) - drawn).toFixed(2)} rad off the blades`);
     report[p.name.slice(12)] = +turned.toFixed(3);

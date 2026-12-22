@@ -805,12 +805,16 @@ async function warmUp() {
   t0 = performance.now();
   // Object by object, so a browser without the extension (where each compile blocks) still moves
   // the gauge; with it, the loop below waits for the last program.
+  // A program belongs to the kind of target it draws into. Compiled for the canvas, every one of them would be built
+  // again on the first frame that shows it, because the scene is drawn into the post pass's target.
+  renderer.setRenderTarget(post.sceneTarget);
   const objects = [], materials = new Set(), compileFrame = frameEvery100ms();
   scene.traverse((object) => { if (object.material) objects.push(object); });
   for (let i = 0; i < objects.length; i++) {
     for (const material of renderer.compile(objects[i], camera, scene)) materials.add(material);
     await compileFrame(.92 + .04 * (i + 1) / objects.length, 'COMPILING · SHADERS');
   }
+  renderer.setRenderTarget(null);
   bootTimes.compile = Math.round(performance.now() - t0);
   bootTimes.programs = materials.size;
   t0 = performance.now();
@@ -830,6 +834,7 @@ window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
 aircraft.update(0.016, flight, camera, 0);
 world.update(0.016, flight, camera, 0);
+for (const type of AIRFRAMES) aircraft.prepare(type);
 await warmUp();
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.
