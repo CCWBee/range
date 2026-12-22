@@ -10,6 +10,35 @@ figures in `src/damage.js` (one rocket no longer sinks the coaster, two do), the
 derivatives and control limits, which no published figure was found for, and the length of its legs, which the
 code stretches to clear the propeller until the model has them. The two stall speeds behind its lift come from a
 search engine's summary of the pilot's notes; the scan itself could not be opened, so check them against it.
+The host that has the scan refused it again on 22 December 2026 (403). The message of commit `4881cca` still
+says the Wyvern "stalls at the speeds in the pilot's notes": that is wrong, and whoever lands the branch says so
+in the merge message or rewords it before the first push. The published figures (wing, span, power, 383 mph at
+sea level, 380 mph at 10,000 ft) are from Wikipedia's Westland Wyvern page, which cites D. N. James, Westland
+Aircraft since 1915.
+
+What the damage table changes in play, all of it the agent's working choice and waiting for Charles. Distances
+are metres from the target's centre at which one undamaged target is destroyed, on `master` and then here:
+
+| Store | Coaster | Range vehicle | In the air, before | In the air, now (MiG, Hind, Tu-95) |
+|---|---|---|---|---|
+| Rocket | 26 to never (two needed) | 18 to 13 | direct hit only, within 3 | 5, never, never |
+| Heat-seeking missile | 31 to never | 21 to 12 | its own target only | 10, 8, never |
+| Paveway, torpedo | 57 to 38 | 39 to 39 | no effect | 35, 32, 15 |
+| Falling wreck | 53 to 18 | 36 to 26 | no effect | 20, 15, never |
+
+Beyond those distances a blast now takes part of the hit points, where it took nothing. A rocket in flight goes
+off within 5.2 m of an aircraft, 3 m before, and takes 6 points from it, 10 before: the Hind (8) now needs two
+rockets where it needed one, and the Tu-95 (18) three where it needed two. A missile still goes off within 18 m
+of the target it follows and takes 10. A heat-seeking missile that strikes the ground or the sea explodes
+and hurts what is near; it vanished before. An aircraft blowing up in the air no longer hurts what is under it.
+The Wyvern's gun loop now repeats at its own rate of fire (12.5 a second; it played the Typhoon's 15.4), with
+the sound of each report unchanged.
+
+An older fault, not from this branch: captures show a faint grid of pale dots round the propeller, runway
+lights and sky, and stray white pixels along the runway edges. It is in the captures of `master`'s bundle too, and
+`src/post.js` is unchanged here. Very bright single pixels spread by the bloom blur are a likely cause, not
+proved, and all the captures are from a software renderer. For the lighting branch, to look at on a real GPU.
+
 On 22 December 2026 the checks owed on `master` ran on BaseBee: `qa_touch` and its contrast gates (27 cells
 and 507 text boxes, the intros, no failures) and `qa_east_coast` pass on the bundle built from `master` and
 on this branch's, as do `qa_play`, `qa_fleet`, `qa_hud_feedback`, `qa_ui`, `qa_shell --check`, `qa_hud_mutations`,
@@ -133,10 +162,9 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   disagreed), the R30 Ctrl binding, and whether leaving after a crash or on the stop screen should
   still prompt (the guard keys on `running`, which stays true there), which goes with the R33 sortie
   result.
-- **Combat batch (`fix/combat`, landed on `master`, not pushed)**: R44 sweeps a gun round
-  against the target from its position one step back, up to about 1.7 m off for the MiG against a
-  5.2 m hit radius; sweeping from a `previousPosition` saved at the start of the frame would close
-  that. The allocation probe reads about 36 MB over 7,200 steps (from 57.5 MB) with the seeker
+- **Combat batch (`fix/combat`, landed on `master`, not pushed)**: the R44 remainder is closed on
+  `feat/play-quality`: a gun round is swept from the target's saved `previousPosition` within the same step.
+  The allocation probe reads about 36 MB over 7,200 steps (from 57.5 MB) with the seeker
   sequence hash `57297a0e99db24ee` unchanged; the rest is outside the brief.
 - **Saved, not landed (20 December 2026)**: work that was uncommitted or on no branch, kept locally.
   `fix/hud` holds the first HUD attempt (superseded by `fix2/hud`). `saved/2026-12-20/main-untracked` holds
