@@ -59,6 +59,35 @@ Checked on the merged tree on 20 December 2026: `test_flight.mjs`, `test_build.p
 logs and captures are in `out/2026-12-20-land/`. Still owed: a second capture of wave 2 against the build before it (the runner dropped that job part way, after
 its first pair of pose captures), and any frame time on a real GPU.
 
+21 December 2026, branch `feat/jersey-models` (spec `docs/specs/2026-12-21-models.md`), not merged: Noirmont
+(La Tour de Vinde, MP1, the M132 bunker, four gun emplacements), Fort Henry with its square keep, the
+St Ouen's wall rebuilt, and 262 mapped bunkers, gun pits and towers that had been drawn as houses with
+pitched roofs. The wall was already within about 1.5 m of the coastline in plan (one slipway point apart,
+at 14 m); what was wrong was its height, buried by the ground at 9 of 73 sampled points and standing free
+elsewhere. It now follows the drawn ground, with a deck behind, and is left out over 440 m at the south end
+where the mapped line runs up the headland. Repairs: Fort Regent's and the terminal's roofs (they faced
+down), the ASRAAM's flat fins, the Typhoon's nose leg and gear doors, the Mi-24, the coaster, the ground
+power unit. `rock_1` to `rock_3` and `groyne` are gone.
+22 December 2026, same branch: Elizabeth Castle and St Aubin's Fort on their mapped outlines, the MiG-15 and
+the Tu-95 redrawn at published size, and a tug, a Land Rover and a crash tender in place of one box at three
+sizes. The Tu-95's propellers moved with its engines (`src/engagement.js`, one line).
+The review pass then redrew the control tower on its mapped plan (39.2 m) and the bowser, put the
+Typhoon's pylons and gear doors in the airframe's skin, and cut `coastal_defences` into 2.4 km cells.
+Library 9,715,504 to 9,804,078 bytes and 341,109 to 346,597 triangles against master; desktop page
+23,268,759 to 23,448,900 bytes, phone 10,846,570 to 11,230,778 (its settlement 1,576,752 of 1,750,000).
+`test_flight.mjs`, `test_build.py` and `build.py` pass on this PC.
+Frame cost (`tools/qa_models.mjs`, `renderer.info`, BaseBee, one job, 25 poses a page, against master): desktop
+from 3.1 per cent fewer triangles (`castle-keep`, 513,679 to 497,736) to 0.05 more, with 10 fewer to 20 more
+draw calls; phone from 8.9 per cent fewer (`gear-up-below`, 86,665 to 78,926) to 1.7 more (`noirmont`,
+298,017 to 302,942), with 5 fewer to 26 more calls. Before the cells the same models cost 1.3 to 4.7 per
+cent more on desktop and 3.1 to 20.0 more on the phone, nearly all of it `coastal_defences` drawn whole in
+every pass. No frame time was taken on a real GPU. On the same job: no console errors, and `qa_ui`,
+`qa_black_frames` and `qa_shell --check` pass.
+Owed before or straight after the merge, no runner being free: `node tools/qa_fleet.mjs`, and a look at
+`node tools/qa_models.mjs --out out/models-qa/after --poses control-tower,bowser,power-unit,gear-side,gear-front,gear-nose-down,gear-up-below`
+(the control tower, bowser and nose-down cameras moved after the last capture, the power unit's is new, and
+the pylons took a different panel of the skin).
+
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
 that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
 loop cropped below its wordmark (`assets/loading/`, inlined by `build.py`); the flavour text is gone.
@@ -94,9 +123,14 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   `compileWait` above 0 and a small `firstFrame` mean the parallel-compile path ran, which nothing
   here can exercise), the two stacked switches, the Wyvern's props and cockpit column (ROCKET and
   TORPEDO caps), swipe-to-look feel, frame cost.
-- **Blender items**, all in the LFS blend: Noirmont is absent, Fort Henry is a slab, and the St Ouen
-  sea wall needs re-placing onto the coastline (with the character of each section, Napoleonic and
-  WW2 German, which no reference has been consulted for).
+- **Models still below the best of them** (the full survey, family by family with the Typhoon's gear, pylons and
+  canopy, is `docs/notes/models-survey.md`), worst first: the Wyvern's undercarriage stands on bare tubes; the town's flat roofs have no parapets (about
+  66,000 triangles as geometry, too many); the Typhoon's airbrake and dorsal aerial wear the older panel
+  tile; the Land Rover is in the library but nothing places it.
+- **Typhoon nose wheel**: the drawn wheel is now at z -3.15, behind the intake lip, and the physics contact
+  stays at -4.35 (the Typhoon's `gear.legs` in `src/airframes.js`). On the flat the two agree. Pitched on its
+  wheels the drawn tyre stands off or into the ground by 1.2 m times the sine of the pitch, 4 cm at two
+  degrees. Moving the contact is a flight model change, for that branch or after it.
 - **og:video link preview, held on branch `og-video`** (`f43274b`, 31 October 2026): the museum
   Typhoon's loop and poster in `social/`, the og and twitter tags early in both bundles, byte ranges
   for `/social/*.mp4` in the proxy. Kept off `master` because Pages publishes `master` on every push
@@ -123,8 +157,7 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   Tree cells are 1.5 km (`CELL` in `src/world.js`): about 0.83 to 0.96 M tree triangles over the
   three passes, against 3 M before and the audit's "well under 1 M"; 1 km would be about 0.64 M for
   roughly 166 more draw calls than the 120 allowed. The 1.5 km is an agent's working choice, open to
-  change. The `rock_1` to `rock_3` and `groyne` meshes stay in `assets/library.json` until the next
-  Blender export (nothing places them now); `src/effects.js` still declares its own `RANGE_PADS`.
+  change. `src/effects.js` still declares its own `RANGE_PADS`.
   The world batch is not pixel-identical to the build before it. Captured in one runner job (poses
   coast, landing, cloud, island, both tiers, each build twice, 5 December 2026), the pixels that are
   stable within each build and differ between builds are: 557 from the terrain triangle drop, of which
@@ -137,8 +170,8 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   margin is not the cause.
 - **Parked backlog**, not shipped by `2412d91` and kept in `docs/notes/state-history.md` ("Backlog" and the
   17 September "Deferred" paragraph): the `landmark_granite`
-  retint, generic buildings, cliffs and harbour refinement, the Typhoon gear, pylon and canopy Blender
-  audit, and a simplification sweep.
+  retint, generic buildings, cliffs and harbour refinement, and a simplification sweep. The Typhoon gear,
+  pylon and canopy audit that stood here is done: `docs/notes/models-survey.md`.
 - **Build-weight pass, 5 December 2026 (`fix/build`, landed on `master`, not pushed)**: checks owed after it is pushed, and choices
   that are the agent's, open to change by Charles. After landing, watch the first `Publish RANGE` run
   (the new `python tools/test_build.py` step runs on CI's Pillow 12.3.0 and numpy 2.5.3, not the

@@ -2,6 +2,7 @@
 References: Jersey Shoreline Management Plan R.5/2020 (CMU 1.2, 1.3, 5.1, 6.3),
 Jersey Heritage La Pulente walk and St Aubin's Bay casemates.
 Wall profiles and heights are visual approximations; OSM material tags win where present.
+The St Ouen's Bay walls built here are placeholders: run model_coast.py afterwards, which replaces them.
 """
 import bpy,math,json,subprocess
 from pathlib import Path
