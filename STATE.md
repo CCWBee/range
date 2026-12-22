@@ -15,10 +15,10 @@ backwards, and its elevons slam 50 degrees from side to side about three times a
 Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
 The main legs (`wyvern_leg_l`, `wyvern_leg_r`) carry the doors that close the wells, so a renderer that takes the
 aircraft over must draw them with the gear up. The boot now builds the Wyvern hidden and compiles for the post pass's target.
-Owed before it lands: the browser job below, queued in the oracle on 22 December 2026 as `1222-142217-26ff` (log in
-`_tools/compute-oracle/state/logs/`). `oracle.py fetch 1222-142217-26ff` brings back `out/jobwy`. The index holds
-`git add -N` entries for `dist` and `out` until it has started; then `git reset -- dist out`. To run it again: build, `git add -N -f
-dist/index.html dist/mobile.html`, then
+Checked in the built pages on 22 December 2026 (oracle jobs `1222-161210-8c41` and `1222-164847-a708`): `qa_wyvern`, `qa_play`, `qa_fleet`
+and `qa_black_frames` pass on this build, and no shader is first built once a sortie has started. Sheets are in `out/wyvern/` (`page-*.jpg`).
+Not measured: frame time on a real phone, and whether compiling for the post pass's target shortens the boot (`qa_boot` was not run on
+an older build in the same job). To run the browser checks again: build, `git add -N -f dist/index.html dist/mobile.html`, submit, then `git reset -- dist`:
 `node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile & node tools/qa_boot.mjs`
 (`&` hides all but the last exit code, so read each one's PASS and FAIL lines).
 
