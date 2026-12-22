@@ -14,7 +14,7 @@ const SEEN = `
 varying vec2 q;varying vec3 c;uniform float pixel,veil;uniform vec2 resolution;
 const float DARK=1500.;
 vec4 seen(vec3 o,vec3 tone,float candela,float bulb){
- float d=distance(o,cameraPosition),s=candela*exp(-d/11000.-d*veil)/max(d*d,60.)*DARK,strength=pow(s,.43);
+ float d=distance(o,cameraPosition),s=candela*exp(-d/11000.-d*veil)/max(d*d,60.)*DARK,strength=pow(s,.39);
  float px=d*pixel*max(1.,resolution.y/1080.),r=max(bulb,px*(1.5+min(5.5,.85*log2(1.+s))));
  c=tone*min(1.9,strength);q=position.xy*2.6;
  vec4 p=viewMatrix*vec4(o,1.);p.xy+=position.xy*r;vec4 e=projectionMatrix*vec4(p.xy,p.z+min(6.,d*.02),1.);e.z=e.z/max(e.w,1e-3);vec4 k=projectionMatrix*p;k.z=e.z*k.w;
@@ -74,6 +74,8 @@ void main(){float kind=floor(tone.a*255.+.5),d=distance(at.xyz,cameraPosition),k
  if(kind==9.)k*=smoothstep(520.,1000.,d);
  // Floodlights on masts are aimed down, so little of them is seen from the side.
  if(kind==4.||kind==7.)k*=.12;
+ // Each coloured bulb stands for the three or four of its kind that hang between it and the next.
+ if(kind==8.)k*=4.;
  gl_Position=seen(at.xyz,tone.rgb,k,kind==8.?.09:kind==9.?.3:.16);}` }), 10);
   let last = -1;
   return { update(eye, time) {

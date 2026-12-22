@@ -9,12 +9,14 @@ import path from 'node:path';
 
 globalThis.fetch = async (u) => { const b = readFileSync(fileURLToPath(u)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b) }; };
 const here = new URL('../rebuild/picture/', import.meta.url), data = new URL('data/', here).href;
-const THREE = await import('../vendor/three.module.js'), M = await import('../rebuild/picture/models.js'), S = await import('../rebuild/picture/sea.js'), L = await import('../rebuild/picture/land.js'), C = await import('../rebuild/picture/clouds.js'), G = await import('../rebuild/picture/ground.js');
+const THREE = await import('../vendor/three.module.js'), M = await import('../rebuild/picture/models.js'), S = await import('../rebuild/picture/sea.js'), L = await import('../rebuild/picture/land.js'), C = await import('../rebuild/picture/clouds.js'), G = await import('../rebuild/picture/ground.js'), T = await import('../rebuild/picture/town.js'), I = await import('../rebuild/picture/lights.js'), P = await import('../rebuild/picture/paving.js');
 let bad = 0; const ok = (name, pass, note = '') => { console.log(`${pass ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!pass) bad++; };
 const scene = new THREE.Scene(), buf = async (f) => (await fetch(data + f)).arrayBuffer(), place = await (await fetch(data + 'place.json')).json();
-S.buildSky(scene); S.buildSea(scene, null, null); const kit = await M.loadKit(data), made = await M.loadKit(data, 'made'), jet = new M.Jet(scene, kit, made, null); M.buildAirfield(scene, kit, made, () => 0); const rocks = M.buildRocks(scene, made, await buf('rocks.bin')); rocks.update(new THREE.Vector3(2375, -20, 2960), new THREE.Vector3(-.7, 0, -.7)); M.buildWalls(scene, await buf('walls.bin')); G.buildPavement(scene, place, null, null); G.buildGrass(scene, place, null); C.buildSpray(scene, null);
+S.buildSky(scene); S.buildSea(scene, null, null); const kit = await M.loadKit(data), made = await M.loadKit(data, 'made'), jet = new M.Jet(scene, kit, made, null); M.buildAirfield(scene, kit, made, () => 0); const rocks = M.buildRocks(scene, made, await buf('rocks.bin')); rocks.update(new THREE.Vector3(2375, -20, 2960), new THREE.Vector3(-.7, 0, -.7)); M.buildWalls(scene, await buf('walls.bin')); const field = new URL('../rebuild/shared/ground/', import.meta.url).href, paving = await new P.Paving(field, { near: 1, mid: 1 }).start({ initTexture() {} }, async () => null); G.buildPavement(scene, place, null, null, paving); G.buildGrass(scene, place, null); C.buildSpray(scene, null);
 const { Flight } = await import('../physics.js'), flight = new Flight(); jet.update(flight, 0); flight.gearPosition = 0; flight.reheat = 1; jet.update(flight, 0);
-const houses = M.buildHouses(scene, await buf('houses.bin')); M.buildLamps(scene, place, houses.lamps); const plants = M.buildPlants(scene, place.plants, await buf('plants.bin'), null); plants.update(new THREE.Vector3(0, 100, 0));
+const shared = new URL('../rebuild/shared/town/', import.meta.url).href, town = await T.loadTown(data, shared), houses = T.buildHouses(scene, town), traffic = await T.loadTraffic(data, shared, town.all, town.head), table = await (await fetch(field + 'lights.json')).json();
+T.buildLandmarks(scene, town); I.buildFieldLamps(scene, table); const lamps = I.buildTownLamps(scene, { ...town, rooms: houses.rooms }); lamps.update(new THREE.Vector3(0, 100, 0), 1); I.buildCars(scene, traffic.rows, traffic.roads, 3000); I.buildBoats(scene, town.berths); I.buildStreaks(scene, town.streaks);
+const used = traffic.rows.start.reduce((n, v, i) => Math.max(n, v + traffic.rows.count[i]), 0); let low = 0; for (let i = 0; i < used; i++) if (traffic.roads[i * 4 + 1] / 256 - 100 < -83) low++; ok('no car drives under the sea', !low, `${low} of ${used} road points`);
 const clouds = new C.Clouds(scene, null); clouds.lay.parent.add(clouds.walk); ok('the approach is clear of cloud', clouds.thickness(new THREE.Vector3(11, 460, 900)) === 0); ok('the left-hand bank is solid', clouds.thickness(new THREE.Vector3(-900, 890, 8560)) > 0);
 const land = new L.Land(scene, new URL('land/', here).href);
 let triangles = 0; const materials = new Map();
@@ -24,7 +26,7 @@ scene.traverse((o) => {
   if (top >= n || nan) ok('geometry ' + (o.name || o.parent.name), false, `${top} of ${n}, ${nan} not numbers`);
   triangles += x.length / 3 * (g.isInstancedBufferGeometry ? g.instanceCount : 1); materials.set(o.material.fragmentShader + o.material.vertexShader, o.material);
 });
-ok('geometry is finite and indexed in range', !bad, `${Math.round(triangles)} triangles in all, ${houses.group.children.length} house cells`);
+ok('geometry is finite and indexed in range', !bad, `${Math.round(triangles)} triangles in all`);
 land.finish({ tile: { key: '7_1_1', used: 0 }, h: new Float32Array(65 * 65 + 260), image: { width: 1 }, L: 7 }, { initTexture() {} }); land.group.traverse((o) => o.isMesh && materials.set('land', o.material));
 const glslang = process.argv[2];
 if (glslang) {
