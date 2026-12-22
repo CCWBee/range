@@ -67,6 +67,7 @@ To save time where a pixel shows no detail: `if (matLevelOf(kind, dx, dy) > 9.6)
 - **Axes.** Concrete is broomed along x. Slate runs in courses across x with y up the roof: give it `X` along the eaves and `Y` up the slope. Render and metal streak down y.
 - **Wetness** uses the scale of the pavement map's wet channel, so that value goes straight in. Below .5 the lowest parts fill first; above it the water level is `(wet - .5) * 32` mm over the set's mean. Water lies only where `n.y` is over about .95. Ripples are not here: add them to the normal where `s.water` is over 0.
 - **Land tiles are pictures of lit ground.** Divide by the light that falls on level ground (`dayFall(N)`) before `matOver`, or the light is counted twice. They hold no kind of ground, so the kind has to be told from the colour, as `land` in `proof.js` does. Better would be a class baked with the tiles.
+- **Far grass and heath are matt.** Their lost slopes alone reach full roughness, so a painted roughness under them shows only near.
 - **Take the old grain out** of `ground.js` and `land.js` where this goes in, or there will be two.
 - **Texture units.** The pavement shader already binds ten to twelve of the sixteen that WebGL 2 promises; this adds two and the light adds its own. Count them when joining.
 - **An occlusion of the scene** multiplies `s.occ`; it does not replace it.
