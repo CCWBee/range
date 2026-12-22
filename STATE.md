@@ -32,7 +32,7 @@ Library 9,715,504 to 9,769,312 bytes and 341,109 to 345,639 triangles; desktop p
 bytes, phone 10,846,570 to 11,172,472 (its settlement 1,576,752 of 1,750,000). `test_flight.mjs`,
 `test_build.py` and `build.py` pass on this PC.
 `tools/qa_models.mjs` ran on BaseBee on both builds in one job: 22 poses on each page, no console errors.
-A whole frame draws 18,700 to 28,800 more triangles on the desktop page and 16,800 to 21,200 on the phone;
+A whole frame draws 18,700 to 29,000 more triangles on the desktop page and 16,800 to 21,200 on the phone;
 draw calls fall by up to 22 or rise by at most 2. No frame time was taken on a real GPU.
 
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
