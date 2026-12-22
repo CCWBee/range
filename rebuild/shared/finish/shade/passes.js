@@ -18,10 +18,11 @@ float pick(float a,float b,float w){return min(a,-b)>.06*w*w?0.:abs(a)<abs(b)?a:
 vec2 slope(ivec2 c,float w){
  float l=w-near(c-ivec2(1,0)),r=near(c+ivec2(1,0))-w,d=w-near(c-ivec2(0,1)),u=near(c+ivec2(0,1))-w;
  return vec2(pick(l,r,w),pick(d,u,w));}
-// How far, in metres along the view, another pixel lies from that plane, against what is let through. Among blades and
-// twigs nothing shares a plane, and the small second part lets near ones share their shade instead of speckling.
-float same(float w,vec2 g,vec2 step,float other){
- float off=abs(other-(w+dot(g,step)))/(w*w);return exp2(-pow(off/(.12+.0035/w),2.)*2.)+.05*(1.-smoothstep(.2,.8,off));}
+// How far, in metres along the view, another pixel lies from that plane, against what is let through: strictly in x, and in
+// y anything within half a metre or so. Among blades and twigs nothing shares a plane, so there the second is used.
+vec2 same(float w,vec2 g,vec2 step,float other){
+ float off=abs(other-(w+dot(g,step)))/(w*w);return vec2(exp2(-pow(off/(.12+.0035/w),2.)*2.),1.-smoothstep(.3,.9,off));}
+float busy(float strict){return .04+1.5*(1.-smoothstep(.2,.6,strict));}
 `;
 
 export const HALVE = `${EYE}
@@ -86,10 +87,10 @@ export const SMOOTH = `${EYE}
 uniform highp sampler2D halved;uniform sampler2D raw;uniform ivec2 halfSize,way;uniform float far;
 void main(){
  ivec2 h=ivec2(gl_FragCoord.xy),c=full(h);float w=texelFetch(halved,h,0).r;if(w*far<1.){gl_FragColor=vec4(1.);return;}
- vec2 g=slope(c,w);vec3 sum=vec3(texelFetch(raw,h,0).rg,1.);
+ vec2 g=slope(c,w);vec3 own=vec3(texelFetch(raw,h,0).rg,1.),sum=vec3(0.),wide=vec3(0.);
  for(int i=-2;i<3;i++){if(i==0)continue;ivec2 p=h+way*i;if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,halfSize)))continue;
-  float k=(i*i==4?.5:1.)*same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);sum+=vec3(texelFetch(raw,p,0).rg,1.)*k;}
- gl_FragColor=vec4(sum.xy/sum.z,0.,1.);}`;
+  vec2 k=(i*i==4?.5:1.)*same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);vec3 v=vec3(texelFetch(raw,p,0).rg,1.);sum+=v*k.x;wide+=v*k.y;}
+ sum=own+sum+wide*busy(sum.z/3.);gl_FragColor=vec4(sum.xy/sum.z,0.,1.);}`;
 
 // How much of a pixel's light came from the sky.
 const SPARE = `
@@ -112,9 +113,10 @@ void main(){
  ivec2 c=ivec2(gl_FragCoord.xy);float w=near(c),z=1./w;gl_FragColor=vec4(1.);if(z>=max(reach.x,reach.y))return;
  vec2 g=slope(c,w),at=vec2(c)*.5;ivec2 b=ivec2(floor(at));vec2 f=at-vec2(b);
  // Where none of the four belongs to this surface the pixel is left alone, never given its neighbour's shade.
- vec3 sum=vec3(.004);
+ vec3 sum=vec3(0.),wide=vec3(0.);
  for(int i=0;i<4;i++){ivec2 o=ivec2(i&1,i>>1),p=clamp(b+o,ivec2(0),halfSize-1);
-  float k=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y)*same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);sum+=vec3(texelFetch(raw,p,0).rg,1.)*k;}
+  vec2 k=same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);vec3 v=vec3(texelFetch(raw,p,0).rg,1.);sum+=v*k.x*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y);wide+=v*k.y*.25;}
+ sum+=wide*busy(sum.z)+.004;
  vec2 v=sum.xy/sum.z,fade=parts*(1.-smoothstep(reach*.5,reach,vec2(z)));
  float shade=(1.-(1.-v.x)*fade.x)*(1.-(1.-v.y)*fade.y);
  shade=1.-(1.-shade)*skylit(c);gl_FragColor=vec4(vec3(shade>.998?1.:shade+grain(c)/255.),1.);}`;

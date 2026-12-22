@@ -73,7 +73,8 @@ the factor is exactly 1.
 ## Limits
 
 - Contact and occlusion know only what is on the screen. A tyre hidden behind a box casts no contact shadow, and one leaving the frame loses it.
-- Grass has a different shade on each blade, and it changes as the blades do. It is steadier with the history part on.
+- Grass has a different shade on each blade, and in motion it flickers about twice as much as unshaded grass does. The history part steadies it;
+  with that switched off, lower `strength` or the level if it shows.
 - Slits a pixel wide, such as the gap round a rudder, can break into dashes.
 - The aircraft's shadow takes the ground as level under it, and lies on a wall as it would on the ground.
 - It needs `EXT_color_buffer_float`. Without it `render` throws and says so; set the level to `'off'`.

@@ -54,6 +54,12 @@ const checks = {
       const jumps = []; for (let k = 1; k < 13; k++) for (let g = 0; g < grid.length; g++) jumps.push(Math.abs(runs[k][g] - (runs[k - 1][g] + runs[k + 1][g]) / 2)); out[v] = { points: grid.length, mean: +(jumps.reduce((a, b) => a + b, 0) / jumps.length).toFixed(5), p99: rank(jumps, .99), worst: rank(jumps, 1) };
     } return out;
   },
+  // Blades change from frame to frame by themselves; this is how much more they do so with the shade, in levels of 255.
+  blades() {
+    VIEWS.grass(); const seat = camera.position.clone(), out = {};
+    for (const on of [false, true]) { let was = null, sum = 0, n = 0; for (let k = 0; k < 6; k++) { camera.position.set(seat.x + k * .004, seat.y + k * .001, seat.z - k * .004); draw({ on, screen: false }); const f = reading(finish, THREE.UnsignedByteType); if (was) for (let y = Math.floor(H * .38); y < H * .57; y++) for (let x = Math.floor(W * .3); x < W * .7; x++) { sum += Math.abs(f[(y * W + x) * 4 + 1] - was[(y * W + x) * 4 + 1]); n++; } was = f; } out[on ? 'on' : 'off'] = +(sum / n).toFixed(2); }
+    return out;
+  },
   // Steps between neighbouring pixels across the broad shadow, and how many levels it passes through.
   banding() { const out = {}; for (const v of ['ramp', 'landing']) { VIEWS[v](); only('aircraft'); const { f, p } = read(), steps = [], levels = new Set(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 3; x++) { const i = (y * W + x) * 4; if (p[i + 1] > .02 || p[i + 5] > .02 || p[i + 3] < 0 || p[i + 7] < 0 || f[i] === 255 || Math.hypot(p[i], p[i + 2]) < 8) continue; steps.push(Math.abs(f[i] - f[i + 4])); levels.add(f[i]); } out[v] = { pixels: steps.length, levels: levels.size, p999: rank(steps, .999) }; only(); } return out; },
   // The same ground under the aircraft from three sides, and the shadow at four heights.

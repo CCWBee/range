@@ -66,6 +66,7 @@ const JUDGE = {
   contact: (r) => { check(r.tyre < .72, 'dark at the foot of a tyre', r.tyre.toFixed(3)); check(r.box < .72, 'dark at the foot of a box', r.box.toFixed(3)); check(r.contactAway < r.contactToward - .1, 'the contact shadow lies away from the opening', { away: r.contactAway, toward: r.contactToward }); },
   halo: (r) => Object.entries(r).forEach(([v, n]) => check(n.pixels > 40 && n.p1 >= .97, `no halo on what lies behind an outline: ${v}`, n)),
   crawl: (r) => Object.entries(r).forEach(([v, n]) => check(n.points > 60 && n.mean < .004 && n.p99 < .03, `the shade holds still as the camera creeps: ${v}`, n)),
+  blades: (r) => check(r.on < r.off * 2.6, 'grass flickers little more than it does by itself', r),
   banding: (r) => Object.entries(r).forEach(([v, n]) => check(n.pixels > 2000 && n.levels > 25 && n.p999 <= 3, `the broad shadow has no steps: ${v}`, n)),
   aircraft: (r) => { check(Math.max(...r.turn) < .03, 'the aircraft shadow is the same from every side', r.turn); const h = r.heights; check(h[0].darkest > .18 && h[0].darkest < .6, 'parked, it is dark but not black', h[0]); check(h.every((n, i) => !i || n.darkest > h[i - 1].darkest), 'fainter with height', h.map((n) => [n.h, n.darkest])); check(h[4].darkest === 1, 'gone at 27 m', h[4].darkest); check(h[1].away < h[1].toward - .005, 'it leans away from the opening', h[1]); check(r.skin.touched / r.skin.skin < .002, "the aircraft's own skin takes none of it", r.skin); },
   lamp: (r) => check(r.pixels > 50 && r.lowest > .96, 'lamps keep their light', r),
