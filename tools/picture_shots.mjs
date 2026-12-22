@@ -15,7 +15,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? proce
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(root, arg('--out', 'out/picture')); mkdirSync(out, { recursive: true });
 const angle = arg('--angle', 'swiftshader'), width = +arg('--width', 1920), height = +arg('--height', 1080), tier = arg('--tier', 'desktop');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 let sent = 0, asked = 0; const lost = [], files = [], squeezed = new Map();
 const server = createServer((q, r) => {
   const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); asked++; if (!p.startsWith(root) || !existsSync(p)) { lost.push(q.url); r.writeHead(404); r.end(); return; }
