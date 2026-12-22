@@ -152,7 +152,7 @@ const checks = {
   async lost() {
     reset(); step(24); const a = mean(pixels()), e = context.getExtension('WEBGL_lose_context'); if (!e) return { ok: false, why: 'cannot be tried here' };
     const heard = (n) => new Promise((r) => canvas.addEventListener(n, r, { once: true })); let p = heard('webglcontextlost'); e.loseContext(); await p; step(2); await new Promise((r) => setTimeout(r, 50)); p = heard('webglcontextrestored'); e.restoreContext(); await p;
-    put(world.t + 1 / 60); once(); const b = mean(pixels()); shoot('lost-first'); step(12); const c = mean(pixels()); shoot('lost-later'); return { ok: Math.abs(b / a - 1) < .1 && Math.abs(c / a - 1) < .1, before: a, first: b, later: c };
+    put(world.t + 1 / 60); once(); const b = mean(pixels()); shoot('lost-first'); step(12); const c = mean(pixels()); shoot('lost-later'); reset(); step(1); return { ok: Math.abs(b / a - 1) < .1 && Math.abs(c / a - 1) < .1, before: a, first: b, later: c };
   },
   // Lamps on wet ground: there with reflections, gone without, and with nothing standing the two are one picture.
   reflections() {
@@ -209,4 +209,6 @@ async function times(frames = 150) {
 
 resize(+(new URLSearchParams(location.search).get('w') || innerWidth), +(new URLSearchParams(location.search).get('h') || innerHeight)); put(0);
 if (new URLSearchParams(location.search).has('fly')) { let was = performance.now(); const go = (now) => { requestAnimationFrame(go); const dt = Math.min(.1, (now - was) / 1000); was = now; put((world.t + dt) % 20); once(dt); }; requestAnimationFrame(go); }
+// Each check answers for its own faults.
+for (const [name, run] of Object.entries(checks)) checks[name] = async () => { context.getError(); const o = await run.call(checks), error = context.getError(); return { ...o, ok: o.ok && !error, error }; };
 window.proof = { checks, shots, album, times, step, put, once, reset, resize, shoot, world, get frame() { return frame; }, ready: true };

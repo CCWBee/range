@@ -24,9 +24,10 @@ export class Frame {
     this.movers = new THREE.Scene(); this.mirrors = new THREE.Scene(); this.movers.matrixWorldAutoUpdate = this.mirrors.matrixWorldAutoUpdate = false;
     this.view = { renderer, dt: 0, size: this.size };
     this.common = { f_depth: { value: null }, f_motion: { value: null }, f_lens: { value: this.now.lens }, f_now: { value: this.now.plain }, f_was: { value: this.was.lens }, f_step: { value: this.now.step }, f_size: { value: this.size }, f_view: { value: null }, turn: { value: 0 }, drawn: { value: null }, surface: { value: null } };
-    // Everything on the card is gone after a lost context, so everything is made again.
-    this.back = () => { this.made = null; this.cut(); };
-    renderer.domElement.addEventListener('webglcontextrestored', this.back);
+    // Everything on the card goes with a lost context. It is let go of there and then, since the context that comes back
+    // refuses to delete what it did not make, and made again when the next frame needs it.
+    this.gone = () => { this.free(); this.cut(); }; this.back = () => this.cut();
+    renderer.domElement.addEventListener('webglcontextlost', this.gone); renderer.domElement.addEventListener('webglcontextrestored', this.back);
     this.set({ level });
   }
 
@@ -142,7 +143,7 @@ export class Frame {
   // The same moment drawn until it has settled, for a still photograph: no blur, and exposure where it would end up.
   still(view, frames = 24) { this.cut(); for (let i = 0; i < frames; i++) this.render({ ...view, dt: 0 }); }
 
-  dispose() { this.release(); for (const m of Object.values(this.passes)) m.dispose(); for (const p of this.parts) if (p.was) p.mesh.material.dispose(); this.sheet.geometry.dispose(); this.renderer.domElement.removeEventListener('webglcontextrestored', this.back); }
+  dispose() { this.free(); this.renderer.domElement.removeEventListener('webglcontextlost', this.gone); this.renderer.domElement.removeEventListener('webglcontextrestored', this.back); }
 
   // ---- inside --------------------------------------------------------------------------------------
   draw(what, view) { if (typeof what === 'function') what(view); else this.renderer.render(what, view.camera); }
@@ -190,5 +191,6 @@ export class Frame {
     made.stops = on.exposure ? [to(1, 1, point), to(1, 1, point)] : [];
     this.cut();
   }
+  free() { this.release(); for (const m of Object.values(this.passes)) m.dispose(); this.passes = {}; for (const p of this.parts) if (p.was) p.mesh.material.dispose(); this.sheet.geometry.dispose(); }
   release() { if (this.made) for (const t of this.made.all) t.dispose(); this.made = null; }
 }
