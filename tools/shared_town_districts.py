@@ -69,7 +69,6 @@ TALL = {
     207730355: (10, 31.5, 'Marina Court', 'address'), 1087986776: (7, 31.9, 'Government of Jersey, Union Street', 'name'),
     206670190: (9, 30, 'De Quetteville Court', 'name'), 1308453420: (8, 30.1, 'Horizon West', 'mapped storeys; the list names its blocks A to C'),
     1308453418: (9, 33.5, 'Horizon East', 'the list names its blocks A to C'), 1308453419: (10, 36.5, 'Horizon South', 'the list names its blocks A to C'),
-    166536599: (1, 37, 'Energy from waste plant', 'name of the operator'),
     185705865: (14, 44, 'Le Marais Block E', 'name'), 185705866: (14, 44, 'Le Marais Block F', 'name'),
     185705863: (14, 44, 'Le Marais Block G', 'name'), 185705864: (14, 44, 'Le Marais Block H', 'name'),
 }

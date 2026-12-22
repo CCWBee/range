@@ -263,7 +263,7 @@ def offices(heights, wall):
 
 E_ = 'estimate'
 SITES = {
-    'St Thomas\' Church': dict(ids=[185951766], make=st_thomas, height=59.8, size='tower 111 ft and spire 85 ft, published by the parish; nave estimated'),
+    'St Thomas\' Church': dict(ids=[185951766], make=st_thomas, height=59.8, size='about 196 ft in all, 111 ft of it tower, from search summaries of the heritage listing and the press; nave estimated'),
     'La Collette Power Station': dict(ids=[168115276], make=power_station, height=106, size=f'chimney 106 m, {LIST}; its place beside the hall and the hall height estimated'),
     'Energy from waste plant': dict(ids=[166536599], make=waste_plant, height=37, size=f'37 m, {LIST}; slope of the hall estimated'),
     'General Hospital': dict(ids=[802048127], make=hospital, height=39.6, size=f'39.6 m and 8 floors, {LIST}; which wing is the tall one is an estimate'),
@@ -290,6 +290,14 @@ SITES = {
     'St Mark\'s Church': dict(ids=[902307798], make=st_marks, height=37, size=E_),
     'Victoria College': dict(ids=[168566261], make=college, height=21, size=E_),
     'Almorah Crescent': dict(ids=[412616395], make=almorah, height=13, size='four mapped storeys'),
+}
+# Walls that stand on the mapped outline, as height and storeys, so that the windows of the building table fit them.
+# An outline that is missing here has walls that leave it, such as a nave, and gets no windows.
+WALLS = {
+    168115276: (19, 4), 166536599: (16, 3), 802048127: (39.6, 8), 210686765: (48, 16), 210684090: (43, 14), 206907613: (40, 13), 206670190: (30, 9), 959779831: (33, 10), 959779833: (33, 10),
+    813992005: (33.5, 10), 813992007: (33.5, 10), 207730355: (31.5, 10), 1308453418: (33.5, 9), 1308453419: (36.5, 10), 1308453420: (30.1, 8), 1087986776: (31.9, 7), 692238580: (25, 6), 692238581: (25, 6),
+    1354940261: (25, 6), 177466803: (24, 7), 166616049: (21, 6), 166375401: (17.5, 5), 166475583: (7.5, 1), 166516080: (9.5, 2), 206501841: (15, 3), 166370801: (15, 3), 166365707: (7.5, 1), 802022765: (14, 4),
+    168566261: (10.5, 2), 412616395: (13, 4),
 }
 for _s in SITES.values():
     _s['replaces'] = _s['ids']
@@ -338,7 +346,7 @@ def build():
         main = sum(p['range'][1] for p in s.main)
         top = max(q[0][1] for q in v)
         assert abs(top - spec['height']) < 2.6, (name, top)
-        sites.append(dict(name=name, position=[round(s.x, 3), round(s.y, 3), round(s.z, 3)], height=spec['height'], size=spec['size'], replaces=spec['replaces'], baseVertex=len(vertices), vertices=len(v),
+        sites.append(dict(name=name, position=[round(s.x, 3), round(s.y, 3), round(s.z, 3)], height=spec['height'], size=spec['size'], replaces=spec['replaces'], walls={str(i): WALLS.get(i) for i in spec['ids']}, baseVertex=len(vertices), vertices=len(v),
                           firstIndex=len(index), indices=len(order), indicesWithoutDetail=main, pieces=[dict(name=p['name'], first=p['range'][0], count=p['range'][1]) for p in list(s.main) + list(s.fine)]))
         vertices += v
         index += order

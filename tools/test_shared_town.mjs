@@ -192,7 +192,7 @@ test('each building in the parish is in one district, the one its row names', (d
   return inside < 2000 ? `only ${inside} buildings` : say(wrong, 'buildings in no district, or two');
 }, { list: districts.districts }, (d) => ({ list: d.list.map((q, k) => (k === 5 ? d.list[6] : q)) }));
 test('ordinary buildings keep to the storeys and walls of their district', (t) => say(count(t.count, (i) => {
-  if (!(t.flags[i] & 4) || t.flags[i] & 3 || !['house', 'flats', 'office', 'shop', 'hotel'].includes(town.buildings.uses[t.use[i]])) return false;
+  if (!(t.flags[i] & 4) || t.flags[i] & 11 || !['house', 'flats', 'office', 'shop', 'hotel'].includes(town.buildings.uses[t.use[i]])) return false;
   const d = districts.districts[t.district[i]], top = Math.max(...Object.keys(d.storeys).map(Number));
   return t.storeys[i] > top || !(town.districts.walls[t.colour[i]] in d.walls);
 }), 'buildings out of character'), houses, (t) => { t.storeys[houses.flags.findIndex((f, i) => f === 4 && town.buildings.uses[houses.use[i]] === 'shop')] = 9; return t; });
@@ -326,6 +326,8 @@ const marinas = map.land.filter((f) => f.t.leisure === 'marina' && f.closed);
 test('boats float, inside the harbour they are listed under', (t) => say(count(t.count, (i) => {
   const at = corners(t, i); if (at.some(([x, z]) => dry(x, z))) return true;
   const name = town.berths.marinas[t.marina[i]], ring = marinas.find((m) => m.t.name === name);
+  // St Aubin has no mapped outline: its pool lies between the shore and the two piers.
+  if (name === 'St Aubin Harbour') return at.some(([x, z]) => !inRing(x, z, [[2134, -2418], [2134, -2512], [2208, -2604], [2222, -2628], [2306, -2556], [2332, -2489], [2222, -2424], [2165, -2415]]));
   return ring ? at.some(([x, z]) => !inRing(x, z, ring.p)) : false;
 }), 'boats aground or outside'), boats, (t) => { t.x[4] = 2800; t.z[4] = -6300; return t; });
 test('no two boats overlap', (t) => {
@@ -374,6 +376,14 @@ const marks = JSON.parse(readFileSync(DIR + 'landmarks.json', 'utf8')), body = t
   }).length, 'landmarks wrong'), good, () => ({ corner: (s, k) => corner(s, k).map((v, i) => (i === 1 ? v * 1.2 : v)) }));
   test('landmarks keep within 20,000 triangles', (d) => (d.triangles <= 20000 && marks.sites.reduce((n, s) => n + s.indices / 3, 0) === body.triangles ? '' : `${d.triangles} triangles`), { triangles: body.triangles }, () => ({ triangles: 20001 }));
 }
+
+test('the windows of a landmark fit its own walls', ({ t }) => say(marks.sites.reduce((n, s) => n + s.replaces.filter((id) => {
+  const i = rowOf.get(id), wall = s.walls[id];
+  if (!wall) return t.columns[i] !== 0 || t.glow[i] !== 0;
+  const raw = unzip(body.file), view = new DataView(raw), index = new Uint16Array(raw, body.indexOffset);
+  const tops = s.pieces.filter((p) => ['walls', 'parapet'].includes(p.name)).map((p) => { let y = -99; for (let k = p.first; k < p.first + p.count; k++) y = Math.max(y, view.getFloat32((index[s.firstIndex + k] + s.baseVertex) * body.stride + 4, true)); return y; });
+  return Math.abs(t.height[i] - wall[0]) > 0.13 || t.storeys[i] !== wall[1] || !tops.some((y) => Math.abs(y - wall[0]) < 0.1);
+}).length, 0), 'landmark walls and window rows disagree'), { t: houses }, () => { const c = copy(houses); c.height[rowOf.get(177466803)] = 14; return { t: c }; });
 
 console.log(failed ? `${failed} failed` : 'All shared town checks passed');
 process.exit(failed ? 1 : 0);

@@ -175,11 +175,11 @@ def districts():
     save(picture, 'districts')
 
 
-def harbour():
+def harbour(box=(2850, 3900, -6200, -5400), name='harbour'):
     """The harbours of St Helier by day: boats, streak anchors and the sectors of the lights."""
     from shared_town_sea import hull
     w = world()
-    p = Plan(2850, 3900, -6200, -5400, .5)
+    p = Plan(*box, .5)
     land = p.fill([w.land])[..., None]
     image = np.where(land > .5, [92, 90, 84], [24, 40, 54]).astype('f4')
     image = np.where(p.fill(w.outlines)[..., None] > .5, [128, 122, 112], image)
@@ -205,7 +205,14 @@ def harbour():
             fan = [p.px(x + math.cos(a + sweep * t / 24) * 90, z + math.sin(a + sweep * t / 24) * 90) for t in range(25)]
             draw.polygon([p.px(x, z)] + fan, fill=c + (70,), outline=c + (200,))
     label(picture, [('Motor', tint[0]), ('Sail', tint[1]), ('Fishing', tint[2]), ('Ferry', tint[3]), ('Lamp with a streak', (255, 180, 60))])
-    save(picture, 'harbour')
+    save(picture, name)
+
+
+def moorings():
+    """The smaller harbours, drawn the same way."""
+    names = {'St Catherine': (-300, 560, -12760, -11700), 'La Rocque': (5180, 5640, -10900, -10460), 'Gorey': (2080, 2500, -11880, -11400), 'St Aubin': (2060, 2380, -2700, -2340)}
+    for name, box in names.items():
+        harbour(box, 'moorings_' + name.replace(' ', '_').lower())
 
 
 def oblique(name, eye, at, fov, box, size=(1920, 1080), exposure=5., seconds=600.):
@@ -281,7 +288,7 @@ def oblique(name, eye, at, fov, box, size=(1920, 1080), exposure=5., seconds=600
 
 
 def bay900():
-    print(oblique('bay900', (4550, SEA_LEVEL + 900, -2900), (2850, -90, -5500), 38, (0, 5200, -9400, -1800)))
+    print(oblique('bay900', (3950, SEA_LEVEL + 900, -4050), (2830, -90, -5950), 44, (0, 5200, -9400, -1800)))
 
 
 def esplanade300():

@@ -1,7 +1,7 @@
 {
  "berths": {
   "file": "berths.bin.gz",
-  "count": 1667,
+  "count": 1736,
   "stride": 20,
   "fields": [
    {
@@ -617,12 +617,12 @@
  "storeys": {
   "file": "storeys.bin.gz",
   "type": "u16",
-  "count": 21680,
+  "count": 21691,
   "unit": "pane units, the sum over one storey"
  },
  "streaks": {
   "file": "streaks.bin.gz",
-  "count": 251,
+  "count": 272,
   "stride": 24,
   "fields": [
    {

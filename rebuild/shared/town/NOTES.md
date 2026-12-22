@@ -18,12 +18,12 @@ type, byte offset, scale and unit (value = stored number x scale), so read offse
 | `light8` | the same at 8 m, 236 pages, for the phone | | 330 KB | 2.10 MB |
 | `lightcolour` | colour of the pooled light, 32 m, place along a four-colour ramp | | 25 KB | 0.20 MB |
 | `buildings` | use, storeys, height, roof, wall, district, lit share, seed, glow | 10,777 | 308 KB | 474 KB |
-| `storeys` | light of each storey, u16 | 21,680 | 30 KB | 43 KB |
+| `storeys` | light of each storey, u16 | 21,691 | 30 KB | 43 KB |
 | `paths` | x, y, z, heading every half second on 72 closed rounds, 512 wide, 32-bit float | 173,226 | 2.36 MB | 2.78 MB |
 | `traffic` | round, phase, kind, lamp colour | 3,000 | 23 KB | 36 KB |
 | `sealights.json` | 49 lights with cycles and sectors | | small | |
-| `streaks` | harbour lamps and the ways they show in water | 251 (190 phone) | small | |
-| `berths` | place, heading, length, beam, mast, kind | 1,667 and a ferry | small | |
+| `streaks` | harbour lamps and the ways they show in water | 272 (190 phone) | small | |
+| `berths` | place, heading, length, beam, mast, kind | 1,735 boats and a ferry | small | |
 | `landmarks` | 27 buildings, 16-byte vertices, u16 indices | | small | 326 KB |
 
 `extract.json.gz` holds the mapped outlines under the ids `buildings` uses. It is an input, not something to send.
@@ -83,30 +83,31 @@ place at a junction. They slow for bends and never stop. Kind 2 is a bus, 1 a va
   true height. The drying harbours' boats float here, since the game's sea never leaves.
 - `districts.json` gives the mixes; the table already holds each building's own draw of storeys, roof and wall.
 - A building with flag 8 is replaced by a landmark: draw its landmark for the shape, and its windows 6 cm proud of the
-  mapped outline, as the preview does. Landmark index runs list plain shape first; `indicesWithoutDetail` is the phone's run.
+  mapped outline, as the preview does. Their heights and storeys match the landmark's walls. The three churches, whose walls
+  leave the outline, have no windows in the table. Landmark index runs list plain shape first; `indicesWithoutDetail` is the phone's run.
 
 ## Expected cost
 
-Counted from the data, not timed in a game. Frame time on the target machine is unproven.
+Counted from the data, not timed in a game. Cars drive 100% of trunk road length, 90% of primary, 67% of secondary, 26% of tertiary and 5% of residential. Frame time on the target machine is unproven.
 
 | | Desktop | Phone | Ceiling |
 |---|---|---|---|
 | Item 5 draws | 3 or 4: lamps, cars as points, near car bodies, streaks | 3 | 4 |
 | Points | 4,892 lamps, 3,000 cars | 4,892, 1,500 | 3,000 traffic |
 | Near cars | 100 at 60 triangles, 6,000 | 0 to 50 | 100 at 60 |
-| Streak quads | 251 | 190 | about 500 |
+| Streak quads | 272 | 190 | about 500 |
 | Light map memory | 4.99 MB and 0.20 MB of colour | 2.10 MB and 0.20 MB | about 6 MB |
 | All houses, walls and roofs | 218,047 triangles with simple pitched roofs | one level fewer | 560,000 |
 | Landmarks | 9,895 triangles | 4,255 | 20,000 |
-| Boats | 1,667 at up to 47, 78,349 | hulls only past 500 m | 80,000 |
+| Boats | 1,735 at up to 46, 79,810 | hulls only past 500 m | 80,000 |
 | Item 12 draws | 4 to 6: walls, roofs, landmarks, hulls, masts, ferry | 4 or 5 | 8 |
 
-Give a boat 47 triangles at most and all of them fit the ceiling.
+Give a boat 46 triangles at most and all of them fit the ceiling.
 
 ## Known limits
 
 - Lamps along country main roads follow the spec's rule. Many of those roads are probably dark in life.
-- Heights are storeys times a district's storey height, apart from 19 outlines with a published height and 512 with
+- Heights are storeys times a district's storey height, apart from 18 outlines with a published height and 512 with
   a mapped storey count.
   Tags above eight storeys were ignored, because the ones checked were wrong.
 - The La Collette chimney's height is published but its place beside the hall is an estimate. The Cedars, La Collette

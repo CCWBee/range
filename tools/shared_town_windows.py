@@ -12,6 +12,7 @@ from shapely.strtree import STRtree
 
 from shared_town_common import OUT, Table, area, chance, ground, save_manifest, seed_of, write_gz
 from shared_town_districts import DISTRICTS, NAMES, ROOFS, TALL, VILLAGE, WALLS, district_index, style_of
+from shared_town_landmarks import SITES, WALLS as BLOCKS
 from shared_town_map import solid, world
 
 UNIT = .2              # candela, along the wall's normal, for one unit of pane light
@@ -116,11 +117,7 @@ def build():
     tree = STRtree([p for _, p in plots])
     heights = ground(w.centres)
     crowd = w.houses_near(w.centres, 90)
-    try:
-        from shared_town_landmarks import SITES
-        modelled = {i for s in SITES.values() for i in s['replaces']}
-    except ImportError:
-        modelled = set()
+    modelled = {i for s in SITES.values() for i in s['replaces']}
     rows, storey_rows = {f[0]: [] for f in FIELDS}, []
     for i, b in enumerate(w.buildings):
         x, z = w.centres[i]
@@ -152,11 +149,13 @@ def build():
             roof = 'flat'
         if t.get('roof:shape') == 'flat':
             roof = 'flat'
+        if b['id'] in BLOCKS:
+            height, storeys = BLOCKS[b['id']]
         height = min(63, storeys * metres + .4 if height is None else height)
         lit, level, lit0, level0, warmth, spread = USES[use]
         seed = seed_of(b['id'], b.get('part', 0), 77)
         run = outside_wall(i, w)
-        columns = int(run // BAY) if lit or lit0 else 0
+        columns = int(run // BAY) if (lit or lit0) and (b['id'] in BLOCKS or b['id'] not in modelled) else 0
         if use == 'house' and seed % 1000 < AWAY * 1000:
             lit = lit0 = 0
         numbers = (round(lit * 256) if lit < 1 else 255, level, round(lit0 * 256), level0)

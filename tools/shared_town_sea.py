@@ -115,8 +115,9 @@ def harbours():
         water = p.difference(w.land)
         if name == 'St Aubin Harbour':
             # The pool between the piers: what is left once the open sea outside is cut away.
-            pools = water.buffer(-14).geoms if water.buffer(-14).geom_type == 'MultiPolygon' else [water.buffer(-14)]
-            water = min((q for q in pools if q.area > 2500), key=lambda q: q.centroid.x).buffer(14).intersection(water)
+            inner = water.buffer(-18)
+            pool = next(q for q in getattr(inner, 'geoms', [inner]) if q.distance(Point(2204, -2504)) < 1)
+            water = pool.buffer(18).intersection(water)
         out.append((name, water, floating.get(name, 'drying')))
     return out, solid_ground
 
@@ -180,16 +181,17 @@ def berths():
             step = 24 if how == 'swinging' else 10.5
             x0, z0, x1, z1 = water.bounds
             wind = math.atan2(*bearing_to_frame(235)[::-1])
+            # Taken in a hashed order, so that a harbour with more room than boats is filled evenly.
+            cells = sorted((chance(MARINAS.index(name), i, j, 70), i, j) for i in range(int((x1 - x0) / step) + 1) for j in range(int((z1 - z0) / step) + 1))
             n = 0
-            for i in range(int((x1 - x0) / step) + 1):
-                for j in range(int((z1 - z0) / step) + 1):
-                    key = (MARINAS.index(name), i, j)
-                    if chance(*key, 71) > (.5 if how == 'swinging' else .62) or n >= 150:
-                        continue
-                    x, z = x0 + (i + .5 + (chance(*key, 72) - .5) * .5) * step, z0 + (j + .5 + (chance(*key, 73) - .5) * .5) * step
-                    length = (5 + 5 * chance(*key, 74) ** 1.6) * SCALE
-                    if water.buffer(-2.5).contains(Point(x, z)):
-                        n += add(name, x, z, wind + (chance(*key, 75) - .5) * (.25 if how == 'swinging' else .7), length, chance(*key, 76), room=water, clear=2. if how == 'swinging' else .8)
+            for _, i, j in cells:
+                key = (MARINAS.index(name), i, j)
+                if chance(*key, 71) > (.5 if how == 'swinging' else .62) or n >= 150:
+                    continue
+                x, z = x0 + (i + .5 + (chance(*key, 72) - .5) * .5) * step, z0 + (j + .5 + (chance(*key, 73) - .5) * .5) * step
+                length = (5 + 5 * chance(*key, 74) ** 1.6) * SCALE
+                if water.buffer(-2.5).contains(Point(x, z)):
+                    n += add(name, x, z, wind + (chance(*key, 75) - .5) * (.25 if how == 'swinging' else .7), length, chance(*key, 76), room=water, clear=2. if how == 'swinging' else .8)
             if name in ('Old Harbour', 'French Harbour', 'English Harbour'):
                 # Working boats lie along the quay walls.
                 wall = water.exterior if water.geom_type == 'Polygon' else max(water.geoms, key=lambda g: g.area).exterior

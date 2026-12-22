@@ -50,5 +50,5 @@ These are the builder's choices, open to change:
 - The light map is stored as pages of 64 texels, since most of the island is dark: 5.0 MB on the GPU at 4 m, 2.1 MB at 8 m.
 - Whole storeys light a band at window height, not the full wall. A full wall read as a floodlit slab from 300 m.
 - 23 directed stretches of road (some of them blind corners between houses) carry no cars, because a car there would clip a building or turn on the spot.
-- 27 landmarks, all without a counterpart in the game or in the branches read. Le Marais flats, in St Clement, get their height from the building table only.
+- 27 landmarks. None is in the game's own list, in that of `feat/jersey-models` (which is the same eight) or in `places.js` on `rebuild/land`. Le Marais flats, in St Clement, get their height from the building table only.
 - The mapped extract is tracked, so the build needs no other project folder.
