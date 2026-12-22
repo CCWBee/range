@@ -21,7 +21,7 @@ vec2 slope(ivec2 c,float w){
 // How far, in metres along the view, another pixel lies from that plane, against what is let through: strictly in x, and in
 // y anything within half a metre or so. Among blades and twigs nothing shares a plane, so there the second is used.
 vec2 same(float w,vec2 g,vec2 step,float other){
- float off=abs(other-(w+dot(g,step)))/(w*w);return vec2(exp2(-pow(off/(.12+.0035/w),2.)*2.),1.-smoothstep(.3,.9,off));}
+ float off=abs(other-(w+dot(g,step)))/(w*w);return vec2(exp2(-pow(off/(.03+.0025/w),2.)*2.),1.-smoothstep(.3,.9,off));}
 float busy(float strict){return .04+1.5*(1.-smoothstep(.2,.6,strict));}
 `;
 
