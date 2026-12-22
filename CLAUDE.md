@@ -119,8 +119,8 @@ no pill labels, no decorative dots, no emoji icons.
   the browser harnesses (`qa_fleet.mjs` and the rest) need it on the runner: ship it for the job with
   `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
   shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
-  `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight` and `qa_black_frames` read the design library's
-  `cdp.mjs` from `$JFD_DESIGN_QA`, which the runner sets; `qa_fleet`, `qa_east_coast`,
+  `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_fleet`, `qa_boot`, `qa_weight` and `qa_black_frames` read the design library's
+  `cdp.mjs` from `$JFD_DESIGN_QA`, which the runner sets; `qa_east_coast`,
   `qa_pause_menu` and `qa_refinement` still look for `../design/tools/qa/cdp.mjs` beside the tree, so a
   job running one of them copies `$JFD_DESIGN_QA` there first.
 - The tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the

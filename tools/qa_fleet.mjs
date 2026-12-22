@@ -1,6 +1,10 @@
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
+import { pathToFileURL } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+// The harness folder comes from JFD_DESIGN_QA when it is set, else from the design library beside the project.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
 const out=new URL('../_archive/expansion-qa/',import.meta.url);mkdirSync(out,{recursive:true});
 const chrome=await launch({width:1400,height:900,gpu:true});
 try{
