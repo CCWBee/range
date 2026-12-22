@@ -33,12 +33,13 @@ Typhoon's pylons and gear doors in the airframe's skin, and cut `coastal_defence
 Library 9,715,504 to 9,804,078 bytes and 341,109 to 346,597 triangles against master; desktop page
 23,268,759 to 23,448,900 bytes, phone 10,846,570 to 11,230,778 (its settlement 1,576,752 of 1,750,000).
 `test_flight.mjs`, `test_build.py` and `build.py` pass on this PC.
-Frame cost before the cells (`tools/qa_models.mjs`, BaseBee, 22 poses a page, against master): desktop up
-18,700 to 29,000 triangles (1.3 to 4.7 per cent), phone up 16,800 to 21,200 (3.1 to 20.0 per cent, the
-worst being `gear-up-below`, 86,665 to 103,967), nearly all of it `coastal_defences` drawn whole in every
-pass. The cells take its share of a frame from a mean of 27,700 to 8,600 triangles on desktop (the scene
-and the far shadow) and 13,900 to 7,300 on the phone (the scene alone), for about 12 to 14 more draw calls: an estimate from the
-camera frusta over 17 poses (node, this PC), not a count from the page. No frame time was taken on a real GPU.
+Frame cost (`tools/qa_models.mjs`, `renderer.info`, BaseBee, one job, 25 poses a page, against master): desktop
+from 3.1 per cent fewer triangles (`castle-keep`, 513,679 to 497,736) to 0.05 more, with 10 fewer to 20 more
+draw calls; phone from 8.9 per cent fewer (`gear-up-below`, 86,665 to 78,926) to 1.7 more (`noirmont`,
+298,017 to 302,942), with 5 fewer to 26 more calls. Before the cells the same models cost 1.3 to 4.7 per
+cent more on desktop and 3.1 to 20.0 more on the phone, nearly all of it `coastal_defences` drawn whole in
+every pass. No frame time was taken on a real GPU. On the same job: no console errors, and `qa_ui`,
+`qa_black_frames` and `qa_shell --check` pass.
 
 16 November 2026: the loading screen (Charles: "lead with the title range ... the loading screen is
 that thumbnail video thing ... with the bar"). The intro opens on RANGE and the gauge over the share
