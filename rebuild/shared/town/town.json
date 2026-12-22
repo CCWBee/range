@@ -1,4 +1,111 @@
 {
+ "berths": {
+  "file": "berths.bin.gz",
+  "count": 1667,
+  "stride": 20,
+  "fields": [
+   {
+    "name": "x",
+    "type": "f32",
+    "count": 1,
+    "offset": 0,
+    "scale": 1,
+    "unit": "m, middle of the hull"
+   },
+   {
+    "name": "z",
+    "type": "f32",
+    "count": 1,
+    "offset": 4,
+    "scale": 1,
+    "unit": "m"
+   },
+   {
+    "name": "heading",
+    "type": "u16",
+    "count": 1,
+    "offset": 8,
+    "scale": 9.587379924285257e-05,
+    "unit": "radians from +x towards +z, the way the bow points"
+   },
+   {
+    "name": "length",
+    "type": "u16",
+    "count": 1,
+    "offset": 10,
+    "scale": 0.01,
+    "unit": "m as drawn, 0.85 of the real one"
+   },
+   {
+    "name": "beam",
+    "type": "u16",
+    "count": 1,
+    "offset": 12,
+    "scale": 0.01,
+    "unit": "m as drawn"
+   },
+   {
+    "name": "mast",
+    "type": "u8",
+    "count": 1,
+    "offset": 14,
+    "scale": 0.1,
+    "unit": "m above the deck at true height, 0 for none"
+   },
+   {
+    "name": "kind",
+    "type": "u8",
+    "count": 1,
+    "offset": 15,
+    "scale": 1,
+    "unit": "index into kinds"
+   },
+   {
+    "name": "marina",
+    "type": "u8",
+    "count": 1,
+    "offset": 16,
+    "scale": 1,
+    "unit": "index into marinas"
+   },
+   {
+    "name": "spare",
+    "type": "u8",
+    "count": 1,
+    "offset": 17,
+    "scale": 1,
+    "unit": ""
+   },
+   {
+    "name": "seed",
+    "type": "u16",
+    "count": 1,
+    "offset": 18,
+    "scale": 1,
+    "unit": ""
+   }
+  ],
+  "note": "The ferry is last. Boats float with the waterline at the sea level.",
+  "kinds": [
+   "motor",
+   "sail",
+   "fishing",
+   "ferry"
+  ],
+  "marinas": [
+   "Elizabeth Marina",
+   "French Harbour",
+   "English Harbour",
+   "La Collette Yacht Basin",
+   "Old Harbour",
+   "St Catherine",
+   "La Rocque Harbour",
+   "St Helier Marina",
+   "Gorey Harbour",
+   "St Aubin Harbour",
+   "Ferry berth"
+  ]
+ },
  "buildings": {
   "file": "buildings.bin.gz",
   "count": 10777,
@@ -491,11 +598,88 @@
   "unit": "metres and radians from +x towards +z; one texel each half second",
   "gpuBytes": 2777088
  },
+ "sealights": {
+  "file": "sealights.json",
+  "count": 49
+ },
  "storeys": {
   "file": "storeys.bin.gz",
   "type": "u16",
   "count": 21680,
   "unit": "pane units, the sum over one storey"
+ },
+ "streaks": {
+  "file": "streaks.bin.gz",
+  "count": 251,
+  "stride": 24,
+  "fields": [
+   {
+    "name": "x",
+    "type": "f32",
+    "count": 1,
+    "offset": 0,
+    "scale": 1,
+    "unit": "m, the lamp"
+   },
+   {
+    "name": "z",
+    "type": "f32",
+    "count": 1,
+    "offset": 4,
+    "scale": 1,
+    "unit": "m, the lamp"
+   },
+   {
+    "name": "height",
+    "type": "f32",
+    "count": 1,
+    "offset": 8,
+    "scale": 1,
+    "unit": "m, the lamp above the sea"
+   },
+   {
+    "name": "intensity",
+    "type": "f32",
+    "count": 1,
+    "offset": 12,
+    "scale": 1,
+    "unit": "candela towards the water"
+   },
+   {
+    "name": "shore",
+    "type": "u16",
+    "count": 1,
+    "offset": 16,
+    "scale": 0.01,
+    "unit": "m from the lamp to the nearest water"
+   },
+   {
+    "name": "open",
+    "type": "u16",
+    "count": 1,
+    "offset": 18,
+    "scale": 1,
+    "unit": "bit k: water lies the way of k sixteenths of a turn from +x towards +z"
+   },
+   {
+    "name": "colour",
+    "type": "u8",
+    "count": 3,
+    "offset": 20,
+    "scale": 0.00392156862745098,
+    "unit": "linear"
+   },
+   {
+    "name": "main",
+    "type": "u8",
+    "count": 1,
+    "offset": 23,
+    "scale": 1,
+    "unit": "1 round the main harbour, the phone set"
+   }
+  ],
+  "note": "Main harbour rows come first.",
+  "phone": 190
  },
  "traffic": {
   "file": "traffic.bin.gz",

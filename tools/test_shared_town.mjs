@@ -13,7 +13,7 @@ const town = JSON.parse(readFileSync(DIR + 'town.json', 'utf8'));
 const map = JSON.parse(Buffer.from(unzip('extract.json.gz')).toString('utf8'));
 const table = (name) => {
   const meta = town[name], buffer = unzip(meta.file), out = { count: meta.count, meta, buffer };
-  for (const f of meta.fields) out[f.name === 'count' ? 'count_' : f.name] = ref.column(meta, buffer, f.name);
+  for (const f of meta.fields) out[['count', 'length'].includes(f.name) ? f.name + '_' : f.name] = ref.column(meta, buffer, f.name);
   return out;
 };
 const copy = (t) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, ArrayBuffer.isView(v) ? v.slice() : v]));
@@ -293,6 +293,57 @@ test('car heights are on the ground', (f) => say(places(f, [0, 611.25]).filter((
   test('the first half of the cars is a fair half for the phone', (f) => { const a = flowOf(f, 3000), b = flowOf(f, 1500); return a.slice(0, 3).every((q, i) => Math.abs(b[i] / q - 1) < 0.15) ? '' : `halves differ: ${a.map((q, i) => (b[i] / q).toFixed(2))}`; }, drivenBy,
     () => ({ at: (c, t) => ref.carAt({ ...c, start: 0, count: 200 }, paths, tick, t).map((v, k) => (c.phase < 0.5 && k === 0 ? v + 500 : v)) }));
 }
+
+// ---- Lights for shipping, streaks and berths ----
+const sea = JSON.parse(readFileSync(DIR + 'sealights.json', 'utf8')), named = (n) => sea.lights.find((l) => l.name === n);
+const swap = (f) => { const c = JSON.parse(JSON.stringify(sea)); f(c); return c; };
+// Eyes at a true bearing from a light, through the game's own way of laying out the compass: north is -x turned 7.2 degrees.
+const seenFrom = (l, bearing, t, away = 9000) => { // where a ship that sees the light on `bearing` stands
+  const a = (bearing + 180) * Math.PI / 180, e = Math.sin(a), n = Math.cos(a), k = 82.8 * Math.PI / 180;
+  return ref.seaLight(l, l.position[0] + away * (e * Math.cos(k) - n * Math.sin(k)), l.position[2] + away * (-e * Math.sin(k) - n * Math.cos(k)), t - l.offset);
+};
+const isRed = (s) => s && s.rgb[0] > 5 * s.rgb[1];
+test('Corbière is 5 seconds on and 5 off, white to the north-west and red over the reefs', (d) => {
+  const l = d.lights.find((q) => q.name === 'La Corbiere'); const at = (b, t) => seenFrom(l, b, t);
+  // Bearings from seaward: white 247 to 294, red to 328, white to 148, red to 247.
+  const right = at(270, 1) && !isRed(at(270, 1)) && isRed(at(310, 4.9)) && !isRed(at(50, 0)) && at(50, 0) && isRed(at(200, 2)) && !at(270, 5.1) && !at(200, 9.9) && at(270, 10.1);
+  return right ? '' : 'wrong colour or time';
+}, sea, () => swap((c) => { for (const s of c.lights.find((q) => q.name === 'La Corbiere').sectors) s.from += Math.PI; }));
+test('Noirmont gives four flashes every 12 seconds', (d) => {
+  const l = d.lights.find((q) => q.name === 'Noirmont Point'); let up = 0, last = false;
+  for (let t = 0.01; t < 24; t += 0.02) { const on = !!ref.seaLight(l, 9000, 0, t); if (on && !last) up++; last = on; }
+  return Math.abs(up - 8) <= 1 && Math.abs(l.sectors[0].period - 12) < 1e-6 ? '' : `${up} flashes in 24 s`;
+}, sea, () => swap((c) => { c.lights.find((q) => q.name === 'Noirmont Point').sectors[0].cycle = [1, 11]; }));
+test('every rhythm adds up to its period and is marked for checking', (d) => say(d.lights.filter((l) => !l.needsCurrentList || !l.sectors.length || l.sectors.some((s) => Math.abs(s.cycle.reduce((a, b) => a + b, 0) - s.period) > 1e-6 || s.cycle.length % 2 || s.cycle.some((v) => v < 0) || !['mapped', 'assumed'].includes(s.rhythm))).length, 'lights wrong'),
+  sea, () => swap((c) => { delete c.lights[3].needsCurrentList; }));
+test('lights stand clear of the ground and shine over water', (d) => say(d.lights.filter((l) => {
+  const [x, y, z] = l.position; if (y < d.sea + 1 || (dry(x, z) && y < terrainHeight(x, z) + 1)) return true;
+  return !l.sectors.every((s) => { const a = (s.from ?? 0) + (s.sweep ?? 0) / 2; return [500, 1500, 3000, 6000, 9000].some((r) => !dry(x + r * Math.cos(a), z + r * Math.sin(a))) || s.from === undefined; });
+}).length, 'lights buried or shining inland'), sea, () => swap((c) => { c.lights[0].position[1] = -90; }));
+const boats = table('berths'), mirrors = table('streaks');
+const corners = (t, i) => { const c = Math.cos(t.heading[i]), s = Math.sin(t.heading[i]), l = t.length_[i] / 2, b = t.beam[i] / 2; return [[l, b], [l, -b], [-l, -b], [-l, b]].map(([u, v]) => [t.x[i] + u * c - v * s, t.z[i] + u * s + v * c]); };
+const marinas = map.land.filter((f) => f.t.leisure === 'marina' && f.closed);
+test('boats float, inside the harbour they are listed under', (t) => say(count(t.count, (i) => {
+  const at = corners(t, i); if (at.some(([x, z]) => dry(x, z))) return true;
+  const name = town.berths.marinas[t.marina[i]], ring = marinas.find((m) => m.t.name === name);
+  return ring ? at.some(([x, z]) => !inRing(x, z, ring.p)) : false;
+}), 'boats aground or outside'), boats, (t) => { t.x[4] = 2800; t.z[4] = -6300; return t; });
+test('no two boats overlap', (t) => {
+  let bad = 0; const q = Array.from({ length: t.count }, (_, i) => corners(t, i));
+  const apart = (a, b) => [a, b].some((r) => [0, 1].some((k) => { const n = [r[k + 1][1] - r[k][1], r[k][0] - r[k + 1][0]], p = (s) => s.map((c) => c[0] * n[0] + c[1] * n[1]); return Math.max(...p(a)) < Math.min(...p(b)) || Math.max(...p(b)) < Math.min(...p(a)); }));
+  for (let i = 0; i < t.count; i++) for (let j = i + 1; j < t.count; j++) if (Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < (t.length_[i] + t.length_[j]) / 2 + 2 && !apart(q[i], q[j])) bad++;
+  return say(bad, 'pairs overlap');
+}, boats, (t) => { t.x[8] = t.x[9]; t.z[8] = t.z[9]; return t; });
+test('a streak lies on open water, on the line from its lamp to the eye', (t) => {
+  let seen = 0, wrong = 0;
+  for (let i = 0; i < t.count; i++) for (let k = 0; k < 16; k++) {
+    const s = { x: t.x[i], z: t.z[i], height: t.height[i], open: t.open[i], shore: t.shore[i] }, a = k * Math.PI / 8, d = 60 + s.shore;
+    // An eye placed so that its mirror point falls 60 m beyond the shore.
+    const p = ref.streakAt(s, sea.sea, [s.x + 10 * d * Math.cos(a), sea.sea + 9 * s.height, s.z + 10 * d * Math.sin(a)]); if (!p) continue;
+    seen++; if (dry(p[0], p[2])) wrong++;
+  }
+  return seen < 500 ? `only ${seen} streaks` : wrong < seen * 0.1 ? '' : `${wrong} of ${seen} streaks on land`;
+}, mirrors, (t) => { t.open.fill(65535); return t; });
 
 console.log(failed ? `${failed} failed` : 'All shared town checks passed');
 process.exit(failed ? 1 : 0);

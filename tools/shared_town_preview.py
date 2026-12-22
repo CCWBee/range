@@ -175,6 +175,39 @@ def districts():
     save(picture, 'districts')
 
 
+def harbour():
+    """The harbours of St Helier by day: boats, streak anchors and the sectors of the lights."""
+    from shared_town_sea import hull
+    w = world()
+    p = Plan(2850, 3900, -6200, -5400, .5)
+    land = p.fill([w.land])[..., None]
+    image = np.where(land > .5, [92, 90, 84], [24, 40, 54]).astype('f4')
+    image = np.where(p.fill(w.outlines)[..., None] > .5, [128, 122, 112], image)
+    picture = Image.fromarray(image.astype('u1'))
+    draw = ImageDraw.Draw(picture, 'RGBA')
+    for f in w.pontoons:
+        draw.line([p.px(*q) for q in f['p']], fill=(150, 142, 126), width=3)
+    b = read_table('berths')
+    tint = [(236, 236, 230), (250, 214, 120), (120, 190, 220), (235, 120, 90)]
+    for x, z, a, l, m, k in zip(b['x'], b['z'], b['heading'], b['length'], b['beam'], b['kind']):
+        x, z, a, l, m = map(float, (x, z, a, l, m))
+        draw.polygon([p.px(*q) for q in hull(x, z, a, l, m).exterior.coords], fill=tint[int(k)])
+        draw.line([p.px(x, z), p.px(x + math.cos(a) * l / 2, z + math.sin(a) * l / 2)], fill=(60, 60, 60), width=1)
+    s = read_table('streaks')
+    for x, z in zip(s['x'], s['z']):
+        q = p.px(float(x), float(z))
+        draw.ellipse([q[0] - 3, q[1] - 3, q[0] + 3, q[1] + 3], outline=(255, 180, 60))
+    for light in json.loads((OUT / 'sealights.json').read_text(encoding='utf-8'))['lights']:
+        x, _, z = light['position']
+        for part in light['sectors']:
+            c = tuple(int(255 * v ** .5) for v in part['rgb'])
+            a, sweep = part.get('from', 0), part.get('sweep', math.tau)
+            fan = [p.px(x + math.cos(a + sweep * t / 24) * 90, z + math.sin(a + sweep * t / 24) * 90) for t in range(25)]
+            draw.polygon([p.px(x, z)] + fan, fill=c + (70,), outline=c + (200,))
+    label(picture, [('Motor', tint[0]), ('Sail', tint[1]), ('Fishing', tint[2]), ('Ferry', tint[3]), ('Lamp with a streak', (255, 180, 60))])
+    save(picture, 'harbour')
+
+
 if __name__ == '__main__':
     names = sys.argv[1:] or ['island', 'sthelier', 'bay', 'districts', 'bay900', 'esplanade300', 'landmarks']
     for each in names:

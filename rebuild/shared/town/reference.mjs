@@ -92,3 +92,33 @@ export function carAt(car, paths, step, seconds) {
   turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
   return [mix(0), mix(1), mix(2), paths[a + 3] + turn * f];
 }
+
+// ---- Lights for shipping ----
+
+// Whether a light with this cycle of seconds lit, dark, lit, dark is lit. An empty cycle burns steadily.
+export function lit(cycle, seconds) {
+  const period = cycle.reduce((a, b) => a + b, 0);
+  if (!period) return true;
+  let t = (seconds % period + period) % period;
+  for (let i = 0; i < cycle.length; i++) { if (t < cycle[i]) return i % 2 === 0; t -= cycle[i]; }
+  return false;
+}
+
+// What an eye at (x, z) sees of a light: { rgb, candela } of the sector it stands in when that is lit, or null.
+export function seaLight(light, x, z, seconds) {
+  const angle = Math.atan2(z - light.position[2], x - light.position[0]), turn = 2 * Math.PI;
+  for (const s of light.sectors) {
+    if (s.from !== undefined && ((angle - s.from) % turn + turn) % turn > s.sweep) continue;
+    if (lit(s.cycle, seconds + light.offset)) return { rgb: s.rgb, candela: s.candela };
+  }
+  return null;
+}
+
+// Where the streak of a lamp lies on the water for an eye: the middle of it, or null when no open water lies that way
+// or the mirror point falls short of the shore.
+export function streakAt(s, sea, eye) {
+  const dx = eye[0] - s.x, dz = eye[2] - s.z, way = Math.hypot(dx, dz), up = eye[1] - sea;
+  if (up <= 0 || !(s.open >> (Math.round(Math.atan2(dz, dx) / (Math.PI / 8)) & 15) & 1)) return null;
+  const f = s.height / (s.height + up);
+  return f * way < s.shore ? null : [s.x + dx * f, sea, s.z + dz * f];
+}
