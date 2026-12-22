@@ -31,6 +31,8 @@ function read({ map = true } = {}) { draw({ mode: 1, screen: false }); u.mode.va
 const only = (...names) => { for (const k in parts) shade.strength[k] = !names.length || names.includes(k) ? parts[k] : 0; };
 // The factor at a point of the world, between the four pixels round it.
 const probe = (f, x, y, z) => { const v = V3(x, y, z).project(camera), a = (v.x * .5 + .5) * W - .5, b = (v.y * .5 + .5) * H - .5, i = Math.floor(a), j = Math.floor(b); if (i < 0 || j < 0 || i > W - 2 || j > H - 2) return null; const g = (m, n) => f[(n * W + m) * 4] / 255, s = a - i, t = b - j; return (g(i, j) * (1 - s) + g(i + 1, j) * s) * (1 - t) + (g(i, j + 1) * (1 - s) + g(i + 1, j + 1) * s) * t; };
+// The same for the ground, and nothing where something stands in front of it.
+const spot = (f, p, x, z) => { const v = V3(x, 0, z).project(camera), i = (Math.round((v.y * .5 + .5) * H - .5) * W + Math.round((v.x * .5 + .5) * W - .5)) * 4; return Math.hypot(p[i] - x, p[i + 1], p[i + 2] - z) < .25 ? +probe(f, x, 0, z).toFixed(3) : null; };
 const rank = (list, k) => { list.sort((a, b) => a - b); return +(list[Math.min(list.length - 1, Math.floor(list.length * k))] ?? NaN).toFixed(4); };
 // Metres from the nearest thing standing on the plane, for the ground round the still and the posts.
 const THINGS = [[40, 0, 1.2], [41.9, 1.2, .6], [44.2, .2, 1.65], [42.2, -1.3, .4], [43.4, -1.7, .4], [44, 2.1, .4], [46.2, -3, .06], ...Array.from({ length: 14 }, (_, i) => [60 + i * .8, 0, .06])];
@@ -41,10 +43,14 @@ const checks = {
   untouched() { const out = {}; for (const v of ['wide', 'still', 'ramp', 'posts']) { VIEWS[v](); const { f, p } = read(); let sky = 0, far = 0, bad = 0; const reach = shade.eye.reach.value.x; for (let i = 0; i < f.length; i += 4) { const z = p[i + 3]; if (z < 0 || z > reach + 1) { if (z < 0) sky++; else far++; if (f[i] !== 255) bad++; } } out[v] = { sky, far, bad }; } return out; },
   // Bare ground at three heights and two slants: nothing should appear on it.
   bare() { const out = []; for (const y of [1.7, 7, 21]) for (const tilt of [-4, -20]) { jetAt(0); camera.position.set(-300, y, 300); camera.rotation.set(rad(tilt), .4, 0, 'YXZ'); camera.fov = 50; camera.updateProjectionMatrix(); const { f, p } = read(); let low = 255, n = 0; for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0) { n++; low = Math.min(low, f[i]); } out.push({ y, tilt, pixels: n, lowest: +(low / 255).toFixed(4) }); } return out; },
-  // Ground darkest at the foot of a thing, on the side away from the opening and beside a tyre's tread.
-  contact() { VIEWS.still(); const o = V3(OPEN.x, 0, OPEN.z).normalize(), { f } = read(), at = (cx, cz, r) => probe(f, cx - o.x * r, 0, cz - o.z * r); const out = { tyre: at(42.2, -1.3, .42), post: null, box: probe(f, 40 + .1, 0, .95), clear: probe(f, 42.9, 0, .1 - 0) }; only('contact'); const c = read({ map: false }).f; out.contactAway = +probe(c, 42.2 - o.x * .5, 0, -1.3 - o.z * .5).toFixed(3); out.contactToward = +probe(c, 42.2 + o.x * .55, 0, -1.3 + o.z * .55).toFixed(3); only(); return out; },
+  // Ground darkest at the foot of a thing, and the contact shadow alone on either side of a tyre, seen from beside it.
+  contact() {
+    const o = V3(OPEN.x, 0, OPEN.z).normalize(), out = {}, beside = () => round(44, .2, 2.1, 6, 90, 35, 40); beside();
+    const { f, p } = read(), foot = spot(f, p, 44 - o.x * .3, 2.1 - o.z * .3); only('contact'); const c = read(); out.tyre = foot; out.contactAway = spot(c.f, c.p, 44 - o.x * .5, 2.1 - o.z * .5); out.contactToward = spot(c.f, c.p, 44 + o.x * .5, 2.1 + o.z * .5); only();
+    VIEWS.still(); const b = read(); out.box = spot(b.f, b.p, 40.1, .95); return out;
+  },
   // Ground seen just beside the outline of something far in front of it, and far from anything it could touch.
-  halo() { const out = {}; for (const v of ['posts', 'still', 'across', 'ramp']) { VIEWS[v](); only('occlusion', 'contact'); const { f, p } = read(), list = []; for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) { const i = (y * W + x) * 4, z = p[i + 3]; if (z < 0 || p[i + 1] > .01) continue; let front = false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6], [3, 0], [-3, 0], [0, 3], [0, -3]]) { const q = p[((y + b) * W + x + a) * 4 + 3]; if (q > 0 && q < z - 4) front = true; } if (!front) continue; const X = p[i], Z = p[i + 2]; if (clear(X, Z) < 2.6 || Math.hypot(X, Z) < 10) continue; list.push(f[i] / 255); } out[v] = { pixels: list.length, lowest: rank(list, 0), p1: rank(list, .01) }; only(); } return out; },
+  halo() { const out = {}; for (const v of ['posts', 'still', 'across', 'ramp']) { VIEWS[v](); only('occlusion', 'contact'); const { f, p } = read(), list = []; for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) { const i = (y * W + x) * 4, z = p[i + 3]; if (z < 0 || p[i + 1] > .03) continue; let front = false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6], [3, 0], [-3, 0], [0, 3], [0, -3]]) { const q = p[((y + b) * W + x + a) * 4 + 3]; if (q > 0 && q < z - 4) front = true; } if (!front) continue; const X = p[i], Z = p[i + 2]; if (clear(X, Z) < 2.6 || Math.hypot(X, Z) < 10) continue; list.push(f[i] / 255); } out[v] = { pixels: list.length, lowest: rank(list, 0), p1: rank(list, .01) }; only(); } return out; },
   // The camera slides and turns by parts of a pixel; the shade on the ground should not notice.
   crawl() {
     const out = {}; for (const [v, dx, dz, points] of [['still', 42.5, 0, 3.2], ['posts', 65, .3, 5], ['ramp', 0, 0, 9]]) {
@@ -61,14 +67,14 @@ const checks = {
     return out;
   },
   // Steps between neighbouring pixels across the broad shadow, and how many levels it passes through.
-  banding() { const out = {}; for (const v of ['ramp', 'landing']) { VIEWS[v](); only('aircraft'); const { f, p } = read(), steps = [], levels = new Set(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 3; x++) { const i = (y * W + x) * 4; if (p[i + 1] > .02 || p[i + 5] > .02 || p[i + 3] < 0 || p[i + 7] < 0 || f[i] === 255 || Math.hypot(p[i], p[i + 2]) < 8) continue; steps.push(Math.abs(f[i] - f[i + 4])); levels.add(f[i]); } out[v] = { pixels: steps.length, levels: levels.size, p999: rank(steps, .999) }; only(); } return out; },
+  banding() { const out = {}; for (const v of ['ramp', 'landing']) { VIEWS[v](); only('aircraft'); const { f, p } = read(), steps = [], levels = new Set(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 3; x++) { const i = (y * W + x) * 4; if (p[i + 1] > .02 || p[i + 5] > .02 || p[i + 3] < 0 || p[i + 7] < 0 || f[i] === 255 || Math.hypot(p[i], p[i + 2]) < 8) continue; steps.push(Math.abs(f[i] - f[i + 4])); levels.add(f[i]); } out[v] = { pixels: steps.length, levels: levels.size, range: Math.max(...levels) - Math.min(...levels) + 1, p999: rank(steps, .999) }; only(); } return out; },
   // The same ground under the aircraft from three sides, and the shadow at four heights.
   aircraft() {
     only('aircraft'); const out = { turn: [], heights: [] }, o = V3(OPEN.x, 0, OPEN.z).normalize(), spots = [[7.5, 2], [-7.5, 2], [0, -9.5], [0, 9]], seen = [];
-    for (const a of [-30, 60, 150, 240]) { jetAt(0); round(0, 0, 0, 40, a, 40, 40); const { f } = read({ map: false }); seen.push(spots.map(([x, z]) => probe(f, x, 0, z))); }
-    out.turn = spots.map((_, i) => +(Math.max(...seen.map((s) => s[i])) - Math.min(...seen.map((s) => s[i]))).toFixed(4));
-    for (const h of [0, 3, 8, 18, 27]) { jetAt(h); round(0, 0, 0, 60, 90, 6, 60); const { f, p } = read(); let low = 1; const near = [], area = []; for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0 && Math.abs(p[i + 1]) < .01) low = Math.min(low, f[i] / 255);
-      const r = 14; out.heights.push({ h, darkest: +low.toFixed(3), away: +(probe(f, -o.x * r, 0, -o.z * r) ?? NaN).toFixed(3), toward: +(probe(f, o.x * r, 0, o.z * r) ?? NaN).toFixed(3) }); }
+    for (const a of [-30, 60, 150, 240]) { jetAt(0); round(0, 0, 0, 40, a, 40, 40); const { f, p } = read(); seen.push(spots.map(([x, z]) => spot(f, p, x, z))); }
+    out.turn = spots.map((_, i) => { const n = seen.map((s) => s[i]).filter((v) => v !== null); return { seen: n.length, spread: +(Math.max(...n) - Math.min(...n)).toFixed(4) }; });
+    for (const h of [0, 3, 8, 18, 27]) { jetAt(h); round(0, 0, 0, 60, 90, 6, 60); const { f, p } = read(); let low = 1; const near = [], area = []; for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0 && Math.abs(p[i + 1]) < .03) low = Math.min(low, f[i] / 255);
+      const r = 14; out.heights.push({ h, darkest: +low.toFixed(3), away: spot(f, p, -o.x * r, -o.z * r), toward: spot(f, p, o.x * r, o.z * r) }); }
     // The aircraft's own skin takes none of it.
     jetAt(0); let skin = 0, touched = 0; for (const v of ['ramp', 'side', 'nose']) { VIEWS[v](); const { f, p } = read(); for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0 && p[i + 1] > .3 && Math.hypot(p[i], p[i + 2]) < 9) { skin++; if (f[i] < 250) touched++; } } out.skin = { skin, touched }; only(); return out;
   },
