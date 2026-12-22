@@ -13,6 +13,9 @@ SEA = -82.6; X0, Z0, SPAN = -7000.0, -14000.0, 20000.0
 N = 4097; STEP = SPAN / 4096
 LIGHT = (2224.4, 2592.4)
 FINE6 = (-3600, -2700, 4100, 3300)
+# The bombing range on the low ground behind the bay: middles of the concrete, and the heading they are laid on.
+RANGE_PADS = [(178, 74), (-272, 102), (-820, 150)]; PAD_TURN = np.radians(-6.0)
+RANGE_TRACK = np.array([(560, 60), (430, 40), (300, 52), (178, 108), (20, 128), (-120, 132), (-272, 136), (-460, 148), (-640, 170), (-820, 184), (-1010, 196)], float)
 FINE7 = [(1650, 1650, 2700, 2920), (-260, -720, 300, 0)]
 
 @njit(cache=True)
@@ -64,7 +67,7 @@ def crown(x, z, size, s):
     return best, who
 
 @njit(cache=True)
-def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, db, dp, wet, col, micro, w2):
+def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, db, dp, dq, qu, qv, wet, col, micro, w2):
     lo = np.log2(1 / px) if px < 1 else 0.0
     for j in range(xs.shape[0]):
         for i in range(xs.shape[1]):
@@ -106,7 +109,8 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, 
                     n = fbm2(x / 130, z / 130, 251, 5.0)
                     t = sst(.36, .66, n + .35 * e + .2 * fin) * .8; r += (80 - r) * t; g += (71 - g) * t; b += (57 - b) * t; m -= .3 * t
                     # Standing water in the low places after the rain.
-                    t = sst(.50, .525, fbm2(x / 88 + 9, z / 150, 261, 6.0, .55)); r += (24 - r) * t; g += (25 - g) * t; b += (26 - b) * t; w = max(w, t); m *= 1 - t
+                    e2 = fbm2(x / 74 + 9, z / 110, 261, 6.0 + lo * .6, .60); t = sst(.50, .66, e2 + .10 * fin); w = max(w, .55 * sst(.34, .56, e2 + .1 * fin))
+                    r += (31 - r) * t; g += (32 - g) * t; b += (30 - b) * t; w = max(w, .97 * t); m *= 1 - t
                 if slope[j, i] > .5 or rocky[j, i] > .3:
                     t = sst(.32, .75, slope[j, i] + .35 * e) * max(rocky[j, i], .4)
                     r += (80 + 30 * e - r) * t; g += (69 + 28 * e - g) * t; b += (61 + 26 * e - b) * t; m += .8 * e * t
@@ -123,7 +127,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, 
                 t = sst(-.1, .5, mid + .4 * big); r += 15 * t; g += 9 * t; b += 2 * t
                 t = sst(.14, .5, e - .25 * mid) * .6; r += (28 - r) * t; g += (27 - g) * t; b += (19 - b) * t
                 s = 1 + .26 * fin + .05 * np.sin(x * .42) * (1 - sst(40, 90, dp[j, i])); r *= s; g *= s; b *= s; m = .2 * fin + .12 * e
-                t = sst(.47, .5, fbm2(x / 34, z / 60, 281, 5.0)) * (1 - sst(20, 60, dp[j, i])); r += (26 - r) * t; g += (27 - g) * t; b += (29 - b) * t; w = max(w, t)
+                t = sst(.34, .74, fbm2(x / 30, z / 41, 281, 6.0 + lo) + .2 * fin) * (1 - sst(20, 70, dp[j, i])); r += (33 - r) * t * .8; g += (31 - g) * t * .8; b += (22 - b) * t * .8; w = max(w, .5 * t)
             y = h[j, i] - SEA; d = sd[j, i]; rk = rocky[j, i]
             # The shore: sand wet by the last tide, rock dark up to the splash line.
             if rk < .5 and (d < 0 or k == 5) and d < 200:
@@ -137,8 +141,8 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, 
                 t = max(sst(42, 14, d + 24 * mid), sst(.62, .95, slope[j, i] + .2 * e)) * min(1.0, rk * 1.4)
                 q = sst(5.2, 1.6, y + 1.8 * e)
                 lich = sst(.1, .4, e) * (1 - q)
-                br = (77 + 17 * lich) * (1 - q) + 35 * q; bg = (69 + 15 * lich) * (1 - q) + 36 * q; bb = (63 + 4 * lich) * (1 - q) + 38 * q
-                s = max(.25, .86 + .7 * c + .18 * fin)
+                br = (82 + 4 * lich) * (1 - q) + 34 * q; bg = (79 + 5 * lich) * (1 - q) + 36 * q; bb = (80 - 9 * lich) * (1 - q) + 40 * q
+                s = max(.30, .84 + .46 * c + .24 * fin)
                 r += (br * s - r) * t; g += (bg * s - g) * t; b += (bb * s - b) * t; m = m * (1 - t) + t * 2.0 * c
                 pl = sst(.34, .48, -c + .6 * e) * q * sst(.4, 1.4, y); w = max(w * (1 - t), t * (.18 + .3 * q + .5 * pl)); m *= 1 - pl * t
             # Hedges and banks.
@@ -160,6 +164,13 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, road, track, 
             if db[j, i] < 9:
                 f = sst(3.5, 1.2, db[j, i]) * .7; r += (58 - r) * f; g += (56 - g) * f; b += (55 - b) * f; m *= 1 - f
                 f = .5 * np.exp(-db[j, i] / 2.6); r *= 1 - f; g *= 1 - f; b *= 1 - f
+            # The range: gravel worn round each pad, then slabs of old concrete, stained and jointed.
+            if dq[j, i] < 34:
+                e = fbm2(x / 7, z / 7, 361, 4.0 + lo); f = sst(30, 6, dq[j, i] + 13 * fbm2(x / 23, z / 23, 362, 4.0)) * .8; s = 1 + .22 * e + .2 * fin
+                r += (66 * s - r) * f; g += (60 * s - g) * f; b += (52 * s - b) * f; m *= 1 - f; w = max(w * (1 - f), f * .5 * sst(.1, .5, e))
+                f = sst(.4, -.3, dq[j, i]); s = (.86 + .24 * r2(int(np.floor(qu[j, i] / 7.5)), int(np.floor(qv[j, i] / 7.5)), 363)) * (1 + .20 * e + .08 * fin)
+                if min(abs(qu[j, i] / 7.5 - np.round(qu[j, i] / 7.5)), abs(qv[j, i] / 7.5 - np.round(qv[j, i] / 7.5))) * 7.5 < max(.12, px * .5): s *= .72
+                r += (116 * s - r) * f; g += (109 * s - g) * f; b += (96 * s - b) * f; m *= 1 - f; w = w * (1 - f) + f * (.18 + .35 * sst(.1, .5, -e))
             if dp[j, i] < 14:
                 e = fbm2(x / 4, z / 4, 351, 3.0 + lo); f = sst(8.2, 7.2, dp[j, i] + .8 * e)
                 t = sst(15, 7, dp[j, i] + 5 * e) * .5; r += (40 - r) * t; g += (38 - g) * t; b += (32 - b) * t
@@ -187,6 +198,7 @@ class World:
             np.savez(cache, h=(h + (sm - h) * w).astype('f4'), sd=sd, rocky=rocky.astype('f4'))
         g = np.load(cache); s.h, s.sd, s.rocky = g['h'], g['sd'], g['rocky']
         def bounds(a): return np.array([[*p.min(0), *p.max(0)] for p in a])
+        v['roads'] = list(v['roads']) + [(RANGE_TRACK, 5.5, 1)]
         s.pb = bounds([p[0][0] for p in v['parcels']]); s.lb = bounds([l[0] for l in v['lines']]); s.rb = bounds([r[0] for r in v['roads']]); s.bb = bounds(v['builds'])
     def near(s, b, x0, z0, x1, z1): return np.nonzero((b[:, 0] < x1) & (b[:, 2] > x0) & (b[:, 1] < z1) & (b[:, 3] > z0))[0]
     def sample(s, a, xs, zs, cubic=False):
@@ -222,8 +234,11 @@ class World:
         for r in s.v['pave']:
             cv2.fillPoly(pm, [T(p) for p in r], 0, shift=4)
         dp = cv2.distanceTransform(pm, cv2.DIST_L2, 5) * px
+        dq = np.full((q, q), 1e3); qu = np.zeros((q, q)); qv = np.zeros((q, q)); ct, st = np.cos(PAD_TURN), np.sin(PAD_TURN)
+        for px_, pz_ in RANGE_PADS:
+            U = (xs - px_) * ct + (zs - pz_) * st; V = -(xs - px_) * st + (zs - pz_) * ct; du, dv = np.abs(U) - 26, np.abs(V) - 19; e = np.hypot(np.maximum(du, 0), np.maximum(dv, 0)) + np.minimum(np.maximum(du, dv), 0); k = e < dq; dq[k] = e[k]; qu[k] = U[k]; qv[k] = V[k]
         col = np.zeros((q, q, 3)); micro = np.zeros((q, q)); wet = np.zeros((q, q))
-        paint(xs, zs, px, h, kind, pid, ang.astype('f8'), sd, rk, slope, dh.astype('f8'), hdv.astype('f8'), road, track, db.astype('f8'), dp.astype('f8'), 0.0, col, micro, wet)
+        paint(xs, zs, px, h, kind, pid, ang.astype('f8'), sd, rk, slope, dh.astype('f8'), hdv.astype('f8'), road, track, db.astype('f8'), dp.astype('f8'), dq, qu, qv, 0.0, col, micro, wet)
         # Light: the open sky above, more of it from the two bright quarters, less in every hollow.
         H = (h + micro).astype('f4'); gz, gx = np.gradient(H, px)
         il = 1 / np.sqrt(1 + gx * gx + gz * gz); nx, nz = -gx * il, -gz * il

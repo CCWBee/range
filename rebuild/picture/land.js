@@ -36,7 +36,7 @@ export class Land {
   constructor(scene, base, { deepest = 7, keep = 190, coarse = false, detail = 1, round = 900 } = {}) {
     Object.assign(this, { base, deepest, keep, coarse, detail, round });
     this.group = new THREE.Group(); scene.add(this.group);
-    this.tiles = new Map(); this.active = 0; this.ready = []; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1;
+    this.tiles = new Map(); this.active = 0; this.ready = []; this.spare = []; this.dropped = 0; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1;
     const position = new Float32Array((N * N + 4 * N) * 3), edge = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 3; position[k] = i / (N - 1); position[k + 2] = j / (N - 1); }
     for (let i = 0; i < N; i++) edge.push(i);
@@ -118,21 +118,26 @@ export class Land {
 
   finish({ tile, h, image, L }, renderer) {
     const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j);
+    const face = L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough, k = this.spare.findIndex((m) => m.geometry.index === face);
+    if (k >= 0) {
+      // A tile let go of earlier hands its buffers over, so flying on makes no new ones.
+      const mesh = this.spare.splice(k, 1)[0], map = mesh.material.uniforms.map.value, a = mesh.geometry.attributes.h;
+      map.image = image; map.needsUpdate = true; renderer.initTexture(map); image.close?.(); a.array.set(h); a.needsUpdate = true;
+      mesh.material.uniforms.place.value.set(x, z, s); tile.mesh = mesh; this.loaded++; return;
+    }
     const map = new THREE.Texture(image); map.flipY = false; map.generateMipmaps = true;
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; map.needsUpdate = true;
     renderer.initTexture(map); image.close?.();
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
-    geometry.setIndex(L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough);
+    geometry.setIndex(face);
     // Only the uniforms differ between tiles, so they share one program.
     const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
-    tile.mesh = mesh; tile.map = map; this.group.add(mesh); this.loaded++;
+    tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }
 
   drop(tile) {
-    this.group.remove(tile.mesh); const g = tile.mesh.geometry;
-    g.deleteAttribute('position'); g.setIndex(null); g.dispose();
-    tile.mesh.material.dispose(); tile.map.dispose(); this.tiles.delete(tile.key);
+    tile.mesh.visible = false; this.spare.push(tile.mesh); tile.mesh = null; this.tiles.delete(tile.key); this.dropped++;
   }
 
   update(camera, renderer, uploads = 1) {
@@ -144,7 +149,7 @@ export class Land {
     for (const t of this.drawn || []) if (t.mesh) t.mesh.visible = false;
     for (const t of draw) t.mesh.visible = true;
     this.drawn = draw; this.missing = want.length;
-    if (this.frame % 30 === 0) this.trim(60);
+    if (this.frame % 6 === 0) this.trim(60);
   }
 
   // Lets go of the tiles that have waited longest, down to the number this device keeps.
