@@ -376,7 +376,7 @@
  },
  "lamps": {
   "file": "lamps.bin.gz",
-  "count": 4892,
+  "count": 4276,
   "stride": 24,
   "fields": [
    {
@@ -519,14 +519,14 @@
    "offset": 6900,
    "size": [
     2048,
-    1216
+    896
    ],
    "across": 32
   },
-  "pages": 579,
+  "pages": 446,
   "unit": "lux on level ground, linear",
-  "max": 57.01,
-  "gpuBytes": 4987636
+  "max": 46.39,
+  "gpuBytes": 3676916
  },
  "light8": {
   "file": "light8.bin.gz",
@@ -555,14 +555,14 @@
    "offset": 1752,
    "size": [
     2048,
-    512
+    448
    ],
    "across": 32
   },
-  "pages": 236,
+  "pages": 193,
   "unit": "lux on level ground, linear",
-  "max": 45.32,
-  "gpuBytes": 2098902
+  "max": 31.61,
+  "gpuBytes": 1836758
  },
  "lightcolour": {
   "file": "lightcolour.bin.gz",
@@ -632,7 +632,7 @@
  },
  "streaks": {
   "file": "streaks.bin.gz",
-  "count": 267,
+  "count": 234,
   "stride": 84,
   "fields": [
    {
@@ -701,7 +701,7 @@
    }
   ],
   "note": "Main harbour rows come first.",
-  "phone": 186
+  "phone": 162
  },
  "traffic": {
   "file": "traffic.bin.gz",

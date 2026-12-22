@@ -94,7 +94,8 @@ def place():
         half = WIDTH.get(kind, 4) / 2
         for k, (p, d) in enumerate(spots):
             built = crowd[k] >= BUILT
-            if not (sure or kind in MAIN or built):
+            # Between the villages a road is dark, a main road too, unless the map says it is lit.
+            if not (sure or built):
                 continue
             if kind in MAIN and not built and k % 2:
                 continue                                # half as many out of town
