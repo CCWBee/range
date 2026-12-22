@@ -95,8 +95,11 @@ export class Aircraft {
     if (spec.separateModel && !this.wyvern) {
       this.wyvern=new THREE.Group();this.root.add(this.wyvern);
       this.wyvern.add(this.library.asset('wyvern_body'));
-      this.wyvernGear=this.library.asset('wyvern_gear');this.wyvern.add(this.wyvernGear);
-      this.wyvernMainGear=[-1,1].map(side=>{const leg=this.library.asset(side<0?'wyvern_gear_l':'wyvern_gear_r');leg.position.set(side*2.2,-.1,0);this.wyvern.add(leg);return leg;});
+      // In the order of the airframe's legs: the tail wheel, then the left and right mains.
+      this.wyvernGear=['wyvern_gear','wyvern_gear_l','wyvern_gear_r'].map((name,i)=>{
+        const leg=this.mountLeg(this.library.asset(name),spec.gear.legs[i],i?-.1:0);
+        this.wyvern.add(leg.group);return leg;
+      });
       this.props=[-1,1].map(sign=>{const p=this.library.asset('wyvern_prop');p.position.z=-6.4+sign*.22;this.wyvern.add(p);return p;});
       this.rockets=[];
       for(let j=0;j<8;j++)for(const side of [-1,1]){
@@ -109,6 +112,40 @@ export class Aircraft {
     for(const child of this.typhoonChildren)child.visible=!spec.separateModel;
     if(this.wyvern)this.wyvern.visible=spec.separateModel;
     return true;
+  }
+
+  // Stand a modelled leg on its contact point: the wheel goes to the point the flight model rolls on,
+  // and the strut above the tyre takes up the difference in length, so the tyre keeps its shape.
+  mountLeg(group, contact, hingeY) {
+    const bounds = new THREE.Box3(), wheel = new THREE.Box3(), part = new THREE.Box3();
+    group.updateMatrixWorld(true);
+    const meshes = [];
+    group.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      mesh.geometry = mesh.geometry.clone();
+      mesh.geometry.computeBoundingBox();
+      part.copy(mesh.geometry.boundingBox);
+      bounds.union(part);
+      if (/rubber|tyre/i.test(mesh.name)) wheel.union(part);
+      meshes.push({ mesh, base: mesh.geometry.attributes.position.array.slice() });
+    });
+    if (wheel.isEmpty()) wheel.copy(bounds);
+    const centre = wheel.isEmpty() ? V3() : wheel.getCenter(V3());
+    group.position.set(contact.x - centre.x, hingeY, contact.z - centre.z);
+    return { group, meshes, hingeY, wheelTop: wheel.isEmpty() ? 0 : wheel.max.y,
+      drop: wheel.isEmpty() ? 0 : hingeY + wheel.min.y - contact.y, applied: 0 };
+  }
+
+  // Lengthen the strut by `by` metres (negative shortens it). Geometry is only touched on a change.
+  extendLeg(leg, by) {
+    if (Math.abs(by - leg.applied) < 0.001) return;
+    leg.applied = by;
+    const top = Math.max(0.05, -leg.wheelTop);
+    for (const { mesh, base } of leg.meshes) {
+      const attribute = mesh.geometry.attributes.position;
+      for (let v = 1; v < base.length; v += 3) attribute.array[v] = base[v] - by * THREE.MathUtils.smoothstep(-base[v], 0, top);
+      attribute.needsUpdate = true;
+    }
   }
 
   addPart(name, parent = this.root) {
@@ -348,12 +385,15 @@ export class Aircraft {
     this.root.quaternion.copy(flight.attitude);
     if(this.spec.separateModel){
       this.props.forEach((p,i)=>p.rotation.z+=dt*(8+flight.spool*65)*(i?1:-1));
-      this.wyvernGear.visible=flight.gearPosition>.02;
-      for(let i=0;i<2;i++){
-        this.wyvernMainGear[i].visible=flight.gearPosition>.02;
-        this.wyvernMainGear[i].rotation.z=(i===0?1:-1)*(1-flight.gearPosition)*Math.PI*.48;
-      }
-      this.contactShadow.visible=false;
+      const down=flight.gearPosition;
+      this.wyvernGear.forEach((leg,i)=>{
+        leg.group.visible=down>.02;
+        // The mains fold inwards about the wing; the tail wheel draws up into the fuselage.
+        if(i)leg.group.rotation.z=(i===1?1:-1)*(1-down)*Math.PI*.48;
+        else leg.group.position.y=leg.hingeY+(1-down)*1.1;
+        this.extendLeg(leg,(leg.drop-flight.legs[i].compression*.35)*down);
+      });
+      this.placeContactShadow(flight);
       if(this.reheatLight)this.reheatLight.intensity=0;
       if(this.landingLight)this.landingLight.intensity=0;
       return;
@@ -392,6 +432,9 @@ export class Aircraft {
       const entry = this.pivoted[name];
       if (entry && entry.legLength) {
         const travel=clamp(leg.compression*.35,0,.28);
+        // Rewriting the strut re-uploads its vertices, so only when the oleo has moved.
+        if(entry.travel!==undefined&&Math.abs(travel-entry.travel)<.0005)continue;
+        entry.travel=travel;
         if(this.wheels[i])this.wheels[i].position.y=this.wheels[i].userData.restY+travel;
         for(const {mesh,base} of entry.compressionMeshes || []){
           const attribute=mesh.geometry.attributes.position;
@@ -437,7 +480,11 @@ export class Aircraft {
       mesh.scale.set(mesh.userData.base * spread, mesh.userData.base * (1.3 + spread * .6), 1);
     }
 
-    // Contact shadow, fading out as the aircraft climbs away from the ground.
+    this.placeContactShadow(flight);
+  }
+
+  // Contact shadow, fading out as the aircraft climbs away from the ground.
+  placeContactShadow(flight) {
     const ground = groundHeight(flight.position.x, flight.position.z);
     const height = flight.position.y - ground;
     this.contactShadow.position.set(flight.position.x, ground + 0.06, flight.position.z);

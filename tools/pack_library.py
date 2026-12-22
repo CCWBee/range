@@ -14,6 +14,9 @@ The settlement's buildings carry no uv: their materials have no texture and the 
 from world position, so the channel was a quarter of the settlement's bytes for nothing (R12 of the
 28 November 2026 audit). `drop_unused_uv` removes it at pack time. `python tools/pack_library.py
 --strip-uv` does the same to the packed library in place, for a tree with no Blender export.
+
+An asset that runs round the island is cut into cells here (`split_cells`), so the page can leave out
+the ones the camera and the shadow maps do not see. The blend keeps it as one collection.
 """
 import json
 import sys
@@ -24,10 +27,14 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION = 3
 # A material that names none of these samples no texture through the uv channel.
 TEXTURE_KEYS = ('map', 'normalMap', 'bumpMap', 'ormMap', 'grimeMap')
-# Only the settlement is stripped. Elsewhere a runtime material replaces the library's own: the
-# runway takes the concrete surface, and the quad, sky and flame shapes are drawn with sprite and
-# shader materials that read uv, so "the library material has no map" is not enough to drop it there.
-UV_FREE_PREFIXES = ('settlement_', 'mobile_settlement_')
+# Only the settlement and the coastal defences are stripped. Elsewhere a runtime material replaces
+# the library's own: the runway takes the concrete surface, and the quad, sky and flame shapes are
+# drawn with sprite and shader materials that read uv, so "the library material has no map" is not
+# enough to drop it there.
+UV_FREE_PREFIXES = ('settlement_', 'mobile_settlement_', 'coastal_defences')
+# Assets packed as one asset a cell, named with the cell's column and row, and the cell's side in metres:
+# twice the settlement's, since smaller cells add more draw calls than they save triangles.
+CELLED = {'coastal_defences': 2400}
 
 
 def _view(binary, offset, dtype, count):
@@ -52,6 +59,43 @@ def read_v2(manifest, binary):
             })
         assets[name] = out
     return assets
+
+
+def split_cells(parts, side):
+    """An asset's exporter parts shared out by plan cell, as {(column, row): parts}. Triangles that touch
+    stay together, in the cell of the middle of their bounds, so a wall is never cut: two cells round
+    their corners to different steps, and a cut would open."""
+    ids, place = [], {}
+    for p in parts:
+        ids.append(np.array([place.setdefault(tuple(v), len(place)) for v in np.round(p['position'], 3).tolist()]))
+    root = list(range(len(place)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    for p, at in zip(parts, ids):
+        for a, b, c in at[p['index']].reshape(-1, 3).tolist():
+            root[find(b)] = find(a)
+            root[find(c)] = find(a)
+    where = np.array(list(place), float)
+    group = np.array([find(i) for i in range(len(place))])
+    cells = {}
+    for g in np.unique(group):
+        v = where[group == g]
+        x, _, z = (v.min(0) + v.max(0)) / 2
+        cells[g] = (int(x // side), int(z // side))
+    out = {}
+    for p, at in zip(parts, ids):
+        triangles = p['index'].reshape(-1, 3)
+        home = [cells[g] for g in group[at[triangles[:, 0]]]]
+        for cell in sorted(set(home)):
+            index = triangles[[h == cell for h in home]].reshape(-1)
+            used, index = np.unique(index, return_inverse=True)
+            piece = {k: p[k][used] if p[k] is not None else None for k in ('position', 'normal', 'uv', 'color')}
+            out.setdefault(cell, []).append(dict(piece, material=p['material'], index=index.reshape(-1).astype('<u4')))
+    return out
 
 
 def quantise(part):
@@ -183,6 +227,9 @@ def pack(source=ROOT / 'assets/meshes.json', target=ROOT / 'assets/library.json'
     assert manifest.get('version') == 2, 'pack_library reads the version 2 Blender export'
     binary = source.with_suffix('.bin').read_bytes()
     parts = read_v2(manifest, binary)
+    for name, side in CELLED.items():
+        for (column, row), cell in sorted(split_cells(parts.pop(name, []), side).items()):
+            parts[f'{name}_{column}_{row}'] = cell
     assets = {n: [quantise(p) for p in ps] for n, ps in parts.items()}
     # The quantisation error is bounded by each part's span over 65535; report the worst.
     worst = 0.0

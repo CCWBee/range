@@ -1,12 +1,17 @@
 // Inspect both mapped landmarks from plan, harbour and sea approaches in the built renderer.
-import { launch, sleep } from '../../design/tools/qa/cdp.mjs';
+//   node tools/qa_east_coast.mjs [bundle] [out-dir/]   (both relative to tools/)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-const out=new URL('../_archive/east-coast-qa/',import.meta.url);mkdirSync(out,{recursive:true});
+import { pathToFileURL } from 'node:url';
+// The design library's browser tools: beside this tree, or at JFD_DESIGN_QA on a runner.
+const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
+  ? new URL('cdp.mjs', pathToFileURL(process.env.JFD_DESIGN_QA + '/')).href
+  : '../../design/tools/qa/cdp.mjs');
+const out=new URL(process.argv[3]||'../_archive/east-coast-qa/',import.meta.url);mkdirSync(out,{recursive:true});
 const chrome=await launch({width:1400,height:900,gpu:true});
 try {
   const page=await chrome.page({width:1400,height:900});
-  await page.goto(new URL('../dist/index.html',import.meta.url).href);
+  await page.goto(new URL(process.argv[2]||'../dist/index.html',import.meta.url).href);
   for(let i=0;i<180&&!await page.eval('!!window.range');i++)await sleep(500);
   await page.eval('range.stage("cloud");range.input.devCamera=true;range.input.keys.clear()');
   const frames={

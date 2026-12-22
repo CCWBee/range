@@ -25,9 +25,6 @@ const _invAtt = new THREE.Quaternion();
 
 export const G0 = 9.81;
 export const RHO0 = 1.225;
-export const WING_AREA = 51.2;
-export const SPAN = 10.95;
-export const CHORD = 4.7;
 // The Typhoon's mass with all four bombs, from the airframe table.
 export const MASS_FULL = massWith(SPECS.typhoon, SPECS.typhoon.bombs);
 
@@ -118,38 +115,62 @@ export function speedOfSound(h) {
   return 340 * Math.sqrt(Math.max(0.75, 1 - h / 44300));
 }
 
-// FCS pitch rate limits (rad/s): a pull of 8 g0/V is about n = 9 in level flight.
-export function qMax(V) {
-  const v = Math.max(V, 5);
-  return { pull: Math.min(10 * G0 / v, 1.2), push: Math.min(6 * G0 / v, 0.8) };
+// Pitch rate limits (rad/s): on the Typhoon a pull of 8 g0/V is about n = 9 in level flight.
+export function qMax(V, spec = SPECS.typhoon) {
+  const v = Math.max(V, 5), { pull, push } = spec.limits;
+  return { pull: Math.min(pull.g * G0 / v, pull.rate), push: Math.min(push.g * G0 / v, push.rate) };
 }
 
-// FCS roll rate limit (rad/s), reduced by stores and by the gear.
-export function pMax(V, bombs, gearPosition) {
-  return 4.2 * clamp(V / 120, 0.35, 1) * (1 - 0.5 * bombs / 4) * (1 - 0.6 * gearPosition);
+// Roll rate limit (rad/s), reduced by stores and by the gear.
+export function pMax(V, bombs, gearPosition, spec = SPECS.typhoon) {
+  const { rate, speed, stores, gear } = spec.limits.roll;
+  return rate * clamp(V / speed, 0.35, 1) * (1 - stores * bombs / spec.bombs) * (1 - gear * gearPosition);
+}
+
+// The greatest lift coefficient, with whatever the flaps add while the gear is down.
+export function maxLift(spec, gearPosition) {
+  return spec.aero.clMax + spec.aero.flapLift * gearPosition;
+}
+
+// How the aircraft stands with its brakes on: the height of its centre of mass above the ground and
+// its pitch, from the springs of the third wheel and the main pair sharing the weight. An entry may
+// give the two numbers instead of having them solved.
+const rests = new Map();
+export function restPose(spec) {
+  if (spec.gear.rest) return spec.gear.rest;
+  if (rests.has(spec)) return rests.get(spec);
+  const [third, main] = spec.gear.legs, weight = massWith(spec, spec.bombs) * G0;
+  let pitch = 0, height = -main.y;
+  for (let i = 0; i < 40; i++) {
+    const c = Math.cos(pitch), s = Math.sin(pitch);
+    // Distances ahead of the centre of mass along the ground, for a body pitched nose up.
+    const ahead = (leg) => -leg.z * c - leg.y * s;
+    const share = ahead(main) / (ahead(main) - ahead(third)); // on the third wheel
+    const down = (leg, load) => load / leg.k; // spring compression
+    const thirdUp = down(third, weight * share), mainUp = down(main, weight * (1 - share) / 2);
+    // Both contacts sit their own compression below the ground: height + y cos - z sin = -compression.
+    height = -mainUp - main.y * c + main.z * s;
+    pitch = Math.asin(clamp((-thirdUp + mainUp - (third.y - main.y) * c) / (main.z - third.z), -0.5, 0.5));
+  }
+  const pose = { height, pitch };
+  rests.set(spec, pose);
+  return pose;
 }
 
 // ---------------------------------------------------------------------------------------------
 // Airframe
 // ---------------------------------------------------------------------------------------------
 
-// Wheel contact points in body coordinates: nose, left main, right main (spec 2.6).
-// Main wheel track 3.87 m, the real aircraft's. A narrower track tips the aircraft over on tyre
+// Wheel contact points, springs and the points that crash are in the airframe table (`gear` and
+// `tips`): the third wheel first (the Typhoon's nose wheel, the Wyvern's tail wheel, which steers),
+// then the left and right mains (spec 2.6).
+// The Typhoon's main wheel track is 3.87 m, the real aircraft's. A narrower track tips the aircraft over on tyre
 // side force alone: the roll moment acts 1.87 m above the contact, so a half-track of 1.15 m
 // tipped at 0.61 g lateral, below what the tyres saturate at, and full rudder on the taxiway
 // rolled it past the attitude limit. At 1.935 m it tips at 1.03 g, above tyre saturation.
-const LEG_POINTS = [V3(0, -1.83, -4.35), V3(-1.935, -1.87, 1.2), V3(1.935, -1.87, 1.2)];
-const LEG_K = [160000, 260000, 260000];
-const LEG_SHARE = [0.216, 0.392, 0.392];
+// With the gear retracted a leg's "wheel" point sits on the fuselage underside (`belly`); a contact
+// there is a crash ('gear'), so the belly touching the ground is caught by the same code path.
 const TRAVEL = 0.35;
-// With the gear retracted the "wheel" point sits on the fuselage underside; a contact there is a
-// crash ('gear'), so the belly touching the ground is caught by the same code path.
-const BELLY_Y = -0.9;
-const NOSE_TIP = V3(0, -0.3, -8);
-const WINGTIPS = [V3(-5.4, -0.1, 3.9), V3(5.4, -0.1, 3.9)];
-const CRASH_TIPS = [NOSE_TIP, ...WINGTIPS];
-// Static rest: mains compressed 0.225 m from y = -1.87 puts the centre of mass 1.645 m up.
-const REST_HEIGHT = 1.645;
 
 function groundAt(x, z) {
   return onPavement(x, z) ? 0 : terrainHeight(x, z);
@@ -168,12 +189,18 @@ export class Flight {
   // The airframe's numbers (src/airframes.js). A name the table does not know flies as the Typhoon.
   get spec() { return specOf(this.airframe); }
 
+  // How far this airframe's stalling angle is from the Typhoon's 0.32 rad. The guards, caps and cues
+  // that were set round 0.32 all move by it.
+  get alphaShift() { return this.spec.aero.alphaStall - SPECS.typhoon.aero.alphaStall; }
+
   constructor() { this.airframe = 'typhoon'; this.reset(); }
 
   reset() {
-    this.position = V3(AIRPORT.spawn[0], REST_HEIGHT, AIRPORT.spawn[1]);
+    const spec = this.spec, rest = restPose(spec);
+    this.position = V3(AIRPORT.spawn[0], rest.height, AIRPORT.spawn[1]);
     this.velocity = V3();
     this.attitude = new THREE.Quaternion();
+    if (rest.pitch) this.attitude.setFromAxisAngle(V3(1, 0, 0), rest.pitch);
     this.omega = V3();
     this.throttle = 0; this.spool = 0; this.reheat = 0;
     this.gear = true; this.gearPosition = 1;
@@ -183,13 +210,13 @@ export class Flight {
     this.alpha = 0; this.beta = 0; this.load = 1; this.mach = 0; this.ias = 0;
     this.verticalSpeed = 0; this.buffet = 0; this.condensation = 0; this.stall = false;
     this.qbar = 0; this.rho = RHO0;
-    this.bombs = this.spec.bombs; this.rounds = this.spec.rounds; this.airborneTime = 0; this.elapsed = 0;
-    this.mass = MASS_FULL; this.impact = 0;
-    this.stallSpeed = Math.sqrt(2 * this.mass * G0 / (RHO0 * WING_AREA * 1.14));
+    this.bombs = spec.bombs; this.rounds = spec.rounds; this.airborneTime = 0; this.elapsed = 0;
+    this.mass = massWith(spec, spec.bombs); this.impact = 0;
+    this.stallSpeed = this.stallAt(this.mass, 1);
     this.surfaces = { canardL: -0.35, canardR: -0.35, elevonL: 0, elevonR: 0, rudder: 0, airbrake: 0, nozzle: 0, steering: 0 };
-    this.legs = LEG_POINTS.map((_, i) => ({
-      contact: true, compression: (i === 0 ? 0.20 : 0.225) / TRAVEL,
-      load: LEG_SHARE[i] * this.mass * G0, spin: 0,
+    this.legs = spec.gear.legs.map((leg) => ({
+      contact: true, compression: leg.share * this.mass * G0 / leg.k / TRAVEL,
+      load: leg.share * this.mass * G0, spin: 0,
     }));
     // Control surface state and loop memory.
     this.elevon = 0; this.aileron = 0; this.rudderAngle = 0;
@@ -197,6 +224,11 @@ export class Flight {
     this._groundedTime = 0.2; // parked: already grounded
     this._droop = 1;
     this._airbrakePos = 0;
+  }
+
+  // The 1 g stalling speed (indicated, m/s) at a mass and gear position.
+  stallAt(mass, gearPosition) {
+    return Math.sqrt(2 * mass * G0 / (RHO0 * this.spec.aero.area * maxLift(this.spec, gearPosition)));
   }
 
   basis() {
@@ -237,11 +269,12 @@ export class Flight {
     this._airbrakePos += ((this.airbrake ? 1 : 0) - this._airbrakePos) * (1 - Math.exp(-dt / 0.5));
     const gp = this.gearPosition;
 
-    this.mass = massWith(this.spec, this.bombs);
+    const spec = this.spec, a = spec.aero, shift = this.alphaShift;
+    this.mass = massWith(spec, this.bombs);
     const mass = this.mass;
-    const inertiaScale = mass / MASS_FULL;
+    const inertiaScale = mass / massWith(spec, spec.bombs);
     // Inertia in the three.js body frame: pitch about x, yaw about y, roll about z.
-    const Ix = 105000 * inertiaScale, Iy = 120000 * inertiaScale, Iz = 24000 * inertiaScale;
+    const Ix = spec.inertia.pitch * inertiaScale, Iy = spec.inertia.yaw * inertiaScale, Iz = spec.inertia.roll * inertiaScale;
 
     // Air data.
     const { forward, up, right } = this.basis();
@@ -260,27 +293,27 @@ export class Flight {
     const qbar = 0.5 * rho * speed * speed;
     const mach = speed / speedOfSound(h);
     const p = -this.omega.z, q = this.omega.x, r = -this.omega.y;
-    const ph = p * SPAN / (2 * vg), qh = q * CHORD / (2 * vg), rh = r * SPAN / (2 * vg);
+    const ph = p * a.span / (2 * vg), qh = q * a.chord / (2 * vg), rh = r * a.span / (2 * vg);
 
     // Fly-by-wire (spec 2.5), gain-scheduled on dynamic pressure.
     const qn = clamp(qbar, 3000, 40000) / 15000;
-    const { pull, push } = qMax(speed);
+    const { pull, push } = qMax(speed, spec);
     const pitchIn = clamp(cmd.pitch || 0, -1, 1);
     const rollIn = clamp(cmd.roll || 0, -1, 1);
     const yawIn = clamp(cmd.yaw || 0, -1, 1);
     let qDem = pitchIn >= 0 ? pitchIn * pull : pitchIn * push;
-    qDem = Math.min(qDem, 6 * (0.34 - alpha));
+    qDem = Math.min(qDem, 6 * (0.34 + shift - alpha));
     qDem = Math.max(qDem, 6 * (-0.14 - alpha));
     const qErr = qDem - q;
-    // The integrator leaks while the nose wheel carries load: the loop cannot close with the
-    // nose held, and a wound-up integrator would otherwise hold full nose-up after release.
+    // The integrator leaks while the third wheel carries load: the loop cannot close with the
+    // nose or the tail held, and a wound-up integrator would otherwise hold full nose-up after release.
     if (this.legs[0].contact) this._pitchIntegral *= Math.exp(-dt / 0.3);
     const elevonRaw = -(0.9 * qErr + 1.2 * this._pitchIntegral) / qn;
     const windingUp = (elevonRaw <= -0.44 && qErr > 0) || (elevonRaw >= 0.44 && qErr < 0);
     if (!windingUp) this._pitchIntegral = clamp(this._pitchIntegral + qErr * dt, -0.3, 0.3);
     const elevonTarget = clamp(-(0.9 * qErr + 1.2 * this._pitchIntegral) / qn, -0.44, 0.44);
     this.elevon += clamp(elevonTarget - this.elevon, -3.5 * dt, 3.5 * dt);
-    const aileronTarget = clamp(0.8 * (rollIn * pMax(speed, this.bombs, gp) - p) / qn, -0.35, 0.35);
+    const aileronTarget = clamp(0.8 * (rollIn * pMax(speed, this.bombs, gp, spec) - p) / qn, -0.35, 0.35);
     this.aileron += clamp(aileronTarget - this.aileron, -5 * dt, 5 * dt);
     this.rudderAngle = clamp(-yawIn * 0.52 * clamp(1 - speed / 600, 0.4, 1) - 1.5 * beta + 0.15 * r, -0.52, 0.52);
     // Nose wheel steering authority falls with the square of speed, so that full deflection asks
@@ -294,30 +327,31 @@ export class Flight {
     // Aerodynamic coefficients (spec 2.4).
     const aa = Math.abs(alpha);
     const sgnAlpha = alpha < 0 ? -1 : 1;
-    let CL = aa <= 0.32 ? 0.05 + 3.4 * alpha : sgnAlpha * Math.max(0.6, 1.14 - (aa - 0.32) * 1.8);
-    CL += 0.35 * de;
+    let CL = aa <= a.alphaStall ? a.cl0 + a.clAlpha * alpha : sgnAlpha * Math.max(0.6, a.clMax - (aa - a.alphaStall) * 1.8);
+    CL += a.flapLift * gp;
+    CL += a.clElevator * de;
     const wave = smoothstep(mach, 0.88, 1.10);
-    const CD0 = this.spec.cd0 + 0.025 * gp + 0.07 * this._airbrakePos + 0.004 * this.bombs;
-    const CD = CD0 * (1 + 2 * wave) + 0.16 * CL * CL * (1 + 1.5 * wave) + 0.4 * Math.max(0, aa - 0.28);
-    const CY = -0.85 * beta + 0.18 * dr;
-    const Cl = -0.06 * beta - 0.32 * ph + 0.10 * rh + 0.11 * da;
-    const Cm = -0.02 - 0.30 * alpha - 7.5 * qh - 1.2 * de - 0.35 * smoothstep(aa, 0.30, 0.45) * sgnAlpha;
-    const Cn = 0.10 * beta - 0.28 * rh - 0.02 * ph - 0.09 * dr + 0.012 * da;
+    const CD0 = spec.cd0 + a.cdGear * gp + 0.07 * this._airbrakePos + a.cdBomb * this.bombs;
+    const CD = CD0 * (1 + 2 * wave) + a.induced * CL * CL * (1 + 1.5 * wave) + 0.4 * Math.max(0, aa - (0.28 + shift));
+    const CY = a.cyBeta * beta + a.cyRudder * dr;
+    const Cl = a.rollBeta * beta + a.rollP * ph + a.rollR * rh + a.rollAileron * da;
+    const Cm = a.pitch0 + a.pitchAlpha * alpha + a.pitchQ * qh + a.pitchElevator * de - 0.35 * smoothstep(aa, 0.30 + shift, 0.45 + shift) * sgnAlpha;
+    const Cn = a.yawBeta * beta + a.yawR * rh + a.yawP * ph + a.yawRudder * dr + a.yawAileron * da;
 
     const velDir = speed > 0.1 ? _velDir.copy(vel).divideScalar(speed) : _velDir.copy(forward);
     let liftDir = _liftDir.copy(right).cross(velDir);
     if (liftDir.lengthSq() < 1e-6) liftDir.copy(up); else liftDir.normalize();
-    const qS = qbar * WING_AREA;
+    const qS = qbar * a.area;
     const force = _force.set(0, 0, 0); // world, everything but gravity
     force.addScaledVector(liftDir, qS * CL);
     force.addScaledVector(velDir, -qS * CD);
     force.addScaledVector(right, qS * CY);
     const thrustScale = Math.pow(rho / RHO0, 0.75);
-    const thrust = this.spec.thrust(this.spool, this.reheat, speed, mach, thrustScale);
+    const thrust = spec.thrust(this.spool, this.reheat, speed, mach, thrustScale);
     force.addScaledVector(forward, thrust);
     const airframeLoad = force.dot(up) / (mass * G0);
     // Body torque: x = pitching moment M, y = -N (yaw), z = -L (roll).
-    const torque = _torque.set(qS * CHORD * Cm, -qS * SPAN * Cn, -qS * SPAN * Cl);
+    const torque = _torque.set(qS * a.chord * Cm, -qS * a.span * Cn, -qS * a.span * Cl);
 
     // Wheels (spec 2.6). Springs first, then friction against the velocity predicted after the
     // other forces so a parked aircraft holds still against idle thrust instead of creeping.
@@ -329,8 +363,8 @@ export class Flight {
     let touchdown = false;
     for (let i = 0; i < 3; i++) {
       const leg = this.legs[i];
-      const pb = LEG_POINTS[i];
-      const wheelBody = V3(pb.x, BELLY_Y + (pb.y - BELLY_Y) * gp, pb.z);
+      const mount = spec.gear.legs[i];
+      const wheelBody = V3(mount.x, mount.belly + (mount.y - mount.belly) * gp, mount.z);
       const rw = wheelBody.applyQuaternion(this.attitude);
       const pw = rw.clone().add(this.position);
       const pavement = onPavement(pw.x, pw.z);
@@ -356,7 +390,7 @@ export class Flight {
       if (pen >= TRAVEL && closing > 3) this.crash('impact');
       if (!pavement && groundSpeed > 25) this.crash('terrain');
       if (this.crashed) return;
-      const k = LEG_K[i], share = LEG_SHARE[i] * mass;
+      const k = mount.k, share = mount.share * mass;
       let fz = k * pen + 2 * 0.7 * Math.sqrt(k * share) * closing;
       if (pen > TRAVEL) fz += 5 * k * (pen - TRAVEL);
       fz = Math.max(0, fz);
@@ -370,7 +404,8 @@ export class Flight {
       for (const c of contacts) {
         let dirLong = V3(forward.x, 0, forward.z);
         if (dirLong.lengthSq() < 1e-6) dirLong = V3(0, 0, -1); else dirLong.normalize();
-        if (c.i === 0 && steering !== 0) dirLong.applyAxisAngle(WORLD_UP, -steering);
+        // A wheel behind the centre of mass turns the other way to swing the nose the same way.
+        if (c.i === 0 && steering !== 0) dirLong.applyAxisAngle(WORLD_UP, spec.gear.tailwheel ? steering : -steering);
         const dirLat = dirLong.clone().cross(WORLD_UP); // right of the wheel
         const vLong = c.vPoint.dot(dirLong) + predicted.dot(dirLong) * dt;
         const vLat = c.vPoint.dot(dirLat) + predicted.dot(dirLat) * dt;
@@ -414,11 +449,11 @@ export class Flight {
     }
 
     // Crashes that do not need a wheel.
-    if (airframeLoad > 12 || airframeLoad < -5) this.crash('airframe');
+    if (airframeLoad > spec.limits.breaks[0] || airframeLoad < spec.limits.breaks[1]) this.crash('airframe');
     else if (this.position.y < JERSEY.seaLevel && terrainHeight(this.position.x,this.position.z) < JERSEY.seaLevel) this.crash('water');
     else {
-      for (const tip of CRASH_TIPS) {
-        const pw = _tipW.copy(tip).applyQuaternion(this.attitude).add(this.position);
+      for (const [x, y, z] of spec.tips) {
+        const pw = _tipW.set(x, y, z).applyQuaternion(this.attitude).add(this.position);
         // The sea is ground for a wingtip or the nose as it is for the centre of mass.
         const ground = groundAt(pw.x, pw.z);
         if (pw.y < Math.max(ground, JERSEY.seaLevel)) { this.crash(ground < JERSEY.seaLevel ? 'water' : 'attitude'); break; }
@@ -429,10 +464,10 @@ export class Flight {
     this.alpha = alpha; this.beta = beta; this.mach = mach; this.qbar = qbar; this.rho = rho;
     this.ias = speed * Math.sqrt(rho / RHO0);
     this.verticalSpeed = this.velocity.y;
-    this.stallSpeed = Math.sqrt(2 * mass * G0 / (RHO0 * WING_AREA * 1.14));
-    this.buffet = smoothstep(alpha, 0.24, 0.34) * clamp(qbar / 8000, 0, 1);
-    this.condensation = smoothstep(alpha, 0.17, 0.30) * clamp((speed - 80) / 120, 0, 1);
-    this.stall = alpha > 0.34 && !this.onGround;
+    this.stallSpeed = this.stallAt(mass, gp);
+    this.buffet = smoothstep(alpha, 0.24 + shift, 0.34 + shift) * clamp(qbar / 8000, 0, 1);
+    this.condensation = smoothstep(alpha, 0.17 + shift, 0.30 + shift) * clamp((speed - 80) / 120, 0, 1);
+    this.stall = alpha > 0.34 + shift && !this.onGround;
     this.stopped = this.grounded && speed < 0.5;
     // Canards follow the elevons in flight and droop leading edge down with weight on wheels.
     const droopTarget = this.onGround && groundSpeed < 40 ? 1 : 0;

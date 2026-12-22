@@ -25,21 +25,34 @@ thesis, tokens and the primitive registry.
   `MAINTENANCE.md`, `CLAUDE.md`, `docs/`, `concepts/`, `screenshots/` or `deploy/` starts no run;
   README.md still does, since the build reads its credits).
 - `physics.js`: rigid-body flight model with a rate-command fly-by-wire loop and three wheel
-  contacts. `control.js`: the mouse-aim instructor. `src/`: renderer modules (loader, world,
+  contacts. `control.js`: the mouse-aim instructor. `src/sim.js`: the clock. Everything that decides an
+  outcome (controls, flight, traffic, gun, stores, hits, reloads) runs in its 120 Hz step, and each frame
+  is drawn between the last two steps, so code that draws reads a blended `flight.position` and code that
+  decides never runs per frame. `Effects` is split the same way: `step` decides, `draw` paints.
+  `src/damage.js`: what every store does to hit points, the one place a store's effect is set.
+  `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
-  differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, drag, thrust,
-  gun, store and designator, the help wording). `Flight.spec` returns the entry for `flight.airframe`
+  differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
+  coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
+  designator, the help wording). `Flight.spec` returns the entry for `flight.airframe`
   (a name the table does not know flies as the Typhoon) and all code reads fields of it; nothing
   compares `airframe === 'wyvern'`. A third aircraft is a new entry there, a mesh in the library and a
-  line in `AIRFRAME_LEGENDS` in `src/main.js`. `tools/test_airframes.mjs` pins the figures both
-  airframes flew before the table existed.
+  line in `AIRFRAME_LEGENDS` in `src/main.js`. `tools/test_airframes.mjs` pins the figures the
+  Typhoon flew before the table existed; `tools/test_wyvern.mjs` holds the Wyvern to the published S.4.
 - `assets/RANGE.blend` (Git LFS) is exported by `tools/export_meshes.py` to `assets/meshes.json`
   plus `meshes.bin` (version 2, untracked), which `tools/pack_library.py` packs into
   `assets/library.json` plus `library.bin` (version 3, tracked, the one format the loader reads).
   `tools/model_range.py` and the `model_*.py` and `build_*.py` scripts author the meshes. The
   abandoned atlas bake lives in `_archive/abandoned-bake/`.
+- `tools/coast_models.py` (Noirmont, Fort Henry, the St Ouen's sea wall, every other mapped bunker, gun
+  pit and coastal tower), `tools/castle_models.py` (Elizabeth Castle, St Aubin's Fort) and
+  `tools/fleet_models.py` (ASRAAM, the three traffic aircraft, coaster, airfield vehicles, control tower,
+  repairs to other assets, the skin on the pylons and gear doors) hold shapes as plain geometry on `tools/shapes.py`, with their sources and what is an
+  estimate. `tools/model_coast.py` puts them into the blend and exports, in one Blender run of about
+  two minutes; it can be run again. `assets/bunkers.json` (from `tools/prepare_bunkers.py`) lists the
+  mapped buildings that are not houses, which the settlement leaves out.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
 - `concepts/`: the five concept frames the demo is matched against. `screenshots/`: the matching
@@ -77,8 +90,12 @@ no pill labels, no decorative dots, no emoji icons.
   asserts what they return, not how the world looks. `tools/test_shader_inject.mjs` (also chained)
   builds the library, world, effects and aircraft in node, records every `onBeforeCompile` hook,
   runs each over three.js's real shader sources and again over sources with a chunk renamed, which
-  must throw. `tools/test_airframes.mjs` (chained) flies each airframe and asserts the figures
+  must throw. `tools/test_airframes.mjs` (chained) flies the Typhoon and asserts the figures
   pinned from before the airframe table, then calls the renderer modules that read the table.
+  Also chained: `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
+  its wheels), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
+  `test_damage.mjs` (every store on every kind of target) and `test_tiers.mjs` (the desktop's and the
+  phone's hints speak, fall silent and turn for home on the same conditions).
   `tools/test_hud.mjs` (chained, on a stand-in DOM) holds the HUD to no writes when nothing changed and
   to target labels that give way to the player's jet.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
@@ -112,10 +129,11 @@ no pill labels, no decorative dots, no emoji icons.
   the browser harnesses (`qa_fleet.mjs` and the rest) need it on the runner: ship it for the job with
   `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
   shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
-  `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight` and `qa_black_frames` read the design library's
-  `cdp.mjs` from `$JFD_DESIGN_QA`, which the runner sets; `qa_fleet`, `qa_east_coast`,
-  `qa_pause_menu` and `qa_refinement` still look for `../design/tools/qa/cdp.mjs` beside the tree, so a
-  job running one of them copies `$JFD_DESIGN_QA` there first.
+  `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight`, `qa_black_frames`, `qa_fleet`, `qa_east_coast`,
+  `qa_pause_menu`, `qa_refinement` and `qa_play` all read the design library's `cdp.mjs` from
+  `$JFD_DESIGN_QA`, which the runner sets.
+- Play QA: `node tools/qa_play.mjs [dist-dir] [out-dir]` parks both aircraft on both tiers, drives the
+  same take-off roll at 30 and 60 frames, and checks the map camera, rocket damage and the target bar.
 - The tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the
   return from portrait). `tools/test_touch.mjs` drives that through the real constructor with the page
   stubbed, but only a phone shows that the next sensor sample reads level: on the Pages URL (sensors
@@ -152,6 +170,15 @@ no pill labels, no decorative dots, no emoji icons.
   `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
   whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py
   --strip-uv` applies that to the packed library in place when the export is not in the tree.
+- Look at a model without a browser or Blender: `python tools/model_sheet.py --out sheet.png --tile
+  "label|asset,asset|azimuth,elevation,zoom,x,y,z"` draws the packed library with an offscreen OpenGL
+  context (needs moderngl) and paints a face seen from behind magenta. `python tools/preview_models.py
+  --out out/preview/library.json [--terrain name=x0,x1,z0,z1]` swaps the scripts' shapes into the library
+  without Blender, for a sheet or for `node tools/test_models.mjs out/preview/library.json`.
+  `tools/test_models.mjs` (chained from `test_library.mjs`) holds the shipped library to faces that look
+  outwards, sites, the sea wall above the drawn ground on both tiers, and gear that folds inside the skin.
+  `node tools/qa_models.mjs --out DIR [--dist DIR]` photographs the same models in the built pages, through
+  the runner only.
 - Weight: `node tools/bundle_sizes.mjs` prints the raw, gzip and brotli bytes of both bundles and the
   settlement uv total; `node tools/qa_weight.mjs [--tier mobile] --out <dir>` photographs fixed St
   Helier, town and airframe poses and prints `renderer.info` draw calls, triangles and uv bytes, so a
@@ -197,7 +224,9 @@ no pill labels, no decorative dots, no emoji icons.
   planform is traced from the packed library. `build.py` inlines `favicon.svg` as a data: URL and
   copies `apple-touch-icon.png` beside the bundles, the one relative reference `DependencyCheck`
   allows, because iOS will not take a home-screen icon from a data: URL.
-- Blender: `"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" --python tools\start_blender.py`
+- Blender: the blend is saved by Blender 5.2.3 LTS. Do not save it from 5.0, which is also installed: an
+  older version can drop what a newer one wrote.
+  `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --python tools\start_blender.py`
   starts Blender with the MCP add-on on 127.0.0.1:9876; `python tools\blender_call.py <script.py>`
   runs a script inside it (no argument: prints the scene). Bakes run in a background process:
   `blender.exe -b assets\RANGE.blend -P tools\bake_jet.py`, never through the socket.
@@ -207,6 +236,13 @@ no pill labels, no decorative dots, no emoji icons.
 
 ## Gotchas
 
+- The ground shuddering under a steady aircraft, worst at 144 Hz: a frame that draws whole 120 Hz steps
+  moves by one step here and none there. `Sim.present` draws between steps and `Sim.restore` puts the
+  true positions back before the next step. Anything new that moves in the step and is looked at closely
+  carries a `previousPosition` and joins the lists `frame()` passes to `present`. The check is the spread
+  of drawn movement in `tools/test_sim.mjs`.
+- A tail wheel is leg 0, the steered third wheel, as the nose wheel is; `gear.tailwheel` turns its steering
+  round and changes the instructor's roll-out, which holds the tail up until the wing is done flying.
 - Shader chunk injections go through `inject()` in `src/loader.js`, never a bare
   `.replace('#include <...>', ...)`: `String.replace` does nothing when a chunk is renamed, which
   would leave land cover, sea or facades unpainted with no error after a three.js upgrade (audit
@@ -219,6 +255,21 @@ no pill labels, no decorative dots, no emoji icons.
   Harmless; they go when that Blender closes.
 - A Cycles bake through the MCP socket blocks Blender's UI thread and the socket times out with
   no error. Model and screenshot through MCP, bake in `blender.exe -b`.
+- A roof that is missing from the air but visible from inside: its faces look down, and the page does not
+  draw a back face. `mesh()` in `tools/model_range.py` recalculates normals, which has no right answer for
+  an open surface, so Fort Regent's roof and the terminal's shipped upside down. Shapes with an open
+  surface go through `tools/shapes.py`, which keeps the winding it is given. The check is the first one
+  in `tools/test_models.mjs`.
+- The ground the page draws is not `terrainHeight`: it is a mesh of 39 m squares (78 m on the phone), so
+  beside a cliff or a sea wall it can stand metres off the physics height and bury a model that was placed
+  on it. `tools/ground_at.mjs` gives all three heights for a point; place a model by the higher drawn one.
+- `coastal_defences` runs round the whole island. The blend keeps it as one collection; `pack_library.py`
+  cuts it into 2.4 km cells (`CELLED`, assets `coastal_defences_<column>_<row>`), without which it is drawn
+  in full in every frame and shadow pass and its corners move by up to 0.1 m in packing (0.03 m in cells).
+  Code that wants all of it matches the prefix.
+- A part that should wear the airframe's paint names itself in `PAINTED` in `tools/fleet_models.py`: its uv
+  are read off the skin's plan of the underside. In Blender, update the view layer after moving a part and
+  before reading its world matrix, or the uv come from where it used to be.
 - The exporter must read UVs per loop, not per vertex, or the baked atlas maps to nonsense.
 - The Claude-in-Chrome automation tab blocks `file://` (serve over HTTP instead) and force-darkens
   pages, so use the headless tool for images. It also freezes `requestAnimationFrame`, so
@@ -240,7 +291,7 @@ no pill labels, no decorative dots, no emoji icons.
   `tools/test_touch.mjs` catches it; a headless run with synthetic `PointerEvent`s on the built
   bundle is how it was found.
 - Every staged ramp screenshot showed a parked aircraft at full reheat, the lever hard against the
-  top stop and the gate reading IDLE, beside IAS 0 KT. The cause is that `Touch.update()` writes the
+  top stop and the gate reading IDLE, beside IAS 0 KT. The cause is that `Touch.steer()` writes the
   layer's own throttle back into `flight` on every frame, so the frame `stage()` paints restores the
   previous cell's lever before anything reads the pose. `stage()` therefore syncs the lever from the
   flight model immediately before its own `frame()` call, and `touchDemo()` enters the layer before

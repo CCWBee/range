@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image
 
 import build
+import pack_library
 
 
 def decode(url):
@@ -243,6 +244,54 @@ class TextureEncoding(unittest.TestCase):
         a = np.asarray(Image.open(path).convert('RGB')).astype(int)
         b = np.asarray(Image.open(io.BytesIO(data)).convert('RGB')).astype(int)
         self.assertLess(np.abs(a - b).max(), 16)
+
+
+class Cells(unittest.TestCase):
+    """pack_library.split_cells: an island-wide asset shared out by plan cell."""
+
+    def part(self, squares):
+        position, index = [], []
+        for x, z, size in squares:
+            k = len(position)
+            position += [(x, 0, z), (x + size, 0, z), (x + size, 0, z + size), (x, 0, z + size)]
+            index += [k, k + 1, k + 2, k, k + 2, k + 3]
+        n = len(position)
+        return dict(material='stone', position=np.array(position, '<f4'), normal=np.zeros((n, 3), '<f4'), uv=None,
+                    color=np.arange(n * 3, dtype=np.uint8).reshape(n, 3), index=np.array(index, '<u4'))
+
+    def corners(self, part):
+        return sorted(tuple(part['position'][i]) + tuple(part['color'][i]) for i in part['index'])
+
+    def test_every_triangle_lands_in_one_cell_with_its_own_corners(self):
+        whole = self.part([(10, 10, 5), (110, 10, 5), (-30, 10, 5)])
+        cells = pack_library.split_cells([whole], 100)
+        self.assertEqual(sorted(cells), [(-1, 0), (0, 0), (1, 0)])
+        self.assertEqual(sorted(c for parts in cells.values() for p in parts for c in self.corners(p)), self.corners(whole))
+
+    def test_shapes_that_touch_stay_together_across_a_cell_line_and_across_materials(self):
+        wall = self.part([(60, 10, 30), (90, 10, 30)])
+        deck = self.part([(60, 40, 30)])
+        cells = pack_library.split_cells([wall, deck], 100)
+        self.assertEqual({k: len(v) for k, v in cells.items()}, {(0, 0): 2})
+
+
+class PaintedParts(unittest.TestCase):
+    """The pylons and gear doors take the airframe's skin, whichever skin is on."""
+
+    def test_no_marking_falls_on_a_pylon_or_a_gear_door(self):
+        manifest = json.loads((build.root / 'assets/library.json').read_text(encoding='utf-8'))
+        assets = pack_library.read_v3(manifest, (build.root / 'assets/library.bin').read_bytes())
+        weights = [(a / 6, b / 6, (6 - a - b) / 6) for a in range(7) for b in range(7 - a)]
+        for skin in ('raf_typhoon_skin', 'raf_typhoon_heritage'):
+            picture = np.asarray(Image.open(build.root / 'textures' / f'{skin}.png').convert('RGB')).astype(int)
+            tall, wide = picture.shape[:2]
+            for name in ('jet_pylons', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r'):
+                for part in assets[name]:
+                    low, high = np.array(part['uvBounds'][:2]), np.array(part['uvBounds'][2:])
+                    corners = (low + part['uv'] / 65535 * (high - low))[part['index'].reshape(-1, 3)]
+                    at = np.einsum('wk,tkc->twc', np.array(weights), corners).reshape(-1, 2)
+                    seen = picture[((1 - at[:, 1]) * tall).astype(int), (at[:, 0] * wide).astype(int)]
+                    self.assertLess(int(np.ptp(seen, axis=1).max()), 60, f'{name} in {skin}')
 
 
 if __name__ == '__main__':

@@ -16,14 +16,13 @@ import { Post } from './post.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
-import { advanceGun } from './gun.js';
+import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const STEP = 1 / 120;
 const SHOW_FPS = new URLSearchParams(location.search).has('fps');
 const munitionCamera = new MunitionCamera();
 let touchFollow = null;
@@ -169,9 +168,9 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 let running = false;
 let elapsed = 0;
-let accumulator = 0;
-let gunTimer = 0;
+const sim = new Sim();
 let hudTimer = 0;
+let hudWritten = false;
 let lastFrame = performance.now();
 let stressed = false;
 // A staged frame is held: nothing steps, so a staged weapon state survives to the screenshot.
@@ -249,7 +248,7 @@ function reset() {
   input.zoomHeld = false;
   input.setPaused(false);
   hud.reset();
-  accumulator = 0;
+  sim.reset();
   chase.update(1 / 60, flight, null, running, true);
 }
 
@@ -291,13 +290,15 @@ function returnToMenu() {
 
 input.on('pause', setPauseUi);
 input.on('start', start);
-input.on('bomb', () => { if (input.locked && !input.paused && !input.devCamera) effects.dropBomb(flight, aircraft); });
+// Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
+const armed = () => input.locked && !input.paused && !input.devCamera;
+input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
 input.on('gear', () => { if (!flight.onGround && !flight.crashed) flight.gear = !flight.gear; });
 input.on('camera', () => chase.toggle());
-input.on('seeker',()=>{if(input.locked&&!input.paused)flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker();});
-input.on('missile',()=>{if(input.locked&&!input.paused)engagement.launch(flight);});
-input.on('target',()=>{if(input.locked&&!input.paused)engagement.select(flight,input.aimState);});
-input.on('laser',()=>{if(input.locked&&!input.paused)engagement.designate(flight,input.aimState);});
+input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker();});
+input.on('missile',()=>{if(armed())engagement.launch(flight);});
+input.on('target',()=>{if(armed())engagement.select(flight,input.aimState);});
+input.on('laser',()=>{if(armed())engagement.designate(flight,input.aimState);});
 input.on('restart', reset);
 input.on('help', () => hud.toggleHelp());
 input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); engagement.message(input.devCamera ? 'MAP CAMERA · WASD move · Q/E down/up · Shift faster · ` return' : 'FLIGHT CAMERA'); });
@@ -451,31 +452,27 @@ window.addEventListener('resize', () => {
 function frame(dt, stepSim) {
   if (touch) touch.update(dt, flight);
   const aim = input.aim(camera);
+  const steer = (step) => { touch.steer(step, flight); if (aim.active) aim.direction = input.worldAim; };
   if (stepSim) {
-    accumulator += dt;
-    let guard = 0;
-    while (accumulator >= STEP && guard < 40) {
-      instructor.mode = 'assist';
-      const keys = input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight);
-      const cmd = instructor.update(STEP, flight, aim, keys);
-      flight.step(STEP, cmd);
-      if (touch?.active) autoGear(flight);
-      engagement.update(STEP,flight,aim);
-      accumulator -= STEP;
-      guard++;
-    }
-    if (guard >= 40) accumulator = 0;
-    // The leftover of each period carries over (src/gun.js), so the rate of fire is the same at any
-    // frame rate; a frame longer than the period fires more than once.
-    const gun = advanceGun(gunTimer, dt, !input.devCamera && input.gunFiring() && !flight.crashed,
-      flight.spec.gun.period);
-    gunTimer = gun.timer;
-    for (let i = 0; i < gun.shots; i++) effects.fireGun(flight);
-    effects.update(dt, flight, camera, elapsed);
+    instructor.mode = 'assist';
+    sim.advance(dt, {
+      flight, instructor, engagement, effects, aim,
+      steer: touch?.active ? steer : null,
+      commands: () => input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight),
+      firing: () => !input.devCamera && input.gunFiring(),
+      after: touch?.active ? () => autoGear(flight) : null,
+    });
     audio.update(flight, false);
-  }
+  } else if (touch?.active) steer(dt);
   elapsed += dt;
 
+  // Everything below draws, from where things are at this moment between two steps.
+  sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
+  try { drawFrame(dt, stepSim, aim); } finally { sim.restore(flight); }
+}
+
+function drawFrame(dt, stepSim, aim) {
+  if (stepSim) effects.draw(dt, flight, camera, (1 - sim.blend) * STEP);
   chase.update(dt, flight, aim, running, false, input);
   if(touchFollow) touchFollow.age+=dt;
   const heldTouch=touchFollow && touchFollow.age>=.18 && !input.paused;
@@ -505,9 +502,11 @@ function frame(dt, stepSim) {
     if (touch?.active) touch.render(flight, effects, engagement);
   }
 
+  // Ten times a second; the part of a period left over counts towards the next.
   hudTimer += dt;
-  if (running && hudTimer > 0.1) {
-    hudTimer = 0;
+  hudWritten = running && hudTimer >= 0.1;
+  if (hudWritten) {
+    hudTimer %= 0.1;
     hud.update(flight, camera, input, instructor, effects, hudOptions());
   }
 
@@ -523,7 +522,7 @@ function frame(dt, stepSim) {
 // flying, or the loop would overwrite the staged hint with the paused one a tenth of a second later.
 function hudOptions(paused = staged ? false : input.paused) {
   if (!touch?.active) return { paused };
-  const hint = touch.hint(flight, effects, paused);
+  const hint = touch.hint(flight, effects, paused, instructor);
   return { paused, touch: true, hint: hint.text, hintVoice: hint.voice };
 }
 
@@ -556,7 +555,7 @@ function tick(now) {
     if (frameErrors === 120) hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>');
   }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
-  if (running && hudTimer < 0.02 && frameTimes.length > 8) {
+  if (hudWritten && frameTimes.length > 8) {
     if (SHOW_FPS || input.devCamera) {
       const window90 = frameTimes.slice(-90);
       const mean = window90.reduce((a, b) => a + b, 0) / window90.length;
@@ -586,7 +585,8 @@ function stage(name) {
   const [x, y, z, pitch, speed] = pose;
   if (y !== null) flight.position.set(x, y, z);
   else flight.position.set(x, flight.position.y, z);
-  flight.attitude.setFromEuler(new THREE.Euler(pitch, 0, 0));
+  // On the ramp the aircraft keeps the attitude it rests at, which is nose up on a tail wheel.
+  if (name !== 'ramp') flight.attitude.setFromEuler(new THREE.Euler(pitch, 0, 0));
   flight.velocity.set(0, name === 'landing' ? -3 : name === 'takeoff' ? 9 : 0, -speed);
   flight.gear = ['ramp', 'takeoff', 'landing'].includes(name);
   flight.gearPosition = flight.gear ? 1 : 0;
@@ -599,15 +599,16 @@ function stage(name) {
     flight.setThrottle(0);
     for (let i = 0; i < 30; i++) flight.step(STEP, { pitch: 0, roll: 0, yaw: 0, throttle: 0, brake: true });
   } else {
-    const reheat = ['cloud', 'takeoff'].includes(name);
-    flight.setThrottle(reheat ? 1.12 : 0.55);
-    flight.spool = reheat ? 1.12 : 0.55;
+    const full = ['cloud', 'takeoff'].includes(name), reheat = full && flight.spec.reheat;
+    const lever = full ? flight.spec.throttleMax : 0.55;
+    flight.setThrottle(lever);
+    flight.spool = lever;
     flight.reheat = reheat ? 1 : 0;
     // The droop decays with a 0.4 s time constant, so one step would leave the canards parked.
     // Clearing it puts them where the airflow has them: deflected with the elevons.
     flight._droop = 0;
     flight.step(STEP, { pitch: name === 'takeoff' ? 0.35 : 0.05, roll: 0, yaw: 0, throttle: 0 });
-    flight.spool = reheat ? 1.12 : 0.55;
+    flight.spool = lever;
     flight.reheat = reheat ? 1 : 0;
     flight.surfaces.nozzle = reheat ? 1 : 0.1;
   }
@@ -641,7 +642,7 @@ function stage(name) {
   // A staged frame is a presentation still, so clear the pause overlay that the interactive pause
   // would show. The normal pause text returns as soon as the viewer clicks to take the controls.
   hud.setStatus('');
-  // One writer for the lever. frame() calls touch.update(), which writes the layer's own throttle
+  // One writer for the lever. frame() calls touch.steer(), which writes the layer's own throttle
   // back into the flight model, so without this the pose's throttle is overwritten by whatever the
   // last staged cell left on the slider and every ramp frame photographed a parked aircraft at full
   // reheat with the gate reading IDLE.
@@ -863,6 +864,7 @@ window.range = {
   dropBomb: () => effects.dropBomb(flight, aircraft),
   fireGun: () => effects.fireGun(flight),
   explosion: (position, strength) => effects.explosion(position, strength),
+  detonate: (store, position) => effects.detonate(store, position),
   setPaused: (value) => input.setPaused(value),
   resume: () => input.setPaused(false),
   get paused() { return input.paused; },

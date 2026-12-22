@@ -1,0 +1,89 @@
+// The desktop and the phone tell the same sortie. Run: node tools/test_tiers.mjs (chained from
+// test_flight.mjs). The two have their own wording; what is checked here is that they speak, fall
+// silent and change leg at the same moments, by putting both hint writers through the same states.
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
+import { Flight } from '../physics.js';
+import { Hud, returnLeg, RANGE_CENTRE } from '../src/hud.js';
+import { Touch } from '../src/touch.js';
+
+const V3 = (...v) => new THREE.Vector3(...v);
+const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
+const LEVEL = { state: { stallGuard: 0 } }, HELD = { state: { stallGuard: 0.6 } };
+const input = { locked: true, freeLook: false, keys: new Set(), devCamera: false };
+
+function flying(airframe, set = {}) {
+  const f = new Flight(); f.airframe = airframe; f.reset();
+  f.position.set(-1000, 800, 2000); f.velocity.set(0, 0, -150);
+  Object.assign(f, { onGround: false, grounded: false, gear: false, gearPosition: 0, airborneTime: 60, alpha: 0.05, ias: 150 }, set);
+  return f;
+}
+function desktop(f, effects, options = {}) {
+  const hud = Object.assign(Object.create(Hud.prototype), { scratch: V3(), el: { hint: { textContent: '', className: '' } } });
+  hud.updateHint(f, input, effects, options);
+  return hud.el.hint.textContent;
+}
+function phone(f, effects, { paused = false, instructor = LEVEL } = {}) {
+  const touch = Object.assign(Object.create(Touch.prototype), { sensors: true, fallbackNoted: false, veteran: false });
+  return touch.hint(f, effects, paused, instructor);
+}
+const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
+
+{
+  for (const airframe of ['typhoon', 'wyvern']) {
+    const f = flying(airframe);
+    assert.equal(desktop(f, effects(), { paused: true }), '', 'paused, the desktop hint is empty');
+    assert.equal(phone(f, effects(), { paused: true }).text, '', 'and the phone\'s');
+    const lost = flying(airframe, { crashed: true, position: V3(12000, 0, 0) });
+    assert.equal(desktop(lost, effects()), '', 'lost outside the box, the desktop hint is still empty');
+    assert.equal(phone(lost, effects()).text, '');
+    const pausedOut = flying(airframe, { position: V3(12000, 900, 0) });
+    assert.equal(desktop(pausedOut, effects(), { paused: true }), '', 'and paused outside it');
+  }
+  pass('paused or lost, neither tier repeats the status block in the hint', {});
+}
+{
+  // The leg home. The Typhoon goes when its bombs are gone; a Wyvern without its torpedo still has
+  // sixteen rockets, and goes home once something is destroyed.
+  const home = { desktop: /Return to runway|Gear down/, phone: /Throttle back|Slow to/ };
+  for (const [airframe, bombs, hits, goes] of [['typhoon', 4, 0, false], ['typhoon', 0, 0, true], ['typhoon', 4, 1, true],
+    ['wyvern', 1, 0, false], ['wyvern', 0, 0, false], ['wyvern', 0, 1, true]]) {
+    const f = flying(airframe, { bombs }), e = effects(hits), where = `${airframe}, ${bombs} left, ${hits} destroyed`;
+    assert.equal(returnLeg(f, e), goes, where);
+    assert.equal(home.desktop.test(desktop(f, e)), goes, `desktop: ${where}: ${desktop(f, e)}`);
+    assert.equal(home.phone.test(phone(f, e).text), goes, `phone: ${where}: ${phone(f, e).text}`);
+  }
+  pass('both tiers turn for home on the same condition, in either aircraft', {});
+}
+{
+  // What cannot wait comes first, in the same order: the stall, then the edge of the map, then the rest.
+  for (const airframe of ['typhoon', 'wyvern']) {
+    const out = V3(11500, 900, 0), gearDown = { gear: true, gearPosition: 1 };
+    const stalled = flying(airframe, { stall: true, position: out.clone(), ...gearDown });
+    assert(/angle of attack/.test(desktop(stalled, effects())), `desktop: ${desktop(stalled, effects())}`);
+    assert.equal(phone(stalled, effects()).voice, 'warning');
+    const edge = flying(airframe, { position: out.clone(), ...gearDown });
+    assert(/airfield/.test(desktop(edge, effects())) && /Turn back/.test(desktop(edge, effects())), desktop(edge, effects()));
+    assert(/Turn back towards the airfield/.test(phone(edge, effects()).text));
+  }
+  pass('the stall and the edge of the map come first on both tiers', {});
+}
+{
+  // The stall warning: the desktop's has always lit while the instructor holds the nose down.
+  const slow = flying('typhoon', { ias: 66 });
+  assert.equal(phone(slow, effects(), { instructor: HELD }).voice, 'warning', 'the phone warns when the instructor is guarding the stall');
+  assert.notEqual(phone(slow, effects(), { instructor: LEVEL }).voice, 'warning');
+  // Each aircraft is warned at its own angle.
+  const angle = 0.26;
+  assert.notEqual(phone(flying('typhoon', { alpha: angle }), effects()).voice, 'warning');
+  assert.equal(phone(flying('wyvern', { alpha: angle }), effects()).voice, 'warning', 'the Wyvern stalls at a smaller angle and is warned at one');
+  assert(/angle of attack/.test(desktop(flying('wyvern', { alpha: angle }), effects())));
+  pass('the phone warns of a stall as early as the desktop', {});
+}
+{
+  // Over the range both call for the weapon in hand.
+  const over = RANGE_CENTRE.clone().setY(800);
+  assert(/rocket/i.test(desktop(flying('wyvern', { position: over.clone() }), effects())) && /ROCKET/.test(phone(flying('wyvern', { position: over.clone() }), effects()).text));
+  assert(/Paveway/.test(desktop(flying('typhoon', { position: over.clone() }), effects())) && /PAVEWAY/.test(phone(flying('typhoon', { position: over.clone() }), effects()).text));
+  pass('over the range both tiers name the weapon the aircraft carries', {});
+}

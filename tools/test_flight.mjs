@@ -497,3 +497,7 @@ await import('./test_input.mjs');
 await import('./test_hud.mjs');
 await import('./test_shader_inject.mjs');
 await import('./test_airframes.mjs');
+await import('./test_wyvern.mjs');
+await import('./test_damage.mjs');
+await import('./test_sim.mjs');
+await import('./test_tiers.mjs');
