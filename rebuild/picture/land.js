@@ -144,10 +144,14 @@ export class Land {
     for (const t of this.drawn || []) if (t.mesh) t.mesh.visible = false;
     for (const t of draw) t.mesh.visible = true;
     this.drawn = draw; this.missing = want.length;
-    if (this.tiles.size > this.keep && this.frame % 30 === 0) {
-      const old = [...this.tiles.values()].filter((t) => t.mesh && t.used < this.frame - 60 && t.key[0] > '3').sort((a, b) => a.used - b.used);
-      for (const t of old.slice(0, this.tiles.size - this.keep)) this.drop(t);
-    }
+    if (this.frame % 30 === 0) this.trim(60);
+  }
+
+  // Lets go of the tiles that have waited longest, down to the number this device keeps.
+  trim(idle) {
+    if (this.tiles.size <= this.keep) return;
+    const old = [...this.tiles.values()].filter((t) => t.mesh && t.used < this.frame - idle && t.key[0] > '3').sort((a, b) => a.used - b.used);
+    for (const t of old.slice(0, this.tiles.size - this.keep)) this.drop(t);
   }
 
   get settled() { return !this.active && !this.ready.length && !this.missing; }

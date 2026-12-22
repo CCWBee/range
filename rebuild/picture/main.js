@@ -88,7 +88,7 @@ function draw() {
 const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 async function settle(limit = 90000) {
   const stop = performance.now() + limit; camera.updateMatrixWorld();
-  while (performance.now() < stop) { land.update(camera, renderer, 6); if (land.settled && houses && plants) return true; await new Promise((r) => setTimeout(r, 4)); }
+  while (performance.now() < stop) { land.update(camera, renderer, 6); if (land.settled && houses && plants) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
   return false;
 }
 
