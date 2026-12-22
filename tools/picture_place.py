@@ -1,0 +1,30 @@
+"""Where the broken granite lies and which field edges are walls, set on the drawn ground.
+rocks.bin: x, y, z, size, turn, kind as six floats each. walls.bin: runs of a count, then x, z in quarter metres and
+y in 1/128 metre, as signed 16 bit. Run: python tools/picture_place.py BAKE OUTDIR"""
+import sys, os, struct, tempfile
+# The tile painter's compiled code is kept under its workers' name, which this script cannot load.
+os.environ['NUMBA_CACHE_DIR'] = os.path.join(tempfile.gettempdir(), 'picture_place')
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from picture_land import World, SEA, FINE6, RANGE_PADS
+from picture_noise import n2
+w = World(sys.argv[1]); out = sys.argv[2]; r = np.random.default_rng(12)
+def at(x, z):
+    q = [w.heights(x[a:a + 20000].reshape(-1, 1), z[a:a + 20000].reshape(-1, 1)) for a in range(0, len(x), 20000)]; return [np.concatenate([p[k][:, 0] for p in q]) for k in range(3)]
+N = np.vectorize(n2)
+def scatter(x0, z0, x1, z1, n, lo, hi, small, big, power=2.2):
+    x, z = r.uniform(x0, x1, n), r.uniform(z0, z1, n); h, sd, rk = at(x, z); g = N(x / 60, z / 60, 7) + .5 * N(x / 17, z / 17, 8)
+    k = (h > SEA + lo) & (h < SEA + hi) & (rk > .4) & (np.abs(sd) < 260) & (g > -.62 + .5 * r.random(n)) & (np.hypot(x - 2224, z - 2592) > 17); x, z, h = x[k], z[k], h[k]
+    s = small + (big - small) * r.random(len(x)) ** power * (.6 + .6 * np.clip(g[k], 0, 1)); return np.c_[x, h - .22 * s, z, s, r.uniform(0, 6.283, len(x)), r.integers(0, 8, len(x))]
+R = [scatter(1700, 1750, 2750, 2980, 30000, -.8, 13, 1.8, 12), scatter(FINE6[0], FINE6[1], FINE6[2], FINE6[3], 110000, -.8, 9, 2.2, 9)]
+R = np.vstack(R).astype('<f4'); print('rocks', len(R)); open(out + '/rocks.bin', 'wb').write(R.tobytes())
+runs, metres = [], 0
+for pts, dens in w.v['lines']:
+    if dens < .3: continue
+    for a, b in zip(pts[:-1], pts[1:]):
+        L = np.hypot(*(b - a)); m = (a + b) / 2
+        if L < 22 or not (FINE6[0] < m[0] < FINE6[2] and FINE6[1] < m[1] < FINE6[3]) or r.random() > (.34 if m[1] > 200 else .16): continue
+        n = max(2, int(L / 7) + 1); t = np.linspace(.02, .98, n); p = a + (b - a) * t[:, None] + r.normal(0, .12, (n, 2)); h, sd, _ = at(p[:, 0], p[:, 1])
+        if h.min() < SEA + 3 or any(np.hypot(p[:, 0] - x, p[:, 1] - z).min() < 45 for x, z in RANGE_PADS): continue
+        runs.append(np.c_[np.round(p * 4), np.round(h * 128)].astype('<i2')); metres += L
+open(out + '/walls.bin', 'wb').write(b''.join(struct.pack('<h', len(q)) + q.tobytes() for q in runs)); print('walls', len(runs), round(metres), 'm')
