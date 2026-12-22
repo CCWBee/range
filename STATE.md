@@ -43,9 +43,8 @@ On 22 December 2026 the checks owed on `master` ran on BaseBee: `qa_touch` and i
 and 507 text boxes, the intros, no failures) and `qa_east_coast` pass on the bundle built from `master` and
 on this branch's, as do `qa_play`, `qa_fleet`, `qa_hud_feedback`, `qa_ui`, `qa_shell --check`, `qa_hud_mutations`,
 `qa_refinement` and the desktop `qa_black_frames`. The captures are in `out/qa/` of the worktree, untracked.
-`qa_pause_menu` passed on the desktop and failed on the phone, on a line of the check that expected
-`touch.update` to move the lever; the line is corrected and not yet run again. Owed on this branch: that check,
-`qa_black_frames --tier mobile`, a real phone's tilt, and frame time on a real GPU.
+`qa_pause_menu`, `qa_black_frames --tier mobile` and `qa_play` ran again on BaseBee on the bundle of `11e71de`
+and pass on both tiers. Owed on this branch: a real phone's tilt, and frame time on a real GPU.
 
 20 December 2026: the five fix batches from the 28 November audit (`out/2026-11-28-audit.md`, untracked
 in the main checkout) and wave 2 are on local `master`. They landed in this order: `land/2026-11-28` (world,
