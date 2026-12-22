@@ -13,10 +13,10 @@ varying vec3 wp;varying vec2 uvp;uniform sampler2D map;uniform vec3 place;
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb);float wet=t.a;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;
- float foot=d*pixel/max(.12,-V.y),texel=place.z/512.;vec3 n=vec3(0,1,0);
+ float foot=d*pixel/sqrt(max(.02,-V.y)),texel=place.z/512.;vec3 n=vec3(0,1,0);
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
  if(foot<texel*1.3&&d<1400.){
-  vec2 p=wp.xz;float s=0.,a=.40,w=texel*2.2;
+  vec2 p=wp.xz;float s=0.,a=.44,w=texel*2.2;
   for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
   c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);

@@ -44,7 +44,7 @@ vec4 grade(vec3 c,float a){
  // The near ground falls away into shade, as it does under a heavy sky.
  c*=mix(.70,1.,smoothstep(-.52,-.08,q.y));
  c*=1.05;c=c*(1.+c*.12)/(1.+c*.24);
- float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.05)*mix(vec3(.93,1.,1.08),vec3(1.),sat(l*3.2));
+ float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.05)*mix(vec3(.98,1.,1.03),vec3(1.),sat(l*3.2));
  c=pow(max(c,0.),vec3(1./2.2));
  c=mix(c,c*c*(3.-2.*c),.42);
  c+=(hash(gl_FragCoord.xy+fract(time)*61.)-.5)*.010;

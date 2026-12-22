@@ -8,10 +8,10 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Ma
 // its own tilt, swing round the aircraft, field of view, step to the right.
 export const POSES = {
   ramp: { at: [11.3, 0, -476.3], heading: 0, speed: 0, gear: 1, power: 0, cam: [20.5, 21, -9.8, 0, 50] },
-  takeoff: { at: [11.3, 3.6, -900], heading: 1, pitch: 9, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [23.5, 10.5, -3.8, -4, 50] },
+  takeoff: { at: [11.3, 3.6, -900], heading: 1, pitch: 5, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [23, 6, -1.6, -6, 50] },
   cloud: { at: [130, 880, 9500], heading: -1, pitch: 5, bank: 0, speed: 200, gear: 0, power: 1.12, cam: [23.5, 16.5, -6, 0, 50] },
   bomb: { at: [900, 270, 430], heading: -96, pitch: 1, bank: -8, speed: 155, gear: 0, power: .96, cam: [31, 21.5, -14, -5, 50], loose: [1.4, -4.6, 1] },
-  landing: { at: [11.3, 32, -100], heading: 0, pitch: 6, speed: 84, gear: 1, power: .5, cam: [19.6, 21.5, -11.8, 0, 50] },
+  landing: { at: [11.3, 18, -315], heading: 0, pitch: 3.5, speed: 84, gear: 1, power: .5, cam: [21, 9, -4.4, 0, 50] },
   'coast-low': { at: [2375, SEA + 60, 2960], heading: -46, pitch: 2, bank: -7, speed: 150, gear: 0, power: .9, cam: [30, 9, -4.5, 4, 52, 10] },
   'town-far': { at: [2500, SEA + 900, 1500], heading: 4, pitch: 2, bank: 0, speed: 180, gear: 0, power: .85, cam: [30, 14, -7.5, 0, 50] },
 };

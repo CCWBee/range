@@ -99,7 +99,7 @@ export class Jet {
     this.root = new THREE.Group(); scene.add(this.root); this.hinges = {}; this.nozzles = [];
     const cache = {};
     const pick = (m, name) => {
-      if (name.startsWith('jet_nozzle')) { const s = surface({ colour: [.34, .33, .33], metal: .35, rough: .55, nozzle: true }); this.nozzles.push(s); return s; }
+      if (name.startsWith('jet_nozzle')) { const s = surface({ colour: [.15, .14, .135], metal: .25, rough: .6, nozzle: true }); this.nozzles.push(s); return s; }
       if (cache[m]) return cache[m];
       const d = kit.materials[m];
       if (m === 'raf_airframe') return cache[m] = surface({ colour: [2.75, 2.58, 2.42], metal: 0, rough: 1, map: skin });
