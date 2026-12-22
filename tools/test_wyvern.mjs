@@ -259,11 +259,13 @@ const ahead = V3(0, 0, -1);
   // it and opening the throttle bring in no material that was not there.
   aircraft.prepare('wyvern');
   const materials = () => { const all = new Set(); scene.traverse((o) => { if (o.material) all.add(o.material); }); return all; };
-  const loaded = materials();
+  const loaded = materials(), lights = () => { let n = 0; scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; }, lit = lights();
   assert(!aircraft.wyvern.root.visible && aircraft.type === undefined && aircraft.typhoonChildren.every((o) => o.visible || aircraft.flames?.includes(o)), 'loading it leaves the Typhoon on show');
   aircraft.setType('wyvern');
   { const h = airborne(); h.spool = 1; aircraft.update(dt, h, null, 0); }
   assert.deepEqual([...materials()].filter((m) => !loaded.has(m)).map((m) => m.name || m.type), [], 'materials first met in play');
+  assert(lit > 0 && lights() === lit, `the scene keeps its lights, ${lit} and then ${lights()}, or every lit shader is built again`);
+  assert(aircraft.landingLight.intensity === 0 && !(aircraft.reheatLight?.intensity > 0), 'with the Typhoon left dark');
   const f = made();
   for (let i = 0; i < 120; i++) f.step(dt, { brake: true });
   const lowest = (object) => { object.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(object, true).min.y; };

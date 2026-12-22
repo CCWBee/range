@@ -103,7 +103,9 @@ export class Aircraft {
     const spec=SPECS[type];
     this.prepare(type);
     this.type=type;
-    for(const child of this.typhoonChildren)child.visible=!spec.separateModel;
+    // Its lights stay in the scene, dark: every lit shader is built for the number of lights it can see, so hiding one
+    // would build them all again on the next frame.
+    for(const child of this.typhoonChildren)child.visible=!spec.separateModel||!!child.isLight;
     if(this.wyvern)this.wyvern.root.visible=spec.separateModel;
     return true;
   }
