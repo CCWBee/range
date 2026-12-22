@@ -69,38 +69,47 @@ def lights():
             head, _, rest = k.partition(':')
             groups.setdefault(head if head.isdigit() else '', {})[rest if head.isdigit() else k] = v
         plain = groups.pop('', {})
+        # A mark with an all-round light and a set of sectors carries two lamps, and each is a row of its own: in one
+        # list the first lit entry wins, which would hide the sectors whenever the all-round light is on.
+        sets = [[g for _, g in sorted(groups.items())]] if groups else []
         if plain.get('character') and plain.get('colour'):
-            groups['0'] = plain
-        kind = m['t'].get('seamark:type', '')
-        parts = []
-        for _, g in sorted(groups.items()):
-            if g.get('colour') not in RGB:
-                continue
-            cycle, how = rhythm(g)
-            entry = dict(colour=g['colour'], rgb=RGB[g['colour']], candela=candela(float(g.get('range', 3 if 'buoy' in kind else 2))), character=g.get('character', 'F'), cycle=cycle, period=round(sum(cycle), 3), rhythm=how)
-            if g.get('height'):
-                entry['height'] = float(g['height'])
-            if g.get('sector_start'):
-                # A chart gives a bearing as seen from the ship. Turned about, it is the way the light shines.
-                a, b = float(g['sector_start']) + 180, float(g['sector_end']) + 180
-                x, z = bearing_to_frame(a)
-                entry['from'] = round(math.atan2(z, x) % math.tau, 5)
-                entry['sweep'] = round(math.radians((b - a) % 360 or 360), 5)
-                entry['bearings'] = [float(g['sector_start']), float(g['sector_end'])]
-            parts.append(entry)
-        seen = {'Visible 250° - 095°': (250, 95), 'Visible 034° - 129°': (34, 129), 'Visible 331° - 151°': (331, 151)}.get(m['t'].get('seamark:information'))
-        for p in parts:
-            if seen and 'from' not in p:
-                x, z = bearing_to_frame(seen[0] + 180)
-                p.update({'from': round(math.atan2(z, x) % math.tau, 5), 'sweep': round(math.radians((seen[1] - seen[0]) % 360), 5), 'bearings': list(seen)})
-        tall = [p.pop('height') for p in parts if 'height' in p]
-        given = max(tall) if tall else 3. if 'buoy' in kind else 5.
-        ground_at = max(float(h[0]), float(h[1])) if h[3] else SEA
-        y = SEA + given
-        lifted = y < ground_at + 2
-        out.append(dict(id=m['id'], name=PLAIN.get(m['id'], m['t'].get('seamark:name', '')), kind=kind, afloat='buoy' in kind, position=[m['p'][0], round(max(y, ground_at + 2), 2), m['p'][1]],
-                        heightListed=given if tall else None, raisedToClearGround=bool(lifted), offset=round(chance(m['id'], 51) * 60, 2), sectors=parts, needsCurrentList=True, secondSourceAgrees=m['id'] in AGREED))
+            sets.insert(0, [plain])
+        for n, found in enumerate(sets):
+            add(out, m, h, found, PLAIN.get(m['id'], m['t'].get('seamark:name', '')) + (', sectors' if n else ''))
     return out
+
+
+def add(out, m, h, found, name):
+    """One lamp of a mark, with the sectors it shows."""
+    kind = m['t'].get('seamark:type', '')
+    parts = []
+    for g in found:
+        if g.get('colour') not in RGB:
+            continue
+        cycle, how = rhythm(g)
+        entry = dict(colour=g['colour'], rgb=RGB[g['colour']], candela=candela(float(g.get('range', 3 if 'buoy' in kind else 2))), character=g.get('character', 'F'), cycle=cycle, period=round(sum(cycle), 3), rhythm=how)
+        if g.get('height'):
+            entry['height'] = float(g['height'])
+        if g.get('sector_start'):
+            # A chart gives a bearing as seen from the ship. Turned about, it is the way the light shines.
+            a, b = float(g['sector_start']) + 180, float(g['sector_end']) + 180
+            x, z = bearing_to_frame(a)
+            entry['from'] = round(math.atan2(z, x) % math.tau, 5)
+            entry['sweep'] = round(math.radians((b - a) % 360 or 360), 5)
+            entry['bearings'] = [float(g['sector_start']), float(g['sector_end'])]
+        parts.append(entry)
+    seen = {'Visible 250° - 095°': (250, 95), 'Visible 034° - 129°': (34, 129), 'Visible 331° - 151°': (331, 151)}.get(m['t'].get('seamark:information'))
+    for p in parts:
+        if seen and 'from' not in p:
+            x, z = bearing_to_frame(seen[0] + 180)
+            p.update({'from': round(math.atan2(z, x) % math.tau, 5), 'sweep': round(math.radians((seen[1] - seen[0]) % 360), 5), 'bearings': list(seen)})
+    tall = [p.pop('height') for p in parts if 'height' in p]
+    given = max(tall) if tall else 3. if 'buoy' in kind else 5.
+    ground_at = max(float(h[0]), float(h[1])) if h[3] else SEA
+    y = SEA + given
+    lifted = y < ground_at + 2
+    out.append(dict(id=m['id'], name=name, kind=kind, afloat='buoy' in kind, position=[m['p'][0], round(max(y, ground_at + 2), 2), m['p'][1]],
+                    heightListed=given if tall else None, raisedToClearGround=bool(lifted), offset=round(chance(m['id'], 51) * 60, 2), sectors=parts, needsCurrentList=True, secondSourceAgrees=m['id'] in AGREED))
 
 
 # ---- Water ----

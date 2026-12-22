@@ -21,8 +21,8 @@ type, byte offset, scale and unit (value = stored number x scale), so read offse
 | `storeys` | light of each storey, u16 | 21,691 | 30 KB | 43 KB |
 | `paths` | x, y, z, heading every half second on 72 closed rounds, 512 wide, 32-bit float | 173,226 | 2.36 MB | 2.78 MB |
 | `traffic` | round, phase, kind, lamp colour | 3,000 | 23 KB | 36 KB |
-| `sealights.json` | 49 lights with cycles and sectors | | small | |
-| `streaks` | harbour lamps and, for sixteen ways from each, the stretch of open water | 267 (186 phone) | 5 KB | 22 KB |
+| `sealights.json` | 50 lights with cycles and sectors | | small | |
+| `streaks` | harbour lamps and, for sixteen ways from each, the stretch of open water | 267 (186 phone) | 10 KB | 22 KB |
 | `berths` | place, heading, length, beam, mast, kind | 1,735 boats and a ferry | small | |
 | `landmarks` | 27 buildings, 16-byte vertices, u16 indices | | small | 326 KB |
 
@@ -71,7 +71,10 @@ place at a junction. They slow for bends and never stop. Kind 2 is a bus, 1 a va
 - `seaLight(light, x, z, seconds)` gives colour and candela or nothing. A cycle is seconds lit, dark, lit, dark; empty is steady.
   `offset` keeps neighbours out of step and is made up. A sector shines from `from` through `sweep`, already turned from chart
   bearings. Candela come from the listed range. Buoys (`afloat`) should bob.
-- 27 lights have at least one assumed flash length (`rhythm: "assumed"`), and all 49 need a current light list.
+- 27 lights have at least one assumed flash length (`rhythm: "assumed"`), and all 50 need a current light list.
+- A mark with an all-round light and a set of sectors, as on St Aubin's north pier, is two rows with one `id`.
+- Draw them in the lamps' point sprite batch, as the last 50 points, with their brightness written each frame from
+  `seaLight`; that keeps them out of the draw count.
 - La Corbière's lantern is about 14 m from the game's lighthouse model in plan. Use the model's lantern for the
   place and this row for the rhythm.
 - A streak row holds `near` and `far` for sixteen ways from the lamp: the first stretch over which every direction of that
@@ -103,8 +106,8 @@ Counted from the data, not timed in a game. Cars drive 100% of trunk road length
 
 | | Desktop | Phone | Ceiling |
 |---|---|---|---|
-| Item 5 draws | 3 or 4: lamps, cars as points, near car bodies, streaks | 3 | 4 |
-| Points | 4,892 lamps, 3,000 cars | 4,892, 1,500 | 3,000 traffic |
+| Item 5 draws | 3 or 4: lamps with the sea lights, cars as points, near car bodies, streaks | 3 | 4 |
+| Points | 4,892 lamps and 50 sea lights, 3,000 cars | 4,942, 1,500 | 3,000 traffic |
 | Near cars | 100 at 60 triangles, 6,000 | 0 to 50 | 100 at 60 |
 | Streak quads | up to 267 | up to 186 | about 500 |
 | Light map memory | 4.99 MB and 0.20 MB of colour | 2.10 MB and 0.20 MB | about 6 MB |

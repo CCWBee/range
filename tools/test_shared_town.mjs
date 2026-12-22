@@ -343,6 +343,14 @@ test('Noirmont gives four flashes every 12 seconds', (d) => {
   for (let t = 0.01; t < 24; t += 0.02) { const on = !!ref.seaLight(l, 9000, 0, t); if (on && !last) up++; last = on; }
   return Math.abs(up - 8) <= 1 && Math.abs(l.sectors[0].period - 12) < 1e-6 ? '' : `${up} flashes in 24 s`;
 }, sea, () => swap((c) => { c.lights.find((q) => q.name === 'Noirmont Point').sectors[0].cycle = [1, 11]; }));
+test("St Aubin's north pier shows a steady white sector beside its flashing red light", (d) => {
+  // On a bearing of 254 degrees the directional light is white, whatever the all-round light above it is doing.
+  const rows = d.lights.filter((l) => l.id === 1543875521);
+  const shows = rows.map((l) => Array.from({ length: 40 }, (_, k) => { const s = seenFrom(l, 254, 0.05 + k / 10); return !s ? 'dark' : isRed(s) ? 'red' : 'white'; }));
+  const count = (list, what) => list.filter((v) => v === what).length;
+  const steady = shows.some((v) => count(v, 'white') === 40), flashing = shows.some((v) => count(v, 'red') === 20 && count(v, 'dark') === 20);
+  return steady && flashing ? '' : `${rows.length} row, ${shows.map((v) => `white ${count(v, 'white')} red ${count(v, 'red')} dark ${count(v, 'dark')} of 40`).join('; ')}`;
+}, sea, () => swap((c) => { for (const l of c.lights) if (l.id === 1543875521) for (const s of l.sectors) if (s.colour === 'white') s.cycle = [2, 2]; }));
 test('every rhythm adds up to its period and is marked for checking', (d) => say(d.lights.filter((l) => !l.needsCurrentList || !l.sectors.length || l.sectors.some((s) => Math.abs(s.cycle.reduce((a, b) => a + b, 0) - s.period) > 1e-6 || s.cycle.length % 2 || s.cycle.some((v) => v < 0) || !['mapped', 'assumed'].includes(s.rhythm))).length, 'lights wrong'),
   sea, () => swap((c) => { delete c.lights[3].needsCurrentList; }));
 test('lights stand clear of the ground and shine over water', (d) => say(d.lights.filter((l) => {

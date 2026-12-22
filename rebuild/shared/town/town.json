@@ -612,7 +612,7 @@
  },
  "sealights": {
   "file": "sealights.json",
-  "count": 49
+  "count": 50
  },
  "storeys": {
   "file": "storeys.bin.gz",
