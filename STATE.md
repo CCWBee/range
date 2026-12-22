@@ -7,16 +7,20 @@ Wyvern is rebuilt from measured sources with its own painted skin, working under
 propellers that blur, and stores on rails and crutches. `src/wyvern.js` holds its hinges and mounts as plain figures, for
 a renderer that takes the aircraft over. Working choices, the agent's and open to change: the scheme and the serial WP350 (a number the
 type was never given), flaps that run out with the wheels because there is no flap control, `coordination` and `elevatorGain` in the
-Wyvern's figures, and a tilt in `src/camera.js` that keeps either aircraft inside the top and bottom of the picture in a fast turn.
+Wyvern's figures, and a camera tilt that keeps it inside the top and bottom of the picture in a fast turn
+(`keepInPicture` in the airframe table, off for the Typhoon).
 Found on the Typhoon and left alone, for Charles to say: its rudder is drawn turning the wrong way, its wheels turn
 backwards, and its elevons slam 50 degrees from side to side about three times a second when held back near the stall.
 `feat/look-merge` also changes `src/aircraft.js`, `src/effects.js`, `CLAUDE.md` and this file, so expect conflicts there: in `aircraft.js` the
 Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
-Owed before it lands: the page has not been drawn in a browser with the new aircraft. The job waited in the oracle's queue for over an hour
-and was cancelled. Build, `git add -N -f dist/index.html dist/mobile.html`, then one browser job:
-`node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile`
-(`qa_wyvern.mjs` itself has never been run; `&` hides all but the last exit code, so read each one's PASS lines). A before set needs a build of `67dff7a` passed as `--dist`.
-Look first at the blurred propellers, the canopy glass and the phone's 768 px skin, which only a page shows.
+The main legs (`wyvern_leg_l`, `wyvern_leg_r`) carry the doors that close the wells, so a renderer that takes the
+aircraft over must draw them with the gear up. The boot now builds the Wyvern hidden and compiles for the post pass's target.
+Owed before it lands: the browser job below, queued in the oracle on 22 December 2026 as `1222-142217-26ff` (log in
+`_tools/compute-oracle/state/logs/`). `oracle.py fetch 1222-142217-26ff` brings back `out/jobwy`. The index holds
+`git add -N` entries for `dist` and `out` until it has started; then `git reset -- dist out`. To run it again: build, `git add -N -f
+dist/index.html dist/mobile.html`, then
+`node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile & node tools/qa_boot.mjs`
+(`&` hides all but the last exit code, so read each one's PASS and FAIL lines).
 
 21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
 pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome

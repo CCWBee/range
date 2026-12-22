@@ -394,7 +394,7 @@ check('the Wyvern shows no face from behind, gear up or down, and no wheel or st
   let seed = 7;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (const gear of [0, 1]) {
-    const { parts } = wyvern({ gear });
+    const { parts } = wyvern({ gear, hidden: true });
     const all = Object.entries(parts).filter(([n]) => !/canopy/.test(n)).flatMap(([n, t]) => t.map((q) => [...q, n]));
     const sides = all.map(([a, b, c]) => [a, b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])]);
     let met = 0;
