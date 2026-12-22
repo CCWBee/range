@@ -17,8 +17,11 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 | Rock and surf | The coast's edge | Eight blocks of broken granite, jointed and split offline, in two weights, placed some thousands of times over rock raised in the heights; painted from three sides so nothing is drawn out down a wall; foam is drawn by the sea from a baked distance to the waterline | Part of land and sea |
 | Sea | Scale, sheen under the slot, no repeat | One sheet; a sum of waves in unrelated directions, each removed as it falls under a pixel and turned into roughness, reflecting the panorama | Arithmetic, no tiled map |
 | Trees, hedges | Give the land its grain at 300 m | Crowns built and shaded offline from several heights, one quad each; hedges on their banks, with granite walls along some of them | Instances |
-| Houses | Read as houses, some lit | Walls and pitched roofs from the real footprints, built on load; windows in the shader | One mesh a cell |
-| Pavement | Half of three frames: wet slabs and pools | The real pavement outline; damp everywhere, varied by slab, joint and wheel lane, with a few soft pools, reflecting the panorama drawn out by its roughness, and the reheat | Near pixels only |
+| Houses | Read as houses, some lit | Walls and pitched roofs from the real footprints, built on load; each room is lit or dark by the shared town's own lot. Panes fade between 520 and 1,000 m and each building becomes a few separate points of light | One mesh a cell |
+| Lamps | The scale of the place at dusk | The shared airfield lamps (1,193) and town lamps (4,276), the coloured strings along St Aubin's Bay (1,603 bulbs), rooms, cars, boats and 50 sea lights, all through one rule from candela to brightness | Points, a few draws |
+| Light on the ground | The pools under the lamps | The shared town's light map, read in the land shader | Four lookups |
+| Terminal and hangars | Something to steer by on the approach | The old rendered building with its lookout, the glazed hall under six vaults and the pier of gates on their real outlines; heights and roof shapes are estimates | Joined by material |
+| Pavement | Half of three frames: wet slabs and pools | The shared pavement map: 80 cm for the whole field, 20 and 10 cm pages round the eye. Slabs, joints and wear are its own, water lies in its hollows, and the sheen runs in long lanes down the runway | Near pixels only |
 | Grass by the runway | Something to pass over | Tussocks in a square that wraps round the camera, kept off the concrete by a baked map of distances | 34,000 instances |
 | Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, lit by the same panorama | About 40 draws |
 | Air | Separates near, middle and far | One function in every shader: extinction by colour and height, towards the colour of the horizon in that direction | A few instructions |
@@ -62,7 +65,15 @@ fewer parts, not a second renderer.
 | Cloud walk | half size, 110 steps | two fifths size, 44 steps |
 | Grass by the runway | 34,000 tussocks | none |
 | Rocks | to 2.6 km | to 1.3 km |
+| Pavement pages | five of 10 cm, twelve of 20 cm | six of 20 cm |
+| Light on the ground | every 4 m | every 8 m |
+| Cars | 3,000 | 1,500 |
+| Ground tiles in memory | as they come | packed on the card into ETC2 or DXT5 blocks, a quarter of the size |
 | Chimneys, field walls | drawn | left out |
+
+The packing is a pass on the graphics card as each tile arrives, so the files are the same for both tiers and
+nothing larger is sent. Drawn on a desktop card beside the plain tiles, a landing frame differs by half a level
+in 255 on average.
 
 Baked, so nothing to drop: sky light, ground occlusion, cloud lighting, tree and rock shading. There is no
 shadow pass and no post chain, and the one extra target is the small cloud picture, on either tier.
@@ -105,3 +116,27 @@ wait, thousands a second, and each stall was the browser clearing them away: the
 the same frame, and the stalls came just as well with nothing drawn. With one channel kept for every wait no
 flight has a frame over 50 ms, and nor has the page's own animation loop in 25 seconds of keyed flight. One
 frame of about 110 ms remains in the run that draws nothing; it is spent waiting on the graphics process.
+
+## Working choices of the third pass, first stage
+
+These were made while building and are open to a better reason.
+
+- The woods within 620 m of the airfield are painted and planted as heath, the ploughed ground within 420 m as
+  grass, and nearly all bushes inside the airfield's own ground are left out. The concepts have open ground there;
+  the map has small woods.
+- Main country roads are dark between villages unless the map marks a stretch as lit.
+- The strings along the bay follow the promenade in the map. Their colours, spacing and height are estimates, and
+  each bulb drawn is given the light of four.
+- Airfield lamps are turned down from full strength, as a tower does at dusk. The factors are in `lights.js`.
+- Street lamps far off are drawn a little stronger than a straight reading of their light, because a picture has
+  less range than an eye.
+
+## Where an outside scan or map would help
+
+Nothing was fetched. These are the places where one would show, with the size and terms to confirm before use.
+
+| Where | What | About | Terms |
+|---|---|---|---|
+| Concrete and asphalt from under 5 m | Scanned wet asphalt and worn concrete, 2K colour, height and roughness | 3 to 6 MB each as WebP, under 1 MB cut to one tile | Poly Haven and ambientCG publish theirs as CC0 |
+| Heath and rough grass at 10 to 60 m | A scanned grass and heather ground at 2K | 3 to 6 MB, under 1 MB cut down | CC0 from the same two |
+| Terminal and hangar heights | Building heights from an airborne survey of the island | A few KB once reduced to this field | The licence of any Jersey survey has not been checked |
