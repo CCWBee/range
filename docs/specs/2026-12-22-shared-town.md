@@ -1,0 +1,42 @@
+# Shared data: the town at dusk
+
+Part of `docs/specs/2026-12-22-next-level.md` (items 5 and 12, section 5). Read that first. Three renderer rebuilds are
+competing; this work must serve whichever is chosen, so it makes data files and previews, not shaders in a slice.
+
+## Build
+
+Write only to `rebuild/shared/town/`, new `tools/shared_town_*.py` or `.mjs`, and this spec's notes. Frame: x south,
+z west, y up, 0.85 horizontal scale, airfield at y = 0. Check that against `src/jersey.js` before trusting it.
+
+1. **Lamps.** A packed table: position, ground height, height above ground, colour, brightness, direction where it has
+   one. Placed by rule along roads that are tagged lit, main roads and built-up streets; lanes stay dark. Harbour quays,
+   the airport apron and seafront get their own rules. Record which are mapped and which are plausible.
+2. **Night light map.** Every lamp's pool on the ground baked into one map for the island at 4 m, with buildings blocking
+   light in plan, and an 8 m version for the phone. Linear values, stated units.
+3. **Windows.** For each building: use, storeys, share of lit rooms at dusk, colour spread and a seed; and one glow value
+   for the far distance that keeps the same total light. Write the merging rule (panes, storeys, one glow) as a small
+   reference function with a test that total light is constant over distance.
+4. **Traffic.** Road paths in a texture-shaped table, so a car's place comes from time alone. Drive on the left, give way
+   to no one, never leave the road, stop at no visible seam. Flow by road class.
+5. **Sea lights and harbour.** Table of lights with rhythm and sectors; streak anchors on harbour water; berths for boats
+   inside the marina outlines with size and heading. Mark every rhythm that needs a current light list.
+6. **St Helier's shape.** About eight districts, each with a storey range, roof mix and wall colours, and the assignment for
+   every building in the parish; then about 20 landmarks as plain geometry on `tools/shapes.py`, with size sources.
+   Do the districts before the landmarks. Leave out any landmark the game already has.
+
+## Data
+
+Use what is in this repository, what `git show rebuild/land:<path>` holds, and any OpenStreetMap extract already on this
+PC that the project's notes name. **Download no datasets, models or textures**: list what would help, with its source, size
+and licence. Reading public web pages for facts is fine. Credits go in `rebuild/shared/town/SOURCES.md`.
+
+## Done when
+
+- One command rebuilds every file, twice, to the same bytes.
+- Tests: every lamp and car on or beside a road, none in the sea, none inside a building; heights on the ground; light
+  constant across the window merge; each building in one district.
+- Previews in `out/town/`, under 2 MB each: the whole island at night in plan, St Helier and St Aubin's Bay in plan, and one
+  oblique view from 900 m over the bay and one from 300 m along the Esplanade, drawn offscreen with simple shading so
+  that lamps, windows and building shapes can be judged by eye. Look at each and correct what looks wrong.
+- A page of notes for a renderer: file layouts, units, how to draw each part, expected draws, triangles and memory
+  against the ceilings in items 5 and 12, for desktop and phone.
