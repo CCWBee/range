@@ -76,3 +76,18 @@ The texture figure is worked out from sizes, not read from a driver. The phone's
 are a compressed GPU format for the ground tiles (a quarter of the memory or less), smaller cloud sheets and
 a half-size sea map. The phone also sends more than it should: the plant and cloud files want phone copies.
 Neither has been tried on a real phone.
+
+## Frame times
+
+`slice.fly(60)`, 3,600 frames, each timed until the GPU has finished it, on a GTX 1660 in Chrome (Direct3D 11):
+
+| | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
+|---|---|---|---|---|---|
+| Desktop, 1920 x 1080, first flight | 7.4 ms | 10.7 ms | 13.6 ms | 26 | 239 ms |
+| Desktop, second flight | 7.4 ms | 11.2 ms | 13.6 ms | 25 | 497 ms |
+| Phone parts, 1266 x 585 | 7.2 ms | 10.6 ms | 12.3 ms | 18 | 236 ms |
+
+Open: seven or eight frames in each flight stall for more than 100 ms, mostly at different places each time.
+The cause is not known. The timed flight now records, for each slow frame, the time spent before the GPU and
+the tiles that arrived, and `tools/picture_shots.mjs` times the same page idle, to tell the page from the
+machine.
