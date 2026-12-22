@@ -181,15 +181,74 @@ add('sock', 'tint', *join(lathe([(.09, 0), (.07, 7.6), (0, 7.62)], 10), box(-.5,
 rows = np.linspace(0, 1, 11); prof = [(.46 - .24 * q, 3.3 * q) for q in rows]
 for k in range(5):
     q = prof[k * 2:k * 2 + 3]; P, T = lathe(q, 16, 'z'); dr = P[:, 2] / 3.3; P[:, 1] += 7.35 - .95 * dr ** 2; P[:, 0] += .10 * np.sin(dr * 7); add('sock', 'cloth', P, np.vstack([T, T[:, ::-1] ]), crease=60, colour=(.80, .23, .07) if k % 2 == 0 else (.78, .77, .74))
-place = json.load(open('rebuild/picture/data/place.json')); r = np.random.default_rng(4); roof, vent, white = [], [], []
-from shapely.geometry import Polygon, Point
-for t in place['terminal']:
-    g = Polygon(t).buffer(-3); x0, z0, x1, z1 = g.bounds if not g.is_empty else (0, 0, 0, 0); area = g.area; k = 0
-    for _ in range(int(area / 240)):
-        x, z = r.uniform(x0, x1), r.uniform(z0, z1); w, d, h = r.uniform(1.5, 5), r.uniform(1.5, 4), r.uniform(.8, 2.6)
-        if g.contains(Point(x, z)): (roof if r.random() < .6 else vent).append(box(-w / 2, 8.8, -d / 2, w / 2, 12.1 + h * .35, d / 2, turn=.35, at=(x, 0, z)))
-if roof: add('yard', 'tint', *join(*roof), crease=20, colour=(.34, .35, .36))
-if vent: add('yard', 'tint', *join(*vent), crease=20, colour=(.55, .56, .55))
+place = json.load(open('rebuild/picture/data/place.json')); r = np.random.default_rng(4)
+from shapely.geometry import Polygon, LineString
+from shapely.geometry.polygon import orient as turned
+from shapely.ops import triangulate
+def up_or_out(P, T, want):
+    """Turns each triangle to face the way its own `want` points."""
+    n = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); back = (n * want).sum(1) < 0; T = T.copy(); T[back] = T[back][:, ::-1]; return P, T
+def walls_of(ring, y0, y1):
+    """The walls round an outline; `y1` may be a height or a function of the corner."""
+    ring = np.asarray(turned(Polygon(ring)).exterior.coords)[:, :2]; P, T, W = [], [], []; top = y1 if callable(y1) else lambda q: y1
+    for p, q in zip(ring[:-1], ring[1:]):
+        k = len(P); P += [[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], top(q), q[1]], [p[0], top(p), p[1]]]; T += [[k, k + 1, k + 2], [k, k + 2, k + 3]]; W += [[q[1] - p[1], 0, p[0] - q[0]]] * 2
+    return up_or_out(np.array(P, float), np.array(T), np.array(W, float))
+def lid(poly, y):
+    P, T = [], []
+    for t in triangulate(poly):
+        if poly.contains(t.representative_point()): T.append([len(P), len(P) + 1, len(P) + 2]); P += [[x, y, z] for x, z in list(t.exterior.coords)[:3]]
+    P = np.array(P, float); T = np.array(T); return up_or_out(P, T, np.tile([0., 1, 0], (len(T), 1)))
+def block(poly, y0, y1, kerb=.7):
+    """A flat-roofed volume with a parapet, and the glazing or wall round it left to the caller."""
+    inner = poly.buffer(-.4); return walls_of(poly.exterior.coords, y1, y1 + kerb), lid(poly, y1 + .1), (lambda q: (q[0], q[1][:, ::-1]))(walls_of(inner.exterior.coords, y1, y1 + kerb)), walls_of(poly.exterior.coords, y0, y1)
+WHITE, STONE, GREY, DARK, PALE = (.66, .65, .61), (.50, .48, .43), (.36, .37, .38), (.075, .082, .09), (.52, .54, .55)
+shape = [Polygon(t).buffer(0) for t in place['terminal']]; gates, arrivals, hall, flying = (min(shape, key=lambda q: np.hypot(q.centroid.x - x, q.centroid.y - z)) for x, z in ((264, -997), (195, -1072), (279, -1113), (476, -1227)))
+def frame_of(poly):
+    e = np.array(poly.minimum_rotated_rectangle.exterior.coords)[:4]; a, b = e[1] - e[0], e[2] - e[1]
+    if np.hypot(*a) < np.hypot(*b): a, b = b, a
+    return e.mean(0), a / np.hypot(*a), b / np.hypot(*b), np.hypot(*a) / 2, np.hypot(*b) / 2
+def vaults(poly, bays, eaves, rise, out, glass, colour, name='terminal'):
+    """A long hall under a row of shallow barrel roofs that run across it, each with a glazed or panelled end."""
+    c, u, v, L, W = frame_of(poly); w = 2 * L / bays; q = np.linspace(0, np.pi, 11); at = lambda s, t, y: np.stack([c[0] + u[0] * s + v[0] * t, y, c[1] + u[1] * s + v[1] * t], -1)
+    roofs, soffits, ends = [], [], []
+    for k in range(bays):
+        s = -L + w * (k + .5) - np.cos(q) * w / 2; y = eaves + rise * np.sin(q) ** .8
+        for h, bag in ((.35, roofs), (0, soffits)):
+            R = np.stack([at(s, np.full(11, t), y + h) for t in (-W - out, W + out)]); P, T = grid(R, close=False); bag.append(up_or_out(P, T, np.tile([0., 1 if h else -1, 0], (len(T), 1))))
+        for t in (-W - out, W + out):
+            R = np.stack([at(s, np.full(11, t), y + h) for h in (0, .35)]); P, T = grid(R, close=False); roofs.append(up_or_out(P, T, np.tile([v[0] * t, 0, v[1] * t], (len(T), 1))))
+        for t in (-W, W):
+            R = np.stack([at(s, np.full(11, t), np.full(11, 0.) if h == 0 else y) for h in (0, 1)]); P, T = grid(R, close=False); ends.append(up_or_out(P, T, np.tile([v[0] * t, 0, v[1] * t], (len(T), 1))))
+    for e in (-L, L): P = at(np.array([e, e, e, e]), np.array([-W, W, W, -W]), np.array([0, 0, eaves, eaves])); ends.append(up_or_out(P, np.array([[0, 1, 2], [0, 2, 3]]), np.tile([u[0] * e, 0, u[1] * e], (2, 1))))
+    add(name, 'tint', *join(*roofs), crease=35, colour=colour); add(name, 'tint', *join(*soffits), crease=35, colour=GREY); add(name, glass, *join(*ends), crease=20, colour=STONE)
+    posts = [box(-.22, 0, -.22, .22, eaves, .22, np.arctan2(u[1], u[0]), tuple(at(-L + w * k, t, 0.))) for k in range(bays + 1) for t in (-W - out + .5, W + out - .5)]; add(name, 'tint', *join(*posts), crease=20, colour=PALE)
+# The departures hall: six bays of roof, glass on both long sides.
+vaults(hall, 6, 8.6, 3.6, 2.2, 'glazed', PALE)
+# The old terminal: two storeys of white render, a taller middle set back from the front, and a rounded lookout on top.
+def rendered(poly, y0, y1, kerb=.7, colour=WHITE):
+    a, b, c, d = block(poly, y0, y1, kerb); add('terminal', 'tint', *join(a, c), crease=20, colour=colour); add('terminal', 'tint', *b, crease=20, colour=GREY); add('terminal', 'render', *d, crease=20, colour=colour)
+rendered(arrivals.simplify(1.0), 0, 7.4)
+c, u, v, L, W = frame_of(arrivals); slab = lambda s0, s1, t0, t1: Polygon([(c + u * s + v * t) for s, t in ((s0, t0), (s1, t0), (s1, t1), (s0, t1))])
+rendered(slab(-L * .52, L * .10, -W * .42, W * .30), 7.4, 11.2); rendered(slab(-L * .36, -L * .08, -W * .28, W * .12), 11.2, 14.4)
+m = c - u * L * .22 - v * W * .08; add('terminal', 'tint', *join(lathe([(5.2, 15.1), (5.2, 15.9)], 20, at=(m[0], 0, m[1])), lathe([(5.8, 18.2), (5.8, 18.7), (0, 19.0)], 20, at=(m[0], 0, m[1]))), crease=30, colour=WHITE)
+add('terminal', 'glazed', *lathe([(4.9, 15.9), (5.1, 18.2)], 20, at=(m[0], 0, m[1])), crease=40, colour=STONE); add('terminal', 'tint', *lathe([(.10, 19), (.05, 25), (0, 25)], 6, at=(m[0], 0, m[1])), crease=30, colour=DARK)
+# The gates: a low glazed walkway with a roof that oversails it, and stubs lower still.
+body = gates.simplify(.8); spine = body.buffer(-2.1).buffer(2.1, join_style=2).intersection(body); spine = max(spine.geoms, key=lambda g: g.area) if spine.geom_type != 'Polygon' else spine; spine = Polygon(spine.exterior).simplify(.8)
+add('terminal', 'glazed', *walls_of(spine.exterior.coords, 0, 5.4), crease=20, colour=STONE); brow = Polygon(spine.buffer(.9, join_style=2).exterior)
+add('terminal', 'tint', *join(walls_of(brow.exterior.coords, 5.4, 6.0), lid(brow, 6.0)), crease=20, colour=PALE)
+rest = body.difference(spine.buffer(.05)); stubs = [Polygon(g.exterior) for g in getattr(rest, 'geoms', [rest]) if g.area > 14]
+for g in stubs: add('terminal', 'render', *walls_of(g.exterior.coords, 0, 4.0), crease=20, colour=PALE); add('terminal', 'tint', *lid(g, 4.0), crease=20, colour=GREY)
+# The private hangars across the apron: four arched bays with tall doors.
+vaults(flying, 4, 8.0, 4.6, .4, 'render', GREY)
+c4, u4, v4, L4, W4 = frame_of(flying); doors = [box(-9.5, 0, -.2, 9.5, 7.2, .2, np.arctan2(u4[1], u4[0]), (c4[0] + u4[0] * L4 * s + v4[0] * W4 * t * 1.012, 0, c4[1] + u4[1] * L4 * s + v4[1] * W4 * t * 1.012)) for s in (-.75, -.25, .25, .75) for t in (-1, 1)]
+add('terminal', 'tint', *join(*doors), crease=20, colour=(.17, .20, .22))
+jal = next(Polygon(f['points']) for f in json.load(open('assets/airport_geometry.json'))['buildings'] if f['id'] == 209818926); vaults(jal, 2, 7.6, 3.4, .5, 'render', GREY)
+# Plant on the flat roofs, in groups and not scattered.
+plant = []
+for s, t, w_, d_, h_ in ((.32, -.1, 7, 4, 2.0), (.42, -.1, 4, 4, 1.5), (.62, .15, 9, 3.5, 2.3), (-.72, 0, 6, 5, 1.8)):
+    p = c + u * L * s + v * W * t; plant.append(box(-w_ / 2, 7.5, -d_ / 2, w_ / 2, 7.6 + h_, d_ / 2, np.arctan2(u[1], u[0]), (p[0], 0, p[1])))
+add('terminal', 'tint', *join(*plant), crease=20, colour=PALE)
 cars, glass, tyres = [], [], []
 def van(x, z, turn, L=4.8, H=2.2):
     cars.append(box(-1, .45, -L / 2, 1, H * .62, L / 2, turn, (x, 0, z))); cars.append(box(-.92, H * .60, -L * .30, .92, H, L / 2 - .1, turn, (x, 0, z))); glass.append(box(-.94, H * .66, -L * .33, .94, H * .93, -L * .12, turn, (x, 0, z)))

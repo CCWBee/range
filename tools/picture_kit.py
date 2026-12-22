@@ -1,6 +1,6 @@
 """Everything the page loads besides the sky, the puffs and the land: the aircraft and airfield models cut
 out of the packed library, tree pictures, the aircraft's shade, the distance to the waterline, and the
-tables of houses, plants, lamps and pavement.
+tables of plants and pavement.
 Run after picture_models.py: python tools/picture_kit.py BAKE OUT [--models]"""
 import sys, os, json, pickle, struct, io
 import numpy as np, cv2
@@ -13,7 +13,7 @@ rng = np.random.default_rng(5)
 
 # --- models: the parts this page draws, in the library's own encoding
 lib = json.load(open('assets/library.json')); blob = open('assets/library.bin', 'rb').read()
-want = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r', 'bomb', 'asraam', 'tower', 'fire_station', 'fuel_tank', 'jersey_airport']
+want = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r', 'bomb', 'asraam', 'tower', 'fire_station', 'fuel_tank']
 out = bytearray(); assets = {}
 def put(b):
     while len(out) % 4: out.append(0)
@@ -132,31 +132,10 @@ for k in np.unique(cj * 16 + ci):
     m2 = rng.permutation(len(m)); idx.append([int(i), int(j), len(buf) // 8, len(m), round(float(y[m].min()), 1), round(float(y[m].max()) + 12, 1)]); buf += a[m2].tobytes()
 open(f'{OUT}/plants.bin', 'wb').write(buf)
 
-F = json.load(open('assets/settlement.json'))['features']; H = []; heads = []
 from shapely.geometry import Polygon
-air = [Polygon(p[0]).buffer(30) for p in v['pave']]
-AB = json.load(open('assets/map_refinement.json')); term = [Polygon(f['points']).buffer(4) for f in AB if f.get('closed') and f['tags'].get('aeroway') == 'terminal']
-flat = []; meta = []
-for f in F:
-    if f['kind'] != 'building' or len(f['points']) < 3: continue
-    p = Polygon(f['points']).buffer(0)
-    if p.is_empty or p.area < 9 or any(p.intersects(t) for t in term): continue
-    if p.geom_type != 'Polygon': p = max(p.geoms, key=lambda g: g.area)
-    c = p.centroid
-    if np.hypot(c.x - 2224, c.y - 2592) < 12: continue
-    p = p.simplify(.6); r = np.array(p.exterior.coords)[:-1]
-    if Polygon(r).exterior.is_ccw: r = r[::-1]
-    q = p.minimum_rotated_rectangle; e = np.array(q.exterior.coords)[:4]; a, b = e[1] - e[0], e[2] - e[1]
-    if np.hypot(*a) < np.hypot(*b): a, b = b, a
-    rectish = p.area / q.area; L, W = np.hypot(*a), np.hypot(*b); m = e.mean(0)
-    ring = np.vstack([r, e]); g = w.heights(ring[:, 0:1], ring[:, 1:2])[0]
-    base, top = float(g.min()), float(g.max()); hgt = float(np.clip(f.get('height') or 6, 2.6, 60)) * .9
-    if rectish > .8 or len(r) <= 4: meta.append([m[0], m[1], np.arctan2(a[1], a[0]), L, W, hgt, base, top - base, 0, 0])
-    else: meta.append([m[0], m[1], np.arctan2(a[1], a[0]), L, W, hgt, base, top - base, len(r), len(flat)]); flat += [(q[0], q[1]) for q in r]
-meta = np.array(meta, '<f4'); flat = np.array(flat, '<f4'); print('houses', len(meta), 'outlines', len(flat))
+AB = json.load(open('assets/map_refinement.json')); term = [Polygon(f['points']) for f in AB if f.get('closed') and f['tags'].get('aeroway') == 'terminal']
 A = json.loads(open('src/airport.js', encoding='utf8').read().split('= ', 1)[1].strip().rstrip(';'))
-open(f'{OUT}/houses.bin', 'wb').write(struct.pack('<II', len(meta), len(flat)) + meta.tobytes() + flat.tobytes())
 VERGE = json.load(open('rebuild/picture/data/place.json')).get('verge') if os.path.exists('rebuild/picture/data/place.json') else None
 json.dump(dict(plants=idx, verge=VERGE, pave=[[np.round(r, 2).tolist() for r in p] for p in v['pave']], shoulder=[[np.round(r, 2).tolist() for r in p] for p in v['shoulder']],
-               runway=A['runway'], terminal=[np.round(np.array(t.buffer(-4).exterior.coords)[:-1], 1).tolist() for t in term if t.geom_type == 'Polygon']), open(f'{OUT}/place.json', 'w'), separators=(',', ':'))
+               runway=A['runway'], terminal=[np.round(np.array(t.exterior.coords)[:-1], 1).tolist() for t in term if t.geom_type == 'Polygon']), open(f'{OUT}/place.json', 'w'), separators=(',', ':'))
 print({f: os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if os.path.isfile(f'{OUT}/{f}')})

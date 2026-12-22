@@ -33,11 +33,17 @@ void main(){
   if(abs(ln.z)>.5&&lp.z<-.5)o+=power*vec3(4.2,2.7,1.35)*exp(-lip*lip*.8);
  }
  if(facade>.5&&abs(N.y)<.4){
-  // Rows of glazing between bands of wall, a few rooms lit.
-  float run=abs(N.x)>abs(N.z)?wp.z:wp.x,foot=distance(wp,cameraPosition)*pixel;vec2 g=vec2(run/3.4,(wp.y-.4)/3.9),id=floor(g),u=fract(g);vec2 aa=foot/vec2(3.4,3.9)+.01;
-  float w=smoothstep(.05,.05+aa.x,u.x)*smoothstep(.95,.95-aa.x,u.x)*smoothstep(.26,.26+aa.y,u.y)*smoothstep(.80,.80-aa.y,u.y);
-  o*=1.-.22*smoothstep(.88,.98,u.y);float lit=step(.70,hash(id+7.));
-  o=mix(o,skyAt(normalize(vec3(R.x,abs(R.y)+.1,R.z)),4.)*.35+lit*vec3(.80,.52,.26)*(.5+.6*hash(id*3.)),w*.92);}
+  vec2 t=normalize(vec2(-N.z,N.x));float run=dot(wp.xz,t),foot=distance(wp,cameraPosition)*pixel;vec3 sheen=skyAt(normalize(vec3(R.x,abs(R.y)+.1,R.z)),4.)*.35;
+  if(facade<1.5){
+   // Windows in a rendered wall, two storeys to a floor of eight metres, a few rooms lit.
+   vec2 k=vec2(3.2,3.7),g=vec2(run,wp.y-.2)/k,id=floor(g),u=fract(g),aa=vec2(foot)/k*.7+.01;vec2 e=smoothstep(vec2(.30,.24)+aa,vec2(.30,.24)-aa,abs(u-vec2(.5,.52)));
+   float lit=step(.74,hash(id+floor(t*3.)))*(.35+.8*hash(id*3.));o=mix(o,sheen+lit*vec3(.95,.60,.28),e.x*e.y*.94);
+  }else{
+   // Glass from floor to eaves with the lights on behind it: brightest at the ceiling, broken by posts and by what stands inside.
+   vec2 k=vec2(1.7,2.7),g=vec2(run,wp.y)/k,u=fract(g),aa=vec2(foot)/k*.7;float bar=min(smoothstep(.0,.05+aa.x,min(u.x,1.-u.x)),smoothstep(.0,.045+aa.y,min(u.y,1.-u.y)));bar=mix(bar,.86,sat(foot*1.2-.5));
+   float bay=hash(vec2(floor(run/6.8),floor(t.x*3.)+2.)),low=sat(1.-wp.y/2.3)*step(.45,noise(vec2(run*.7,wp.y*.4))+.5),in_=(.10+.34*bay+.20*step(.66,bay))*mix(1.,.35,low)*mix(.7,1.25,fract(wp.y/5.4));
+   o=mix(vec3(.07,.075,.08)*light,sheen*.8+in_*mix(vec3(1.,.70,.40),vec3(.92,.90,.80),bay),bar);
+  }}
  o+=lamp*base*3.;
  gl_FragColor=grade(air(o,wp),opacity);
 }`;
@@ -158,7 +164,12 @@ export class Jet {
 
 // ---- plants ----------------------------------------------------------------------------------------
 // Open ground: the airfield's north side is grazed and windswept, with trees only here and there.
-const cleared = (x, z, kind, dice) => (x > -420 && x < 40 && z > -2150 && z < -150 && kind < 4 && dice % 100 < 72) || (x > -150 && x < -60 && z > -1650 && z < -1360) || Math.min(Math.hypot(x - 178, z - 74), Math.hypot(x + 272, z - 102), Math.hypot(x + 820, z - 150)) < 46;
+const cleared = (x, z, kind, dice) => {
+  if (Math.min(Math.hypot(x - 178, z - 74), Math.hypot(x + 272, z - 102), Math.hypot(x + 820, z - 150)) < 46) return true;
+  // Open grass and heath along the field: next to nothing stands by the runway, then odd low scrub, then the country's own hedges.
+  const off = Math.hypot(Math.max(-60 - x, 0, x - 620), Math.max(-2250 - z, 0, z + 60)); if (off > 900) return false;
+  return dice % 1000 > (off < 1 ? 6 : off < 300 ? 14 + off * .10 : 44 + (off - 300) * 1.5) || (kind < 4 && off < 420 && dice % 7 > 0);
+};
 
 export function buildPlants(scene, index, data, atlas, { share = 1, reach = [5200, 1900] } = {}) {
   const corner = new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3), group = new THREE.Group(), cells = [];
@@ -203,13 +214,29 @@ void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a
 // ---- the airfield's buildings -----------------------------------------------------------------------
 export function buildAirfield(scene, kit, made, groundAt, { rows = [] } = {}) {
   const cache = {}, pick = (m) => cache[m] ||= m === 'tint' ? surface({ colour: [1, 1, 1], rough: .72, tinted: 1 }) : m === 'ribbed' ? surface({ colour: [1, 1, 1], metal: .25, rough: .5, tinted: 1 }) : m === 'cloth' ? surface({ colour: [1, 1, 1], rough: .95, tinted: 1 })
-    : m === 'lantern' ? surface({ colour: [.95, .80, .52], rough: .1, opacity: .85, lamp: .9 }) : surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r, facade: m === 'airport_render' ? 1 : 0 });
-  const put = (from, name, x, y, z, turn = 0) => { const g = assemble(from, name, pick); g.position.set(x, y, z); g.rotation.y = -turn * Math.PI / 180; g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); scene.add(g); };
-  for (const [name, x, z, turn] of [['tower', 370, -1175, 0], ['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0], ['jersey_airport', 0, 0, 0]]) put(kit, name, x, 0, z, turn);
-  for (const name of ['light', 'light_glass']) put(made, name, 2224.4, -72.2, 2592.4, 35);
-  put(made, 'sock', -30, 0, -520, 60); put(made, 'yard', 0, 0, 0);
+    : m === 'lantern' ? surface({ colour: [.95, .80, .52], rough: .1, opacity: .85, lamp: .9 }) : surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r });
+  cache.render = surface({ colour: [1, 1, 1], rough: .8, tinted: 1, facade: 1 }); cache.glazed = surface({ colour: [1, 1, 1], rough: .3, tinted: 1, facade: 2 });
+  // What stands still is joined by place and by material, so that a whole site costs a handful of draws.
+  const sites = new Map(), put = (from, name, x, y, z, turn = 0, site = 'airfield') => {
+    const m = new THREE.Matrix4().makeRotationY(-turn * Math.PI / 180).setPosition(x, y, z), parts = sites.get(site) || sites.set(site, new Map()).get(site);
+    for (const p of from.parts[name] || []) { if (!parts.has(p.material)) parts.set(p.material, []); parts.get(p.material).push([p.geometry, m]); }
+  };
+  for (const [name, x, z, turn] of [['tower', 370, -1175, 0], ['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0]]) put(kit, name, x, 0, z, turn);
+  for (const name of ['light', 'light_glass']) put(made, name, 2224.4, -72.2, 2592.4, 35, 'light');
+  put(made, 'sock', -30, 0, -520, 60); put(made, 'yard', 0, 0, 0); put(made, 'terminal', 0, 0, 0);
   for (const [x, z, turn] of [[-108, -1415, 84], [-110, -1500, 84], [-112, -1585, 84]]) put(made, 'shelter', x, groundAt(x, z) - .4, z, turn);
-  for (const [x, z] of [[178, 74], [-272, 102], [-820, 150]]) put(made, 'target', x, groundAt(x, z), z, 6);
+  for (const [x, z] of [[178, 74], [-272, 102], [-820, 150]]) put(made, 'target', x, groundAt(x, z), z, 6, 'range');
+  for (const [site, parts] of sites) for (const [name, list] of parts) { const mesh = new THREE.Mesh(joined(list), pick(name)); mesh.name = `${site} ${name}`; mesh.renderOrder = 1; mesh.matrixAutoUpdate = false; scene.add(mesh); }
+}
+function joined(list) {
+  const n = list.reduce((k, [g]) => k + g.attributes.position.count, 0), at = new Float32Array(n * 3), face = new Int8Array(n * 3), tone = new Uint8Array(n * 3), uv = new Float32Array(n * 2), index = []; let k = 0;
+  for (const [g, m] of list) {
+    const p = g.attributes.position.clone().applyMatrix4(m), q = g.attributes.normal, turn = new THREE.Vector3(), count = p.count;
+    at.set(p.array, k * 3); tone.set(g.attributes.color.array, k * 3); uv.set(g.attributes.uv.array, k * 2);
+    for (let i = 0; i < count; i++) { turn.fromBufferAttribute(q, i).transformDirection(m); for (let c = 0; c < 3; c++) face[(k + i) * 3 + c] = turn.getComponent(c) * 127; }
+    for (const i of g.index.array) index.push(i + k); k += count;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.BufferAttribute(face, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(tone, 3, true)); g.setIndex(index); return g;
 }
 
 // ---- granite ---------------------------------------------------------------------------------------
