@@ -35,8 +35,8 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
   0.61 m over the slice, 0.3 m at La Corbiere and 1.2 m over the rest. Below that is shader detail.
 - First frame target 12 MB: engine and place data about 1.5 MB compressed, sky under 2, puffs under 1,
   aircraft under 1, first tiles 3 to 4.
-- A tile is 1.4 MB in memory with its mips. 150 tiles: 210 MB on a desktop. A phone keeps 60 and stops a
-  level sooner: about 85 MB.
+- A tile is 1.4 MB in memory with its mips. 150 tiles: 210 MB on a desktop. A phone holds 48
+  to 120, packed, at 0.35 MB each.
 
 ## The slot
 
@@ -78,22 +78,19 @@ in 255 on average.
 Baked, so nothing to drop: sky light, ground occlusion, cloud lighting, tree and rock shading. There is no
 shadow pass and no post chain, and the one extra target is the small cloud picture, on either tier.
 
-Counts from the running page in headless Chrome, seven fixed views, phone drawn at 1266 x 585:
+Counts from the running page in headless Chrome on a GTX 1660, seven fixed views, phone drawn at 1266 x 585:
 
 | | Desktop, 1920 x 1080 | Phone |
 |---|---|---|
-| Triangles | 512k to 2,200k | 178k to 863k |
-| Draw calls | 150 to 271 | 130 to 209 |
-| Textures in memory, uncompressed with mips | 468 to 536 MB | 148 to 247 MB |
-| Sent before the first frame, compressed | 7.7 MB | 8.7 MB |
-| Sent by the time every part is ready | 11.5 to 12.4 MB | 11.6 MB |
+| Triangles | 631k to 2,274k | 278k to 975k |
+| Draw calls | 147 to 225 | 117 to 172 (was 130 to 209) |
+| Textures in memory, worked out from sizes | 602 to 683 MB | 142 to 152 MB (was 148 to 247) |
+| Sent before the first frame | 8.1 MB | 8.9 MB |
+| Sent by the time every part is ready | 14.4 MB | 13.2 MB |
 
-The most triangles on either are at the lighthouse reef, where the granite blocks are.
-
-The texture figure is worked out from sizes, not read from a driver. The next steps are a
-compressed GPU format for the ground tiles (a quarter of the memory or less) and fewer granite blocks. The
-phone also sends more than it should: the plant and cloud files want phone copies. None of it has been tried
-on a real phone.
+The texture figure now counts tiles held ready for use again, which the older one left out. The most triangles on
+either are at the lighthouse reef, where the granite blocks are. The phone still sends the desktop's plant and cloud
+files. None of it has been tried on a real phone.
 
 ## Frame times
 
@@ -103,13 +100,19 @@ passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, plain, twice | 7.4, 7.4 ms | 10.1, 10.0 ms | 11.7, 11.4 ms | 16, 11 | 30, 30 ms |
-| Desktop, hard, twice | 7.7, 7.8 ms | 10.2, 10.2 ms | 11.8, 11.6 ms | 12, 9 | 31, 33 ms |
-| Phone parts, 1266 x 585, plain | 7.6 ms | 9.2 ms | 10.1 ms | 7 | 26 ms |
-| Phone parts, hard | 7.3 ms | 9.1 ms | 10.1 ms | 6 | 26 ms |
-| Desktop, held for 300 frames, seven views | 6.0 to 8.2 ms | 7.9 to 9.2 ms | 8.4 to 11.7 ms | 0 or 1 | 9 to 23 ms |
+| Desktop, 1920 x 1080, plain | 8.1 ms | 10.4 ms | 13.0 ms | 15 | 32 ms |
+| Desktop, hard | 8.0 ms | 10.8 ms | 12.9 ms | 21 | 36 ms |
+| Phone parts, 1266 x 585, plain | 7.5 ms | 11.7 ms | 14.0 ms | 14 | 28 ms |
+| Phone parts, hard | 7.5 ms | 11.1 ms | 12.9 ms | 17 | 31 ms |
+| Desktop, held for 300 frames, seven views | 6.2 to 8.2 ms | 8.0 to 9.4 ms | | 0 or 1 | 9 to 62 ms |
+| Phone parts, held, seven views | 6.0 to 7.9 ms | 7.3 to 9.3 ms | | 0 or 1 | 8 to 30 ms |
+| Nothing drawn, for the floor | 3.1 ms | 3.3 ms | | | 109 ms |
 
-The phone parts take as long as the desktop's on this card, so these times say little about a phone.
+Why the phone parts take as long as the desktop's: they are not held up by the page, whose own work is 1.1 ms of the
+7.5, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
+pixels and a third of the triangles to draw and still takes as long, which fits a card that lowers its clock when a paced 60
+frames a second leaves it idle. That is a reading and not a measurement: a run without the pacing, or one that logs
+the clock, would settle it. These times therefore say nothing about a phone.
 
 Earlier runs stalled for 100 to 500 ms several times a flight. The timer made a new message channel for every
 wait, thousands a second, and each stall was the browser clearing them away: the heap fell by 10 to 39 MB in
