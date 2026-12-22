@@ -7,6 +7,8 @@ Sources
   Mi-24: fuselage 17.5 m, 6.5 m across the stub wings, 17.2 m main rotor, retractable undercarriage,
     three-bladed tail rotor on the left of the fin (Wikipedia, Mil Mi-24). Sections by eye.
   ASRAAM: 2.9 m by 166 mm (MBDA product sheet, as before).
+  MiG-15 and Tu-95MS: length and span as published, the rest by eye; see their functions.
+  Tug, Land Rover and crash tender: typical of their kinds, by eye, not one make's figures.
   Practice coaster: an invented 62 m ship; only its shape is refined.
 """
 import json
