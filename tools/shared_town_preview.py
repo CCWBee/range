@@ -1,6 +1,6 @@
 """Pictures of the shared town data, drawn offscreen for judging by eye.
 
-    python tools/shared_town_preview.py [island] [sthelier] [bay] [districts] [bay900] [esplanade300] [landmarks]
+    python tools/shared_town_preview.py [island] [sthelier] [bay] [districts] [harbour] [bay900] [esplanade300] [landmarks]
 
 Writes out/town/*.jpg. Plans have north near the top. The light in them comes out of the packed files, not out of
 the scripts that made them, so a wrong layout shows here.
@@ -13,7 +13,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from shared_town_common import OUT, ROOT
+from shared_town_common import OUT, ROOT, SEA as SEA_LEVEL
 from shared_town_light import read_table
 from shared_town_map import world
 
@@ -208,7 +208,117 @@ def harbour():
     save(picture, 'harbour')
 
 
+def oblique(name, eye, at, fov, box, size=(1920, 1080), exposure=5., seconds=600.):
+    """The town in perspective: ground under the light map, walls with their windows, lamps, cars, boats and streaks."""
+    import shared_town_scene as t
+    from shared_town_common import SEA
+    from shared_town_sea import hull
+    m, w = manifest(), world()
+    c = m['lightcolour']
+    grid = np.frombuffer(gzip.decompress((OUT / c['file']).read_bytes()), 'u1').reshape(c['size'][1], c['size'][0]) / 255
+    warm = np.stack([np.interp(grid, np.linspace(0, 1, 4), [r[k] for r in c['ramp']]) for k in range(3)], -1)
+    s = t.Scene(size)
+    s.textures(light_map(), c['ramp'], warm, (*c['origin'], c['size'][0] * c['step'], c['size'][1] * c['step']))
+    s.look(eye, at, fov)
+    v, index = t.terrain(box, 12)
+    s.shade(v, index, pooled=.3)
+    v, index = t.terrain((2700, 4050, -6350, -5300), 3)          # quays and breakwaters are only a few metres wide
+    v[:, 1] += .15
+    s.shade(v, index, pooled=.3)
+    s.water()
+    from shapes import clockwise, triangulate
+    solid, tarmac = [], []
+    from shared_town_common import CARRIAGEWAY, WIDTH, ground
+    from shared_town_map import walk
+    for p in w.piers:
+        q = clockwise(list(p.simplify(.4).exterior.coords))
+        if not (box[0] < p.centroid.x < box[1] and box[2] < p.centroid.y < box[3]):
+            continue
+        y = float(np.median(ground(q)[:, 0])) + .1
+        t.flat_piece(solid, triangulate(q), [(x, y, z) for x, z in q], (.2, .19, .17))
+        for a, b in zip(q, q[1:] + q[:1]):
+            t.flat_piece(solid, [(0, 1, 2), (0, 2, 3)], [(a[0], SEA - 1, a[1]), (a[0], y, a[1]), (b[0], y, b[1]), (b[0], SEA - 1, b[1])], (.16, .15, .13))
+    b = read_table('berths')
+    for x, z, a, l, wide, mast in zip(b['x'], b['z'], b['heading'], b['length'], b['beam'], b['mast']):
+        x, z, a, l, wide = map(float, (x, z, a, l, wide))
+        if not (box[0] < x < box[1] and box[2] < z < box[3]):
+            continue
+        q = clockwise(list(hull(x, z, a, l, wide).exterior.coords))
+        top = SEA + (1.4 if l < 60 else 22)
+        t.flat_piece(solid, triangulate(q), [(i, top, j) for i, j in q], (.5, .5, .48))
+        for i, j in zip(q, q[1:] + q[:1]):
+            t.flat_piece(solid, [(0, 1, 2), (0, 2, 3)], [(i[0], SEA, i[1]), (i[0], top, i[1]), (j[0], top, j[1]), (j[0], SEA, j[1])], (.42, .42, .42))
+        if mast:
+            t.flat_piece(solid, [(0, 1, 2), (0, 2, 1)], [(x - .12, top, z), (x, top + float(mast), z), (x + .12, top, z)], (.5, .5, .5))
+    s.shade(np.array(solid, 'f4'), pooled=.3)
+    walls, roofs = t.town(box)
+    s.windows(walls, m['buildings']['merge'], m['buildings']['unit'])
+    s.shade(np.array(roofs, 'f4'), pooled=0.)
+    s.shade(t.landmark_rows(), pooled=0.)
+    k = read_table('streaks')
+    shown = (k['x'] > box[0]) & (k['x'] < box[1]) & (k['z'] > box[2]) & (k['z'] < box[3])
+    streaks = s.reflections({n: v[shown] for n, v in k.items()})
+    lamps = read_table('lamps')
+    near = (lamps['x'] > box[0]) & (lamps['x'] < box[1]) & (lamps['z'] > box[2]) & (lamps['z'] < box[3])
+    p = np.stack([lamps['x'], lamps['ground'] + lamps['height'], lamps['z']], -1)
+    s.lights(p[near], lamps['colour'][near], lamps['lumens'][near] / math.tau)
+    # Cars: a pair of headlamps from ahead and tail lamps from behind.
+    cars, table = read_table('traffic'), np.frombuffer(gzip.decompress((OUT / 'paths.bin.gz').read_bytes()), '<f4').reshape(-1, 4)
+    f = (cars['phase'] * cars['count'] + seconds / m['paths']['step']) % cars['count']
+    i = np.minimum(f.astype(int), cars['count'].astype(int) - 1)
+    a, q = table[cars['start'].astype(int) + i], table[cars['start'].astype(int) + (i + 1) % cars['count'].astype(int)]
+    at_ = a[:, :3] + (q[:, :3] - a[:, :3]) * (f - i)[:, None] + [0, .7, 0]
+    inside = (at_[:, 0] > box[0]) & (at_[:, 0] < box[1]) & (at_[:, 2] > box[2]) & (at_[:, 2] < box[3])
+    a, at_ = a[inside], at_[inside]
+    way = np.array(eye) - at_
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    facing = way[:, 0] * np.cos(a[:, 3]) + way[:, 2] * np.sin(a[:, 3])
+    head = np.clip(facing, 0, 1) ** 3
+    s.lights(at_, np.where(facing[:, None] > 0, [1., .9, .74], [1., .05, .02]), np.where(facing > 0, 60 + 2600 * head, 26 * np.abs(facing) + 6))
+    image = s.picture()
+    save(finish(image, exposure), name)
+    return dict(walls=len(walls) // 3, roofs=len(roofs) // 3, streaks=streaks)
+
+
+def bay900():
+    print(oblique('bay900', (4550, SEA_LEVEL + 900, -2900), (2850, -90, -5500), 38, (0, 5200, -9400, -1800)))
+
+
+def esplanade300():
+    print(oblique('esplanade300', (2500, SEA_LEVEL + 300, -5330), (2830, -80, -5985), 55, (900, 4600, -8200, -4000)))
+
+
+def landmarks():
+    """Each landmark by itself in even light, with its height, on one sheet."""
+    import shared_town_scene as t
+    sites = json.loads((OUT / 'landmarks.json').read_text(encoding='utf-8'))['sites']
+    cell = 380
+    columns = 7
+    sheet = Image.new('RGB', (columns * cell, math.ceil(len(sites) / columns) * cell))
+    s = t.Scene((cell, cell))
+    s.textures(light_map(), [(1, 1, 1)] * 4, np.zeros((2, 2, 3)), (0, 0, 1, 1))
+    for k, site in enumerate(sites):
+        v = t.landmark_rows([site['name']])
+        lo, hi = v[:, :3].min(0), v[:, :3].max(0)
+        lo[1] = site['position'][1]
+        c, r = (lo + hi) / 2, np.linalg.norm(hi - lo) / 2
+        s.look(c + np.array([.78, .42, .62]) * r * 3.6, c, 36)
+        s.target.clear(.0006, .0008, .0012, 1.)
+        # Faces seen from behind come out magenta.
+        n, away = np.cross(v[1::3, :3] - v[::3, :3], v[2::3, :3] - v[::3, :3]), np.array(s.eye) - v[::3, :3]
+        back = np.repeat((n * away).sum(1) < 0, 3)
+        v[back, 6:9] = (1, 0, 1)
+        s.ctx.enable(t.moderngl.CULL_FACE)
+        s.shade(v)
+        s.ctx.disable(t.moderngl.CULL_FACE)
+        tile = finish(s.picture(), 34.)
+        label(tile, [], (10, 10))
+        ImageDraw.Draw(tile).text((12, 10), f"{site['name']}\n{site['height']} m, {site['indices'] // 3} triangles", fill=(235, 238, 240))
+        sheet.paste(tile, (k % columns * cell, k // columns * cell))
+    save(sheet, 'landmarks')
+
+
 if __name__ == '__main__':
-    names = sys.argv[1:] or ['island', 'sthelier', 'bay', 'districts', 'bay900', 'esplanade300', 'landmarks']
+    names = sys.argv[1:] or ['island', 'sthelier', 'bay', 'districts', 'harbour', 'bay900', 'esplanade300', 'landmarks']
     for each in names:
         globals()[each]()

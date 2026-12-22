@@ -69,9 +69,11 @@ export function wallLight(b, along, up, distance, merge, unit) {
   const bay = b.wall / b.columns, rise = b.height / b.storeys, f = forms(distance, merge);
   const column = Math.min(b.columns - 1, Math.floor(along / bay)), storey = Math.min(b.storeys - 1, Math.floor(up / rise));
   const u = along / bay - column, v = up / rise - storey;
-  let light = f.glow * b.glow / (b.wall * b.height) + f.storeys * b.storeyLight[storey] / (b.wall * rise);
-  // The opening: the middle two fifths of a bay, from a third of the way up the storey to four fifths.
-  if (f.panes && u >= .3 && u < .7 && v >= .32 && v < .8) light += f.panes * pane(b, storey, column) / (bay * .4 * rise * .48);
+  let light = f.glow * b.glow / (b.wall * b.height);
+  // Openings lie from a third of the way up a storey to four fifths, and take the middle two fifths of a bay.
+  if (v < .32 || v >= .8) return light * unit;
+  light += f.storeys * b.storeyLight[storey] / (b.wall * rise * .48);
+  if (f.panes && u >= .3 && u < .7) light += f.panes * pane(b, storey, column) / (bay * .4 * rise * .48);
   return light * unit;
 }
 

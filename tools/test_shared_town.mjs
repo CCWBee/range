@@ -345,5 +345,35 @@ test('a streak lies on open water, on the line from its lamp to the eye', (t) =>
   return seen < 500 ? `only ${seen} streaks` : wrong < seen * 0.1 ? '' : `${wrong} of ${seen} streaks on land`;
 }, mirrors, (t) => { t.open.fill(65535); return t; });
 
+// ---- Landmarks ----
+const marks = JSON.parse(readFileSync(DIR + 'landmarks.json', 'utf8')), body = town.landmarks;
+{
+  const raw = unzip(body.file), view = new DataView(raw), index = new Uint16Array(raw, body.indexOffset);
+  const corner = (s, k) => { const at = (index[s.firstIndex + k] + s.baseVertex) * body.stride; return [0, 4, 8].map((o) => view.getFloat32(at + o, true)).concat([12, 13, 14].map((o) => view.getInt8(at + o) / 127)); };
+  const good = { corner };
+  test('every face of a landmark looks outwards', ({ corner: at }) => {
+    // Along each edge two faces run opposite ways, and the solid they bound has a positive volume.
+    const wrong = [];
+    for (const s of marks.sites) for (const p of s.pieces) {
+      let volume = 0; const edges = new Map(), first = at(s, p.first);
+      for (let k = p.first; k < p.first + p.count; k += 3) {
+        const [a, b, c] = [0, 1, 2].map((i) => at(s, k + i)), u = [0, 1, 2].map((i) => b[i] - a[i]), v = [0, 1, 2].map((i) => c[i] - a[i]);
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        volume += n[0] * (a[0] - first[0]) + n[1] * (a[1] - first[1]) + n[2] * (a[2] - first[2]);
+        if (n[0] * a[3] + n[1] * a[4] + n[2] * a[5] <= 0) wrong.push(`${s.name} ${p.name} normal`);
+        for (const [q, r] of [[a, b], [b, c], [c, a]]) { const key = [q, r].map((w) => w.slice(0, 3).map((x) => x.toFixed(3)).join()).join('|'); edges.set(key, (edges.get(key) || 0) + 1); }
+      }
+      if ([...edges.values()].some((e) => e > 1)) wrong.push(`${s.name} ${p.name} edge`);
+      if (volume <= 0 && !['parapet'].includes(p.name)) wrong.push(`${s.name} ${p.name} inside out`);
+    }
+    return wrong.length ? `${wrong.length}: ${[...new Set(wrong)].slice(0, 5).join('; ')}` : '';
+  }, good, () => ({ corner: (s, k) => corner(s, k % 3 === 1 ? k + 1 : k % 3 === 2 ? k - 1 : k) }));
+  test('landmarks have their stated height, stand on the ground and replace mapped buildings', ({ corner: at }) => say(marks.sites.filter((s) => {
+    let top = -99, low = 99; for (let k = 0; k < s.indices; k++) { const y = at(s, k)[1]; top = Math.max(top, y); low = Math.min(low, y); }
+    return Math.abs(top - s.height) > 2.6 || low > -1 || Math.abs(s.position[1] - terrainHeight(s.position[0], s.position[2])) > 5 || !s.replaces.every((id) => houses.flags[rowOf.get(id)] & 8);
+  }).length, 'landmarks wrong'), good, () => ({ corner: (s, k) => corner(s, k).map((v, i) => (i === 1 ? v * 1.2 : v)) }));
+  test('landmarks keep within 20,000 triangles', (d) => (d.triangles <= 20000 && marks.sites.reduce((n, s) => n + s.indices / 3, 0) === body.triangles ? '' : `${d.triangles} triangles`), { triangles: body.triangles }, () => ({ triangles: 20001 }));
+}
+
 console.log(failed ? `${failed} failed` : 'All shared town checks passed');
 process.exit(failed ? 1 : 0);

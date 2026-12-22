@@ -470,6 +470,18 @@
    "yard"
   ]
  },
+ "landmarks": {
+  "file": "landmarks.bin.gz",
+  "sites": "landmarks.json",
+  "stride": 16,
+  "vertices": 16666,
+  "layout": "position f32 x 3 (metres from the site), normal i8 x 3 (of 127), material u8",
+  "indexOffset": 266656,
+  "index": "u16, relative to baseVertex",
+  "triangles": 9895,
+  "trianglesWithoutDetail": 4255,
+  "gpuBytes": 326028
+ },
  "light4": {
   "file": "light4.bin.gz",
   "origin": [
