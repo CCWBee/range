@@ -54,6 +54,7 @@ fewer parts, not a second renderer.
 | Part | Desktop | Phone |
 |---|---|---|
 | Sky panorama | 8192 across | 4096 across |
+| Shore map, aircraft paint | 4096, 2048 | 2048, 1024 |
 | Ground tiles | down to 0.3 m a pixel, all round to 900 m | one level sooner, all round to 220 m |
 | Ground mesh | full grid near | half grid near, quarter grid beyond |
 | Trees and hedges | all, to 5.2 km and 1.9 km | 45 per cent, to 2.6 km and 0.9 km |

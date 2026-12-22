@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id), canvas = $('view'), say = (text) 
 const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
-  ? { ratio: 1.5, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 60, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false }
+  ? { ratio: 1.5, most: 1024, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false }
   : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 110 }, grass: 34000, chimneys: true };
 
 const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -38,8 +38,11 @@ addEventListener('resize', resize); resize();
 
 // ---- loading ---------------------------------------------------------------------------------------
 const data = new URL('./data/', import.meta.url).href, textures = [];
-async function picture(url, { repeat = false, mip = true, flip = false } = {}) {
-  const image = await new THREE.ImageLoader().loadAsync(url), t = new THREE.Texture(image);
+async function picture(url, { repeat = false, mip = true, flip = false, most = 8192 } = {}) {
+  let image = await new THREE.ImageLoader().loadAsync(url);
+  // A phone holds the larger maps at half their width.
+  if (image.width > most) image = await createImageBitmap(image, { resizeWidth: most, resizeHeight: Math.round(image.height * most / image.width), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const t = new THREE.Texture(image);
   t.flipY = flip; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; renderer.initTexture(t);
   textures.push([url.split('/').pop(), image.width * image.height * 4 * (mip ? 4 / 3 : 1)]); return t;
@@ -52,8 +55,8 @@ if (!wide) TIER.skyTexel = 4096;
 shared.skyTexel.value = TIER.skyTexel;
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
 const [sky, kit, made, paint, shade, far, near, place, volume, verge] = await Promise.all([
-  picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp'),
-  picture(data + 'shade.png'), picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false }),
+  picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
+  picture(data + 'shade.png'), picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), land.start(),
 ]);
 shared.sky.value = sky;
