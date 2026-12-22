@@ -60,12 +60,12 @@ Lighting: `rgb = dark * (sky from above and a little from all round + slot by it
 
 | Blast | In time | Most puffs, desktop and phone (share 0.3) |
 | --- | --- | --- |
-| `fuel`, 9 s | a fireball, half as bright every 0.34 s, rises and rolls; black smoke with an orange belly climbs from 0.35 s; the ground burns to 7 s | 43, 12 |
+| `fuel`, 11 s | a fireball, half as bright every 0.34 s, rises and rolls; black smoke with an orange belly climbs from 0.35 s; the ground burns to 7 s | 43, 12 |
 | `soil`, 6 s | a flash of 0.3 s; earth thrown up in jets that fall by 2.5 s; tan dust hangs and thins | 50, 15 |
 | `masonry`, 8 s | flash; pale burst; a low bank rolls outwards from 0.2 s | 42, 11 |
 | `gun`, 1.6 s | a spark of 0.09 s, a spurt, a small puff | 7, 3 |
 | `missile`, 5 s | a bright motor point lays puffs stretched along the path; they widen and thin | 60, 18 |
-| `water`, 7 s | a dome in the first half second; a column to 1.7 s; a curtain that falls from 1.5 s; mist on the surface | 41, 11 |
+| `water`, 7.2 s | a dome in the first half second; a column to 1.7 s; a curtain that falls from 1.5 s; mist on the surface | 41, 11 |
 
 Pass `path(seconds)` to `puffsAt` for the missile's own flight. `src/damage.js` still decides what was hit. The seconds, sizes and colours in `smoke.recipes.json` are our own judgement and are edited there by hand; the build copies them into `smoke.json`.
 

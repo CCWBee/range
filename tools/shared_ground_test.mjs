@@ -105,8 +105,13 @@ if (!only || only === 'smoke') {
   const copy = (change) => { const t = structuredClone(info); change(t); return t; }, every = (i, n, f, share = 1) => { for (let t = 0; t <= i.blasts[n].lasts + .001; t += .05) f(puffsAt(i, n, t, { share }), t); };
   hold('no blast has more than 80 puffs at once, or 24 on a phone', (i) => { for (const n of names) for (const [share, most] of [[1, 80], [.3, 24]]) { let m = 0; every(i, n, (p) => { m = Math.max(m, p.length); }, share); if (m > most) return `${n} ${m}`; } return ''; },
     info, { 'three times the smoke': copy((i) => { i.blasts.fuel.parts[1].count *= 3; }) });
-  hold('each blast begins at once, and is over when it says', (i) => { for (const n of names) { if (!puffsAt(i, n, .04).length) return `${n} has no start`; for (let t = i.blasts[n].lasts + 6; t < i.blasts[n].lasts + 14; t += .5) if (puffsAt(i, n, t).length) return `${n} is still there at ${t}`; const late = puffsAt(i, n, i.blasts[n].lasts); if (late.some((p) => p.fire > 1)) return `${n} still burns`; } return ''; },
-    info, { 'a part that starts late': copy((i) => { for (const p of i.blasts.gun.parts) p.when = [1, 1.1]; }) });
+  // Whoever draws a blast may drop it at `lasts`, so nothing may be left by then, whatever the seed or the share.
+  hold('each blast begins at once, and nothing of it is left when it says it is over', (i) => {
+    for (const n of names) {
+      if (!puffsAt(i, n, .04).length) return `${n} has no start`;
+      for (const share of [1, .3]) for (let seed = 1; seed <= 40; seed++) for (const after of [0, .05, .5, 3, 9]) { const left = puffsAt(i, n, i.blasts[n].lasts + after, { seed, share }).length; if (left) return `${n}: ${left} puffs ${after} s after its ${i.blasts[n].lasts} s, seed ${seed}, share ${share}`; }
+    } return '';
+  }, info, { 'a part that starts late': copy((i) => { for (const p of i.blasts.gun.parts) p.when = [1, 1.1]; }), 'a blast that says it is over early': copy((i) => { i.blasts.fuel.lasts -= 2; }) });
   hold('the same moment always gives the same puffs, and a moment later nearly the same', (i) => { for (const n of names) { if (JSON.stringify(puffsAt(i, n, .7)) !== JSON.stringify(puffsAt(i, n, .7))) return n; for (let t = .1; t < 4; t += .3) { const a = puffsAt(i, n, t), b = puffsAt(i, n, t + .001); if (a.length === b.length) for (let k = 0; k < a.length; k++) if (a[k].part === b[k].part && Math.hypot(a[k].x - b[k].x, a[k].y - b[k].y, a[k].z - b[k].z) > .08) return `${n} jumps at ${t}`; } } return ''; },
     info, { 'a throw at the speed of sound': copy((i) => { i.blasts.soil.parts[1].speed = [340, 340]; }) });
   const high = (n, part, t) => Math.max(...puffsAt(info, n, t).filter((p) => p.part === part).map((p) => p.y), -99);
