@@ -2,6 +2,17 @@
 
 ## Where it stands
 
+22 December 2026, branch `feat/wyvern` (spec `docs/specs/2026-12-22-wyvern-rebuild.md`), not merged or pushed: the
+Wyvern is rebuilt from measured sources with its own painted skin, working undercarriage, control surfaces, flaps, contra-rotating
+propellers that blur, and stores on rails and crutches. `src/wyvern.js` holds its hinges and mounts as plain figures, for
+a renderer that takes the aircraft over. Working choices, the agent's and open to change: the scheme and the serial WP350 (a number the
+type was never given), flaps that run out with the wheels because there is no flap control, `coordination` and `elevatorGain` in the
+Wyvern's figures, and a tilt in `src/camera.js` that keeps either aircraft inside the top and bottom of the picture in a fast turn.
+Found on the Typhoon and left alone, for Charles to say: its rudder is drawn turning the wrong way, its wheels turn
+backwards, and its elevons slam 50 degrees from side to side about three times a second when held back near the stall.
+`feat/look-merge` also changes `src/aircraft.js`, `src/effects.js`, `CLAUDE.md` and this file, so expect conflicts there: in `aircraft.js` the
+Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
+
 21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
 pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome
 in fixed steps and draws between them; `src/damage.js` puts every store on hit points; the two tiers' hints

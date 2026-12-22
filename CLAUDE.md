@@ -53,6 +53,13 @@ thesis, tokens and the primitive registry.
   estimate. `tools/model_coast.py` puts them into the blend and exports, in one Blender run of about
   two minutes; it can be run again. `assets/bunkers.json` (from `tools/prepare_bunkers.py`) lists the
   mapped buildings that are not houses, which the settlement leaves out.
+- The Wyvern: `tools/wyvern_models.py` holds every part as plain geometry with its place on the painted skin, its
+  hinge and its mounts (sources and estimates at its head). `python tools/wyvern_skin.py` paints
+  `textures/wyvern_skin.png`, `wyvern_bump.png` and `wyvern_orm.png` from those shapes in about 70 s, so run it again after a
+  shape or a chart moves. `blender -b assets/RANGE.blend -P tools/model_wyvern.py` puts the parts in and
+  exports; `python tools/model_wyvern.py --preview out/preview/library.json` does it without Blender, and `--report`
+  prints the mounts. `src/wyvern.js` assembles it: hinges from the library's `pivots`, mounts in
+  `WYVERN_MOUNTS`, `gearStages` for the order of doors and legs, and a disc in place of the blades once they blur.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
 - `concepts/`: the five concept frames the demo is matched against. `screenshots/`: the matching
@@ -93,7 +100,7 @@ no pill labels, no decorative dots, no emoji icons.
   must throw. `tools/test_airframes.mjs` (chained) flies the Typhoon and asserts the figures
   pinned from before the airframe table, then calls the renderer modules that read the table.
   Also chained: `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
-  its wheels), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
+  its wheels, a hard turn and a held stall), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
   `test_damage.mjs` (every store on every kind of target) and `test_tiers.mjs` (the desktop's and the
   phone's hints speak, fall silent and turn for home on the same conditions).
   `tools/test_hud.mjs` (chained, on a stand-in DOM) holds the HUD to no writes when nothing changed and
@@ -170,6 +177,10 @@ no pill labels, no decorative dots, no emoji icons.
   `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
   whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py
   --strip-uv` applies that to the packed library in place when the export is not in the tree.
+- A sortie with numbers: `node tools/probe_sortie.mjs [typhoon|wyvern] [--hz 60] [--verbose]` flies taxi, take-off, hard
+  turns, stall, dive with rockets, torpedo and landing through the real clock, instructor, camera and model, and
+  prints control reversals, jerk, g and where the aircraft stands in the picture. `node tools/qa_wyvern.mjs --out DIR [--dist DIR]`
+  photographs the Wyvern in the built pages (angles, gear, beside the Typhoon, chase) with its draw calls, through the runner only.
 - Look at a model without a browser or Blender: `python tools/model_sheet.py --out sheet.png --tile
   "label|asset,asset|azimuth,elevation,zoom,x,y,z"` draws the packed library with an offscreen OpenGL
   context (needs moderngl) and paints a face seen from behind magenta. `python tools/preview_models.py
@@ -241,6 +252,10 @@ no pill labels, no decorative dots, no emoji icons.
   true positions back before the next step. Anything new that moves in the step and is looked at closely
   carries a `previousPosition` and joins the lists `frame()` passes to `present`. The check is the spread
   of drawn movement in `tools/test_sim.mjs`.
+- An aircraft whose elevators flap from stop to stop when held back near the stall: the pitch loop's gain is too high for that
+  wing's size, and the rate limit turns it into a cycle. `aero.elevatorGain` in `src/airframes.js` sets it for each airframe; the
+  check is the swing count in `tools/test_wyvern.mjs`. The Typhoon still does it (`probe_sortie.mjs typhoon --verbose`, the stall).
+- `model_wyvern.py` runs in Blender's own Python, which has numpy and no scipy.
 - A tail wheel is leg 0, the steered third wheel, as the nose wheel is; `gear.tailwheel` turns its steering
   round and changes the instructor's roll-out, which holds the tail up until the wing is done flying.
 - Shader chunk injections go through `inject()` in `src/loader.js`, never a bare
