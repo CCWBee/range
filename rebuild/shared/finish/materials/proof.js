@@ -30,7 +30,7 @@ vec3 face;vec3 lit(vec3 base,vec3 normal,float rough,float metal,float occ){DayL
 #define TILE_LIGHT (fill(N)*2.4)
 `;
 // The true light is a dusk one. The page is held open a little longer than the game, sky and ground alike, so that a surface can be judged.
-const STOP = day ? '2.4*' : '', sky = buildSky(scene); sky.material.fragmentShader = sky.material.fragmentShader.replace('grade(', `grade(${STOP}`);
+const STOP = day ? '2.4*' : '', sky = buildSky(scene); let found = false; sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor=grade(', () => { found = true; return `gl_FragColor=grade(${STOP}`; }); if (!found) throw new Error('the sky has no grade to hold open');
 const sets = await Materials.load(renderer, { size: +(query.get('size') || 1024) }), names = sets.sets.map((s) => s.name); stage('small sets');
 
 // How each set stands: level ground, a roof at 40 degrees or a wall. X runs along it and Y climbs it.

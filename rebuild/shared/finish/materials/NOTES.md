@@ -92,7 +92,7 @@ A set at 1024 is 11.2 MB on the card, so `only` matters on a page that needs thr
 
 `python tools/finish_materials.py [--only sand,slate] [--sheet DIR] [--check]` draws the sets from code, about two minutes for all.
 `node tools/test_finish_materials.mjs` checks the files on any machine; with `--browser` it reads the shader's own numbers back,
-measures repeat, sparkle and glint, and takes the pictures. For looking: `index.html?set=grass`, `&size=512`, `&light=simple`.
+measures repeat, sparkle and glint, and takes the pictures. For looking: `index.html?set=grass`, `&size=512`, `&light=simple`. Under the shared light the page multiplies its whole picture by 2.4, since the true dusk is too dark to judge a surface by.
 For comparing, define `MAT_PLAIN_TILES` (no random placing) or `MAT_NO_SPREAD` (no lost slope in the roughness) before the code.
 
 ## Choices open to change
