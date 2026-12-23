@@ -88,6 +88,18 @@ place and turn (slate only by whole slates and even courses), which meet by heig
 
 A set at 1024 is 11.2 MB on the card, so `only` matters on a page that needs three. The first draw needs `small.bin.gz` alone.
 
+## Cost
+
+A whole 1920 by 1080 picture on a GTX 1660, median milliseconds added to the same picture with the sets' mean values only:
+
+| | 1024 | 512 |
+|---|---|---|
+| one set, looked down on or along | 0.1 to 0.6 | 0.1 to 0.45 |
+| concrete under the painted pavement maps | 0.4 to 0.7 | 0.4 to 0.6 |
+| land with heath and grass blended | 1.0 to 1.8 | 1.0 to 1.1 |
+
+Standing on blended ground is the dear case. Take 512 there first if time is short.
+
 ## Make and test
 
 `python tools/finish_materials.py [--only sand,slate] [--sheet DIR] [--check]` draws the sets from code, about two minutes for all.
