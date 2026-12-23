@@ -140,9 +140,9 @@ Surface matAt(int kind,vec2 p,vec2 dx,vec2 dy,vec3 X,vec3 Y){
   vec2 u=vec2(way[i].x*dx.x-way[i].y*dx.y,way[i].y*dx.x+way[i].x*dx.y)/size,o=vec2(way[i].x*dy.x-way[i].y*dy.y,way[i].y*dy.x+way[i].x*dy.y)/size;
   c[i]=textureGrad(matColour,uv[i],u,o);float n=near[i]-.07;w[i]=n*n*n*exp2(7.*(c[i].a-.5));
  }
- w/=w.x+w.y+w.z;vec4 a=vec4(0.),b=vec4(0.);vec2 slope=vec2(0.);
+ w/=w.x+w.y+w.z;w*=step(.03,w);w/=w.x+w.y+w.z;vec4 a=vec4(0.),b=vec4(0.);vec2 slope=vec2(0.);
  for(int i=0;i<3;i++){
-  if(w[i]<.004)continue;
+  if(w[i]<=0.)continue;
   vec2 u=vec2(way[i].x*dx.x-way[i].y*dx.y,way[i].y*dx.x+way[i].x*dx.y)/size,o=vec2(way[i].x*dy.x-way[i].y*dy.y,way[i].y*dy.x+way[i].x*dy.y)/size;
   vec4 d=textureGrad(matData,uv[i],u,o);vec2 g=(d.xy-128./255.)*2.*form.w;d.z*=d.z;d.z*=d.z;a+=w[i]*c[i];b+=w[i]*d;slope+=w[i]*vec2(way[i].x*g.x+way[i].y*g.y,way[i].x*g.y-way[i].y*g.x);
  }

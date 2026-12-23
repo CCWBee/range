@@ -22,7 +22,7 @@ DayLight l = dayLight(s.base, matNormal(s, N), N, V, matRough(s), s.metal, s.occ
 // Ground with a colour and roughness painted for the whole area: keep them, add the near detail
 s = matOver(matGround(MAT_CONCRETE, p.xz), MAT_CONCRETE, areaColour, areaRoughness);
 
-// Grass growing over tarmac, by height; k from 0 to 1
+// Grass growing over tarmac, by height; k from 0 to 1. Leave out the set that does not show: skip the first where k is 1, the second where it is 0.
 s = matBlend(matGround(MAT_ASPHALT, p.xz), matGround(MAT_GRASS, p.xz), k);
 
 // A shape that faces every way: walls, rocks, an aircraft

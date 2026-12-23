@@ -57,7 +57,7 @@ const BODY = {
 #ifdef BARE
  s=matMean(MAT_HEATH);s.base=area;s.lost=0.;
 #else
- float green=smoothstep(-.10,.10,(area.g-area.r)/(area.g+area.r));s=matOver(matAt(MAT_HEATH,wp.xz,dx,dy,vec3(1,0,0),vec3(0,0,1)),MAT_HEATH,area,.9);if(green>0.)s=matBlend(s,matOver(matAt(MAT_GRASS,wp.xz,dx,dy,vec3(1,0,0),vec3(0,0,1)),MAT_GRASS,area,.9),green);
+ float green=smoothstep(-.10,.10,(area.g-area.r)/(area.g+area.r));Surface g;if(green<1.)s=matOver(matAt(MAT_HEATH,wp.xz,dx,dy,vec3(1,0,0),vec3(0,0,1)),MAT_HEATH,area,.9);else s=matMean(MAT_HEATH);if(green>0.){g=matOver(matAt(MAT_GRASS,wp.xz,dx,dy,vec3(1,0,0),vec3(0,0,1)),MAT_GRASS,area,.9);s=matBlend(s,g,green);}
 #endif
  s=matWet(s,MAT_HEATH,t.a*.5*part,N);${END}`,
   meet: `void main(){vec3 N=vec3(0,1,0);vec2 dx=dFdx(at),dy=dFdy(at);float k=clamp(at.x/3.2+.5+.12*matSlow(at*4.,.01),0.,1.);Surface a=matAt(MAT_ASPHALT,at,dx,dy,X,Y),b=matAt(MAT_GRASS,at,dx,dy,X,Y);
