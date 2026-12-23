@@ -29,7 +29,7 @@ void main(){
  if(rock>0.){
   vec3 g=normalize(cross(dFdx(wp),dFdy(wp)));if(g.y<0.)g=-g;vec3 m=normalize(g+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
   // The paint still says how much light gets into each hollow.
-  float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0055,smoothstep(6.5,2.,wp.y-SEA)),.5),.45,1.25);
+  float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,smoothstep(6.5,2.,wp.y-SEA)),.5),.45,1.25);
   float k=rock*smoothstep(2.4,1.2,foot);c=mix(c,r.rgb*fill(m)*1.9*open_,k);wet=mix(wet,max(wet*.6,r.a*.62),k);n=normalize(mix(n,m,k*.5));
  }
  // Grass lies in tussocks, combed over one way by the wind: pale along the top of each and dark where one ends.
