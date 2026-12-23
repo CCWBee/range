@@ -297,13 +297,13 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
             # with an edge of its own. In the streets a footway is only a paler line of paving.
             hw = wt[j, i] * .5
             if hw > 0 and dt[j, i] < hw + 3:
-                e = fbm2(x / 5, z / 5, 341, 3.0 + lo); long_ = n2(x / 83, z / 83, 342) + .6 * n2(x / 27, z / 27, 343); worn = .10 + .90 * sst(-.42, .36, long_ + .25 * e); d2 = dt[j, i] + .10 * e
+                e = fbm2(x / 5, z / 5, 341, 3.0 + lo); long_ = n2(x / 83, z / 83, 342) + .6 * n2(x / 27, z / 27, 343); worn = .14 + .86 * sst(-.55, .22, long_ + .25 * e); d2 = dt[j, i] + .10 * e
                 if town > .5: f = sst(hw + .3, hw - .3, d2) * .5; s = 1 + .08 * fin; r += (84 * s - r) * f; g += (81 * s - g) * f; b += (75 * s - b) * f; m *= 1 - f
                 elif w < .9:
-                    gauge = .44 + .30 * hw + .10 * n2(x / 17, z / 17, 344); thin = .20 + .17 * (1 + n2(x / 13, z / 13, 345)) * (.6 + .3 * hw); fat = np.sqrt(thin * thin + .20 * px * px)
+                    gauge = .72 + .34 * hw + .12 * n2(x / 17, z / 17, 344); thin = .24 + .19 * (1 + n2(x / 13, z / 13, 345)) * (.6 + .3 * hw); fat = np.sqrt(thin * thin + .20 * px * px)
                     rut = np.exp(-.5 * ((d2 - gauge) / fat) ** 2) * (thin / fat) ** .5; trod = np.exp(-.5 * (d2 / (gauge + .5)) ** 2)
                     f = trod * worn * .40; s = 1 + .2 * fin; r += (62 * s - r) * f; g += (60 * s - g) * f; b += (35 * s - b) * f
-                    f = min(1.0, rut * worn * (.95 + .5 * e)); s = 1 + .22 * e + .12 * fin; r += (92 * s - r) * f; g += (80 * s - g) * f; b += (62 * s - b) * f
+                    f = min(1.0, rut * worn * (.95 + .5 * e)); s = 1 + .22 * e + .12 * fin; r += (106 * s - r) * f; g += (93 * s - g) * f; b += (73 * s - b) * f
                     f = min(1.0, rut * worn * 1.2); m -= .10 * f; w = max(w * (1 - .6 * f), f * (.50 + .08 * flat * sst(.2, .5, n2(x / 31, z / 31, 346))))
             # Hard standing round houses and the shade at their feet.
             if db[j, i] < 9:
@@ -317,7 +317,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 if min(abs(qu[j, i] / 7.5 - np.round(qu[j, i] / 7.5)), abs(qv[j, i] / 7.5 - np.round(qv[j, i] / 7.5))) * 7.5 < max(.12, px * .5): s *= .72
                 r += (116 * s - r) * f; g += (109 * s - g) * f; b += (96 * s - b) * f; m *= 1 - f; w = w * (1 - f) + f * (.18 + .35 * sst(.1, .5, -e))
             # No water stands on a slope: what is left there is a film.
-            if d > 24 and rk < .5 or d > 60: w = min(w, .58 + .42 * flat)
+            if dp[j, i] > 0 and (d > 24 and rk < .5 or d > 60): w = min(w, .58 + .42 * flat)
             if dp[j, i] < 14:
                 e = fbm2(x / 4, z / 4, 351, 3.0 + lo); f = sst(8.3, 7.5, dp[j, i] + .9 * e + .8 * n2(x / 7, z / 7, 352))
                 t = sst(15, 7, dp[j, i] + 5 * e) * .5; r += (40 - r) * t; g += (38 - g) * t; b += (32 - b) * t

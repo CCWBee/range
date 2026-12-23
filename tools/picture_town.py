@@ -93,8 +93,8 @@ for c in place['plants']:
     a = grown[c[2]:c[2] + c[3]].copy(); x, z = X0 + (c[0] + a[:, 0] / 65535) * 1250, Z0 + (c[1] + a[:, 1] / 65535) * 1250
     h = hard[np.clip(((z - Z0) / STEP).round().astype(int), 0, N - 1), np.clip(((x - X0) / STEP).round().astype(int), 0, N - 1)] > 0
     if h.any():
-        # A few bushes are left in odd corners.
-        keep = ~h | ((np.arange(len(a)) * 7919 % 100) < 6); cleared += int((~keep).sum()); y = drawn(x, z); a[h, 2] = np.clip((y[h] + 100) * 256, 0, 65535); a = a[keep]
+        # A few bushes are left in odd corners, chosen by where they stand, so that a second run leaves the same ones.
+        keep = ~h | ((a[:, 0].astype(int) * 7919 + a[:, 1].astype(int) * 104729) % 100 < 6); cleared += int((~keep).sum()); y = drawn(x, z); a[h, 2] = np.clip((y[h] + 100) * 256, 0, 65535); a = a[keep]
     c[2], c[3] = at, len(a); at += len(a); out.append(a)
 open(f'{OUT}/plants.bin', 'wb').write(np.vstack(out).tobytes()); json.dump(place, open(f'{OUT}/place.json', 'w'), separators=(',', ':'))
 im = np.array(Image.open(f'{OUT}/shore_far.webp').convert('RGB')); n = im.shape[0]; g = X0 + (np.arange(n) + .5) * SPAN / n, Z0 + (np.arange(n) + .5) * SPAN / n
