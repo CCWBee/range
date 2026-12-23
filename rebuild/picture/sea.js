@@ -118,7 +118,7 @@ void main(){
  // A few crests break out at sea where the wind is strongest.
  float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;
  if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*(1.-smoothstep(2.,9.,along))*.5);}
- c=mix(c,fill(vec3(0,1,0))*vec3(1.42,1.36,1.28),sat(white)*.88);
+ c=mix(c,fill(vec3(0,1,0))*vec3(1.0,1.02,1.04),sat(white)*.88);
  gl_FragColor=vec4(air(c,wp),1.);
 }`,
   });
