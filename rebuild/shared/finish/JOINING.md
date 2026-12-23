@@ -123,35 +123,38 @@ and reads every frame from the moment it is back, `--no-float` hides full float 
 ## Cost
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and
-materials with the plain last pass. The last column comes from alternating trials at the normal level and sets everything against the same frame with every part off.
+materials with the plain last pass. The last two columns come from trials at the normal level that switch parts between short runs of frames.
+Normal was timed at b8b5510, the last commit that changes code; high at 8085e74, before the last change to the join of reflections; off and phone at 1407472, before the shade went out with height.
 
-| Pose | Off | Normal | High | Phone | The finish: all parts on less all off |
-| --- | --- | --- | --- | --- | --- |
-| ramp | 9.5 / 10.1 | 12.0 / 12.5 | 11.9 / 12.5 | not timed | 3.4 |
-| takeoff | 10.9 / 11.5 | 13.4 / 14.0 | 13.5 / 14.0 | not timed | 3.8 |
-| cloud | 11.4 / 11.9 | 14.1 / 16.6 | 14.1 / 16.8 | not timed | 2.2 |
-| bomb | 8.4 / 9.0 | 9.3 / 9.9 | 9.4 / 9.9 | not timed | 1.9 |
-| landing | 9.3 / 9.9 | 11.3 / 11.7 | 10.9 / 11.5 | not timed | 3.8 |
-| coast-low | 9.8 / 10.3 | 11.7 / 12.2 | 11.6 / 12.2 | not timed | 2.9 |
-| town-far | 10.6 / 11.0 | 12.6 / 13.1 | 12.6 / 13.1 | not timed | 1.8 |
+| Pose | Off | Normal | High | Phone | The finish: all parts on less all off | Trial with all on, median / 95th |
+| --- | --- | --- | --- | --- | --- | --- |
+| ramp | 9.4 / 9.9 | 11.7 / 12.2 | 12.0 / 12.5 | 8.9 / 9.4 | 3.1 | 11.8 / 12.6 |
+| takeoff | 10.7 / 11.4 | 13.1 / 13.6 | 13.4 / 13.9 | 10.1 / 10.6 | 3.5 | 13.3 / 17.6 |
+| cloud | 11.4 / 12.0 | 13.4 / 14.3 | 13.4 / 14.1 | 8.9 / 9.5 | 1.7 | 13.6 / 15.8 |
+| bomb | 8.3 / 8.9 | 9.1 / 9.7 | 9.1 / 9.7 | 7.8 / 8.6 | 1.6 | 9.4 / 10.1 |
+| landing | 9.1 / 9.7 | 10.7 / 11.2 | 10.9 / 11.5 | 8.6 / 9.1 | 3.0 | 11.2 / 13.2 |
+| coast-low | 9.5 / 10.0 | 11.5 / 12.1 | 11.7 / 12.1 | 8.9 / 9.3 | 2.5 | 11.9 / 13.3 |
+| town-far | 10.5 / 10.9 | 12.2 / 12.7 | 12.3 / 12.8 | 8.5 / 9.0 | 1.3 | 11.4 / 12.5 |
 
 | Flight, 3,600 frames | Off | Normal | High | Phone |
 | --- | --- | --- | --- | --- |
-| plain | 9.1 / 11.1 / 14.9, 29 over 16 | 10.8 / 13.3 / 16.1, 36 over 16 | 10.8 / 13.1 / 16.6, 39 over 16 | not timed |
-| hard | 9.1 / 22.7 / 27.9, 364 over 16 | 10.6 / 26.1 / 30.9, 420 over 16 | 10.6 / 25.9 / 30.4, 422 over 16 | not timed |
+| plain | 9.1 / 11.0 / 13.7, 24 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 10.8 / 13.1 / 17.2, 51 over 16 | 8.7 / 11.8 / 14.0, 33 over 16 |
+| hard | 9.0 / 22.9 / 27.5, 367 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 10.5 / 25.4 / 30.2, 422 over 16 | 8.7 / 15.1 / 19.2, 107 over 16 |
 
 | Dearer by | light | materials | shade | reflect | temporal | blur | bloom |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ramp | 0.2 | 0.9 | 0.8 | 0.0 | 0.8 | 0.3 | 0.3 |
-| takeoff | 0.2 | 0.7 | 0.9 | -0.0 | 0.6 | 1.0 | 0.2 |
-| cloud | -0.1 | 0.0 | 0.7 | 0.0 | 0.6 | 0.5 | 0.3 |
-| bomb | -0.1 | -0.1 | 0.3 | -0.2 | 0.5 | 0.5 | 0.2 |
-| landing | 0.1 | 1.1 | 0.7 | -0.0 | 0.6 | 0.9 | 0.2 |
-| coast-low | 0.1 | 0.6 | 0.6 | 0.1 | 0.7 | 0.9 | 0.4 |
-| town-far | 0.0 | -0.1 | 0.4 | 0.0 | 0.6 | 0.4 | 0.2 |
+| ramp | 0.2 | 0.5 | 0.9 | -0.1 | 0.8 | 0.2 | 0.2 |
+| takeoff | 0.2 | 0.5 | 0.9 | 0.0 | 0.7 | 1.0 | 0.3 |
+| cloud | 0.0 | 0.1 | 0.1 | 0.0 | 0.8 | 0.6 | 0.4 |
+| bomb | 0.0 | 0.1 | 0.1 | 0.0 | 0.6 | 0.7 | 0.3 |
+| landing | 0.1 | 0.3 | 0.8 | -0.1 | 0.6 | 0.9 | 0.2 |
+| coast-low | 0.0 | 0.3 | 0.5 | -0.0 | 0.6 | 0.8 | 0.3 |
+| town-far | 0.0 | -0.0 | -0.0 | -0.0 | 0.5 | 0.3 | 0.2 |
 
 The last table is the frame with a part less the frame without it, at the normal level; a tenth or two either way is noise. Flights are median / 95th / 99th.
 Allowed: 4 ms for the finish and 16 ms for the build at the 95th percentile.
 
-The hard flight does not keep to 16 ms. Its first sixth runs inside the cloud bank, where the walk through the cloud alone takes the frame past 16 with the finish off as well
-(medians of the six legs, off then normal: [20.2, 8.8, 9.7, 8.4, 8.9, 9.8] and [23.5, 10.1, 12, 9.9, 10.4, 11.6]). The finish adds 2 to 3 ms to that. It has to be put right in `clouds.js`, or the limit restated for thick cloud.
+The finish keeps to 4 ms in every pose, and the build to 16 ms at the 95th percentile in every pose held still. Still over 16: the take-off trial, whose runs of
+frames are short and follow a change of parts, and the hard flight at the normal and high levels.
+The hard flight's first sixth runs inside the cloud bank, where the walk through the cloud alone takes the frame past 16 with the finish off as well
+(medians of the six legs: off 19.8, 8.8, 9.6, 8.5, 8.9, 9.7; normal 21.8, 9.8, 11.7, 9.8, 10.2, 11.3). The finish adds 2 to 3 ms to that. It has to be put right in `clouds.js`, or the limit restated for thick cloud.
