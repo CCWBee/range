@@ -91,34 +91,44 @@ Counts from the running page in headless Chrome on a GTX 1660, seven fixed views
 
 | | Desktop, 1920 x 1080 | Phone |
 |---|---|---|
-| Triangles | 631k to 2,274k | 278k to 975k |
-| Draw calls | 147 to 225 | 117 to 172 (was 130 to 209) |
-| Textures in memory, worked out from sizes | 602 to 683 MB | 142 to 152 MB (was 148 to 247) |
-| Sent before the first frame | 8.1 MB | 8.9 MB |
-| Sent by the time every part is ready | 14.4 MB | 13.2 MB |
+| Triangles | 631k to 2,275k | 278k to 975k |
+| Draw calls | 150 to 228 | 119 to 174 (117 to 172 before the frame was one target) |
+| Textures in memory, worked out from sizes | 748 to 852 MB (602 to 683 before) | 193 to 204 MB (142 to 152 before) |
+| Sent before the first frame | 8.2 MB | 8.9 MB |
+| Sent by the time every part is ready | 14.8 MB | 13.2 MB |
 
-The texture figure now counts tiles held ready for use again, which the older one left out. The most triangles on
+The one linear frame, its four samples, depth and distance come to 72 bytes a pixel: 142 MB on the desktop and 51 MB on the
+phone, which is the whole of the phone's rise. The canvas used to hold samples of its own that this figure never counted.
+Two calls more are the passes for distance and grade. Two samples in place of four would give 17 MB back on the phone.
+
+The texture figure also counts tiles held ready for use again, which the older one left out. The most triangles on
 either are at the lighthouse reef, where the granite blocks are. The phone still sends the desktop's plant and cloud
 files. None of it has been tried on a real phone.
 
 ## Frame times
 
 3,600 frames a flight, each timed until the GPU has finished it, on a GTX 1660 in headless Chrome (Direct3D 11).
-The plain path is the first pass's; the hard one climbs through the left-hand bank (290 frames inside cloud),
+The plain path is the first pass's; the hard one climbs through the left-hand bank (318 frames inside cloud),
 passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, plain | 8.1 ms | 10.4 ms | 13.0 ms | 15 | 32 ms |
-| Desktop, hard | 8.0 ms | 10.8 ms | 12.9 ms | 21 | 36 ms |
-| Phone parts, 1266 x 585, plain | 7.5 ms | 11.7 ms | 14.0 ms | 14 | 28 ms |
-| Phone parts, hard | 7.5 ms | 11.1 ms | 12.9 ms | 17 | 31 ms |
-| Desktop, held for 300 frames, seven views | 6.2 to 8.2 ms | 8.0 to 9.4 ms | | 0 or 1 | 9 to 62 ms |
-| Phone parts, held, seven views | 6.0 to 7.9 ms | 7.3 to 9.3 ms | | 0 or 1 | 8 to 30 ms |
-| Nothing drawn, for the floor | 3.1 ms | 3.3 ms | | | 109 ms |
+| Desktop, 1920 x 1080, plain | 9.0 ms | 10.9 ms | 14.1 ms | 28 | 33 ms |
+| Desktop, hard | 9.0 ms | 22.7 ms | 26.7 ms | 356 | 33 ms |
+| Phone parts, 1266 x 585, plain | 8.0 ms | 11.9 ms | 13.8 ms | 16 | 30 ms |
+| Phone parts, hard | 8.0 ms | 11.4 ms | 12.8 ms | 15 | 31 ms |
+| Desktop, held for 120 frames, seven views | 6.9 to 11.2 ms | 7.7 to 11.6 ms | | 0 or 1 | 8 to 23 ms |
+| Phone parts, held, seven views | 4.5 to 6.0 ms | 7.0 to 9.6 ms | | 0 or 1 | 8 to 27 ms |
+| Nothing drawn, for the floor | 2.8 ms | 3.0 ms | | | 125 ms |
+
+Three desktop figures are over the limits of 10 and 16 ms. Inside a bank a frame takes about 20 ms, which is the first
+sixth of the hard flight and nearly all of its slow frames; the held cloud view takes 11.2 ms and the far view of the
+town 10.3. A walk that starts inside cloud meets it at every step. Asking for the light at every third step took 1.6 ms
+off. Longer steps showed as a weave over the whole cloud and were taken out again. What is left to try is a smaller cloud
+picture while the eye is inside, or frames that share their rays over time once the finish keeps the last one.
 
 Why the phone parts take as long as the desktop's: they are not held up by the page, whose own work is 1.1 ms of the
-7.5, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
+8.0, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
 pixels and a third of the triangles to draw and still takes as long, which fits a card that lowers its clock when a paced 60
 frames a second leaves it idle. That is a reading and not a measurement: a run without the pacing, or one that logs
 the clock, would settle it. These times therefore say nothing about a phone.
