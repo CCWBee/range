@@ -44,14 +44,14 @@ if (!flag('--browser')) {
   const { materialsGLSL } = await import('../rebuild/shared/finish/materials/materials.js'), some = materialsGLSL([map.sets[5], map.sets[0]]);
   ok('a page that holds two sets numbers them from 0', /#define MAT_GRASS 0\n#define MAT_CONCRETE 1\n/.test(some) && some.includes('MAT_FACT[22]') && !some.includes('MAT_SAND'));
   // The loader, on a stand-in card that records what it is sent.
-  const { Materials } = await import('../rebuild/shared/finish/materials/materials.js'), sent = [], drawn = []; let base = null, target = null;
-  const gl = new Proxy({ texSubImage3D: (t, level, x, y, layer, w, h, d, f, k, data) => sent.push([level, layer, w, data.length]), texParameteri: (t, p, v) => { if (p === 'TEXTURE_BASE_LEVEL') base = v; } }, { get: (o, n) => (n in o ? o[n] : /^[A-Z_0-9]+$/.test(n) ? n : () => {}) });
-  const renderer = { getContext: () => gl, getRenderTarget: () => null, setRenderTarget: (t, layer, level) => { target = t && [layer, level, t.viewport.z]; }, render: () => drawn.push([...target, base]), state: { bindTexture() {} }, properties: { get: () => ({}) }, autoClear: true };
+  const { Materials } = await import('../rebuild/shared/finish/materials/materials.js'), sent = [], drawn = []; let least = null, moved = 0, target = null;
+  const gl = new Proxy({ texSubImage3D: (t, level, x, y, layer, w, h, d, f, k, data) => sent.push([level, layer, w, data.length]), texParameterf: (t, p, v) => { if (p === 'TEXTURE_MIN_LOD') least = v; }, texParameteri: (t, p) => { if (/_LEVEL$/.test(p)) moved++; } }, { get: (o, n) => (n in o ? o[n] : /^[A-Z_0-9]+$/.test(n) ? n : () => {}) });
+  const renderer = { getContext: () => gl, getRenderTarget: () => null, setRenderTarget: (t, layer, level) => { target = t && [layer, level, t.viewport.z]; }, render: () => drawn.push([...target, least]), state: { bindTexture() {} }, properties: { get: () => ({}) }, autoClear: true };
   const fetched = globalThis.fetch, made = globalThis.createImageBitmap; globalThis.fetch = async (u) => new Response(readFileSync(fileURLToPath(u))); globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
   for (const [size, most] of [[1024, 0], [512, 1]]) {
     sent.length = drawn.length = 0; const m = await Materials.load(renderer, { size, only: ['sand', 'metal'] }), first = m.uniforms.matLevel.value, top = Math.log2(size); ok(`at ${size} a page can draw from the small levels at once`, first === 4 && sent.length === 2 * 2 * 7 && sent.every(([l, , w]) => w === size >> l));
-    ok('and the sharp ones follow', await m.whole && m.uniforms.matLevel.value === most && base === 0 && drawn.length === 2 * 2 * (top - 6) && drawn.every(([, l, w]) => w === size >> l), `${drawn.length} passes, ${(m.bytes / 1e6).toFixed(1)} MB for two sets`);
-    ok('each is drawn with every level open, or the card refuses it', drawn.every((d) => d[3] === 0));
+    ok('and the sharp ones follow', await m.whole && m.uniforms.matLevel.value === most && least === 0 && drawn.length === 2 * 2 * (top - 6) && drawn.every(([, l, w]) => w === size >> l), `${drawn.length} passes, ${(m.bytes / 1e6).toFixed(1)} MB for two sets`);
+    ok('no unfilled level can be read, and the texture is never made over', drawn.every((d) => d[1] < d[3]) && !moved);
   }
   globalThis.fetch = async (u) => (String(u).includes('half') ? new Response('', { status: 404 }) : new Response(readFileSync(fileURLToPath(u)))); const warn = console.warn; let said = ''; console.warn = (...a) => { said = a.join(' '); };
   const m = await Materials.load(renderer, {}); ok('a sheet that does not come leaves the small levels in use and says so', !(await m.whole) && m.uniforms.matLevel.value === 4 && /404/.test(said)); console.warn = warn; globalThis.fetch = fetched; globalThis.createImageBitmap = made;
@@ -78,7 +78,7 @@ const run = async (expression) => { const r = await send('Runtime.evaluate', { e
 const report = {}, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify({ ...report, logs, lost }, null, 1));
 try {
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/rebuild/shared/finish/materials/index.html?quiet&size=${arg('--size', 1024)}${arg('--query', '')}` }, sessionId);
-  for (const stop = Date.now() + 180000; !(await run('!!window.slice?.ready')); await sleep(250)) if (Date.now() > stop || logs.some((l) => l.startsWith('error'))) throw new Error(`the page was not ready: ${await Promise.race([run('String(window.stages)'), sleep(5000)])} ${logs.join('\n')}`);
+  for (const stop = Date.now() + 180000; !(await Promise.race([run('!!window.slice?.ready'), sleep(20000)])); await sleep(250)) if (Date.now() > stop || logs.some((l) => l.startsWith('error'))) throw new Error(`the page was not ready: ${await Promise.race([run('String(window.stages)'), sleep(5000).then(() => 'busy, and does not answer')])} ${logs.join('\n')}`);
   console.log('ready:', await run('String(window.stages)'));
   report.card = await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'); report.light = await run('slice.light'); console.log(report.card, '| light:', report.light, '| bytes', await run('slice.sets.bytes'));
   const probe = async (kind, body, count = 4096) => { const v = await run(`Array.from(slice.probe(${JSON.stringify(kind)},${JSON.stringify(body)},${count}))`), n = v.length / 4; return [0, 1, 2, 3].map((c) => mean(Array.from({ length: n }, (_, i) => v[i * 4 + c]))); };
