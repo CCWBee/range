@@ -12,7 +12,7 @@ repository; nothing new was downloaded for it.
 | Airframe, canopy, pipes and paint | `data/made.*`, `data/paint.webp` | Lofted and painted from nothing by `tools/picture_models.py`, to the aircraft's published dimensions and to the hinge points the flight page already used. No part of the recognition model the current game carries is in this slice | The project's own |
 | Pavement map and airfield lamps | the runway, taxiways and apron | `rebuild/shared/ground`, whose own `SOURCES.md` lists them | As listed there |
 | Lamps, light map, windows, cars, boats, sea lights, landmarks | the town and the coast | `rebuild/shared/town`, whose own `SOURCES.md` lists them | As listed there; map-derived tables are ODbL 1.0 |
-| Smoke, spray and blasts | the bomb, a crash and the runway | `rebuild/shared/ground`, whose own `SOURCES.md` lists them | As listed there |
+| Smoke, thrown earth and water | a bomb's burst, a crash | `rebuild/shared/ground/smoke`, described in that folder's `NOTES.md` | Made for this project |
 | Low reef ledges off the shore | `land/*.tile`, `data/rocks.bin`, `data/shore_*.webp` | Invented by `tools/picture_land.py` from noise along the mapped shore; not a chart | The project's own, on open data |
 | Terminal and private hangars | `data/made.*` | Modelled by `tools/picture_models.py` on the outlines in OpenStreetMap; heights and roofs are estimates | The project's own, on ODbL outlines |
 | Lighthouse, windsock, shelters, airfield clutter, range targets, granite | `data/made.*` | Modelled by `tools/picture_models.py` | The project's own |

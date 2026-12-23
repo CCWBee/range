@@ -128,7 +128,7 @@ not measured part by part, is that a walk that starts inside cloud meets it at e
 off. Longer steps showed as a weave over the whole cloud and were taken out again. What is left to try is a smaller cloud
 picture while the eye is inside, or frames that share their rays over time once the finish keeps the last one.
 
-Why the phone parts take as long as the desktop's: they are not held up by the page, whose own work is 1.1 ms of the
+Why the phone parts take as long as the desktop's: they are not held up by the page, whose own work is 1.3 ms of the
 8.2, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
 pixels and a third of the triangles to draw and still takes as long, which fits a card that lowers its clock when a paced 60
 frames a second leaves it idle. The held views bear that out: nothing in them changes, yet each takes 4.5 to 5.5 ms for its first
