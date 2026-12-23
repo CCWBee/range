@@ -4,7 +4,7 @@
 // What each level draws. `samples` is how many the drawn scene takes; the rest are the effects and their strength.
 export const LEVELS = {
   high: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, exposure: true, walk: 56, gather: 8, taps: 12, halvings: 6 },
-  normal: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, exposure: true, walk: 36, gather: 5, taps: 8, halvings: 6 },
+  normal: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, exposure: true, walk: 36, gather: 5, taps: 12, halvings: 6 },
   phone: { samples: 4, shade: true, reflect: false, temporal: false, blur: false, bloom: true, exposure: true, walk: 0, gather: 0, taps: 0, halvings: 5 },
 };
 export const EFFECTS = ['shade', 'reflect', 'temporal', 'blur', 'bloom', 'exposure'];
