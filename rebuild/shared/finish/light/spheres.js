@@ -66,7 +66,7 @@ void main(){vec3 c,N,G,V;float r,m,ao;surface(c,N,G,V,r,m,ao);float a2=max(r*r*r
  vec2 off=vec2(hash(gl_FragCoord.xy),hash(gl_FragCoord.yx+37.));vec3 once=vec3(0),fall=vec3(0);float even=0.,edge=0.;
  for(uint i=0u;i<EACH;i++){uint k=turn*EACH+i;vec2 u=fract(vec2(bits(k),float(k)*.6180339887)+off);
   vec3 H=at*facet(u,a2),L=reflect(-V,H);float nl=dot(N,L),vh=dot(V,H),nh=max(dot(N,H),1e-6);
-  if(nl>0.&&vh>0.){float w=2.*nl/(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2))*vh/nh,s=pow(1.-vh,5.);if(dot(G,L)>0.)once+=(f0+(1.-f0)*s)*w*truth(L);even+=w;edge+=s*w;}
+  if(nl>0.&&vh>0.){float w=2.*nl/(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2))*vh/nh,s=pow(max(0.,1.-vh),5.);if(dot(G,L)>0.)once+=(f0+(1.-f0)*s)*w*truth(L);even+=w;edge+=s*w;}
   vec3 D=at*vec3(sqrt(u.x)*cos(6.2831853*u.y),sqrt(u.x)*sin(6.2831853*u.y),sqrt(1.-u.x));fall+=truth(D);}
  a=vec4(once,even)/float(EACH);b=vec4(fall,edge)/float(EACH);}`;
 const SETTLE = COMMON + SURFACE + `uniform sampler2D gotA,gotB;uniform float turns;

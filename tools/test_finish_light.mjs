@@ -94,6 +94,7 @@ if (flag('--browser')) {
       const n = report[view] = await run(`proof.numbers('${view}')`), mean = (l, k) => l.reduce((s, o) => s + Math.abs(o[k]), 0) / l.length; save();
       console.log(view, `mean off ${mean(n.fresh, 'off').toFixed(1)} (before ${mean(n.old, 'off').toFixed(1)}), spread ${mean(n.fresh, 'spread').toFixed(1)} (before ${mean(n.old, 'spread').toFixed(1)})`);
       for (const o of n.fresh) if (Math.abs(o.off) > 6 || o.spread > 18) console.log('   ', JSON.stringify(o));
+      check([...n.fresh, ...n.old].length === 80 && n.fresh.every((o) => Number.isFinite(o.off) && Number.isFinite(o.spread)), `${view}: every sphere gave a number`);
       check(mean(n.fresh, 'off') < 5 && mean(n.fresh, 'spread') < 14 && mean(n.fresh, 'spread') < mean(n.old, 'spread'), `${view}: the spheres match the rays, within ${mean(n.fresh, 'off').toFixed(1)} per cent in brightness on average`);
       await shot(`${view}-halves`, `proof.show('${view}','halves')`);
     }
