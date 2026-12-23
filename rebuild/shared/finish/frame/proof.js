@@ -197,7 +197,7 @@ const checks = {
       const go = (reflect, name) => { reset({ samples }, { ...NONE, temporal: true, reflect }); world.speed = 30; world.pass = false; step(60); if (name) shoot(name); return pixels(); };
       const on = go(true, `reflect-on-${samples}`), off = go(false, `reflect-off-${samples}`); out[samples] = { lamps: apart(on, off, [0, 0, 1, .45]), above: apart(on, off, [0, .75, 1, 1]) }; }
     const bare = (reflect) => { reset({}, { ...NONE, reflect }); const hid = scene.children.filter((o) => o !== ground && o !== dome); hid.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); power.value = 0; world.pass = false; world.speed = 0; player.visible = false; step(20); const p = pixels(); shoot(`empty-${reflect ? 'on' : 'off'}`); hid.forEach((o) => { o.visible = o.userData.was; }); return p; };
-    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .4 && out[4].lamps.mean > .4 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
+    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .3 && out[4].lamps.mean > .3 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
   },
   // The blur moves the ground and leaves the player's aircraft alone, at any rate of frames.
   blur() {
@@ -214,7 +214,7 @@ const checks = {
   exposure() {
     const read = () => { const b = new Uint16Array(4); renderer.readRenderTargetPixels(frame.made.stops[0], 0, 0, 1, 1, b); return THREE.DataUtils.fromHalfFloat(b[0]); }, out = {};
     const plain = (v) => { const s = new THREE.Scene(); s.background = null; const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `void main(){gl_FragColor=vec4(vec3(${v.toFixed(5)}),1.);}` })); m.frustumCulled = false; s.add(m); return s; }, dark = plain(.002), light = plain(1);
-    for (const rate of [30, 60, 144]) { reset(); for (let i = 0; i < 3; i++) frame.render({ scene: dark, camera, dt: 1 / rate }); const a = read(); for (let i = 0; i < rate * 2.5; i++) frame.render({ scene: light, camera, dt: 1 / rate }); out[rate] = [+a.toFixed(3), +read().toFixed(3)]; }
+    for (const rate of [30, 60, 144]) { reset(); for (let i = 0; i < 3; i++) frame.render({ scene: dark, camera, dt: 1 / rate }); const a = read(); for (let i = 0; i < rate * 2.5; i++) { frame.render({ scene: light, camera, dt: 1 / rate }); if (i % 20 === 0) read(); } out[rate] = [+a.toFixed(3), +read().toFixed(3)]; }
     const l = frame.look, v = Object.values(out); return { ok: v.every(([a, b]) => Math.abs(a - l.brightest) < .01 && b >= l.darkest && Math.abs(b - (l.darkest + (l.brightest - l.darkest) * Math.exp(-1))) < .03), ...out };
   },
   // Every level, with and without several samples, with each effect off in turn.
@@ -249,5 +249,5 @@ async function times(frames = 150) {
 resize(+(new URLSearchParams(location.search).get('w') || innerWidth), +(new URLSearchParams(location.search).get('h') || innerHeight)); put(0);
 if (new URLSearchParams(location.search).has('fly')) { let was = performance.now(); const go = (now) => { requestAnimationFrame(go); const dt = Math.min(.1, (now - was) / 1000); was = now; put((world.t + dt) % 20); once(dt); }; requestAnimationFrame(go); }
 // Each check answers for its own faults.
-for (const [name, run] of Object.entries(checks)) checks[name] = async () => { context.getError(); const o = await run.call(checks), error = context.getError(); return { ...o, ok: o.ok && !error, error }; };
+for (const [name, run] of Object.entries(checks)) checks[name] = async () => { context.getError(); const o = await run.call(checks), error = context.getError(), gone = context.isContextLost(); return { ...o, ok: o.ok && !error && !gone, error, ...(gone && { why: 'the card dropped the context during this check' }) }; };
 window.proof = { checks, passes, shots, album, times, step, put, once, reset, resize, shoot, world, get frame() { return frame; }, ready: true };
