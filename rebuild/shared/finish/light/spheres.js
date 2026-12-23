@@ -96,7 +96,7 @@ const bumpy = new THREE.Group(); for (const [i, [rough, metal]] of [[.08, 1], [.
 const hangar = new THREE.Group(); let jet = null;
 async function park() {
   if (jet) return; const [kit, made, paint] = await Promise.all([loadKit(pictures), loadKit(pictures, 'made'), picture(pictures + 'paint.webp')]);
-  jet = new Jet(hangar, kit, made, paint); for (const p of jet.plumes) p.visible = false; const cache = new Map();
+  jet = new Jet(hangar, new THREE.Group(), kit, made, paint); for (const p of jet.plumes) p.visible = false; const cache = new Map();
   jet.root.traverse((o) => { if (!o.isMesh || jet.plumes.includes(o)) return; const u = o.material.uniforms; if (!cache.has(o.material)) cache.set(o.material, lit({ shaded: true, map: u.map.value, given: Object.fromEntries(['base', 'metal', 'rough', 'map', 'painted', 'tinted', 'seat'].map((n) => [n, u[n]])) })); o.userData.ways = cache.get(o.material); });
   jet.root.position.y = 2.35; const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2)); floor.userData = { ways: lit({ wet: 1 }) }; hangar.add(floor);
 }
