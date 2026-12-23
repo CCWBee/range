@@ -92,7 +92,7 @@ function draw(x = 0, y = 0, w = 1, h = 1) {
 function stand(kind, i, wet, flags = '') { const { X, Y } = place(kind, i), m = shader('set', kind, flags); m.uniforms.X.value.copy(X); m.uniforms.Y.value.copy(Y); m.uniforms.wet.value = wet; m.uniforms.slow.value = 1; plane.material = m; plane.visible = true; }
 const label = (all) => { const box = document.getElementById('names'); if (box.replaceChildren) box.replaceChildren(...all.map(([text, x, y]) => { const e = document.createElement('span'); e.textContent = text; e.style.left = x * 100 + '%'; e.style.top = y * 100 + '%'; return e; })); };
 const WET = { slate: .5, render: .4, metal: .5, sand: .55, heath: .40, grass: .40, granite: .45, concrete: .50, asphalt: .50 }, pixels = (w, h) => { const d = new Uint8Array(w * h * 4); context.readPixels(0, 0, w, h, context.RGBA, context.UNSIGNED_BYTE, d); return d; };
-const only = (mesh) => { for (const o of scene.children) if (o !== sky) o.visible = o === mesh; };
+const only = (mesh) => { label([]); for (const o of scene.children) if (o !== sky) o.visible = o === mesh; };
 
 const slice = window.slice = {
   renderer, sets, names, light: day ? 'shared' : 'simple', camera, draw() {}, poses: names,
