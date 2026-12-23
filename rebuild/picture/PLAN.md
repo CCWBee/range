@@ -21,8 +21,8 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 | Lamps | The scale of the place at dusk | The shared airfield lamps (1,193) and town lamps (4,276), the coloured strings along St Aubin's Bay (1,603 bulbs), rooms, cars, boats and 50 sea lights, all through one rule from candela to brightness | Points, a few draws |
 | Light on the ground | The pools under the lamps | The shared town's light map, read in the land shader | Four lookups |
 | Terminal and hangars | Something to steer by on the approach | The old rendered building with its lookout, the glazed hall under six vaults and the pier of gates on their real outlines; heights and roof shapes are estimates | Joined by material |
-| Pavement | Half of three frames: wet slabs and pools | The shared pavement map: 80 cm for the whole field, 20 and 10 cm pages round the eye. Slabs, joints and wear are its own, water lies in its hollows, and the sheen runs in long lanes down the runway | Near pixels only |
-| Grass by the runway | Something to pass over | Tussocks in a square that wraps round the camera, kept off the concrete by a baked map of distances | 34,000 instances |
+| Pavement | Half of three frames: wet slabs and pools | The shared pavement map: 80 cm for the whole field, 20 and 10 cm pages round the eye. Slabs, joints and wear are its own, and each slab has its own film of water and its own lean, so neighbours give back different sky; joints cut the shine and pools have a wide dark margin | Near pixels only |
+| Grass by the runway | Something to pass over | Tussocks in a square that wraps round the camera, kept off the concrete by a baked map of distances | 48,000 instances |
 | Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, lit by the same panorama | About 40 draws |
 | Air | Separates near, middle and far | One function in every shader: extinction by colour and height, towards the colour of the horizon in that direction | A few instructions |
 | Grade | One picture | Every material gives back light. The frame is drawn into half floats and the grade is put on once, at the end | One full screen pass |
@@ -72,7 +72,7 @@ fewer parts, not a second renderer.
 | Trees and hedges | all, to 5.2 km and 1.9 km | 45 per cent, to 2.6 km and 0.9 km |
 | Waves | 24 | 13 |
 | Cloud walk | half size, 128 steps | two fifths size, 44 steps |
-| Grass by the runway | 34,000 tussocks | none |
+| Grass by the runway | 48,000 tussocks | none |
 | Rocks | to 2.6 km | to 1.3 km |
 | Pavement pages | five of 10 cm, twelve of 20 cm | six of 20 cm |
 | Light on the ground | every 4 m | every 8 m |
@@ -91,11 +91,23 @@ Counts from the running page in headless Chrome on a GTX 1660, eight fixed views
 
 | | Desktop, 1920 x 1080 | Phone |
 |---|---|---|
-| Triangles | 633k to 3,499k | 292k to 1,495k |
-| Draw calls | 149 to 233 | 119 to 175 (117 to 172 before the frame was one target) |
-| Textures in memory, worked out from sizes | 904 to 908 MB on the flights (602 to 683 before) | 211 MB on the flights (142 to 152 before) |
-| Sent before the first frame | 10.5 MB | 11.2 MB |
-| Sent by the time every part is ready | 17.2 MB | 15.6 MB |
+| Triangles | 618k to 3,476k | 291k to 1,498k |
+| Draw calls | 150 to 233 | 120 to 176 (117 to 172 in the first stage) |
+| Textures in memory, worked out from sizes | 973 MB at most | 217 MB at most (142 to 152 in the first stage) |
+| Received by the page at its first frame, the page's own count | 10.3 MB | 11.2 MB |
+| Sent by the server at that same moment, the server's count | 12.7 MB | 14.7 MB |
+| Sent by the server when every part is ready, the server's count | 20.6 MB | 15.9 MB |
+
+In this table and the next, the desktop figures are from the fourth stage at `fab439b`, before the bomb's shading and the break-up at height, and the
+phone's are from the same stage at `cf03be4`, before the last changes to cloud, runway and sky. The final build has not been timed.
+
+The limit is 12 MB for the first frame. The page's own count meets it. The server's is higher because finer tiles are already on
+their way when the first frame is drawn, and it changes from run to run with how many are.
+Earlier editions of this table gave 17.2 and 15.6 MB as the totals when ready. Those were the server's totals when the tool first
+noticed the first frame; the build they described had sent 19.2 and 16.0 MB when ready.
+
+Two of the phone's limits are missed and left so on purpose, since looks come first in this pass: no draw call or texture total was to
+rise. The savings wait until the picture is settled.
 
 The one linear frame, its four samples, depth and distance come to 72 bytes a pixel: 142 MB on the desktop and 51 MB on the
 phone, which is the whole of the phone's rise. The canvas used to hold samples of its own that this figure never counted.
@@ -113,17 +125,17 @@ passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, plain | 9.4 ms | 11.6 ms | 16.8 ms | 43 | 28 ms |
-| Desktop, hard | 9.3 ms | 22.8 ms | 26.8 ms | 378 | 49 ms |
-| Phone parts, 1266 x 585, plain | 8.2 ms | 12.0 ms | 14.9 ms | 32 | 30 ms |
-| Phone parts, hard | 8.0 ms | 11.4 ms | 14.4 ms | 32 | 31 ms |
-| Desktop, held for 300 frames, eight views | 8.3 to 11.3 ms | 8.9 to 11.8 ms | | 0 to 2 | 10 to 34 ms |
-| Phone parts, held, eight views | 5.8 to 8.3 ms | 8.6 to 9.8 ms | | 0 or 1 | 9 to 28 ms |
-| Nothing drawn, for the floor | 2.8 ms | 3.0 ms | | | 123 ms |
+| Desktop, 1920 x 1080, plain | 9.5 ms | 12.2 ms | 16.6 ms | 38 | 29 ms |
+| Desktop, hard | 9.4 ms | 21.8 ms | 24.9 ms | 372 | 32 ms |
+| Phone parts, 1266 x 585, plain | 8.2 ms | 11.8 ms | 14.1 ms | 29 | 30 ms |
+| Phone parts, hard | 8.2 ms | 11.5 ms | 13.7 ms | 22 | 30 ms |
+| Desktop, held for 300 frames, eight views | 8.6 to 12 ms | 9 to 12.4 ms | | 0 to 1 | 9 to 33 ms |
+| Phone parts, held for 300 frames, eight views | 5.8 to 8.2 ms | 8.6 to 10.3 ms | | 0 to 3 | 9 to 58 ms |
+| Nothing drawn, for the floor | 2.7 ms | 2.9 ms | | | 120 ms |
 
-Four desktop figures are over the limits of 10 and 16 ms. Inside a bank a frame takes about 20 ms, which is the first
-sixth of the hard flight and nearly all of its slow frames; the held cloud view takes 11.3 ms, the reef 11.0
-and take-off 10.3. The likely reason, read from the code and
+The limits are 10 ms for the median and 16 ms for the 95th percentile. Still over them on the desktop are the hard flight's 95th percentile and
+the held medians of coast-low (12 ms), takeoff (11.5 ms), cloud (11.3 ms). Inside a bank, the first sixth of the hard flight, the median is 18.3 ms
+(20.3 before) and nearly all of the slow frames are there. The likely reason, read from the code and
 not measured part by part, is that a walk that starts inside cloud meets it at every step. Asking for the light at every third step took 1.6 ms
 off. Longer steps showed as a weave over the whole cloud and were taken out again. What is left to try is a smaller cloud
 picture while the eye is inside, or frames that share their rays over time once the finish keeps the last one.
@@ -133,6 +145,8 @@ Why the phone parts take as long as the desktop's: they are not held up by the p
 pixels and a third of the triangles to draw and still takes as long, which fits a card that lowers its clock when a paced 60
 frames a second leaves it idle. The held views fit that too: the view does not move, yet most take 4.5 to 5.5 ms for its first
 hundred frames and 6 to 8.6 ms after that. The clock itself was not logged. These times therefore say nothing about a phone.
+
+The key-flown check now also lets a bomb go, waits for its burst, dives until the aircraft breaks up or hits, and starts again.
 
 Earlier runs stalled for 100 to 500 ms several times a flight. The timer made a new message channel for every
 wait, thousands a second, and each stall was the browser clearing them away: the heap fell by 10 to 39 MB in
@@ -199,8 +213,31 @@ Also open to a better reason.
 - Everything that hangs on or comes out of the airframe reads its place from `mounts.js`.
 - A bomb let go with F falls along its own path and bursts by what it hits, with the shared ground's blasts.
 
-What is still short: a road from under 10 m is soft, foam near the eye is one flat blue-grey, the ground mesh leaves a few thin peaks in
-the water by the lighthouse, and the sky is brighter and busier than the concepts'.
+## Working choices of the third pass, fourth stage
+
+Also open to a better reason. This stage settled a critique of the whole picture.
+
+- The aircraft takes a stronger, cooler reading of the daylight than the ground does and a broad sheen from the openings. This
+  replaces the plain 1.4 times.
+- The harbour is a mesh of its own (`tools/picture_harbour.py`, run as `python tools/picture_harbour.py BAKE OUT` after the land), with vertical walls
+  and flat quays from the mapped outlines. The quay height, 3.4 m over the sea, is an estimate, and pontoons are drawn as flat strips.
+  Rock and surf are kept out of it, and the third channel of the shore maps says how sheltered the water is.
+- Inside built-up ground the paint is paving, yards and gardens in place of heath, and streets have kerbs and pavements at an assumed width by class.
+- Near roads are drawn in the shader from `data/lanes.webp`: how far across the nearest road a point is, and what kind of road. It covers the
+  6.5 km round the airfield, desktop only; beyond it, past about 170 to 320 m, and on the phone the baked paint stands.
+- The sky has a few large shelves and slits, with fine relief gathered near the lit edges. Overhead the finer lumps are read from the baked
+  cloud cube, since the panorama has the fewest pixels there.
+- The scattered banks are gone. Three large systems stand off to the sides, and the cloud view is two masses round an opening.
+- Deep inside a bank the view is shorter, the steps are shorter near the eye, and torn cloud is lit from the open side.
+- Slopes (`dFdx` and its kin) are taken before anything branches. Taken inside a branch they drew a dotted white line along every edge between sand and
+  rock, on Direct3D only. `tools/picture_check.mjs` fails on one, and on a step whose edges run from high to low. The second and third
+  stages both left such steps; there are none now.
+- Ground at the waterline ends in a torn line drawn by noise, not along the sides of its own triangles.
+- The landing view has the aircraft 28 m further from the threshold and 2 m higher than in the third stage; `landing-old` is as it was.
+- An aircraft that breaks up at height burns there and is no longer drawn.
+
+Still short: the legs and the pipes wait for the new airframe; the sky is a little brighter and busier than the concepts'; near fields
+are still soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
 
 ## Where an outside scan or map would help
 

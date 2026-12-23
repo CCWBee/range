@@ -7,7 +7,7 @@ repository; nothing new was downloaded for it.
 | --- | --- | --- | --- |
 | three.js r160 | The page's WebGL layer (`vendor/three.module.min.js`) | three.js authors | MIT, `vendor/THREE-LICENSE.txt` |
 | Ground heights | `land/*.tile`, `data/shore_*.webp` | Mapzen Terrain Tiles: EU-DEM (produced using Copernicus data and information funded by the European Union), SRTM and GMTED2010 courtesy of USGS, ETOPO1 from NOAA | Open, attribution as given here |
-| Roads, buildings, fields, coast, harbour, landmarks | `land/*.tile`, `data/town.*`, `data/roads.bin.gz`, `data/plants.bin`, `data/place.json` | © OpenStreetMap contributors, openstreetmap.org/copyright, from the Geofabrik extract named in `README.md` | ODbL 1.0; these derived files are shared under the same licence |
+| Roads, buildings, fields, coast, harbour, landmarks | `land/*.tile`, `data/town.*`, `data/roads.bin.gz`, `data/lanes.webp`, `data/harbour.bin`, `data/walls.bin`, `data/plants.bin`, `data/place.json` | © OpenStreetMap contributors, openstreetmap.org/copyright, from the Geofabrik extract named in `README.md` | ODbL 1.0; these derived files are shared under the same licence |
 | Runway position and bearing | `data/place.json` | NATS aerodrome chart, as recorded in `README.md` | Facts, adapted for the game |
 | Airframe, canopy, pipes and paint | `data/made.*`, `data/paint.webp` | Lofted and painted from nothing by `tools/picture_models.py`, to the aircraft's published dimensions and to the hinge points the flight page already used. No part of the recognition model the current game carries is in this slice | The project's own |
 | Pavement map and airfield lamps | the runway, taxiways and apron | `rebuild/shared/ground`, whose own `SOURCES.md` lists them | As listed there |
