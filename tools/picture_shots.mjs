@@ -52,7 +52,7 @@ const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), 
 for (const d of ['Page', 'Runtime', 'Log']) await send(`${d}.enable`, {}, sessionId);
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: +arg('--dsf', 1), mobile: false }, sessionId);
 if (flag('--no-webgl')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext=()=>null;' }, sessionId);
-if (flag('--no-float')) await send('Page.addScriptToEvaluateOnNewDocument', { source: "for(const c of [WebGL2RenderingContext]){const g=c.prototype.getExtension;c.prototype.getExtension=function(n){return /color_buffer/.test(n)?null:g.call(this,n)}}" }, sessionId);
+if (flag('--no-float')) await send('Page.addScriptToEvaluateOnNewDocument', { source: "for(const c of [WebGL2RenderingContext]){const g=c.prototype.getExtension;c.prototype.getExtension=function(n){return /color_buffer_float/.test(n)?null:g.call(this,n)}}" }, sessionId);
 if (flag('--no-webgpu')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' }, sessionId);
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 const report = { angle, tier, logs, views: {} }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
