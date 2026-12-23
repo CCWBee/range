@@ -3,8 +3,9 @@
 import * as THREE from '../../vendor/three.module.js';
 import { Flight, groundHeight } from '../../physics.js';
 import { Instructor } from '../../control.js';
-import { shared, SEA } from './glsl.js';
+import { shared, sets, SEA } from './glsl.js';
 import { GLSL as LIGHT, loadLight } from '../shared/finish/light/light.js';
+import { Materials } from '../shared/finish/materials/materials.js';
 import { Shade } from '../shared/finish/shade/shade.js';
 import { Frame } from '../shared/finish/frame/frame.js';
 import { Land } from './land.js';
@@ -24,8 +25,8 @@ const $ = (id) => document.getElementById(id), canvas = $('view'), say = (text) 
 const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
-  ? { level: 'phone', ratio: 1.5, most: 1024, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
-  : { level: 'high', ratio: 1.5, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
+  ? { level: 'phone', sets: 512, ratio: 1.5, most: 1024, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
+  : { level: 'high', sets: 512, ratio: 1.5, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
 
 const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (!context) {
@@ -61,23 +62,28 @@ const flight = new Flight(), instructor = new Instructor();
 // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
 const level = query.get('finish') || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly ? 'off' : level });
 Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
+const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
 const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 d,float r){return dayMirror(d,r,0.);}`, uniforms: light.uniforms } });
 // Towards the middle of the bright quarter beyond the runway.
 shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
 land.squeeze = phone ? Squeeze.on(renderer) : null;
 const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
-const [kit, made, paint, under, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+const [kit, made, paint, far, near, place, volume, verge, fieldLamps] = await Promise.all([
   loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
-  picture(data + 'shade.png'), picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
+  picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves });
-const pavement = buildPavement(scene, place, under, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
+const pavement = buildPavement(scene, place, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
 renderer.info.autoReset = false;
+if (!plainly) {
+  shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
+  for (const [mesh, surface] of pavement.mirrors) finish.add(mesh, { surface });
+}
 buildFieldLamps(scene, fieldLamps);
 let plants = null, rocks = null; const moving = [];
 
@@ -245,7 +251,7 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, follow, film, fly, light, shade, photograph, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
+window.slice = { pose, view, follow, film, fly, light, shade, ground, photograph, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }

@@ -33,10 +33,10 @@ export function frame(camera, flight, p) {
 }
 
 const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-// The aircraft's shade and glow on the wet ground, and the water its jet pipes throw up.
+// The aircraft's glow on the wet ground, and the water its jet pipes throw up.
 export function wetWork(flight, clock, pavement, spray) {
-  const p = flight.position, u = pavement.material.uniforms; euler.setFromQuaternion(flight.attitude);
-  u.jet.value.set(p.x, p.y, p.z, -euler.y); u.power.value = flight.reheat;
+  const p = flight.position, u = pavement.uniforms; euler.setFromQuaternion(flight.attitude);
+  u.power.value = flight.reheat;
   for (const [i, at] of MOUNTS.pipes.entries()) u.fires.value[i].set(...at).applyQuaternion(flight.attitude).add(p);
   u.aft.value.set(0, 0, 1).applyQuaternion(flight.attitude);
   // Water thrown up off the runway by the jet pipes at low height.

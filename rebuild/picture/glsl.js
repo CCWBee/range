@@ -42,6 +42,7 @@ vec3 air(vec3 c,vec3 p){
 vec4 sent(vec3 day,vec3 own,vec3 p){
  vec3 d=p-cameraPosition;d/=max(1e-4,length(d));vec3 T=airThrough(cameraPosition,p),c=(day+own)*T,o=c+airColour(d)*(1.-T);
  return vec4(o,sat(dot(day*T,vec3(.25,.6,.15))/max(1e-5,dot(o,vec3(.25,.6,.15)))));}
+vec4 glowing(vec3 c){return vec4(c,sat(2.5*max(c.r,max(c.g,c.b))));}
 // A glow is judged by what it adds to a dusk picture on the screen: this is the light that adds so much, and past white
 // it goes on rising.
 vec3 shine(vec3 o){return max(vec3(0.),1.5*(pow(max(o,0.)+.25,vec3(2.2))-.04737));}

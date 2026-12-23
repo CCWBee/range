@@ -2,32 +2,34 @@
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded } from './glsl.js';
 import { PAVING } from './paving.js';
+import { SURFACE } from '../shared/finish/frame/frame.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function buildPavement(scene, place, shade, verge, paving) {
-  const p = [], kind = [], index = [];
-  const lay = (polygons, y, k) => {
+export function buildPavement(scene, place, verge, paving) {
+  const p = [], kind = [];
+  const lay = (polygons, y, k, index = []) => {
     for (const [outer, ...holes] of polygons) {
       const v = (r) => r.slice(0, -1).map(([a, b]) => new THREE.Vector2(a, b)), a = v(outer), h = holes.map(v), all = [a, ...h].flat(), s = p.length / 3;
       for (const q of all) { p.push(q.x, y, q.y); kind.push(k); }
       for (const t of THREE.ShapeUtils.triangulateShape(a, h)) { const [A, B, C] = t.map((i) => all[i]); const up = (B.y - A.y) * (C.x - A.x) - (B.x - A.x) * (C.y - A.y) > 0; index.push(s + t[0], s + (up ? t[1] : t[2]), s + (up ? t[2] : t[1])); }
     }
+    return index;
   };
-  lay(place.shoulder, .010, 1); lay(place.pave, .022, 0);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(index);
-  const m = material({
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40, alphaToCoverage: true,
+  const margin = lay(place.shoulder, .010, 1), slabs = lay(place.pave, .022, 0), at = new THREE.Float32BufferAttribute(p, 3), kinds = new THREE.Float32BufferAttribute(kind, 1);
+  const options = {
+    surfaced: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40,
     uniforms: {
-      ...paving.uniforms, shade: { value: shade }, verge: { value: verge }, yard: { value: V3(...place.verge) }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) },
+      ...paving.uniforms, verge: { value: verge }, yard: { value: V3(...place.verge) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) },
     },
     vertexShader: 'attribute float kind;varying vec3 wp;varying float k;void main(){wp=position;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D shade,verge;uniform vec4 jet;uniform vec3 fires[2],yard,aft;uniform float power;
+    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D verge;uniform vec3 fires[2],yard,aft;uniform float power;
 const float FIRE=3.2;
 ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
  float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6);
+ vec2 stepx=dFdx(wp.xz),stepy=dFdy(wp.xz);
  vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,sheen,still=1.,edge=0.,grit=0.,paint=0.,skin=0.,seam=0.,brim=0.;
  if(k<.5){
   vec3 t,m;paving(wp.xz,fx,fz,t,m);
@@ -35,8 +37,7 @@ void main(){
   // Slabs a shade apart when dry are well apart when wet.
   c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,.95,paint);
   film=min(1.,2.*m.b);float soft=clamp(max(fx*.2,fz*.03),.004,.085);pool=smoothstep(.503-soft*1.2,.503+soft*.55,m.b);brim=smoothstep(.455,.515,m.b);
-  float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
-  c*=1.-mix(.6,.34,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film)*(1.+.2*grain);
+  c*=1.-mix(.6,.34,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film);
   // What the wheels have polished and what drains last runs the length of the field, so the sheen does too.
   vec2 way=vec2(wp.x-wp.z*.001,wp.z);float lane=.6*noise(vec2(way.x*.30+7.,way.y*.0014))+.5*noise(vec2(way.x*.85,way.y*.0045+3.))*sat(1.8-fx*2.);if(wp.x<-12.||wp.x>36.)lane=.45*n1+.25*n2;
   float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)*max(.10,1.+3.1*lane)+.95*brink*brink*max(.35,1.+1.1*lane))*mix(1.,.45,paint)+.03;
@@ -52,23 +53,29 @@ void main(){
  }else{
   // Broken asphalt giving way to gravel, mud and then grass, with water in its ruts.
   edge=texture2D(verge,(wp.xz-yard.xy)/yard.z).r*40.;float n0=fbmOver(wp.xz*.017+4.,3,fz*.017);
-  grit=noise(wp.xz*9.)*sat(1.5-fz*5.)+.7*noise(wp.xz*21.)*fine;c=mix(vec3(.034,.034,.037),vec3(.062,.055,.046),smoothstep(1.2,4.6,edge+2.2*n2+1.4*n1))*(1.+.5*n2+.42*grit);
+  grit=noise(wp.xz*9.)*sat(1.5-fz*5.)+.7*noise(wp.xz*21.)*fine;c=mix(vec3(.034,.034,.037),vec3(.062,.055,.046),smoothstep(1.2,4.6,edge+2.2*n2+1.4*n1))*(1.+.5*n2);
   film=sat(.62+.5*n0+.5*n1+.3*n2-.05*edge);pool=smoothstep(.40,.46+fz*.02,.55*n1+.55*n0+.35*n2-.02*edge);c*=mix(1.,.55,film);rough=mix(.55,.34,film);sheen=.62*film*film;
  }
- float occ=1.;
- {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);vec2 uvj=q/22.+.5;
-  if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=texture2D(shade,uvj).rgb;occ=1.-mix(s.g*.86,s.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
- c*=fill(vec3(0,1,0))*2.6*occ;
- // The sheen: the sky drawn out upwards by the roughness of the surface, and gathering to a mirror only
- // where water stands.
+ // Grass and mud close over the outer margin in tongues.
+ float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
+ // The surface itself, under whatever the map says of the place: its grain, its pits and what they hide of the sky.
+ int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=laid>.5&&fz<.5?matAt(what,wp.xz,stepx,stepy,vec3(1,0,0),vec3(0,0,1)):matMean(what);
+ // Water fills the pits, and stands deepest in the lowest of them.
+ float sunk=sat(.5+(own_.height-MAT_FACT[what*11+10].x*.4)/max(1e-5,own_.deep)*.25);film=sat(film+(.5-sunk)*.35*film);
+ own_=matOver(own_,what,min(c*2.0,vec3(.9)),mix(.62,.9,sat(rough)));own_.grad*=1.-.8*pool;
+ vec3 up=vec3(0.,1.,0.),bare=matNormal(own_,up);
+ // The film over it: long lanes of thin water that mirror the sky roughly, gathering to a mirror where water stands.
  rough=mix(rough,.02,pool);
  vec3 N=vec3(0.,1.,0.);N.xz-=tilt*(1.-pool);N.xz+=vec2(n2,n1)*.012*(1.-pool)+vec2(noise(wp.xz*2.1+time*.35),noise(wp.xz*2.1+40.-time*.3))*.004*pool*detail;N=normalize(N);
- vec3 R=reflect(V,N);R.y=max(R.y,.004);float cosine=max(.02,-dot(V,N));
- vec3 s=.42*skyAt(R,mix(5.4,2.0,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(6.,2.6,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.8,3.,pool));
- float cosine_=-V.y,F=.022+.978*pow(1.-cosine,mix(3.9,5.,pool))/(1.+5.*rough*rough+1.8*rough);
- float gloss=mix(max(max(.05,sheen),skin*(1.-smoothstep(.16,.50,cosine_))*(1.-.7*seam)),1.25*still,max(pool,brim*.8))*(k>.5?.8:1.);
- c=c*(1.-min(1.,F*gloss))+s*min(1.,F*gloss*1.25+.010*film)*mix(.35,1.,occ);
- float wet=max(film*.8,pool);
+ N=normalize(N-own_.grad*.30*(1.-pool)*(1.-.6*film));
+ float cosine_=-V.y,gloss=mix(max(max(.05,sheen),skin*(1.-smoothstep(.16,.50,cosine_))*(1.-.7*seam)),1.25*still,max(pool,brim*.8))*(k>.5?.8:1.),sleek=clamp(mix(.16+.42*rough,.03,max(pool,brim*.6)),.03,1.);
+ vec2 split_=daySplit(max(.02,-dot(V,N)),sleek);float F=min(1.,(.022*split_.x+split_.y)*gloss*1.3);
+#ifdef MIRROR
+ if(keep<.5)discard;gl_FragColor=frameSurface(N,sleek,F);return;
+#endif
+ DayLight dry=dayLight(own_.base,bare,up,-V,matRough(own_),0.,own_.occ),over=dayLight(vec3(0.),N,up,-V,sleek,0.,1.);
+ c=(dry.diffuse+dry.specular*(1.-film))*(1.-F)+over.specular/max(1e-4,.04*split_.x+split_.y)*F;
+ vec3 lamp=vec3(0.);float wet=max(film*.8,pool);
  // Reheat on the wet. Every facet that stands halfway between the eye and the fire returns it, so each pipe lays its own
  // streak: long towards the eye and narrow across, bright and close in standing water, wide and dim on the damp skin,
  // cut where a joint is open. The flame behind the pipe is a fainter lamp of the same kind.
@@ -84,16 +91,24 @@ void main(){
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
    own+=give*facing*(mix(.45*lie,2.3,pool)*sharp+.30*lie*broad)*(1.-.8*seam)*mix(vec3(1.,.235,.035),vec3(1.,.40,.10),sat(sharp*pool*1.6-.6));
-   if(j<2)own+=give*vec3(1.,.27,.035)*c*2.2*max(.05,L.y)/(1.+r2*.16);
+   if(j<2)own+=give*vec3(1.,.27,.035)*own_.base*.25*2.2*max(.05,dot(L,bare))/(1.+r2*.16);
   }
-  c+=power*own*FIRE;
+  lamp=power*own*FIRE;
  }
- // Grass and mud close over the outer margin in tongues.
- float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
- gl_FragColor=vec4(air(c,wp),keep);
+ gl_FragColor=sent(c,lamp,wp);
+#ifdef MARGIN
+ gl_FragColor.a=keep;
+#endif
 }`,
-  });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.2; scene.add(mesh); return mesh;
+  };
+  // The margin uses alpha for how much of it is there; the slabs use it for how much of their light is the sky's.
+  const group = new THREE.Group(), mirrors = [], make = (index, defines, order, more) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('kind', kinds); g.setIndex(index);
+    const mesh = new THREE.Mesh(g, material({ ...options, defines, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
+    const mirror = material({ ...options, defines: { ...defines, MIRROR: 1 } }); mirror.fragmentShader = SURFACE + mirror.fragmentShader; mirrors.push([mesh, mirror]);
+  };
+  make(margin, { MARGIN: 1 }, 2.2, { alphaToCoverage: true }); make(slabs, {}, 2.21);
+  scene.add(group); return { group, mirrors, uniforms: options.uniforms };
 }
 
 // Grass on the airfield, near the eye only: a square of tussocks that wraps round the camera as it moves, each

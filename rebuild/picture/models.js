@@ -1,6 +1,6 @@
 // Everything that stands on the ground or flies: models from the kit, the aircraft, plants, rocks and walls.
 import * as THREE from '../../vendor/three.module.js';
-import { material, SEA } from './glsl.js';
+import { material, GLOWING, SEA } from './glsl.js';
 import { COVER, inCloud } from './clouds.js';
 import { MOUNTS } from './mounts.js';
 
@@ -113,7 +113,7 @@ void main(){
   float e=exp(-r*r*3.4)*pow(1.-t,1.7)*flick*metres;sum+=e;hot+=e*exp(-t*9.)*(.55+1.3*pow(max(0.,cos(t*50.)),4.));
  }
  vec3 c=vec3(1.0,.27,.055)*sum*.20+vec3(1.4,.70,.30)*hot*.20;
- gl_FragColor=vec4(shine(pow(c*power,vec3(1./1.8)))*unclouded(distance(wp,cameraPosition)),1.);
+ gl_FragColor=glowing(shine(pow(c*power,vec3(1./1.8)))*unclouded(distance(wp,cameraPosition)));
 }`;
 
 export class Jet {
@@ -146,7 +146,7 @@ export class Jet {
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = MOUNTS.pipes.map(([x, y, z]) => {
       const m = new THREE.Mesh(cone, material({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+        transparent: true, depthWrite: false, ...GLOWING, side: THREE.FrontSide,
         uniforms: { ...inCloud, eye: { value: V3() }, power: { value: 0 }, long_: { value: 1 } },
         vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: PLUME,
       }));
