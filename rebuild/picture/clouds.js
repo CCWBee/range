@@ -122,9 +122,9 @@ void main(){
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  // Deep in a bank its rooms reach further off and stand wider open; from outside the same bank stays closed.
  float deep=smoothstep(.25,.9,textureLod(grid,(e-LO)/SIZE,0.).r*1.25);
- float u=t0,T=1.,reach=0.,sum=0.,front=0.;vec3 c=vec3(0.);
+ float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
-  if(u>=t1||T<.012)break;
+  if(u>=t1||T<.02)break;
   // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
   float s=max(rough.x,u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
@@ -140,9 +140,9 @@ void main(){
    if(q>0.){
     float body=sat(q*1.9);body*=mix(body,1.,.30);
     // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
-    float roof,wall;
-    roof=shape(p+vec3(12.,45.,-16.),1.)*38.+shape(p+vec3(30.,120.,-42.),1.5)*80.+shape(p+vec3(68.,270.,-94.),2.)*120.;wall=shape(p+aim*130.,1.5)*230.;
-    roof=exp(-roof*.0145);wall=exp(-wall*.0105);
+    // Near the eye the steps are short and this changes little between them, so there it is asked for at every third.
+    if(t>900.||stale<=0){stale=3;roof=shape(p+vec3(12.,45.,-16.),1.)*38.+shape(p+vec3(30.,120.,-42.),1.5)*80.+shape(p+vec3(68.,270.,-94.),2.)*120.;wall=shape(p+aim*130.,1.5)*230.;
+    roof=exp(-roof*.0145);wall=exp(-wall*.0105);}stale--;
     // Close to, torn structure streams past even in the thick of it.
     float torn=1.;if(t<900.)torn=mix(.10+2.1*textureLod(volume,T1*p/97.,log2(max(1.,foot/.75))).g,1.,smoothstep(250.,900.,t));body*=torn;
     // Round the eye the bank opens into rooms with walls of cloud between them, so there is something to pass and somewhere to go.
