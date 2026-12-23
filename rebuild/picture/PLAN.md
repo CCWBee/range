@@ -100,7 +100,7 @@ Counts from the running page in headless Chrome on a GTX 1660, eight fixed views
 
 The figures in this table and the next are from the fourth stage's final code, `c52de14`, both tiers in one run.
 
-The limit is 12 MB for the first frame. The page's own count meets it. The server's is higher because finer tiles are already on
+The limit is 12 MB for the first frame. By the page's own count it is met; by the server's it is not. The server's is higher because finer tiles are already on
 their way when the first frame is drawn, and it changes from run to run with how many are.
 Earlier editions of this table gave 17.2 and 15.6 MB as the totals when ready. Those were the server's totals when the tool first
 noticed the first frame; the build they described had sent 19.2 and 16.0 MB when ready.
@@ -234,10 +234,13 @@ Also open to a better reason. This stage settled a critique of the whole picture
   stages both left such steps; there are none now.
 - Ground at the waterline ends in a torn line drawn by noise, not along the sides of its own triangles.
 - The landing view has the aircraft 28 m further from the threshold and 2 m higher than in the third stage; `landing-old` is as it was.
-- An aircraft that breaks up at height burns there and is no longer drawn.
+- After any crash the aircraft is no longer drawn. One that breaks up at height burns there, not on the ground below.
+- In the bomb view the falling bomb is drawn nearer the camera than before, and in flight the camera leans in and down after it for 1.6 seconds.
 
-Still short: the legs and the pipes wait for the new airframe; the sky is a little brighter and busier than the concepts'; near fields
-are still soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
+Still short: the legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' (121 against 86 on one patch of the
+landing view) and streaked straight overhead, and single dark clouds still hang under it inland and to the south. The wet runway's highlights stop
+at 141 where the concept's reach 211. From the air the foreground is still too light and the distance too dark. The centre line still
+shows between the two streaks of reheat in the staged take-off. Near fields are soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
 
 ## Where an outside scan or map would help
 
