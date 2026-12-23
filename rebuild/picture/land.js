@@ -27,7 +27,7 @@ void main(){
  if(d<1400.){
   // Close to, the ground is one of the surface sets, picked by the painted colour round about: turf, heath, bare sand or a
   // made surface. The paint keeps its colour and its light, and the set gives it grain, pits and tufts.
-  if(laid>.5&&d*pixel<.3){
+  if(laid>.5&&d*pixel<.18){
    vec3 wide=textureLod(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),max(0.,log2(1.6/texel))).rgb;float lead=max(wide.r,max(wide.g,wide.b)),green=(wide.g-wide.r)/lead,dull=1.-min(wide.r,min(wide.g,wide.b))/lead;
    // On a steep face the set is laid from the side it looks to.
    vec3 qx=dFdx(wp),qy=dFdy(wp),face=normalize(cross(qx,qy)),w=abs(face);bool ax=w.x>w.y&&w.x>w.z,az=!ax&&w.z>w.y;vec2 at=ax?wp.zy:az?wp.xy:wp.xz,ux=ax?qx.zy:az?qx.xy:qx.xz,uy=ax?qy.zy:az?qy.xy:qy.xz;
@@ -36,7 +36,7 @@ void main(){
    if(what==MAT_GRASS){float k=smoothstep(.05,-.03,green+.03*noise(wp.xz*.21));if(k<1.)s=matAt(MAT_GRASS,at,ux,uy,vec3(1,0,0),vec3(0,0,1));if(k>0.){Surface b=matAt(MAT_HEATH,at,ux,uy,vec3(1,0,0),vec3(0,0,1));b.base*=MAT_MEAN[MAT_GRASS].rgb/MAT_MEAN[MAT_HEATH].rgb;s=matBlend(s,b,k);}}
    else s=matAt(what,at,ux,uy,vec3(1,0,0),vec3(0,0,1));
    float dry=1.-smoothstep(.3,.8,wet);vec3 tone=clamp(s.base/MAT_MEAN[what].rgb,.15,4.)*dayFall(matNormal(s,n))/dayFall(n)*s.occ/MAT_WET[what].y;
-   c*=mix(vec3(1.),tone,dry*smoothstep(.3,.16,d*pixel));
+   c*=mix(vec3(1.),tone,dry*smoothstep(.18,.09,d*pixel));
   }
   if(foot<texel*1.3){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
