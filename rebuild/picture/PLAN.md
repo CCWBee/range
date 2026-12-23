@@ -87,15 +87,15 @@ in 255 on average.
 Baked, so nothing to drop: sky light, ground occlusion, cloud lighting, tree and rock shading. There is no
 shadow pass. The extra targets are the half-float frame, its depth and distance, and the small cloud picture, on either tier.
 
-Counts from the running page in headless Chrome on a GTX 1660, seven fixed views, phone drawn at 1266 x 585:
+Counts from the running page in headless Chrome on a GTX 1660, eight fixed views, phone drawn at 1266 x 585:
 
 | | Desktop, 1920 x 1080 | Phone |
 |---|---|---|
-| Triangles | 631k to 2,275k | 278k to 975k |
-| Draw calls | 150 to 228 | 119 to 174 (117 to 172 before the frame was one target) |
-| Textures in memory, worked out from sizes | 748 to 852 MB (602 to 683 before) | 193 to 204 MB (142 to 152 before) |
-| Sent before the first frame | 8.2 MB | 8.9 MB |
-| Sent by the time every part is ready | 14.8 MB | 13.2 MB |
+| Triangles | 633k to 3,499k | 292k to 1,495k |
+| Draw calls | 149 to 233 | 119 to 175 (117 to 172 before the frame was one target) |
+| Textures in memory, worked out from sizes | 904 to 908 MB on the flights (602 to 683 before) | 211 MB on the flights (142 to 152 before) |
+| Sent before the first frame | 10.4 MB | 11.2 MB |
+| Sent by the time every part is ready | 17.2 MB | 15.6 MB |
 
 The one linear frame, its four samples, depth and distance come to 72 bytes a pixel: 142 MB on the desktop and 51 MB on the
 phone, which is the whole of the phone's rise. The canvas used to hold samples of its own that this figure never counted.
@@ -113,26 +113,26 @@ passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, plain | 9.0 ms | 10.9 ms | 14.1 ms | 28 | 33 ms |
-| Desktop, hard | 9.0 ms | 22.7 ms | 26.7 ms | 356 | 33 ms |
-| Phone parts, 1266 x 585, plain | 8.0 ms | 11.9 ms | 13.8 ms | 16 | 30 ms |
-| Phone parts, hard | 8.0 ms | 11.4 ms | 12.8 ms | 15 | 31 ms |
-| Desktop, held for 120 frames, seven views | 6.9 to 11.2 ms | 7.7 to 11.6 ms | | 0 or 1 | 8 to 23 ms |
-| Phone parts, held, seven views | 4.5 to 6.0 ms | 7.0 to 9.6 ms | | 0 or 1 | 8 to 27 ms |
-| Nothing drawn, for the floor | 2.8 ms | 3.0 ms | | | 125 ms |
+| Desktop, 1920 x 1080, plain | 9.4 ms | 11.6 ms | 15.4 ms | 31 | 31 ms |
+| Desktop, hard | 9.3 ms | 22.8 ms | 27.1 ms | 376 | 35 ms |
+| Phone parts, 1266 x 585, plain | 8.2 ms | 12.0 ms | 14.7 ms | 30 | 38 ms |
+| Phone parts, hard | 8.0 ms | 11.6 ms | 14.3 ms | 30 | 29 ms |
+| Desktop, held for 300 frames, eight views | 8.3 to 11.3 ms | 8.9 to 11.7 ms | | 0 or 1 | 10 to 27 ms |
+| Phone parts, held, eight views | 5.9 to 8.2 ms | 8.7 to 10.1 ms | | 0 or 1 | 9 to 28 ms |
+| Nothing drawn, for the floor | 2.8 ms | 3.0 ms | | | 123 ms |
 
-Three desktop figures are over the limits of 10 and 16 ms. Inside a bank a frame takes about 20 ms, which is the first
-sixth of the hard flight and nearly all of its slow frames; the held cloud view takes 11.2 ms and the far view of the
-town 10.3. The likely reason, read from the code and
+Four desktop figures are over the limits of 10 and 16 ms. Inside a bank a frame takes about 20 ms, which is the first
+sixth of the hard flight and nearly all of its slow frames; the held cloud view takes 11.3 ms, the reef 11.0
+and take-off 10.3. The likely reason, read from the code and
 not measured part by part, is that a walk that starts inside cloud meets it at every step. Asking for the light at every third step took 1.6 ms
 off. Longer steps showed as a weave over the whole cloud and were taken out again. What is left to try is a smaller cloud
 picture while the eye is inside, or frames that share their rays over time once the finish keeps the last one.
 
 Why the phone parts take as long as the desktop's: they are not held up by the page, whose own work is 1.1 ms of the
-8.0, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
+8.2, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
 pixels and a third of the triangles to draw and still takes as long, which fits a card that lowers its clock when a paced 60
-frames a second leaves it idle. That is a reading and not a measurement: a run without the pacing, or one that logs
-the clock, would settle it. These times therefore say nothing about a phone.
+frames a second leaves it idle. The held views bear that out: nothing in them changes, yet each takes 4.5 to 5.5 ms for its first
+hundred frames and 6 to 8.6 ms after that. The clock itself was not logged. These times therefore say nothing about a phone.
 
 Earlier runs stalled for 100 to 500 ms several times a flight. The timer made a new message channel for every
 wait, thousands a second, and each stall was the browser clearing them away: the heap fell by 10 to 39 MB in
@@ -178,6 +178,29 @@ Also open to a better reason.
 - `tools/picture_sky.py` writes both sizes of the sky and nothing tidies it afterwards.
 - Anything that reads `slot`, `field` or the panorama to bake light of its own has to be run again after this sky.
 
+## Working choices of the third pass, third stage
+
+Also open to a better reason.
+
+- The land was painted again with the light of the two openings in it, so `DAY` in `land.js` is now a plain darkening and no longer a
+  change of colour. Plants and the cloud volume were not run again.
+- Low ledges of rock stand off every shore but the town's (`shoal` in `tools/picture_land.py`), broken by noise. The map has only the
+  larger reefs; where these lie is invented, and the bay's beach keeps its sand.
+- Terrain, blocks and outcrops take one granite from `GRANITE` in `glsl.js`, dark at the waterline and paler above it.
+- Reheat on the wet is worked out for three points along each flame, by which way a facet has to lean to send it to the eye, so the
+  streaks run towards the viewer from any side. Painted lines carry it more strongly than the concrete.
+- Runway paint is lifted well above its dry reading, or it is lost in the sheet of water at a low angle.
+- Heath and grass near the eye are drawn along the way the ground runs, which gives the look of speed without a blur pass.
+- The chase stands further off when low. The landing view is framed from higher than the chase, so that the runway is seen past the
+  aircraft; `landing-old` keeps the earlier framing beside it.
+- The legs of this airframe are short, so the wheels show from beside and below and not from behind and above. The nozzles are left for
+  the new airframe and the pass that follows it.
+- Everything that hangs on or comes out of the airframe reads its place from `mounts.js`.
+- A bomb let go with F falls along its own path and bursts by what it hits, with the shared ground's blasts.
+
+What is still short: a road from under 10 m is soft, foam near the eye is one flat blue-grey, the ground mesh leaves a few thin peaks in
+the water by the lighthouse, and the sky is brighter and busier than the concepts'.
+
 ## Where an outside scan or map would help
 
 Nothing was fetched. These are the places where one would show, with the size and terms to confirm before use.
@@ -187,4 +210,5 @@ Nothing was fetched. These are the places where one would show, with the size an
 | Concrete and asphalt from under 5 m | Scanned wet asphalt and worn concrete, 2K colour, height and roughness | 3 to 6 MB each as WebP, under 1 MB cut to one tile | Poly Haven and ambientCG publish theirs as CC0 |
 | Heath and rough grass at 10 to 60 m | A scanned grass and heather ground at 2K | 3 to 6 MB, under 1 MB cut down | CC0 from the same two |
 | Cloud edges from under 300 m | A volume of a real or simulated cumulus, cut to 128 a side | 2 to 4 MB, about 1 MB as slices | Several cloud volumes are free to download; none was checked for its licence |
+| Low reefs and gullies off the shore | A chart of drying rocks, as outlines with heights | Under 1 MB once cut to this coast | Official charts are licensed for a fee; the open map has only the larger rocks |
 | Terminal and hangar heights | Building heights from an airborne survey of the island | A few KB once reduced to this field | The licence of any Jersey survey has not been checked |
