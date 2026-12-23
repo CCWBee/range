@@ -43,7 +43,7 @@ void main(){
   vec2 way=on+vec2(noise(on*.12+5.),noise(on*.10+45.))*.5+vec2(h1*9.,h0*30.)*far*.35;float thread=fbmOver(way*vec2(.36,.075),6,max(fx*.36,fz*.075)),speckle=fbmOver(way*vec2(1.9,.8)+9.,4,max(fx*1.9,fz*.8));
   // Wheels keep two lanes smooth, and those hold the longest sheets.
   float lane=on.y>0.&&abs(on.x)<19.2?exp(-pow((abs(on.x)-6.5)/3.6,2.)):.35;
-  float level=m.b+far*(.10*h0+.09*group)+.17*thread+.05*speckle+.09*(lane-.45);
+  float level=m.b+far*(.07*h0+.09*group)+.17*thread+.05*speckle+.09*(lane-.45);
   film=sat(level*1.9+.05);
   // Round each pool a wide margin only darkens; the mirror comes in over it slowly, and is uneven all the way through.
   shine=smoothstep(.27,.58,level);pool=smoothstep(.485,.575,m.b+.045*speckle+.03*thread);mirror_=clamp(.72+.58*thread+.28*speckle+.20*h1*far+.25*(lane-.4),.22,1.35);

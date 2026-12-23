@@ -59,6 +59,8 @@ void main(){
  vec2 lane=(wp.xz-lanesBox.xy)/lanesBox.zw;
  if(lanesBox.z>1.&&d<330.&&min(min(lane.x,lane.y),min(1.-lane.x,1.-lane.y))>0.){
   vec2 t2=textureLod(lanes,lane,0.).rg;float kind=texelFetch(lanes,ivec2(lane*vec2(textureSize(lanes,0))),0).g*255.;
+  // Halfway between two roads the map turns from one to the other, and the values between them belong to neither.
+  ivec2 o_=ivec2(floor(lane*vec2(textureSize(lanes,0))-.5));vec4 round_=255.*vec4(texelFetch(lanes,o_,0).r,texelFetch(lanes,o_+ivec2(1,0),0).r,texelFetch(lanes,o_+ivec2(0,1),0).r,texelFetch(lanes,o_+1,0).r);if(max(max(round_.x,round_.y),max(round_.z,round_.w))-min(min(round_.x,round_.y),min(round_.z,round_.w))>28.)kind=0.;
   if(kind>1.){
    bool track=kind>127.5;float hw=mod(kind,128.)*.05,a=abs(t2.r*255.-128.)*.1,e0=noise(wp.xz*.55),e1=noise(wp.xz*2.3+7.),e2=foot<.12?noise(wp.xz*9.):0.,soft=.05+foot*.8,near=1.-smoothstep(170.,320.,d);
    float grit=foot<.05?noise(wp.xz*47.)*sat(1.6-foot*32.)+.6*noise(wp.xz*19.):foot<.2?.5*noise(wp.xz*13.):0.;
