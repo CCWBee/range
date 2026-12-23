@@ -40,15 +40,17 @@ The decisions here are the joining agents' own and open to change by anyone with
 The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
 | What | Gain | Where |
 | --- | --- | --- |
-| Concrete, and paint on it | 2.05, 3.3; the sky in the film 1.5 | `ground.js` |
-| Grass blades | 2.45 | `ground.js` |
+| Concrete, and paint on it | 2.05, 2.3, on the light and not the colour; the sky in the film 1.5, the same for the reflections | `ground.js` |
 | Granite in the land, near roads | 1.6, 1.55 | `land.js` |
 | Boulders | 2.1 | `models.js` |
 | Field walls | 1.8 | `models.js` |
 | Houses and landmarks | 1.1 | `town.js` |
 | Harbour, flat and upright | about 2.1 and 2.8, a little warm | `town.js` |
-| Aircraft | 1.3 below, 6.5 on upright faces, 5.6 above, leant warm by 1.31 .96 .78; mirrored light `1 + 1.9` where painted | `models.js` |
-| A falling bomb | .3 below to 3.6 above, on top of the aircraft's | `models.js` |
+| Aircraft | its own sum: `fill` at .80 and the two openings in the cloud at .72, times `1 + 1.55 (.35 + .75 up)`, three quarters greyed, and a broad sheen where painted | `models.js` |
+| A falling bomb | .22 below to 1.8 above, on top of the aircraft's | `models.js` |
+| Airfield buildings and the lighthouse | up to 1.12 on upright faces, with the low sky mirrored at a glancing angle | `models.js` |
+| Fire on the ground | 1.5 on a colour held softly under .055, concrete and paint alike | `ground.js` |
+| Grass blades | 3.7, leant warm by 1.12 1 .82 | `ground.js` |
 | Cloud, from above and below | .73 .78 .81 and 1.16 1.32 1.46 | `clouds.js` |
 | Foam | 1.0, 2.2 | `sea.js` |
 
@@ -101,7 +103,7 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
 
 ### Done otherwise than the steps say
 
-- Step 3: it says to begin at 2.0 for both concrete and paint; by comparison with the picture they came to 2.05 and 3.3. The film's rough mirror and its low bright band are the picture's, over the light part's split of mirrored and scattered light.
+- Step 3: it says to begin at 2.0 for both concrete and paint; by comparison with the picture they came to 2.05 and 2.3. The gain goes on the light, after `dayLight`, never on the colour: at 3.3 on the colour most paint ran into the ceiling and lost its wear. The film's rough mirror and its low bright band are the picture's, over the light part's split of mirrored and scattered light.
 - Step 6: field walls take the picture's stones and earth bank, with the finish's granite relief and light. They were to stay the finish's.
 - Step 7: roofs keep the picture's wet sheen on top of `dayLight`.
 - Step 9: `seen` in `lights.js` brings some lamps forward in depth. Neither branch had that; without it lamps were lost.
@@ -109,10 +111,10 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
 
 ### What the join gave up
 
-From the picture: the shade of the aircraft baked on to the pavement (contact shade does it), the old formula for light on the aircraft with its own broad sheen, the wide orange flood
+From the picture: the shade of the aircraft baked on to the pavement (contact shade does it, and the baked one is used only where the card cannot draw float targets), the wide orange flood
 of the reheat on dry concrete, and the `side` argument of `daylight`, which is read and ignored.
 From the finish: its joints on rock and its granite set on boulders and land (the shared `GRANITE` does both), gloss in lanes on the runway, the thinning of the water film by how high the grain stands,
-its foam, the coursed field walls, the count and spread of its grass, its landing pose, and its angle for the falling bomb. Its jet pipes keep their bands, a little warmer and about as light.
+its foam, the coursed field walls, the count and spread of its grass, its landing pose, its angle for the falling bomb, and the bands on its jet pipes, which looked like tape. Its mirror-flat pools stay on the aprons but not on the runway.
 
 ### What the review had left to the picture branch
 
@@ -126,7 +128,9 @@ The wet runway, the one granite for mounds and blocks, and clouds the colour of 
 - Laid over the picture: the `OVER` or `GLOWING` blend, and alpha says how much of the pixel it covers.
 - A lamp: into `points` with the `LAST` blend. `bulbs(scene, points, {...})` in `lights.js` gives the options for its material.
 - Something that moves as a solid body: `finish.add(object, { moves: true })`. Something that moves inside its own shader: `{ stirs: true }`.
-- Wet ground that should reflect: `finish.add(mesh, { surface, reach })`, and `surface` must ask for no more mirror than its first material laid on.
+- Wet ground that should reflect: `finish.add(mesh, { surface, reach })`, and `surface` must hand over exactly the share of sky its first material laid on, gain and ceiling included. On the pavement both read `laid_`.
+  Less, and sky shows through every reflected building; more, and the ground goes dark round them.
+- What casts the aircraft's shade is baked from its shape at that moment, so `shade.cast` comes after it has been stood on its wheels. Baked with the legs hanging, it left a pale square of ground round each wheel.
 
 ## Still on the bridge
 
@@ -169,7 +173,7 @@ phone parts and the finish's share before the last changes to levels, which alte
 | --- | --- | --- |
 | Triangles | 711k to 3,568k | 292k to 1,499k |
 | Draw calls | 216 to 309 | 131 to 192 |
-| Textures at most | 1014 MB | 241 MB |
+| Textures at most | 1,077 MB, at coast-low and town-far | 241 MB |
 | Received by the first frame, the page's count | 13.4 MB | 14.4 MB |
 | Sent when every part is ready | 23.2 MB | 19.1 MB |
 

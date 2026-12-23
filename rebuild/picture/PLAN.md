@@ -23,7 +23,7 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 | Terminal and hangars | Something to steer by on the approach | The old rendered building with its lookout, the glazed hall under six vaults and the pier of gates on their real outlines; heights and roof shapes are estimates | Joined by material |
 | Pavement | Half of three frames: wet slabs and pools | The shared pavement map: 80 cm for the whole field, 20 and 10 cm pages round the eye. Slabs, joints and wear are its own, and each slab has its own film of water and its own lean, so neighbours give back different sky; joints cut the shine and pools have a wide dark margin. The shade under the aircraft is the finish's contact shade; none is baked in | Near pixels only |
 | Grass by the runway | Something to pass over | Tussocks in a square that wraps round the camera, kept off the concrete by a baked map of distances | 48,000 instances |
-| Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, lit by `dayLight` with its own gains by which way a face looks | About 40 draws |
+| Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, mirrored light from `dayLight`, scattered light by its own sum with a broad sheen | About 40 draws |
 | Air | Separates near, middle and far | One function in every shader: extinction by colour and height, towards the colour of the horizon in that direction | A few instructions |
 | Light | One dusk on everything | `dayLight` from the shared finish, made from the sky panorama. Solid materials end in `sent(sky light, own light, place)`, and alpha is the share that came from the sky | Lookups in the surface shader |
 | Finish | Weight, steadiness, one picture | Contact shade on sky light only, reflections on the aprons, the history that settles edges, lamps laid on after it, blur, glow, then the grade | Times below |
@@ -185,7 +185,7 @@ phone parts and the finish's share before the last changes to levels, which alte
 | --- | --- | --- |
 | Triangles | 711k to 3,568k | 292k to 1,499k |
 | Draw calls | 216 to 309 | 131 to 192 |
-| Textures at most | 1014 MB | 241 MB |
+| Textures at most | 1,077 MB, at coast-low and town-far | 241 MB |
 | Received by the first frame, the page's count | 13.4 MB | 14.4 MB |
 | Sent when every part is ready | 23.2 MB | 19.1 MB |
 
@@ -201,9 +201,12 @@ what alpha means and the order of the frame. Levels were set by comparing the sa
 
 - The levels of ground, rock, roads, harbour and aircraft stand on gains, listed in `JOINING.md`, because the light part reads less from the sky than the old
   `fill` did. Land, sea, fields, rock and roads came out within about 5 per cent of the old picture.
-- The aircraft keeps its old grey, lighter than the ground and warmer than the sky, with more light on its sides than the sky alone would give. Its tail and sides
-  are still a little darker than they were, 113 against 132 on the tail over the coast and 123 against 152 on the body.
-- Standing water on the runway is a little rough. As a perfect mirror it picked single bright gaps out of the deck and showed them as white flecks.
+- The aircraft is lit as before the join: most of its light comes from the two openings in the cloud, a little greyer than the sky sends it, with a broad sheen on its
+  matt paint. A single gain on scattered light had made it flat, too light at take-off and too dark over the coast.
+- Standing water on the runway is a little rough. As a perfect mirror it picked single bright gaps out of the deck and showed them as white flecks. On the aprons it lies
+  flat and keeps the sky's own colours, since buildings stand in it and the gold low in the sky belongs there.
+- A lamp that is nearly white spreads a nearly white glow. Pure red and green ones spread about a third less than they did, or they ran into a row of beads.
+- `apron` is an eighth fixed view, because none of the seven shows the reflections.
 - Reheat lights the dry concrete no wider than the tail and fades just above the foot of the frame. The old build flooded a wider patch with orange; the concept has the glow close behind.
 - Lamps in open ground, and all lamps a long way off, are brought forward in depth by what their own size covers on the ground. Now that the pavement and land write
   depth, the lower half of each was buried: the centre line had gone after four lamps and the island's lights had gone from the cloud view.
