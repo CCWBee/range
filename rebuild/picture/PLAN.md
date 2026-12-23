@@ -252,29 +252,32 @@ Also open to a better reason. Shape and placement only; the light in the cloud w
 - The sky's deck is a picture at no distance, so nothing can be lifted until it touches it. Each bank thins out with height instead, by a torn
   line and not a level one, until the deck behind shows through and no top edge is left.
 - The chains have no shoulders and no loose scraps beside them, only curtains hanging out of the middle.
-- The climb's two masses have firm tops only for an eye out over the bay and above about 400 m. From the airfield, the harbour or low
-  over the sea they thin like the chains. They firm up between 240 and 540 m, below the foot of the lowest of them, and within about 5 km.
-- Between 1,250 and 1,650 m, the height of the deck's foot, all the banks fade out. Over that there is open sea and the deck, and no cloud below.
+- The climb's two masses are whole only for an eye on the climb's own line: between about 750 and 1,200 m up, within about 900 m of the line, and from
+  about 8.2 to 9.8 km out. From anywhere else over the bay, a long final included, their ends and loose scraps showed as closed outlines.
+  On the way in or out a mass is eaten from below and from its edges, so it draws up into the deck and does not turn see-through.
+- Everything that hangs fades as the eye climbs from 650 to 950 m, before it is level with the curtains and could see round them. The climb's masses
+  go between 1,150 and 1,500 m. Over that there is open sea and the deck, and no cloud below.
 - The right-hand mass is made of the same lobes as the left at three distances, with rags under it and thin scraps reaching over the gap.
 - Pale holes came from banks two or three cells thick, which the tearing went right through. Those banks are gone or are now scraps.
 
-Still short here: the two pale puffs at the bottom of the cloud view are soft and lit from no clear side, and none passes in front of a wing. That
-needs the cloud's own light and its finest scales near the eye, and a grid finer than its 100 m cells. From about 900 m over the bay, looking
-across it, the two masses still end in clear air at their sides. A mass seen from inside the fade at 1,400 m is see-through.
+Still short here: the two pale puffs at the bottom of the cloud view are soft, and none passes in front of a wing. That needs the cloud's own light
+and its finest scales near the eye, and a grid finer than its 100 m cells. A turn of 30 degrees or more to the right on the climb's line shows the far end
+of the right-hand mass in clear air. Coming on to the line, the masses form in about seven seconds at 200 m/s; that has been judged from stills only.
 
 | | Before | After |
 |---|---|---|
 | Banks placed | 54 | 42 |
-| Lobes laid | 2,168 | 1,159 |
-| Grid cells with cloud in them | 137,785 (6.6 per cent) | 125,087 (6.0 per cent) |
+| Lobes laid | 2,168 | 1,145 |
+| Grid cells with cloud in them | 137,785 (6.6 per cent) | 122,671 (5.8 per cent) |
 | Hard flight, median and 95 in 100 | 9.4 and 21.3 to 21.9 ms | 9.4 and 21.4 to 21.5 ms |
 | Hard flight's first sixth, inside the bank, median | 18.4 ms | 18.2 to 18.6 ms |
 | Cloud view held, median | 11.4 ms | 12.3 to 12.4 ms |
 | Plain flight, median | 9.4 to 9.5 ms | 9.4 to 9.5 ms |
 
-The times are from one job on the GTX 1660, two runs of each. Fewer banks bought no speed that shows: the flights are level, and the cloud view
-is about 1 ms slower, most likely because the right-hand mass now stands nearer the eye and fills more of it. The other held views moved by
-0.2 ms or less.
+The bank, lobe and cell counts are the final ones. The times are not: they were taken before the climb's masses were tied to the climb's line, in one job
+on the GTX 1660, two runs of each. Fewer banks bought no speed that shows there: the flights are level, and the cloud view was about 1 ms slower.
+The final code was timed against that version in one job on an RTX 5070 Ti, two runs of each, and the two are level: hard flight 3.6 against
+3.6 to 3.7 ms, cloud view held 3.3 to 3.4 against 3.4 ms. The final code has not been timed on the GTX 1660.
 
 ## Where an outside scan or map would help
 
