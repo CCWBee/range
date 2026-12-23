@@ -28,8 +28,8 @@ export function volumeTexture(data, n) {
 // left-hand mass the climb comes out of. The right-hand one is made of the same lobes and reaches towards it over the gap.
 export function layBanks() {
   const r = seeded(9), list = [
-    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1500, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
-    [640, 610, 9020, 520, 120, 480, .8], [1900, 560, 7000, 1200, 95, 800, .8],
+    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1950, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
+    [640, 610, 9020, 520, 120, 480, .8], [2250, 930, 7250, 760, 150, 480, .9],
     [1560, 1240, 7850, 640, 360, 820, 1.25], [2500, 1290, 6500, 900, 340, 900, 1.25], [3500, 1290, 5300, 1200, 320, 1200, 1.2], [1700, 1340, 5500, 760, 210, 560, 1.15],
     [1330, 960, 8150, 360, 150, 330, .95], [2050, 1030, 6900, 520, 140, 330, .95], [2900, 1010, 5900, 620, 130, 360, .9],
     [900, 1290, 4900, 900, 130, 260, .95], [-250, 1330, 4500, 760, 120, 250, .9],
@@ -124,9 +124,10 @@ void main(){
  // Deep in a bank its rooms reach further off and stand wider open; from outside the same bank stays closed.
  float deep=smoothstep(.25,.9,textureLod(grid,(e-LO)/SIZE,0.).r*1.25);
  // Cloud goes up into the deck, which is drawn behind it and has no edge, so it thins out upwards into whatever is there. The
- // two masses of the climb are whole for an eye out over the bay at something like their own height; seen from the airfield, the
- // harbour or low down they thin like the rest. From over the deck's foot there is nothing left to see.
- float level=smoothstep(240.,540.,e.y)*smoothstep(3200.,6400.,e.z),under_=1.-smoothstep(1250.,1650.,e.y);if(under_<=0.)return;
+ // two masses of the climb are whole only for an eye on the climb's own line between them; from anywhere else, where their far
+ // ends would show, they thin like the rest. What hangs is gone before the eye is level with it and could see round it.
+ float level=smoothstep(560.,800.,e.y)*smoothstep(6900.,8300.,e.z)*(1.-smoothstep(9600.,11000.,e.z))*(1.-smoothstep(900.,1900.,abs(e.x+300.)));
+ float whole=level*(1.-smoothstep(1150.,1500.,e.y)),under_=1.-smoothstep(650.,950.,e.y);if(max(whole,under_)<=0.)return;
  float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
   if(u>=t1||T<.02)break;
@@ -138,7 +139,9 @@ void main(){
   float q=k*1.34-(1.-big)*.95;
   // Torn, not level, so that no height can be read off it.
   vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off)),y_=p.y+500.*(big-.5),hang=sat((1450.-y_)/560.);
-  float veil=under_*mix(.95*hang*sqrt(hang)*mix(1.,smoothstep(820.,1120.,p.y),ours),1.-smoothstep(1210.,1540.,y_),level*ours*(1.-smoothstep(4600.,7000.,t)));
+  float firm=whole*ours*(1.-smoothstep(4600.,7000.,t)),veil=mix(under_*.95*hang*sqrt(hang)*mix(1.,smoothstep(820.,1120.,p.y),ours),1.-smoothstep(1210.,1540.,y_),smoothstep(0.,.45,firm));
+  // A mass on its way in or out is eaten from below and from its edges, so it draws up into the deck and never turns to glass.
+  q-=ours*(1.-firm)*smoothstep(0.,.2,firm)*mix(2.6,.35,smoothstep(760.,1300.,y_));
   if(veil<.01){u+=s;continue;}
   if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
   if(q>0.){
