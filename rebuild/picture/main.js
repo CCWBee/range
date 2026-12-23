@@ -152,12 +152,31 @@ async function follow(p) {
   held = true; clock = 40; putAt(p); chase(1, rad(p.swing || 0)); jet.root.visible = true; jet.loose.visible = false; for (const s of jet.stores) s.visible = true;
   $('read').hidden = true; say(''); const settled = await settle(); photograph(); return { settled, ...measure() };
 }
+// Each effect by name, on or off.
+function set({ light: mirrors, materials, ...rest } = {}) {
+  if (mirrors !== undefined) light.reflect = mirrors; if (materials !== undefined) shared.laid.value = materials ? 1 : 0; finish.set?.(rest);
+}
+for (const name of (query.get('off') || '').split(',')) if (name) set({ [name]: false });
 // The same view in motion: flown straight on for some frames and left as the last of them stands.
 async function film(p, frames = 40, rate = 60) {
-  const said = await follow(p), v = flight.velocity.clone().divideScalar(rate), turn = rad(p.swing || 0); finish.cut?.();
+  if (Array.isArray(p)) {
+    const said = await view(...p), way = camera.getWorldDirection(V3()).multiplyScalar(50 / rate); finish.cut?.();
+    for (let i = 0; i < frames; i++) { camera.position.add(way); clock += 1 / rate; draw(1 / rate); }
+    window.slice.kept = true; window.slice.last = canvas.toDataURL('image/png'); return said;
+  }
+  const said = typeof p === 'string' ? await pose(p) : await follow(p), v = flight.velocity.clone().divideScalar(rate), turn = rad(p.swing || 0); finish.cut?.();
   for (let i = 0; i < frames; i++) { flight.position.add(v); clock += 1 / rate; if (p.turning) flight.attitude.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -rad(p.turning) / rate)); chase(1 / rate, turn); draw(1 / rate); }
-  window.slice.kept = true; return said;
+  window.slice.kept = true; window.slice.last = canvas.toDataURL('image/png'); return said;
 }
+// What each effect costs in one view, flown straight on: everything, then everything but one, then none.
+async function trial(name, { frames = 120, each = ['light', 'materials', 'shade', 'reflect', 'temporal', 'blur', 'bloom', 'exposure'], pairs = 2 } = {}) {
+  await pose(name); const from = flight.position.clone(), v = flight.velocity.clone().divideScalar(60), rows = {}, all = (on) => Object.fromEntries(each.map((n) => [n, on]));
+  const run = async (label) => { finish.cut?.(); const r = await time(frames, (f) => { flight.position.copy(from).addScaledVector(v, f % 60); clock += 1 / 60; chase(1 / 60); }); (rows[label] ||= []).push([r.median, r.p95, r.cpuMedian]); };
+  for (let k = 0; k < pairs; k++) { set(all(true)); await run('all'); if (plainly) continue; for (const n of each) { set({ [n]: false }); await run('without ' + n); set({ [n]: true }); } set(all(false)); await run('none'); set(all(true)); }
+  return { name, level, rows };
+}
+// A lost graphics card's memory: three.js sends its own pictures again, and these two make theirs again.
+canvas.addEventListener('webglcontextrestored', async () => { await light.restore(); await ground.fill(); finish.cut?.(); });
 // A free camera with no aircraft, for looking at the place from anywhere.
 async function view(x, y, z, heading, tilt, fov = 50) {
   held = true; clock = 40; jet.root.visible = jet.loose.visible = false; camera.position.set(x, y, z); camera.rotation.set(rad(tilt), -rad(heading), 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); flight.reheat = 0;
@@ -251,7 +270,7 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, follow, film, fly, light, shade, ground, photograph, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
+window.slice = { pose, view, follow, film, fly, set, trial, light, shade, ground, photograph, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }
