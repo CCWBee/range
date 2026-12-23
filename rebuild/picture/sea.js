@@ -3,18 +3,31 @@
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded, SEA } from './glsl.js';
 
-export function buildSky(scene) {
+export function buildSky(scene, volume = null) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
   const m = material({
-    depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() } },
+    depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, volume: { value: volume } },
     vertexShader: 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader: `varying vec3 ray;void main(){vec3 d=normalize(ray);
+    fragmentShader: `precision highp sampler3D;varying vec3 ray;uniform sampler3D volume;
+ // How far the deck hangs down at a place on it, from the same baked cloud the banks are torn with.
+ // Read at four places round the point, so that the cube's own cells do not show as facets.
+ float soft(vec3 p,float l){const float e=.45/128.;return .25*(textureLod(volume,p+vec3(e,e*.4,e),l).r+textureLod(volume,p+vec3(-e*.4,e,-e),l).r+textureLod(volume,p+vec3(e*.4,-e,e*.2),l).r+textureLod(volume,p+vec3(-e,-e*.4,-e*.2),l).r);}
+ float hang(vec2 p,float foot){float l=log2(max(foot*128.,1e-4));return soft(vec3(p*.27,.17),max(0.,l-1.9))*.50+soft(vec3(p.yx*.66,.61),max(0.,l-.6))*.33+textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r*.13+textureLod(volume,vec3(p.yx*3.7,.8),max(0.,l+1.9)).g*.05;}
+ void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
- c=mix(c,airColour(d),smoothstep(.012,-.002,d.y));
- // Inside a bank the sky goes with everything else.
- c=mix(c,fill(normalize(d+vec3(0,.35,0)))*.62,1.-exp(-veil*2600.));
- gl_FragColor=grade(c,1.);}`,
+ // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in: bent by
+ // slow noise, and gone where they would be smaller than a pixel or where the sky is open.
+ if(d.y>.045){
+  vec2 p=d.xz/d.y;float foot=pixel/(d.y*d.y)*2.;p+=.22*vec2(noise(p*1.1+3.),noise(p*1.1+40.));
+  // Relief: a lump is bright on the side that faces the brighter quarters and dark in the lee of the one before it.
+  vec2 to=vec2(.075,-.055);float h=hang(p,foot),lee=h-hang(p+to,foot),far=hang(p+to*3.5,foot*2.);
+  // Some of the deck is smooth and some of it torn.
+  float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*(.35+.9*smoothstep(-.35,.45,noise(p*.55+17.)));
+  c*=1.+.62*a/(1.+.95*abs(a))*smoothstep(.045,.16,d.y)*(1.-.72*smoothstep(.16,.42,c.g));
+ }
+ c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
+ gl_FragColor=vec4(c,1.);}`,
   });
   const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 9;
   mesh.onBeforeRender = (r, s, camera) => { m.uniforms.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); m.uniformsNeedUpdate = true; };
@@ -81,6 +94,12 @@ void main(){
  vec3 body=mix(vec3(.0085,.0165,.0225),vec3(.026,.040,.040),exp(-max(off,0.)/70.)*(1.-.4*rocky));
  body*=.8+2.4*max(0.,crest);
  vec3 c=mix(body,mirror,F);
+ // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
+ // under it. How much of the band reaches a piece of water depends on the cloud between, so the sheet comes in patches.
+ float up_=asin(clamp(R.y,0.,1.)),tilt=tan(max(0.,up_-.035)*.5),half_=sin((up_+.035)*.5);
+ vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),5.2);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
+ float gap=smoothstep(-.42,.62,noise(p*.00031+vec2(4.7,1.3))+.45*noise(p*.0011+9.));
+ c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.25+1.05*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.
  float white=0.;
  if(off<230.&&off>-30.){
@@ -88,19 +107,19 @@ void main(){
   float lace=foamNet(p*.16+vec2(time*.05,-time*.04),fp<.5?5:fp<1.6?4:3),big=noise(p*.017+4.),mid=noise(p*.052-time*.03);
   float o=off+7.*mid+10.*big;
   float beat=o/27.+time*.085+.55*big,run=fract(beat),id=floor(beat);
-  float line=smoothstep(.0,.10,run)*smoothstep(.62,.10,run)*step(.0,noise(p*vec2(.012,.012)+id*7.3)+.42);
-  float surf=line*smoothstep(120.,45.,o)*(1.-rocky)*(.75+.7*lace);
-  surf=max(surf,(1.-rocky)*smoothstep(9.,0.,o-3.+5.*sin(time*.4+big*5.))*(.55+lace));
+  float line=smoothstep(.0,.10,run)*(1.-smoothstep(.10,.62,run))*step(.0,noise(p*vec2(.012,.012)+id*7.3)+.42);
+  float surf=line*(1.-smoothstep(45.,120.,o))*(1.-rocky)*(.75+.7*lace);
+  surf=max(surf,(1.-rocky)*(1.-smoothstep(0.,9.,o-3.+5.*sin(time*.4+big*5.)))*(.55+lace));
   float swell=.5+.5*sin(time*.5+big*6.+off*.10);
-  float torn=rocky*smoothstep(15.+22.*max(0.,big+.3*mid),0.,off-4.*swell)*(.36+.32*swell+.95*lace+.35*mid);
-  torn+=rocky*smoothstep(75.,6.,off)*smoothstep(.12,.75,lace+.75*big+.35*mid-.12)*.42;
+  float torn=rocky*(1.-smoothstep(0.,15.+22.*max(0.,big+.3*mid),off-4.*swell))*(.36+.32*swell+.95*lace+.35*mid);
+  torn+=rocky*(1.-smoothstep(6.,75.,off))*smoothstep(.12,.75,lace+.75*big+.35*mid-.12)*.42;
   white=sat(max(smoothstep(.12,.75,surf),smoothstep(.12,1.05,torn)))*mix(.5,1.,sh.z);
  }
  // A few crests break out at sea where the wind is strongest.
  float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;
- if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*smoothstep(9.,2.,along)*.5);}
+ if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*(1.-smoothstep(2.,9.,along))*.5);}
  c=mix(c,fill(vec3(0,1,0))*vec3(1.42,1.36,1.28),sat(white)*.88);
- gl_FragColor=grade(air(c,wp),1.);
+ gl_FragColor=vec4(air(c,wp),1.);
 }`,
   });
   const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 3;

@@ -1,16 +1,16 @@
 // Cloud with an inside. The banks are laid by hand into a coarse grid that carries, besides how much cloud is
 // there, how much light reaches each part of it from above and from the two bright quarters. A picture at half
-// the size of the screen walks a ray through that grid, tearing its edges with a baked cube of cloud structure,
-// and is laid over the finished world before the aircraft is drawn. Nothing on the ground reaches as high as the
-// lowest cloud, so the picture is laid down at the depth where each ray comes up into the layer: towers and
-// roofs near the eye stay in front of it, and the walk itself never has to ask what is behind it.
+// the size of the screen walks a ray through that grid, tearing its edges with a baked cube of cloud structure. Each ray
+// stops at the first solid thing on its pixel, whatever that is and wherever it flies, so cloud lies in front of a thing,
+// round it or behind it as it does in the air. The picture is then laid over the world, and what is drawn later
+// and has no depth of its own, such as a flame, asks `unclouded` how much of it is left.
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded } from './glsl.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const NX = 256, NY = 32, NZ = 256, CELL = 100, RISE = 40, ORIGIN = [-12200, 440, -13800];
 // Headings of the two bright quarters, as x and z of a unit step towards each.
-const SUNWARD = [Math.sin(17 * Math.PI / 180), -Math.cos(17 * Math.PI / 180)], WESTWARD = [Math.sin(-99 * Math.PI / 180), -Math.cos(-99 * Math.PI / 180)];
+const SUNWARD = [Math.sin(24 * Math.PI / 180), -Math.cos(24 * Math.PI / 180)], WESTWARD = [Math.sin(-108 * Math.PI / 180), -Math.cos(-108 * Math.PI / 180)];
 
 // The structure cube arrives as sixteen by eight pictures of its slices.
 export async function loadVolume(url) {
@@ -25,19 +25,34 @@ export function volumeTexture(data, n) {
 }
 
 // Where the cloud lies: middle, half extents, and how solid it is. The first few make the break the climb comes
-// out of, the next two hang over the bay, and the rest are scattered low rags, kept clear of the approach.
+// out of, the next hang over the bay, and the rest are scattered, kept clear of the approach.
 export function layBanks() {
   const r = seeded(9), list = [
-    [-900, 890, 8560, 700, 330, 900, 1.25], [-560, 640, 9060, 430, 170, 430, 1.25], [-2500, 1180, 6100, 1700, 230, 1500, 1.1], [-330, 700, 9290, 200, 75, 210, .75],
-    [560, 640, 9000, 470, 105, 460, 1.15], [1650, 540, 7300, 1000, 80, 760, .85], [2100, 1260, 6300, 900, 190, 900, 1.0], [150, 1440, 6200, 1300, 170, 1000, 1.0],
-    [-2700, 1050, 3950, 760, 210, 1100, 1.0], [2500, 1080, 2300, 1000, 170, 900, .95],
+    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1500, 1290, 6300, 1500, 260, 900, 1.25], [-480, 1330, 5700, 560, 170, 420, 1.1], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
+    [640, 610, 9020, 520, 120, 480, .8], [1900, 560, 7000, 1200, 95, 800, .8], [2400, 1470, 6000, 1000, 210, 850, 1.2], [3500, 1180, 4300, 1100, 260, 1000, 1.2],
+    [-2700, 1050, 3500, 900, 260, 1100, 1.15], [2900, 1120, 1700, 1000, 230, 900, 1.1],
+    [4700, 900, -9300, 1500, 105, 620, 1.05], [2300, 1010, -9700, 900, 80, 460, .8], [7000, 1130, -6700, 700, 90, 1100, .9],
   ];
   for (let k = 0; k < 34; k++) {
-    const a = r() * 6.283, d = 3000 + 9000 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 760 + r() * 620, big = .6 + r(), s = [820 * big + 260, 60 + 62 * big, 640 * big + 240, .62 + .4 * r()];
-    if (Math.abs(x - 11) < 1500 + Math.max(0, z) * .35 && z > -2600) continue;
+    const a = r() * 6.283, d = 3400 + 8200 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 820 + r() * 560, big = .6 + r(), s = [700 * big + 260, 95 + 105 * big, 560 * big + 240, .62 + .42 * r()];
+    if (Math.abs(x - 11) < 1700 + Math.max(0, z) * .35 && z > -2600) continue;
+    // The bright quarter beyond the runway is kept for the long low banks above.
+    if (z < -2600 && Math.abs(Math.atan2(x, -z - 1500) - .50) < .62) continue;
     list.push([x, y, z, ...s]);
   }
   return list;
+}
+
+// A bank is a heap of round lobes: large ones through its middle, smaller ones over its shoulders, torn pieces hanging
+// under it and thin scraps beside it.
+export function heap([x, y, z, lx, ly, lz, solid], seed) {
+  const r = seeded(seed * 77 + 5), out = [], wide = Math.min(lx, lz), way = r() * 6.283, lean = 40 + 90 * r();
+  const put = (a, d, h, size, tall, s) => out.push([x + Math.cos(a) * d * lx, y + h * ly + lean * Math.cos(a - way) * d, z + Math.sin(a) * d * lz, Math.max(210, size), Math.max(95, tall), s]);
+  for (let k = 0, n = Math.round(5 + lx * lz / 160000); k < n; k++) { const d = Math.sqrt(r()) * .78, size = wide * (.42 + .30 * r()) * (1.1 - .45 * d); put(r() * 6.283, d, -.42 + .75 * r(), size, Math.min(size * .8, ly * (.62 + .62 * r())), solid * (.72 + .38 * r())); }
+  for (let k = 0, n = Math.round(6 + lx * lz / 110000); k < n; k++) { const d = .22 + .64 * r(), size = wide * (.16 + .22 * r()); put(r() * 6.283, d, .15 + .75 * r() * (1.15 - d), size, size * .75, solid * .9); }
+  for (let k = 0, n = Math.round(4 + lx * lz / 150000); k < n; k++) { const size = 180 + 170 * r(); put(r() * 6.283, .95 * Math.sqrt(r()), -.62 - .45 * r(), size, size * (.45 + .4 * r()), solid * .62); }
+  for (let k = 0; k < 6; k++) { const size = 220 + 240 * r(); put(r() * 6.283, .88 + .30 * r(), -.7 + 1.1 * r(), size, size * .38, solid * .50); }
+  return out;
 }
 
 function lattice(seed) {
@@ -46,18 +61,22 @@ function lattice(seed) {
 }
 
 export function gridOf(banks) {
-  const m = new Float32Array(NX * NY * NZ), at = (i, j, k) => (k * NY + j) * NX + i, a = lattice(3), b = lattice(4);
-  for (const [x, y, z, lx, ly, lz, solid] of banks) {
-    const lo = [x - lx * 1.4, y - ly * 1.3, z - lz * 1.4].map((v, q) => Math.max(0, Math.floor((v - ORIGIN[q]) / [CELL, RISE, CELL][q]))), hi = [x + lx * 1.4, y + ly * 1.5, z + lz * 1.4].map((v, q) => Math.min([NX, NY, NZ][q] - 1, Math.ceil((v - ORIGIN[q]) / [CELL, RISE, CELL][q])));
+  const m = new Float32Array(NX * NY * NZ), at = (i, j, k) => (k * NY + j) * NX + i, a = lattice(3), b = lattice(4), N = [NX, NY, NZ], C = [CELL, RISE, CELL];
+  banks.forEach((bank, seed) => { for (const [x, y, z, R, H, solid] of heap(bank, seed)) {
+    const mid = [x, y, z], half = [R * 1.35, H * 1.35, R * 1.35], lo = mid.map((v, q) => Math.max(1, Math.floor((v - half[q] - ORIGIN[q]) / C[q]))), hi = mid.map((v, q) => Math.min(N[q] - 2, Math.ceil((v + half[q] - ORIGIN[q]) / C[q])));
     for (let k = lo[2]; k <= hi[2]; k++) for (let i = lo[0]; i <= hi[0]; i++) {
-      const X = ORIGIN[0] + (i + .5) * CELL, Z = ORIGIN[2] + (k + .5) * CELL, n = .60 * a(X / 620, Z / 620) + .34 * b(X / 270, Z / 270), h = Math.hypot((X - x) / lx, (Z - z) / lz), side = 1.12 - h + n * .55; if (side <= 0) continue;
-      const top = y + ly * (.25 + .85 * Math.min(1, side * 1.3) + n * .5), foot = y - ly * (.75 + .25 * b(X / 900, Z / 900));
+      const X = ORIGIN[0] + (i + .5) * CELL, Z = ORIGIN[2] + (k + .5) * CELL, reach = Math.hypot(X - x, Z - z) - 190; if (reach > R * 1.23) continue;
+      // It thins out before the grid's own border, which would cut it straight.
+      const rim = Math.min(1, Math.min(i, k, NX - 1 - i, NZ - 1 - k) / 9);
+      const sag = 35 * b(X / 700, Z / 700) + 55 * a(X / 290 + 9, Z / 290);
       for (let j = lo[1]; j <= hi[1]; j++) {
-        const Y = ORIGIN[1] + (j + .5) * RISE, v = Math.min((Y - foot) / (ly * .34) + .5, (top - Y) / (ly * .75) + .4, side * 1.9); if (v <= 0) continue;
-        const q = at(i, j, k); m[q] = Math.max(m[q], Math.min(1, v) * solid);
+        // The bend turns with height, so that no side of a bank stands as a straight curtain.
+        const Y = ORIGIN[1] + (j + .5) * RISE, u = (X - x + 130 * a(X / 430 + Y / 260, Z / 430 - Y / 390)) / R, w = (Z - z + 130 * b(X / 430 - Y / 330, Z / 430 + Y / 280)) / R, flat = u * u + w * w; if (flat >= 1.5) continue;
+        const v = (q => (q > 0 ? q : q * 1.1))((Y - y + sag) / H), e = 1.12 - Math.sqrt(flat + v * v); if (e <= 0) continue;
+        const q = at(i, j, k), was = m[q] / 1.25, more = Math.min(1, e * 1.15) * solid / 1.25 * rim * Math.min(1, j / 3, (NY - 1 - j) / 3); m[q] = 1.25 * (was + more * (1 - was));
       }
     }
-  }
+  } });
   // Light left after the cloud on the way in: down from the sky, and in level from each bright quarter.
   const out = new Uint8Array(NX * NY * NZ * 4), up = new Float32Array(NX * NZ);
   for (let j = NY - 1; j >= 0; j--) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const q = at(i, j, k), c = k * NX + i; up[c] = up[c] * .985 + m[q] * .5; out[q * 4] = Math.min(255, m[q] * 204); out[q * 4 + 1] = 255 * Math.exp(-.30 * up[c]); up[c] += m[q] * .5; }
@@ -76,79 +95,106 @@ export function gridOf(banks) {
   return { m, out };
 }
 
+// How much of the cloud on this pixel lies in front of something that far off, for what is drawn after it.
+export const inCloud = { cloudSheet: { value: null }, cloudReach: { value: null } };
+export const COVER = `uniform sampler2D cloudSheet,cloudReach;
+float unclouded(float t){vec2 q=gl_FragCoord.xy/resolution,r=textureLod(cloudReach,q,0.).rg;return 1.-textureLod(cloudSheet,q,0.).a*smoothstep(r.x,max(r.x+1.,2.*r.y-r.x),t);}`;
+
 const WALK = (steps) => `precision highp sampler3D;
-varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;
+layout(location=0) out highp vec4 sheet;layout(location=1) out highp vec4 far_;
+varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
 const vec3 LO=vec3(${ORIGIN.map((v) => v.toFixed(1)).join()}),SIZE=vec3(${[NX * CELL, NY * RISE, NZ * CELL].map((v) => v.toFixed(1)).join()});
 const mat3 T1=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60),T2=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
+float shape(vec3 p,float lod){float k=textureLod(grid,(p-LO)/SIZE,0.).r*1.25;return k<.03?0.:sat((k*1.34-(1.-textureLod(volume,T1*p/1310.+vec3(time*.0006),lod).r)*.95-(1.-textureLod(volume,T2*p/610.,lod+1.).r)*.62)*1.7);}
 void main(){
  vec3 d=normalize(ray),e=cameraPosition;vec3 inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d));vec3 a=(LO-e)*inv,b=(LO+SIZE-e)*inv,n=min(a,b),f=max(a,b);
- float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));gl_FragColor=vec4(0.);if(t1<=t0)return;
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));
+ // Four pixels of the picture lie under this one: take the nearest solid thing in them and the furthest by turns, so that
+ // along an edge there is always one of each to lay the cloud back from.
+ vec2 most=vec2(textureSize(solid,0))-1.,at=gl_FragCoord.xy*share;float z=0.;bool near=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.;if(near)z=1e9;
+ for(int i=0;i<4;i++){float s=texelFetch(solid,ivec2(min(at+(vec2(i&1,i>>1)-.5)*share*.5,most)),0).r;z=near?min(z,s):max(z,s);}
+ z=min(17000.,z/dot(d,ahead));t1=min(t1,z);sheet=vec4(0.);far_=vec4(17000.,17000.,z,0.);if(t1<=t0)return;
  vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.)),under=fill(vec3(d.x,-.5,d.z))*.75;
  float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
  // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
- float pw=.05+.50*pow(sat(cw),10.),pe=.05+.50*pow(sat(ce),10.);
+ float pw=.085+.55*pow(sat(cw),8.),pe=.085+.55*pow(sat(ce),8.);
+ vec3 aim=normalize(vec3(${(SUNWARD[0] * .7 + WESTWARD[0] * .3).toFixed(3)},.16,${(SUNWARD[1] * .7 + WESTWARD[1] * .3).toFixed(3)}));
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- float t=t0,T=1.,reach=0.,sum=0.;vec3 c=vec3(0.);bool first=true;
+ // Deep in a bank its rooms reach further off and stand wider open; from outside the same bank stays closed.
+ float deep=smoothstep(.25,.9,textureLod(grid,(e-LO)/SIZE,0.).r*1.25);
+ float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
-  float s=max(rough.x,t*rough.y);if(first){t+=s*jitter;first=false;}
-  if(t>t1||T<.012)break;
+  if(u>=t1||T<.02)break;
+  // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
+  float s=max(rough.x,u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
-  if(k<.03){t+=s*2.4;continue;}
+  if(k<.03){u+=s*2.4;continue;}
   float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
-  float q=k*1.24-(1.-big)*1.16;
+  float q=k*1.34-(1.-big)*.95;
+  if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
   if(q>0.){
    float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
-   if(t<900.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.45+fine*.72,fine,smoothstep(300.,900.,t));
-   q-=fine*1.22*(1.-.70*sat(q*1.05));q=sat(q*1.5);
+   if(t<900.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(300.,900.,t));
+   // The finer structure eats in from outside, so a lobe keeps its round middle and its rim runs out in threads.
+   q-=fine*(1.05+.75*(1.-m.g))*(1.-.86*sat(q*1.6));
    if(q>0.){
-    // A second look a little higher gives the billows their own shade.
-    float lid=textureLod(volume,(T1*(p+vec3(20.,85.,-60.)))/1310.+vec3(time*.0006),1.5).r,own=exp(-1.5*sat(k*1.18-(1.-lid)*1.02));
-    // And one closer in, for the shade between the smaller lumps.
-    float lump=textureLod(volume,T2*(p+vec3(9.,30.,-22.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;
-    float thin=exp(-q*2.2),A=1.-exp(-q*s*.021);
-    vec3 l=over*vec3(.92,1.,1.10)*(.36+.64*m.g)*mix(.42,1.,own)+warm*m.b*pw*mix(.4,1.,own)*(.4+.6*thin)+west*m.a*pe*mix(.4,1.,own)*(.4+.6*thin)+under*.20;
-    l*=(.98+.30*thin)*(1.10-.40*fine)*mix(1.,mix(.68,1.32,smoothstep(.22,.72,lump)),mix(1.,.35,smoothstep(500.,2600.,t)));
-    c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
+    float body=sat(q*1.9);body*=mix(body,1.,.30);
+    // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
+    // Near the eye the steps are short and this changes little between them, so there it is asked for at every third.
+    if(t>900.||stale<=0){stale=3;roof=shape(p+vec3(12.,45.,-16.),1.)*38.+shape(p+vec3(30.,120.,-42.),1.5)*80.+shape(p+vec3(68.,270.,-94.),2.)*120.;wall=shape(p+aim*130.,1.5)*230.;
+    roof=exp(-roof*.0145);wall=exp(-wall*.0105);}stale--;
+    // Close to, torn structure streams past even in the thick of it.
+    float torn=1.;if(t<900.)torn=mix(.10+2.1*textureLod(volume,T1*p/97.,log2(max(1.,foot/.75))).g,1.,smoothstep(250.,900.,t));body*=torn;
+    // Round the eye the bank opens into rooms with walls of cloud between them, so there is something to pass and somewhere to go.
+    float by=1.-smoothstep(mix(250.,700.,deep),mix(900.,2000.,deep),t),room=1.;if(by>0.){room=smoothstep(mix(.36,.44,deep),mix(.66,.74,deep),textureLod(volume,T2*p/520.,log2(max(1.,foot/4.))).r);body*=mix(1.,mix(.07,.03,deep)+1.25*room,by);}
+    float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
+    // The small lumps catch the light on the side it comes from.
+    float lump=fine;if(t<4000.)lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;float lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
+    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.27+1.60*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.12;
+    // Inside, the light comes from all round and most from where the sky is open.
+    l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
+    l+=by*(1.-.75*room)*(over*(.30+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.10)*(.6+.6*torn);
+    if(sum<=0.)front=u;c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
    }
   }
-  t+=s;
+  u+=s;
  }
  if(sum<.004)return;
+ // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
+ c+=sum*(1.-sum)*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.85*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  c=c*thru+airColour(d)*(1.-thru)*sum;
- gl_FragColor=vec4(c,sum)*smoothstep(0.,.10,sum);
+ sheet=vec4(c,sum)*smoothstep(0.,.10,sum);far_=vec4(front,reach/sum,z,0.);
 }`;
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
 export class Clouds {
-  constructor(scene, volume, { part = .5, steps = 110, near = 24, growth = .021 } = {}) {
+  constructor(volume, { part = .5, steps = 128, near = 16, growth = .019 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
-    this.walk = new THREE.Mesh(g, material({ depthTest: false, depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector2(near, growth) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
+    this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector2(near, growth) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
     this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
-    this.sheet = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
-    // Blended, but filed with the solid things, so that the order of drawing is world, cloud, aircraft.
+    this.sheet = new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture;
     this.lay = new THREE.Mesh(g, material({
-      transparent: false, depthTest: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sheet: { value: this.sheet.texture }, corner: this.walk.material.uniforms.corner, reach: { value: new THREE.Vector2(1, 1000) } },
-      vertexShader: 'varying vec2 q;varying vec3 ray;uniform mat4 corner;void main(){q=position.xy*.5+.5;vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
-      fragmentShader: `varying vec2 q;varying vec3 ray;uniform sampler2D sheet;uniform vec2 reach;void main(){
- // Share of the way to the far plane at which the ray meets the underside of the layer; nothing if the eye is above it.
- float k=cameraPosition.y>=${ORIGIN[1].toFixed(1)}?0.:ray.y>0.?min(1.,(${ORIGIN[1].toFixed(1)}-cameraPosition.y)/ray.y):1.,z=max(reach.x,k*reach.y);
- gl_FragDepth=clamp(reach.y*(z-reach.x)/(z*(reach.y-reach.x)),0.,.99999994);
- vec2 h=.5/vec2(textureSize(sheet,0));vec4 s=.25*(textureLod(sheet,q+h,0.)+textureLod(sheet,q-h,0.)+textureLod(sheet,q+vec2(h.x,-h.y),0.)+textureLod(sheet,q+vec2(-h.x,h.y),0.));
- if(s.a<.002)discard;gl_FragColor=grade(s.rgb/s.a,1.)*s.a;gl_FragColor.a=s.a;}`,
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...inCloud, solid: this.walk.material.uniforms.solid, corner: this.walk.material.uniforms.corner, ahead: this.walk.material.uniforms.ahead },
+      vertexShader: FULL,
+      fragmentShader: `varying vec3 ray;uniform sampler2D cloudSheet,cloudReach;uniform highp sampler2D solid;uniform vec3 ahead;void main(){
+ float z=min(17000.,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(ray),ahead));ivec2 most=textureSize(cloudSheet,0)-1;vec2 u=gl_FragCoord.xy/resolution*vec2(textureSize(cloudSheet,0))-.5,f=fract(u);ivec2 o=ivec2(floor(u));
+ // Nine small pixels round this one, each counted by how near it lies and by whether it stopped at the same thing.
+ vec4 s=vec4(0.);float w=0.;
+ for(int j=-1;j<3;j++)for(int i=-1;i<3;i++){ivec2 k=clamp(o+ivec2(i,j),ivec2(0),most);vec2 e=abs(vec2(i,j)-f);if(max(e.x,e.y)>=1.5)continue;float a=(1.5-e.x)*(1.5-e.y),l=texelFetch(cloudReach,k,0).b;a*=exp(-9.*abs(log2(max(z,1.)/max(l,1.))))+1e-4;s+=a*texelFetch(cloudSheet,k,0);w+=a;}
+ s/=w;if(s.a<.002)discard;gl_FragColor=s;}`,
     }));
-    this.lay.frustumCulled = false; this.lay.renderOrder = 15; scene.add(this.lay); this.size = new THREE.Vector2();
+    this.lay.frustumCulled = false; this.over = new THREE.Scene(); this.over.add(this.lay); this.size = new THREE.Vector2();
   }
 
-  // Walks the rays for this view into the small picture.
-  render(renderer, camera) {
-    const u = this.walk.material.uniforms; u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    this.lay.material.uniforms.reach.value.set(camera.near, camera.far);
-    if (!renderer) return;
-    renderer.getDrawingBufferSize(this.size); this.sheet.setSize(Math.ceil(this.size.x * this.part), Math.ceil(this.size.y * this.part));
-    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(null);
+  // Walks the rays for this view into the small picture, each as far as the first solid thing, and lays it over the world.
+  render({ renderer, camera, depth, target, size }) {
+    const u = this.walk.material.uniforms, w = Math.ceil(size.x * this.part), h = Math.ceil(size.y * this.part); u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    camera.getWorldDirection(u.ahead.value); u.solid.value = depth; u.share.value.set(size.x / w, size.y / h); if (this.sheet.width !== w || this.sheet.height !== h) this.sheet.setSize(w, h);
+    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
   }
 
   // How thick the cloud is at a point, for the few metres of it that lie in front of the aircraft.
@@ -163,24 +209,28 @@ export function buildSpray(scene, volume, steps = 22) {
   const box = new THREE.BoxGeometry(34, 7.5, 58); box.translate(0, 3.75, 31);
   const m = material({
     transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, turn: { value: new THREE.Vector4() } },
-    vertexShader: 'varying vec3 lp;void main(){lp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `precision highp sampler3D;varying vec3 lp;uniform sampler3D volume;uniform vec3 eye;uniform float power;
+    uniforms: { ...inCloud, solid: { value: null }, ahead: { value: V3() }, volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, fires: { value: [V3(), V3()] }, aft: { value: V3(0, 0, 1) } },
+    vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `precision highp sampler3D;varying vec3 lp,wp;${COVER}
+uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler3D volume;uniform vec3 eye,fires[2],aft;uniform float power;
+// Light from each pipe and the flame behind it: from the nearest point of that short line, less what mist it has crossed.
+float fire(vec3 p,float thick){float l=0.;for(int i=0;i<2;i++){vec3 q=p-fires[i];float t=clamp(dot(q,aft),0.,5.5);q-=aft*t;float r2=dot(q,q);l+=(1.-.13*t)*exp(-sqrt(r2)*(.10+.30*thick))/(.35+r2);}return l;}
 void main(){
  vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,2.)-eye)*inv,b=(vec3(17.,7.5,60.)-eye)*inv,n=min(a,b),f=max(a,b);
- float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(f.x,min(f.y,f.z));if(t1<=t0)discard;
- float s=(t1-t0)/${steps}.,jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(wp-cameraPosition),ahead)),min(f.y,f.z));if(t1<=t0)discard;
+ float s=(t1-t0)/${steps}.,T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
  for(int i=0;i<${steps};i++){
-  vec3 p=eye+d*(t0+(float(i)+jitter)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
+  // Even steps, with the mist read as softly as a step is long: no pattern, and nothing between two steps to miss.
+  vec3 p=eye+d*(t0+(float(i)+.5)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
   // Two jets lie close together and roll outwards from the line between them as they slow.
-  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*smoothstep(60.,30.,z);body-=.14;if(body<0.)continue;
-  vec3 w=vec3(p.x*.085-sign(p.x)*p.y*.07,p.y*.13-time*.10+x*.05,p.z*.046-time*1.05);
-  float m=textureLod(volume,w,0.).r*.72+textureLod(volume,w*2.7+.3,0.).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
-  float A=1.-exp(-q*s*.62*power);float r=length(vec2(x-.6,p.y-1.5));
-  vec3 l=sky_*(.42+.32*exp(-q*2.))+vec3(1.,.33,.07)*(1.1*exp(-r*1.5)*exp(-z*.13)+.012*exp(-r*.3)*exp(-z*.09));
+  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body*=.55+.45*smoothstep(.0,1.6,x);body-=.14;if(body<0.)continue;
+  vec3 w=vec3(p.x*.085-p.x/sqrt(1.+p.x*p.x)*p.y*.07,p.y*.13-time*.10+x*x/(1.+x)*.05,p.z*.046-time*1.05);
+  float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
+  float A=1.-exp(-q*s*.62*power);
+  vec3 l=sky_*(.50+.42*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
   c+=T*A*l;T*=1.-A;
  }
- float a_=1.-T;if(a_<.004)discard;gl_FragColor=grade(c/a_,1.)*a_;gl_FragColor.a=a_;}`,
+ float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,
   });
   const mesh = new THREE.Mesh(box, m); mesh.renderOrder = 13; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh);
   mesh.onBeforeRender = (r, s, camera) => { m.uniforms.eye.value.copy(camera.position); mesh.worldToLocal(m.uniforms.eye.value); m.uniformsNeedUpdate = true; };

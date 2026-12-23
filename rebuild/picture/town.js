@@ -59,8 +59,8 @@ void main(){
   bool sheet=coat>=10u;vec2 bay=vec2(sheet?2.4:2.9,rise),g=vec2(f.x/bay.x,f.y/bay.y),id=floor(g),u=fract(g)-.5;
   float has=step(sheet?.02:.20,hash(id+seed*1.7))*step(f.y,f.z-.2)*step(.3,f.y);
   vec2 half_=sheet?vec2(.40,.33):vec2(.19,.24);vec2 aa=vec2(foot)/bay*.7+.012;
-  vec2 e=smoothstep(half_+aa,half_-aa,abs(u-vec2(0.,.04)));float win=e.x*e.y*has;
-  vec2 e2=smoothstep(half_+.045+aa,half_+.045-aa,abs(u-vec2(0.,.04)));float frame=e2.x*e2.y*has-win;
+  vec2 e=(1.-smoothstep(half_-aa,half_+aa,abs(u-vec2(0.,.04))));float win=e.x*e.y*has;
+  vec2 e2=(1.-smoothstep(half_+.045-aa,half_+.045+aa,abs(u-vec2(0.,.04))));float frame=e2.x*e2.y*has-win;
   uint storey=uint(max(0.,id.y)),h=dice(sown,storey,uint(id.x+512.)>>1),share=storey>0u?byte(room.y,0):byte(room.y,2),level=storey>0u?byte(room.y,1):byte(room.y,3);
   float lit=(h&255u)<share?.35+float(level*(80u+((h>>8)&127u)))/16000.:0.,warm=float(byte(room.z,2))/255.+float(byte(room.z,3))/255.*(float((h>>15)&255u)/127.5-1.);
   vec3 R=reflect(V,N);vec3 pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.30+vec3(.006);
@@ -78,7 +78,7 @@ void main(){
   c*=light;
   vec3 R=reflect(V,N);float F=.04+.6*pow(1.-sat(-dot(V,N)),4.);c+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),5.6)*F*.55;
  }else c=vec3(.13,.09,.07)*(.7+.6*b)*light;
- gl_FragColor=grade(air(c+glow,wp),1.);
+ gl_FragColor=vec4(air(c+glow,wp),1.);
 }`;
 
 export function buildHouses(scene, town, { chimneys = true } = {}) {
@@ -164,13 +164,13 @@ void main(){
  vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V),foot=d*pixel;V/=d;if(dot(N,V)>0.)N=-N;int s=int(k.y+.5);vec4 q=colours[int(k.x+.5)];vec3 c=q.rgb*.75,glow=vec3(0.),light=fill(N),R=reflect(V,N);
  c*=1.+.10*noise(vec2(wp.x+wp.z,wp.y)*.5);bool glass=q.a<.2;
  if(abs(N.y)<.4&&homes[s]>.5&&k.x<5.5||glass){
-  vec2 g=vec2(dot(wp.xz,normalize(vec2(-N.z,N.x)))/2.7,(wp.y-ground[s])/3.0),id=floor(g),u=fract(g)-.5,aa=vec2(foot)/2.8*.7+.01,e=smoothstep(vec2(.27,.25)+aa,vec2(.27,.25)-aa,abs(u-vec2(0.,.04)));
-  if(glass)e=smoothstep(vec2(.45,.40)+aa,vec2(.45,.40)-aa,abs(u));
+  vec2 g=vec2(dot(wp.xz,normalize(vec2(1e-5-N.z,N.x)))/2.7,(wp.y-ground[s])/3.0),id=floor(g),u=fract(g)-.5,aa=vec2(foot)/2.8*.7+.01,e=(1.-smoothstep(vec2(.27,.25)-aa,vec2(.27,.25)+aa,abs(u-vec2(0.,.04))));
+  if(glass)e=(1.-smoothstep(vec2(.45,.40)-aa,vec2(.45,.40)+aa,abs(u)));
   // Close to, the rooms that are lit; past a kilometre only the few brightest, so that no floor draws a line.
   float far=smoothstep(600.,1500.,d),win=e.x*e.y*step(.3,wp.y-ground[s]),h=hash(floor(id*vec2(.5,1.))+k.y*7.);vec3 pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.34+vec3(.006);
   c=mix(c*light,pane,win*.9);glow=homes[s]*win*step(mix(.68,.93,far),h)*(.25+.75*fract(h*31.))*(1.+.8*far)*mix(vec3(1.,.50,.18),vec3(.95,.82,.62),fract(h*77.))*(1.-.7*smoothstep(1500.,4000.,d));
  }else c=c*light+skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),5.4)*(.03+.4*(1.-q.a)*pow(1.-sat(-dot(V,N)),4.));
- gl_FragColor=grade(air(c+glow,wp),1.);
+ gl_FragColor=vec4(air(c+glow,wp),1.);
 }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1; scene.add(mesh); return mesh;
