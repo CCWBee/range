@@ -28,7 +28,15 @@ If the ground is painted again under the new light they should all go back to 1.
 
 ## What each file group got
 
-Commits on this branch, oldest first. Each may be merged alone after the first two; the shared code in `glsl.js` must come before any object.
+Commits on this branch, oldest first. The shared code in `glsl.js` (a6d7dc6) and the light's sky come before any object. Some must travel together:
+
+- ba8e008 with ba3cdf1: without the second the pavement does not compile in a browser. ba8e008 also needs 91a05ab, or nothing is reflected.
+- 150b1d2 needs c0817c1, which gives `frame.add` its `reach`.
+- 91a05ab also changes the frame's own shaders, to keep the player's aircraft out of reflections.
+
+Commits outside `rebuild/picture` that belong to the join: 5508fb2, 43befa3, 77a02fd and ef51dba (proof pages and tests keep the old
+shared code in `before.js`), cbae205 (the normal level's blur steps, for whole lamp streaks), and 58ca377, fdd4b30 and 43befa3 in
+`tools/picture_shots.mjs`, which will conflict.
 
 | Commit | Files in `rebuild/picture` | What it does |
 | --- | --- | --- |
@@ -93,6 +101,9 @@ GTX 1660, 1920 x 1080, the normal level, milliseconds for a frame. "Before" is `
 
 What each part costs is the frame with it less the frame without it. Dearest at take-off: materials 1.5, reflections 1.3, shade 1.2, blur 1.2, history .7,
 light's reflections .3, glow and exposure nothing that can be told from noise.
+
+The trials were taken with 8 blur steps at the normal level, except that take-off was taken again with 12 and gave the same; the held poses have 12.
+"Before" already holds the new light and materials, so it understates the finish. The build as it was before the join has not been timed.
 
 Two limits are not met. Take-off passes 16 ms at the 95th percentile, and the finish there costs 4.1 ms over the plain frame and 5.4 over the bare one,
 against 4 allowed. The ramp is 4.9 over the bare one.
