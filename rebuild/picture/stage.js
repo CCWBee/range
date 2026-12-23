@@ -12,7 +12,7 @@ export const POSES = {
   takeoff: { at: [11.3, 2.35, -1450], heading: 1, pitch: 5, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [25, 9.5, -5.2, -6, 50] },
   cloud: { at: [130, 880, 9500], heading: -1, pitch: 5, bank: 0, speed: 200, gear: 0, power: 1.12, cam: [23.5, 16.5, -6, 0, 50] },
   bomb: { at: [900, 270, 250], heading: -96, pitch: 1, bank: -8, speed: 155, gear: 0, power: .96, cam: [31, 13.5, -13.5, -5, 50], loose: [-1.4, -4.4, 6.5] },
-  landing: { at: [11.3, 19, -300], heading: 0, pitch: 5, speed: 84, gear: 1, power: .5, cam: [22, 16, -11.4, 0, 50] },
+  landing: { at: [11.3, 11, -390], heading: 0, pitch: 5, speed: 84, gear: 1, power: .5, cam: [22, 16, -11.4, 0, 50] },
   'landing-old': { at: [11.3, 18, -315], heading: 0, pitch: 3.5, speed: 84, gear: 1, power: .5, cam: [21, 9, -6.2, 0, 50] },
   'coast-low': { at: [2375, SEA + 60, 2960], heading: -46, pitch: 2, bank: -7, speed: 150, gear: 0, power: .9, cam: [30, 9, -4.5, 4, 52, 10] },
   'town-far': { at: [2500, SEA + 900, 1500], heading: 4, pitch: 2, bank: 0, speed: 180, gear: 0, power: .85, cam: [30, 14, -7.5, 0, 50] },

@@ -90,6 +90,8 @@ try {
     for (const v of (arg('--views', '')).split(',').filter(Boolean)) {
       const [name, ...n] = v.split(':'); try { report.views[name] = await run(`slice.view(${n.join(',')})`); png(name, await run('slice.grab("image/jpeg",.93)')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
     }
+    // A bomb's burst and a fuel fire part way through, so that their material is drawn at least once.
+    if (flag('--blast')) { png('blast', await run('(async()=>{await slice.view(700,-30,250,-96,-8,40);slice.blasts.start("fuel",{x:560,y:-60,z:262},slice.clock(),2.4);slice.blasts.start("soil",{x:590,y:-60,z:215},slice.clock(),1.2);slice.draw();slice.draw();return slice.grab("image/jpeg",.93)})()')); report.blast = await run('slice.blasts.mesh.visible&&slice.blasts.mesh.geometry.instanceCount'); console.log('blast', report.blast); if (!report.blast) failed = true; save(); }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }

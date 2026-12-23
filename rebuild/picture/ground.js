@@ -84,8 +84,8 @@ void main(){
    vec2 tight=vec2(.010+bulb,.055+bulb),loose=vec2(.030+bulb,.20+bulb);vec2 a_=v/tight,b_=v/loose;
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
-   own+=give*facing*(mix(.45*lie,2.3,pool)*sharp+.30*lie*broad)*(1.-.8*seam)*mix(vec3(1.,.235,.035),vec3(1.,.40,.10),sat(sharp*pool*1.6-.6));
-   if(j<2)own+=give*vec3(1.,.27,.035)*c*2.2*max(.05,L.y)/(1.+r2*.16);
+   own+=give*facing*(mix(.45*lie,2.3,pool)*sharp+.36*lie*broad)*(1.-.8*seam)*mix(vec3(1.,.235,.035),vec3(1.,.40,.10),sat(sharp*pool*1.6-.6));
+   if(j<2)own+=give*vec3(1.,.27,.035)*c*(1.-.80*paint)*2.2*max(.05,L.y)/(1.+r2*.16);
   }
   c+=power*own*FIRE;
  }
