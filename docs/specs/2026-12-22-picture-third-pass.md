@@ -107,3 +107,14 @@ target with sampleable depth, `grade` taken out of every material into one last 
 to be brighter than white. The picture must look the same or better after that change alone; show it with a before and after.
 Bloom, temporal anti-aliasing, motion blur, contact shadows and screen reflections are being built apart on `feat/finish`: do
 not write them here, in any stage. Stages 3 and later return linear light from every material and never grade.
+
+## Added for Stage 3: what the five frames still show
+
+Read from the captures after the sky and cloud work, each beside its concept frame (sheet: `out/rebuild/three-against-concepts.jpg` in the main checkout). In order:
+
+1. **The wet runway is too dark.** In `landing.png` the concrete is the brightest thing on the ground: a pale silver sheet of sky, broken by slab joints and tyre marks, right up to the threshold. Here it is charcoal with a few pale puddles. The wet film itself has to reflect the sky at a low angle, not only the standing water.
+2. **The land slice does slabs, puddles and reef better.** Read its pavement and shore code in the sibling worktree `land` (`rebuild/land/`, read only) and carry over what makes them work, under this build's light.
+3. **The shore on the bomb run is a smooth pale curve.** The concept has black broken rock, white surf and dark water between. Where the real coast is a beach, the reef flat off it still breaks the edge.
+4. **Grass and moor near the camera go to near black.** The concept keeps them dark but readable, with brown and olive in them.
+5. **The exhaust is two flat yellow discs.** The concept has small orange cores inside dark petals, with a thin plume.
+6. **Small separate clouds hang in a clear layer.** The concept's low cloud is one torn mass with wisps, open in the middle.
