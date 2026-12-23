@@ -32,6 +32,9 @@ scene.traverse((o) => {
 ok('geometry is finite and indexed in range', !bad, `${Math.round(triangles)} triangles in all`);
 land.finish({ tile: { key: '7_1_1', used: 0 }, h: new Float32Array(65 * 65 + 260), image: { width: 1 }, L: 7 }, { initTexture() {} }); land.group.traverse((o) => o.isMesh && materials.set('land', o.material));
 for (const m of Object.values(new F.Frame({ extensions: { has: () => true } }).passes)) materials.set(m.fragmentShader, m);
+// The language leaves a step with its edges the wrong way round undefined, and drivers differ on it.
+const backwards = []; for (const m of materials.values()) for (const code of [m.vertexShader, m.fragmentShader]) for (const q of code.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) if (+q[1] >= +q[2]) backwards.push(q[0]);
+ok('no step runs from a high edge to a low one', !backwards.length, [...new Set(backwards)].join(' '));
 const glslang = process.argv[2];
 if (glslang) {
   const dir = mkdtempSync(path.join(tmpdir(), 'glsl-')); let k = 0;

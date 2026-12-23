@@ -110,18 +110,22 @@ bg = np.full((ROWS * C, COLS * C, 3), 95.); al = atlas[..., 3:] / 255; Image.fro
 from picture_land import World
 import scipy.ndimage as nd
 w = World(BAKE)
+from picture_land import quay
 def shore(x0, z0, span, n, scale, name):
     c = (np.arange(n) + .5) * span / n; xs, zs = np.meshgrid(x0 + c, z0 + c); px = span / n
     h, sd, rk = w.heights(xs, zs); wet = h < SEA
     d = np.where(wet, nd.distance_transform_edt(wet), -nd.distance_transform_edt(~wet)) * px
     v = np.sign(d) * np.sqrt(np.minimum(np.abs(d) / scale, 1)) * 127 + 128
     # Second channel: how rocky the shore is, third: how much shelter a cove gives.
-    open_ = cv2.GaussianBlur(wet.astype('f4'), (0, 0), 160 / px)
+    # Nothing of the swell gets into the walled harbour.
+    open_ = cv2.GaussianBlur(wet.astype('f4'), (0, 0), 160 / px) * cv2.GaussianBlur(np.where((xs > 2850) & (xs < 4015) & (zs > -6180) & (zs < -5475), 0, 1).astype('f4'), (0, 0), 26 / px)
     Image.fromarray(np.dstack([v, np.clip(rk, 0, 1) * 255, np.clip(open_, 0, 1) * 255]).round().astype('u1')).save(f'{OUT}/{name}.webp', lossless=True, method=6)
 shore(-7000, -14000, 20000, 2048, 600, 'shore_far'); shore(-4200, -1000, 8192, 4096, 260, 'shore_near')
 
 # --- tables
-v = w.v; T = v['plants']
+v = w.v; T = np.asarray(v['plants'])
+# In the streets most of what grew by lot gives way to the odd garden and street tree.
+town = w.urb[np.clip((T[:, 1] + 14000) / 20000 * 4096, 0, 4096).astype(int), np.clip((T[:, 0] + 7000) / 20000 * 4096, 0, 4096).astype(int)]; T = T[np.random.default_rng(8).random(len(T)) > .84 * town]
 from picture_land import X0, Z0
 y = np.concatenate([w.heights(T[a:a + 20000, 0:1].astype('f8'), T[a:a + 20000, 1:2].astype('f8'))[0][:, 0] for a in range(0, len(T), 20000)])
 cell = 1250.0; ci = ((T[:, 0] - X0) // cell).astype(int); cj = ((T[:, 1] - Z0) // cell).astype(int); order = np.lexsort((ci, cj)); buf = bytearray(); idx = []

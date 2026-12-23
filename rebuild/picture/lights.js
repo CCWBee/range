@@ -89,10 +89,12 @@ void main(){float kind=floor(tone.a*255.+.5),d=distance(at.xyz,cameraPosition),k
 export function buildStreaks(scene, rows) {
   const g = QUAD(), n = rows.length, from = new Float32Array(n * 4), to = new Float32Array(n * 4), a = inst(g, 'from', from, 4), b = inst(g, 'to', to, 4); g.instanceCount = 0;
   const mesh = add(scene, g, lamps({
-    vertexShader: `attribute vec4 from,to;varying vec2 q;varying vec3 c;uniform float pixel;
+    vertexShader: `attribute vec4 from,to;varying vec2 q;varying vec3 c,wp;varying float own;uniform float pixel;
 void main(){vec3 e=cameraPosition,o=mix(from.xyz,vec3(to.x,from.y,to.y),position.y*.5+.5);float d=distance(o,e);vec2 way=normalize(to.xy-from.xz),side=vec2(-way.y,way.x);
- o.xz+=side*position.x*max(1.1,d*pixel*1.6);o.y+=.25;q=position.xy;c=vec3(1.,.62,.26)*min(.55,from.w)*mix(vec3(1.),vec3(1.,1.25,1.7),to.z);gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`,
-    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float t=q.y*.5+.5,a=exp(-q.x*q.x*3.)*smoothstep(0.,.25,t)*(1.-smoothstep(.45,1.,t))*(.7+.3*sin(q.y*34.+time*2.1+q.x*3.));gl_FragColor=vec4(shine(c*a),1.);}',
+ o.xz+=side*position.x*max(1.1,d*pixel*1.6);o.y+=.25;q=position.xy;c=vec3(1.,.62,.26)*min(.55,from.w)*mix(vec3(1.),vec3(1.,1.25,1.7),to.z);own=fract(sin(dot(from.xz,vec2(12.9898,78.233)))*43758.5453);wp=vec3(o.x,distance(o,e),o.z);gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`,
+    // The waves break each one up: long unbroken pieces close to the lamp, scattered glints towards the eye.
+    fragmentShader: `varying vec2 q;varying vec3 c,wp;varying float own;void main(){float t=q.y*.5+.5,foot=wp.y*pixel,g=noise(wp.xz*.55+vec2(time*.5,own*40.))+.6*noise(wp.xz*1.7-vec2(own*9.,time*.9))*sat(1.5-foot);
+ float x=q.x+.5*noise(vec2(t*17.+own*30.,time*.7)),a=exp(-x*x*3.4)*smoothstep(0.,.12,t)*pow(1.-t,.6+1.8*own)*smoothstep(mix(-.7,.15,t),mix(.2,.75,t),g+.25)*(.35+.95*own*own);gl_FragColor=vec4(shine(c*a),1.);}`,
   }), 4.2);
   const was = new THREE.Vector3(1e9, 0, 0);
   return { update(eye) {

@@ -33,7 +33,7 @@ void main(){
  vec3 R=reflect(V,N);float F=mix(mix(.045,.085,painted),.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*ro);
  float lod=mix(1.5,7.6,sat(ro*1.25));
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
- if(craft>.5&&metal<.4){
+ if(craft>.9&&metal<.4){
   // Matt paint still has a broad sheen, widest where it looks towards an opening.
   float graze=pow(1.-sat(-dot(V,N)),2.4);vec3 wide=skyAt(normalize(vec3(R.x,abs(R.y)*.55+.03,R.z)),5.6);wide=mix(vec3(dot(wide,vec3(.25,.6,.15))),wide,.6);
   s=mix(s,wide,.65*ro);F=(.05+.50*graze)*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3);
@@ -151,7 +151,7 @@ export class Jet {
     }
     for (const p of MOUNTS.bombs) { const b = assemble(kit, 'bomb', pick); b.position.set(...p); this.root.add(b); (this.stores ||= []).push(b); }
     for (const p of MOUNTS.missiles) { const a = assemble(kit, 'asraam', pick); a.position.set(...p); this.root.add(a); }
-    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.040, .046, .024].map((a, i) => a + d.c[i] * .35), rough: .42, craft: 1 }); }); this.loose.visible = false; scene.add(this.loose);
+    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.012, .015, .007].map((a, i) => a + d.c[i] * .24), rough: .42, craft: .7 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = MOUNTS.pipes.map(([x, y, z]) => {
@@ -216,7 +216,7 @@ void main(){
 void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a),.0001)+.5;if(a<.03)discard;
  vec3 c=lin(t.rgb);float g=dot(c,vec3(.25,.6,.15));
  // Wind-bitten olive and brown; one in thirty has turned.
- c=mix(vec3(g),c,mix(.50,.95,step(.968,tint)))*mix(vec3(.50,.55,.50),vec3(.74,.70,.62),fract(tint*7.3))*(.75+.5*fract(tint*13.));
+ c=mix(vec3(g),c,mix(.50,.66,step(.968,tint)))*mix(vec3(.50,.55,.50),vec3(.68,.66,.58),fract(tint*7.3))*(.56+.40*fract(tint*13.));
  gl_FragColor=vec4(air(c,wp),sat(a));}`,
   });
   for (const [i, j, first, count, lo, hi] of index) {
@@ -302,16 +302,19 @@ export function buildWalls(scene, data) {
     for (let k = 0; k < n; k++) {
       const q = i + k * 3, x = s[q] / 4, z = s[q + 1] / 4, y = s[q + 2] / 128, a = i + Math.max(0, k - 1) * 3, b = i + Math.min(n - 1, k + 1) * 3, dx = s[b] - s[a], dz = s[b + 1] - s[a + 1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, h = 1.15 + .22 * Math.sin(x * .7 + z * .4), o = c.p.length / 3;
       if (k) run += Math.hypot(x - s[q - 3] / 4, z - s[q - 2] / 4);
-      c.p.push(x + nx * .38, y - .8, z + nz * .38, x + nx * .24, y + h, z + nz * .24, x - nx * .24, y + h, z - nz * .24, x - nx * .38, y - .8, z - nz * .38); c.u.push(run, -.8, run, h, run, h + .4, run, -.8);
+      c.p.push(x + nx * .38, y - .8, z + nz * .38, x + nx * .24, y + h, z + nz * .24, x - nx * .24, y + h, z - nz * .24, x - nx * .38, y - .8, z - nz * .38); c.u.push(run, -.8, run, h, run, h + .48, run, 2 * h + 1.28);
       if (k) { const w = o - 4; for (let e = 0; e < 3; e++) c.x.push(w + e, w + e + 1, o + e, w + e + 1, o + e + 1, o + e); }
     }
     i += n * 3;
   }
   const m = material({ side: THREE.DoubleSide, vertexShader: 'attribute vec2 along;varying vec3 wp;varying vec2 u;void main(){wp=position;u=along;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying vec2 u;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=wp-cameraPosition;float foot=length(V)*pixel;if(dot(N,V)>0.)N=-N;
- vec2 g=u*vec2(1.7,3.1);g.x+=.5*floor(g.y);vec2 id=floor(g),e=abs(fract(g)-.5);float near=sat(1.5-foot*5.),gap=smoothstep(.36,.48,max(e.x,e.y))*near;
- vec3 c=mix(vec3(.105,.095,.088),vec3(.175,.158,.142),mix(.5,hash(id+4.),near)+.4*fbmOver(wp.xz*.5,3,foot*.5));c=mix(c,vec3(.075,.080,.045),smoothstep(.05,.5,noise(wp.xz*.31))*.6);
- gl_FragColor=vec4(air(c*(1.-.6*gap)*fill(N)*2.1*mix(.45,1.,sat(u.y+.3)),wp),1.);}` }), group = new THREE.Group();
+    fragmentShader: `${GRANITE}varying vec3 wp;varying vec2 u;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=wp-cameraPosition;float foot=length(V)*pixel;if(dot(N,V)>0.)N=-N;
+ // Rough field stone of every size, moss on top, and a bank of earth and grass grown up against the foot.
+ float near=sat(1.6-foot*5.),up=u.y<0.?0.:min(u.y,1.3);vec4 b=vec4(.5);if(near>0.)b=blocks((u+vec2(0.,noise(wp.xz*.5)*.3))*vec2(1.5,2.5));float gap=(1.-smoothstep(.02,.16,b.w))*near;
+ vec3 c=mix(vec3(.080,.073,.067),vec3(.150,.134,.118),mix(.5,b.x,near)+.4*fbmOver(wp.xz*.5,3,foot*.5));c=mix(c,vec3(.060,.064,.034),smoothstep(.05,.5,noise(wp.xz*.31))*.6+.3*sat(N.y));
+ float rise=wp.y,bank=1.-smoothstep(.0,.35,u.y-.30-.32*noise(wp.xz*.8)-.12*noise(wp.xz*4.));vec3 turf=vec3(.046,.044,.022)*(1.+.5*noise(wp.xz*6.)*near);if(u.y<1.6)c=mix(c*(1.-.65*gap),turf,bank);else c*=1.-.65*gap;
+ N=normalize(N+vec3(b.y-.5,b.z-.5,b.x-.5)*.45*near);
+ gl_FragColor=vec4(air(c*fill(N)*2.0*mix(.5,1.,sat(u.y+.4)),wp),1.);}` }), group = new THREE.Group();
   for (const c of cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(c.u, 2)); g.setIndex(c.x); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1.6; group.add(mesh); }
   scene.add(group); return group;
 }

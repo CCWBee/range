@@ -37,8 +37,8 @@ export function layBanks() {
   // curtains and scraps hanging out of the thick of it. All keep clear of the sky ahead of the runway.
   for (const [x, z, turn, long] of [[-6900, -7600, .5, 5200], [7600, 4600, 1.9, 4600], [-6300, 3300, 1.2, 4200]]) {
     const ax = Math.cos(turn), az = Math.sin(turn);
-    for (let k = 0; k < 7; k++) { const t = k / 6 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 900; list.push([x + ax * t * long - az * off, 1330 + 90 * r(), z + az * t * long + ax * off, 1050 * thick + 350 * r(), 250 * thick + 60 * r(), 900 * thick + 200 * r(), 1.15]); }
-    for (let k = 0; k < 6; k++) { const t = (r() - .5) * .8, off = (r() - .5) * 700; list.push([x + ax * t * long - az * off, 1020 - 130 * r(), z + az * t * long + ax * off, 420 + 380 * r(), 90 + 90 * r(), 330 + 260 * r(), .80 + .25 * r()]); }
+    for (let k = 0; k < 7; k++) { const t = k / 6 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 900; list.push([x + ax * t * long - az * off, 1330 + 90 * r(), z + az * t * long + ax * off, 1050 * thick + 350 * r(), 250 * thick + 60 * r(), 900 * thick + 200 * r(), 1.45]); }
+    for (let k = 0; k < 5; k++) { const t = (r() - .5) * .7, off = (r() - .5) * 700; list.push([x + ax * t * long - az * off, 1130 - 90 * r(), z + az * t * long + ax * off, 420 + 380 * r(), 90 + 90 * r(), 330 + 260 * r(), .80 + .25 * r()]); }
   }
   return list;
 }

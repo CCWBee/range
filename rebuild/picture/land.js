@@ -8,8 +8,7 @@ const N = 65, X0 = -7000, Z0 = -14000, SPAN = 20000;
 const VERTEX = `
 attribute float h;varying vec3 wp;varying vec2 uvp;uniform vec3 place;
 void main(){uvp=position.xz;wp=vec3(place.x+position.x*place.z,h,place.y+position.z*place.z);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
-const FRAGMENT = GRANITE + SHORE + `
-varying vec3 wp;varying vec2 uvp;uniform sampler2D map,luxMap,luxTint;uniform highp usampler2D luxIndex;uniform vec4 luxBox;uniform vec3 place;
+export const LAMPLIGHT = `uniform sampler2D luxMap,luxTint;uniform highp usampler2D luxIndex;uniform vec4 luxBox;
 // What the lamps throw on the ground here, in lux, and its colour: pages of 62 texels that carry their neighbours' border.
 vec3 lamplight(vec2 p){
  vec2 u=(p-luxBox.xy)/luxBox.z,page=floor(u/62.);ivec2 n=ivec2(page),size=textureSize(luxIndex,0);if(n.x<0||n.y<0||n.x>=size.x||n.y>=size.y)return vec3(0.);
@@ -17,12 +16,17 @@ vec3 lamplight(vec2 p){
  vec2 at=vec2(float(k%32u),float(k/32u))*64.+u-page*62.+1.;float lux=textureLod(luxMap,at/vec2(textureSize(luxMap,0)),0.).r;
  float t=textureLod(luxTint,(p-luxBox.xy)/(32.*vec2(textureSize(luxTint,0))),0.).r*3.;
  return lux*(t<1.?mix(vec3(1.,.50,.13),vec3(1.,.70,.38),t):t<2.?mix(vec3(1.,.70,.38),vec3(1.,.81,.57),t-1.):mix(vec3(1.,.81,.57),vec3(1.,.92,.82),t-2.));}
+`;
+const FRAGMENT = GRANITE + SHORE + LAMPLIGHT + `
+varying vec3 wp;varying vec2 uvp;uniform sampler2D map,lanes;uniform vec4 lanesBox;uniform vec3 place;
 // The paint carries its own light, warm from the gaps in the cloud and cool from the rest. This is how bright the evening is.
 const float DAY=.62;
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
- vec3 V=wp-cameraPosition;float d=length(V);V/=d;
- float foot=d*pixel/sqrt(max(.02,-V.y)),texel=place.z/512.;vec3 n=vec3(0,1,0);
+ vec3 V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel/sqrt(max(.02,-V.y));
+ // The ground ends in a torn line at the water, not along the straight sides of its own triangles.
+ if(wp.y<SEA+1.6&&foot<.45){vec3 sh=shoreAt(wp.xz);if(sh.y>.3&&sh.z>.02&&wp.y-SEA<.55+.75*noise(wp.xz*.21)+.45*noise(wp.xz*.73+5.)+.25*noise(wp.xz*2.3))discard;}
+ float texel=place.z/512.;vec3 n=vec3(0,1,0);
  // Paint with little colour in it is rock, and paint with a lot is something growing.
  float chroma=1.-c.b/max(.0001,c.r),rock=(1.-smoothstep(.34,.52,chroma))*step(-1.5,wp.y-SEA),grown=smoothstep(.50,.66,chroma)*(1.-smoothstep(.2,.6,wet));
  if(rock>0.&&foot<2.4&&wp.y<SEA+70.){vec3 sh=shoreAt(wp.xz);rock*=smoothstep(-95.,-45.,sh.x)*smoothstep(.15,.5,sh.y);}else rock=0.;
@@ -49,9 +53,37 @@ void main(){
   s*=mix(1.,.4,max(grown*(1.-smoothstep(.2,.55,foot)),rock));c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
  }
+ // Roads close to: the map says how far across the nearest one a point lies, and everything else is drawn at the pixel's size.
+ vec2 lane=(wp.xz-lanesBox.xy)/lanesBox.zw;
+ if(lanesBox.z>1.&&d<330.&&min(min(lane.x,lane.y),min(1.-lane.x,1.-lane.y))>0.){
+  vec2 t2=textureLod(lanes,lane,0.).rg;float kind=texelFetch(lanes,ivec2(lane*vec2(textureSize(lanes,0))),0).g*255.;
+  if(kind>1.){
+   bool track=kind>127.5;float hw=mod(kind,128.)*.05,a=abs(t2.r*255.-128.)*.1,e0=noise(wp.xz*.55),e1=noise(wp.xz*2.3+7.),e2=foot<.12?noise(wp.xz*9.):0.,soft=.05+foot*.8,near=1.-smoothstep(170.,320.,d);
+   float grit=foot<.05?noise(wp.xz*47.)*sat(1.6-foot*32.)+.6*noise(wp.xz*19.):foot<.2?.5*noise(wp.xz*13.):0.;
+   vec3 r;float w2,on;
+   if(track){
+    // Two ruts, grass between them, and mud at the sides.
+    float rut=exp(-pow((a-.82)/.30,2.)),crown=exp(-pow(a/.36,2.))*(.5+.5*e0);on=1.-smoothstep(hw-.2-soft,hw+.25+soft,a+.35*e0+.22*e1+.1*e2);
+    r=mix(vec3(.072,.058,.042),vec3(.040,.033,.026),rut)*(1.+.30*grit+.25*e1);r=mix(r,vec3(.040,.042,.020)*(1.+.5*e2),crown);w2=.25+rut*(.45+.6*smoothstep(-.1,.45,e0+.4*e1));
+   }else{
+    // Mud and drowned grass along the edge, a broken rim, then old tarmac: polished where wheels run, patched, cracked,
+    // dry on the crown and holding water along the drain side.
+    float rim=hw+.14*e0+.11*e1+.05*e2,verge_=1.-smoothstep(rim+.35,rim+1.15,a+.25*e1);on=verge_;
+    float q=hw>2.2?abs(a-hw*.5):a,run=exp(-pow((q-.76)/.26,2.)),in_=1.-smoothstep(rim-soft,rim+soft,a);
+    vec2 slab_=vec2(wp.x*.8+wp.z*.6,wp.z*.8-wp.x*.6)/vec2(5.3,2.6);vec2 cell=floor(slab_),f_=abs(fract(slab_)-.5);float patch_=step(.86,hash(cell+3.7)),line=patch_*smoothstep(.47-foot*.2,.495,max(f_.x,f_.y));
+    float crack=foot<.06?(1.-smoothstep(.0,.035+foot*.3,abs(noise(wp.xz*.8+vec2(e1,e0)*.35))))*step(.05,noise(wp.xz*.13+3.))*sat(1.5-foot*22.):0.;
+    r=mix(vec3(.070,.070,.072),vec3(.094,.091,.087),.5+.5*noise(wp.xz*.045))*(1.+.34*grit+.10*e1)*(1.-.20*run*(.7+.3*e0))*(1.-.30*patch_)*(1.-.5*line)*(1.-.62*crack)*(1.+.12*(1.-smoothstep(0.,hw,a)));
+    w2=.34+.10*run+.55*smoothstep(hw-1.05,hw-.25,a+.35*e0)*smoothstep(-.35,.25,noise(wp.xz*.16+11.)+.3*e1);
+    r=mix(vec3(.046,.038,.027)*(1.+.4*e2+.3*grit),r,in_);w2=mix(.45+.4*e0,w2,in_);
+   }
+   on*=near;c=mix(c,r*fill(vec3(0.,1.,0.))*2.1,on);wet=mix(wet,sat(w2),on);n=normalize(mix(n,vec3((e1+.5*grit)*.02,1.,(e0-.5*grit)*.02),on));
+  }
+ }
+ // A pool lies in a dark margin of soaked ground before it mirrors anything.
+ c*=1.-.42*smoothstep(.12,.45,wet)*(1.-smoothstep(.70,.95,wet));
  if(wet>.03){
   vec3 R=reflect(V,n);R.y=abs(R.y)+.02;float F=.03+.97*pow(1.-sat(-dot(V,n)),5.);
-  float gloss=smoothstep(.55,.95,wet);F=min(1.,F*(1.+1.5*gloss)+.03*gloss);
+  float gloss=smoothstep(.62,1.,wet);F=min(1.,F*(1.+1.5*gloss)+.03*gloss);
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
@@ -88,7 +120,7 @@ export class Land {
     };
     this.fine = index(1); this.middle = index(2); this.rough = index(coarse ? 4 : 2);
     const blank = (a, format, type, internal) => { const t = new THREE.DataTexture(a, 1, 1, format, type); if (internal) t.internalFormat = internal; t.needsUpdate = true; return t; };
-    this.lamplight = { luxMap: { value: blank(new Uint8Array(4)) }, luxTint: { value: blank(new Uint8Array(4)) }, luxIndex: { value: blank(new Uint32Array([65535]), THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI') }, luxBox: { value: new THREE.Vector4(0, 0, 4, .16) }, shoreFar: { value: null }, shoreNear: { value: null } };
+    this.lamplight = { luxMap: { value: blank(new Uint8Array(4)) }, luxTint: { value: blank(new Uint8Array(4)) }, luxIndex: { value: blank(new Uint32Array([65535]), THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI') }, luxBox: { value: new THREE.Vector4(0, 0, 4, .16) }, lanes: { value: null }, lanesBox: { value: new THREE.Vector4() }, shoreFar: { value: null }, shoreNear: { value: null } };
     this.box = new THREE.Box3(); this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4();
   }
 
@@ -96,6 +128,8 @@ export class Land {
 
   lit({ map, index, colour }, meta) { const l = this.lamplight; l.luxMap.value = map; l.luxIndex.value = index; l.luxTint.value = colour; l.luxBox.value.set(meta.origin[0], meta.origin[1], meta.step, .16); }
 
+  // Where the roads run, for the ground close to the eye.
+  roads(map, box) { this.lamplight.lanes.value = map; this.lamplight.lanesBox.value.set(...box); }
   shore(far, near) { this.lamplight.shoreFar.value = far; this.lamplight.shoreNear.value = near; }
 
   rect(L, i, j) { const s = SPAN / (1 << L); return [X0 + i * s, Z0 + j * s, s]; }

@@ -72,7 +72,7 @@ void main(){
  vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
  float F=.022+.978*pow(1.-cosine,mix(3.6,4.4,pool))/(1.+3.*rough);
  float gloss=mix(.34,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint);
- s=mix(s,max(s,band),.55*smoothstep(.55,.06,cosine));
+ s=mix(s,max(s,band),.55*(1.-smoothstep(.06,.55,cosine)));
  float take=min(1.,F*gloss*1.55);
  c=c*(1.-take)+s*take*1.35*mix(.30,1.,occ);
  c*=1.-.34*seam*(1.-paint);
@@ -106,10 +106,10 @@ void main(){
 
 // Grass on the airfield, near the eye only: a square of tussocks that wraps round the camera as it moves, each
 // one keeping its place in the world. The map of distances from the pavement keeps it off the concrete.
-export function buildGrass(scene, place, verge, { count = 34000, span = 130 } = {}) {
+export function buildGrass(scene, place, verge, { count = 48000, span = 96 } = {}) {
   const random = seeded(31), p = [], tip = [], index = [];
   for (let b = 0; b < 7; b++) {
-    const a = random() * 6.283, r = .04 + .30 * random(), lean = .22 + .50 * random(), h = .55 + .45 * random(), w = .016 + .012 * random(), t = random() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, dx = Math.cos(t) * w, dz = Math.sin(t) * w, s = p.length / 3;
+    const a = random() * 6.283, r = .04 + .30 * random(), lean = .22 + .50 * random(), h = .55 + .45 * random(), w = .022 + .014 * random(), t = random() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, dx = Math.cos(t) * w, dz = Math.sin(t) * w, s = p.length / 3;
     p.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + Math.cos(a) * lean * .35 - dx * .7, h * .6, z + Math.sin(a) * lean * .35 - dz * .7, x + Math.cos(a) * lean * .35 + dx * .7, h * .6, z + Math.sin(a) * lean * .35 + dz * .7, x + Math.cos(a) * lean, h, z + Math.sin(a) * lean);
     tip.push(0, 0, .6, .6, 1); index.push(s, s + 1, s + 2, s + 1, s + 3, s + 2, s + 2, s + 3, s + 4);
   }
@@ -123,12 +123,12 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 void main(){
  vec2 o=(floor((cameraPosition.xz-seat.xy*span)/span+.5)+seat.xy)*span;vec2 v=(o-yard.xy)/yard.z;
  float edge=min(min(v.x,v.y),min(1.-v.x,1.-v.y))>0.?textureLod(verge,v,0.).r*40.:0.,d=distance(vec3(o.x,0.,o.y),cameraPosition);
- float clump=clamp(.55+.9*noise(o*.16)+.5*noise(o*.043),0.,1.);float size=(.20+.42*seat.z*seat.z)*clump*smoothstep(7.4,10.,edge+2.*(seat.w-.5))*(1.-smoothstep(span*.34,span*.5,d));
+ float clump=clamp(.55+.9*noise(o*.16)+.5*noise(o*.043),0.,1.);float size=(.24+.46*seat.z*seat.z)*clump*smoothstep(7.4,10.,edge+2.*(seat.w-.5))*(1.-smoothstep(span*.34,span*.5,d));
  float c=cos(seat.w*44.),s=sin(seat.w*44.);vec3 q=position;q.xz=mat2(c,s,-s,c)*q.xz*(1.+.8*seat.z);
  // A blade narrower than a pixel is drawn a pixel wide.
  q.xz*=max(1.,d*pixel/.055);q.x+=tip*tip*(.22+.10*sin(time*1.7+o.x*.21+o.y*.13));
  wp=vec3(o.x,-.06,o.y)+q*size*vec3(1.6,1.,1.6);up=tip;tone=seat.z*.5+seat.w*.5;gl_Position=size<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.050,.046,.022),mix(vec3(.120,.112,.050),vec3(.300,.240,.130),tone),up);gl_FragColor=vec4(air(c*fill(vec3(0.,1.,0.))*3.3*mix(.30,1.,up),wp),1.);}`,
+    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.030,.028,.013),mix(vec3(.062,.060,.025),vec3(.165,.138,.074),tone*tone),up);gl_FragColor=vec4(air(c*fill(vec3(0.,1.,0.))*3.3*mix(.30,1.,up),wp),1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.4; scene.add(mesh);
   const [x, z, size] = place.verge;

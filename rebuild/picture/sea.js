@@ -73,12 +73,14 @@ void main(){
  vec3 sh=shoreAt(p);float off=sh.x,rocky=sh.y;
  // Wind lies unevenly on the water: long lanes and patches of rougher and smoother sea.
  float lane=fbm(vec2(p.x*.00042+p.y*.0001,p.y*.0013)+3.,3)+.6*noise(p*.0052);
- float gust=clamp(1.+1.15*lane,.35,1.9)*mix(.55,1.,smoothstep(20.,260.,off));
+  // Behind a harbour wall the water lies nearly still.
+ float still=1.-smoothstep(.02,.30,sh.z);float gust=clamp(1.+1.15*lane,.35,1.9)*mix(.55,1.,smoothstep(20.,260.,off))*(1.-.80*still);
  // No crest runs straight for long: each band of waves is bent and broken up by drifting noise of its own size.
  vec2 b0=vec2(noise(p*.0045),noise(p*.0045+50.)),b1=vec2(noise(p*.026+time*.03),noise(p*.026+70.)),b2=vec2(0.),b3=vec2(0.);
  if(along<14.)b2=vec2(noise(p*.095-time*.05),noise(p*.095+90.));if(along<4.)b3=vec2(noise(p*.37+time*.12),noise(p*.37+30.));
  ${sum.join('\n ')}
  float sigma=sqrt(lost+.00012);
+ slope*=1.-.72*still;lost*=1.-.90*still;crest*=1.-still;sigma=sqrt(lost+.00012);
  vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
  float cosine=max(.001,-dot(V,n));
  // Of the facets inside a pixel, the ones leaning towards the eye show most, so rough water mirrors higher sky.
@@ -95,7 +97,7 @@ void main(){
  float up_=asin(clamp(R.y,0.,1.)),tilt=tan(max(0.,up_-.035)*.5),half_=sin((up_+.035)*.5);
  vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),5.2);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
  float gap=smoothstep(-.42,.62,noise(p*.00031+vec2(4.7,1.3))+.45*noise(p*.0011+9.));
- c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.25+1.05*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.);
+ c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.25+1.05*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.
  float white=0.;
  if(off<230.&&off>-30.){
@@ -109,7 +111,7 @@ void main(){
   float swell=.5+.5*sin(time*.5+big*6.+off*.10);
   float torn=rocky*(1.-smoothstep(1.,11.+30.*max(0.,big+.4*mid),off-4.*swell))*(.62+.34*swell+.95*lace+.40*mid+.5*big);
   torn+=rocky*(1.-smoothstep(6.,75.,off))*smoothstep(.16,.62,lace+.75*big+.35*mid-.12)*.40;
-  white=sat(max(smoothstep(.12,.75,surf),smoothstep(.24,.92,torn)))*mix(.5,1.,sh.z);
+  white=sat(max(smoothstep(.12,.75,surf),smoothstep(.24,.92,torn)))*mix(.5,1.,sh.z)*(1.-still);
  }
  // A few crests break out at sea where the wind is strongest.
  float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;

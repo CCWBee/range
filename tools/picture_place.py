@@ -21,10 +21,12 @@ R = np.vstack(R).astype('<f4'); print('rocks', len(R)); open(out + '/rocks.bin',
 runs, metres = [], 0
 for pts, dens in w.v['lines']:
     if dens < .3: continue
+    # A whole field edge is walled or none of it, so that a wall runs from corner to corner.
+    if r.random() > (.30 if pts[:, 1].mean() > 200 else .14): continue
     for a, b in zip(pts[:-1], pts[1:]):
         L = np.hypot(*(b - a)); m = (a + b) / 2
-        if L < 22 or not (FINE6[0] < m[0] < FINE6[2] and FINE6[1] < m[1] < FINE6[3]) or r.random() > (.34 if m[1] > 200 else .16): continue
-        n = max(2, int(L / 7) + 1); t = np.linspace(.02, .98, n); p = a + (b - a) * t[:, None] + r.normal(0, .12, (n, 2)); h, sd, _ = at(p[:, 0], p[:, 1])
+        if L < 3 or not (FINE6[0] < m[0] < FINE6[2] and FINE6[1] < m[1] < FINE6[3]): continue
+        n = max(2, int(L / 7) + 1); t = np.linspace(0, 1, n); p = a + (b - a) * t[:, None] + r.normal(0, .12, (n, 2)); h, sd, _ = at(p[:, 0], p[:, 1])
         if h.min() < SEA + 3 or any(np.hypot(p[:, 0] - x, p[:, 1] - z).min() < 45 for x, z in RANGE_PADS): continue
         runs.append(np.c_[np.round(p * 4), np.round(h * 128)].astype('<i2')); metres += L
 open(out + '/walls.bin', 'wb').write(b''.join(struct.pack('<h', len(q)) + q.tobytes() for q in runs)); print('walls', len(runs), round(metres), 'm')

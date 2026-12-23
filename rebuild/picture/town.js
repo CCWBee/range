@@ -2,7 +2,8 @@
 // light its lamps throw on the ground.
 import * as THREE from '../../vendor/three.module.js';
 import { column } from '../shared/town/reference.mjs';
-import { material } from './glsl.js';
+import { material, GRANITE } from './glsl.js';
+import { LAMPLIGHT } from './land.js';
 
 const KIND = { f4: Float32Array, u4: Uint32Array, u1: Uint8Array };
 // Some servers unpack a .gz on the way and some do not, so the first two bytes decide.
@@ -42,7 +43,7 @@ export function lightMap({ meta, data, tint, tintMeta }) {
 const HOUSE_VERTEX = `
 uniform highp usampler2D rooms;attribute vec4 info;varying vec3 wp,wn;varying vec4 f;flat varying uvec4 room;
 void main(){wp=position;wn=normal;f=info;int i=int(info.w/8.);room=texelFetch(rooms,ivec2(i%128,i/128),0);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-const HOUSE_FRAGMENT = `
+const HOUSE_FRAGMENT = LAMPLIGHT + `
 varying vec3 wp,wn;varying vec4 f;flat varying uvec4 room;uniform vec3 walls[13];
 // The same sum as the table's own, so the rooms that are lit are the ones it counted.
 uint dice(uint seed,uint a,uint b){uint h=seed^(a*0x85EBCA6Bu)^(b*0xC2B2AE35u);h=(h^(h>>15))*0x2C1B3C6Du;h=(h^(h>>12))*0x297A2D39u;return h^(h>>15);}
@@ -52,7 +53,7 @@ void main(){
  float a=hash(vec2(seed,1.)),b=hash(vec2(seed,2.)),foot=d*pixel;vec3 c;vec3 glow=vec3(0.);
  vec3 light=fill(N);
  if(code<2.5){
-  uint coat=byte(room.z,0);float big=step(1.5,code),storeys=float(byte(room.x,2)),rise=max(2.3,f.z/max(1.,storeys));c=walls[coat]*.72*(.82+.32*b);
+  uint coat=byte(room.z,0);float big=step(1.5,code),storeys=float(byte(room.x,2)),rise=max(2.3,f.z/max(1.,storeys));c=walls[coat]*.72*(.82+.32*b);c=max(vec3(0.),mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.5));
   if(coat>=6u&&coat<=8u)c*=1.+.30*noise(vec2(f.x*2.2,f.y*4.))*sat(1.5-foot*3.);
   if(big>.5)c*=1.-.12*sat(1.4-foot*3.)*step(.5,fract(f.x*1.4));
   c*=1.+.10*noise(vec2(f.x*.6,f.y*.5)+seed)-.16*sat(1.-f.y*.5);
@@ -78,10 +79,12 @@ void main(){
   c*=light;
   vec3 R=reflect(V,N);float F=.04+.6*pow(1.-sat(-dot(V,N)),4.);c+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),5.6)*F*.55;
  }else c=vec3(.13,.09,.07)*(.7+.6*b)*light;
+ // The street's lamps light the foot of the wall that faces them.
+ if(d<2600.&&N.y<.5)c+=(c*.9+.004)*lamplight(wp.xz+N.xz*2.5)*luxBox.w*1.6*exp(-max(0.,f.y)*.24)*(1.-smoothstep(1500.,2600.,d));
  gl_FragColor=vec4(air(c+glow,wp),1.);
 }`;
 
-export function buildHouses(scene, town, { chimneys = true } = {}) {
+export function buildHouses(scene, town, { chimneys = true, lit = {} } = {}) {
   const H = town.houses, P = town.outlines, count = H.length / 10, cells = new Map(), rooms = [], unit = .2;
   const cellOf = (x, z) => { const k = `${Math.floor(x / 2500)},${Math.floor(z / 2500)}`; if (!cells.has(k)) cells.set(k, { p: [], n: [], f: [], x: [] }); return cells.get(k); };
   const quad = (o, pts, n, uv, top, code) => {
@@ -137,13 +140,45 @@ export function buildHouses(scene, town, { chimneys = true } = {}) {
   const tall = Math.ceil(count / 128), bits = new Uint32Array(128 * tall * 4); bits.set(town.rooms.subarray(0, count * 4));
   const map = new THREE.DataTexture(bits, 128, tall, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); map.internalFormat = 'RGBA32UI'; map.needsUpdate = true;
   const coats = Object.values(town.districts.walls).map((v) => new THREE.Vector3(...v));
-  const m = material({ vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide, uniforms: { rooms: { value: map }, walls: { value: coats } } }), group = new THREE.Group();
+  const m = material({ vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide, uniforms: { ...lit, rooms: { value: map }, walls: { value: coats } } }), group = new THREE.Group();
   for (const o of cells.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(o.n), 3, true));
     g.setAttribute('info', new THREE.Float32BufferAttribute(o.f, 4)); g.setIndex(o.x); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1; group.add(mesh);
   }
   scene.add(group); return { group, rooms };
+}
+
+// ---- the harbour -----------------------------------------------------------------------------------
+// Walls standing on the mapped edge of the quays, the quays themselves, their coping, and the floating walkways.
+export function buildHarbour(scene, data, lit) {
+  const [n, m] = new Uint32Array(data, 0, 2), g = new THREE.BufferGeometry(), four = new Int8Array(data, 8 + n * 12, n * 4), normal = new Int8Array(n * 3), kind = new Float32Array(n);
+  for (let i = 0; i < n; i++) { normal.set(four.subarray(i * 4, i * 4 + 3), i * 3); kind[i] = four[i * 4 + 3]; }
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data, 8, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true)); g.setAttribute('kind', new THREE.BufferAttribute(kind, 1)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(data, 8 + n * 16, m), 1)); g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, material({
+    side: THREE.DoubleSide, uniforms: { ...lit }, vertexShader: 'attribute float kind;varying vec3 wp,wn;varying float k;void main(){wp=position;wn=normal;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+    fragmentShader: `${GRANITE}${LAMPLIGHT}varying vec3 wp,wn;varying float k;
+void main(){
+ vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V),foot=d*pixel,y=wp.y-SEA,wet,run=dot(wp.xz,vec2(-N.z,N.x));V/=d;vec3 c;
+ float a=fbmOver(wp.xz*.13+3.,4,foot*.13),b=fbmOver(vec2(run*.6,wp.y*.9)+wp.xz*.01,4,foot*.9),grit=foot<.12?noise(wp.xz*11.+wp.y*7.)*sat(1.6-foot*12.):0.;
+ if(k<.5){
+  // The old basins are dressed granite, the newer ones concrete, and below the tide line both are weed.
+  bool old=wp.x>3010.&&wp.x<3570.&&wp.z<-5835.;vec2 q=vec2(run,wp.y)/(old?vec2(1.35,.52):vec2(7.5,3.));q.x+=.5*mod(floor(q.y),2.);vec2 id=floor(q),e=(.5-abs(fract(q)-.5))*(old?vec2(1.35,.52):vec2(7.5,3.));
+  float joint=(1.-smoothstep(.02+foot*.4,.05+foot,min(e.x,e.y)))*sat((old?.35:2.)/max(foot,.01)*.12);
+  c=(old?mix(vec3(.150,.122,.108),vec3(.215,.180,.160),hash(id)):vec3(.190,.186,.178)*(.92+.16*hash(id)))*(1.+.5*b+.2*grit)*(1.-.55*joint);
+  c*=1.-.35*smoothstep(.1,.5,noise(vec2(run*.7,wp.y*.12)));float line=1.-smoothstep(1.2,2.3,y+.5*b);c=mix(c,vec3(.026,.030,.016)*(1.+.6*b),line);wet=.35+.5*line;
+  // A timber fender down the wall every few metres.
+  float post=abs(fract(run/9.)-.5)*9.;c=mix(c,vec3(.040,.032,.026),(1.-smoothstep(.16,.20+foot,post))*sat(1.4-foot*2.));
+  c*=mix(.45,1.,sat(y*.6+.2));
+ }else if(k<1.5){vec2 q=wp.xz*mat2(.83,.56,-.56,.83)/6.,e=(.5-abs(fract(q)-.5))*6.;c=vec3(.082,.081,.078)*(1.+.5*a+.22*grit)*(.88+.24*hash(floor(q)))*(1.-.4*(1.-smoothstep(.03+foot*.4,.08+foot,min(e.x,e.y)))*sat(.6-foot));wet=.45+.9*max(0.,a);}
+ else if(k<2.5){c=vec3(.230,.212,.192)*(1.+.4*a+.2*grit);wet=.3;}
+ else{float board=foot<.3?smoothstep(.42,.5,abs(fract((wp.x*.8+wp.z*.6)*3.)-.5))*sat(1.4-foot*6.):0.;c=vec3(.150,.140,.122)*(1.-.45*board)*(1.+.3*a);if(N.y<.5)c*=.45;wet=.35;}
+ vec3 l=daylight(N,.35),o=c*l*1.75;vec3 R=reflect(V,N);R.y=abs(R.y)+.03;float F=.04+.96*pow(1.-sat(-dot(V,N)),5.);
+ if(N.y>.5){float pool=smoothstep(.42,.62,wet);o=mix(o,skyAt(normalize(R),mix(5.4,2.6,pool)),min(1.,F*1.5)*mix(.35,1.,pool));}else o+=skyAt(normalize(R),5.6)*F*wet*.5;
+ o+=(c*.9+.004)*lamplight(wp.xz+N.xz*2.)*luxBox.w*(N.y>.5?1.:1.3*exp(-max(0.,3.4-y)*.35));
+ gl_FragColor=vec4(air(o,wp),1.);
+}`,
+  })); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1.4; scene.add(mesh); return mesh;
 }
 
 // ---- landmarks -------------------------------------------------------------------------------------

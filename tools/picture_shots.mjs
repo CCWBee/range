@@ -17,7 +17,10 @@ const angle = arg('--angle', 'swiftshader'), width = +arg('--width', 1920), heig
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 let sent = 0, asked = 0; const lost = [], files = [], squeezed = new Map();
+// The page's watcher asks for this the moment the first frame is drawn, so what the server had sent by then is its own count.
+let atFirst = null;
 const server = createServer((q, r) => {
+  if (q.url === '/first-frame') { atFirst ??= sent; r.writeHead(204); r.end(); return; }
   const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); asked++; if (!p.startsWith(root) || !existsSync(p)) { lost.push(q.url); r.writeHead(404); r.end(); return; }
   const ext = path.extname(p); let body = squeezed.get(p); if (!body) { body = readFileSync(p); if (/html|js|json|svg|bin/.test(ext)) body = gzipSync(body); squeezed.set(p, body); }
   const zip = /html|js|json|svg|bin/.test(ext); sent += body.length; files.push([path.relative(root, p), body.length]);
@@ -52,6 +55,7 @@ const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), 
 for (const d of ['Page', 'Runtime', 'Log']) await send(`${d}.enable`, {}, sessionId);
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: +arg('--dsf', 1), mobile: false }, sessionId);
 if (flag('--no-webgl')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext=()=>null;' }, sessionId);
+await send('Page.addScriptToEvaluateOnNewDocument', { source: "(()=>{const f=()=>{if(window.slice&&window.slice.first)fetch('/first-frame');else setTimeout(f,4);};f();})();" }, sessionId);
 if (flag('--no-webgpu')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' }, sessionId);
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 const report = { angle, tier, logs, views: {} }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
@@ -73,6 +77,7 @@ try {
       if (!first && await run('!!window.slice?.first')) { first = report.first = { ...(await run('window.slice.first')), serverBytes: sent, files: [...files].sort((a, b) => b[1] - a[1]).slice(0, 14) }; }
       if (await run('!!window.slice?.ready')) break; if (Date.now() > stop - 1000) throw new Error('the page was not ready in time: ' + await run('document.getElementById("say")?.textContent ?? document.body.innerText.slice(0,300)')); if (logs.some((l) => l.startsWith('exception'))) break; await sleep(150);
     }
+    report.first.serverBytesAtFirstFrame = atFirst;
     report.ready = { serverBytes: sent, gpu: await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'), webgpu: await run('"gpu" in navigator') }; save();
     if (flag('--drive') || angle === 'd3d11') {
       await sleep(2500); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('page', 'data:image/png;base64,' + data);

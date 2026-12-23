@@ -31,6 +31,14 @@ def slot(az):
     return min(1.0, o), min(1.0, g)
 
 @njit(cache=True)
+def mass(x, z):
+    """The deck's few great shelves: 1 under the middle of one, 0 in the quiet sky between, and how near its torn lip is."""
+    u = x + 1500 * n2(x / 6100, z / 6100, 81) + 420 * n2(x / 1500, z / 1500, 82) + 130 * n2(x / 480, z / 480, 83)
+    v = z + 1500 * n2(x / 6100, z / 6100, 84) + 420 * n2(x / 1500, z / 1500, 85) + 130 * n2(x / 480, z / 480, 86)
+    s = n2(u / 8800 + 3.3, v / 5600 + 1.7, 87) + 0.30 * n2(u / 3000, v / 2100, 88)
+    return sst(-0.12, 0.16, s), np.exp(-((s + 0.10) / 0.075) ** 2)
+
+@njit(cache=True)
 def field(x, y, z, octaves, far):
     """Cloud density at a point in the deck. far is the deck's edge distance on this heading."""
     t = (y - BASE) / (TOP - BASE)
@@ -38,7 +46,7 @@ def field(x, y, z, octaves, far):
     wx = 900 * n2(x / 5200, z / 5200, 71); wz = 900 * n2(x / 5200, z / 5200, 72)
     a = (x + wx); b = (z + wz) * 1.55
     # A nearly whole deck in long rolls; the fine tearing shows only where it thins.
-    cover = 0.60 + 0.50 * n2(a / 9800, b / 9800, 11) + 0.20 * n2(a / 3300, b / 3300, 12)
+    cover = 0.74 + 0.42 * n2(a / 9800, b / 9800, 11) + 0.10 * n2(a / 3300, b / 3300, 12)
     d = np.sqrt(x * x + z * z)
     edge = far * (1 + 0.24 * n2(x / 9000, z / 9000, 13) + 0.10 * n2(x / 2600, z / 2600, 14))
     rim = d / edge
@@ -57,6 +65,9 @@ DULL = np.array([[-0.5, 92, 103, 121], [0.35, 94, 106, 125], [1.1, 97, 110, 130]
                   [7.0, 124, 138, 157], [14, 134, 148, 167], [30, 122, 140, 162], [90, 104, 124, 150]], np.float64)
 
 @njit(cache=True)
+def bump_(a, c, w): return np.exp(-((a - c) / w) ** 2)
+
+@njit(cache=True)
 def behind(e, az, open_, glow):
     """The clear air past the deck."""
     k = CLEAR; c = DULL
@@ -67,11 +78,15 @@ def behind(e, az, open_, glow):
     out = np.zeros(3)
     for q in range(3):
         out[q] = (k[i, q + 1] + (k[i + 1, q + 1] - k[i, q + 1]) * f) * w + (c[i, q + 1] + (c[i + 1, q + 1] - c[i, q + 1]) * f) * (1 - w)
-    # Thin bars of cloud lying in the slot.
+    # The deck's far edge comes down over the slot in broken shelves, with uneven slits of light left between them.
     ra = np.radians(az)
-    bar = fbm3(5.2 * np.cos(ra), e * 3.1, 5.2 * np.sin(ra), 31, 8.0, 0.58) + 0.5 * n3(1.9 * np.cos(ra), e * .8, 1.9 * np.sin(ra), 33)
-    m = sst(0.02, 0.85, bar) * sst(0.2, 1.1, e) * (1 - sst(4, 9, e)) * 0.72
-    out[0] += (118 + 40 * w - out[0]) * m; out[1] += (120 + 18 * w - out[1]) * m; out[2] += (138 - out[2]) * m
+    cx = np.cos(ra); cz = np.sin(ra)
+    long_ = n3(2.3 * cx, e * .55, 2.3 * cz, 33); torn = fbm3(9.0 * cx, e * 2.6, 9.0 * cz, 31, 9.0, 0.60)
+    s = long_ + 0.62 * torn + 0.20 * n3(23 * cx, e * 1.3, 23 * cz, 35)
+    s += 0.16 + 0.22 * sst(2.4, 4.6, e) - 0.42 * bump_(e, 1.5 + 0.5 * long_, 0.55)
+    m = sst(0.02, 0.20, s) * sst(0.55, 1.2, e) * (1 - sst(6, 9, e)); lip = np.exp(-((s - 0.06) / 0.075) ** 2) * m
+    dark = 74 + 26 * torn
+    out[0] += (dark + 30 * w + 105 * lip * w - out[0]) * m * .94; out[1] += (dark + 12 + 10 * w + 74 * lip * w - out[1]) * m * .94; out[2] += (dark + 32 - 2 * w + 40 * lip * w - out[2]) * m * .94
     return out
 
 @njit(cache=True, parallel=True)
@@ -112,14 +127,16 @@ def render(W, H, img, j0, j1, i0, i1):
                     if turn > 0: side += turn * (field(x - 320, y - 30, z + 66, 3.0, far) * 330 + field(x - 1164, y - 80, z + 240, 2.0, far) * 900)
                     lu = np.exp(-up * 0.0125); ls = np.exp(-side * 0.0085)
                     hgt = (y - BASE) / (TOP - BASE)
-                    near = np.exp(-max(0.0, far - t * ce) / 9000)
+                    near = np.exp(-max(0.0, far - t * ce) / 5200)
                     warm = ls * (0.16 + 1.0 * near) * (0.25 + glow)
                     pw = np.exp(-d * 5)
                     r = 54 + 34 * hgt + 82 * lu * (0.45 + 0.55 * pw) + 132 * warm
                     g = 69 + 37 * hgt + 88 * lu * (0.45 + 0.55 * pw) + 100 * warm
                     b = 86 + 40 * hgt + 90 * lu * (0.45 + 0.55 * pw) + 74 * warm
                     # The underside in relief: lit where it faces the brighter sky.
-                    lean = 0.96 + 0.44 * min(0.55, max(-0.42, d - field(x + 62 * (1 - turn) - 96 * turn, y - 26, z - 78 * (1 - turn) + 20 * turn, octs, far)))
+                    lean = 0.98 + 0.30 * min(0.55, max(-0.42, d - field(x + 62 * (1 - turn) - 96 * turn, y - 26, z - 78 * (1 - turn) + 20 * turn, octs, far)))
+                    # A few heavy shelves, each with a torn lip that takes the light, and quiet sky between.
+                    sh, lp = mass(x, z); lean *= 1.27 - 0.38 * sh + lp * (0.10 + 0.40 * near * glow)
                     r *= lean; g *= lean; b *= lean
                     # Air between here and there.
                     f = 1 - np.exp(-t / 46000)

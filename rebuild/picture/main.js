@@ -9,7 +9,7 @@ import { buildSky, buildSea } from './sea.js';
 import { POSES, stage, frame, wetWork } from './stage.js';
 import { loadKit, Jet, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
 import { buildPavement, buildGrass } from './ground.js';
-import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks } from './town.js';
+import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks, buildHarbour } from './town.js';
 import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats } from './lights.js';
 import { Squeeze } from './squeeze.js';
 import { Paving } from './paving.js';
@@ -24,7 +24,7 @@ const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
   ? { ratio: 1.5, most: 1024, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
-  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
+  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 48000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
 
 const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (!context) {
@@ -86,10 +86,11 @@ function chase(dt, swing = 0) {
   let turn = heading - rig.heading; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); rig.heading += turn * k; rig.pitch += (pitch - rig.pitch) * k; rig.fresh = false;
   // Low down it stands further off, so that the aircraft's own light on the ground behind it stays in the picture.
   const low = 1 - clamp((flight.position.y - groundHeight(flight.position.x, flight.position.z) - 6) / 60, 0, 1);
-  const around = rig.heading + swing, down = rig.pitch - .29 + .02 * low, back = 19 + speed / 90 + 5.5 * low, c = Math.cos(down);
+  const around = rig.heading + swing, down = rig.pitch - .29 + .02 * low, watch = falling.age < 1.6 ? Math.sin(falling.age / 1.6 * Math.PI) : 0, back = (19 + speed / 90 + 5.5 * low) * (1 - .16 * watch), c = Math.cos(down);
   camera.position.set(flight.position.x - Math.sin(around) * c * back, flight.position.y - Math.sin(down) * back, flight.position.z + Math.cos(around) * c * back);
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 3, SEA + 3);
-  camera.rotation.set(rig.pitch - .145 - .02 * low, -around, 0, 'YXZ'); camera.fov = 50 + clamp(speed / 300, 0, 1) * 5; camera.updateProjectionMatrix();
+  // For the first moment after a release it leans in and down, after the bomb.
+  camera.rotation.set(rig.pitch - .145 - .02 * low - .09 * watch, -around, 0, 'YXZ'); camera.fov = 50 + clamp(speed / 300, 0, 1) * 5; camera.updateProjectionMatrix();
 }
 
 // ---- one frame -------------------------------------------------------------------------------------
@@ -206,15 +207,15 @@ lever.addEventListener('pointerdown', (e) => { lever.setPointerCapture(e.pointer
 if (matchMedia('(pointer: coarse)').matches) lever.style.display = 'block';
 
 // A bomb let go keeps the aircraft's speed, falls along its own path and bursts where that meets the ground or the sea.
-const falling = { on: false, next: 0, speed: V3(), turn: new THREE.Matrix4() };
+const falling = { on: false, age: 9, next: 0, speed: V3(), turn: new THREE.Matrix4() };
 function release() {
   if (falling.on || falling.next >= jet.stores.length || flight.onGround || flight.crashed) return;
   const rack = MOUNTS.bombs[falling.next]; jet.stores[falling.next++].visible = false; jet.loose.position.set(...rack).applyQuaternion(flight.attitude).add(flight.position);
-  falling.speed.copy(flight.velocity).add(V3(0, -3, 0).applyQuaternion(flight.attitude)); falling.on = jet.loose.visible = true;
+  falling.speed.copy(flight.velocity).add(V3(0, -3, 0).applyQuaternion(flight.attitude)); falling.on = jet.loose.visible = true; falling.age = 0;
 }
 function burst(kind, x, z) { const y = groundHeight(x, z), wet = y < SEA; blasts?.start(wet ? 'water' : kind, V3(x, Math.max(y, SEA), z), clock); }
 function fall(dt) {
-  if (!falling.on) return; const b = jet.loose, v = falling.speed; v.y -= 9.81 * dt; v.multiplyScalar(1 - .012 * dt); b.position.addScaledVector(v, dt);
+  falling.age += dt; if (!falling.on) return; const b = jet.loose, v = falling.speed; v.y -= 9.81 * dt; v.multiplyScalar(1 - .012 * dt); b.position.addScaledVector(v, dt);
   b.quaternion.setFromRotationMatrix(falling.turn.lookAt(V3(), v, V3(0, 1, 0)));
   if (b.position.y <= Math.max(groundHeight(b.position.x, b.position.z), SEA)) { falling.on = b.visible = false; burst('soil', b.position.x, b.position.z); }
 }
@@ -248,10 +249,11 @@ flight.reset(); chase(0); camera.updateMatrixWorld();
 draw(); window.slice.first = { ms: Math.round(performance.now()), bytes: bytes(), tiles: land.loaded };
 say(''); $('read').hidden = false; requestAnimationFrame(tick);
 
-const [built, plantData, rockData, wallData, atlas] = await Promise.all([loadTown(data, town, TIER.town), ...['plants', 'rocks', 'walls'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
-const houses = buildHouses(scene, built, { chimneys: TIER.chimneys }), light = lightMap(built.light);
+const [built, plantData, rockData, wallData, harbourData, atlas] = await Promise.all([loadTown(data, town, TIER.town), ...['plants', 'rocks', 'walls', 'harbour'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
+const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight }), light = lightMap(built.light);
 land.lit(light, built.light.meta); textures.push(['light on the ground', light.bytes], ['rooms', built.rooms.byteLength]);
-buildLandmarks(scene, built, { detail: !phone });
+buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight);
+if (!phone) land.roads(await picture(data + 'lanes.webp', { mip: false }), [-2700, -2700, 4096 * 1.6, 3840 * 1.6]);
 moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }), buildStreaks(scene, built.streaks), buildBoats(scene, built.berths));
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
 rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
