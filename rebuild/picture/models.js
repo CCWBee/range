@@ -15,7 +15,7 @@ const SURFACE_FRAGMENT = `
 varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
 uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade;uniform sampler2D map;
 void main(){
- vec3 N=normalize(wn),V=normalize(wp-cameraPosition);if(dot(N,V)>0.)N=-N;
+ vec3 N=normalize(wn),V=normalize(wp-cameraPosition),G=N;if(!gl_FrontFacing)N=G=-N;
  vec3 c=base,jp=lp+seat;float ao=shade.r,ro=rough;
  if(tinted>.5){c*=lin(shade);ao=1.;c*=1.+.16*fbm(vec2(wp.x+wp.z,wp.y)*.9,3)*sat(1.6-distance(wp,cameraPosition)*pixel*3.)-.14*sat(1.-abs(N.y))*sat(.5+fbm(vec2((wp.x-wp.z)*1.6,wp.y*.13),3));}
  if(painted>.5){
@@ -23,45 +23,47 @@ void main(){
   vec3 n=normalize(ln);float v=(jp.z+8.8)/16.4;vec4 a=texture2D(map,vec2((jp.x+5.7)/22.8,v)),b=texture2D(map,vec2(.5+(jp.y+1.7)/11.4,v)),t=mix(b,a,smoothstep(.48,.62,abs(n.y)));
   c*=lin(t.rgb);ro=mix(rough,t.a,.8);
  }
+ float bare=metal;
+#ifdef SKIN
+ // The paint's own grain, its scuffs and where it has gone.
+ {Surface m=matRound(MAT_METAL,lp,normalize(ln));if(laid>.5){m=matOver(m,MAT_METAL,c,ro*.8);c=mix(c,m.base,.5);ro=mix(ro*.85,matRough(m),.5);bare=.15*m.metal;}}
+#endif
+ vec3 R=reflect(V,N);DayLight day=dayLight(min(c,vec3(.95)),N,G,-V,ro,bare,mix(.30,1.,ao));
  // The aircraft is what the eye is on, and a little more of the day is let fall on it than on the ground.
- vec3 light=fill(N)*mix(.30,1.,ao)*(1.+.42*painted);
- vec3 R=reflect(V,N);float F=mix(mix(.045,.085,painted),.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*ro);
- float lod=mix(1.5,7.6,sat(ro*1.25));
- vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
- vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.25,1.,ao*ao);
+ vec3 light=fill(N)*mix(.30,1.,ao),o=day.diffuse*(1.+.55*painted)+day.specular*(1.+.9*painted),own=vec3(0.);
  if(throat>.5){
   // Hottest at the flame holder deep inside, with the ring of the holder and its spokes against it; the walls glow in
   // orange ribs that die away before the lip, so the mouth itself is dark metal.
   float deep=1.-smoothstep(-.42,.50,lp.z),lip=length(lp.xy)/.44,round_=atan(lp.y,lp.x),flick=.86+.14*noise(vec2(round_*4.,time*9.)+lp.z*3.);
   if(abs(ln.z)>.5&&lp.z<-.5){
    float ring=exp(-pow((lip-.52)/.10,2.)),spoke=pow(abs(cos(round_*4.)),24.)*smoothstep(.10,.25,lip)*(1.-smoothstep(.75,.95,lip));
-   o=o*.2+power*flick*(vec3(4.2,1.9,.62)*exp(-lip*lip*11.)+vec3(1.9,.44,.065)*(.55*exp(-lip*lip*2.6)+.55*ring+.22*spoke));
+   o*=.2;own=power*flick*(vec3(4.2,1.9,.62)*exp(-lip*lip*11.)+vec3(1.9,.44,.065)*(.55*exp(-lip*lip*2.6)+.55*ring+.22*spoke));
   }else{
    float rib=.55+.45*smoothstep(-.3,.6,cos(round_*18.));
-   o=o*.35+power*flick*mix(vec3(.60,.095,.012),vec3(1.9,.47,.075),deep)*deep*deep*rib;
+   o*=.35;own=power*flick*mix(vec3(.60,.095,.012),vec3(1.9,.47,.075),deep)*deep*deep*rib;
   }
   // Held to a few times white, so that the edge of the pipe still blends over its samples.
-  o/=1.+.22*max(o.r,max(o.g,o.b));
+  own/=1.+.22*max(own.r,max(own.g,own.b));
  }
  if(facade>.5&&abs(N.y)<.4){
   vec2 t=normalize(vec2(-N.z,N.x));float run=dot(wp.xz,t),foot=distance(wp,cameraPosition)*pixel;vec3 sheen=skyAt(normalize(vec3(R.x,abs(R.y)+.1,R.z)),4.)*.35;
   if(facade<1.5){
    // Windows in a rendered wall, two storeys to a floor of eight metres, a few rooms lit.
    vec2 k=vec2(3.2,3.7),g=vec2(run,wp.y-.2)/k,id=floor(g),u=fract(g),aa=vec2(foot)/k*.7+.01;vec2 e=(1.-smoothstep(vec2(.30,.24)-aa,vec2(.30,.24)+aa,abs(u-vec2(.5,.52))));
-   float lit=step(.74,hash(id+floor(t*3.)))*(.35+.8*hash(id*3.));o=mix(o,sheen+lit*vec3(.95,.60,.28),e.x*e.y*.94);
+   float lit=step(.74,hash(id+floor(t*3.)))*(.35+.8*hash(id*3.));float w=e.x*e.y*.94;o=mix(o,sheen,w);own+=lit*vec3(.95,.60,.28)*w;
   }else{
    // Glass from floor to eaves with the lights on behind it: brightest at the ceiling, broken by posts and by what stands inside.
    vec2 k=vec2(1.7,2.7),g=vec2(run,wp.y)/k,u=fract(g),aa=vec2(foot)/k*.7;float bar=min(smoothstep(.0,.05+aa.x,min(u.x,1.-u.x)),smoothstep(.0,.045+aa.y,min(u.y,1.-u.y)));bar=mix(bar,.86,sat(foot*1.2-.5));
    float bay=hash(vec2(floor(run/6.8),floor(t.x*3.)+2.)),low=sat(1.-wp.y/2.3)*step(.45,noise(vec2(run*.7,wp.y*.4))+.5),in_=(.10+.34*bay+.20*step(.66,bay))*mix(1.,.35,low)*mix(.7,1.25,fract(wp.y/5.4));
-   o=mix(vec3(.07,.075,.08)*light,sheen*.8+in_*mix(vec3(1.,.70,.40),vec3(.92,.90,.80),bay),bar);
+   o=mix(vec3(.07,.075,.08)*light,sheen*.8,bar);own+=in_*mix(vec3(1.,.70,.40),vec3(.92,.90,.80),bay)*bar;
   }}
- o+=lamp*base*3.;
- gl_FragColor=vec4(air(o,wp),opacity);
+ own+=lamp*base*3.;
+ gl_FragColor=sent(o,own,wp);if(opacity<1.)gl_FragColor.a=opacity;
 }`;
 
 export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0 }) {
   return material({
-    side: THREE.FrontSide,
+    side: THREE.FrontSide, surfaced: !!map, defines: map ? { SKIN: 1 } : {},
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
       base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, seat: { value: V3(...seat) },
@@ -265,15 +267,17 @@ void main(){
  vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel;vec3 w=abs(N);w=w*w*w;w/=w.x+w.y+w.z;
  // Seen square on from whichever side a face looks, so nothing is drawn out down a wall.
  vec2 u=w.x>w.y&&w.x>w.z?q.zy:w.y>w.z?q.xz:q.xy;
- float big=fbmOver(u*.55+seed*9.,4,foot*.55),grain=fbmOver(u*4.3,4,foot*4.3),joint=1.-smoothstep(.015,.05+foot*1.5,abs(noise(u*vec2(.42,.9)+3.)+.25*big))*1.;
+ vec3 qx=dFdx(q),qy=dFdy(q);bool ax=w.x>w.y&&w.x>w.z,ay=!ax&&w.y>w.z;
+ Surface g=matMean(MAT_GRANITE);if(laid>.5&&foot<.16){vec3 X=normalize(vec3(N.z,0.,-N.x)+vec3(1e-4,0.,0.));g=matAt(MAT_GRANITE,u,ax?qx.zy:ay?qx.xz:qx.xy,ax?qy.zy:ay?qy.xz:qy.xy,X,cross(N,X));}
+ float big=fbmOver(u*.55+seed*9.,4,foot*.55),grain=(laid>.5?.55:1.)*fbmOver(u*4.3,4,foot*4.3),joint=1.-smoothstep(.015,.05+foot*1.5,abs(noise(u*vec2(.42,.9)+3.)+.25*big))*1.;
  float high=wp.y-SEA,tide=high+.9*big;
  vec3 c=mix(vec3(.150,.132,.124),vec3(.215,.188,.172),sat(.5+big))*(1.+.42*grain)*(1.-.50*joint*sat(1.5-foot*4.));
  c=mix(c,vec3(.175,.160,.098),smoothstep(.10,.45,big+.3*grain)*smoothstep(5.,9.,tide)*sat(N.y)*.55);
  float wet=(1.-smoothstep(1.6,4.6,tide));c*=mix(1.,.30,wet);c=mix(c,vec3(.022,.026,.018),(1.-smoothstep(.7,2.0,tide))*.7);
  vec3 n=normalize(N+(vec3(grain,big,-grain)*.28)*sat(1.4-foot*3.));
- vec3 o=c*fill(n)*mix(.16,1.,ao*ao)*2.1;
- vec3 R=reflect(V,n);float F=.03+.6*pow(1.-sat(-dot(V,n)),4.);o+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),mix(6.4,4.4,wet))*F*mix(.18,.85,wet)*ao;
- gl_FragColor=vec4(air(o,wp),1.);}`,
+ g=matWet(matOver(g,MAT_GRANITE,min(c*2.5,vec3(.9)),.85),MAT_GRANITE,.35*wet,n);n=matNormal(g,n);
+ DayLight day=dayLight(g.base,n,N,-V,matRough(g),0.,g.occ*mix(.16,1.,ao*ao));
+ gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}`, surfaced: true,
   }), sets = [];
   for (let k = 0; k < 8; k++) for (const tag of ['a', 'b']) {
     const from = made.parts[`rock${k}${tag}`][0].geometry, g = new THREE.InstancedBufferGeometry(); g.setIndex(from.index); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, from.attributes[a]);
@@ -304,11 +308,13 @@ export function buildWalls(scene, data) {
     }
     i += n * 3;
   }
-  const m = material({ side: THREE.DoubleSide, vertexShader: 'attribute vec2 along;varying vec3 wp;varying vec2 u;void main(){wp=position;u=along;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying vec2 u;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=wp-cameraPosition;float foot=length(V)*pixel;if(dot(N,V)>0.)N=-N;
+  const m = material({ side: THREE.DoubleSide, surfaced: true, vertexShader: 'attribute vec2 along;varying vec3 wp;varying vec2 u;void main(){wp=position;u=along;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 wp;varying vec2 u;void main(){vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),V=wp-cameraPosition;float foot=length(V)*pixel;V=normalize(V);if(dot(N,V)>0.)N=-N;vec2 ux=dFdx(u),uy=dFdy(u);
  vec2 g=u*vec2(1.7,3.1);g.x+=.5*floor(g.y);vec2 id=floor(g),e=abs(fract(g)-.5);float near=sat(1.5-foot*5.),gap=smoothstep(.36,.48,max(e.x,e.y))*near;
  vec3 c=mix(vec3(.105,.095,.088),vec3(.175,.158,.142),mix(.5,hash(id+4.),near)+.4*fbmOver(wp.xz*.5,3,foot*.5));c=mix(c,vec3(.075,.080,.045),smoothstep(.05,.5,noise(wp.xz*.31))*.6);
- gl_FragColor=vec4(air(c*(1.-.6*gap)*fill(N)*2.1*mix(.45,1.,sat(u.y+.3)),wp),1.);}` }), group = new THREE.Group();
+ c*=1.7*(1.-.6*gap);Surface s=matMean(MAT_GRANITE);if(laid>.5&&foot<.04){vec3 X=normalize(vec3(N.z,0.,-N.x)+vec3(1e-4,0.,0.));s=matAt(MAT_GRANITE,u,ux,uy,X,cross(N,X));}
+ s=matOver(s,MAT_GRANITE,c,.85);DayLight day=dayLight(s.base,matNormal(s,N),N,-V,matRough(s),0.,s.occ*mix(.45,1.,sat(u.y+.3)));
+ gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}` }), group = new THREE.Group();
   for (const c of cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(c.u, 2)); g.setIndex(c.x); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1.6; group.add(mesh); }
   scene.add(group); return group;
 }
