@@ -18,34 +18,35 @@ vec3 lamplight(vec2 p){
  float t=textureLod(luxTint,(p-luxBox.xy)/(32.*vec2(textureSize(luxTint,0))),0.).r*3.;
  return lux*(t<1.?mix(vec3(1.,.50,.13),vec3(1.,.70,.38),t):t<2.?mix(vec3(1.,.70,.38),vec3(1.,.81,.57),t-1.):mix(vec3(1.,.81,.57),vec3(1.,.92,.82),t-2.));}
 // The paint carries its own light, warm from the gaps in the cloud and cool from the rest. This is how bright the evening is.
-const float DAY=.74;
+const float DAY=.62;
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;
  float foot=d*pixel/sqrt(max(.02,-V.y)),texel=place.z/512.;vec3 n=vec3(0,1,0);
  // Paint with little colour in it is rock, and paint with a lot is something growing.
- float chroma=1.-c.b/max(.0001,c.r),rock=smoothstep(.52,.34,chroma)*step(-1.5,wp.y-SEA),grown=smoothstep(.50,.66,chroma)*smoothstep(.6,.2,wet);
+ float chroma=1.-c.b/max(.0001,c.r),rock=(1.-smoothstep(.34,.52,chroma))*step(-1.5,wp.y-SEA),grown=smoothstep(.50,.66,chroma)*(1.-smoothstep(.2,.6,wet));
  if(rock>0.&&foot<2.4&&wp.y<SEA+70.){vec3 sh=shoreAt(wp.xz);rock*=smoothstep(-95.,-45.,sh.x)*smoothstep(.15,.5,sh.y);}else rock=0.;
  if(rock>0.){
   vec3 g=normalize(cross(dFdx(wp),dFdy(wp)));if(g.y<0.)g=-g;vec3 m=normalize(g+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
   // The paint still says how much light gets into each hollow.
-  float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,smoothstep(6.5,2.,wp.y-SEA)),.5),.45,1.25);
-  float k=rock*smoothstep(2.4,1.2,foot);c=mix(c,r.rgb*fill(m)*1.9*open_,k);wet=mix(wet,max(wet*.6,r.a*.62),k);n=normalize(mix(n,m,k*.5));
+  float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,1.-smoothstep(2.,6.5,wp.y-SEA)),.5),.45,1.25);
+  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.9*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.5));
  }
  // Grass lies in tussocks, combed over one way by the wind: pale along the top of each and dark where one ends.
  if(grown>0.&&foot<.55){
-  vec2 q=mat2(.76,-.65,.65,.76)*wp.xz;q+=vec2(noise(q*.021),noise(q*.021+40.))*11.+vec2(noise(q*.9),noise(q*.9+20.))*.15;
-  float mound=noise(q*vec2(.95,.62)),s=.62*mound*smoothstep(.6,.25,foot);
-  s+=.62*noise(q*vec2(2.9,1.25)+mound*.4)*sat(1.5-foot*4.);
-  s+=.55*noise(q*vec2(8.,2.1)+mound*.5)*sat(1.5-foot*11.);
-  s+=.50*noise(q*vec2(23.,4.2)+mound*.6)*sat(1.5-foot*31.);
-  s*=grown;c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.20,1.12,1.02)+vec3(.005,.005,.003),sat(s*1.2));
+  // The wind combs it, but no two tussocks lean quite the same way.
+  vec2 q=mat2(.76,-.65,.65,.76)*wp.xz;q+=vec2(noise(q*.33+3.),noise(q*.33+40.))*.55+vec2(noise(q*1.3),noise(q*1.3+20.))*.16;
+  float mound=noise(q*vec2(.95,.62)),s=.62*mound*(1.-smoothstep(.25,.6,foot));
+  s+=.62*noise(q*vec2(2.3,1.7)+mound*.4)*sat(1.5-foot*4.);
+  s+=.55*noise(q*vec2(7.,4.4)+mound*.5)*sat(1.5-foot*11.);
+  s+=.50*noise(q*vec2(21.,12.)+mound*.6)*sat(1.5-foot*31.);
+  s*=grown;c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.16,1.10,1.04)+vec3(.004,.004,.003),sat(s*1.2));
  }
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
  if(foot<texel*1.3&&d<1400.){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
   for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
-  s*=mix(1.,.4,max(grown*smoothstep(.55,.2,foot),rock));c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
+  s*=mix(1.,.4,max(grown*(1.-smoothstep(.2,.55,foot)),rock));c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
  }
  if(wet>.03){
@@ -56,7 +57,9 @@ void main(){
  }
  c+=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
- c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.70);
+ // The cover lets more of the day through in one place than in the next, over kilometres.
+ c*=1.+.42*fbm(wp.xz*.00031+2.,3);
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.66);
  gl_FragColor=vec4(air(c,wp),1.);
 }`;
 

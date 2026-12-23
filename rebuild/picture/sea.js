@@ -16,15 +16,16 @@ export function buildSky(scene, volume = null) {
  float hang(vec2 p,float foot){float l=log2(max(foot*128.,1e-4));return soft(vec3(p*.27,.17),max(0.,l-1.9))*.50+soft(vec3(p.yx*.66,.61),max(0.,l-.6))*.33+textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r*.13+textureLod(volume,vec3(p.yx*3.7,.8),max(0.,l+1.9)).g*.05;}
  void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
- // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in: bent by
- // slow noise, and gone where they would be smaller than a pixel or where the sky is open.
+ // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in, so that they
+ // slide past as the eye moves. Most of the deck is quiet: relief gathers at the torn lips and near the openings, and
+ // overhead, where the panorama has the fewest of its own pixels, it carries more.
  if(d.y>.045){
-  vec2 p=d.xz/d.y;float foot=pixel/(d.y*d.y)*2.;p+=.22*vec2(noise(p*1.1+3.),noise(p*1.1+40.));
-  // Relief: a lump is bright on the side that faces the brighter quarters and dark in the lee of the one before it.
-  vec2 to=vec2(.075,-.055);float h=hang(p,foot),lee=h-hang(p+to,foot),far=hang(p+to*3.5,foot*2.);
-  // Some of the deck is smooth and some of it torn.
-  float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*(.35+.9*smoothstep(-.35,.45,noise(p*.55+17.)));
-  c*=1.+.62*a/(1.+.95*abs(a))*smoothstep(.045,.16,d.y)*(1.-.72*smoothstep(.16,.42,c.g));
+  vec2 p=d.xz/d.y;float foot=pixel/(d.y*d.y)*2.;float up_=smoothstep(.34,.80,d.y),high=max(260.,1250.-cameraPosition.y)/1250.;p=p*high+cameraPosition.xz/1250.;foot*=high;p+=.22*vec2(noise(p*1.1+3.),noise(p*1.1+40.));
+  // A lump is bright on the side that faces the brighter quarters and dark in the lee of the one before it.
+  vec2 to=vec2(.075,-.055);float h=hang(p,foot),lee=h-hang(p+to,foot),far=hang(p+to*3.5,foot*2.),light=dot(c,vec3(.25,.6,.15));
+  float lively=smoothstep(.05,.60,noise(p*.31+17.)+.25*noise(p*.9+5.))+1.1*smoothstep(.10,.30,light)*(1.-smoothstep(.34,.6,light));
+  float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*min(1.1,.16+.50*lively+.50*up_);
+  c*=1.+.40*a/(1.+.95*abs(a))*smoothstep(.045,.20,d.y);
  }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
  gl_FragColor=vec4(c,1.);}`,
@@ -113,7 +114,12 @@ void main(){
  // A few crests break out at sea where the wind is strongest.
  float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;
  if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*(1.-smoothstep(2.,9.,along))*.5);}
- c=mix(c,fill(vec3(0,1,0))*vec3(1.75,1.72,1.68),sat(white)*.92);
+ // Foam in three states: thin film the water shows through, lace, and at the impact a heaped crest that is nearly white.
+ white=sat(white);if(white>.01){
+  float fp=max(across,along*.35),heap_=smoothstep(.50,.95,white),grain=0.;if(fp<1.2)grain=foamNet(p*.62+vec2(time*.07,-time*.05),fp<.3?4:2)*sat(1.6-fp*1.4);
+  vec3 day=fill(vec3(0,1,0));day=mix(vec3(dot(day,vec3(.25,.6,.15)))*vec3(.98,1.,1.03),day,.35);
+  float cover=sat(white*mix(.80,1.05,heap_)*(1.+.45*grain*(1.-.6*heap_)));
+  c=mix(c,day*mix(1.35,3.0,heap_)*(1.+.30*grain),cover*.95);}
  gl_FragColor=vec4(air(c,wp),1.);
 }`,
   });

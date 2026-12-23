@@ -22,6 +22,13 @@ vec3 skyAt(vec3 d,float lod){vec2 u=skyUV(d);u.y=clamp(u.y,exp2(lod-12.),1.);ret
 vec3 fill(vec3 n){
  vec3 up=skyAt(normalize(vec3(n.x,max(n.y,0.)*.8+.42,n.z)),7.6);
  return mix(vec3(.030,.034,.040),up,sat(.62+.5*n.y));}
+// The same light with its direction kept: the two bright openings low in the sky reach round a shape from one side and
+// leave the other in its own shade. The second argument says how much of it is direction.
+const vec3 EAST=vec3(.386,.309,-.869),WEST=vec3(-.904,.309,.294);
+vec3 daylight(vec3 n,float side){
+ vec3 even=fill(n),a=skyAt(normalize(vec3(EAST.x,.045,EAST.z)),6.2),b=skyAt(normalize(vec3(WEST.x,.045,WEST.z)),6.2);
+ float ka=sat(dot(n,EAST)*.80+.20),kb=sat(dot(n,WEST)*.80+.20);
+ return even*(1.-.45*side)+side*(a*ka*ka*1.05+b*kb*kb*.70);}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y)*2.-1.;}
@@ -36,7 +43,9 @@ vec3 airColour(vec3 d){
 vec3 airThrough(vec3 a,vec3 b){
  float d=distance(a,b),H=1500.;float u=(a.y-SEA)/H,v=(b.y-SEA)/H,k=v-u;
  float m=abs(k)<1e-3?exp(-u):(exp(-u)-exp(-v))/k;
- return exp(-d*m*vec3(1./25000.,1./21000.,1./17000.));}
+ // A second, shallower layer lies on the low ground and thickens in the valleys, so that one ridge stands clear of the next.
+ float g=(a.y-SEA-20.)/95.,h=(b.y-SEA-20.)/95.,o=h-g,q=abs(o)<1e-3?exp(-max(g,-.2)):(exp(-max(g,-.2))-exp(-max(h,-.2)))/o;q=clamp(q,0.,1.2);
+ return exp(-d*(m*vec3(1./25000.,1./21000.,1./17000.)+q*smoothstep(400.,3000.,d)*vec3(1./9500.,1./9000.,1./8400.)));}
 vec3 air(vec3 c,vec3 p){
  vec3 d=p-cameraPosition;float r=length(d);d/=r;vec3 T=airThrough(cameraPosition,p);
  return c*T+airColour(d)*(1.-T);}
@@ -70,7 +79,7 @@ vec4 granite(vec3 p,inout vec3 n,float foot){
  vec3 c=mix(vec3(.120,.112,.108),vec3(.200,.176,.160),sat(.5+big*1.2))*(1.+.40*grain)*(1.+(b0.z-.5)*.55*k0+(b1.z-.5)*.35*k1);
  c=mix(c,vec3(.150,.135,.078),smoothstep(.05,.40,grain+.5*big)*smoothstep(6.,10.,high)*sat(n.y)*.55);
  float wet=1.-smoothstep(3.2,6.2,high);c=mix(c,vec3(.046,.044,.043)*(1.+.6*grain),wet*.90);c=mix(c,vec3(.036,.032,.016)*(1.+.8*grain),(1.-smoothstep(1.0,2.6,high))*.85);
- c*=mix(.34,1.,crack);
+ c*=mix(.55,1.,crack)*1.75;
  vec2 t=(b0.xy-.5)*.85*k0+(b1.xy-.5)*.50*k1+vec2(grain,-grain)*.30*sat(1.4-foot*3.);n=normalize(n+across*t.x+along*t.y);
  return vec4(c,wet*(.6+.4*grain));}
 `;

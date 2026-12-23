@@ -13,21 +13,31 @@ attribute vec3 color;varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
 void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=mat3(modelMatrix)*normal;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const SURFACE_FRAGMENT = `
 varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
-uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade;uniform sampler2D map;
+uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade,craft;uniform sampler2D map;
 void main(){
  vec3 N=normalize(wn),V=normalize(wp-cameraPosition);if(dot(N,V)>0.)N=-N;
- vec3 c=base,jp=lp+seat;float ao=shade.r,ro=rough;
+ vec3 c=base,jp=lp+seat;float ao=shade.r,ro=rough,panel=0.;
  if(tinted>.5){c*=lin(shade);ao=1.;c*=1.+.16*fbm(vec2(wp.x+wp.z,wp.y)*.9,3)*sat(1.6-distance(wp,cameraPosition)*pixel*3.)-.14*sat(1.-abs(N.y))*sat(.5+fbm(vec2((wp.x-wp.z)*1.6,wp.y*.13),3));}
  if(painted>.5){
   // Two plans of the aircraft, one from above and one from the side, laid on by which way the skin faces.
   vec3 n=normalize(ln);float v=(jp.z+8.8)/16.4;vec4 a=texture2D(map,vec2((jp.x+5.7)/22.8,v)),b=texture2D(map,vec2(.5+(jp.y+1.7)/11.4,v)),t=mix(b,a,smoothstep(.48,.62,abs(n.y)));
   c*=lin(t.rgb);ro=mix(rough,t.a,.8);
+  // One panel is a little newer or more rubbed than the next, and the airflow draws dirt back from every seam.
+  vec2 at=abs(n.y)>.5?jp.xz:jp.yz;panel=hash(floor(at*vec2(.95,.62)+vec2(.3,.1))+floor(abs(n.y)*2.)*7.)-.5;float worn=fbm(vec2(at.x*2.6,at.y*.55)+3.,4);
+  c*=1.+.10*panel+.16*worn;ro=clamp(ro+.22*panel+.14*worn,.18,1.);
  }
- // The aircraft is what the eye is on, and a little more of the day is let fall on it than on the ground.
- vec3 light=fill(N)*mix(.30,1.,ao)*(1.+.42*painted);
+ // The aircraft is what the eye is on: more of the day is let fall on it than on the ground, from the side it comes from, and
+ // less into its roots and hollows.
+ vec3 light=fill(N)*mix(.30,1.,ao);
+ if(craft>.5){light=daylight(N,.80)*mix(.16,1.,ao*ao)*(1.+1.55*sat(.35+.75*N.y));light=mix(vec3(dot(light,vec3(.25,.6,.15)))*vec3(.90,1.,1.15),light,.30);}
  vec3 R=reflect(V,N);float F=mix(mix(.045,.085,painted),.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*ro);
  float lod=mix(1.5,7.6,sat(ro*1.25));
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
+ if(craft>.5&&metal<.4){
+  // Matt paint still has a broad sheen, widest where it looks towards an opening.
+  float graze=pow(1.-sat(-dot(V,N)),2.4);vec3 wide=skyAt(normalize(vec3(R.x,abs(R.y)*.55+.03,R.z)),5.6);wide=mix(vec3(dot(wide,vec3(.25,.6,.15))),wide,.6);
+  s=mix(s,wide,.65*ro);F=(.05+.50*graze)*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3);
+ }
  vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.25,1.,ao*ao);
  if(throat>.5){
   // Hottest at the flame holder deep inside, with the ring of the holder and its spokes against it; the walls glow in
@@ -59,13 +69,13 @@ void main(){
  gl_FragColor=vec4(air(o,wp),opacity);
 }`;
 
-export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0 }) {
+export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0, craft = 0 }) {
   return material({
     side: THREE.FrontSide,
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
       base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, seat: { value: V3(...seat) },
-      throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade },
+      throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade }, craft: { value: craft },
     },
   });
 }
@@ -123,12 +133,12 @@ export class Jet {
     const cache = {};
     const pick = (m, name) => {
       const pivot = kit.pivots[name], key = m === 'skin' ? name : m; if (cache[key]) return cache[key];
-      if (m === 'skin') return cache[key] = surface({ colour: [1.12, 1.12, 1.12], rough: .52, map: paint, seat: pivot?.point });
-      if (m === 'pipe') return cache[key] = surface({ colour: [.13, .122, .115], metal: .55, rough: .42 });
+      if (m === 'skin') return cache[key] = surface({ colour: [1.14, 1.13, 1.11], rough: .52, map: paint, seat: pivot?.point, craft: 1 });
+      if (m === 'pipe') return cache[key] = surface({ colour: [.16, .148, .138], metal: .55, rough: .42, craft: 1 });
       if (m === 'throat') { const s = cache[key] = surface({ colour: [.03, .027, .025], metal: .2, rough: .8, throat: 1 }); this.pipes.push(s); return s; }
       if (m === 'black') return cache[key] = surface({ colour: [.008, .009, .01], rough: .9 });
       if (m === 'canopy') return cache[key] = surface({ colour: [.018, .022, .026], rough: .06, opacity: .92 });
-      const d = kit.materials[m]; return cache[key] = surface({ colour: d.c, metal: d.m * .6, rough: d.r });
+      const d = kit.materials[m]; return cache[key] = surface({ colour: d.c, metal: d.m * .6, rough: d.r, craft: 1 });
     };
     const wheels = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r'], from = (name) => made.parts[name] ? made : kit;
     for (const name of new Set([...Object.keys(kit.parts), ...Object.keys(made.parts)])) {
@@ -141,7 +151,7 @@ export class Jet {
     }
     for (const p of MOUNTS.bombs) { const b = assemble(kit, 'bomb', pick); b.position.set(...p); this.root.add(b); (this.stores ||= []).push(b); }
     for (const p of MOUNTS.missiles) { const a = assemble(kit, 'asraam', pick); a.position.set(...p); this.root.add(a); }
-    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.50, .46, .28].map((a, i) => a + d.c[i] * .9 + (d.c[0] + d.c[1] + d.c[2]) * .12), rough: .5 }); }); this.loose.visible = false; scene.add(this.loose);
+    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.040, .046, .024].map((a, i) => a + d.c[i] * .35), rough: .42, craft: 1 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = MOUNTS.pipes.map(([x, y, z]) => {

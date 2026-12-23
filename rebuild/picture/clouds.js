@@ -25,22 +25,20 @@ export function volumeTexture(data, n) {
 }
 
 // Where the cloud lies: middle, half extents, and how solid it is. The first few make the break the climb comes
-// out of, the next hang over the bay, and the rest are scattered, kept clear of the approach.
+// out of, the next hang over the bay.
 export function layBanks() {
   const r = seeded(9), list = [
     [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1500, 1290, 6300, 1500, 260, 900, 1.25], [-480, 1330, 5700, 560, 170, 420, 1.1], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
     [640, 610, 9020, 520, 120, 480, .8], [1900, 560, 7000, 1200, 95, 800, .8], [2400, 1470, 6000, 1000, 210, 850, 1.2], [3500, 1180, 4300, 1100, 260, 1000, 1.2],
-    [-2700, 1050, 3500, 900, 260, 1100, 1.15], [2900, 1120, 1700, 1000, 230, 900, 1.1],
+    [-2700, 1050, 3500, 900, 260, 1100, 1.15],
     [4700, 900, -9300, 1500, 105, 620, 1.05], [2300, 1010, -9700, 900, 80, 460, .8], [7000, 1130, -6700, 700, 90, 1100, .9],
   ];
-  for (let k = 0; k < 19; k++) {
-    const a = r() * 6.283, d = 3400 + 8200 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 820 + r() * 560, big = .6 + r(), s = [700 * big + 260, 95 + 105 * big, 560 * big + 240, .62 + .42 * r()];
-    if (Math.abs(x - 11) < 1700 + Math.max(0, z) * .35 && z > -2600) continue;
-    // The bright quarter beyond the runway is kept for the long low banks above.
-    if (z < -2600 && Math.abs(Math.atan2(x, -z - 1500) - .50) < .62) continue;
-    // Never one lump on its own: a bank, and torn pieces of it strung out down the wind at other heights, thinner and thinner.
-    list.push([x, y, z, ...s]); const turn = .5 + 1.1 * r(), off = Math.cos(turn), on = Math.sin(turn);
-    for (let j = 1, along = 0; j < 4; j++) { const f = 1 - j * .2 + .2 * r(), way = j % 2 ? 1 : -1; along = (s[0] * .75 + s[0] * f * .55) * Math.ceil(j / 2) * way; list.push([x + off * along, y + (r() - .35) * 190, z + on * along + (r() - .5) * 500, s[0] * f, s[1] * (.45 + .5 * r()), s[2] * f * .8, s[3] * (.86 - .13 * j)]); }
+  // Then three large systems, each a chain of pieces that run into one another with their tops in the deck, and ragged
+  // curtains and scraps hanging out of the thick of it. All keep clear of the sky ahead of the runway.
+  for (const [x, z, turn, long] of [[-6900, -7600, .5, 5200], [7600, 4600, 1.9, 4600], [-6300, 3300, 1.2, 4200]]) {
+    const ax = Math.cos(turn), az = Math.sin(turn);
+    for (let k = 0; k < 7; k++) { const t = k / 6 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 900; list.push([x + ax * t * long - az * off, 1330 + 90 * r(), z + az * t * long + ax * off, 1050 * thick + 350 * r(), 250 * thick + 60 * r(), 900 * thick + 200 * r(), 1.15]); }
+    for (let k = 0; k < 6; k++) { const t = (r() - .5) * .8, off = (r() - .5) * 700; list.push([x + ax * t * long - az * off, 1020 - 130 * r(), z + az * t * long + ax * off, 420 + 380 * r(), 90 + 90 * r(), 330 + 260 * r(), .80 + .25 * r()]); }
   }
   return list;
 }
@@ -128,7 +126,7 @@ void main(){
  for(int i=0;i<${steps};i++){
   if(u>=t1||T<.02)break;
   // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
-  float s=max(rough.x,u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
+  float s=max(rough.x*mix(1.,.7,deep),u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
   if(k<.03){u+=s*2.4;continue;}
   float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
@@ -148,7 +146,7 @@ void main(){
     // Close to, torn structure streams past even in the thick of it.
     float torn=1.;if(t<900.)torn=mix(.10+2.1*textureLod(volume,T1*p/97.,log2(max(1.,foot/.75))).g,1.,smoothstep(250.,900.,t));body*=torn;
     // Round the eye the bank opens into rooms with walls of cloud between them, so there is something to pass and somewhere to go.
-    float by=1.-smoothstep(mix(250.,700.,deep),mix(900.,2000.,deep),t),room=1.;if(by>0.){room=smoothstep(mix(.36,.44,deep),mix(.66,.74,deep),textureLod(volume,T2*p/520.,log2(max(1.,foot/4.))).r);body*=mix(1.,mix(.07,.03,deep)+1.25*room,by);}
+    float by=1.-smoothstep(mix(250.,160.,deep),mix(900.,620.,deep),t),room=1.;if(by>0.){room=smoothstep(mix(.36,.44,deep),mix(.66,.74,deep),textureLod(volume,T2*p/520.,log2(max(1.,foot/4.))).r);body*=mix(1.,mix(.07,.03,deep)+1.25*room,by);}
     float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
     // The small lumps catch the light on the side it comes from.
     float lump=fine;if(t<4000.)lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;float lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
@@ -163,7 +161,7 @@ void main(){
  }
  if(sum<.004)return;
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
- c+=sum*(1.-sum)*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.85*(1.-smoothstep(.1,.5,abs(d.y)));
+ c+=sum*(1.-sum)*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.34*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  c=c*thru+airColour(d)*(1.-thru)*sum;
  sheet=vec4(c,sum)*smoothstep(0.,.10,sum);far_=vec4(front,reach/sum,z,0.);
@@ -225,11 +223,11 @@ void main(){
   // Even steps, with the mist read as softly as a step is long: no pattern, and nothing between two steps to miss.
   vec3 p=eye+d*(t0+(float(i)+.5)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
   // Two jets lie close together and roll outwards from the line between them as they slow.
-  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body*=.55+.45*smoothstep(.0,1.6,x);body-=.14;if(body<0.)continue;
+  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body*=.80+.20*smoothstep(.0,2.2,x);body-=.10;if(body<0.)continue;
   vec3 w=vec3(p.x*.085-p.x/sqrt(1.+p.x*p.x)*p.y*.07,p.y*.13-time*.10+x*x/(1.+x)*.05,p.z*.046-time*1.05);
-  float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
-  float A=1.-exp(-q*s*.95*power);
-  vec3 l=sky_*(.62+.50*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
+  float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.62-(1.-m)*2.15)*1.5);
+  float A=1.-exp(-q*s*.62*power);
+  vec3 l=sky_*(.70+.50*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
   c+=T*A*l;T*=1.-A;
  }
  float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,
