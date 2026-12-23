@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2]] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -134,22 +134,47 @@ try {
       const n = +arg('--frames', 6), at = name === 'swing' ? swing : name === 'turn' ? { at: [2300, -20, 2900], heading: -46, pitch: 3, bank: -35, speed: 150, gear: 0, power: 1.12, swing: 25, turning: 40 } : name;
       try { await run(`(async()=>{slice.strip=[];const c=slice.renderer.domElement;await slice.film(${JSON.stringify(at)},${30 + n},60,(i)=>{if(i>=30)slice.strip.push(c.toDataURL('image/jpeg',.95))})})()`); for (let i = 0; i < n; i++) png(`${name}-frame-${i}`, await run(`slice.strip[${i}]`)); console.log('strip', name); } catch (e) { report.views[`strip ${name}`] = { error: String(e.message) }; failed = true; } save();
     }
+    // What alpha means, read back from surfaces and from the aircraft's and the lighthouse's own materials.
+    if (flag('--alpha')) { report.alpha = await run("import('/tools/picture_alpha.js').then((m)=>m.proof(slice))"); for (const [name, pass, note] of report.alpha) { console.log(`${pass ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!pass) failed = true; } save(); }
     // Changes of size and a lost graphics context: how light the picture is on the first frames after each, against before.
     if (flag('--rough')) {
       const light = async () => run(`(()=>{const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d');slice.draw(1/60);x.drawImage(slice.renderer.domElement,0,0,96,54);const d=x.getImageData(0,0,96,54).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return +(n/d.length*4/3).toFixed(2)})()`);
       const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId); await sleep(400); };
       await run("slice.pose('takeoff')"); png('before', await run('slice.grab()')); const r = report.rough = { before: await light(), sizes: [] };
       for (const [w, h] of [[960, 540], [1600, 900], [1, 1], [width, height]]) { await size(w, h); r.sizes.push([w, h, await light(), await light()]); }
+      // Places whose textures and buffers all have to be sent again: each is compared with its own picture from before the loss.
+      const places = { harbour: 'await slice.view(2850,-30,-5500,60,-10,55)', road: 'await slice.view(354,-59,108,167,-13,50)', shore: 'await slice.view(2420,-52,2960,-52,-11,50)', blast: 'await slice.view(700,-30,250,-96,-8,40);slice.blasts.start("fuel",{x:560,y:-60,z:262},slice.clock(),2.4)', ramp: "await slice.pose('ramp')" };
+      await run('window.keep=async(name)=>{slice.photograph();const c=document.createElement("canvas"),s=slice.renderer.domElement;c.width=s.width;c.height=s.height;const x=c.getContext("2d",{willReadFrequently:true});slice.draw();x.drawImage(s,0,0);const d=x.getImageData(0,0,c.width,c.height).data,was=(window.held||={})[name];window.held[name]=d;if(!was)return null;let sum=0,far=0;for(let i=0;i<d.length;i+=4){const e=Math.max(Math.abs(d[i]-was[i]),Math.abs(d[i+1]-was[i+1]),Math.abs(d[i+2]-was[i+2]));sum+=e;if(e>12)far++;}return{mean:+(sum/d.length*4).toFixed(3),far:+(400*far/d.length).toFixed(3)}}');
+      r.places = {}; for (const [name, go] of Object.entries(places)) { const at = () => run(`(async()=>{${go};return keep('${name}')})()`); await at(); r.places[name] = { same: await at() }; }
+      await run("slice.pose('takeoff')");
       await run(`(async()=>{const e=slice.renderer.getContext().getExtension('WEBGL_lose_context');const c=slice.renderer.domElement,s=document.createElement('canvas');s.width=96;s.height=54;const x=s.getContext('2d',{willReadFrequently:true}),seen=window.seen=[];
         const read=()=>{const shown=getComputedStyle(c).visibility!=='hidden';let n=0;if(shown){x.drawImage(c,0,0,96,54);const d=x.getImageData(0,0,96,54).data;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];n=+(n/d.length*4/3).toFixed(1)}seen.push([Math.round(performance.now()-began),shown,n])};
         const began=performance.now();e.loseContext();await new Promise(r=>setTimeout(r,300));slice.draw(1/60);read();e.restoreContext();
         for(let after=0;after<60&&performance.now()-began<30000;){await new Promise(r=>requestAnimationFrame(r));slice.draw(1/60);read();if(seen.at(-1)[1])after++;}})()`);
       const shown = (await run('seen')).filter((v) => v[1]); r.back = { hidden: (await run('seen')).length - shown.length, firstShown: shown[0], shown: shown.length, darkest: Math.min(...shown.map((v) => v[2])), lightest: Math.max(...shown.map((v) => v[2])) };
       if (!shown.length || r.back.darkest < r.before - 4) { failed = true; console.log('FAIL a frame after a lost context is dark'); }
-      r.restored = [await light(), await light()]; await run("slice.pose('takeoff')"); r.settled = await light(); png('restored', await run('slice.grab()')); console.log('rough', JSON.stringify(r)); save();
+      r.restored = [await light(), await light()]; await run("slice.pose('takeoff')"); r.settled = await light(); png('restored', await run('slice.grab()'));
+      for (const [name, go] of Object.entries(places)) {
+        const p = r.places[name]; p.after = await run(`(async()=>{${go};return keep('${name}')})()`); png('restored-' + name, await run('slice.grab("image/jpeg",.93)'));
+        if (p.after.mean > p.same.mean + .5 || p.after.far > p.same.far + .5) { failed = true; console.log('FAIL', name, 'does not come back as it was after a lost context'); }
+      }
+       console.log('rough', JSON.stringify(r)); save();
       if (r.sizes.some(([w, , a, b]) => w > 1 && (Math.abs(a - r.before) > 4 || Math.abs(b - r.before) > 4))) { failed = true; console.log('FAIL a change of size changes the light of the picture'); }
     }
-    if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
+    // Where the page's own time goes in the slow frames of a view held still: every drawing call timed under the pass that makes it.
+    // The second round waits for the card to be idle before each frame, so time spent only on waiting for it leaves the passes.
+    for (const name of arg('--probe', '').split(',').filter(Boolean)) {
+      (report.probe ||= {})[name] = await run(`(async()=>{
+        const f=slice.finish,gl=slice.renderer.getContext(),own=f.render,pass=f.pass,part=f.draw,kept={},px=new Uint8Array(4),said={};let now='',row=null,rows=[],drain=false;
+        for(const k in gl)if(typeof gl[k]==='function'){const g=gl[k];kept[k]=g;gl[k]=function(...a){const t=performance.now(),r=g.apply(gl,a),d=performance.now()-t;if(row&&d>0){const n=now+' '+k;row.parts[n]=(row.parts[n]||0)+d;}return r;};}
+        f.pass=function(n,...a){const was=now;now=n;const r=pass.call(f,n,...a);now=was;return r;};
+        f.draw=function(what,view){const was=now;now=typeof what==='function'?'air':what===slice.scene?'solid':'lamps';const r=part.call(f,what,view);now=was;return r;};
+        f.render=function(v){let before=0;if(drain){const t=performance.now();kept.readPixels.call(gl,0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);before=performance.now()-t;}now='rest';row={before,parts:{},ms:0};const t=performance.now();const r=own.call(f,v);row.ms=performance.now()-t;rows.push(row);row=null;return r;};
+        for(const way of ['plain','drained']){drain=way==='drained';rows=[];const h=await slice.hold(${JSON.stringify(name)},300);rows=rows.slice(-300);const by=[...rows].sort((a,b)=>b.ms-a.ms),mean=(l)=>{const o={};for(const r of l)for(const k in r.parts)o[k]=(o[k]||0)+r.parts[k]/l.length;return Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>[k,+v.toFixed(2)]);},av=(l,k)=>+(l.reduce((n,r)=>n+r[k],0)/l.length).toFixed(2);
+          said[way]={median:h.median,p95:h.p95,cpuMedian:h.cpuMedian,cpuP95:h.cpuP95,over16:h.over16,slow:{ms:av(by.slice(0,30),'ms'),before:av(by.slice(0,30),'before'),parts:mean(by.slice(0,30))},rest:{ms:av(by.slice(30),'ms'),before:av(by.slice(30),'before'),parts:mean(by.slice(30))}};}
+        for(const k in kept)delete gl[k];delete f.render;delete f.pass;delete f.draw;return said;})()`); console.log('probe', name, JSON.stringify(report.probe[name])); save();
+    }
+    if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)},frames:${+arg('--length', 120)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }

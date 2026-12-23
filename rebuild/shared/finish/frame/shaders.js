@@ -223,13 +223,15 @@ void main(){
 // The settled picture where lamps can be laid over it: alpha is again how much smoke or cloud hangs over each pixel.
 export const COPY = 'uniform highp sampler2D from;void main(){vec4 c=texelFetch(from,ivec2(gl_FragCoord.xy),0);gl_FragColor=vec4(c.rgb,min(1.,fract(abs(c.a))/.9));}';
 
-// Halving with thirteen soft samples. The first also keeps only what is brighter than the paper, and less of what is green or
-// blue, since a row of such lamps would run together into one line.
+// Halving with thirteen soft samples. The first also keeps only what is brighter than the paper, and less of what is green,
+// blue or pure red, since a row of such lamps would run together into one line. A lamp that is nearly white is drawn past white
+// and looks it, so what it spreads is brought most of the way to white too, or it would stand in a ring of another colour.
 export const HALVE = `varying vec2 q;uniform highp sampler2D from;uniform vec2 px;
 #ifdef FIRST
 uniform vec2 bright;
 vec4 g(vec2 o){vec4 c=textureLod(from,q+o*px,0.);if(!(c.r+c.g+c.b<13000.))c=vec4(0.);float m=max(c.r,max(c.g,c.b)),s=clamp(m-bright.x+bright.y,0.,2.*bright.y);
- s=max(s*s/(4.*bright.y+1e-4),m-bright.x);return vec4(c.rgb*(s/max(m,1e-4))*min(1.,40./max(m,1e-4))*(1.-.45*clamp((max(c.g,c.b)-c.r)/max(m,1e-4),0.,1.)),0.);}
+ s=max(s*s/(4.*bright.y+1e-4),m-bright.x);vec3 t=c.rgb/max(m,1e-4);float pale=smoothstep(.12,.40,min(t.r,min(t.g,t.b)));t=mix(t,pow(t,vec3(.45)),pale);
+ return vec4(t*s*min(1.,40./max(m,1e-4))*(1.-.65*clamp(max(t.g,t.b)-t.r,0.,1.))*(1.-.35*(1.-smoothstep(.10,.20,max(t.g,t.b)))),0.);}
 #else
 vec4 g(vec2 o){return textureLod(from,q+o*px,0.);}
 #endif

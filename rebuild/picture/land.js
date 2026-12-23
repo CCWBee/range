@@ -46,7 +46,7 @@ void main(){
   s+=.62*noise(q*vec2(2.3,1.7)+mound*.4)*sat(1.5-foot*4.);
   s+=.55*noise(q*vec2(7.,4.4)+mound*.5)*sat(1.5-foot*11.);
   s+=.50*noise(q*vec2(21.,12.)+mound*.6)*sat(1.5-foot*31.);
-  s*=grown;c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.16,1.10,1.04)+vec3(.004,.004,.003),sat(s*1.2));
+  s*=grown;s=min(s,s*.55+.10);c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.16,1.10,1.04)+vec3(.004,.004,.003),sat(s*1.2));
  }
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
  if(d<1400.){

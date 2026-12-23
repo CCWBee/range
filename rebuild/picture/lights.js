@@ -22,7 +22,7 @@ vec4 seen(vec3 o,vec3 tone,float candela,float bulb){
  float forward=max(min(6.,d*.02),max(lying,smoothstep(600.,2500.,d))*min(min(d*.14,120.),1.4*r*d/max(1.,abs(cameraPosition.y-o.y))));
  vec4 p=viewMatrix*vec4(o,1.);p.xy+=position.xy*r;vec4 e=projectionMatrix*vec4(p.xy,p.z+forward,1.);e.z=e.z/max(e.w,1e-3);vec4 k=projectionMatrix*p;k.z=e.z*k.w;
  return strength<.012?vec4(2.,2.,2.,1.):k;}`;
-const GLOW = 'varying vec2 q;varying vec3 c;void main(){float r=length(q);vec3 o=c*exp(-r*r*2.)+vec3(1.,.93,.82)*max(max(c.r,c.g),c.b)*exp(-r*r*8.)*.8+c*.09*max(0.,1.-r/2.6);gl_FragColor=glowing(shine(o));}';
+const GLOW = 'varying vec2 q;varying vec3 c;void main(){float r=length(q),top=max(max(c.r,c.g),c.b),pure=1.-min(min(c.r,c.g),c.b)/max(top,1e-4);vec3 o=c*exp(-r*r*mix(2.,3.2,pure))+vec3(1.,.93,.82)*max(max(c.r,c.g),c.b)*exp(-r*r*8.)*.8+c*.09*max(0.,1.-r/2.6);gl_FragColor=glowing(shine(o));}';
 const lamps = (options) => material({ depthWrite: false, ...OVER, fragmentShader: GLOW, ...options });
 // Lamps go into `points`, a scene of their own that is drawn last of all, or stay among the solid things if that is what is given.
 const bulbs = (scene, points, options) => lamps({ ...(points === scene ? OVER : LAST), ...options });

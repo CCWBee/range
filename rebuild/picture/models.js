@@ -13,7 +13,7 @@ attribute vec3 color;varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
 void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=mat3(modelMatrix)*normal;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const SURFACE_FRAGMENT = `
 varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
-uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade,ringed,craft;uniform sampler2D map;
+uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade,craft;uniform sampler2D map;
 void main(){
  vec3 N=normalize(wn),V=normalize(wp-cameraPosition),G=N;if(!gl_FrontFacing)N=G=-N;
  vec3 c=base,jp=lp+seat;float ao=shade.r,ro=rough,panel=0.;
@@ -27,21 +27,30 @@ void main(){
   c*=1.+.10*panel+.16*worn;ro=clamp(ro+.22*panel+.14*worn,.18,1.);
  }
  float bare=metal;
- // Bare metal in rings, some worn bright and some burnt, across the length of a pipe.
- if(ringed>.5){float at=lp.z*4.1+.35*sin(lp.z*5.),k=smoothstep(.27,.44,abs(fract(at)-.5));c*=mix(.70+.45*hash(vec2(floor(at),3.)),1.45,k);ro=mix(ro,.27,k);}
 #ifdef SKIN
  // The paint's own grain, its scuffs and where it has gone.
  {Surface m=matRound(MAT_METAL,lp,normalize(ln));if(laid>.5){m=matOver(m,MAT_METAL,c,ro*.8);c=mix(c,m.base,.25);ro=mix(ro*.62,matRough(m),.2);bare=.15*m.metal;}else ro*=.66;}
 #endif
  vec3 R=reflect(V,N);bool ours=craft>.5;DayLight day=dayLight(min(c,vec3(.95)),N,G,-V,ro,bare,ours?mix(.16,1.,ao*ao):mix(.30,1.,ao));
- // The aircraft is what the eye is on: more of the day is let fall on it than on the ground, most of all from above, and a
- // little greyer than the sky sends it.
- vec3 light=fill(N)*mix(.30,1.,ao),o=day.diffuse+day.specular*(1.+1.9*painted)*(1.+.7*ringed),own=vec3(0.);
+ // Rough paint and render seen along themselves still give back the sky that lies low behind them.
+ float facing=sat(-dot(V,N)),along_=pow(1.-facing,5.)*(1.-.75*ro),hollow=mix(.25,1.,ao*ao);
+ vec3 low=skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),mix(1.5,7.6,sat(ro*1.25)))*smoothstep(-.25,.18,R.y)*(.045+.955*along_)*hollow;
+ vec3 light=fill(N)*mix(.30,1.,ao),o=day.diffuse*(1.+.12*(1.-abs(N.y)))+max(day.specular,low),own=vec3(0.);
  if(ours){
-  float more=mix(1.3,4.1,smoothstep(-1.,0.,N.y))+1.5*sat(N.y)+2.4*(1.-abs(N.y));
+  // The aircraft is what the eye is on: more of the day is let fall on it than on the ground, mostly from the two openings in
+  // the cloud, so the side that looks to neither stays dark; and a little greyer than the sky sends it.
+  const vec3 EAST=vec3(.386,.309,-.869),WEST=vec3(-.904,.309,.294);
+  float e=sat(dot(N,EAST)*.8+.2),w=sat(dot(N,WEST)*.8+.2);
+  vec3 falls=fill(N)*.80+.72*(skyAt(normalize(vec3(EAST.x,.045,EAST.z)),6.2)*e*e*1.05+skyAt(normalize(vec3(WEST.x,.045,WEST.z)),6.2)*w*w*.70);
+  falls*=mix(.16,1.,ao*ao)*(1.+1.55*sat(.35+.75*N.y));falls=mix(vec3(dot(falls,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),falls,.26);
   // A bomb is small and dark, and is told from the ground by its lit top and black belly.
-  if(craft<.9)more*=mix(.30,3.6,smoothstep(-.45,.75,N.y));
-  o+=day.diffuse*(vec3(1.31,.96,.78)*more-1.);
+  if(craft<.9)falls*=mix(.22,1.8,smoothstep(-.25,.85,N.y));
+  o=min(c,vec3(.95))*falls*(1.-bare*.75)+day.specular*(1.+.9*metal);
+  if(painted>.5){
+   // Matt paint has a broad sheen, widest where it looks towards an opening.
+   vec3 wide=skyAt(normalize(vec3(R.x,abs(R.y)*.55+.03,R.z)),5.6);wide=mix(vec3(dot(wide,vec3(.25,.6,.15))),wide,.6)*vec3(.92,.98,1.06);
+   float sheen=(.05+.50*pow(1.-facing,2.4))*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3);o+=wide*sheen*.65*ro*hollow;
+  }
  }
  if(throat>.5){
   // Hottest at the flame holder deep inside, with the ring of the holder and its spokes against it; the walls glow in
@@ -52,7 +61,7 @@ void main(){
    o*=.2;own=power*flick*(vec3(4.2,1.9,.62)*exp(-lip*lip*11.)+vec3(1.9,.44,.065)*(.55*exp(-lip*lip*2.6)+.55*ring+.22*spoke));
   }else{
    float rib=.55+.45*smoothstep(-.3,.6,cos(round_*18.));
-   o*=.35;own=power*flick*mix(vec3(.60,.095,.012),vec3(1.9,.47,.075),deep)*deep*deep*rib;
+   o*=1.15*(1.+.45*noise(vec2(round_*9.,lp.z*.8)));own=power*flick*mix(vec3(.60,.095,.012),vec3(1.9,.47,.075),deep)*deep*deep*rib;
   }
   // Held to a few times white, so that the edge of the pipe still blends over its samples.
   own/=1.+.22*max(own.r,max(own.g,own.b));
@@ -73,13 +82,13 @@ void main(){
  gl_FragColor=sent(o,own,wp);if(opacity<1.)gl_FragColor.a=opacity;
 }`;
 
-export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0, ringed = 0, craft = 0 }) {
+export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0, craft = 0 }) {
   return material({
     side: THREE.FrontSide, surfaced: !!map, defines: map ? { SKIN: 1 } : {},
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
       base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, seat: { value: V3(...seat) },
-      throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade }, ringed: { value: ringed }, craft: { value: craft },
+      throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade }, craft: { value: craft },
     },
   });
 }
@@ -138,7 +147,7 @@ export class Jet {
     const pick = (m, name) => {
       const pivot = kit.pivots[name], key = m === 'skin' ? name : m; if (cache[key]) return cache[key];
       if (m === 'skin') return cache[key] = surface({ colour: [1.14, 1.13, 1.11], rough: .52, map: paint, seat: pivot?.point, craft: 1 });
-      if (m === 'pipe') return cache[key] = surface({ colour: [.25, .232, .22], metal: .55, rough: .42, ringed: 1, craft: 1 });
+      if (m === 'pipe') return cache[key] = surface({ colour: [.16, .148, .138], metal: .55, rough: .42, craft: 1 });
       if (m === 'throat') { const s = cache[key] = surface({ colour: [.03, .027, .025], metal: .2, rough: .8, throat: 1 }); this.pipes.push(s); return s; }
       if (m === 'black') return cache[key] = surface({ colour: [.008, .009, .01], rough: .9 });
       if (m === 'canopy') return cache[key] = surface({ colour: [.018, .022, .026], rough: .06, opacity: .92 });
@@ -242,7 +251,7 @@ void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a
 // ---- the airfield's buildings -----------------------------------------------------------------------
 export function buildAirfield(scene, kit, made, groundAt, { rows = [] } = {}) {
   const cache = {}, pick = (m) => cache[m] ||= m === 'tint' ? surface({ colour: [1, 1, 1], rough: .72, tinted: 1 }) : m === 'ribbed' ? surface({ colour: [1, 1, 1], metal: .25, rough: .5, tinted: 1 }) : m === 'cloth' ? surface({ colour: [1, 1, 1], rough: .95, tinted: 1 })
-    : m === 'lantern' ? surface({ colour: [.95, .80, .52], rough: .1, opacity: .85, lamp: .9 }) : surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r });
+    : m === 'lantern' ? surface({ colour: [.95, .80, .52], rough: .1, lamp: .9 }) : surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r });
   cache.render = surface({ colour: [1, 1, 1], rough: .8, tinted: 1, facade: 1 }); cache.glazed = surface({ colour: [1, 1, 1], rough: .3, tinted: 1, facade: 2 });
   // What stands still is joined by place and by material, so that a whole site costs a handful of draws.
   const sites = new Map(), put = (from, name, x, y, z, turn = 0, site = 'airfield') => {

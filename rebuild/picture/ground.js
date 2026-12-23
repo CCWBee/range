@@ -6,7 +6,7 @@ import { SURFACE } from '../shared/finish/frame/frame.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function buildPavement(scene, place, verge, paving) {
+export function buildPavement(scene, place, verge, paving, baked = null) {
   const p = [], kind = [];
   const lay = (polygons, y, k, index = []) => {
     for (const [outer, ...holes] of polygons) {
@@ -20,10 +20,10 @@ export function buildPavement(scene, place, verge, paving) {
   const options = {
     surfaced: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40,
     uniforms: {
-      ...paving.uniforms, verge: { value: verge }, yard: { value: V3(...place.verge) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) }, yardside: { value: new THREE.Vector4(280, 0, -1010, 270) },
+      ...paving.uniforms, verge: { value: verge }, yard: { value: V3(...place.verge) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) }, yardside: { value: new THREE.Vector4(280, 0, -1010, 270) }, under: { value: baked }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) },
     },
     vertexShader: 'attribute float kind;varying vec3 wp;varying float k;void main(){wp=position;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D verge;uniform vec3 fires[2],yard,aft;uniform float power;uniform vec4 yardside;
+    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D verge;uniform vec3 fires[2],yard,aft;uniform float power;uniform vec4 yardside,jet;uniform sampler2D under;
 const float FIRE=3.2;
 ${PAVING}
 void main(){
@@ -33,6 +33,8 @@ void main(){
  vec3 ax=dFdx(wp),ay=dFdy(wp),t=vec3(0.),m=vec3(0.);bool slabs=k<.5;if(slabs)paving(wp.xz,ax.xz,ay.xz,fx,fz,t,m);
  float h=m.r*.08;vec2 e=vec2(dFdx(h),dFdy(h));
  vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,edge=0.,grit=0.,paint=0.,seam=0.,shine=0.,mirror_=0.;
+ // On the aprons, from here on, the water stands flatter and mirrors more plainly than on the runway.
+ float parked=smoothstep(75.,105.,wp.x);
  if(slabs){
   c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
   // Slabs a shade apart when dry are well apart when wet.
@@ -47,7 +49,7 @@ void main(){
   float level=m.b+far*(.07*h0+.09*group)+.17*thread+.05*speckle+.09*(lane-.45);
   film=sat(level*1.9+.05);
   // Round each pool a wide margin only darkens; the mirror comes in over it slowly, and is uneven all the way through.
-  shine=smoothstep(.27,.58,level);pool=smoothstep(.485,.575,m.b+.045*speckle+.03*thread);mirror_=clamp(.72+.58*thread+.28*speckle+.20*h1*far+.25*(lane-.4),.22,1.35);
+  shine=smoothstep(.27,.58,level);pool=smoothstep(.485,.575,m.b+.045*speckle+.03*thread);pool=max(pool,parked*smoothstep(.47,.55,level));mirror_=clamp(.72+.58*thread+.28*speckle+.20*h1*far+.25*(lane-.4),.22,1.35);
   float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
   c*=(1.-mix(.55,.20,paint)*smoothstep(.12,.42,level))*(1.+.15*h2*far);rough=mix(.34,.10,shine)*(1.+.2*grain);
   // A joint is open and lets the water down.
@@ -66,30 +68,41 @@ void main(){
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
  // The surface itself, under whatever the map says of the place. Its painted page is as fine as the grain that shows from
  // the air, so the mean of the set is enough.
- int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c*mix(2.05,3.3,paint),vec3(.95)),mix(.62,.9,sat(rough*2.)));
+ int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c,vec3(.95)),mix(.62,.9,sat(rough*2.)));
+ // The level is made up on the light and not on the colour, where bright paint would run into white and lose its wear.
+ float lift=mix(2.05,2.3,paint);
  vec3 up=vec3(0.,1.,0.);
  // What the water gives back: the sky, drawn out by the roughness of the film and gathering to a mirror where water stands.
  rough=mix(rough,.02,pool);
  vec3 N=vec3(0.,1.,0.);N.xz-=tilt;N.xz+=vec2(n2,n1)*.012*(1.-pool)+vec2(noise(wp.xz*2.1+time*.35),noise(wp.xz*2.1+40.-time*.3))*.004*pool*detail;N=normalize(N);
- float cosine=max(.02,-dot(V,N)),gloss=mix(.50,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint),still=wp.x<90.?.16:.03,sleek=clamp(mix(.16+.42*rough,still,pool),.03,1.);
+ float cosine=max(.02,-dot(V,N)),gloss=mix(.50,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint),still=mix(.16,.03,parked),sleek=clamp(mix(mix(.16+.42*rough,.10+.30*rough,parked),still,pool),.03,1.);
  // Standing water on the runway is ruffled, so it takes a patch of sky and never one bright gap in the cloud.
  vec2 split_=daySplit(cosine,sleek);float F=min(1.,(.022*split_.x+split_.y)*gloss*1.55);
+// How much of the pixel is sky laid on. What puts a reflection in its place has to take out as much, so both read it here.
+ float laid_=min(1.,F*1.5);
 #ifdef MIRROR
- if(keep<.5||wp.x<90.)discard;gl_FragColor=frameSurface(N,sleek,F*(1.-smoothstep(yardside.w+90.,yardside.w+200.,distance(cameraPosition,yardside.xyz))));return;
+ if(keep<.5||wp.x<90.)discard;gl_FragColor=frameSurface(N,sleek,laid_*(1.-smoothstep(yardside.w+90.,yardside.w+200.,distance(cameraPosition,yardside.xyz))));return;
+#endif
+ float covered=own_.occ;
+#ifdef BAKED
+ // Where the card cannot measure what stands near, the shade under the aircraft is a picture of it, softer as it climbs.
+ {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs)/22.+.5;
+  vec3 u=textureLod(under,q,log2(max(1.,fz*float(textureSize(under,0).x)/22.))).rgb;if(jet.y<30.&&min(min(q.x,q.y),min(1.-q.x,1.-q.y))>0.)covered*=1.-mix(u.g*.86,u.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}
 #endif
  DayLight dry=dayLight(own_.base,up,up,-V,matRough(own_),0.,own_.occ),over=dayLight(vec3(0.),N,up,-V,sleek,0.,1.);
  vec3 s=over.specular/max(1e-4,.04*split_.x+split_.y);
- // A film seen at a low angle leans its facets towards the eye's far side, so it takes in the bright sky lying low.
+ // A film seen at a low angle leans its facets towards the eye's far side, so it takes in the bright sky lying low. Not on the
+ // aprons: they mirror the plain sky with its own colours, and buildings stand in it.
  vec3 R=reflect(V,N),band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
- s=mix(s,max(s,band),.55*(1.-smoothstep(.06,.55,cosine)));
- c=(dry.diffuse+dry.specular*.35*(1.-film))*(1.-F)+s*F*1.5;
+ s=mix(s,max(s,band),.55*(1.-parked)*(1.-smoothstep(.06,.55,cosine)));
+ c=(dry.diffuse*lift+dry.specular*.35*(1.-film))*(1.-F)+s*laid_;c*=covered/max(1e-3,own_.occ);
  c*=1.-.34*seam*(1.-paint);
  vec3 lamp=vec3(0.);float wet=max(film*.8,pool);
  // Reheat on the wet. Every facet that stands halfway between the eye and the fire returns it, so each pipe lays its own
  // streak: long towards the eye and narrow across, bright and close in standing water, wide and dim on the damp skin,
  // cut where a joint is open. The flame behind the pipe is a fainter lamp of the same kind.
  if(power>.01){
-  float lie=clamp(wet*1.1,.25,1.);vec3 E=-V,own=vec3(0.);
+  float lie=clamp(wet*1.1,.25,1.);float pale=dot(own_.base,vec3(.25,.6,.15))/.055;vec3 c0=own_.base/sqrt(1.+pale*pale),E=-V,own=vec3(0.);
   // The film is never flat: a fine ripple, combed across the streak by the blast, breaks it into glints.
   vec2 ripple=(vec2(noise(wp.xz*vec2(2.3,3.7)+vec2(0.,time*7.)),noise(wp.xz*vec2(2.9,4.6)+vec2(time*3.,time*11.)))*sat(1.5-fz*4.)+.6*vec2(noise(wp.xz*vec2(9.,12.)),noise(wp.xz*vec2(11.,14.)+time*9.))*fine)*mix(.024,.030,pool);
   for(int i=0;i<2;i++)for(int j=0;j<3;j++){
@@ -99,10 +112,11 @@ void main(){
    vec2 tight=vec2(.016+bulb,.060+bulb),loose=vec2(.048+bulb,.21+bulb);vec2 a_=v/tight,b_=v/loose;
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
-   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-.62*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
+   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-.55*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
    if(j<2){
-    // On the dry the light of the fire itself, which goes no wider than the tail.
-    float wide=dot(q.xz,side);own+=give*vec3(1.,.27,.035)*min(own_.base,vec3(.22))*.62*max(.05,L.y)/(1.+r2*.11+wide*wide*.10);}
+    // On the dry the light of the fire itself, which goes no wider than the tail. Paint takes little more of it than the
+    // concrete beside it, with no step between the two, or the centre line becomes a third streak.
+    float wide=dot(q.xz,side);own+=give*vec3(1.,.27,.035)*c0*1.5*max(.05,L.y)/(1.+r2*.11+wide*wide*.10);}
   }
   // Towards the eye the streak breaks up and is gone before the foot of the picture.
   lamp=power*own*FIRE*smoothstep(8.,14.,d)*smoothstep(-.03,.07,gl_FragCoord.y/resolution.y);
@@ -116,7 +130,7 @@ void main(){
   // The margin uses alpha for how much of it is there; the slabs use it for how much of their light is the sky's.
   const group = new THREE.Group(), mirrors = [], make = (index, defines, order, more) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('kind', kinds); g.setIndex(index);
-    const mesh = new THREE.Mesh(g, material({ ...options, defines, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
+    const mesh = new THREE.Mesh(g, material({ ...options, defines: { ...defines, ...(baked && { BAKED: 1 }) }, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
     // Only the slabs hold water still enough for the picture to be seen in it.
     // Only the aprons have anything tall beside them, so the frame is told of a ball round those and draws no reflections elsewhere.
     if (defines.MARGIN) return; g.boundingSphere = new THREE.Sphere(V3(280, 0, -1010), 270); const mirror = material({ ...options, defines: { ...defines, MIRROR: 1 } }); mirror.fragmentShader = SURFACE + mirror.fragmentShader; mirrors.push([mesh, mirror]);
@@ -149,7 +163,7 @@ void main(){
  // A blade narrower than a pixel is drawn a pixel wide.
  q.xz*=max(1.,d*pixel/.055);q.x+=tip*tip*(.22+.10*sin(time*1.7+o.x*.21+o.y*.13));
  wp=vec3(o.x,-.06,o.y)+q*size*vec3(1.6,1.,1.6);up=tip;tone=seat.z*.5+seat.w*.5;gl_Position=size<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.030,.028,.013),mix(vec3(.062,.060,.025),vec3(.165,.138,.074),tone*tone),up);gl_FragColor=vec4(air(c*fill(vec3(0.,1.,0.))*2.45*mix(.30,1.,up),wp),1.);}`,
+    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.084,.073,.038),mix(vec3(.100,.090,.043),vec3(.158,.134,.073),tone*tone),up);gl_FragColor=vec4(air(c*vec3(1.12,1.,.82)*fill(vec3(0.,1.,0.))*3.7*mix(.62,1.,up),wp),1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.4; scene.add(mesh);
   const [x, z, size] = place.verge;

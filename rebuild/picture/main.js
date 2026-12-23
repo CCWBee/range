@@ -68,6 +68,8 @@ const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assig
 const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
 // Towards the middle of the bright quarter beyond the runway.
 shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
+// Without that shade the aircraft would seem to float, so its picture on the ground is used instead.
+const baked = shade.level === 'off' ? await picture(new URL('./data/shade.png', import.meta.url).href) : null;
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
 land.squeeze = phone ? Squeeze.on(renderer) : null;
 const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
@@ -77,13 +79,14 @@ const [kit, made, paint, far, near, place, volume, verge, fieldLamps] = await Pr
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
-const pavement = buildPavement(scene, place, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
+const pavement = buildPavement(scene, place, verge, paving, baked), jet = new Jet(scene, aloft, kit, made, paint);
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
 renderer.info.autoReset = false;
 if (!plainly) {
-  shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
+  // Its shade is taken from its shape as it stands, with its weight on the wheels.
+  flight.reset(); jet.update(flight); shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
   // The pavement is drawn a little towards the eye, so its stand-in is drawn a little nearer still.
   for (const [mesh, surface] of pavement.mirrors) { finish.add(mesh, { surface, reach: 200 }); surface.polygonOffsetFactor = -4.5; surface.polygonOffsetUnits = -60; }
 }
