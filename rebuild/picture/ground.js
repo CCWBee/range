@@ -59,7 +59,10 @@ void main(){
  // Grass and mud close over the outer margin in tongues.
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
  // The surface itself, under whatever the map says of the place: its grain, its pits and what they hide of the sky.
- int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matMean(what);if(laid>.5&&fz<.5)own_=matAt(what,wp.xz,stepx,stepy,vec3(1,0,0),vec3(0,0,1));
+ int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matMean(what);
+#ifndef MIRROR
+ if(laid>.5&&fz<.25)own_=matAt(what,wp.xz,stepx,stepy,vec3(1,0,0),vec3(0,0,1));
+#endif
  // Water fills the pits, and stands deepest in the lowest of them.
  float sunk=sat(.5+(own_.height-MAT_FACT[what*11+10].x*.4)/max(1e-5,own_.deep)*.25);film=sat(film+(.5-sunk)*.35*film);
  own_=matOver(own_,what,min(c*2.0,vec3(.9)),mix(.62,.9,sat(rough)));own_.grad*=1.-.8*pool;
@@ -105,7 +108,8 @@ void main(){
   const group = new THREE.Group(), mirrors = [], make = (index, defines, order, more) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('kind', kinds); g.setIndex(index);
     const mesh = new THREE.Mesh(g, material({ ...options, defines, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
-    const mirror = material({ ...options, defines: { ...defines, MIRROR: 1 } }); mirror.fragmentShader = SURFACE + mirror.fragmentShader; mirrors.push([mesh, mirror]);
+    // Only the slabs hold water still enough for the picture to be seen in it.
+    if (defines.MARGIN) return; const mirror = material({ ...options, defines: { ...defines, MIRROR: 1 } }); mirror.fragmentShader = SURFACE + mirror.fragmentShader; mirrors.push([mesh, mirror]);
   };
   make(margin, { MARGIN: 1 }, 2.2, { alphaToCoverage: true }); make(slabs, {}, 2.21);
   scene.add(group); return { group, mirrors, uniforms: options.uniforms };
