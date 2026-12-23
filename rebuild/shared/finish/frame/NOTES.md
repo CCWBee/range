@@ -94,9 +94,23 @@ there, and it leaves a trail when the camera is quite still.
 
 ## Cost
 
-Timed on a fast desktop card at 1920 x 1080, in milliseconds, nothing else drawn: reflections .13, history .11, blur .14,
-bloom .06, exposure .04, all of them .42, and four samples .15 more. Take the shares from this, not the sums: a slower
-card has to be timed with `--times`.
+A GTX 1660 at 1920 x 1080, milliseconds for a whole frame of the test scene, each frame waited for. Shade is not in it.
+
+| | Four samples, median | 95th percentile | No samples, median |
+|---|---|---|---|
+| The test scene straight to the screen | | | 0.8 |
+| The frame with every effect off | 2.1 | 2.5 | 1.3 |
+| Only reflections | 2.9 | 3.4 | 2.2 |
+| Only history | 2.4 | 2.8 | 1.9 |
+| Only blur | 2.8 | 3.4 | 2.3 |
+| Only bloom | 2.1 | 2.4 | 1.6 |
+| Only exposure | 2.0 | 2.4 | 1.4 |
+| Everything, high | 4.4 | 4.8 | 3.9 |
+| Everything, normal | 4.0 | 4.3 | |
+| Everything, phone | 2.0 | 2.2 | |
+
+So the effects add 2.3 ms at high and 1.9 at normal to the bare frame, and at high the whole frame is 3.6 above the
+scene alone. `--times` prints this again.
 
 ## Test
 
