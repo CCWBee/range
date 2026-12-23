@@ -82,7 +82,8 @@ const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume,
 renderer.info.autoReset = false;
 if (!plainly) {
   shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
-  for (const [mesh, surface] of pavement.mirrors) finish.add(mesh, { surface });
+  // The pavement is drawn a little towards the eye, so its stand-in is drawn a little nearer still.
+  for (const [mesh, surface] of pavement.mirrors) { finish.add(mesh, { surface }); surface.polygonOffsetFactor = -4.5; surface.polygonOffsetUnits = -60; }
 }
 buildFieldLamps(scene, fieldLamps);
 let plants = null, rocks = null; const moving = [];

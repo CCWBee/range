@@ -46,6 +46,14 @@ void main(){ivec2 a=ivec2(gl_FragCoord.xy)*4,top=textureSize(from,0)-1;float n=F
 // blocks of 64, 16, 4 and 1 pixels, whichever is still empty in front of it, so that a thin post is not stepped over.
 export const TRACE = `varying vec2 q;${VIEW}
 uniform highp sampler2D near4,near16,near64,surface,drawn;uniform mat4 f_view;uniform float turn;uniform vec2 thick;
+// The player's aircraft is seen from behind and above, so its reflection, which is of its belly, is not in the picture.
+// The scraps that are, a nozzle or a wheel, look like dirt in the water: they are passed by.
+#ifdef PLAYER
+uniform highp sampler2D f_motion;
+#define OWN(o) (texelFetch(f_motion,o,0).z>.5)
+#else
+#define OWN(o) false
+#endif
 float cell(ivec2 p,int l){return l==0?texelFetch(f_depth,p,0).r:l==1?texelFetch(near4,p>>2,0).r:l==2?texelFetch(near16,p>>4,0).r:texelFetch(near64,p>>6,0).r;}
 void main(){
  ivec2 p=min(ivec2(gl_FragCoord.xy)*2+ivec2(int(turn)&1,(int(turn)>>1)&1),ivec2(f_size)-1);
@@ -75,7 +83,7 @@ void main(){
   if(l>0){l--;continue;}
   // Found, unless it is only the ground itself further on.
   vec2 w=(vec2(o)+.5)/f_size;
-  if(min(za,zb)<n+thick.x+thick.y*n&&dot(f_at(w,n)-G,up_)>.03+.002*n){
+  if(min(za,zb)<n+thick.x+thick.y*n&&dot(f_at(w,n)-G,up_)>.03+.002*n&&!OWN(o)){
    vec2 m=min(w,1.-w);float k=smoothstep(0.,.05,m.x)*smoothstep(0.,.04,m.y)*(1.-smoothstep(.0,.35,D.z));
    vec3 hit=texelFetch(drawn,o,0).rgb;hit*=min(1.,24./max(1e-4,max(hit.r,max(hit.g,hit.b))));
    gl_FragColor=vec4(hit*k,k);return;}

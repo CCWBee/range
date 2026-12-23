@@ -102,7 +102,7 @@ export class Frame {
       if (mirrors) {
         r.setRenderTarget(made.surface); r.clear(true, false, false); r.render(this.mirrors, camera); u.surface.value = made.surface.texture;
         this.pass('near4', made.near[0], { from: made.distance.texture }, S.NEAREST); this.pass('near4', made.near[1], { from: made.near[0].texture }, S.NEAREST); this.pass('near4', made.near[2], { from: made.near[1].texture }, S.NEAREST);
-        this.pass('trace', made.traced, { near4: made.near[0].texture, near16: made.near[1].texture, near64: made.near[2].texture, thick: [.2, .01] }, S.TRACE, { WALK: figures.walk });
+        this.pass(made.motion ? 'tracep' : 'trace', made.traced, { near4: made.near[0].texture, near16: made.near[1].texture, near64: made.near[2].texture, thick: [.2, .01] }, S.TRACE, { WALK: figures.walk, ...(made.motion && { PLAYER: 1 }) });
       }
       const defines = {}; if (shaded) defines.SHADE = 1; if (mirrors) defines.GATHER = figures.gather;
       this.pass(`join${shaded ? 's' : ''}${mirrors ? 'r' : ''}`, made.lit, { shade: shaded, traced: made.traced?.texture ?? null }, S.JOIN(this.sky?.code ?? ''), defines, mirrors ? this.sky.uniforms : {});
