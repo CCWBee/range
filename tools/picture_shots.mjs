@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2]] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2]] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--strip takeoff,swing [--frames 6]] [--rough] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -52,6 +52,7 @@ const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), 
 for (const d of ['Page', 'Runtime', 'Log']) await send(`${d}.enable`, {}, sessionId);
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: +arg('--dsf', 1), mobile: false }, sessionId);
 if (flag('--no-webgl')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext=()=>null;' }, sessionId);
+if (flag('--no-float')) await send('Page.addScriptToEvaluateOnNewDocument', { source: "for(const c of [WebGL2RenderingContext]){const g=c.prototype.getExtension;c.prototype.getExtension=function(n){return /color_buffer/.test(n)?null:g.call(this,n)}}" }, sessionId);
 if (flag('--no-webgpu')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' }, sessionId);
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 const report = { angle, tier, logs, views: {} }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
@@ -107,13 +108,23 @@ try {
         console.log('each', name); save();
       }
     }
+    // Frames that follow one another in a flown view, as they were drawn.
+    for (const name of arg('--strip', '').split(',').filter(Boolean)) {
+      const n = +arg('--frames', 6), at = name === 'swing' ? swing : name === 'turn' ? { at: [2300, -20, 2900], heading: -46, pitch: 3, bank: -35, speed: 150, gear: 0, power: 1.12, swing: 25, turning: 40 } : name;
+      try { await run(`(async()=>{slice.strip=[];const c=slice.renderer.domElement;await slice.film(${JSON.stringify(at)},${30 + n},60,(i)=>{if(i>=30)slice.strip.push(c.toDataURL('image/jpeg',.95))})})()`); for (let i = 0; i < n; i++) png(`${name}-frame-${i}`, await run(`slice.strip[${i}]`)); console.log('strip', name); } catch (e) { report.views[`strip ${name}`] = { error: String(e.message) }; failed = true; } save();
+    }
     // Changes of size and a lost graphics context: how light the picture is on the first frames after each, against before.
     if (flag('--rough')) {
       const light = async () => run(`(()=>{const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d');slice.draw(1/60);x.drawImage(slice.renderer.domElement,0,0,96,54);const d=x.getImageData(0,0,96,54).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return +(n/d.length*4/3).toFixed(2)})()`);
       const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId); await sleep(400); };
       await run("slice.pose('takeoff')"); png('before', await run('slice.grab()')); const r = report.rough = { before: await light(), sizes: [] };
       for (const [w, h] of [[960, 540], [1600, 900], [1, 1], [width, height]]) { await size(w, h); r.sizes.push([w, h, await light(), await light()]); }
-      await run(`(async()=>{const e=slice.renderer.getContext().getExtension('WEBGL_lose_context');e.loseContext();await new Promise(r=>setTimeout(r,500));slice.draw(1/60);e.restoreContext();await new Promise(r=>setTimeout(r,8000));})()`);
+      await run(`(async()=>{const e=slice.renderer.getContext().getExtension('WEBGL_lose_context');const c=slice.renderer.domElement,s=document.createElement('canvas');s.width=96;s.height=54;const x=s.getContext('2d',{willReadFrequently:true}),seen=window.seen=[];
+        const read=()=>{const shown=getComputedStyle(c).visibility!=='hidden';let n=0;if(shown){x.drawImage(c,0,0,96,54);const d=x.getImageData(0,0,96,54).data;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];n=+(n/d.length*4/3).toFixed(1)}seen.push([Math.round(performance.now()-began),shown,n])};
+        const began=performance.now();e.loseContext();await new Promise(r=>setTimeout(r,300));slice.draw(1/60);read();e.restoreContext();
+        for(let after=0;after<60&&performance.now()-began<30000;){await new Promise(r=>requestAnimationFrame(r));slice.draw(1/60);read();if(seen.at(-1)[1])after++;}})()`);
+      const shown = (await run('seen')).filter((v) => v[1]); r.back = { hidden: (await run('seen')).length - shown.length, firstShown: shown[0], shown: shown.length, darkest: Math.min(...shown.map((v) => v[2])), lightest: Math.max(...shown.map((v) => v[2])) };
+      if (!shown.length || r.back.darkest < r.before - 4) { failed = true; console.log('FAIL a frame after a lost context is dark'); }
       r.restored = [await light(), await light()]; await run("slice.pose('takeoff')"); r.settled = await light(); png('restored', await run('slice.grab()')); console.log('rough', JSON.stringify(r)); save();
       if (r.sizes.some(([w, , a, b]) => w > 1 && (Math.abs(a - r.before) > 4 || Math.abs(b - r.before) > 4))) { failed = true; console.log('FAIL a change of size changes the light of the picture'); }
     }

@@ -1,23 +1,21 @@
 // The figures and sums of the finished frame that need no graphics card: levels, sizes, the camera's small
-// shifts, where a point was a frame ago, exposure and the tone curve. The shaders are built from the same numbers.
+// shifts, where a point was a frame ago and the tone curve. The shaders are built from the same numbers.
 
 // What each level draws. `samples` is how many the drawn scene takes; the rest are the effects and their strength.
 export const LEVELS = {
-  high: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, exposure: true, walk: 56, gather: 8, taps: 12, halvings: 6 },
-  normal: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, exposure: true, walk: 36, gather: 5, taps: 12, halvings: 6 },
-  phone: { samples: 4, shade: true, reflect: false, temporal: false, blur: false, bloom: true, exposure: true, walk: 0, gather: 0, taps: 0, halvings: 5 },
+  high: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, walk: 56, gather: 8, taps: 12, halvings: 6 },
+  normal: { samples: 4, shade: true, reflect: true, temporal: true, blur: true, bloom: true, walk: 36, gather: 5, taps: 12, halvings: 6 },
+  phone: { samples: 4, shade: true, reflect: false, temporal: false, blur: false, bloom: true, walk: 0, gather: 0, taps: 0, halvings: 5 },
 };
-export const EFFECTS = ['shade', 'reflect', 'temporal', 'blur', 'bloom', 'exposure'];
+export const EFFECTS = ['shade', 'reflect', 'temporal', 'blur', 'bloom'];
 
 // The look, all of it open to change through `frame.look`.
 export const LOOK = {
-  // Exposure in stops: how much of the way to an even picture it goes, its bounds, and the seconds it takes. `key` is
-  // the mean of log2 brightness at which nothing changes.
-  key: -3.9, follow: .3, darkest: -.3, brightest: .3, seconds: 2.5,
   // Bloom: the linear brightness it starts from, how softly, and how much of it is laid back.
   from: 1.1, knee: .5, strength: .085, spread: .8,
   // Motion blur: the time the shutter stands open, in seconds, and the longest smear as a share of the height.
-  shutter: 1 / 110, longest: .036,
+  // `near` is the share of that which ground within a few metres of the eye may have.
+  shutter: 1 / 110, longest: .036, near: .6,
   // How much of each new frame goes into the history: at rest, and where things move fast across the picture.
   fresh: .09, quick: .3,
   // Corners, grain.
@@ -36,10 +34,6 @@ export function halvings(width, height, most) {
   for (let i = 0; i < most; i++) { width = Math.max(1, width >> 1); height = Math.max(1, height >> 1); if (Math.min(width, height) < 8 && out.length) break; out.push([width, height]); }
   return out;
 }
-
-// The stops an even brightness asks for, within bounds, and one step of the slow move towards them.
-export const wanted = (mean, look = LOOK) => clamp((look.key - mean) * look.follow, look.darkest, look.brightest);
-export const share = (dt, look = LOOK) => 1 - Math.exp(-Math.max(0, dt) / look.seconds);
 
 // Longest smear, in pixels each side of the centre, and the side of the blocks that look for it, in quarter pixels.
 export const reach = (height, look = LOOK) => Math.max(4, height * look.longest * .5);

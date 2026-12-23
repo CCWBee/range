@@ -85,6 +85,8 @@ void main(){
   vec2 w=(vec2(o)+.5)/f_size;
   if(min(za,zb)<n+thick.x+thick.y*n&&dot(f_at(w,n)-G,up_)>.03+.002*n&&!OWN(o)){
    vec2 m=min(w,1.-w);float k=smoothstep(0.,.05,m.x)*smoothstep(0.,.04,m.y)*(1.-smoothstep(.0,.35,D.z));
+   // Less sure the further behind the front of the thing the ray came through, and the nearer it is to its last step.
+   k*=1.-smoothstep(.4,1.,(min(za,zb)-n)/(thick.x+thick.y*n));k*=1.-smoothstep(.75,1.,float(i)/float(WALK));
    vec3 hit=texelFetch(drawn,o,0).rgb;hit*=min(1.,24./max(1e-4,max(hit.r,max(hit.g,hit.b))));
    gl_FragColor=vec4(hit*k,k);return;}
   // Behind something: on in longer strides, still looking at single pixels.
@@ -105,12 +107,13 @@ uniform highp sampler2D surface,traced;uniform mat4 f_view;uniform float turn;
 ${sky}
 #endif
 void main(){
- ivec2 p=ivec2(gl_FragCoord.xy);float wet=0.;vec4 c=texelFetch(drawn,p,0);c.rgb=clamp(c.rgb,0.,4000.);if(!(c.r+c.g+c.b<13000.))c.rgb=vec3(0.);
+ ivec2 p=ivec2(gl_FragCoord.xy);float wet=0.,dark=1.;vec4 c=texelFetch(drawn,p,0);c.rgb=clamp(c.rgb,0.,4000.);if(!(c.r+c.g+c.b<13000.))c.rgb=vec3(0.);
 #ifdef SHADE
- c.rgb*=mix(vec3(1.),vec3(texture2D(shade,q).r),clamp(c.a,0.,1.));
+ dark=mix(1.,texture2D(shade,q).r,clamp(c.a,0.,1.));c.rgb*=dark;
 #endif
 #ifdef GATHER
- vec4 s=texelFetch(surface,p,0);
+ vec4 s=texelFetch(surface,p,0);vec2 e=(s.xy*255.-128.)/127.;e*=abs(e);
+ vec3 N=normalize(vec3(e.x,1.,e.y)),V=normalize(f_at(q,1.))*mat3(f_view),R=reflect(V,N),rx=dFdx(R),ry=dFdy(R);float foot=min(.3,sqrt(max(dot(rx,rx),dot(ry,ry))));
  if(s.a>0.){
   vec2 px=1./vec2(textureSize(traced,0));float spin=f_dither(gl_FragCoord.xy,turn)*6.2831853,wide=.6+4.*smoothstep(.0,.35,s.z);
   vec4 sum=vec4(0.);float n=0.;
@@ -118,8 +121,9 @@ void main(){
    float k=float(i),r=sqrt((k+.35)/float(GATHER))*wide,a=spin+k*2.3999632;
    vec4 t=textureLod(traced,q+vec2(cos(a),sin(a))*r*px,0.);if(t.a<0.)continue;sum+=t;n+=1.;}
   if(n>0.&&sum.a>0.){wet=.03;
-   sum/=n;vec2 e=(s.xy*255.-128.)/127.;e*=abs(e);vec3 N=normalize(vec3(e.x,1.,e.y)),V=normalize(f_at(q,1.))*mat3(f_view),R=reflect(V,N);R.y=max(R.y,.002);
-   c.rgb=max(vec3(0.),c.rgb+s.a*s.a*(sum.rgb-sum.a*max(vec3(0.),frameSky(normalize(R),s.z))));}
+   // A lone ray that struck something is a speck and not a reflection.
+   sum/=n;sum*=smoothstep(.08,.55,sum.a);
+   c.rgb=max(vec3(0.),c.rgb+dark*s.a*s.a*(sum.rgb-sum.a*max(vec3(0.),frameSky(N,R,s.z,foot))));}
  }
 #endif
  gl_FragColor=vec4(c.rgb,wet);}`;
@@ -142,7 +146,7 @@ vec4 before(vec2 uv){
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(f_size)-1,best=p;float near_=1e9;vec4 c=texelFetch(fresh_,p,0);vec3 m=vec3(0.),mm=vec3(0.),lo=vec3(1e9),hi=vec3(-1e9),here=vec3(0.);float n=0.,cover=0.,most=0.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-  ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);vec4 raw=texelFetch(fresh_,o,0);vec3 s=split(f_press(raw.rgb));m+=s;
+  ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);vec4 raw=texelFetch(fresh_,o,0);if(!(raw.r+raw.g+raw.b<13000.))raw=vec4(0.);vec3 s=split(f_press(raw.rgb));m+=s;
   // The new picture as it would be with the camera unshifted, so that the shift itself does not show.
   vec2 d=vec2(x,y)+shift;float w=exp(-2.6*dot(d,d));here+=s*w;cover+=clamp(raw.a,0.,1.)*w;most=max(most,raw.a);n+=w;mm+=s*s;lo=min(lo,s);hi=max(hi,s);
   float z=texelFetch(f_depth,o,0).r;if(z<near_){near_=z;best=o;}}
@@ -158,10 +162,12 @@ void main(){
  // that flies with the camera would lose its smoothing.
  age*=1.-clamp((fract(abs(had))/.9-most-.12)*5.,0.,1.);
  float speed=length(v*f_size);m/=9.;vec3 e=sqrt(max(vec3(0.),mm/9.-m*m))*mix(1.5,1.,min(1.,speed*.5));lo=max(lo,m-e);hi=min(hi,m+e);
- vec3 h=split(f_press(max(before(uv).rgb,vec3(0.)))),mid=.5*(lo+hi),half_=.5*(hi-lo)+1e-5,o=h-mid,r=abs(o/half_);
+ vec3 past=before(uv).rgb;if(!(past.r+past.g+past.b<13000.))past=c.rgb;
+ vec3 h=split(f_press(max(past,vec3(0.)))),mid=.5*(lo+hi),half_=.5*(hi-lo)+1e-5,o=h-mid,r=abs(o/half_);
  // While the camera and everything in view stand still, a wire thinner than a pixel is missed by most frames, so the
  // history may keep most of it. Not on a reflection or behind smoke, which change with nothing moving there.
- float rest=still*(1.-smoothstep(.02,.15,speed));
+ // Nor on what moves inside its own shader, such as water, which says so in the motion picture.
+ float self=texelFetch(f_motion,p,0).z,rest=still*(1.-smoothstep(.02,.15,speed));if(self>.1&&self<.4)rest=0.;
  // Nor beside smoke or a passing round, nor where one was a frame ago: that much of the history is its colour.
  if(rest>0.){float over=c.a;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);over=max(over,max(texelFetch(fresh_,o,0).a,fract(abs(texelFetch(held,o,0).a))));}
   rest*=1.-clamp(over*40.,0.,1.);}
@@ -174,10 +180,12 @@ void main(){
  gl_FragColor=vec4(f_release(max(vec3(0.),whole(mix(h,here/n,k)))),note(age+1.,cover,mover));}`;
 
 // Speeds for the blur in pixels of smear each side, at a quarter size: the fastest of sixteen, near enough.
-export const SPEED = `varying vec2 q;${VIEW}${TRAVEL}uniform float open_,most;
+export const SPEED = `varying vec2 q;${VIEW}${TRAVEL}uniform float open_,most,near_;
 void main(){ivec2 a=ivec2(gl_FragCoord.xy)*4,top=ivec2(f_size)-1;vec2 v=vec2(0.);float n=-1.;
  for(int i=0;i<4;i++){ivec2 o=min(a+ivec2((i&1)*2+(i>>1),(i>>1)*2+1-(i&1)),top);vec4 m=texelFetch(f_motion,o,0);if(m.z>.5)continue;
-  vec2 s=f_travel(o,texelFetch(f_depth,o,0).r,m)*f_size*open_*.5;float l=dot(s,s);if(l>n){n=l;v=s;}}
+  float z=texelFetch(f_depth,o,0).r;vec2 s=f_travel(o,z,m)*f_size*open_*.5;
+  // Ground a few metres from the eye would turn to one smear: its grain is what shows the speed.
+  s*=min(1.,most*mix(near_,1.,smoothstep(4.,14.,z))/max(1e-4,length(s)));float l=dot(s,s);if(l>n){n=l;v=s;}}
  gl_FragColor=vec4(v*min(1.,most/max(1e-4,length(v))),0.,1.);}`;
 export const FASTEST = `varying vec2 q;uniform highp sampler2D from;
 void main(){ivec2 a=ivec2(gl_FragCoord.xy)*BLOCK,top=textureSize(from,0)-1;vec2 v=vec2(0.);
@@ -208,16 +216,19 @@ void main(){
   float z=texelFetch(f_depth,o,0).r,far_=abs(t)*l;vec4 s=textureLod(from,uv,0.);float ls=length(textureLod(speed,uv,0.).rg)*bare(texelFetch(from,o,0).a);
   float soft=.1+.02*min(z,zc),front=clamp(1.+(zc-z)/soft,0.,1.),back=clamp(1.+(z-zc)/soft,0.,1.);
   float w=front*clamp(1.+(ls-far_)/max(1.,ls),0.,1.)*step(.5,ls)+back*clamp(1.+(lc-far_)/max(1.,lc),0.,1.)*step(.5,lc);
-  sum+=s.rgb*w;n+=w;}
+  // The ends of a streak fade out, so that a lamp does not end in a row of dots.
+  w*=1.-.8*smoothstep(.55,1.,abs(t));sum+=s.rgb*w;n+=w;}
  gl_FragColor=vec4(sum/n,c.a);}`;
+// The settled picture where lamps can be laid over it: alpha is again how much smoke or cloud hangs over each pixel.
+export const COPY = 'uniform highp sampler2D from;void main(){vec4 c=texelFetch(from,ivec2(gl_FragCoord.xy),0);gl_FragColor=vec4(c.rgb,min(1.,fract(abs(c.a))/.9));}';
 
-// Halving with thirteen soft samples. The first also keeps only what is brighter than the paper, and in alpha the
-// brightness itself for the exposure to read.
+// Halving with thirteen soft samples. The first also keeps only what is brighter than the paper, and less of what is green or
+// blue, since a row of such lamps would run together into one line.
 export const HALVE = `varying vec2 q;uniform highp sampler2D from;uniform vec2 px;
 #ifdef FIRST
 uniform vec2 bright;
-vec4 g(vec2 o){vec4 c=textureLod(from,q+o*px,0.);float m=max(c.r,max(c.g,c.b)),l=dot(c.rgb,vec3(.25,.6,.15)),s=clamp(m-bright.x+bright.y,0.,2.*bright.y);
- s=max(s*s/(4.*bright.y+1e-4),m-bright.x);return vec4(c.rgb*(s/max(m,1e-4))*min(1.,40./max(m,1e-4)),clamp(log2(max(l,1e-4)),-9.,3.));}
+vec4 g(vec2 o){vec4 c=textureLod(from,q+o*px,0.);if(!(c.r+c.g+c.b<13000.))c=vec4(0.);float m=max(c.r,max(c.g,c.b)),s=clamp(m-bright.x+bright.y,0.,2.*bright.y);
+ s=max(s*s/(4.*bright.y+1e-4),m-bright.x);return vec4(c.rgb*(s/max(m,1e-4))*min(1.,40./max(m,1e-4))*(1.-.45*clamp((max(c.g,c.b)-c.r)/max(m,1e-4),0.,1.)),0.);}
 #else
 vec4 g(vec2 o){return textureLod(from,q+o*px,0.);}
 #endif
@@ -228,17 +239,9 @@ export const GROW = `varying vec2 q;uniform highp sampler2D from;uniform vec2 px
 vec3 g(float x,float y){return textureLod(from,q+vec2(x,y)*px,0.).rgb;}
 void main(){gl_FragColor=vec4((g(0.,0.)*4.+(g(-1.,0.)+g(1.,0.)+g(0.,-1.)+g(0.,1.))*2.+g(-1.,-1.)+g(1.,-1.)+g(-1.,1.)+g(1.,1.))*(spread/16.),0.);}`;
 
-// Stops of exposure in red, moved a little each frame.
-export const METER = `varying vec2 q;uniform highp sampler2D from,was;uniform vec4 look;uniform float key,share;
-void main(){float s=0.,n=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec2 u=(vec2(x,y)+.5)/8.,d=u-.5;float w=exp(-dot(d,d)*2.5);s+=w*textureLod(from,u,0.).a;n+=w;}
- float want=clamp((key-s/n)*look.x,look.y,look.z),old=texelFetch(was,ivec2(0),0).r;gl_FragColor=vec4(share>=1.?want:mix(old,want,share),s/n,0.,1.);}`;
-
 export const FINISH = `varying vec2 q;uniform highp sampler2D from;uniform vec2 f_size;uniform vec2 edge;uniform float clock;
 #ifdef BLOOM
 uniform highp sampler2D glow;uniform float strength;
-#endif
-#ifdef EXPOSE
-uniform highp sampler2D stops;
 #endif
 ${TONE}
 float f_hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -246,9 +249,6 @@ void main(){
  vec3 c=textureLod(from,q,0.).rgb;
 #ifdef BLOOM
  c+=textureLod(glow,q,0.).rgb*strength;
-#endif
-#ifdef EXPOSE
- c*=exp2(texelFetch(stops,ivec2(0),0).r);
 #endif
  c*=1.-edge.x*smoothstep(.30,1.,length((q-.5)*vec2(1.12,.95)));
  c=f_grade(c);c+=(f_hash(gl_FragCoord.xy+fract(clock)*61.)-.5)*edge.y;
@@ -263,3 +263,5 @@ void main(){vec4 p=vec4(position,1.);
  vec4 v=modelViewMatrix*p;gl_Position=projectionMatrix*v;a=frameNow*v;b=frameWas*(frameWasView*p);}`,
   fragmentShader: `varying vec4 a,b;uniform float framePlayer;${MOTION}void main(){gl_FragColor=vec4(b.w>.01?frameMotion(a,b):vec2(0.),framePlayer,1.);}`,
 };
+// What moves inside its own shader, drawn with that shader's own vertices: it only leaves word that it does.
+export const STIR = 'void main(){gl_FragColor=vec4(0.,0.,.25,0.);}';

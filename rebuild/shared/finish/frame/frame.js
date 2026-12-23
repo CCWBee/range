@@ -1,8 +1,8 @@
 // The finished frame. It owns every picture between the drawn scene and the screen and the order they are made in:
-// scene, shade, reflections, smoke and flame, temporal anti-aliasing, motion blur, bloom, exposure and tone.
+// scene, shade, reflections, smoke and flame, temporal anti-aliasing, motion blur, bloom and tone.
 // How to use it is in NOTES.md; nothing here has to be read for that.
 import * as THREE from '../../../../vendor/three.module.js';
-import { LEVELS, EFFECTS, LOOK, SHIFTS, halvings, reach, block, share, jumped } from './maths.js';
+import { LEVELS, EFFECTS, LOOK, SHIFTS, halvings, reach, block, jumped } from './maths.js';
 import * as S from './shaders.js';
 
 export { LEVELS, EFFECTS, LOOK } from './maths.js';
@@ -45,11 +45,13 @@ export class Frame {
 
   // Tells the frame about something with more to it than its colour. `moves`: it goes through the world as a solid
   // body. `player`: the same, and never blurred. `surface`: a material that writes frameSurface(), for wet ground and sea.
-  // `reach`: how far off, in metres, its reflections are still worth drawing.
-  add(object, { moves = false, player = false, surface = null, material = null, reach = Infinity } = {}) {
+  // `reach`: how far off, in metres, its reflections are still worth drawing. `stirs`: it stays where it is and moves inside
+  // its own vertex or fragment shader, as water does, so nothing of it is kept while the camera stands still.
+  add(object, { moves = false, player = false, stirs = false, surface = null, material = null, reach = Infinity } = {}) {
     if (surface && !this.sky) throw new Error('Reflections need the sky they stand in for: give the frame `sky` when it is made.');
     object.traverse((source) => {
       if (!source.isMesh) return;
+      if (stirs) { const { vertexShader, uniforms, side, defines } = source.material; this.stand(source, object, this.movers, this.ready(new THREE.ShaderMaterial({ vertexShader, uniforms, side, defines, fragmentShader: S.STIR }))).stirs = true; return; }
       if (surface) { this.stand(source, object, this.mirrors, this.ready(surface)).reach = reach; if (!source.geometry.boundingSphere) source.geometry.computeBoundingSphere(); }
       if (moves || player || !surface) {
         const m = material || new THREE.ShaderMaterial({ ...S.MOVER, uniforms: {} });
@@ -61,7 +63,7 @@ export class Frame {
     });
     return object;
   }
-  remove(object) { this.parts = this.parts.filter((p) => { if (p.object !== object) return true; p.mesh.parent.remove(p.mesh); if (p.was) p.mesh.material.dispose(); return false; }); }
+  remove(object) { this.parts = this.parts.filter((p) => { if (p.object !== object) return true; p.mesh.parent.remove(p.mesh); if (p.was || p.stirs) p.mesh.material.dispose(); return false; }); }
   ready(m) { m.depthWrite = false; m.depthTest = true; m.transparent = false; m.blending = THREE.NoBlending; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -8; return m; }
   stand(source, object, scene, material) {
     const mesh = source.isInstancedMesh ? new THREE.InstancedMesh(source.geometry, material, 0) : new THREE.Mesh(source.geometry, material);
@@ -71,8 +73,10 @@ export class Frame {
   }
 
   // Draws one frame. `scene` is everything solid, `air` everything laid over it that has no depth of its own; either
-  // may be a function that draws. `shade` gives back a picture to multiply the sky's light by. `dt` is in seconds.
-  render({ scene, camera, air = null, shade = null, dt = 1 / 60, clock = 0, target = null }) {
+  // may be a function that draws. `lights` are lamps too small for a pixel, which the running picture would average away: they
+  // are drawn after it, over the solid depth and with no shift, each dimmed by the alpha it finds: the cloud and smoke in
+  // front of it. `shade` gives back a picture to multiply the sky's light by. `dt` is in seconds.
+  render({ scene, camera, air = null, lights = null, shade = null, dt = 1 / 60, clock = 0, target = null }) {
     const r = this.renderer, gl = r.getContext(); if (gl.isContextLost()) return;
     if (target) this.sized = new THREE.Vector2(target.width, target.height); else r.getDrawingBufferSize(this.sized ||= new THREE.Vector2());
     if (this.sized.x < 1 || this.sized.y < 1) return;
@@ -115,22 +119,24 @@ export class Frame {
         const [to, from] = this.count & 1 ? [made.held[1], made.held[0]] : [made.held[0], made.held[1]];
         this.pass('settle', to, { fresh_: picture, held: from.texture, share: this.fresh ? 1 : Math.max(look.fresh, 1 / (this.count + 1)), still: this.quiet > 1 ? 1 : 0, quick: look.quick, shift: this.shift }, S.SETTLE); picture = to.texture;
       }
+      if (lights) {
+        if (picture !== made.lit.texture) { this.pass('copy', made.lit, { from: picture }, S.COPY); picture = made.lit.texture; }
+        camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plainBack); r.setRenderTarget(view.target = made.lit); this.draw(lights, view);
+      }
       // 6. Motion blur.
       if (on.blur && !this.fresh && dt > 0) {
         const side = block(this.size.y, look);
-        this.pass('speed', made.speed, { open_: Math.min(1.5, look.shutter / dt), most: reach(this.size.y, look) }, S.SPEED);
+        this.pass('speed', made.speed, { open_: Math.min(1.5, look.shutter / dt), most: reach(this.size.y, look), near_: look.near }, S.SPEED);
         this.pass('fastest', made.fastest, { from: made.speed.texture }, S.FASTEST, { BLOCK: side }); this.pass('around', made.around, { from: made.fastest.texture }, S.AROUND);
-        this.pass(on.temporal ? 'smear' : 'smear0', made.smeared, { from: picture, speed: made.speed.texture, around: made.around.texture, tile: side * 4 }, S.SMEAR, on.temporal ? { TAPS: figures.taps, AGED: 1 } : { TAPS: figures.taps }); picture = made.smeared.texture;
+        const aged = on.temporal && !lights; this.pass(aged ? 'smear' : 'smear0', made.smeared, { from: picture, speed: made.speed.texture, around: made.around.texture, tile: side * 4 }, S.SMEAR, aged ? { TAPS: figures.taps, AGED: 1 } : { TAPS: figures.taps }); picture = made.smeared.texture;
       }
-      // 7. Bloom, exposure, and once, for everything, the grade.
-      if (on.bloom || on.exposure) {
+      // 7. Bloom, and once, for everything, the grade.
+      if (on.bloom) {
         const h = made.halves; let from = { texture: picture, width: this.size.x, height: this.size.y };
         h.forEach((to, i) => { this.pass(i ? 'halve' : 'first', to, { from: from.texture, px: [1 / from.width, 1 / from.height], bright: [look.from, look.knee] }, S.HALVE, i ? {} : { FIRST: 1 }); from = to; });
-        if (on.exposure) { made.stops.reverse(); this.pass('meter', made.stops[0], { from: h.at(-1).texture, was: made.stops[1].texture, look: [look.follow, look.darkest, look.brightest, 0], key: look.key, share: this.fresh ? 1 : share(dt, look) }, S.METER); }
-        if (on.bloom) for (let i = h.length - 2; i >= 0; i--) this.pass('grow', h[i], { from: h[i + 1].texture, px: [1 / h[i + 1].width, 1 / h[i + 1].height], spread: look.spread }, S.GROW, {}, {}, true);
+        for (let i = h.length - 2; i >= 0; i--) this.pass('grow', h[i], { from: h[i + 1].texture, px: [1 / h[i + 1].width, 1 / h[i + 1].height], spread: look.spread }, S.GROW, {}, {}, true);
       }
-      const last = {}; if (on.bloom) last.BLOOM = 1; if (on.exposure) last.EXPOSE = 1;
-      this.pass(`finish${on.bloom ? 'b' : ''}${on.exposure ? 'e' : ''}`, target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, stops: made.stops[0]?.texture ?? null, edge: [look.corners, look.grain], clock }, S.FINISH, last);
+      this.pass(on.bloom ? 'finishb' : 'finish', target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, edge: [look.corners, look.grain], clock }, S.FINISH, on.bloom ? { BLOOM: 1 } : {});
     } finally {
       camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plainBack);
       r.autoClear = held.clear; r.setClearColor(held.colour, held.alpha); r.setRenderTarget(held.target);
@@ -141,7 +147,7 @@ export class Frame {
     this.fresh = false; this.count++;
   }
 
-  // The same moment drawn until it has settled, for a still photograph: no blur, and exposure where it would end up.
+  // The same moment drawn until it has settled, for a still photograph: no blur.
   still(view, frames = 24) { this.cut(); for (let i = 0; i < frames; i++) this.render({ ...view, dt: 0 }); }
 
   dispose() { this.free(); this.renderer.domElement.removeEventListener('webglcontextlost', this.gone); this.renderer.domElement.removeEventListener('webglcontextrestored', this.back); }
@@ -160,7 +166,7 @@ export class Frame {
     let any = false; const ball = this.ball ||= new THREE.Sphere(), sides = this.sides ||= new THREE.Frustum();
     if (camera) sides.setFromProjectionMatrix(M4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of this.parts) {
-      if (p.mesh.parent !== scene) continue; let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
+      if (p.mesh.parent !== scene) continue; if (p.stirs && this.quiet < 2) { p.mesh.visible = false; continue; } let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
       // Nothing is reflected in what is out of the picture or too far off to show it.
       if (shown && camera && !p.source.isInstancedMesh) { ball.copy(p.source.geometry.boundingSphere).applyMatrix4(p.source.matrixWorld); shown = ball.distanceToPoint(camera.position) < p.reach && sides.intersectsSphere(ball); }
       p.mesh.visible = shown; if (p.was && (shown !== before || (shown && !p.was.equals(p.source.matrixWorld)))) this.quiet = 0; if (!shown) continue; any = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = p.source.count;
@@ -191,10 +197,9 @@ export class Frame {
     if (on.reflect) { made.surface = to(w, h, { ...onto, ...point, type: THREE.UnsignedByteType }); made.near = [4, 16, 64].map((n) => to(Math.ceil(w / n), Math.ceil(h / n), single)); made.traced = to(Math.ceil(w / 2), Math.ceil(h / 2), point); }
     if (on.temporal) made.held = [to(w, h), to(w, h)];
     if (on.blur) { const a = [Math.ceil(w / 4), Math.ceil(h / 4)], n = block(h, this.look), b = a.map((v) => Math.ceil(v / n)); made.speed = to(...a); made.fastest = to(...b, point); made.around = to(...b, point); made.smeared = to(w, h); }
-    made.halves = on.bloom || on.exposure ? halvings(w, h, figures.halvings).map((s) => to(...s)) : [];
-    made.stops = on.exposure ? [to(1, 1, point), to(1, 1, point)] : [];
+    made.halves = on.bloom ? halvings(w, h, figures.halvings).map((s) => to(...s)) : [];
     this.cut();
   }
-  free() { this.release(); for (const m of Object.values(this.passes)) m.dispose(); this.passes = {}; for (const p of this.parts) if (p.was) p.mesh.material.dispose(); this.sheet.geometry.dispose(); }
+  free() { this.release(); for (const m of Object.values(this.passes)) m.dispose(); this.passes = {}; for (const p of this.parts) if (p.was || p.stirs) p.mesh.material.dispose(); this.sheet.geometry.dispose(); }
   release() { if (this.made) for (const t of this.made.all) t.dispose(); this.made = null; }
 }

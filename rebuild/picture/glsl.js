@@ -59,6 +59,9 @@ export function material({ surfaced = false, ...options }) {
 // Light laid over the solid picture by something with no depth of its own. The shader's alpha is how much of the pixel it
 // makes its own, and that share of the sky's part goes with it, so that no shade falls on a lamp.
 export const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+// Lamps, laid over the picture once cloud and smoke are in it: its alpha is how much of them hangs in front, and they come
+// through what is left.
+export const LAST = { ...OVER, blendSrc: THREE.OneMinusDstAlphaFactor, blendDstAlpha: THREE.OneFactor };
 // The same in the air, where alpha is how much of the pixel is covered.
 export const GLOWING = { ...OVER, blendSrcAlpha: THREE.OneFactor };
 

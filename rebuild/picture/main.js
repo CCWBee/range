@@ -14,7 +14,7 @@ import { POSES, stage, frame, wetWork } from './stage.js';
 import { loadKit, Jet, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
 import { buildPavement, buildGrass } from './ground.js';
 import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks } from './town.js';
-import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats } from './lights.js';
+import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats, buildMasts } from './lights.js';
 import { Squeeze } from './squeeze.js';
 import { Paving } from './paving.js';
 import { Frame as PlainFrame } from './frame.js';
@@ -35,7 +35,7 @@ if (!context) {
 }
 const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.sortObjects = true;
-const scene = new THREE.Scene(), aloft = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 1.2, 95000);
+const scene = new THREE.Scene(), aloft = new THREE.Scene(), points = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 1.2, 95000);
 scene.matrixWorldAutoUpdate = true;
 
 function resize() {
@@ -60,10 +60,10 @@ const bytes = () => performance.getEntriesByType('resource').reduce((n, e) => n 
 
 const flight = new Flight(), instructor = new Instructor();
 // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
-const level = query.get('finish') || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly ? 'off' : level });
+const level = query.get('finish') || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly || !renderer.extensions.has('EXT_color_buffer_float') ? 'off' : level });
 Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
 const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
-const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 d,float r){return dayMirror(d,r,0.);}`, uniforms: light.uniforms } });
+const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
 // Towards the middle of the bright quarter beyond the runway.
 shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
@@ -83,9 +83,9 @@ renderer.info.autoReset = false;
 if (!plainly) {
   shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
   // The pavement is drawn a little towards the eye, so its stand-in is drawn a little nearer still.
-  for (const [mesh, surface] of pavement.mirrors) { finish.add(mesh, { surface, reach: 1500 }); surface.polygonOffsetFactor = -4.5; surface.polygonOffsetUnits = -60; }
+  for (const [mesh, surface] of pavement.mirrors) { finish.add(mesh, { surface, reach: 200 }); surface.polygonOffsetFactor = -4.5; surface.polygonOffsetUnits = -60; }
 }
-buildFieldLamps(scene, fieldLamps);
+const lit = plainly ? scene : points; buildFieldLamps(scene, fieldLamps, lit);
 let plants = null, rocks = null; const moving = [];
 
 // ---- the camera ------------------------------------------------------------------------------------
@@ -104,16 +104,18 @@ function chase(dt, swing = 0) {
 
 // ---- one frame -------------------------------------------------------------------------------------
 const forward = V3();
-let clock = 0, uploads = 1;
+let clock = 0, uploads = 1, waiting = false;
 function draw(dt = 0) {
+  if (waiting) return;
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
   jet.update(flight); wetWork(flight, clock, pavement, spray);
   let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
   renderer.info.reset();
-  was = performance.now(); finish.render({ scene, camera, air, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was;
+  was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was;
 }
-const shaded = (view) => shade.render(renderer, { colour: view.colour, depth: view.solid, camera: view.camera });
+// Sparing the light that is not the sky's is the frame's to do, so the shade is not told of it.
+const shaded = (view) => shade.render(renderer, { depth: view.solid, camera: view.camera });
 // A view that stands still is drawn until the running picture has settled.
 function photograph() { finish.cut?.(); for (let i = plainly ? 1 : 24; i > 0; i--) draw(); }
 // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
@@ -126,7 +128,7 @@ function ready(n) {
     renderer.setRenderTarget(corner); renderer.render(m, camera); renderer.setRenderTarget(null); [m.visible, m.frustumCulled] = was;
   }
 }
-const enlist = () => { for (const s of [scene, aloft]) s.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group) queue.push(o); }); };
+const enlist = () => { for (const s of [scene, aloft, points]) s.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group) queue.push(o); }); };
 // One channel for every wait: a new one each time leaves so much to clear away that the clearing itself stops the page.
 const bell = new MessageChannel(); let woken = null; bell.port1.onmessage = () => { const r = woken; woken = null; r?.(); };
 const breathe = () => new Promise((r) => { woken = r; bell.port2.postMessage(0); });
@@ -159,25 +161,33 @@ function set({ light: mirrors, materials, ...rest } = {}) {
 }
 for (const name of (query.get('off') || '').split(',')) if (name) set({ [name]: false });
 // The same view in motion: flown straight on for some frames and left as the last of them stands.
-async function film(p, frames = 40, rate = 60) {
+async function film(p, frames = 40, rate = 60, seen = () => {}) {
   if (Array.isArray(p)) {
     const said = await view(...p), way = camera.getWorldDirection(V3()).multiplyScalar(50 / rate); finish.cut?.();
-    for (let i = 0; i < frames; i++) { camera.position.add(way); clock += 1 / rate; draw(1 / rate); }
+    for (let i = 0; i < frames; i++) { camera.position.add(way); clock += 1 / rate; draw(1 / rate); seen(i); }
     window.slice.kept = true; window.slice.last = canvas.toDataURL('image/png'); return said;
   }
   const said = typeof p === 'string' ? await pose(p) : await follow(p), v = flight.velocity.clone().divideScalar(rate), turn = rad(p.swing || 0); finish.cut?.();
-  for (let i = 0; i < frames; i++) { flight.position.add(v); clock += 1 / rate; if (p.turning) flight.attitude.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -rad(p.turning) / rate)); chase(1 / rate, turn); draw(1 / rate); }
+  for (let i = 0; i < frames; i++) { flight.position.add(v); clock += 1 / rate; if (p.turning) flight.attitude.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -rad(p.turning) / rate)); chase(1 / rate, turn); draw(1 / rate); seen(i); }
   window.slice.kept = true; window.slice.last = canvas.toDataURL('image/png'); return said;
 }
 // What each effect costs in one view, flown straight on: everything, then everything but one, then none.
-async function trial(name, { frames = 120, each = ['light', 'materials', 'shade', 'reflect', 'temporal', 'blur', 'bloom', 'exposure'], pairs = 2 } = {}) {
+async function trial(name, { frames = 120, each = ['light', 'materials', 'shade', 'reflect', 'temporal', 'blur', 'bloom'], pairs = 2 } = {}) {
   await pose(name); const from = flight.position.clone(), v = flight.velocity.clone().divideScalar(60), rows = {}, all = (on) => Object.fromEntries(each.map((n) => [n, on]));
   const run = async (label) => { finish.cut?.(); const r = await time(frames, (f) => { flight.position.copy(from).addScaledVector(v, f % 60); clock += 1 / 60; chase(1 / 60); }); (rows[label] ||= []).push([r.median, r.p95, r.cpuMedian]); };
   for (let k = 0; k < pairs; k++) { set(all(true)); await run('all'); if (plainly) continue; for (const n of each) { set({ [n]: false }); await run('without ' + n); set({ [n]: true }); } set(all(false)); await run('none'); set(all(true)); }
   return { name, level, rows };
 }
-// A lost graphics card's memory: three.js sends its own pictures again, and these two make theirs again.
-canvas.addEventListener('webglcontextrestored', async () => { land.squeeze = phone ? Squeeze.on(renderer) : null; land.lost(); paving.lost(renderer); await light.restore(); await ground.fill(); finish.cut?.(); });
+// A lost graphics card's memory: three.js sends its own pictures again, and these make theirs again. Nothing is drawn until
+// the sky and the surfaces are back, since without them the picture is black; the page's own dusk grey stands in.
+canvas.addEventListener('webglcontextlost', () => { waiting = true; canvas.style.visibility = 'hidden'; });
+canvas.addEventListener('webglcontextrestored', async () => {
+  try {
+    land.squeeze = phone ? Squeeze.on(renderer) : null; land.lost(); paving.lost(renderer); await light.restore(); await ground.fill();
+    const stop = performance.now() + 15000; camera.updateMatrixWorld(); while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); if (land.settled && paving.settled) break; await new Promise((r) => setTimeout(r, 4)); }
+    finish.cut?.(); waiting = false; draw(); canvas.style.visibility = '';
+  } catch (error) { console.error(error); say('The picture could not be brought back. Reload the page.'); }
+});
 // A free camera with no aircraft, for looking at the place from anywhere.
 async function view(x, y, z, heading, tilt, fov = 50) {
   held = true; clock = 40; jet.root.visible = jet.loose.visible = false; camera.position.set(x, y, z); camera.rotation.set(rad(tilt), -rad(heading), 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); flight.reheat = 0;
@@ -282,8 +292,10 @@ const [built, plantData, rockData, wallData, atlas] = await Promise.all([loadTow
 const houses = buildHouses(scene, built, { chimneys: TIER.chimneys }), lamplight = lightMap(built.light);
 land.lit(lamplight, built.light.meta); textures.push(['light on the ground', lamplight.bytes], ['rooms', built.rooms.byteLength]);
 buildLandmarks(scene, built, { detail: !phone });
-moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }), buildStreaks(scene, built.streaks), buildBoats(scene, built.berths));
+buildMasts(scene, built); const boats = buildBoats(scene, built.berths); moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }, lit), buildStreaks(scene, built.streaks), boats);
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
 rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
-const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); moving.push(buildCars(scene, traffic.rows, traffic.roads, TIER.cars));
+const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
+// These move inside their own shaders, so while the camera stands still the frame has to be told.
+if (!plainly) for (const mesh of [boats.mesh, cars.body, sea]) finish.add(mesh, { stirs: true });
 enlist(); window.slice.ready = true;

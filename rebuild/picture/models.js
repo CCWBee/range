@@ -13,7 +13,7 @@ attribute vec3 color;varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
 void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=mat3(modelMatrix)*normal;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const SURFACE_FRAGMENT = `
 varying vec3 wp,wn,shade,lp,ln;varying vec2 uvp;
-uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade;uniform sampler2D map;
+uniform vec3 base,seat;uniform float metal,rough,painted,tinted,power,throat,opacity,lamp,facade,ringed;uniform sampler2D map;
 void main(){
  vec3 N=normalize(wn),V=normalize(wp-cameraPosition),G=N;if(!gl_FrontFacing)N=G=-N;
  vec3 c=base,jp=lp+seat;float ao=shade.r,ro=rough;
@@ -24,13 +24,15 @@ void main(){
   c*=lin(t.rgb);ro=mix(rough,t.a,.8);
  }
  float bare=metal;
+ // Bare metal in rings, some worn bright and some burnt, across the length of a pipe.
+ if(ringed>.5){float at=lp.z*4.1+.35*sin(lp.z*5.),k=smoothstep(.27,.44,abs(fract(at)-.5));c*=mix(.70+.45*hash(vec2(floor(at),3.)),1.45,k);ro=mix(ro,.27,k);}
 #ifdef SKIN
  // The paint's own grain, its scuffs and where it has gone.
- {Surface m=matRound(MAT_METAL,lp,normalize(ln));if(laid>.5){m=matOver(m,MAT_METAL,c,ro*.8);c=mix(c,m.base,.5);ro=mix(ro*.85,matRough(m),.5);bare=.15*m.metal;}}
+ {Surface m=matRound(MAT_METAL,lp,normalize(ln));if(laid>.5){m=matOver(m,MAT_METAL,c,ro*.8);c=mix(c,m.base,.25);ro=mix(ro*.62,matRough(m),.2);bare=.15*m.metal;}else ro*=.66;}
 #endif
  vec3 R=reflect(V,N);DayLight day=dayLight(min(c,vec3(.95)),N,G,-V,ro,bare,mix(.30,1.,ao));
  // The aircraft is what the eye is on, and a little more of the day is let fall on it than on the ground.
- vec3 light=fill(N)*mix(.30,1.,ao),o=day.diffuse*(1.+.55*painted)+day.specular*(1.+.9*painted),own=vec3(0.);
+ vec3 light=fill(N)*mix(.30,1.,ao),o=day.diffuse*(1.+.62*painted)+day.specular*(1.+1.9*painted)*(1.+.7*ringed),own=vec3(0.);
  if(throat>.5){
   // Hottest at the flame holder deep inside, with the ring of the holder and its spokes against it; the walls glow in
   // orange ribs that die away before the lip, so the mouth itself is dark metal.
@@ -61,13 +63,13 @@ void main(){
  gl_FragColor=sent(o,own,wp);if(opacity<1.)gl_FragColor.a=opacity;
 }`;
 
-export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0 }) {
+export function surface({ colour = [0.5, 0.5, 0.5], metal = 0, rough = .7, map = null, throat = 0, tinted = 0, seat = [0, 0, 0], opacity = 1, lamp = 0, facade = 0, ringed = 0 }) {
   return material({
     side: THREE.FrontSide, surfaced: !!map, defines: map ? { SKIN: 1 } : {},
     vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, transparent: opacity < 1, depthWrite: opacity === 1,
     uniforms: {
       base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, map: { value: map }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, seat: { value: V3(...seat) },
-      throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade },
+      throat: { value: throat }, power: { value: 0 }, opacity: { value: opacity }, lamp: { value: lamp }, facade: { value: facade }, ringed: { value: ringed },
     },
   });
 }
@@ -126,7 +128,7 @@ export class Jet {
     const pick = (m, name) => {
       const pivot = kit.pivots[name], key = m === 'skin' ? name : m; if (cache[key]) return cache[key];
       if (m === 'skin') return cache[key] = surface({ colour: [1.12, 1.12, 1.12], rough: .52, map: paint, seat: pivot?.point });
-      if (m === 'pipe') return cache[key] = surface({ colour: [.13, .122, .115], metal: .55, rough: .42 });
+      if (m === 'pipe') return cache[key] = surface({ colour: [.34, .325, .31], metal: .8, rough: .36, ringed: 1 });
       if (m === 'throat') { const s = cache[key] = surface({ colour: [.03, .027, .025], metal: .2, rough: .8, throat: 1 }); this.pipes.push(s); return s; }
       if (m === 'black') return cache[key] = surface({ colour: [.008, .009, .01], rough: .9 });
       if (m === 'canopy') return cache[key] = surface({ colour: [.018, .022, .026], rough: .06, opacity: .92 });
@@ -269,13 +271,13 @@ void main(){
  vec2 u=w.x>w.y&&w.x>w.z?q.zy:w.y>w.z?q.xz:q.xy;
  vec3 qx=dFdx(q),qy=dFdy(q);bool ax=w.x>w.y&&w.x>w.z,ay=!ax&&w.y>w.z;
  Surface g=matMean(MAT_GRANITE);if(laid>.5&&foot<.16){vec3 X=normalize(vec3(N.z,0.,-N.x)+vec3(1e-4,0.,0.));g=matAt(MAT_GRANITE,u,ax?qx.zy:ay?qx.xz:qx.xy,ax?qy.zy:ay?qy.xz:qy.xy,X,cross(N,X));}
- float big=fbmOver(u*.55+seed*9.,4,foot*.55),grain=(laid>.5?.55:1.)*fbmOver(u*4.3,4,foot*4.3),joint=1.-smoothstep(.015,.05+foot*1.5,abs(noise(u*vec2(.42,.9)+3.)+.25*big))*1.;
+ float big=fbmOver(u*.55+seed*9.,4,foot*.55),grain=(laid>.5?.55:1.)*fbmOver(u*4.3,4,foot*4.3),joint=1.-smoothstep(.015,.05+foot*1.5,abs(noise(u*vec2(.42,.9)*(.75+.7*seed)+3.)+.25*big));
  float high=wp.y-SEA,tide=high+.9*big;
- vec3 c=mix(vec3(.150,.132,.124),vec3(.215,.188,.172),sat(.5+big))*(1.+.42*grain)*(1.-.50*joint*sat(1.5-foot*4.));
+ vec3 c=mix(vec3(.150,.132,.124),vec3(.215,.188,.172),sat(.5+big))*(1.+.42*grain)*(1.-.34*joint*sat(1.5-foot*4.));
  c=mix(c,vec3(.175,.160,.098),smoothstep(.10,.45,big+.3*grain)*smoothstep(5.,9.,tide)*sat(N.y)*.55);
  float wet=(1.-smoothstep(1.6,4.6,tide));c*=mix(1.,.30,wet);c=mix(c,vec3(.022,.026,.018),(1.-smoothstep(.7,2.0,tide))*.7);
  vec3 n=normalize(N+(vec3(grain,big,-grain)*.28)*sat(1.4-foot*3.));
- g=matWet(matOver(g,MAT_GRANITE,min(c*2.5,vec3(.9)),.85),MAT_GRANITE,.35*wet,n);n=matNormal(g,n);
+ g.base=mix(MAT_MEAN[MAT_GRANITE].rgb,g.base,.62);g.occ=mix(1.,g.occ,.65);g=matWet(matOver(g,MAT_GRANITE,min(c*2.5,vec3(.9)),.85),MAT_GRANITE,.35*wet,n);n=matNormal(g,n);
  DayLight day=dayLight(g.base,n,N,-V,matRough(g),0.,g.occ*mix(.16,1.,ao*ao));
  gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}`, surfaced: true,
   }), sets = [];

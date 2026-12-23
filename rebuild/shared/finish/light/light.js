@@ -30,6 +30,9 @@ vec3 dayMirror(vec3 d,float roughness,float foot){
 vec2 daySplit(float nv,float roughness){return textureLod(dayTable,vec2(nv,roughness),0.).rg;}
 // Light that leaves after more than one bounce between facets, tinted by f0 each time.
 vec3 dayAgain(vec3 f0,vec2 t){vec3 mean=f0+(1.-f0)/21.;float lost=1.-t.x-t.y;return (f0*t.x+t.y)*mean*lost/(1.-mean*lost);}
+// What a surface that faces N is sent along its mirror direction R. A rough lobe leans back from the grazing angle towards
+// the normal. Whatever takes this light out again, to put a reflection in its place, has to ask here too.
+vec3 daySeen(vec3 N,vec3 R,float roughness,float foot){float a=roughness*roughness;return dayMirror(normalize(mix(N,R,(1.-a)*(sqrt(1.-a)+a))),roughness,foot);}
 // Every material's light from the sky. N is the shading normal, G the true face normal, V points to the eye.
 // occlusion 1 is open sky. Lamps and fire are added apart, with dayLamp, so occlusion never darkens them.
 DayLight dayLight(vec3 base,vec3 N,vec3 G,vec3 V,float roughness,float metalness,float occlusion){
@@ -40,9 +43,7 @@ DayLight dayLight(vec3 base,vec3 N,vec3 G,vec3 V,float roughness,float metalness
  vec3 fall=dayFall(N)*occlusion,seen=fall;
  if(dayReflect>.5){
   vec3 dx=dFdx(R),dy=dFdy(R);float foot=sqrt(max(dot(dx,dx),dot(dy,dy)));
-  // A rough lobe leans back from the grazing angle towards the normal.
-  vec3 D=normalize(mix(N,R,(1.-a)*(sqrt(1.-a)+a)));
-  seen=dayMirror(D,r,foot);
+  seen=daySeen(N,R,r,foot);
   // A bumped normal can throw the mirror direction into the surface it stands on; that light never arrives.
   float over=daySat(1.+dot(R,G));seen*=over*over;
   seen*=daySat(pow(nv+occlusion,exp2(-16.*a-1.))-1.+occlusion);}

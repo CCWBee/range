@@ -36,11 +36,11 @@ void main(){
    if(what==MAT_GRASS){float k=smoothstep(.05,-.03,green+.03*noise(wp.xz*.21));if(k<1.)s=matAt(MAT_GRASS,at,ux,uy,vec3(1,0,0),vec3(0,0,1));if(k>0.){Surface b=matAt(MAT_HEATH,at,ux,uy,vec3(1,0,0),vec3(0,0,1));b.base*=MAT_MEAN[MAT_GRASS].rgb/MAT_MEAN[MAT_HEATH].rgb;s=matBlend(s,b,k);}}
    else s=matAt(what,at,ux,uy,vec3(1,0,0),vec3(0,0,1));
    float dry=1.-smoothstep(.3,.8,wet);vec3 tone=clamp(s.base/MAT_MEAN[what].rgb,.15,4.)*dayFall(matNormal(s,n))/dayFall(n)*s.occ/MAT_WET[what].y;
-   c*=mix(vec3(1.),tone,dry*smoothstep(.18,.09,d*pixel));
+   c*=mix(vec3(1.),tone,dry*smoothstep(.18,.09,d*pixel)*(what==MAT_GRASS?.75:1.));
   }
   if(foot<texel*1.3){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
-  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.||laid>.5&&w<.3)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
+  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.||laid>.5&&w<.06)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
   c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);}
  }

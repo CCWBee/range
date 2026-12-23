@@ -24,6 +24,9 @@ const camera = new THREE.PerspectiveCamera(50, 16 / 9, 1.2, 95000), scene = new 
 
 // ---- a dusk with a bright slot at the horizon ------------------------------------------------------
 const SKY = `
+vec3 frameSky(vec3 d,float r);
+// A rough surface sees the sky from nearer its normal than the mirror direction, as the light part has it.
+vec3 frameSky(vec3 n,vec3 d,float r,float foot){float a=r*r;return frameSky(normalize(mix(n,d,(1.-a)*(sqrt(1.-a)+a))),r);}
 vec3 frameSky(vec3 d,float r){float y=max(d.y,0.),w=.05+r*.5,a=.5+.5*cos(atan(d.x-.35,-d.z));
  vec3 deck=mix(vec3(.105,.125,.165),vec3(.040,.050,.072),smoothstep(0.,.7,y))*(1.+(1.-smoothstep(.0,.3,r))*.35*sin(d.x*9./(y+.15))*sin(d.z*7./(y+.15)));
  return deck+vec3(1.35,.72,.30)*a*a*a*exp(-pow((y-.035)/w,2.))*.05/w;}`;
@@ -51,7 +54,7 @@ void slab(out vec3 base,out vec3 N,out float rough,out float mirror){
  rough=mix(.24,.03,pool);vec2 t=(vec2(n(p*2.3),n(p*2.3+40.))-.5)*.030*(1.-pool)*smoothstep(90.,20.,d);N=normalize(vec3(t.x,1.,t.y));
  float c=max(.02,dot(normalize(cameraPosition-wp),N));mirror=(.022+.978*pow(1.-c,5.)/(1.+3.*rough))*mix(.55,1.,pool)*(1.-.7*joint);}`;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 6000, 1, 1).rotateX(-Math.PI / 2), make(`${WET}void main(){vec3 b,N;float r,m;slab(b,N,r,m);vec3 R=reflect(normalize(wp-cameraPosition),N);R.y=max(R.y,.002);
- gl_FragColor=vec4(b*frameSky(vec3(0.,1.,0.),1.)*2.4*(1.-m)+frameSky(normalize(R),r)*m,1.);}`)); scene.add(ground);
+ gl_FragColor=vec4(b*frameSky(vec3(0.,1.,0.),1.)*2.4*(1.-m)+frameSky(N,normalize(R),r,0.)*m,1.);}`)); scene.add(ground);
 const wet = make(`${SURFACE}${WET}void main(){vec3 b,N;float r,m;slab(b,N,r,m);gl_FragColor=frameSurface(N,r,m);}`);
 
 // ---- lamps, posts, wires, hangars ------------------------------------------------------------------
@@ -111,7 +114,7 @@ const mean = (p) => { let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i]
 function apart(a, b, box = [0, 0, 1, 1]) { const w = canvas.width, h = canvas.height; let s = 0, n = 0, top = 0; for (let y = Math.floor(box[1] * h); y < box[3] * h; y++) for (let x = Math.floor(box[0] * w); x < box[2] * w; x++) for (let k = 0, i = (y * w + x) * 4; k < 3; k++) { const d = Math.abs(a[i + k] - b[i + k]); s += d; n++; if (d > top) top = d; } return { mean: +(s / n).toFixed(3), most: top }; }
 const looks = { ...frame.look };
 function reset(options = {}, set = {}) { Object.assign(world, { t: 0, speed: 92, height: 2.6, pass: true, back: 23, lift: 6.2, swing: 0, tilt: -.10 }); power.value = 1; player.visible = true; frame.dispose(); frame = fresh({ look: { ...looks, grain: 0 }, ...options }); frame.set(set); }
-const NONE = { shade: false, reflect: false, temporal: false, blur: false, bloom: false, exposure: false };
+const NONE = { shade: false, reflect: false, temporal: false, blur: false, bloom: false };
 const shots = {}; const shoot = (name) => { shots[name] = canvas.toDataURL('image/png'); };
 
 // Eight frames of rounds, rain or nothing past a camera that has stood still for forty, then `after` more without them.
@@ -138,7 +141,7 @@ const checks = {
   trail() {
     const out = {}; for (const samples of [0, 4]) {
       // `pass`: is it there at all; `known`: has it been added. The history is kept as it is while something moves.
-      const run = (pass, known) => { reset({ samples }, { blur: false, exposure: false, reflect: false }); Object.defineProperty(frame, 'quiet', { get: () => 0, set() {} }); if (!known) frame.remove(passer); Object.assign(world, { speed: 0, pass }); power.value = 0; player.visible = false; step(48); return pixels(); };
+      const run = (pass, known) => { reset({ samples }, { blur: false, reflect: false }); Object.defineProperty(frame, 'quiet', { get: () => 0, set() {} }); if (!known) frame.remove(passer); Object.assign(world, { speed: 0, pass }); power.value = 0; player.visible = false; step(48); return pixels(); };
       const never = run(false, true), blind = run(true, false), live = run(true, true); shoot(`trail-live-${samples}`); frame.still(view(0), 31); const alone = pixels(); shoot(`trail-alone-${samples}`);
       const at = passer.position.clone().project(camera).x * .5 + .5, own = [at - .05, .58, at + .07, .67];
       // Sky, horizon and ground behind it and ahead of it, against the same moment had it never been there; then itself,
@@ -211,7 +214,38 @@ const checks = {
       const go = (reflect, name) => { reset({ samples }, { ...NONE, temporal: true, reflect }); world.speed = 30; world.pass = false; step(60); if (name) shoot(name); return pixels(); };
       const on = go(true, `reflect-on-${samples}`), off = go(false, `reflect-off-${samples}`); out[samples] = { lamps: apart(on, off, [0, 0, 1, .45]), above: apart(on, off, [0, .75, 1, 1]) }; }
     const bare = (reflect) => { reset({}, { ...NONE, reflect }); const hid = scene.children.filter((o) => o !== ground && o !== dome); hid.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); power.value = 0; world.pass = false; world.speed = 0; player.visible = false; step(20); const p = pixels(); shoot(`empty-${reflect ? 'on' : 'off'}`); hid.forEach((o) => { o.visible = o.userData.was; }); return p; };
-    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .3 && out[4].lamps.mean > .3 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
+    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .2 && out[4].lamps.mean > .2 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
+  },
+  // A black wall beside wet ground takes the sky out of it and leaves what the ground sends by itself. `other` takes out a
+  // sky looked up the plain mirror way, which is more than was laid on: it has to fail, or the check sees nothing.
+  dark() {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(400, 60, 2), make('void main(){gl_FragColor=vec4(0.,0.,0.,1.);}')), rough = make(`${SURFACE}${WET}void main(){vec3 b,N;float r,m;slab(b,N,r,m);gl_FragColor=frameSurface(N,.42,.6);}`);
+    const floor = new THREE.Mesh(ground.geometry, make(`${WET}void main(){vec3 b,N;float r,m;slab(b,N,r,m);vec3 R=reflect(normalize(wp-cameraPosition),N);R.y=max(R.y,.002);gl_FragColor=vec4(vec3(.008)+frameSky(N,normalize(R),.42,0.)*.6,1.);}`));
+    const go = (code) => {
+      reset({ level: 'high', sky: { code, uniforms: {} } }, { ...NONE, temporal: true, reflect: true }); frame.remove(ground); frame.add(floor, { surface: rough }); Object.assign(world, { speed: 0, pass: false }); power.value = 0; player.visible = false;
+      const hid = scene.children.filter((o) => o !== dome); hid.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); scene.add(wall, floor); put(0); wall.position.set(0, 29, camera.position.z - 60);
+      for (let i = 0; i < 24; i++) once(); const p = pixels(), w = canvas.width, h = canvas.height; let black = 0; for (let y = 0; y < h * .4; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (Math.min(p[i], p[i + 1], p[i + 2]) < 4) black++; }
+      scene.remove(wall, floor); hid.forEach((o) => { o.visible = o.userData.was; }); return black; };
+    const right = go(SKY); shoot('dark'); const other = go(SKY.replace('normalize(mix(n,d,(1.-a)*(sqrt(1.-a)+a)))', 'd')); shoot('dark-other'); return { ok: right === 0 && other > 100, right, other };
+  },
+  // Shade takes away the sky's share of a surface's light once: all of it where the shade is full, and no more.
+  share() {
+    const none = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); none.needsUpdate = true;
+    const go = (light, part, shade) => { reset({ }, { ...NONE, shade: true }); const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `void main(){gl_FragColor=vec4(vec3(${light}),${part});}` })); m.frustumCulled = false; s.add(m); frame.render({ scene: s, camera, shade: shade ? () => none : null }); return pixels(); };
+    const half = apart(go('.4', '.5', true), go('.2', '0.', false)), all = apart(go('.4', '0.', true), go('.4', '0.', false)); return { ok: half.most <= 1 && all.most <= 1, half, all };
+  },
+  // Lamps smaller than a pixel keep their strength while the camera flies when they are laid on after the history.
+  points() {
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, vertexShader: 'varying vec2 q;void main(){q=position.xy*3.;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 q;void main(){gl_FragColor=vec4(vec3(5.,4.,2.6)*exp(-dot(q,q)*1.4),0.);}' });
+    const lamps = place(new THREE.PlaneGeometry(1.1, 1.1), m, Array.from({ length: 200 }, (_, i) => [(i % 20 - 10) * 9.3, 14 + (i / 20 | 0) * 3.1, -520 - i % 7 * 11]), new THREE.Scene()), apart_ = lamps.parent;
+    const go = (late, temporal) => { reset({}, { ...NONE, temporal }); Object.assign(world, { pass: false }); if (!late) scene.add(lamps); else apart_.add(lamps); put(0); let n = 0; for (let i = 0; i < 40; i++) { put(world.t + 1 / 60); lamps.visible = true; frame.render({ ...view(1 / 60), lights: late ? apart_ : null }); } const p = pixels(); reset({}, { ...NONE, temporal }); Object.assign(world, { pass: false }); if (!late) scene.remove(lamps); put(0); step(40); const q = pixels(); for (let k = 0; k < p.length; k += 4) if (p[k + 2] - q[k + 2] > 40) n++; return n; };
+    const late = go(true, true); shoot('points-late'); const among = go(false, true); shoot('points-among'); const bare = go(true, false); scene.remove(lamps); return { ok: late > bare * .9 && among < bare * .7, late, among, bare };
+  },
+  // One frame of smoke whose light is not a number leaves nothing behind it, with the history and without.
+  poison() {
+    const bad = haze('void main(){float z=clock-clock;gl_FragColor=vec4(vec3(z/z),.5);}'), sheet = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), bad), out = {}; sheet.visible = false; air.add(sheet);
+    for (const level of ['normal', 'phone']) { const go = (on) => { reset({ level }); Object.assign(world, { speed: 0, pass: false }); put(0); for (let i = 0; i < 12; i++) { sheet.visible = on && i === 6; sheet.position.set(3, 5, camera.position.z - 30); once(); } sheet.visible = false; return pixels(); }; out[level] = apart(go(true), go(false)); }
+    air.remove(sheet); return { ok: Object.values(out).every((d) => d.mean < .1), ...out };
   },
   // The blur moves the ground and leaves the player's aircraft alone, at any rate of frames.
   blur() {
@@ -225,15 +259,9 @@ const checks = {
     const go = (bloom) => { reset({}, { ...NONE, temporal: true, bloom }); world.pass = false; step(30); shoot(`bloom-${bloom ? 'on' : 'off'}`); return pixels(); }; const on = go(true), off = go(false);
     const r = { lamps: apart(on, off, [.2, .3, .8, .6]), sky: apart(on, off, [0, .93, .15, 1]) }; return { ok: r.lamps.mean > .2 && r.sky.mean < .5, ...r };
   },
-  exposure() {
-    const read = () => { const b = new Uint16Array(4); renderer.readRenderTargetPixels(frame.made.stops[0], 0, 0, 1, 1, b); return THREE.DataUtils.fromHalfFloat(b[0]); }, out = {};
-    const plain = (v) => { const s = new THREE.Scene(); s.background = null; const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `void main(){gl_FragColor=vec4(vec3(${v.toFixed(5)}),1.);}` })); m.frustumCulled = false; s.add(m); return s; }, dark = plain(.002), light = plain(1);
-    for (const rate of [30, 60, 144]) { reset(); for (let i = 0; i < 3; i++) frame.render({ scene: dark, camera, dt: 1 / rate }); const a = read(); for (let i = 0; i < rate * 2.5; i++) { frame.render({ scene: light, camera, dt: 1 / rate }); if (i % 20 === 0) read(); } out[rate] = [+a.toFixed(3), +read().toFixed(3)]; }
-    const l = frame.look, v = Object.values(out); return { ok: v.every(([a, b]) => Math.abs(a - l.brightest) < .01 && b >= l.darkest && Math.abs(b - (l.darkest + (l.brightest - l.darkest) * Math.exp(-1))) < .03), ...out };
-  },
   // Every level, with and without several samples, with each effect off in turn.
   levels() {
-    const out = {}; let ok = true; for (const level of Object.keys(LEVELS)) for (const samples of [0, 4]) for (const off of [null, 'reflect', 'temporal', 'blur', 'bloom', 'exposure']) {
+    const out = {}; let ok = true; for (const level of Object.keys(LEVELS)) for (const samples of [0, 4]) for (const off of [null, 'reflect', 'temporal', 'blur', 'bloom']) {
       reset({ level, samples }, off ? { [off]: false } : {}); step(4); const m = mean(pixels()), e = context.getError(); out[`${level} ${samples} ${off ? `without ${off}` : 'whole'}`] = +m.toFixed(1); if (e || !(m > 15 && m < 200)) { ok = false; out.error = e; } }
     return { ok, ...out };
   },
@@ -242,9 +270,7 @@ const checks = {
 // ---- pictures ---------------------------------------------------------------------------------------
 function album() {
   const pair = (name, set, look = {}) => { reset({ look: { ...looks, ...look } }, set); step(70); shoot(name); };
-  pair('whole', {}); pair('nothing', NONE); for (const e of ['reflect', 'temporal', 'blur', 'bloom', 'exposure']) pair(`without-${e}`, { [e]: false });
-  // A dark view and where the exposure settles for it.
-  for (const exposure of [true, false]) { reset({}, { exposure }); world.tilt = -.7; power.value = 0; player.visible = false; put(1); frame.still(view(0), 16); shoot(`dark-${exposure ? 'with' : 'without'}-exposure`); }
+  pair('whole', {}); pair('nothing', NONE); for (const e of ['reflect', 'temporal', 'blur', 'bloom']) pair(`without-${e}`, { [e]: false });
   reset({ level: 'phone' }); step(60); shoot('phone'); reset({ level: 'normal' }); step(60); shoot('normal');
 }
 
@@ -253,7 +279,7 @@ async function times(frames = 150) {
   const e = context.getExtension('WEBGL_debug_renderer_info'), out = { card: e && context.getParameter(e.UNMASKED_RENDERER_WEBGL), size: [canvas.width, canvas.height] }, one = new Uint8Array(4);
   const run = (set, options) => { reset(options, set); const list = []; for (let i = 0; i < frames + 20; i++) { put(world.t + 1 / 60); context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, one); const a = performance.now(); once(); context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, one); if (i >= 20) list.push(performance.now() - a); } list.sort((a, b) => a - b); return { median: +list[frames >> 1].toFixed(2), p95: +list[Math.floor(frames * .95)].toFixed(2) }; };
   const pause = () => new Promise((r) => setTimeout(r, 30));
-  for (const samples of [4, 0]) for (const [name, set] of [['nothing', NONE], ...['reflect', 'temporal', 'blur', 'bloom', 'exposure'].map((n) => [`only ${n}`, { ...NONE, [n]: true }]), ['whole', {}]]) { out[`${samples} ${name}`] = run(set, { samples }); await pause(); }
+  for (const samples of [4, 0]) for (const [name, set] of [['nothing', NONE], ...['reflect', 'temporal', 'blur', 'bloom'].map((n) => [`only ${n}`, { ...NONE, [n]: true }]), ['whole', {}]]) { out[`${samples} ${name}`] = run(set, { samples }); await pause(); }
   for (const level of ['normal', 'phone']) { out[`level ${level}`] = run({}, { level }); await pause(); }
   // The scene straight to the screen, for the cost of the frame's own first and last passes.
   { const list = []; for (let i = 0; i < frames; i++) { put(world.t + 1 / 60); const a = performance.now(); renderer.setRenderTarget(null); renderer.render(scene, camera); context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, one); list.push(performance.now() - a); } out['scene alone, one sample'] = +list.sort((a, b) => a - b)[frames >> 1].toFixed(2); }
