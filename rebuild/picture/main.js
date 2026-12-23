@@ -234,7 +234,8 @@ function tick(now) {
   // Drawn between the last two steps, so the ground passes evenly at any refresh rate; then put back.
   here.copy(flight.position); turned.copy(flight.attitude); const part = owed * 120;
   if (here.distanceToSquared(was) < 100) { flight.position.lerpVectors(was, here, part); flight.attitude.slerpQuaternions(wasTurned, turned, part); }
-  fall(dt); if (flight.crashed && !wrecked) { wrecked = true; burst('fuel', flight.position.x, flight.position.z); } chase(dt); draw(); flight.position.copy(here); flight.attitude.copy(turned);
+  fall(dt); if (flight.crashed && !wrecked) { // An airframe that breaks up at height burns where it broke; one that hits something burns on the ground.
+    wrecked = true; const p = flight.position; if (p.y > Math.max(groundHeight(p.x, p.z), SEA) + 25) blasts?.start('fuel', p, clock); else burst('fuel', p.x, p.z); jet.root.visible = false; } chase(dt); draw(); flight.position.copy(here); flight.attitude.copy(turned);
   const next = [Math.round(flight.ias * 2.23694), Math.round((flight.position.y - SEA) * 3.28084 / 10) * 10, Math.round(flight.throttle * 100)], joined = next.join();
   if (joined !== text) { text = joined; $('speed').textContent = next[0]; $('height').textContent = next[1]; $('power').textContent = next[2]; lever.firstElementChild.style.bottom = `${flight.throttle / ceiling * (lever.clientHeight - 40)}px`; lever.setAttribute('aria-valuenow', next[2]); }
   if (flight.crashed) say(phone ? 'Crashed. Tap to start again.' : 'Crashed. Press R to start again.');

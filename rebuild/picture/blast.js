@@ -42,6 +42,7 @@ void main(){
     // `now` is the page's clock when it starts; `ago` lets a staged view begin part of the way through.
     start(name, at, now, ago = 0) { live.push({ name, at: [at.x, at.y, at.z], from: now - ago, seed: live.length * 7 + 3 + Math.round(Math.abs(at.x)) }); if (live.length > 5) live.shift(); },
     clear() { live.length = 0; },
+    get going() { return live.length; },
     update(camera, now) {
       camera.matrixWorld.extractBasis(right, up, ahead); ahead.negate(); const all = [];
       for (let i = live.length - 1; i >= 0; i--) {

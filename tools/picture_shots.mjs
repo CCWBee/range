@@ -92,7 +92,7 @@ try {
       const look = async (name) => png(name, 'data:image/png;base64,' + (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data);
       if (flag('--sortie')) {
         await key('keyDown', 'KeyF', 'f'); await key('keyUp', 'KeyF', 'f'); await sleep(700); report.sortie = { released: await run('slice.jet.loose.visible') }; await look('release');
-        for (const stop = Date.now() + 40000; Date.now() < stop && await run('slice.jet.loose.visible');) await sleep(100); await sleep(500); report.sortie.burst = await run('!slice.jet.loose.visible&&slice.blasts.mesh.visible');
+        for (const stop = Date.now() + 40000; Date.now() < stop && await run('slice.jet.loose.visible');) await sleep(100); await sleep(500); report.sortie.burst = await run('!slice.jet.loose.visible&&slice.blasts.going>0');
         await key('keyDown', 'KeyW', 'w'); for (const stop = Date.now() + 60000; Date.now() < stop && !await run('slice.flight.crashed');) await sleep(100); await key('keyUp', 'KeyW', 'w'); await sleep(900);
         Object.assign(report.sortie, await run('({crashed:slice.flight.crashed,why:slice.flight.crashReason,fire:slice.blasts.mesh.visible})')); await look('crash');
         await key('keyDown', 'KeyR', 'r'); await key('keyUp', 'KeyR', 'r'); await sleep(500); report.sortie.again = await run('!slice.flight.crashed&&slice.flight.onGround');
