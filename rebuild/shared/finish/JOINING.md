@@ -75,3 +75,24 @@ its look first and lay the lighting calls of this list over it. It may also need
 `?finish=off|phone|normal|high` and `?off=light,materials,shade,reflect,temporal,blur,bloom,exposure`; the same names in `slice.set({...})`.
 `tools/picture_shots.mjs --each` photographs them, `--trial` times them, `--rough` changes the size and loses the context.
 `light` turns off its reflections only; `finish=off` is the old last pass over the new light, not the old picture.
+
+## Cost
+
+GTX 1660, 1920 x 1080, the normal level, milliseconds for a frame. "Before" is `finish=off`: the new light and materials with the plain last pass.
+"Bare" has every part switched off, inside the finished frame. The first three columns are from alternating trials, the last from a held pose of 400 frames.
+
+| Pose | All, median / 95th | Bare | Before | Held, median / 95th |
+| --- | --- | --- | --- | --- |
+| ramp | 13.6 / 14.4 | 8.7 | 10.3 | 13.2 / 13.8 |
+| takeoff | 15.3 / 21.0 | 9.9 | 11.2 | 14.7 / 17.8 |
+| cloud | 13.7 / 16.5 | 11.5 | 11.7 | 13.6 / 14.5 |
+| bomb | 9.7 / 10.5 | 7.8 | 7.8 | 9.4 / 10.0 |
+| landing | 12.2 / 14.6 | 8.3 | 9.4 | 11.5 / 12.0 |
+| coast-low | 12.1 / 13.4 | 9.3 | 10.0 | 11.5 / 12.1 |
+| town-far | 11.5 / 12.3 | 9.8 | 9.9 | 12.3 / 12.8 |
+
+What each part costs is the frame with it less the frame without it. Dearest at take-off: materials 1.5, reflections 1.3, shade 1.2, blur 1.2, history .7,
+light's reflections .3, glow and exposure nothing that can be told from noise.
+
+Two limits are not met. Take-off passes 16 ms at the 95th percentile, and the finish there costs 4.1 ms over the plain frame and 5.4 over the bare one,
+against 4 allowed. The ramp is 4.9 over the bare one.
