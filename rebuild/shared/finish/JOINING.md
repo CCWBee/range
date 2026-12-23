@@ -1,7 +1,7 @@
 # Joining the finish to the picture build
 
 What was changed in `rebuild/picture` to use the four parts, why, and how to bring it into a branch that is still moving.
-The decisions here are the joining agent's own and open to change by anyone with a better reason.
+The decisions here are the joining agents' own and open to change by anyone with a better reason.
 
 ## Decisions
 
@@ -9,101 +9,149 @@ The decisions here are the joining agent's own and open to change by anyone with
    tone curve needs to be given to show the old picture's colour. The look is kept by construction, the opening gets its
    true range back, and nothing has to be marched twice.
 2. **Levels.** The build's ground colours were tuned by eye under a light several times stronger than its sky gives. Those
-   levels are kept through one stated gain on the diffuse light, in `glsl.js`.
+   levels are kept through stated gains on the diffuse light (below).
 3. **The old frame stays.** `rebuild/picture/frame.js` is untouched and `?finish=off` draws with it, so before and after come
-   from one page.
+   from one page. It is the plain last pass over the new light and materials, not the picture as it was before the join.
 4. **Alpha** of a solid material is the share of its light that came from the sky. Where a material uses alpha for coverage
-   (plants, the grass margin of the pavement) it stays coverage, and shade falls on all of its light.
-5. **Hand-made streaks stay.** Lamps and flames leave no depth in the scene, so the reflection pass cannot find them.
-6. **The normal level is the default** on a desktop. High costs up to 1 ms more at 1920 x 1080 and is hard to tell apart. `?finish=high` asks for it.
-7. **Only wet slabs reflect**, within 1.5 km, and never the player's own aircraft. The picture holds the top of the aircraft while
-   the water shows its belly, so what could be found was a wheel or a nozzle, and it looked like dirt.
-8. **The glow starts lower and is stronger** (`from .75, strength .3`) than the frame's own setting, which could not be seen here.
+   (plants, the grass margin of the pavement) it stays coverage, and shade falls on all of its light. `JOIN` applies the share, once;
+   the shade part is therefore given no colour.
+5. **Lamps are laid on after the history.** A lamp far off is one pixel, and the history averages it away. Field lamps, town
+   lamps and car lamps go into the scene `points`, handed to the frame as `lights` and drawn with the `LAST` blend. With
+   `finish=off` they stay in the main scene with `OVER`.
+6. **Hand-made streaks stay.** Lamps and flames leave no depth in the scene, so the reflection pass cannot find them.
+7. **The normal level is the default** on a desktop. `?finish=high` asks for the other.
+8. **Only the aprons reflect** (`wp.x >= 90` in the pavement's `MIRROR` branch, and a sphere of 270 m round their middle), seen from
+   within 200 m of it. Nothing tall stands by the runway, where tracing cost 1.3 ms and changed at most two pixels in a thousand. The player's own
+   aircraft never reflects: the picture holds its top while the water shows its belly.
+9. **A reflection takes out the sky that the surface laid on, looked up the same way.** `frameSky(normal, mirror, roughness, footprint)` calls the
+   light's `daySeen`. A rough surface sees the sky from nearer its normal; taking out the plain mirror direction took out too much and left the ground black.
+10. **No automatic exposure.** It moved the whole frame a little, helped one view and hurt two. Wing, pipes and paint were put right at source.
+11. **No surface set on the pavement.** Its painted page is as fine as the grain that shows. The sets stay on near land, rock, field walls, houses,
+    landmarks and the aircraft.
+12. **The glow** starts lower and is stronger (`from .75, strength .3`) than the frame's own setting, and green or blue light gives up to 45 per cent less of it.
+13. **After a lost context nothing is drawn** until the sky, the sets, the land and the pavement are back (about four seconds on the test machine): the canvas is hidden and the
+    page's dusk grey stands in.
+14. **Shade goes out between 150 and 250 m above the ground.** Higher up it found only the joint of wing and body, a few pixels in a thousand for .3 to .7 ms.
+15. **Floodlights have masts** (`buildMasts` in `lights.js`).
 
 ## Gains that stand in for light that is not there
 
 The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
-rocks 2.5, field walls 1.7, houses 1.1, grass blades 1.8, aircraft skin 1.55 on scattered and 1.9 on mirrored light, small clouds .78 above and 1.4 below.
-If the ground is painted again under the new light they should all go back to 1.
+rocks 2.5, field walls 1.7, houses 1.1, grass blades 1.8, small clouds .78 above and 1.4 below, concrete 2.0 and paint on it 3.1 (`matOver` in `ground.js`),
+aircraft skin `1 + .62` on scattered and `1 + 1.9` on mirrored light where it is painted. If the ground is painted again under the new light they should go back to 1.
 
-## What each file group got
+## Merging into `rebuild/picture`
 
-Commits on this branch, oldest first. The shared code in `glsl.js` (a6d7dc6) and the light's sky come before any object. Some must travel together:
+Checked against `rebuild/picture` at c52de14 with `git merge-tree` only; the merge itself has not been made. The two branches part at 1b982c4.
+Nine files conflict: `glsl.js`, `ground.js`, `land.js`, `lights.js`, `main.js`, `models.js`, `sea.js`, `town.js` in `rebuild/picture`, and `tools/picture_shots.mjs`.
+`clouds.js`, `stage.js`, `paving.js` and `blast.js` merge by themselves.
 
-- ba8e008 with ba3cdf1: without the second the pavement does not compile in a browser. ba8e008 also needs 91a05ab, or nothing is reflected.
-- 150b1d2 needs c0817c1, which gives `frame.add` its `reach`.
-- 91a05ab also changes the frame's own shaders, to keep the player's aircraft out of reflections.
+The rule throughout: **the picture branch owns colour, pattern and shape; this branch owns how light is added up, what alpha means and the order of the frame.**
 
-Commits outside `rebuild/picture` that belong to the join: 5508fb2, 43befa3, 77a02fd and ef51dba (proof pages and tests keep the old
-shared code in `before.js`), cbae205 (the normal level's blur steps, for whole lamp streaks), and 58ca377, fdd4b30 and 43befa3 in
-`tools/picture_shots.mjs`, which will conflict.
+1. In a clean worktree of `rebuild/picture`: `git merge --no-commit --no-ff feat/finish`. Take it as one merge. The commits here do not stand alone and
+   should not be picked one by one.
+2. `glsl.js`. Start from this branch's file. Bring over from theirs: `SHORE`, `GRANITE`, the second low layer in `airThrough`, and `daylight(n, side)` as
+   `vec3 daylight(vec3 n,float side){return dayFall(n);}` so that anything still calling it runs (the light part already keeps direction).
+   Drop their `sky` and `skyTexel` uniforms, their `skyAt` and `fill`; ours have the same names and arguments. Then run
+   `grep -n "sky.value\|skyTexel" rebuild/picture/*.js`: nothing should be left but the backdrop's own.
+3. `ground.js`, pavement. Take their whole `paving(...)` and slab pattern (`film`, `pool`, `mirror_`, `thread`, their paint brightened with distance).
+   Keep from here, in this order after it: `matMean` and `matOver`; the wet normal; `daySplit` for how much is mirrored, with their `mirror_` in place of our `gloss` lanes;
+   the `#ifdef MIRROR` branch with `yardside`; the two `dayLight` calls; `sent(c, lamp, wp)`. The paint gain (3.1 against 2.0) was set against our dimmer
+   paint, so begin at 2.0 for both and compare the arrow and the bars at landing with their own picture. For the fire on the ground take their looser reheat, and
+   keep from here that it goes into `lamp` (never `c`), its reach on the dry and the fade above the foot of the frame.
+4. `ground.js`, grass: their count and shape, our last line and colour gain.
+5. `land.js`. Take their colour, `GRANITE`, `SHORE` and near roads. Keep our block that starts `if(laid>.5&&d*pixel<.07)`, but leave out its granite case, since their
+   shared granite now covers mounds and blocks alike. Lamps go into `lamp`, and the last line is `sent(c,lamp,wp)`. Keep `land.lost()`.
+6. `models.js`. Take their paint and shapes for the aircraft and the bomb (its lit top and dark belly) and put their base colour, roughness and pipe pattern through our `matOver`, `dayLight` and `sent`.
+   Check the skin gain again at once: it was set for the old paint. For rocks take their `granite(...)` with `dayLight(colour, normal, ..., mix(.8,.3,wet), 0., 1.)`, and drop our
+   joints and the granite set. Field walls stay as here.
+7. `town.js`. Keep our `matAt`, `dayLight`, `sent` in both fragments. Add their street light (`lamplight(...)*luxBox.w*...`) to `glow`, not to `c`. Their `buildHarbour` is new and
+   still ends in the old line: `daylight(...)` becomes `dayLight(...)`, the last line `sent(...)`, its lamps the second argument.
+8. `sea.js`. One conflict, the foam: take theirs as it is, since `fill` is still there.
+9. `lights.js`. Take their streak shape and end it with `glowing(shine(c*a))`. Keep `bulbs`, the `points` argument of the three lamp builders, `buildMasts`, and what
+   `buildCars` and `buildBoats` return.
+10. `main.js`. Take their loads (`buildHarbour`, `land.roads`, `land.shore`, `blasts`), camera lean and counts. Keep from here: the light and `sets` loaded before the first material, `Frame` or
+    `PlainFrame`, `points` and `lit`, `finish.render({ scene, camera, air, shade, lights, dt, clock })`, `shaded`, the two `finish.add` calls for the player and the pavement, the `stirs` loop,
+    `finish.cut()` wherever a view or sortie starts, and the lost-context handlers. `blasts.update` goes beside `jet.update`; `blasts.behind(view.depth)` stays in `air`. A round or blast already writes
+    alpha, so the history sees it. Add `buildHarbour`'s boats, if they rock, to the `stirs` loop.
+11. `tools/picture_shots.mjs`. The two sets of options do not overlap (`--rolls`, `--sortie` theirs; `--each`, `--strip`, `--trial`, `--rough`, `--no-float` ours). Keep both.
+12. **Make the light's sky again.** Their `data/sky.webp` was marched again, and lighting that does not match the backdrop is the likeliest fault after the merge:
+    `python tools/finish_light.py --painted rebuild/picture/data/sky.webp`, then `node tools/test_finish_light.mjs`.
+13. Search for what neither side flags: `grep -n "gl_FragColor=vec4(air(" rebuild/picture/*.js` must find only plants, whose alpha is coverage, grass blades
+    and the sea, which send nothing but sky light. Anything else solid must end in `sent(`, or shade and reflections will treat its lamps as sky.
+14. Check, in this order: `node tools/picture_check.mjs [glslang]`; the four `node tools/test_finish_*.mjs`; `node tools/test_flight.mjs`;
+    `python tools/picture_look.py --poses ramp,takeoff,landing` by eye; then a browser, which refuses GLSL that the other two accept:
+    `node tools/picture_shots.mjs --check --poses ramp,takeoff,cloud,bomb,landing,coast-low,town-far --rough`. Then `--trial` and `--fly 60 --hold 400` on the slowest card.
+15. Compare with `out/finish/poses.jpg` and their last pictures. Look again at what is listed next.
 
-| Commit | Files in `rebuild/picture` | What it does |
+### What the picture branch already answers
+
+These points of the review were left alone here because the files that hold them were rebuilt over there, and work on them would be thrown away in the merge.
+Each has to be looked at again afterwards.
+
+| Point | Here | There |
 | --- | --- | --- |
-| 042a884 | all | brings in the picture branch as it stood, its half-float scene and single last pass included |
-| 4375b17 | none | the light's sky made from `data/sky.webp`; run again when that file changes |
-| a6d7dc6 | `glsl.js`, `main.js` | one sky, `sent()` with the sky's share in alpha, `glowing()`, the finished frame in place of the plain one |
-| ba8e008 | `ground.js`, `stage.js`, parts of `glsl.js`, `main.js`, `models.js`, `lights.js` | pavement in two meshes, concrete and asphalt sets, stand-ins for reflections, its own shade under the aircraft taken out |
-| bd95eae | `models.js` | aircraft, bombs, airfield, rocks and field walls under the shared light, metal and granite sets |
-| 349e3c3 | `town.js` | houses and landmarks under the shared light, four surface sets |
-| e8b39da | `land.js` | turf, heath, sand, asphalt and granite close to |
-| 1be1cc8 | `lights.js` | cars and boats under the shared light, lamps as light laid over |
-| ea9b049 | `ground.js`, `sea.js`, `clouds.js` | grass, foam and cloud brought to the same level |
-| a7e27b6 | `main.js` | a switch for every part, a film and a timing trial |
-| 91a05ab | `main.js` | the reflecting stand-in passes the depth test (it never did before) |
-| ba3cdf1 | `ground.js` | a choice between two surfaces that a browser accepts |
-| 409f286, a8b12cb | `ground.js`, `land.js` | the near surface stops where it cannot be seen |
-| 150b1d2, 59e23ff | `main.js` | the normal level, and the glow |
-| c3d09a8 | `land.js`, `paving.js`, `main.js` | land and pavement come back after a lost graphics context |
-
-Conflicts to expect: `glsl.js` (the old `skyAt`, `fill` and the `sky` uniform are gone), the end of every fragment shader (it must call
-`sent()` or `glowing()`), and `main.js` where the frame is made.
-
-A trial merge against the picture branch at c6ee8b0, which came after the merge above, conflicts in `glsl.js`, `ground.js`, `land.js`,
-`main.js`, `models.js`, `sea.js` and `tools/picture_shots.mjs`. That commit reworks the wet runway, the paint, foam, haze and cloud, so in those files take
-its look first and lay the lighting calls of this list over it. It may also need the light's sky made again.
+| Wet runway at landing: silver patches that run towards the eye | an even mid grey, 69 78 90 on the concrete | c6ee8b0, b7b2528: slab by slab film, torn threads |
+| Reef mounds brown beside grey blocks | joints made quieter, mounds unchanged | 16983e6, 4405cdf: one granite for both |
+| Small clouds browner than the deck | unchanged | fab439b, c6ee8b0 |
+| Time inside thick cloud (below) | unchanged; it is the build's own cost | not answered: `clouds.js` takes steps .7 as long inside a bank there, so it may cost more. Measure the hard flight first |
 
 ## Rules for a new object
 
 - Solid: `material({ surfaced: true, ... })`, light from `dayLight`, last line `gl_FragColor=sent(sky light, its own light, wp)`.
 - A choice between two `Surface` values is an `if`, never `?:`. The offline compiler takes it and WebGL does not.
-- `matAt` stops at a pixel of 15 to 25 cm. Past that it costs and shows nothing.
+- `matAt` stops where a pixel is 4 to 16 cm wide, by surface. Past that it costs and shows nothing.
 - Laid over the picture: the `OVER` or `GLOWING` blend, and alpha says how much of the pixel it covers.
-- Something that moves by itself: `finish.add(object, { moves: true })`.
+- A lamp: into `points` with the `LAST` blend. `bulbs(scene, points, {...})` in `lights.js` gives the options for its material.
+- Something that moves as a solid body: `finish.add(object, { moves: true })`. Something that moves inside its own shader: `{ stirs: true }`.
+- Wet ground that should reflect: `finish.add(mesh, { surface, reach })`, and `surface` must ask for no more mirror than its first material laid on.
 
 ## Still on the bridge
 
 - Plants keep the light baked into their atlas, and shade falls on all of it.
 - Grass blades, sea, cloud and spray take their light from the one sky but not from `dayLight`. The sea keeps its own mirror sum.
-- The sea has no screen reflections, and cars and boats do not tell the frame how they move.
+- The sea has no screen reflections. In flight cars and boats are blurred as if they stood still.
 - Lamps leave no depth, so the wet ground shows lit windows and hangars but not runway lamps, apart from the streaks drawn by hand.
 
 ## Switches
 
-`?finish=off|phone|normal|high` and `?off=light,materials,shade,reflect,temporal,blur,bloom,exposure`; the same names in `slice.set({...})`.
-`tools/picture_shots.mjs --each` photographs them, `--trial` times them, `--rough` changes the size and loses the context.
-`light` turns off its reflections only; `finish=off` is the old last pass over the new light, not the old picture.
+`?finish=off|phone|normal|high` and `?off=light,materials,shade,reflect,temporal,blur,bloom`; the same names in `slice.set({...})`.
+`tools/picture_shots.mjs --each` photographs them, `--strip` writes frames that follow one another, `--trial` times them, `--rough` changes the size and loses the context
+and reads every frame from the moment it is back, `--no-float` hides full float targets.
+`light` turns off its reflections only.
 
 ## Cost
 
-GTX 1660, 1920 x 1080, the normal level, milliseconds for a frame. "Before" is `finish=off`: the new light and materials with the plain last pass.
-"Bare" has every part switched off, inside the finished frame. The first three columns are from alternating trials, the last from a held pose of 400 frames.
+GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and
+materials with the plain last pass. The last column comes from alternating trials at the normal level and sets everything against the same frame with every part off.
 
-| Pose | All, median / 95th | Bare | Before | Held, median / 95th |
+| Pose | Off | Normal | High | Phone | The finish: all parts on less all off |
+| --- | --- | --- | --- | --- | --- |
+| ramp | 9.5 / 10.1 | 12.0 / 12.5 | 11.9 / 12.5 | not timed | 3.4 |
+| takeoff | 10.9 / 11.5 | 13.4 / 14.0 | 13.5 / 14.0 | not timed | 3.8 |
+| cloud | 11.4 / 11.9 | 14.1 / 16.6 | 14.1 / 16.8 | not timed | 2.2 |
+| bomb | 8.4 / 9.0 | 9.3 / 9.9 | 9.4 / 9.9 | not timed | 1.9 |
+| landing | 9.3 / 9.9 | 11.3 / 11.7 | 10.9 / 11.5 | not timed | 3.8 |
+| coast-low | 9.8 / 10.3 | 11.7 / 12.2 | 11.6 / 12.2 | not timed | 2.9 |
+| town-far | 10.6 / 11.0 | 12.6 / 13.1 | 12.6 / 13.1 | not timed | 1.8 |
+
+| Flight, 3,600 frames | Off | Normal | High | Phone |
 | --- | --- | --- | --- | --- |
-| ramp | 13.6 / 14.4 | 8.7 | 10.3 | 13.2 / 13.8 |
-| takeoff | 15.3 / 21.0 | 9.9 | 11.2 | 14.7 / 17.8 |
-| cloud | 13.7 / 16.5 | 11.5 | 11.7 | 13.6 / 14.5 |
-| bomb | 9.7 / 10.5 | 7.8 | 7.8 | 9.4 / 10.0 |
-| landing | 12.2 / 14.6 | 8.3 | 9.4 | 11.5 / 12.0 |
-| coast-low | 12.1 / 13.4 | 9.3 | 10.0 | 11.5 / 12.1 |
-| town-far | 11.5 / 12.3 | 9.8 | 9.9 | 12.3 / 12.8 |
+| plain | 9.1 / 11.1 / 14.9, 29 over 16 | 10.8 / 13.3 / 16.1, 36 over 16 | 10.8 / 13.1 / 16.6, 39 over 16 | not timed |
+| hard | 9.1 / 22.7 / 27.9, 364 over 16 | 10.6 / 26.1 / 30.9, 420 over 16 | 10.6 / 25.9 / 30.4, 422 over 16 | not timed |
 
-What each part costs is the frame with it less the frame without it. Dearest at take-off: materials 1.5, reflections 1.3, shade 1.2, blur 1.2, history .7,
-light's reflections .3, glow and exposure nothing that can be told from noise.
+| Dearer by | light | materials | shade | reflect | temporal | blur | bloom |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ramp | 0.2 | 0.9 | 0.8 | 0.0 | 0.8 | 0.3 | 0.3 |
+| takeoff | 0.2 | 0.7 | 0.9 | -0.0 | 0.6 | 1.0 | 0.2 |
+| cloud | -0.1 | 0.0 | 0.7 | 0.0 | 0.6 | 0.5 | 0.3 |
+| bomb | -0.1 | -0.1 | 0.3 | -0.2 | 0.5 | 0.5 | 0.2 |
+| landing | 0.1 | 1.1 | 0.7 | -0.0 | 0.6 | 0.9 | 0.2 |
+| coast-low | 0.1 | 0.6 | 0.6 | 0.1 | 0.7 | 0.9 | 0.4 |
+| town-far | 0.0 | -0.1 | 0.4 | 0.0 | 0.6 | 0.4 | 0.2 |
 
-The trials were taken with 8 blur steps at the normal level, except that take-off was taken again with 12 and gave the same; the held poses have 12.
-"Before" already holds the new light and materials, so it understates the finish. The build as it was before the join has not been timed.
+The last table is the frame with a part less the frame without it, at the normal level; a tenth or two either way is noise. Flights are median / 95th / 99th.
+Allowed: 4 ms for the finish and 16 ms for the build at the 95th percentile.
 
-Two limits are not met. Take-off passes 16 ms at the 95th percentile, and the finish there costs 4.1 ms over the plain frame and 5.4 over the bare one,
-against 4 allowed. The ramp is 4.9 over the bare one.
+The hard flight does not keep to 16 ms. Its first sixth runs inside the cloud bank, where the walk through the cloud alone takes the frame past 16 with the finish off as well
+(medians of the six legs, off then normal: [20.2, 8.8, 9.7, 8.4, 8.9, 9.8] and [23.5, 10.1, 12, 9.9, 10.4, 11.6]). The finish adds 2 to 3 ms to that. It has to be put right in `clouds.js`, or the limit restated for thick cloud.

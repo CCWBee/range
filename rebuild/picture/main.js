@@ -115,7 +115,12 @@ function draw(dt = 0) {
   was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was;
 }
 // Sparing the light that is not the sky's is the frame's to do, so the shade is not told of it.
-const shaded = (view) => shade.render(renderer, { depth: view.solid, camera: view.camera });
+// It goes out between 150 and 250 m above the ground: past that all it finds is the joint of wing and body, for the price of the rest.
+const full = { ...shade.strength };
+const shaded = (view) => {
+  const { x, y, z } = view.camera.getWorldPosition(high), k = 1 - THREE.MathUtils.smoothstep(y - Math.max(SEA, groundHeight(x, z)), 150, 250);
+  for (const n in full) shade.strength[n] = full[n] * k; return shade.render(renderer, { depth: view.solid, camera: view.camera });
+}, high = V3();
 // A view that stands still is drawn until the running picture has settled.
 function photograph() { finish.cut?.(); for (let i = plainly ? 1 : 24; i > 0; i--) draw(); }
 // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
