@@ -81,7 +81,7 @@ Forty spheres, five surfaces (white paint, grey paint, half metal, steel, copper
 | White surface under an even white sky, any roughness, any metalness | gives back all of it, to 0.1 per cent |
 | White surface under a dome of equal lamps, roughness 0.3 and up | 99.8 to 100.1 per cent; 99.2 to 100.6 within 9 degrees of edge on |
 | Bumped spheres, where the check against `G` acts | half to three quarters of the error left, against rays |
-| Nine harmonics against the full sum | within 3.2 per cent of the mean light |
+| Nine harmonics against the full sum | within 5.1 per cent of the mean light |
 | Cube levels at roughness 0.67 and 1 against the lobe summed again | within 2.6 and 1.7 per cent |
 | Split-sum table against its integral | within 0.0034 |
 | Opening against deck | 6.4 to 1 in the sharp sky |

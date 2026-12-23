@@ -107,6 +107,16 @@ try {
         console.log('each', name); save();
       }
     }
+    // Changes of size and a lost graphics context: how light the picture is on the first frames after each, against before.
+    if (flag('--rough')) {
+      const light = async () => run(`(()=>{const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d');slice.draw(1/60);x.drawImage(slice.renderer.domElement,0,0,96,54);const d=x.getImageData(0,0,96,54).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return +(n/d.length*4/3).toFixed(2)})()`);
+      const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId); await sleep(400); };
+      await run("slice.pose('takeoff')"); const r = report.rough = { before: await light(), sizes: [] };
+      for (const [w, h] of [[960, 540], [1600, 900], [1, 1], [width, height]]) { await size(w, h); r.sizes.push([w, h, await light(), await light()]); }
+      await run(`(async()=>{const e=slice.renderer.getContext().getExtension('WEBGL_lose_context');e.loseContext();await new Promise(r=>setTimeout(r,500));slice.draw(1/60);e.restoreContext();await new Promise(r=>setTimeout(r,8000));})()`);
+      r.restored = [await light(), await light()]; await run("slice.pose('takeoff')"); r.settled = await light(); png('restored', await run('slice.grab()')); console.log('rough', JSON.stringify(r)); save();
+      if (r.sizes.some(([w, , a, b]) => w > 1 && (Math.abs(a - r.before) > 4 || Math.abs(b - r.before) > 4))) { failed = true; console.log('FAIL a change of size changes the light of the picture'); }
+    }
     if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
