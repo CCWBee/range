@@ -38,7 +38,7 @@ void main(){
  // little greyer than the sky sends it.
  vec3 light=fill(N)*mix(.30,1.,ao),o=day.diffuse+day.specular*(1.+1.9*painted)*(1.+.7*ringed),own=vec3(0.);
  if(ours){
-  float more=mix(1.3,4.1,smoothstep(-1.,0.,N.y))+1.5*sat(N.y);
+  float more=mix(1.3,4.1,smoothstep(-1.,0.,N.y))+1.5*sat(N.y)+2.4*(1.-abs(N.y));
   // A bomb is small and dark, and is told from the ground by its lit top and black belly.
   if(craft<.9)more*=mix(.30,3.6,smoothstep(-.45,.75,N.y));
   o+=day.diffuse*(vec3(1.31,.96,.78)*more-1.);
