@@ -93,4 +93,4 @@ It holds 91 MB of graphics memory, 23 MB on a phone.
   shows as the per-sphere spread above, worst for bare metal at roughness 0.2 to 0.45. Wet ground needs its long streaks from the reflection pass or from `dayLamp`.
 - `slot` keeps the opening's outline as the picture build has it. This light only decides how bright each part of it is: strongest at headings 24 and 263, dim at 330.
 - Nothing here sets exposure. At the proof page's 1.12 the aircraft's upper wing and the deck come out darker and a little greyer than the old build and the concept
-  frames; the last pass has to lift them, and the light keeps enough above white for the opening to hold its colour.
+  frames; the last pass has to lift them. The brightest part of the opening is already paler than the concept at that setting.
