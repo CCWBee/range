@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-globalThis.fetch = async (u) => { const b = readFileSync(fileURLToPath(u)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b) }; };
+globalThis.fetch = async (u) => { const b = readFileSync(fileURLToPath(u)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b), blob: async () => b }; };
+globalThis.createImageBitmap ||= async () => ({ width: 1, height: 1 });
 const here = new URL('../rebuild/picture/', import.meta.url), data = new URL('data/', here).href;
 const THREE = await import('../vendor/three.module.js'), M = await import('../rebuild/picture/models.js'), S = await import('../rebuild/picture/sea.js'), L = await import('../rebuild/picture/land.js'), C = await import('../rebuild/picture/clouds.js'), G = await import('../rebuild/picture/ground.js'), T = await import('../rebuild/picture/town.js'), I = await import('../rebuild/picture/lights.js'), P = await import('../rebuild/picture/paving.js'), F = await import('../rebuild/picture/frame.js');
 let bad = 0; const ok = (name, pass, note = '') => { console.log(`${pass ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!pass) bad++; };
@@ -18,6 +19,8 @@ const shared = new URL('../rebuild/shared/town/', import.meta.url).href, town = 
 T.buildLandmarks(scene, town); I.buildFieldLamps(scene, table); const lamps = I.buildTownLamps(scene, { ...town, rooms: houses.rooms }); lamps.update(new THREE.Vector3(0, 100, 0), 1); I.buildCars(scene, traffic.rows, traffic.roads, 3000); I.buildBoats(scene, town.berths); I.buildStreaks(scene, town.streaks);
 const used = traffic.rows.start.reduce((n, v, i) => Math.max(n, v + traffic.rows.count[i]), 0); let low = 0; for (let i = 0; i < used; i++) if (traffic.roads[i * 4 + 1] / 256 - 100 < -83) low++; ok('no car drives under the sea', !low, `${low} of ${used} road points`);
 const clouds = new C.Clouds(null); scene.add(clouds.lay, clouds.walk); ok('the approach is clear of cloud', clouds.thickness(new THREE.Vector3(11, 460, 900)) === 0); ok('the left-hand bank is solid', clouds.thickness(new THREE.Vector3(-1250, 960, 8250)) > 0);
+const { loadBlasts } = await import('../rebuild/picture/blast.js'), blasts = await loadBlasts(scene, field), eye = new THREE.PerspectiveCamera(); eye.position.set(0, 10, 60); eye.updateMatrixWorld();
+for (const n of ['fuel', 'soil', 'water']) { blasts.start(n, new THREE.Vector3(), 0); blasts.update(eye, 1); ok(`${n} blast has puffs`, blasts.mesh.visible, `${blasts.mesh.geometry.instanceCount}`); blasts.update(eye, 60); ok(`${n} blast ends`, !blasts.mesh.visible); }
 const land = new L.Land(scene, new URL('land/', here).href);
 let triangles = 0; const materials = new Map();
 scene.traverse((o) => {

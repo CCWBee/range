@@ -1,6 +1,6 @@
 // Everything that stands on the ground or flies: models from the kit, the aircraft, plants, rocks and walls.
 import * as THREE from '../../vendor/three.module.js';
-import { material, SEA } from './glsl.js';
+import { GRANITE, material, SEA } from './glsl.js';
 import { COVER, inCloud } from './clouds.js';
 import { MOUNTS } from './mounts.js';
 
@@ -141,7 +141,7 @@ export class Jet {
     }
     for (const p of MOUNTS.bombs) { const b = assemble(kit, 'bomb', pick); b.position.set(...p); this.root.add(b); (this.stores ||= []).push(b); }
     for (const p of MOUNTS.missiles) { const a = assemble(kit, 'asraam', pick); a.position.set(...p); this.root.add(a); }
-    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.32, .26, .12].map((a, i) => a + d.c[i] * .9 + (d.c[0] + d.c[1] + d.c[2]) * .12), rough: .5 }); }); this.loose.visible = false; scene.add(this.loose);
+    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.50, .46, .28].map((a, i) => a + d.c[i] * .9 + (d.c[0] + d.c[1] + d.c[2]) * .12), rough: .5 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = MOUNTS.pipes.map(([x, y, z]) => {
@@ -260,18 +260,11 @@ export function buildRocks(scene, made, data, { reach = 2600, close = 380 } = {}
   const f = new Float32Array(data), n = f.length / 6, m = material({
     vertexShader: `attribute vec3 color;attribute vec4 spot;attribute float turn;varying vec3 wp,wn,q;varying float ao,seed;
 void main(){float c=cos(turn),s=sin(turn);vec3 p=position,k=normal;p.xz=mat2(c,s,-s,c)*p.xz;k.xz=mat2(c,s,-s,c)*k.xz;seed=fract(turn*3.7);float tall=.75+.55*seed;p.y*=tall;k=normalize(vec3(k.x,k.y/tall,k.z));wp=spot.xyz+p*spot.w;wn=k;q=position*spot.w+seed*70.;ao=color.r;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp,wn,q;varying float ao,seed;
+    fragmentShader: GRANITE + `varying vec3 wp,wn,q;varying float ao,seed;
 void main(){
- vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel;vec3 w=abs(N);w=w*w*w;w/=w.x+w.y+w.z;
- // Seen square on from whichever side a face looks, so nothing is drawn out down a wall.
- vec2 u=w.x>w.y&&w.x>w.z?q.zy:w.y>w.z?q.xz:q.xy;
- float big=fbmOver(u*.55+seed*9.,4,foot*.55),grain=fbmOver(u*4.3,4,foot*4.3),joint=1.-smoothstep(.015,.05+foot*1.5,abs(noise(u*vec2(.42,.9)+3.)+.25*big))*1.;
- float high=wp.y-SEA,tide=high+.9*big;
- vec3 c=mix(vec3(.150,.132,.124),vec3(.215,.188,.172),sat(.5+big))*(1.+.42*grain)*(1.-.50*joint*sat(1.5-foot*4.));
- c=mix(c,vec3(.175,.160,.098),smoothstep(.10,.45,big+.3*grain)*smoothstep(5.,9.,tide)*sat(N.y)*.55);
- float wet=(1.-smoothstep(1.6,4.6,tide));c*=mix(1.,.30,wet);c=mix(c,vec3(.022,.026,.018),(1.-smoothstep(.7,2.0,tide))*.7);
- vec3 n=normalize(N+(vec3(grain,big,-grain)*.28)*sat(1.4-foot*3.));
- vec3 o=c*fill(n)*mix(.16,1.,ao*ao)*2.1;
+ vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel;
+ vec3 n=N;vec4 g=granite(wp,n,foot);float wet=g.a;
+ vec3 o=g.rgb*fill(n)*mix(.16,1.,ao*ao)*2.1;
  vec3 R=reflect(V,n);float F=.03+.6*pow(1.-sat(-dot(V,n)),4.);o+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),mix(6.4,4.4,wet))*F*mix(.18,.85,wet)*ao;
  gl_FragColor=vec4(air(o,wp),1.);}`,
   }), sets = [];

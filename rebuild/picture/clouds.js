@@ -33,12 +33,14 @@ export function layBanks() {
     [-2700, 1050, 3500, 900, 260, 1100, 1.15], [2900, 1120, 1700, 1000, 230, 900, 1.1],
     [4700, 900, -9300, 1500, 105, 620, 1.05], [2300, 1010, -9700, 900, 80, 460, .8], [7000, 1130, -6700, 700, 90, 1100, .9],
   ];
-  for (let k = 0; k < 34; k++) {
+  for (let k = 0; k < 19; k++) {
     const a = r() * 6.283, d = 3400 + 8200 * Math.sqrt(r()), x = 600 + Math.cos(a) * d, z = -2600 + Math.sin(a) * d, y = 820 + r() * 560, big = .6 + r(), s = [700 * big + 260, 95 + 105 * big, 560 * big + 240, .62 + .42 * r()];
     if (Math.abs(x - 11) < 1700 + Math.max(0, z) * .35 && z > -2600) continue;
     // The bright quarter beyond the runway is kept for the long low banks above.
     if (z < -2600 && Math.abs(Math.atan2(x, -z - 1500) - .50) < .62) continue;
-    list.push([x, y, z, ...s]);
+    // Never one lump on its own: a bank, and torn pieces of it strung out down the wind at other heights, thinner and thinner.
+    list.push([x, y, z, ...s]); const turn = .5 + 1.1 * r(), off = Math.cos(turn), on = Math.sin(turn);
+    for (let j = 1, along = 0; j < 4; j++) { const f = 1 - j * .2 + .2 * r(), way = j % 2 ? 1 : -1; along = (s[0] * .75 + s[0] * f * .55) * Math.ceil(j / 2) * way; list.push([x + off * along, y + (r() - .35) * 190, z + on * along + (r() - .5) * 500, s[0] * f, s[1] * (.45 + .5 * r()), s[2] * f * .8, s[3] * (.86 - .13 * j)]); }
   }
   return list;
 }
@@ -226,8 +228,8 @@ void main(){
   float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body*=.55+.45*smoothstep(.0,1.6,x);body-=.14;if(body<0.)continue;
   vec3 w=vec3(p.x*.085-p.x/sqrt(1.+p.x*p.x)*p.y*.07,p.y*.13-time*.10+x*x/(1.+x)*.05,p.z*.046-time*1.05);
   float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
-  float A=1.-exp(-q*s*.62*power);
-  vec3 l=sky_*(.50+.42*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
+  float A=1.-exp(-q*s*.95*power);
+  vec3 l=sky_*(.62+.50*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
   c+=T*A*l;T*=1.-A;
  }
  float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,

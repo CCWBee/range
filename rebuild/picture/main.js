@@ -15,6 +15,8 @@ import { Squeeze } from './squeeze.js';
 import { Paving } from './paving.js';
 import { Frame } from './frame.js';
 import { Clouds, loadVolume, buildSpray } from './clouds.js';
+import { loadBlasts } from './blast.js';
+import { MOUNTS } from './mounts.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rad = THREE.MathUtils.degToRad;
 const $ = (id) => document.getElementById(id), canvas = $('view'), say = (text) => { $('say').textContent = text; $('say').hidden = !text; };
@@ -67,14 +69,14 @@ const [sky, kit, made, paint, shade, far, near, place, volume, verge, fieldLamps
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 shared.sky.value = sky;
-buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves });
+buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
 const pavement = buildPavement(scene, place, shade, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
 renderer.info.autoReset = false;
 buildFieldLamps(scene, fieldLamps);
-let plants = null, rocks = null; const moving = [];
+let plants = null, rocks = null, blasts = null; const moving = [];
 
 // ---- the camera ------------------------------------------------------------------------------------
 const rig = { heading: 0, pitch: 0, offset: V3(), fresh: true };
@@ -96,13 +98,13 @@ let clock = 0, uploads = 1;
 function draw() {
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
-  jet.update(flight); wetWork(flight, clock, pavement, spray);
+  jet.update(flight); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock);
   let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
   renderer.info.reset();
   was = performance.now(); finish.render({ scene, camera, air }); ready(2); cost.scene = performance.now() - was;
 }
 // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
-function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
+function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; blasts?.behind(view.depth); view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
 // Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
 const cost = { land: 0, scene: 0 }, queue = [], corner = new THREE.WebGLRenderTarget(1, 1);
 function ready(n) {
@@ -126,10 +128,12 @@ let held = false;
 const putAt = (p) => { stage(flight, p); rig.fresh = true; }, look = (p) => frame(camera, flight, p);
 // Holds one of the fixed views once everything it needs has arrived.
 async function pose(name) {
+  blasts?.clear();
   const p = POSES[name]; if (!p) throw new Error(`No pose called ${name}. The poses are ${Object.keys(POSES).join(', ')}.`);
   held = true; clock = 40; putAt(p); look(p); jet.root.visible = true; jet.loose.visible = !!p.loose;
-  if (p.loose) { jet.loose.position.set(...p.loose).applyQuaternion(flight.attitude).add(flight.position); jet.loose.quaternion.setFromEuler(new THREE.Euler(rad(-30), -rad(p.heading) + rad(42), 0, 'YXZ')); }
-  for (const s of jet.stores) s.visible = true;
+  if (p.loose) { jet.loose.position.set(...p.loose).applyQuaternion(flight.attitude).add(flight.position); jet.loose.quaternion.setFromEuler(new THREE.Euler(rad(-7), -rad(p.heading), 0, 'YXZ')); }
+  // The one that has just gone is no longer on its rack.
+  jet.stores.forEach((s, i) => { s.visible = !(p.loose && i === 0); });
   $('read').hidden = true; say(''); const settled = await settle(); draw(); draw();
   return { name, settled, ...measure() };
 }
@@ -190,7 +194,7 @@ async function hold(name, frames = 300) { await pose(name); const r = await time
 
 // ---- flying ----------------------------------------------------------------------------------------
 const keys = {}, aim = { active: false, direction: V3(0, 0, -1), x: 0, y: 0 };
-addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = true; if (e.code === 'KeyG') flight.gear = !flight.gear; if (e.code === 'KeyR') restart(); if (/Arrow|Space/.test(e.code)) e.preventDefault(); });
+addEventListener('keydown', (e) => { if (e.repeat) return; keys[e.code] = true; if (e.code === 'KeyG') flight.gear = !flight.gear; if (e.code === 'KeyR') restart(); if (e.code === 'KeyF') release(); if (/Arrow|Space/.test(e.code)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') canvas.requestPointerLock?.(); else { aim.id = e.pointerId; aim.px = e.clientX; aim.py = e.clientY; canvas.setPointerCapture(e.pointerId); } });
 const steer = (dx, dy, k) => { aim.active = true; aim.x = clamp(aim.x + dx * k, -.75, .75); aim.y = clamp(aim.y - dy * k, -.6, .6); };
@@ -201,9 +205,22 @@ const pull = (e) => { const r = lever.getBoundingClientRect(); flight.setThrottl
 lever.addEventListener('pointerdown', (e) => { lever.setPointerCapture(e.pointerId); pull(e); }); lever.addEventListener('pointermove', (e) => { if (e.buttons) pull(e); });
 if (matchMedia('(pointer: coarse)').matches) lever.style.display = 'block';
 
-function restart() { flight.reset(); held = false; clock = 0; aim.active = false; aim.x = aim.y = 0; rig.fresh = true; jet.root.visible = true; jet.loose.visible = false; say(''); $('read').hidden = false; }
+// A bomb let go keeps the aircraft's speed, falls along its own path and bursts where that meets the ground or the sea.
+const falling = { on: false, next: 0, speed: V3(), turn: new THREE.Matrix4() };
+function release() {
+  if (falling.on || falling.next >= jet.stores.length || flight.onGround || flight.crashed) return;
+  const rack = MOUNTS.bombs[falling.next]; jet.stores[falling.next++].visible = false; jet.loose.position.set(...rack).applyQuaternion(flight.attitude).add(flight.position);
+  falling.speed.copy(flight.velocity).add(V3(0, -3, 0).applyQuaternion(flight.attitude)); falling.on = jet.loose.visible = true;
+}
+function burst(kind, x, z) { const y = groundHeight(x, z), wet = y < SEA; blasts?.start(wet ? 'water' : kind, V3(x, Math.max(y, SEA), z), clock); }
+function fall(dt) {
+  if (!falling.on) return; const b = jet.loose, v = falling.speed; v.y -= 9.81 * dt; v.multiplyScalar(1 - .012 * dt); b.position.addScaledVector(v, dt);
+  b.quaternion.setFromRotationMatrix(falling.turn.lookAt(V3(), v, V3(0, 1, 0)));
+  if (b.position.y <= Math.max(groundHeight(b.position.x, b.position.z), SEA)) { falling.on = b.visible = false; burst('soil', b.position.x, b.position.z); }
+}
+function restart() { falling.on = false; falling.next = 0; for (const s of jet.stores) s.visible = true; blasts?.clear(); wrecked = false; flight.reset(); held = false; clock = 0; aim.active = false; aim.x = aim.y = 0; rig.fresh = true; jet.root.visible = true; jet.loose.visible = false; say(''); $('read').hidden = false; }
 const axis = (a, b) => (a ? 1 : 0) - (b ? 1 : 0);
-let last = 0, owed = 0, text = ''; const was = V3(0, 1e6), here = V3(), wasTurned = new THREE.Quaternion(), turned = new THREE.Quaternion();
+let wrecked = false, last = 0, owed = 0, text = ''; const was = V3(0, 1e6), here = V3(), wasTurned = new THREE.Quaternion(), turned = new THREE.Quaternion();
 function tick(now) {
   requestAnimationFrame(tick); if (held) { last = now; return; }
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; owed += dt; clock += dt;
@@ -216,7 +233,7 @@ function tick(now) {
   // Drawn between the last two steps, so the ground passes evenly at any refresh rate; then put back.
   here.copy(flight.position); turned.copy(flight.attitude); const part = owed * 120;
   if (here.distanceToSquared(was) < 100) { flight.position.lerpVectors(was, here, part); flight.attitude.slerpQuaternions(wasTurned, turned, part); }
-  chase(dt); draw(); flight.position.copy(here); flight.attitude.copy(turned);
+  fall(dt); if (flight.crashed && !wrecked) { wrecked = true; burst('fuel', flight.position.x, flight.position.z); } chase(dt); draw(); flight.position.copy(here); flight.attitude.copy(turned);
   const next = [Math.round(flight.ias * 2.23694), Math.round((flight.position.y - SEA) * 3.28084 / 10) * 10, Math.round(flight.throttle * 100)], joined = next.join();
   if (joined !== text) { text = joined; $('speed').textContent = next[0]; $('height').textContent = next[1]; $('power').textContent = next[2]; lever.firstElementChild.style.bottom = `${flight.throttle / ceiling * (lever.clientHeight - 40)}px`; lever.setAttribute('aria-valuenow', next[2]); }
   if (flight.crashed) say(phone ? 'Crashed. Tap to start again.' : 'Crashed. Press R to start again.');
@@ -224,7 +241,7 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, follow, fly, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
+window.slice = { pose, view, follow, get blasts() { return blasts; }, clock: () => clock, release, fly, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }
@@ -238,5 +255,6 @@ buildLandmarks(scene, built, { detail: !phone });
 moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }), buildStreaks(scene, built.streaks), buildBoats(scene, built.berths));
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
 rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
+blasts = await loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }); textures.push(['smoke', blasts.bytes]);
 const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); moving.push(buildCars(scene, traffic.rows, traffic.roads, TIER.cars));
 enlist(); window.slice.ready = true;

@@ -1,7 +1,7 @@
 // The sea and the sky behind everything. The water is a sum of waves in unrelated directions, so it never
 // repeats; a wave too short for the pixel it falls in is taken out and given back as roughness.
 import * as THREE from '../../vendor/three.module.js';
-import { material, seeded, SEA } from './glsl.js';
+import { material, seeded, SEA, SHORE } from './glsl.js';
 
 export function buildSky(scene, volume = null) {
   const geometry = new THREE.BufferGeometry();
@@ -58,13 +58,8 @@ export function buildSea(scene, far, near, { waves = 24 } = {}) {
   const m = material({
     uniforms: { shoreFar: { value: far }, shoreNear: { value: near }, centre: { value: new THREE.Vector2() } },
     vertexShader: `varying vec3 wp;uniform vec2 centre;void main(){wp=vec3(position.x+centre.x,${SEA.toFixed(1)},position.z+centre.y);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp;uniform sampler2D shoreFar,shoreNear;
-vec3 shoreAt(vec2 p){
- vec2 a=(p-vec2(-7000.,-14000.))/20000.,b=(p-vec2(-4200.,-1000.))/8192.;
- vec2 e=min(b,1.-b),g=min(a,1.-a);bool inner=min(e.x,e.y)>.004;
- vec3 t=vec3(1.,0.,1.);if(inner)t=textureLod(shoreNear,b,0.).rgb;else if(min(g.x,g.y)>=0.)t=textureLod(shoreFar,a,0.).rgb;
- float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*(inner?260.:600.),t.gb);}
-// Foam lies in a net of torn threads, not in blots.
+    fragmentShader: `varying vec3 wp;
+${SHORE}// Foam lies in a net of torn threads, not in blots.
 float foamNet(vec2 p,int n){float s=0.,a=.5;p+=vec2(noise(p*.6+5.),noise(p*.6+25.))*.7;for(int i=0;i<n;i++){float k=noise(p);s+=a*(1.-3.2*abs(k));p=TURN*p+7.3;a*=.55;}return s*.9;}
 vec2 slope=vec2(0.),q,vh;float lost=0.,crest=0.,along,across,group;
 void wave(vec2 k,float A,float om,float ph){
@@ -91,7 +86,7 @@ void main(){
  vec3 R1=normalize(R+vec3(0,lift*.7,0)),R2=normalize(R+vec3(0,lift*2.4+.015,0));
  float lod=clamp(log2(sigma*820.+1.),0.,7.);
  vec3 mirror=.55*skyAt(R1,lod)+.45*skyAt(R2,lod+.7);
- vec3 body=mix(vec3(.0085,.0165,.0225),vec3(.026,.040,.040),exp(-max(off,0.)/70.)*(1.-.4*rocky));
+ vec3 body=mix(vec3(.0085,.0165,.0225),vec3(.026,.040,.040),exp(-max(off,0.)/70.)*(1.-.72*rocky));
  body*=.8+2.4*max(0.,crest);
  vec3 c=mix(body,mirror,F);
  // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
@@ -111,14 +106,14 @@ void main(){
   float surf=line*(1.-smoothstep(45.,120.,o))*(1.-rocky)*(.75+.7*lace);
   surf=max(surf,(1.-rocky)*(1.-smoothstep(0.,9.,o-3.+5.*sin(time*.4+big*5.)))*(.55+lace));
   float swell=.5+.5*sin(time*.5+big*6.+off*.10);
-  float torn=rocky*(1.-smoothstep(0.,15.+22.*max(0.,big+.3*mid),off-4.*swell))*(.36+.32*swell+.95*lace+.35*mid);
-  torn+=rocky*(1.-smoothstep(6.,75.,off))*smoothstep(.12,.75,lace+.75*big+.35*mid-.12)*.42;
-  white=sat(max(smoothstep(.12,.75,surf),smoothstep(.12,1.05,torn)))*mix(.5,1.,sh.z);
+  float torn=rocky*(1.-smoothstep(1.,11.+30.*max(0.,big+.4*mid),off-4.*swell))*(.62+.34*swell+.95*lace+.40*mid+.5*big);
+  torn+=rocky*(1.-smoothstep(6.,75.,off))*smoothstep(.16,.62,lace+.75*big+.35*mid-.12)*.40;
+  white=sat(max(smoothstep(.12,.75,surf),smoothstep(.24,.92,torn)))*mix(.5,1.,sh.z);
  }
  // A few crests break out at sea where the wind is strongest.
  float spot=noise(p*vec2(.085,.19)+vec2(time*.04,time*.20))+.45*noise(p*.021+7.)+.30*lane;
  if(spot>.55&&along<9.){float torn=foamNet(p*vec2(.30,.55)+vec2(0.,time*.15),4);white=max(white,smoothstep(.75,1.5,spot+.6*torn)*(1.-smoothstep(2.,9.,along))*.5);}
- c=mix(c,fill(vec3(0,1,0))*vec3(1.42,1.36,1.28),sat(white)*.88);
+ c=mix(c,fill(vec3(0,1,0))*vec3(1.75,1.72,1.68),sat(white)*.92);
  gl_FragColor=vec4(air(c,wp),1.);
 }`,
   });

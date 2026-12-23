@@ -1,14 +1,14 @@
 // The painted island: a quadtree of tiles, each with its own heights and its own picture, fetched as the
 // view needs them. A tile stays on screen until every tile that replaces it has arrived.
 import * as THREE from '../../vendor/three.module.js';
-import { material } from './glsl.js';
+import { GRANITE, SHORE, material } from './glsl.js';
 
 const N = 65, X0 = -7000, Z0 = -14000, SPAN = 20000;
 
 const VERTEX = `
 attribute float h;varying vec3 wp;varying vec2 uvp;uniform vec3 place;
 void main(){uvp=position.xz;wp=vec3(place.x+position.x*place.z,h,place.y+position.z*place.z);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
-const FRAGMENT = `
+const FRAGMENT = GRANITE + SHORE + `
 varying vec3 wp;varying vec2 uvp;uniform sampler2D map,luxMap,luxTint;uniform highp usampler2D luxIndex;uniform vec4 luxBox;uniform vec3 place;
 // What the lamps throw on the ground here, in lux, and its colour: pages of 62 texels that carry their neighbours' border.
 vec3 lamplight(vec2 p){
@@ -17,28 +17,46 @@ vec3 lamplight(vec2 p){
  vec2 at=vec2(float(k%32u),float(k/32u))*64.+u-page*62.+1.;float lux=textureLod(luxMap,at/vec2(textureSize(luxMap,0)),0.).r;
  float t=textureLod(luxTint,(p-luxBox.xy)/(32.*vec2(textureSize(luxTint,0))),0.).r*3.;
  return lux*(t<1.?mix(vec3(1.,.50,.13),vec3(1.,.70,.38),t):t<2.?mix(vec3(1.,.70,.38),vec3(1.,.81,.57),t-1.):mix(vec3(1.,.81,.57),vec3(1.,.92,.82),t-2.));}
-// The paint was lit by an even grey sky. This is how much of that light the sky overhead sends down, colour by colour.
-const vec3 DAY=vec3(.66,.73,.75);
+// The paint carries its own light, warm from the gaps in the cloud and cool from the rest. This is how bright the evening is.
+const float DAY=.74;
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;
  float foot=d*pixel/sqrt(max(.02,-V.y)),texel=place.z/512.;vec3 n=vec3(0,1,0);
+ // Paint with little colour in it is rock, and paint with a lot is something growing.
+ float chroma=1.-c.b/max(.0001,c.r),rock=smoothstep(.52,.34,chroma)*step(-1.5,wp.y-SEA),grown=smoothstep(.50,.66,chroma)*smoothstep(.6,.2,wet);
+ if(rock>0.&&foot<2.4&&wp.y<SEA+70.){vec3 sh=shoreAt(wp.xz);rock*=smoothstep(-95.,-45.,sh.x)*smoothstep(.15,.5,sh.y);}else rock=0.;
+ if(rock>0.){
+  vec3 g=normalize(cross(dFdx(wp),dFdy(wp)));if(g.y<0.)g=-g;vec3 m=normalize(g+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
+  // The paint still says how much light gets into each hollow.
+  float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0055,smoothstep(6.5,2.,wp.y-SEA)),.5),.45,1.25);
+  float k=rock*smoothstep(2.4,1.2,foot);c=mix(c,r.rgb*fill(m)*1.9*open_,k);wet=mix(wet,max(wet*.6,r.a*.62),k);n=normalize(mix(n,m,k*.5));
+ }
+ // Grass lies in tussocks, combed over one way by the wind: pale along the top of each and dark where one ends.
+ if(grown>0.&&foot<.55){
+  vec2 q=mat2(.76,-.65,.65,.76)*wp.xz;q+=vec2(noise(q*.021),noise(q*.021+40.))*11.+vec2(noise(q*.9),noise(q*.9+20.))*.15;
+  float mound=noise(q*vec2(.95,.62)),s=.62*mound*smoothstep(.6,.25,foot);
+  s+=.62*noise(q*vec2(2.9,1.25)+mound*.4)*sat(1.5-foot*4.);
+  s+=.55*noise(q*vec2(8.,2.1)+mound*.5)*sat(1.5-foot*11.);
+  s+=.50*noise(q*vec2(23.,4.2)+mound*.6)*sat(1.5-foot*31.);
+  s*=grown;c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.20,1.12,1.02)+vec3(.005,.005,.003),sat(s*1.2));
+ }
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
  if(foot<texel*1.3&&d<1400.){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
   for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
-  c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
+  s*=mix(1.,.4,max(grown*smoothstep(.55,.2,foot),rock));c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
  }
  if(wet>.03){
   vec3 R=reflect(V,n);R.y=abs(R.y)+.02;float F=.03+.97*pow(1.-sat(-dot(V,n)),5.);
-  float gloss=smoothstep(.55,.95,wet);
+  float gloss=smoothstep(.55,.95,wet);F=min(1.,F*(1.+1.5*gloss)+.03*gloss);
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
  c+=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
- c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.70);
  gl_FragColor=vec4(air(c,wp),1.);
 }`;
 
@@ -67,13 +85,15 @@ export class Land {
     };
     this.fine = index(1); this.middle = index(2); this.rough = index(coarse ? 4 : 2);
     const blank = (a, format, type, internal) => { const t = new THREE.DataTexture(a, 1, 1, format, type); if (internal) t.internalFormat = internal; t.needsUpdate = true; return t; };
-    this.lamplight = { luxMap: { value: blank(new Uint8Array(4)) }, luxTint: { value: blank(new Uint8Array(4)) }, luxIndex: { value: blank(new Uint32Array([65535]), THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI') }, luxBox: { value: new THREE.Vector4(0, 0, 4, .16) } };
+    this.lamplight = { luxMap: { value: blank(new Uint8Array(4)) }, luxTint: { value: blank(new Uint8Array(4)) }, luxIndex: { value: blank(new Uint32Array([65535]), THREE.RedIntegerFormat, THREE.UnsignedIntType, 'R32UI') }, luxBox: { value: new THREE.Vector4(0, 0, 4, .16) }, shoreFar: { value: null }, shoreNear: { value: null } };
     this.box = new THREE.Box3(); this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4();
   }
 
   async start() { this.index = await fetch(this.base + 'index.json').then((r) => r.json()); }
 
   lit({ map, index, colour }, meta) { const l = this.lamplight; l.luxMap.value = map; l.luxIndex.value = index; l.luxTint.value = colour; l.luxBox.value.set(meta.origin[0], meta.origin[1], meta.step, .16); }
+
+  shore(far, near) { this.lamplight.shoreFar.value = far; this.lamplight.shoreNear.value = near; }
 
   rect(L, i, j) { const s = SPAN / (1 << L); return [X0 + i * s, Z0 + j * s, s]; }
 

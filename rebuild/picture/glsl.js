@@ -45,6 +45,36 @@ vec3 air(vec3 c,vec3 p){
 vec3 shine(vec3 o){return max(vec3(0.),1.5*(pow(max(o,0.)+.25,vec3(2.2))-.04737));}
 `;
 
+// How far the waterline is, sea positive, how rocky the shore is there and how open to the swell.
+export const SHORE = `uniform sampler2D shoreFar,shoreNear;
+vec3 shoreAt(vec2 p){
+ vec2 a=(p-vec2(-7000.,-14000.))/20000.,b=(p-vec2(-4200.,-1000.))/8192.;
+ vec2 e=min(b,1.-b),g=min(a,1.-a);bool inner=min(e.x,e.y)>.004;
+ vec3 t=vec3(1.,0.,1.);if(inner)t=textureLod(shoreNear,b,0.).rgb;else if(min(g.x,g.y)>=0.)t=textureLod(shoreFar,a,0.).rgb;
+ float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*(inner?260.:600.),t.gb);}
+`;
+
+// Granite, the same on the ground and on the boulders that lie on it: blocks between joints that run on from one to the
+// other, lichen above the splash, a black band, then weed.
+export const GRANITE = `
+vec4 blocks(vec2 p){vec2 i=floor(p),id=i;float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=i+vec2(x,y),d=abs(p-c-.15-.7*vec2(hash(c),hash(c+17.3)));float m=max(d.x,d.y)+.35*(d.x+d.y);if(m<a){b=a;a=m;id=c;}else if(m<b)b=m;}return vec4(hash(id+3.1),hash(id+7.7),hash(id+11.9),b-a);}
+// Takes the shape's normal and bends it; gives the bare colour, and in the fourth number how wet it is.
+vec4 granite(vec3 p,inout vec3 n,float foot){
+ vec3 a=abs(n),across,along;vec2 u,s0,s1;
+ if(a.y>.62){across=vec3(1,0,0);along=vec3(0,0,1);u=mat2(.86,.51,-.51,.86)*p.xz;s0=vec2(9.5,4.6);s1=vec2(3.1,1.7);}
+ else if(a.x>a.z){across=vec3(0,0,1);along=vec3(0,1,0);u=p.zy;s0=vec2(4.4,7.);s1=vec2(1.7,2.6);}else{across=vec3(1,0,0);along=vec3(0,1,0);u=p.xy;s0=vec2(4.4,7.);s1=vec2(1.7,2.6);}
+ float big=fbmOver(p.xz*.11+p.y*.07,3,foot*.11),grain=fbmOver(u*2.6,4,foot*2.6);vec2 bent=u+vec2(big,noise(u*.21+9.))*1.3;
+ float k0=1.-smoothstep(.5,1.8,foot),k1=1.-smoothstep(.10,.45,foot);vec4 b0=vec4(.5),b1=vec4(.5);
+ if(k0>0.)b0=blocks(bent/s0);if(k1>0.)b1=blocks((bent+31.)/s1);
+ float crack=mix(1.,smoothstep(0.,.10,b0.w),k0)*mix(1.,.25+.75*smoothstep(0.,.13,b1.w),k1),high=p.y-SEA+2.2*big+.8*grain;
+ vec3 c=mix(vec3(.120,.112,.108),vec3(.200,.176,.160),sat(.5+big*1.2))*(1.+.40*grain)*(1.+(b0.z-.5)*.55*k0+(b1.z-.5)*.35*k1);
+ c=mix(c,vec3(.150,.135,.078),smoothstep(.05,.40,grain+.5*big)*smoothstep(6.,10.,high)*sat(n.y)*.55);
+ float wet=1.-smoothstep(3.2,6.2,high);c=mix(c,vec3(.030,.029,.029)*(1.+.6*grain),wet*.90);c=mix(c,vec3(.024,.022,.011)*(1.+.8*grain),(1.-smoothstep(1.0,2.6,high))*.85);
+ c*=mix(.30,1.,crack);
+ vec2 t=(b0.xy-.5)*.85*k0+(b1.xy-.5)*.50*k1+vec2(grain,-grain)*.30*sat(1.4-foot*3.);n=normalize(n+across*t.x+along*t.y);
+ return vec4(c,wet*(.6+.4*grain));}
+`;
+
 export function material(options) {
   return new THREE.ShaderMaterial({
     ...options, uniforms: { ...shared, ...(options.uniforms || {}) },
