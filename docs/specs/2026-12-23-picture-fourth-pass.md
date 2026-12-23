@@ -118,3 +118,16 @@ The owner put looks first, so these rank below the picture faults.
 NOT CHECKED: a real phone, moving video, or a crash into the ground or sea.
 
 The third pass's report says the scattered banks are gone. They are not: `layBanks` still places twelve by hand and three chains.
+
+## A second reader's ranking, for step 3
+
+GPT 6.3 ranked the same pictures without seeing the list above (full text: `out/rebuild/gpt-look-1610/run.log.final` in the main checkout). Its views are advice to test, not findings.
+
+- **Both readers agree:** busy sky, loose clouds, runway sheen in the wrong pattern, blurred grass, water everywhere. Do these first.
+- **New from it, all for `buildPavement()` in `ground.js`:**
+  - The joints read as a grid of paving slabs before the wet is noticed. Halve the seam and the step from slab to slab; fill, wear or lose some joints. This pulls against finding 3, which asks the step to carry the change: try both and judge at landing and take-off.
+  - The brightest reflections belong in two long broken tracks along the wheel paths, with matt concrete between. A wetness map made for this runway (wheel tracks, dips, drainage) would hold this better than noise.
+  - The threshold bars, edge lines and centre line are nearly lost. Give paint its own mask, wear and wet response, and keep its coverage at a distance.
+- **New from it, framing (`chase()` and `pose()` in `main.js`):** at landing the span is 37% of the width against 41%, the near threshold edge 50% down against 57%, the exhausts 79% against 85%. The bomb view needs to look further down with more land in it. These are its estimates by eye: measure before changing.
+- **Set aside:** moving the sea beside the runway. The layout stays Jersey's own.
+- **Leave alone:** the rocky shore from a distance, open sea, harbour layout, take-off camera angle, time of day. The other reader still faults the nearest rock (finding 9).
