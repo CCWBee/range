@@ -77,6 +77,8 @@ there, and it leaves a trail when the camera is quite still.
 - A wet material that already draws its own streaks for lamps will show them twice. Use one or the other.
 - Reflections are traced at half size, so a thin pole breaks up in them.
 - Under a fast camera the history makes thin lines whole but a little softer than the four-sample picture alone.
+- Exposure moves by at most .3 of a stop either way, so on or off can hardly be told in one view. It shows as a slow
+  change between a dark view and a bright one.
 - With no samples a wire thinner than a pixel is still broken into dashes under a fast camera, only fainter ones, and
   flickers when all is still. Four samples make it whole and lessen the flicker.
 - Under a fast camera the history also dims the reflections of far lamps on rough ground, which are single bright pixels
@@ -98,19 +100,19 @@ A GTX 1660 at 1920 x 1080, milliseconds for a whole frame of the test scene, eac
 
 | | Four samples, median | 95th percentile | No samples, median |
 |---|---|---|---|
-| The test scene straight to the screen | | | 0.8 |
-| The frame with every effect off | 2.1 | 2.5 | 1.3 |
-| Only reflections | 2.9 | 3.4 | 2.2 |
-| Only history | 2.4 | 2.8 | 1.9 |
-| Only blur | 2.8 | 3.4 | 2.3 |
+| The test scene straight to the screen | | | 0.7 |
+| The frame with every effect off | 2.0 | 2.4 | 1.3 |
+| Only reflections | 2.8 | 3.3 | 2.2 |
+| Only history | 2.4 | 3.6 | 1.9 |
+| Only blur | 2.9 | 3.4 | 2.3 |
 | Only bloom | 2.1 | 2.4 | 1.6 |
-| Only exposure | 2.0 | 2.4 | 1.4 |
+| Only exposure | 2.0 | 2.2 | 1.4 |
 | Everything, high | 4.4 | 4.8 | 3.9 |
 | Everything, normal | 4.0 | 4.3 | |
-| Everything, phone | 2.0 | 2.2 | |
+| Everything, phone | 2.1 | 2.6 | |
 
-So the effects add 2.3 ms at high and 1.9 at normal to the bare frame, and at high the whole frame is 3.6 above the
-scene alone. `--times` prints this again.
+So the effects add 2.4 ms at high and 2.0 at normal to the bare frame. Against the scene alone the whole frame is 3.7 more
+at high and 3.3 at normal, four samples included, which leaves shade little of the 4 ms the finish is allowed. `--times` prints this again.
 
 ## Test
 
