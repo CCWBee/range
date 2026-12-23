@@ -49,16 +49,22 @@ const checks = {
     const { f, p } = read(), foot = spot(f, p, 44 - o.x * .3, 2.1 - o.z * .3); only('contact'); const c = read(); out.tyre = foot; out.contactAway = spot(c.f, c.p, 44 - o.x * .5, 2.1 - o.z * .5); out.contactToward = spot(c.f, c.p, 44 + o.x * .5, 2.1 + o.z * .5); only();
     VIEWS.still(); const b = read(); out.box = spot(b.f, b.p, 40.1, .95); return out;
   },
+  // The ground going away from the foot of the big box, mean factor at 2, 3, 4, 6 and 8 pixels: it must not be lighter at the foot.
+  foot() {
+    const out = {}; for (const level of ['high', 'normal', 'phone']) { shade.setLevel(level); for (const v of ['still', 'across']) { VIEWS[v](); only('occlusion', 'contact'); const { f, p } = read(), sum = [0, 0, 0, 0, 0]; let n = 0; const y = (i) => p[i * 4 + 1], bare = (i) => p[i * 4 + 3] > 0 && Math.abs(y(i)) < .004;
+      for (let x = 20; x < W - 20; x++) for (let j = 30; j < H - 30; j++) { const i = j * W + x; if (bare(i) || !bare(i - W) || y(i) > .06 || y(i + 3 * W) < .008 || Math.hypot(p[i * 4] - 40, p[i * 4 + 2]) > 1.25 || f[(i - 5 * W) * 4] > 217) continue; let open = true; for (let k = 1; k < 13; k++) if (!bare(i - k * W)) open = false; if (!open) continue; [2, 3, 4, 6, 8].forEach((k, m) => { sum[m] += f[(i - k * W) * 4] / 255; }); n++; }
+      out[`${v} ${level}`] = { columns: n, steps: sum.map((s) => +(s / n).toFixed(3)) }; only(); } } shade.setLevel('high'); return out;
+  },
   // Ground seen just beside the outline of something far in front of it, and far from anything it could touch.
-  halo() { const out = {}; for (const v of ['posts', 'still', 'across', 'ramp']) { VIEWS[v](); only('occlusion', 'contact'); const { f, p } = read(), list = []; for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) { const i = (y * W + x) * 4, z = p[i + 3]; if (z < 0 || p[i + 1] > .03) continue; let front = false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6], [3, 0], [-3, 0], [0, 3], [0, -3]]) { const q = p[((y + b) * W + x + a) * 4 + 3]; if (q > 0 && q < z - 4) front = true; } if (!front) continue; const X = p[i], Z = p[i + 2]; if (clear(X, Z) < 2.6 || Math.hypot(X, Z) < 10) continue; list.push(f[i] / 255); } out[v] = { pixels: list.length, lowest: rank(list, 0), p1: rank(list, .01) }; only(); } return out; },
+  halo() { const out = {}; for (const v of ['posts', 'still', 'across', 'ramp']) { VIEWS[v](); only('occlusion', 'contact'); const { f, p } = read(), list = []; let worst = [1]; for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) { const i = (y * W + x) * 4, z = p[i + 3]; if (z < 0 || p[i + 1] > .03) continue; let front = false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6], [3, 0], [-3, 0], [0, 3], [0, -3]]) { const q = p[((y + b) * W + x + a) * 4 + 3]; if (q > 0 && q < z - 4) front = true; } if (!front) continue; const X = p[i], Z = p[i + 2]; if (clear(X, Z) < 2.6 || Math.hypot(X, Z) < 10) continue; list.push(f[i] / 255); if (f[i] / 255 < worst[0]) worst = [+(f[i] / 255).toFixed(3), x, y, +X.toFixed(2), +Z.toFixed(2)]; } out[v] = { pixels: list.length, lowest: rank(list, 0), p1: rank(list, .01), under97: list.filter((n) => n < .97).length, worst }; only(); } return out; },
   // The camera slides and turns by parts of a pixel; the shade on the ground should not notice.
   crawl() {
-    const out = {}; for (const [v, dx, dz, points] of [['still', 42.5, 0, 3.2], ['posts', 65, .3, 5], ['ramp', 0, 0, 9]]) {
+    const out = {}; for (const level of ['high', 'normal', 'phone']) for (const [v, dx, dz, points] of [['still', 42.5, 0, 3.2], ['posts', 65, .3, 5], ['ramp', 0, 0, 9]]) { shade.setLevel(level);
       VIEWS[v](); const seat = camera.position.clone(), yaw = camera.rotation.y, grid = [], runs = [];
       const { f, p } = read(); for (let i = 0; i < 46; i++) for (let j = 0; j < 46; j++) { const x = dx + (i / 45 * 2 - 1) * points, z = dz + (j / 45 * 2 - 1) * points; const s = V3(x, 0, z).project(camera), a = Math.round((s.x * .5 + .5) * W - .5), b = Math.round((s.y * .5 + .5) * H - .5); if (a < 4 || b < 4 || a > W - 5 || b > H - 5) continue; let seen = true; for (const [m, n] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) if (Math.abs(p[((b + n) * W + a + m) * 4 + 1]) > .012) seen = false; if (seen) grid.push([x, z]); }
-      for (let k = 0; k < 14; k++) { camera.position.set(seat.x + k * .0061, seat.y + k * .0017, seat.z - k * .0083); camera.rotation.y = yaw + k * .00023; camera.updateMatrixWorld(); const q = read({ map: false }).f; runs.push(grid.map(([x, z]) => probe(q, x, 0, z))); }
-      const jumps = []; for (let k = 1; k < 13; k++) for (let g = 0; g < grid.length; g++) jumps.push(Math.abs(runs[k][g] - (runs[k - 1][g] + runs[k + 1][g]) / 2)); out[v] = { points: grid.length, mean: +(jumps.reduce((a, b) => a + b, 0) / jumps.length).toFixed(5), p99: rank(jumps, .99), worst: rank(jumps, 1) };
-    } return out;
+      for (let k = 0; k < 14; k++) { camera.position.set(seat.x + k * .0061, seat.y + k * .0017, seat.z - k * .0083); camera.rotation.y = yaw + k * .00023; camera.updateMatrixWorld(); const { f: q, p: m } = read(); runs.push(grid.map(([x, z]) => { const s = V3(x, 0, z).project(camera), a = Math.floor((s.x * .5 + .5) * W - .5), b = Math.floor((s.y * .5 + .5) * H - .5); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.abs(m[((b + j) * W + a + i) * 4 + 1]) > .012) return NaN; return probe(q, x, 0, z); })); }
+      const jumps = []; let covered = 0, at = null, top = 0; for (let k = 1; k < 13; k++) for (let g = 0; g < grid.length; g++) { const n = Math.abs(runs[k][g] - (runs[k - 1][g] + runs[k + 1][g]) / 2); if (Number.isNaN(n)) { covered++; continue; } jumps.push(n); if (n > top) { top = n; at = grid[g].map((c) => +c.toFixed(2)); } } out[`${v} ${level}`] = { covered, at, points: grid.length, mean: +(jumps.reduce((a, b) => a + b, 0) / jumps.length).toFixed(5), p99: rank(jumps, .99), worst: rank(jumps, 1) };
+    } shade.setLevel('high'); return out;
   },
   // Blades change from frame to frame by themselves; this is how much more they do so with the shade, in levels of 255.
   blades() {
@@ -73,13 +79,19 @@ const checks = {
     only('aircraft'); const out = { turn: [], heights: [] }, o = V3(OPEN.x, 0, OPEN.z).normalize(), spots = [[7.5, 2], [-7.5, 2], [0, -9.5], [0, 9]], seen = [];
     for (const a of [-30, 60, 150, 240]) { jetAt(0); round(0, 0, 0, 40, a, 40, 40); const { f, p } = read(); seen.push(spots.map(([x, z]) => spot(f, p, x, z))); }
     out.turn = spots.map((_, i) => { const n = seen.map((s) => s[i]).filter((v) => v !== null); return { seen: n.length, spread: +(Math.max(...n) - Math.min(...n)).toFixed(4) }; });
-    for (const h of [0, 3, 8, 18, 27]) { jetAt(h); round(0, 0, 0, 60, 90, 6, 60); const { f, p } = read(); let low = 1; const near = [], area = []; for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0 && Math.abs(p[i + 1]) < .03) low = Math.min(low, f[i] / 255);
-      const r = 14; out.heights.push({ h, darkest: +low.toFixed(3), away: spot(f, p, -o.x * r, -o.z * r), toward: spot(f, p, o.x * r, o.z * r) }); }
+    for (const h of [0, 3, 8, 18, 27]) { jetAt(h); round(0, 0, 0, 60, 90, 6, 60); const { f, p } = read(); let low = 1; for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0 && Math.abs(p[i + 1]) < .03) low = Math.min(low, f[i] / 255);
+      out.heights.push({ h, darkest: +low.toFixed(3) }); }
+    out.lean = [3, 8].map((h) => { jetAt(h); round(0, 0, 0, 60, 90, 75, 50); const { f, p } = read(), r = 11; return { h, away: spot(f, p, -o.x * r, -o.z * r), toward: spot(f, p, o.x * r, o.z * r) }; });
     // The aircraft's own skin takes none of it.
     jetAt(0); let skin = 0, touched = 0; for (const v of ['ramp', 'side', 'nose']) { VIEWS[v](); const { f, p } = read(); for (let i = 0; i < f.length; i += 4) if (p[i + 3] > 0 && p[i + 1] > .3 && Math.hypot(p[i], p[i + 2]) < 9) { skin++; if (f[i] < 250) touched++; } } out.skin = { skin, touched }; only(); return out;
   },
-  // Light that is not the sky's is spared.
-  lamp() { VIEWS.still(); const { f } = read(), c = new Float32Array(W * H * 4); const r = reading(copy('void main(){gl_FragColor=texture2D(map,at);}', u), THREE.FloatType); let n = 0, low = 1; for (let i = 0; i < f.length; i += 4) if (r[i + 3] < .04) { n++; low = Math.min(low, f[i] / 255); } return { pixels: n, lowest: +low.toFixed(3) }; },
+  // Light that is not the sky's is spared: the bulb wholly, and ground or tyre that a lamp lights by just the lamp's share.
+  lamp() {
+    const out = { bulb: 0, lowest: 1, lit: 0, worst: 0, mean: 0, spared: 1 }, raw = copy('void main(){gl_FragColor=texture2D(map,at);}', u); for (const v of ['still', 'away']) {
+      VIEWS[v](); const { f, p } = read(), light = reading(raw, THREE.FloatType); u.shade.value = shade.render(renderer, { depth: target.depthTexture, camera }); const all = reading(finish, THREE.UnsignedByteType);
+      for (let i = 0; i < f.length; i += 4) { if (p[i + 3] < 0) continue; const a = light[i + 3], dark = 1 - all[i] / 255; if (a < .04) { out.bulb++; out.lowest = Math.min(out.lowest, f[i] / 255); } else if (a < .7 && dark > .08) { const off = Math.abs(1 - f[i] / 255 - dark * a); out.lit++; out.mean += off; out.worst = Math.max(out.worst, off); out.spared = Math.min(out.spared, a); } }
+    } out.mean /= out.lit; for (const k in out) out[k] = +out[k].toFixed(4); return out;
+  },
   // Other sizes and levels, off, a scene without samples, and the state of the renderer afterwards.
   housekeeping() {
     const out = {}, resize = (w, h) => { W = w; H = h; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); build(); }, w = W, h = H, foot = () => { const f = read({ map: false }).f; return +probe(f, 40.1, 0, .95).toFixed(3); };

@@ -12,12 +12,16 @@ vec3 place(vec2 at,float w){return vec3((at/vec2(size))*ray.xy+ray.zw,-1.)/w;}
 // Which of its four full-size pixels a half-size one stands for. Always the same one: taking turns catches more
 // one-pixel wires but leaves a stipple along every crease.
 ivec2 full(ivec2 h){return min(h*2,size-1);}
-// The slopes of the plane under a pixel, from whichever neighbour on each axis lies nearer to it. A pixel that stands
-// nearer than both its neighbours is a wire or a blade and is taken to face the eye.
-float pick(float a,float b,float w){return min(a,-b)>.06*w*w?0.:abs(a)<abs(b)?a:b;}
+// The slopes of the plane under a pixel, from whichever neighbour on each axis goes on in a straight line through the pixel.
+// The nearer of the two in depth is the wrong one at the foot of a wall that faces the eye. A pixel that stands nearer
+// than both its neighbours is a wire or a blade and is taken to face the eye.
+float pick(float a,float b,float a2,float b2,float w){float p=abs(a-a2),q=abs(b-b2);return min(a,-b)>.06*w*w||min(p,q)>.03*w*w?0.:p<q?a:b;}
 vec2 slope(ivec2 c,float w){
- float l=w-near(c-ivec2(1,0)),r=near(c+ivec2(1,0))-w,d=w-near(c-ivec2(0,1)),u=near(c+ivec2(0,1))-w;
- return vec2(pick(l,r,w),pick(d,u,w));}
+ float l=near(c-ivec2(1,0)),r=near(c+ivec2(1,0)),d=near(c-ivec2(0,1)),u=near(c+ivec2(0,1));
+ return vec2(pick(w-l,r-w,l-near(c-ivec2(2,0)),near(c+ivec2(2,0))-r,w),pick(w-d,u-w,d-near(c-ivec2(0,2)),near(c+ivec2(0,2))-u,w));}
+vec3 facing(ivec2 c,float w,vec2 g){vec2 k=g*vec2(size)/ray.xy,q=(vec2(c)+.5)/vec2(size)*ray.xy+ray.zw;return -normalize(vec3(k,-(w-dot(q,k))));}
+// Whether two pixels face the same way, from the two parts of the normal that are kept: the third always looks at the eye's side.
+float alike(vec3 n,vec2 o){return smoothstep(.55,.85,dot(n,vec3(o,sqrt(max(0.,1.-dot(o,o))))));}
 // How far, in metres along the view, another pixel lies from that plane, against what is let through: strictly in x, and in
 // y anything within half a metre or so. Among blades and twigs nothing shares a plane, so there the second is used.
 vec2 same(float w,vec2 g,vec2 step,float other){
@@ -37,10 +41,9 @@ uint sectors(float a,float b,float j){
  int i=int(clamp(floor(min(a,b)*32.+j),0.,32.)),k=int(clamp(floor(max(a,b)*32.+j),0.,32.)),n=k-i;
  if(n<=0||i>31)return 0u;return n>31?0xFFFFFFFFu:((1u<<uint(n))-1u)<<uint(i);}
 void main(){
- ivec2 h=ivec2(gl_FragCoord.xy),c=full(h);float w=near(c),z=1./w;gl_FragColor=vec4(1.);
+ ivec2 h=ivec2(gl_FragCoord.xy),c=full(h);float w=near(c),z=1./w;gl_FragColor=vec4(1.,1.,0.,0.);
  if(z>max(reach.x,reach.y))return;
- vec2 g=slope(c,w),at=vec2(c)+.5,k=g*vec2(size)/ray.xy,q=at/vec2(size)*ray.xy+ray.zw;
- vec3 P=place(at,w),N=-normalize(vec3(k,-(w-dot(q,k)))),V=normalize(-P);
+ vec2 g=slope(c,w),at=vec2(c)+.5;vec3 P=place(at,w),N=facing(c,w,g),V=normalize(-P);gl_FragColor.ba=N.xy;
  // Sixteen settings in a square of four by four, all averaged by the smoothing that follows.
  float turn=float(((h.x+h.y)&3)*4+(h.x&3))/16.,push=(float((h.y-h.x)&3)+.5)/4.,mixed=fract(turn*7.+push*1.37+.11);
  if(parts.x>0.&&z<reach.x){
@@ -86,11 +89,11 @@ void main(){
 export const SMOOTH = `${EYE}
 uniform highp sampler2D halved;uniform sampler2D raw;uniform ivec2 halfSize,way;uniform float far;
 void main(){
- ivec2 h=ivec2(gl_FragCoord.xy),c=full(h);float w=texelFetch(halved,h,0).r;if(w*far<1.){gl_FragColor=vec4(1.);return;}
- vec2 g=slope(c,w);vec3 own=vec3(texelFetch(raw,h,0).rg,1.),sum=vec3(0.),wide=vec3(0.);
+ ivec2 h=ivec2(gl_FragCoord.xy),c=full(h);float w=texelFetch(halved,h,0).r;if(w*far<1.){gl_FragColor=vec4(1.,1.,0.,0.);return;}
+ vec2 g=slope(c,w);vec4 here=texelFetch(raw,h,0);vec3 N=facing(c,w,g),own=vec3(here.rg,1.),sum=vec3(0.),wide=vec3(0.);float level=0.;
  for(int i=-2;i<3;i++){if(i==0)continue;ivec2 p=h+way*i;if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,halfSize)))continue;
-  vec2 k=(i*i==4?.5:1.)*same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);vec3 v=vec3(texelFetch(raw,p,0).rg,1.);sum+=v*k.x;wide+=v*k.y;}
- sum=own+sum+wide*busy(sum.z/3.);gl_FragColor=vec4(sum.xy/sum.z,0.,1.);}`;
+  vec2 k=(i*i==4?.5:1.)*same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);vec4 t=texelFetch(raw,p,0);vec3 v=vec3(t.rg,1.);sum+=v*k.x*alike(N,t.ba);wide+=v*k.y;level+=k.x;}
+ sum=own+sum+wide*busy(level/3.);gl_FragColor=vec4(sum.xy/sum.z,here.ba);}`;
 
 // How much of a pixel's light came from the sky.
 const SPARE = `
@@ -111,12 +114,12 @@ export const ENLARGE = `${EYE}${SPARE}
 uniform highp sampler2D halved;uniform sampler2D raw;uniform ivec2 halfSize;uniform vec2 reach,parts;
 void main(){
  ivec2 c=ivec2(gl_FragCoord.xy);float w=near(c),z=1./w;gl_FragColor=vec4(1.);if(z>=max(reach.x,reach.y))return;
- vec2 g=slope(c,w),at=vec2(c)*.5;ivec2 b=ivec2(floor(at));vec2 f=at-vec2(b);
+ vec2 g=slope(c,w),at=vec2(c)*.5;vec3 N=facing(c,w,g);ivec2 b=ivec2(floor(at));vec2 f=at-vec2(b);
  // Where none of the four belongs to this surface the pixel is left alone, never given its neighbour's shade.
- vec3 sum=vec3(0.),wide=vec3(0.);
+ vec3 sum=vec3(0.),wide=vec3(0.);float level=0.;
  for(int i=0;i<4;i++){ivec2 o=ivec2(i&1,i>>1),p=clamp(b+o,ivec2(0),halfSize-1);
-  vec2 k=same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);vec3 v=vec3(texelFetch(raw,p,0).rg,1.);sum+=v*k.x*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y);wide+=v*k.y*.25;}
- sum+=wide*busy(sum.z)+.004;
+  vec2 k=same(w,g,vec2(full(p)-c),texelFetch(halved,p,0).r);vec4 t=texelFetch(raw,p,0);vec3 v=vec3(t.rg,1.);k.x*=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y);sum+=v*k.x*alike(N,t.ba);wide+=v*k.y*.25;level+=k.x;}
+ sum+=wide*busy(level)+.004;
  vec2 v=sum.xy/sum.z,fade=parts*(1.-smoothstep(reach*.5,reach,vec2(z)));
  float shade=(1.-(1.-v.x)*fade.x)*(1.-(1.-v.y)*fade.y);
  shade=1.-(1.-shade)*skylit(c);gl_FragColor=vec4(vec3(shade>.998?1.:shade+grain(c)/255.),1.);}`;

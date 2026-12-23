@@ -71,7 +71,7 @@ export class Shade {
     this.freeTargets(); this.width = w; this.height = h;
     const a = Math.ceil(w / 2), b = Math.ceil(h / 2), base = { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
     const fine = renderer.extensions.has('EXT_color_buffer_float'); if (!fine) throw new Error('This card cannot draw into float textures (EXT_color_buffer_float), so set the shade level to off.');
-    const pair = { ...base, format: THREE.RGFormat, type: THREE.HalfFloatType };
+    const pair = { ...base, format: THREE.RGBAFormat, type: THREE.HalfFloatType };
     this.targets = { halved: new THREE.WebGLRenderTarget(a, b, { ...base, format: THREE.RedFormat, type: THREE.FloatType }), one: new THREE.WebGLRenderTarget(a, b, pair), two: new THREE.WebGLRenderTarget(a, b, pair), out: new THREE.WebGLRenderTarget(w, h, { ...base, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }) };
     this.eye.size.value.set(w, h); this.eye.halfSize.value.set(a, b); this.eye.halved.value = this.targets.halved.texture;
   }
