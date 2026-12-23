@@ -94,7 +94,7 @@ Counts from the running page in headless Chrome on a GTX 1660, eight fixed views
 | Triangles | 633k to 3,499k | 292k to 1,495k |
 | Draw calls | 149 to 233 | 119 to 175 (117 to 172 before the frame was one target) |
 | Textures in memory, worked out from sizes | 904 to 908 MB on the flights (602 to 683 before) | 211 MB on the flights (142 to 152 before) |
-| Sent before the first frame | 10.4 MB | 11.2 MB |
+| Sent before the first frame | 10.5 MB | 11.2 MB |
 | Sent by the time every part is ready | 17.2 MB | 15.6 MB |
 
 The one linear frame, its four samples, depth and distance come to 72 bytes a pixel: 142 MB on the desktop and 51 MB on the
@@ -113,12 +113,12 @@ passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, plain | 9.4 ms | 11.6 ms | 15.4 ms | 31 | 31 ms |
-| Desktop, hard | 9.3 ms | 22.8 ms | 27.1 ms | 376 | 35 ms |
-| Phone parts, 1266 x 585, plain | 8.2 ms | 12.0 ms | 14.7 ms | 30 | 38 ms |
-| Phone parts, hard | 8.0 ms | 11.6 ms | 14.3 ms | 30 | 29 ms |
-| Desktop, held for 300 frames, eight views | 8.3 to 11.3 ms | 8.9 to 11.7 ms | | 0 or 1 | 10 to 27 ms |
-| Phone parts, held, eight views | 5.9 to 8.2 ms | 8.7 to 10.1 ms | | 0 or 1 | 9 to 28 ms |
+| Desktop, 1920 x 1080, plain | 9.4 ms | 11.6 ms | 16.8 ms | 43 | 28 ms |
+| Desktop, hard | 9.3 ms | 22.8 ms | 26.8 ms | 378 | 49 ms |
+| Phone parts, 1266 x 585, plain | 8.2 ms | 12.0 ms | 14.9 ms | 32 | 30 ms |
+| Phone parts, hard | 8.0 ms | 11.4 ms | 14.4 ms | 32 | 31 ms |
+| Desktop, held for 300 frames, eight views | 8.3 to 11.3 ms | 8.9 to 11.8 ms | | 0 to 2 | 10 to 34 ms |
+| Phone parts, held, eight views | 5.8 to 8.3 ms | 8.6 to 9.8 ms | | 0 or 1 | 9 to 28 ms |
 | Nothing drawn, for the floor | 2.8 ms | 3.0 ms | | | 123 ms |
 
 Four desktop figures are over the limits of 10 and 16 ms. Inside a bank a frame takes about 20 ms, which is the first
@@ -131,7 +131,7 @@ picture while the eye is inside, or frames that share their rays over time once 
 Why the phone parts take as long as the desktop's: they are not held up by the page, whose own work is 1.3 ms of the
 8.2, and about 3 ms of every figure is the timer itself. What is left is waiting on the card. It has about a third of the
 pixels and a third of the triangles to draw and still takes as long, which fits a card that lowers its clock when a paced 60
-frames a second leaves it idle. The held views bear that out: nothing in them changes, yet each takes 4.5 to 5.5 ms for its first
+frames a second leaves it idle. The held views fit that too: the view does not move, yet most take 4.5 to 5.5 ms for its first
 hundred frames and 6 to 8.6 ms after that. The clock itself was not logged. These times therefore say nothing about a phone.
 
 Earlier runs stalled for 100 to 500 ms several times a flight. The timer made a new message channel for every
@@ -188,11 +188,12 @@ Also open to a better reason.
   larger reefs; where these lie is invented, and the bay's beach keeps its sand.
 - Terrain, blocks and outcrops take one granite from `GRANITE` in `glsl.js`, dark at the waterline and paler above it.
 - Reheat on the wet is worked out for three points along each flame, by which way a facet has to lean to send it to the eye, so the
-  streaks run towards the viewer from any side. Painted lines carry it more strongly than the concrete.
+  streaks run towards the viewer from any side. Painted lines take little of it, or the centre line
+  becomes a third streak.
 - Runway paint is lifted well above its dry reading, or it is lost in the sheet of water at a low angle.
 - Heath and grass near the eye are drawn along the way the ground runs, which gives the look of speed without a blur pass.
-- The chase stands further off when low. The landing view is framed from higher than the chase, so that the runway is seen past the
-  aircraft; `landing-old` keeps the earlier framing beside it.
+- The chase stands further off when low. The landing view is taken nearer the threshold and from higher than the chase, so that
+  the runway is seen past the aircraft as in the concept; `landing-old` keeps the earlier framing beside it.
 - The legs of this airframe are short, so the wheels show from beside and below and not from behind and above. The nozzles are left for
   the new airframe and the pass that follows it.
 - Everything that hangs on or comes out of the airframe reads its place from `mounts.js`.
