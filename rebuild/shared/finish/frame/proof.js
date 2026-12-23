@@ -102,6 +102,14 @@ function reset(options = {}, set = {}) { Object.assign(world, { t: 0, speed: 92,
 const NONE = { shade: false, reflect: false, temporal: false, blur: false, bloom: false, exposure: false };
 const shots = {}; const shoot = (name) => { shots[name] = canvas.toDataURL('image/png'); };
 
+// Eight frames of rounds, rain or nothing past a camera that has stood still for forty, then `after` more without them.
+function passes(what, samples, after) {
+  const k = new THREE.Matrix4(), fall = (n) => { for (let i = 0; i < rain.count; i++) { k.makeTranslation((i * 7.31 % 30) - 15, (i * 3.77 + 1e4 - n * .15) % 14, camera.position.z - 12 - i * 5.19 % 25); rain.setMatrixAt(i, k); } rain.instanceMatrix.needsUpdate = true; };
+  reset({ samples }, { ...NONE, temporal: true }); Object.assign(world, { speed: 0, pass: false }); power.value = 0; player.visible = false; put(0); for (let i = 0; i < 40; i++) once();
+  for (let i = 0; i < 8; i++) { rounds.forEach((m) => { m.visible = what === 'rounds'; m.position.set(-30 + i * 8, 6 + m.userData.i * 5, camera.position.z - 75); }); rain.visible = what === 'rain'; fall(i); once(); }
+  rounds.forEach((m) => { m.visible = false; }); rain.visible = false; for (let i = 0; i < after; i++) once();
+}
+
 // ---- the checks ------------------------------------------------------------------------------------
 const checks = {
   // A strip of greys and one of colours, graded here and by the materials' own old last line.
@@ -127,15 +135,15 @@ const checks = {
     return { ok: Object.values(out).every((o) => o.horizon.mean < .8 && o.ahead.most < 6 && o.itself < o.blind * .6), ...out };
   },
   // Things in the air that cannot be followed, past a camera that does not move at all, when the history is kept longest.
-  // What stays once they have gone by is measured on the plain sky, where nothing else can hide it, against the same view that never had them.
+  // What stays once they have gone by is measured against the same view that never had them: on
+  // plain sky, over the whole picture, and in how much warmer the horizon is where the orange rounds crossed it. There the picture
+  // begins again behind them, so for some ten frames single pixels differ both ways, which no colour of theirs would do.
   passing() {
-    const out = {}, k = new THREE.Matrix4(), fall = (n) => { for (let i = 0; i < rain.count; i++) { k.makeTranslation((i * 7.31 % 30) - 15, (i * 3.77 + 1e4 - n * .15) % 14, camera.position.z - 12 - i * 5.19 % 25); rain.setMatrixAt(i, k); } rain.instanceMatrix.needsUpdate = true; };
-    for (const samples of [0, 4]) {
-      const go = (what) => { reset({ samples }, { ...NONE, temporal: true }); Object.assign(world, { speed: 0, pass: false }); power.value = 0; player.visible = false; put(0); for (let i = 0; i < 40; i++) once();
-        for (let i = 0; i < 8; i++) { rounds.forEach((m) => { m.visible = what === 'rounds'; m.position.set(-30 + i * 8, 6 + m.userData.i * 5, camera.position.z - 75); }); rain.visible = what === 'rain'; fall(i); once(); }
-        shoot(`passing-${what}-${samples}`); if (what === 'rain') { rain.visible = false; once(); } const p = pixels(); rounds.forEach((m) => { m.visible = false; }); rain.visible = false; return p; };
-      const none = go('nothing'), shot = go('rounds'), wet_ = go('rain'), end = V3(22, 6, camera.position.z - 75).project(camera).x * .5 + .5; out[samples] = { rounds: apart(shot, none, [0, .62, end, 1]), rain: apart(wet_, none, [0, .62, 1, 1]), ground: apart(shot, none, [0, 0, end, .62]).mean }; }
-    return { ok: Object.values(out).every((o) => o.rounds.most <= 12 && o.rain.most <= 9 && o.ground < .1), ...out };
+    const out = {}, w = canvas.width, h = canvas.height, warmer = (a, b) => { let s = 0, n = 0; for (let y = Math.floor(h * .55); y < h * .6; y++) for (let x = Math.floor(w * .2); x < w * .7; x++) { const i = (y * w + x) * 4; s += a[i] - b[i] - a[i + 2] + b[i + 2]; n++; } return +(s / n).toFixed(3); }; for (const samples of [0, 4]) {
+      const go = (what, after) => { passes(what, samples, after); if (after === 1) shoot(`passing-${what}-${samples}`); return pixels(); }, r = {};
+      for (const after of [1, 12]) { const none = go('nothing', after); for (const what of ['rounds', 'rain']) { const p = go(what, after); r[`${what} ${after}`] = { sky: apart(p, none, [0, .62, 1, 1]).most, whole: apart(p, none), warmer: warmer(p, none) }; } }
+      out[samples] = r; }
+    return { ok: Object.values(out).every((o) => Math.abs(o['rounds 1'].warmer) < .06 && ['rounds', 'rain'].every((n) => o[`${n} 1`].sky <= 9 && o[`${n} 1`].whole.mean < .15 && o[`${n} 12`].whole.most <= 26)), ...out };
   },
   // Shade made from this frame's own depth: darker at the foot of things, nothing taken from lamps and nozzles, and one
   // picture with the shade switched off as with none given.
@@ -221,6 +229,8 @@ const checks = {
 function album() {
   const pair = (name, set, look = {}) => { reset({ look: { ...looks, ...look } }, set); step(70); shoot(name); };
   pair('whole', {}); pair('nothing', NONE); for (const e of ['reflect', 'temporal', 'blur', 'bloom', 'exposure']) pair(`without-${e}`, { [e]: false });
+  // A dark view and where the exposure settles for it.
+  for (const exposure of [true, false]) { reset({}, { exposure }); world.tilt = -.7; power.value = 0; player.visible = false; put(1); frame.still(view(0), 16); shoot(`dark-${exposure ? 'with' : 'without'}-exposure`); }
   reset({ level: 'phone' }); step(60); shoot('phone'); reset({ level: 'normal' }); step(60); shoot('normal');
 }
 
@@ -240,4 +250,4 @@ resize(+(new URLSearchParams(location.search).get('w') || innerWidth), +(new URL
 if (new URLSearchParams(location.search).has('fly')) { let was = performance.now(); const go = (now) => { requestAnimationFrame(go); const dt = Math.min(.1, (now - was) / 1000); was = now; put((world.t + dt) % 20); once(dt); }; requestAnimationFrame(go); }
 // Each check answers for its own faults.
 for (const [name, run] of Object.entries(checks)) checks[name] = async () => { context.getError(); const o = await run.call(checks), error = context.getError(); return { ...o, ok: o.ok && !error, error }; };
-window.proof = { checks, shots, album, times, step, put, once, reset, resize, shoot, world, get frame() { return frame; }, ready: true };
+window.proof = { checks, passes, shots, album, times, step, put, once, reset, resize, shoot, world, get frame() { return frame; }, ready: true };

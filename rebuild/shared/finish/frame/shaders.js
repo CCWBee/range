@@ -132,19 +132,22 @@ vec4 before(vec2 uv){
  vec4 s=textureLod(held,b,0.)*m.x*m.y+textureLod(held,vec2(b.x,a.y),0.)*m.x*w0.y+textureLod(held,vec2(a.x,b.y),0.)*w0.x*m.y+textureLod(held,vec2(d.x,b.y),0.)*w3.x*m.y+textureLod(held,vec2(b.x,d.y),0.)*m.x*w3.y;
  return s/(m.x*m.y+m.x*w0.y+w0.x*m.y+w3.x*m.y+m.x*w3.y);}
 void main(){
- ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(f_size)-1,best=p;float near_=1e9;vec4 c=texelFetch(fresh_,p,0);vec3 m=vec3(0.),mm=vec3(0.),lo=vec3(1e9),hi=vec3(-1e9),here=vec3(0.);float n=0.;
+ ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(f_size)-1,best=p;float near_=1e9;vec4 c=texelFetch(fresh_,p,0);vec3 m=vec3(0.),mm=vec3(0.),lo=vec3(1e9),hi=vec3(-1e9),here=vec3(0.);float n=0.,cover=0.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-  ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);vec3 s=split(f_press(texelFetch(fresh_,o,0).rgb));m+=s;
+  ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);vec4 raw=texelFetch(fresh_,o,0);vec3 s=split(f_press(raw.rgb));m+=s;
   // The new picture as it would be with the camera unshifted, so that the shift itself does not show.
-  vec2 d=vec2(x,y)+shift;float w=exp(-2.6*dot(d,d));here+=s*w;n+=w;mm+=s*s;lo=min(lo,s);hi=max(hi,s);
+  vec2 d=vec2(x,y)+shift;float w=exp(-2.6*dot(d,d));here+=s*w;cover+=clamp(raw.a,0.,1.)*w;n+=w;mm+=s*s;lo=min(lo,s);hi=max(hi,s);
   float z=texelFetch(f_depth,o,0).r;if(z<near_){near_=z;best=o;}}
  // An edge goes with the nearer of its two sides. Along one surface a neighbour's own speed would shift the picture a
  // little every frame, so there each pixel keeps its own.
- float mine=texelFetch(f_depth,p,0).r;if(near_>mine*.9){near_=mine;best=p;}
+ cover/=n;float mine=texelFetch(f_depth,p,0).r;if(near_>mine*.9){near_=mine;best=p;}
  vec4 motion=texelFetch(f_motion,best,0);bool mover=motion.w>.5;vec2 v=f_travel(best,near_,motion),uv=q-v;
- if(share>=1.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){gl_FragColor=vec4(c.rgb,note(1.,c.a,mover));return;}
+ if(share>=1.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){gl_FragColor=vec4(c.rgb,note(1.,cover,mover));return;}
  // What a mover has just left has no history of its own, only the mover's, so it begins again.
  float had=texelFetch(held,ivec2(uv*f_size),0).a,age=had<0.&&!mover?0.:floor(abs(had));
+ // The same where smoke, a round or a raindrop was over it and has gone: its light is still in the history, and beside
+ // lamps or a broken horizon the clipping alone would let it stay.
+ age*=1.-clamp((fract(abs(had))/.9-cover)*4.-.05,0.,1.);
  float speed=length(v*f_size);m/=9.;vec3 e=sqrt(max(vec3(0.),mm/9.-m*m))*mix(1.5,1.,min(1.,speed*.5));lo=max(lo,m-e);hi=min(hi,m+e);
  vec3 h=split(f_press(max(before(uv).rgb,vec3(0.)))),mid=.5*(lo+hi),half_=.5*(hi-lo)+1e-5,o=h-mid,r=abs(o/half_);
  // While the camera and everything in view stand still, a wire thinner than a pixel is missed by most frames, so the
@@ -159,7 +162,7 @@ void main(){
  // Each move of the history softens it a little, so the faster it goes the less of it is kept.
  k=max(k,mix(share,quick,smoothstep(.5,14.,speed)));
  k=max(k,1./(age+1.));
- gl_FragColor=vec4(f_release(max(vec3(0.),whole(mix(h,here/n,k)))),note(age+1.,c.a,mover));}`;
+ gl_FragColor=vec4(f_release(max(vec3(0.),whole(mix(h,here/n,k)))),note(age+1.,cover,mover));}`;
 
 // Speeds for the blur in pixels of smear each side, at a quarter size: the fastest of sixteen, near enough.
 export const SPEED = `varying vec2 q;${VIEW}${TRAVEL}uniform float open_,most;

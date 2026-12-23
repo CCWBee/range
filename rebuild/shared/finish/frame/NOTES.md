@@ -89,8 +89,8 @@ there, and it leaves a trail when the camera is quite still.
 - The history keeps more of itself only while the camera and every added object stand still.
 - `fresh` and `quick` in `LOOK` trade steadiness against sharpness. `strength` is the bloom.
 - `key` is the mean brightness of the reference frames, so that a view as bright as those is left alone.
-- The running picture keeps each pixel's age. Where a moving object has just left, a pixel starts again rather than
-  carry the object's colour, so it is a little rougher for about ten frames.
+- The running picture keeps each pixel's age. Where a moving object, smoke, a round or rain has just left, a pixel starts
+  again rather than carry the colour, so it is a little rougher for about ten frames.
 
 ## Cost
 
