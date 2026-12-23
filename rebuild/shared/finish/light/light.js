@@ -28,13 +28,15 @@ vec3 dayMirror(vec3 d,float roughness,float foot){
  return c;}
 // Split-sum terms: x + y is the share of light a white lobe sends back at one bounce, the rest is lost between facets.
 vec2 daySplit(float nv,float roughness){return textureLod(dayTable,vec2(nv,roughness),0.).rg;}
+// Light that leaves after more than one bounce between facets, tinted by f0 each time.
+vec3 dayAgain(vec3 f0,vec2 t){vec3 mean=f0+(1.-f0)/21.;float lost=1.-t.x-t.y;return (f0*t.x+t.y)*mean*lost/(1.-mean*lost);}
 // Every material's light from the sky. N is the shading normal, G the true face normal, V points to the eye.
 // occlusion 1 is open sky. Lamps and fire are added apart, with dayLamp, so occlusion never darkens them.
 DayLight dayLight(vec3 base,vec3 N,vec3 G,vec3 V,float roughness,float metalness,float occlusion){
  float r=clamp(roughness,0.,1.),a=r*r,nv=clamp(abs(dot(N,V)),.001,1.);
  vec3 f0=mix(vec3(.04),base,metalness),R=reflect(-V,N);
- vec2 t=daySplit(nv,r);float kept=t.x+t.y,lost=1.-kept;
- vec3 once=f0*t.x+t.y,again=once*(f0+(1.-f0)/21.);again*=lost/(1.-(f0+(1.-f0)/21.)*lost);
+ // Part metal is an area of paint beside an area of metal: each keeps its own energy, then the two are mixed.
+ vec2 t=daySplit(nv,r);vec3 once=f0*t.x+t.y,film=dayAgain(vec3(.04),t),again=mix(film,dayAgain(base,t),metalness);
  vec3 fall=dayFall(N)*occlusion,seen=fall;
  if(dayReflect>.5){
   vec3 dx=dFdx(R),dy=dFdy(R);float foot=sqrt(max(dot(dx,dx),dot(dy,dy)));
@@ -44,14 +46,14 @@ DayLight dayLight(vec3 base,vec3 N,vec3 G,vec3 V,float roughness,float metalness
   // A bumped normal can throw the mirror direction into the surface it stands on; that light never arrives.
   float over=daySat(1.+dot(R,G));seen*=over*over;
   seen*=daySat(pow(nv+occlusion,exp2(-16.*a-1.))-1.+occlusion);}
- DayLight o;o.specular=once*seen+again*fall;o.diffuse=base*(1.-metalness)*(1.-once-again)*fall;return o;}
+ DayLight o;o.specular=once*seen+again*fall;o.diffuse=base*(1.-metalness)*(1.-.04*t.x-t.y-film)*fall;return o;}
 // One lamp or flame. L points to it and arrives is its light at the surface, colour times strength over distance squared.
 DayLight dayLamp(vec3 base,vec3 N,vec3 V,vec3 L,vec3 arrives,float roughness,float metalness){
  float r=clamp(roughness,.045,1.),a2=r*r*r*r,nl=daySat(dot(N,L)),nv=clamp(abs(dot(N,V)),.001,1.);vec3 H=normalize(L+V);
  float nh=daySat(dot(N,H)),q=nh*nh*(a2-1.)+1.,see=.5/(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2)+1e-6);
- vec3 f0=mix(vec3(.04),base,metalness),F=f0+(1.-f0)*pow(1.-daySat(dot(V,H)),5.);vec2 t=daySplit(nv,r);
- vec3 keep=1.+f0*(1./(t.x+t.y)-1.);
- DayLight o;o.specular=arrives*nl*F*keep*(a2/(3.14159265*q*q)*see);o.diffuse=arrives*nl*base*(1.-metalness)*(1.-(f0*t.x+t.y)*keep)/3.14159265;return o;}
+ float s=pow(1.-daySat(dot(V,H)),5.);vec2 t=daySplit(nv,r);float more=1./(t.x+t.y)-1.,film=1.+.04*more;
+ vec3 F=mix(vec3(.04+.96*s)*film,(base+(1.-base)*s)*(1.+base*more),metalness);
+ DayLight o;o.specular=arrives*nl*F*(a2/(3.14159265*q*q)*see);o.diffuse=arrives*nl*base*(1.-metalness)*(1.-(.04*t.x+t.y)*film)/3.14159265;return o;}
 `;
 
 // Shared-exponent words to half floats, four to a texel. Nine bits of colour always fit a half's eleven.

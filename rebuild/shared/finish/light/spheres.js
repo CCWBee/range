@@ -11,7 +11,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false;
 const gl = renderer.getContext(); if (!gl.getExtension('EXT_float_blend')) say('This card cannot add up the reference picture.');
 const W = +(query.get('width') || innerWidth), H = +(query.get('height') || innerHeight); renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-const light = await loadLight(renderer, { phone: query.get('tier') === 'phone' }), V3 = (...a) => new THREE.Vector3(...a);
+window.stage = 'loading the light'; const light = await loadLight(renderer, { phone: query.get('tier') === 'phone' }), V3 = (...a) => new THREE.Vector3(...a);
 
 const pictures = new URL('../../../picture/data/', import.meta.url).href;
 async function picture(url, repeat) { const t = await new THREE.TextureLoader().loadAsync(url); Object.assign(t, { flipY: false, colorSpace: THREE.NoColorSpace, wrapS: repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping, anisotropy: 8, minFilter: THREE.LinearMipmapLinearFilter, needsUpdate: true }); return t; }
@@ -27,14 +27,14 @@ const RAYS = `
 float bits(uint b){b=(b<<16u)|(b>>16u);b=((b&0x55555555u)<<1u)|((b&0xAAAAAAAAu)>>1u);b=((b&0x33333333u)<<2u)|((b&0xCCCCCCCCu)>>2u);b=((b&0x0F0F0F0Fu)<<4u)|((b&0xF0F0F0F0u)>>4u);b=((b&0x00FF00FFu)<<8u)|((b&0xFF00FF00u)>>8u);return float(b)*2.3283064365386963e-10;}
 mat3 stand(vec3 n){vec3 t=normalize(cross(abs(n.y)<.9?vec3(0,1,0):vec3(1,0,0),n));return mat3(t,cross(n,t),n);}
 vec3 facet(vec2 u,float a2){float c=sqrt((1.-u.x)/(1.+(a2-1.)*u.x)),s=sqrt(max(0.,1.-c*c));return vec3(s*cos(6.2831853*u.y),s*sin(6.2831853*u.y),c);}`;
-const ground = floats(1024, 256, THREE.HalfFloatType, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }), g = light.facts.ground;
+const ground = floats(512, 128, THREE.HalfFloatType, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }), g = light.facts.ground;
 const soak = across(GLSL + RAYS + `varying vec2 at;uniform vec3 soil,fallen;uniform float wet,lobe;
 void main(){float az=at.x*6.2831853,e=radians(90.*pow(at.y,1.4));vec3 d=vec3(cos(e)*sin(az),max(sin(e),.004),-cos(e)*cos(az));d=normalize(d);
  mat3 m=stand(d);vec3 sum=vec3(0);float w=0.;
- for(uint i=0u;i<1024u;i++){vec3 h=m*facet(vec2((float(i)+.5)/1024.,bits(i)),lobe*lobe),l=reflect(-d,h);float c=dot(d,l);if(c>0.&&l.y>0.){sum+=c*dayAt(l,3.);w+=c;}}
+ for(uint i=0u;i<384u;i++){vec3 h=m*facet(vec2((float(i)+.5)/384.,bits(i)),lobe*lobe),l=reflect(-d,h);float c=dot(d,l);if(c>0.&&l.y>0.){sum+=c*dayAt(l,3.);w+=c;}}
  float c=d.y,t=sqrt(1.-(1.-c*c)/(1.333*1.333)),p=(c-1.333*t)/(c+1.333*t),q=(t-1.333*c)/(t+1.333*c);
  gl_FragColor=vec4(soil*fallen*(1.-wet*.5)+wet*.5*(p*p+q*q)*sum/w,1.);}`, { ...light.uniforms, soil: { value: V3(...g.soil) }, fallen: { value: V3(...light.facts.measured.onFlatGround) }, wet: { value: g.wet }, lobe: { value: g.lobe } }), wetGround = () => pass(soak, ground); wetGround();
-const TRUTH = GLSL + `uniform sampler2D ground;
+window.stage = 'building the scenes'; const TRUTH = GLSL + `uniform sampler2D ground;
 vec3 truth(vec3 d){if(d.y>0.)return dayAt(d,0.);return textureLod(ground,vec2(atan(d.x,-d.z)/6.2831853,pow(degrees(asin(clamp(-d.y,0.,1.)))/90.,1./1.4)),0.).rgb;}`;
 const all = { ...light.uniforms, ground: { value: ground.texture } };
 
@@ -70,9 +70,10 @@ void main(){vec3 c,N,G,V;float r,m,ao;surface(c,N,G,V,r,m,ao);float a2=max(r*r*r
   vec3 D=at*vec3(sqrt(u.x)*cos(6.2831853*u.y),sqrt(u.x)*sin(6.2831853*u.y),sqrt(1.-u.x));fall+=truth(D);}
  a=vec4(once,even)/float(EACH);b=vec4(fall,edge)/float(EACH);}`;
 const SETTLE = COMMON + SURFACE + `uniform sampler2D gotA,gotB;uniform float turns;
+vec3 more(vec3 f0,vec4 a,vec4 b,out vec3 sent){vec3 mean=f0+(1.-f0)/21.;sent=f0*(a.a-b.a)+b.a;return sent*mean*(1.-a.a)/(1.-mean*(1.-a.a));}
 void main(){vec3 c,N,G,V;float r,m,ao;surface(c,N,G,V,r,m,ao);ivec2 p=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(gotA,p,0)/turns,b=texelFetch(gotB,p,0)/turns;
- vec3 f0=mix(vec3(.04),c,m),sent=f0*(a.a-b.a)+b.a,mean=f0+(1.-f0)/21.,again=sent*mean*(1.-a.a)/(1.-mean*(1.-a.a));
- gl_FragColor=vec4(a.rgb+again*b.rgb+c*(1.-m)*(1.-sent-again)*b.rgb,1.);}`;
+ vec3 sent,skip,film=more(vec3(.04),a,b,sent),again=mix(film,more(c,a,b,skip),m);
+ gl_FragColor=vec4(a.rgb+again*b.rgb+c*(1.-m)*(1.-sent-film)*b.rgb,1.);}`;
 
 const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
 const got = new THREE.WebGLMultipleRenderTargets(W, H, 2, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
@@ -166,15 +167,15 @@ async function furnace() {
   return { least: Math.min(...out.map((o) => o.off)), most: Math.max(...out.map((o) => o.off)), spread: Math.max(...out.map((o) => o.spread)) };
 }
 
-// The same for lamps: a dome of them, all alike, must also vanish a white surface. Across is the view, down is roughness .3 to 1.
+// The same for lamps: a dome of them, all alike, must also vanish a white surface, be it metal, paint or half of each. Across is the view, down is roughness .3 to 1.
 function dome() {
   const target = floats(8, 8), a = new Float32Array(8 * 8 * 4);
-  pass(across(GLSL + `varying vec2 at;void main(){float nv=mix(.15,1.,at.x),r=mix(.3,1.,at.y);vec3 V=vec3(sqrt(1.-nv*nv),0,nv),steel=vec3(0),paint=vec3(0);
+  pass(across(GLSL + `varying vec2 at;void main(){float nv=mix(.15,1.,at.x),r=mix(.3,1.,at.y);vec3 V=vec3(sqrt(1.-nv*nv),0,nv),steel=vec3(0),paint=vec3(0),both=vec3(0);
 for(int j=0;j<128;j++)for(int i=0;i<256;i++){float c=(float(j)+.5)/128.,p=(float(i)+.5)/256.*6.2831853,s=sqrt(1.-c*c);vec3 L=vec3(s*cos(p),s*sin(p),c),light=vec3(6.2831853/32768.);
- DayLight m=dayLamp(vec3(1),vec3(0,0,1),V,L,light,r,1.),d=dayLamp(vec3(1),vec3(0,0,1),V,L,light,r,0.);steel+=m.specular+m.diffuse;paint+=d.specular+d.diffuse;}
-gl_FragColor=vec4(steel.r,paint.r,0.,1.);}`, light.uniforms), target);
+ DayLight m=dayLamp(vec3(1),vec3(0,0,1),V,L,light,r,1.),d=dayLamp(vec3(1),vec3(0,0,1),V,L,light,r,0.),b=dayLamp(vec3(1),vec3(0,0,1),V,L,light,r,.5);both+=b.specular+b.diffuse;steel+=m.specular+m.diffuse;paint+=d.specular+d.diffuse;}
+gl_FragColor=vec4(steel.r,paint.r,both.r,1.);}`, light.uniforms), target);
   renderer.readRenderTargetPixels(target, 0, 0, 8, 8, a); target.dispose(); const of = (k) => { const v = Array.from({ length: 64 }, (_, i) => a[i * 4 + k]); return [Math.min(...v), Math.max(...v)].map((x) => +x.toFixed(3)); };
-  return { steel: of(0), paint: of(1) };
+  return { steel: of(0), paint: of(1), both: of(2) };
 }
 
 // The cost of lighting every pixel of a 1920 x 1080 picture once, less the cost of the same surface unlit.
@@ -189,7 +190,8 @@ async function cost(rounds = 40, layers = 8) {
   const middle = (k) => { const t = times[k].sort((x, y) => x - y); return +t[t.length >> 1].toFixed(3); }; target.dispose();
   const info = gl.getExtension('WEBGL_debug_renderer_info'); return { gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL), layers, rounds, ...Object.fromEntries(Object.keys(ways).map((k) => [k, middle(k)])), calls: renderer.info.render.calls };
 }
-window.proof = { show, numbers, furnace, dome, cost, light, renderer, lose: async () => { const e = gl.getExtension('WEBGL_lose_context'); await show('away'); const a = read(film); const back = new Promise((r) => canvas.addEventListener('webglcontextrestored', r, { once: true })); e.loseContext(); await new Promise((r) => setTimeout(r, 200)); e.restoreContext(); await back; await light.restore(); wetGround(); await show('away'); const b = read(film); let worst = 0, sum = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); worst = Math.max(worst, d); sum += b[i]; } return { worst, mean: sum / b.length }; }, grab: () => canvas.toDataURL('image/png') };
+const card = gl.getExtension('WEBGL_debug_renderer_info');
+window.proof = { gpu: card && gl.getParameter(card.UNMASKED_RENDERER_WEBGL), show, numbers, furnace, dome, cost, light, renderer, lose: async () => { const e = gl.getExtension('WEBGL_lose_context'); await show('away'); const a = read(film); const back = new Promise((r) => canvas.addEventListener('webglcontextrestored', r, { once: true })); e.loseContext(); await new Promise((r) => setTimeout(r, 200)); e.restoreContext(); await back; await light.restore(); wetGround(); await show('away'); const b = read(film); let worst = 0, sum = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); worst = Math.max(worst, d); sum += b[i]; } return { worst, mean: sum / b.length }; }, grab: () => canvas.toDataURL('image/png') };
 const VIEWS = [['Into the light', 'towards', 'fresh'], ['Same, by rays', 'towards', 'truth'], ['Split down the middle', 'towards', 'halves'], ['Away from the light', 'away', 'halves'], ['Before', 'towards', 'old'], ['Aircraft', 'chase', 'fresh'], ['Aircraft before', 'chase', 'old'], ['Bumped metal', 'bumps', 'fresh']], nav = document.querySelector('nav');
 for (const [label, ...v] of VIEWS) { const b = document.createElement('button'); b.textContent = label; b.onclick = async () => { for (const o of nav.children) o.setAttribute('aria-pressed', o === b); say('Drawing'); await show(...v); say(''); }; nav.append(b); }
 if (!query.has('test')) await nav.children[0].onclick(); else nav.hidden = true; say(''); window.proof.ready = true;
