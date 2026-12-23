@@ -29,14 +29,14 @@ void main(){
  // The aircraft is what the eye is on: more of the day is let fall on it than on the ground, from the side it comes from, and
  // less into its roots and hollows.
  vec3 light=fill(N)*mix(.30,1.,ao);
- if(craft>.5){light=daylight(N,.80)*mix(.16,1.,ao*ao)*(1.+1.55*sat(.35+.75*N.y));light=mix(vec3(dot(light,vec3(.25,.6,.15)))*vec3(.90,1.,1.15),light,.30);}
+ if(craft>.5){light=daylight(N,.80)*mix(.16,1.,ao*ao)*(1.+1.55*sat(.35+.75*N.y));light=mix(vec3(dot(light,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),light,.26);}
  vec3 R=reflect(V,N);float F=mix(mix(.045,.085,painted),.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*ro);
  float lod=mix(1.5,7.6,sat(ro*1.25));
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
  if(craft>.9&&metal<.4){
   // Matt paint still has a broad sheen, widest where it looks towards an opening.
   float graze=pow(1.-sat(-dot(V,N)),2.4);vec3 wide=skyAt(normalize(vec3(R.x,abs(R.y)*.55+.03,R.z)),5.6);wide=mix(vec3(dot(wide,vec3(.25,.6,.15))),wide,.6);
-  s=mix(s,wide,.65*ro);F=(.05+.50*graze)*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3);
+  s=mix(s,wide*vec3(.92,.98,1.06),.65*ro);F=(.05+.50*graze)*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3);
  }
  vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.25,1.,ao*ao);
  if(throat>.5){

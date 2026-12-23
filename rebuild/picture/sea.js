@@ -25,7 +25,7 @@ export function buildSky(scene, volume = null) {
   vec2 to=vec2(.075,-.055);float h=hang(p,foot,up_),lee=h-hang(p+to,foot,up_),far=hang(p+to*3.5,foot*2.,up_),light=dot(c,vec3(.25,.6,.15));
   float lively=smoothstep(.05,.60,noise(p*.31+17.)+.25*noise(p*.9+5.))+1.1*smoothstep(.10,.30,light)*(1.-smoothstep(.34,.6,light));
   float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*min(1.1,.16+.50*lively+.50*up_);
-  c*=1.+(.40+.16*up_)*a/(1.+.95*abs(a))*smoothstep(.045,.20,d.y);
+  c*=1.+(.30+.26*up_)*a/(1.+.95*abs(a))*smoothstep(.045,.20,d.y);
  }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
  gl_FragColor=vec4(c,1.);}`,
