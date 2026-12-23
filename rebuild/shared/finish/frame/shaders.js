@@ -121,8 +121,9 @@ void main(){
    float k=float(i),r=sqrt((k+.35)/float(GATHER))*wide,a=spin+k*2.3999632;
    vec4 t=textureLod(traced,q+vec2(cos(a),sin(a))*r*px,0.);if(t.a<0.)continue;sum+=t;n+=1.;}
   if(n>0.&&sum.a>0.){wet=.03;
-   // A lone ray that struck something is a speck and not a reflection.
-   sum/=n;sum*=smoothstep(.08,.55,sum.a);
+   // A lone ray that struck something is a speck and not a reflection. Where most rays struck, the few that lost
+   // their way behind a pole are left out: the sky they would let in is many times brighter than a wall.
+   sum/=n;sum*=smoothstep(.15,.7,sum.a)/sum.a;
    c.rgb=max(vec3(0.),c.rgb+dark*s.a*s.a*(sum.rgb-sum.a*max(vec3(0.),frameSky(N,R,s.z,foot))));}
  }
 #endif
