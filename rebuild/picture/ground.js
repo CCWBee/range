@@ -96,7 +96,7 @@ void main(){
     float wide=dot(q.xz,side);own+=give*vec3(1.,.27,.035)*min(own_.base,vec3(.22))*.30*max(.05,dot(L,bare))/(1.+r2*.16+wide*wide*.35);}
   }
   // Towards the eye the streak breaks up and is gone before the foot of the picture.
-  lamp=power*own*FIRE*smoothstep(12.5,17.,d);
+  lamp=power*own*FIRE*smoothstep(12.5,17.,d)*smoothstep(-.01,.13,gl_FragCoord.y/resolution.y);
  }
  gl_FragColor=sent(c,lamp,wp);
 #ifdef MARGIN
