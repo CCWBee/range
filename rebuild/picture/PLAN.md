@@ -93,13 +93,12 @@ Counts from the running page in headless Chrome on a GTX 1660, eight fixed views
 |---|---|---|
 | Triangles | 618k to 3,476k | 291k to 1,498k |
 | Draw calls | 150 to 233 | 120 to 176 (117 to 172 in the first stage) |
-| Textures in memory, worked out from sizes | 973 MB at most | 217 MB at most (142 to 152 in the first stage) |
+| Textures in memory, worked out from sizes | 966 MB at most | 217 MB at most (142 to 152 in the first stage) |
 | Received by the page at its first frame, the page's own count | 10.3 MB | 11.2 MB |
-| Sent by the server at that same moment, the server's count | 12.7 MB | 14.7 MB |
+| Sent by the server at that same moment, the server's count | 15.1 MB | 14.7 MB |
 | Sent by the server when every part is ready, the server's count | 20.6 MB | 15.9 MB |
 
-In this table and the next, the desktop figures are from the fourth stage at `fab439b`, before the bomb's shading and the break-up at height, and the
-phone's are from the same stage at `cf03be4`, before the last changes to cloud, runway and sky. The final build has not been timed.
+The figures in this table and the next are from the fourth stage's final code, `c52de14`, both tiers in one run.
 
 The limit is 12 MB for the first frame. The page's own count meets it. The server's is higher because finer tiles are already on
 their way when the first frame is drawn, and it changes from run to run with how many are.
@@ -125,16 +124,16 @@ passes low over the reef and flies the whole approach.
 
 | | Median | 95 in 100 | 99 in 100 | Over 16 ms | Worst |
 |---|---|---|---|---|---|
-| Desktop, 1920 x 1080, plain | 9.5 ms | 12.2 ms | 16.6 ms | 38 | 29 ms |
-| Desktop, hard | 9.4 ms | 21.8 ms | 24.9 ms | 372 | 32 ms |
-| Phone parts, 1266 x 585, plain | 8.2 ms | 11.8 ms | 14.1 ms | 29 | 30 ms |
-| Phone parts, hard | 8.2 ms | 11.5 ms | 13.7 ms | 22 | 30 ms |
-| Desktop, held for 300 frames, eight views | 8.6 to 12 ms | 9 to 12.4 ms | | 0 to 1 | 9 to 33 ms |
-| Phone parts, held for 300 frames, eight views | 5.8 to 8.2 ms | 8.6 to 10.3 ms | | 0 to 3 | 9 to 58 ms |
-| Nothing drawn, for the floor | 2.7 ms | 2.9 ms | | | 120 ms |
+| Desktop, 1920 x 1080, plain | 9.5 ms | 12.2 ms | 15.6 ms | 33 | 29 ms |
+| Desktop, hard | 9.4 ms | 21.6 ms | 25.2 ms | 388 | 63 ms |
+| Phone parts, 1266 x 585, plain | 8.2 ms | 11.9 ms | 14.9 ms | 32 | 32 ms |
+| Phone parts, hard | 8.2 ms | 11.5 ms | 13.6 ms | 22 | 31 ms |
+| Desktop, held for 300 frames, eight views | 8.6 to 12 ms | 9.1 to 12.4 ms | | 0 to 1 | 10 to 28 ms |
+| Phone parts, held for 300 frames, eight views | 5.5 to 8.3 ms | 8.3 to 9.9 ms | | 0 to 2 | 10 to 29 ms |
+| Nothing drawn, for the floor | 2.8 ms | 3 ms | | | 25 ms |
 
 The limits are 10 ms for the median and 16 ms for the 95th percentile. Still over them on the desktop are the hard flight's 95th percentile and
-the held medians of coast-low (12 ms), takeoff (11.5 ms), cloud (11.3 ms). Inside a bank, the first sixth of the hard flight, the median is 18.3 ms
+the held medians of coast-low (12 ms), takeoff (11.5 ms), cloud (11.4 ms). Inside a bank, the first sixth of the hard flight, the median is 18.2 ms
 (20.3 before) and nearly all of the slow frames are there. The likely reason, read from the code and
 not measured part by part, is that a walk that starts inside cloud meets it at every step. Asking for the light at every third step took 1.6 ms
 off. Longer steps showed as a weave over the whole cloud and were taken out again. What is left to try is a smaller cloud
