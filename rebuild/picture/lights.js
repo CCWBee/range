@@ -132,7 +132,7 @@ void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),side=vec2(-way.y,way
   b.setAttribute('position', new THREE.BufferAttribute(v, 3)); b.setAttribute('part', new THREE.BufferAttribute(part, 1)); b.setIndex(x); const near = new Float32Array(100 * 4), slot = inst(b, 'car', near, 4); b.instanceCount = 0;
   const body = add(scene, b, material({ uniforms, side: THREE.DoubleSide, vertexShader: `${DRIVE}attribute float part;varying vec3 wp;varying vec2 t;
 void main(){vec4 p=drive();vec2 w=vec2(cos(p.w),sin(p.w));float kind=floor(car.w/2.);vec3 o=position*vec3(kind>1.5?2.4:kind>.5?1.25:1.,kind>1.5?1.9:kind>.5?1.45:1.,kind>.5?1.15:1.);wp=p.xyz+vec3(w.x*o.x-w.y*o.z,o.y+.1,w.y*o.x+w.x*o.z);t=vec2(part,fract(car.z*517.));gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: 'varying vec3 wp;varying vec2 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.y<.3?vec3(.30):t.y<.55?vec3(.04):t.y<.75?vec3(.15,.16,.17):t.y<.88?vec3(.05,.08,.16):vec3(.20,.03,.03);if(t.x>.5&&n.y<.8)c=vec3(.02);gl_FragColor=vec4(air(c*fill(n)+(n.y>.5?.10:.04)*skyAt(vec3(n.x*.5,.5,n.z*.5),5.),wp),1.);}' }), 1);
+    fragmentShader: 'varying vec3 wp;varying vec2 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.y<.3?vec3(.30):t.y<.55?vec3(.04):t.y<.75?vec3(.15,.16,.17):t.y<.88?vec3(.05,.08,.16):vec3(.20,.03,.03);if(t.x>.5&&n.y<.8)c=vec3(.02);DayLight day=dayLight(c,n,n,normalize(cameraPosition-wp),.28,0.,1.);gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}' }), 1);
   let turn = 0;
   return { mesh: lights, update(eye, time) {
     pool.visible = eye.y < 900; if (turn++ % 20) return; let k = 0;
@@ -159,6 +159,6 @@ void main(){float board=size.w>2.5?9.:.55+size.x*.055;vec3 o=position*vec3(size.
  if(part==3.){o.y=board+(position.y-1.)*size.z;o.xz=(position.xz-vec2(.0275,0.))*vec2(6.,6.)*max(1.,distance(vec3(seat.x,SEAY,seat.y),cameraPosition)*.0055)+vec2(.03*size.x,0.);if(size.z<.5)o*=0.;}
  float roll=.03*sin(time*1.1+seat.w*40.);o.z+=o.y*roll;vec2 w=vec2(cos(seat.z),sin(seat.z));wp=vec3(seat.x+w.x*o.x-w.y*o.z,SEAY+o.y+.05*sin(time*.9+seat.w*60.),seat.y+w.y*o.x+w.x*o.z);t=vec3(part,seat.w,size.w);
  gl_Position=distance(wp,cameraPosition)>5200.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`.replaceAll('SEAY', SEA.toFixed(1)),
-    fragmentShader: 'varying vec3 wp;varying vec3 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.x<.5?(t.y<.72?vec3(.55,.56,.56):t.y<.86?vec3(.05,.08,.16):vec3(.16,.05,.04)):t.x<1.5?vec3(.34,.31,.26):t.x<2.5?vec3(.50):vec3(.30);if(t.x==2.&&n.y<.6)c*=.45;gl_FragColor=vec4(air(c*fill(n),wp),1.);}' }), 3.5);
+    fragmentShader: 'varying vec3 wp;varying vec3 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.x<.5?(t.y<.72?vec3(.55,.56,.56):t.y<.86?vec3(.05,.08,.16):vec3(.16,.05,.04)):t.x<1.5?vec3(.34,.31,.26):t.x<2.5?vec3(.50):vec3(.30);if(t.x==2.&&n.y<.6)c*=.45;DayLight day=dayLight(c,n,n,normalize(cameraPosition-wp),.4,0.,1.);gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}' }), 3.5);
   return { update(eye) { mesh.visible = eye.y < 1500; } };
 }
