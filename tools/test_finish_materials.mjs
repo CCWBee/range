@@ -112,6 +112,7 @@ try {
   }
   for (const name of arg('--shots', '').split(',').filter(Boolean)) try { await run(`slice.pose(${JSON.stringify(name)})`); const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId); writeFileSync(path.join(out, name + '.png'), Buffer.from(data, 'base64')); } catch (e) { ok(`the picture ${name}`, false, String(e).slice(0, 600)); }
   if (flag('--times')) {
+    for (const kind of ['grass', 'heath', 'slate']) console.log(kind, 'moved a third of a pixel', JSON.stringify(await run(`[slice.sparkle('${kind}',3,.42),slice.sparkle('${kind}',3,.42,'MAT_NO_SPREAD')]`)));
     report.times = {}; for (const kind of map.sets.map((s) => s.name)) for (const i of [0, 1, 2, 3]) { const t = [await run(`slice.time('${kind}',${i},.45,'BARE')`), await run(`slice.time('${kind}',${i},.45)`)]; report.times[`${kind} ${i}`] = t; console.log(kind, i, 'mean only', JSON.stringify(t[0]), 'whole', JSON.stringify(t[1])); save(); }
     for (const p of ['field-0', 'field-1', 'field-2', 'land-0', 'land-1', 'shape-granite']) { const t = []; for (const f of p.startsWith('shape') ? [''] : ['-BARE', '']) t.push(await run(`slice.pose('${p}${f}').then(()=>slice.again())`)); report.times[p] = t; console.log(p, JSON.stringify(t)); save(); }
   }

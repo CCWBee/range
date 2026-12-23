@@ -115,7 +115,7 @@ const slice = window.slice = {
   // The same view moved by a third of a pixel: how much of the picture changes. A surface that sparkles changes more.
   sparkle(kind, i, wet, flags = '') {
     this.view(kind, i, wet, flags); const w = canvas.width, h = canvas.height >> 1, a = pixels(w, h); camera.translateX(camera.position.length() * shared.pixel.value * .35); draw(); const b = pixels(w, h); let sum = 0, most = 0, far = 0;
-    for (let k = 0; k < a.length; k += 4) { const d = Math.abs(a[k + 1] - b[k + 1]); sum += d; if (d > 24) far++; most = Math.max(most, d); } return { mean: +(sum / (a.length / 4)).toFixed(3), over24: far, most };
+    let one = 0, two = 0; for (let k = 0; k < a.length; k += 4) { one += a[k + 1]; two += a[k + 1] ** 2; const d = Math.abs(a[k + 1] - b[k + 1]); sum += d; if (d > 24) far++; most = Math.max(most, d); } return { mean: +(sum / (a.length / 4)).toFixed(3), over24: far, most, level: +(one / (a.length / 4)).toFixed(1), contrast: +Math.sqrt(Math.max(0, two / (a.length / 4) - (one / (a.length / 4)) ** 2)).toFixed(2) };
   },
   // Looks straight down from a height and slides the picture over itself by whole tiles and by other distances. A repeat
   // shows as a likeness at one tile that is well above that at the others. What changes slower than two tiles, such as the sky in
