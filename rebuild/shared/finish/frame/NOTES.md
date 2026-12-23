@@ -22,7 +22,8 @@ Sights and text are drawn after `render` returns. The camera is handed back as i
 - `level`: `high`, `normal` or `phone`.
 - `sky`: needed for reflections. `code` is GLSL that defines `vec3 frameSky(vec3 direction, float roughness)`, linear
   light from that direction; `uniforms` are what it reads. It must be the same sky term the wet materials add, since a
-  reflection takes that out as it goes in. Names starting `f_` are taken.
+  reflection takes that out as it goes in. With the light part, `uniforms` is `light.uniforms` and `code` is its `GLSL`
+  followed by a new line and `vec3 frameSky(vec3 d, float r) { return dayMirror(d, r, 0.); }`. Names starting `f_` are taken.
 - `look`: any of the figures in `LOOK` in `maths.js`. They can also be changed later on `frame.look`.
 - `samples`: 0 to 4, over the level's own.
 
@@ -33,14 +34,18 @@ Sights and text are drawn after `render` returns. The camera is handed back as i
 - `air`: cloud, spray, fire. A scene, or a function `(view) => {}` that draws into `view.target` and sets it again if it
   used another. The solid depth is attached, so depth tests work. To fade against it read `view.depth`, never the attached
   one: a single channel, metres along the camera's axis, `view.sky` where there is nothing.
-- `shade`: `(view) => texture`, by which the sky's light is multiplied. 1 is open. Read `view.depth` and `view.colour`.
+- `shade`: `(view) => texture`. The red of it multiplies the sky's light; 1 is open. With the shade part:
+  `(v) => shade.render(renderer, { colour: v.colour, depth: v.solid, camera: v.camera })`.
 - `dt`: seconds since the last frame. `clock`: moves the grain; leave it alone for a still one.
 - `target`: a render target in place of the canvas.
-- `view` holds `renderer, camera, target, colour, depth, sky, size, dt, clock`.
+- `view` holds `renderer, camera, target, colour, depth, solid, sky, size, dt, clock`. `depth` is in metres; `solid` is the
+  scene's own depth texture, for `shade` only, since `air` draws with it attached.
 
 Materials return linear light, with no grade, vignette or grain of their own; the last pass does those once. The alpha
 of a **solid** material is the share of its light that comes from the sky: 1 for ground and paint, 0 for lamps, lit
-windows and nozzles, so shade never darkens them. The alpha of an **air** material is how much it covers.
+windows and nozzles, so shade never darkens them. The alpha of an **air** material is how much it covers, and one that
+only adds light, such as a tracer, still has to write some: with an alpha of nought the history cannot tell that it was
+there, and it leaves a trail when the camera is quite still.
 
 ## The rest
 
@@ -72,7 +77,10 @@ windows and nozzles, so shade never darkens them. The alpha of an **air** materi
 - A wet material that already draws its own streaks for lamps will show them twice. Use one or the other.
 - Reflections are traced at half size, so a thin pole breaks up in them.
 - Under a fast camera the history makes thin lines whole but a little softer than the four-sample picture alone.
-- With no samples a wire thinner than a pixel still flickers when all is still. Four samples lessen it.
+- With no samples a wire thinner than a pixel is still broken into dashes under a fast camera, only fainter ones, and
+  flickers when all is still. Four samples make it whole and lessen the flicker.
+- Under a fast camera the history also dims the reflections of far lamps on rough ground, which are single bright pixels
+  in any one frame.
 
 ## Choices made here, open to change
 

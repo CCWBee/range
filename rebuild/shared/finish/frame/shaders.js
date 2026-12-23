@@ -99,7 +99,7 @@ ${sky}
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy);float wet=0.;vec4 c=texelFetch(drawn,p,0);c.rgb=clamp(c.rgb,0.,4000.);if(!(c.r+c.g+c.b<13000.))c.rgb=vec3(0.);
 #ifdef SHADE
- c.rgb*=mix(vec3(1.),texture2D(shade,q).rgb,clamp(c.a,0.,1.));
+ c.rgb*=mix(vec3(1.),vec3(texture2D(shade,q).r),clamp(c.a,0.,1.));
 #endif
 #ifdef GATHER
  vec4 s=texelFetch(surface,p,0);
@@ -149,7 +149,10 @@ void main(){
  vec3 h=split(f_press(max(before(uv).rgb,vec3(0.)))),mid=.5*(lo+hi),half_=.5*(hi-lo)+1e-5,o=h-mid,r=abs(o/half_);
  // While the camera and everything in view stand still, a wire thinner than a pixel is missed by most frames, so the
  // history may keep most of it. Not on a reflection or behind smoke, which change with nothing moving there.
- float rest=still*(1.-smoothstep(.02,.15,speed))*(1.-clamp(c.a*40.,0.,1.));
+ float rest=still*(1.-smoothstep(.02,.15,speed));
+ // Nor beside smoke or a passing round, nor where one was a frame ago: that much of the history is its colour.
+ if(rest>0.){float over=c.a;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);over=max(over,max(texelFetch(fresh_,o,0).a,fract(abs(texelFetch(held,o,0).a))));}
+  rest*=1.-clamp(over*40.,0.,1.);}
  h=mix(mid+o/max(1.,max(r.x,max(r.y,r.z))),h,.75*rest);
  // Things with no depth of their own, such as smoke and flame, cannot be followed, so they lean on the new frame.
  float k=max(share,.35*clamp(c.a,0.,1.)*min(1.,speed*.25));

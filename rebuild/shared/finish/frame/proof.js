@@ -2,6 +2,7 @@
 // runs by itself; otherwise the test drives `window.proof`.
 import * as THREE from '../../../../vendor/three.module.js';
 import { Frame, SURFACE, LEVELS } from './frame.js';
+import { Shade } from '../shade/shade.js';
 import { COMMON, shared } from '../../../picture/glsl.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), canvas = document.getElementById('view');
@@ -72,6 +73,10 @@ const flames = [-.5, .5].map((x) => { const f = new THREE.Mesh(new THREE.ConeGeo
 const steam = haze(`void main(){float z=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r,me=1./gl_FragCoord.w;vec2 p=wp.xy*.35+vec2(0.,-clock*.5)+wp.z;float a=smoothstep(.35,.9,n(p)*.6+n(p*2.3+clock)*.4)*exp(-wp.y*.9)*clamp((z-me)*.5,0.,1.)*.35*power;gl_FragColor=vec4(vec3(.15,.15,.17)*a,a);}`);
 const puffs = Array.from({ length: 8 }, (_, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(13, 5), steam); m.userData.i = i; air.add(m); return m; });
 
+// Rounds that cross the view with no depth and no motion of their own, and rain that falls through it.
+const streak = haze('void main(){gl_FragColor=vec4(vec3(9.,3.6,.8),1.);}'), rounds = Array.from({ length: 3 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(5, .25, .25), streak); m.userData.i = i; m.visible = false; air.add(m); return m; });
+const wetair = haze('void main(){gl_FragColor=vec4(vec3(.5)*.3,.3);}'), rain = new THREE.InstancedMesh(new THREE.BoxGeometry(.012, .5, .012), wetair, 500); rain.frustumCulled = false; rain.visible = false; air.add(rain);
+
 // ---- the frame, and the scene's own clock ----------------------------------------------------------
 const world = { t: 0, speed: 92, height: 2.6, pass: true, back: 23, lift: 6.2, swing: 0, tilt: -.10 };
 function fresh(options = {}) { const f = new Frame(renderer, { level: 'high', sky: { code: SKY, uniforms: {} }, ...options }); f.add(ground, { surface: wet }); f.add(player, { player: true }); f.add(passer, { moves: true }); return f; }
@@ -120,6 +125,30 @@ const checks = {
       // with its motion known and not.
       out[samples] = { behind: apart(live, never, [at - .32, .5, at - .05, .75]), horizon: apart(live, never, [at - .32, .585, at - .05, .63]), ahead: apart(live, never, [at + .08, .5, at + .33, .75]), itself: apart(live, alone, own).mean, blind: apart(blind, alone, own).mean }; }
     return { ok: Object.values(out).every((o) => o.horizon.mean < .8 && o.ahead.most < 6 && o.itself < o.blind * .6), ...out };
+  },
+  // Things in the air that cannot be followed, past a camera that does not move at all, when the history is kept longest.
+  // What stays once they have gone by is measured on the plain sky, where nothing else can hide it, against the same view that never had them.
+  passing() {
+    const out = {}, k = new THREE.Matrix4(), fall = (n) => { for (let i = 0; i < rain.count; i++) { k.makeTranslation((i * 7.31 % 30) - 15, (i * 3.77 + 1e4 - n * .15) % 14, camera.position.z - 12 - i * 5.19 % 25); rain.setMatrixAt(i, k); } rain.instanceMatrix.needsUpdate = true; };
+    for (const samples of [0, 4]) {
+      const go = (what) => { reset({ samples }, { ...NONE, temporal: true }); Object.assign(world, { speed: 0, pass: false }); power.value = 0; player.visible = false; put(0); for (let i = 0; i < 40; i++) once();
+        for (let i = 0; i < 8; i++) { rounds.forEach((m) => { m.visible = what === 'rounds'; m.position.set(-30 + i * 8, 6 + m.userData.i * 5, camera.position.z - 75); }); rain.visible = what === 'rain'; fall(i); once(); }
+        shoot(`passing-${what}-${samples}`); if (what === 'rain') { rain.visible = false; once(); } const p = pixels(); rounds.forEach((m) => { m.visible = false; }); rain.visible = false; return p; };
+      const none = go('nothing'), shot = go('rounds'), wet_ = go('rain'), end = V3(22, 6, camera.position.z - 75).project(camera).x * .5 + .5; out[samples] = { rounds: apart(shot, none, [0, .62, end, 1]), rain: apart(wet_, none, [0, .62, 1, 1]), ground: apart(shot, none, [0, 0, end, .62]).mean }; }
+    return { ok: Object.values(out).every((o) => o.rounds.most <= 12 && o.rain.most <= 9 && o.ground < .1), ...out };
+  },
+  // Shade made from this frame's own depth: darker at the foot of things, nothing taken from lamps and nozzles, and one
+  // picture with the shade switched off as with none given.
+  shade() {
+    const out = {}, s = new Shade({ level: 'high' }), w = canvas.width; s.cast(player); let ok = true;
+    for (const samples of [0, 4]) {
+      const go = (shade, on = true) => { reset({ samples }, { ...NONE, shade: on }); Object.assign(world, { speed: 0, pass: false, height: 1.2 }); power.value = 0; put(0); for (let i = 0; i < 3; i++) frame.render({ ...view(1 / 60), shade }); return pixels(); };
+      const make = (v) => s.render(renderer, { colour: v.colour, depth: v.solid, camera: v.camera }), at = (p, v) => { v = v.clone().project(camera); const i = (Math.round((v.y * .5 + .5) * canvas.height) * w + Math.round((v.x * .5 + .5) * w)) * 4; return p[i] + p[i + 1] + p[i + 2]; };
+      const tint = (p) => { let r = 0, b = 0; for (let i = 0; i < p.length; i += 4) { r += p[i]; b += p[i + 2]; } return +(r / b).toFixed(2); };
+      const bare = go(null), dark = go(make); shoot(`shade-on-${samples}`); const off = go(make, false); shoot(`shade-off-${samples}`);
+      const under = V3(3.4, 0, player.position.z + 5.6), lamp = V3(24, 1.1, -90), nozzle = V3(-.5, 0, 5.76).applyMatrix4(player.matrixWorld), r = { under: +(at(dark, under) / at(bare, under)).toFixed(3), lamp: at(dark, lamp) - at(bare, lamp), nozzle: at(dark, nozzle) - at(bare, nozzle), switched: apart(off, bare).most, tint: tint(dark) };
+      out[samples] = r; ok &&= r.under < .9 && r.lamp === 0 && r.nozzle === 0 && r.switched === 0 && Math.abs(r.tint / tint(bare) - 1) < .1; }
+    s.dispose(); return { ok, ...out };
   },
   // Thin wires under a fast camera. Down each column the wire takes away some of the sky's light; along a whole wire that
   // changes slowly, along a crawling one it comes and goes. `broken` is how much it changes from column to column, over
