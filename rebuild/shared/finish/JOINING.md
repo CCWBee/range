@@ -40,14 +40,14 @@ The decisions here are the joining agents' own and open to change by anyone with
 The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
 | What | Gain | Where |
 | --- | --- | --- |
-| Concrete, and paint on it | 2.2, 2.9; the sky in the film 1.35 | `ground.js` |
+| Concrete, and paint on it | 2.05, 3.3; the sky in the film 1.5 | `ground.js` |
 | Grass blades | 2.45 | `ground.js` |
 | Granite in the land, near roads | 1.6, 1.55 | `land.js` |
 | Boulders | 2.1 | `models.js` |
 | Field walls | 1.8 | `models.js` |
 | Houses and landmarks | 1.1 | `town.js` |
 | Harbour, flat and upright | about 2.1 and 2.8, a little warm | `town.js` |
-| Aircraft | 1.3 below, 4.1 on the sides, 5.6 above, leant warm by 1.31 .96 .78; mirrored light `1 + 1.9` where painted | `models.js` |
+| Aircraft | 1.3 below, 6.5 on upright faces, 5.6 above, leant warm by 1.31 .96 .78; mirrored light `1 + 1.9` where painted | `models.js` |
 | A falling bomb | .3 below to 3.6 above, on top of the aircraft's | `models.js` |
 | Cloud, from above and below | .73 .78 .81 and 1.16 1.32 1.46 | `clouds.js` |
 | Foam | 1.0, 2.2 | `sea.js` |
@@ -91,6 +91,7 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
 11. `tools/picture_shots.mjs`. The two sets of options do not overlap (`--rolls`, `--sortie` theirs; `--each`, `--strip`, `--trial`, `--rough`, `--no-float` ours). Keep both.
 12. **Make the light's sky again.** Their `data/sky.webp` was marched again, and lighting that does not match the backdrop is the likeliest fault after the merge:
     `python tools/finish_light.py --painted rebuild/picture/data/sky.webp`, then `node tools/test_finish_light.mjs`.
+    **Do this again whenever `data/sky.webp` changes**: it writes `sky.webp`, `sky_phone.webp`, `light.bin.gz` and `light.json` in the light part. Then look at the gains again.
 13. Search for what neither side flags: `grep -n "gl_FragColor=vec4(air(" rebuild/picture/*.js` must find only plants, whose alpha is coverage, grass blades
     and the sea, which send nothing but sky light. Anything else solid must end in `sent(`, or shade and reflections will treat its lamps as sky.
 14. Check, in this order: `node tools/picture_check.mjs [glslang]`; the four `node tools/test_finish_*.mjs`; `node tools/test_flight.mjs`;
@@ -100,7 +101,7 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
 
 ### Done otherwise than the steps say
 
-- Step 3: concrete 2.2 and paint 2.9, not 2.0 for both. The film's rough mirror and its low bright band are the picture's, over the light part's split of mirrored and scattered light.
+- Step 3: it says to begin at 2.0 for both concrete and paint; by comparison with the picture they came to 2.05 and 3.3. The film's rough mirror and its low bright band are the picture's, over the light part's split of mirrored and scattered light.
 - Step 6: field walls take the picture's stones and earth bank, with the finish's granite relief and light. They were to stay the finish's.
 - Step 7: roofs keep the picture's wet sheen on top of `dayLight`.
 - Step 9: `seen` in `lights.js` brings some lamps forward in depth. Neither branch had that; without it lamps were lost.
@@ -110,8 +111,8 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
 
 From the picture: the shade of the aircraft baked on to the pavement (contact shade does it), the old formula for light on the aircraft with its own broad sheen, the wide orange flood
 of the reheat on dry concrete, and the `side` argument of `daylight`, which is read and ignored.
-From the finish: its joints on rock and its granite set on boulders and land (the shared `GRANITE` does both), gloss in lanes on the runway, the coursed field walls, the count and spread
-of its grass, and its angle for the falling bomb. Its jet pipes keep their bands, a little warmer and about as light.
+From the finish: its joints on rock and its granite set on boulders and land (the shared `GRANITE` does both), gloss in lanes on the runway, the thinning of the water film by how high the grain stands,
+its foam, the coursed field walls, the count and spread of its grass, its landing pose, and its angle for the falling bomb. Its jet pipes keep their bands, a little warmer and about as light.
 
 ### What the review had left to the picture branch
 
@@ -132,6 +133,7 @@ The wet runway, the one granite for mounds and blocks, and clouds the colour of 
 - Plants keep the light baked into their atlas, and shade falls on all of it.
 - Grass blades, sea, cloud and spray take their light from the one sky but not from `dayLight`. The sea keeps its own mirror sum.
 - The sea has no screen reflections. In flight cars and boats are blurred as if they stood still.
+- In a banked turn the blur leaves a fine comb of lines along the trailing edge of the wing. It was there before the join and shows more now that the aircraft is lighter.
 - Lamps leave no depth, so the wet ground shows lit windows and hangars but not runway lamps, apart from the streaks drawn by hand.
 
 ## Switches
@@ -145,27 +147,36 @@ and reads every frame from the moment it is back, `--no-float` hides full float 
 
 ### Joined
 
-GTX 1660, 1920 x 1080 for the full parts and 1266 x 585 for the phone's, milliseconds, median / 95th percentile, flights median / 95th / 99th. Full parts at c2de4ed;
-phone parts and the finish's share before the last two changes to levels, which alter numbers in the shader and no work.
+GTX 1660, 1920 x 1080 for the full parts and 1266 x 585 for the phone's, milliseconds, median / 95th percentile, flights median / 95th / 99th. Full parts at 0b50136;
+phone parts and the finish's share before the last changes to levels, which alter numbers in the shader and next to no work.
 
 | Pose | Joined | The finish's branch | Phone parts | The finish: all parts on less all off |
 | --- | --- | --- | --- | --- |
-| ramp | 13.1 / 13.7 | 11.7 / 12.2 | 7.8 / 10 | 3.2 |
-| takeoff | 15.3 / 19 | 13.1 / 13.6 | 8.6 / 9.3 | 3.8 |
-| cloud | 13.6 / 14.2 | 13.4 / 14.3 | 6.4 / 10.7 | 1.6 |
-| bomb | 10 / 10.6 | 9.1 / 9.7 | 8.1 / 8.8 | 1.7 |
+| ramp | 13.1 / 13.6 | 11.7 / 12.2 | 7.8 / 10 | 3.2 |
+| takeoff | 15.2 / 19.6 | 13.1 / 13.6 | 8.6 / 9.3 | 3.8 |
+| cloud | 13.5 / 14.5 | 13.4 / 14.3 | 6.4 / 10.7 | 1.6 |
+| bomb | 9.9 / 10.5 | 9.1 / 9.7 | 8.1 / 8.8 | 1.7 |
 | landing | 12.4 / 12.9 | 10.7 / 11.2 | 7.2 / 10 | 3.2 |
 | coast-low | 14.5 / 15.3 | 11.5 / 12.1 | 8.6 / 9.4 | 2.6 |
-| town-far | 9.9 / 10.4 | 12.2 / 12.7 | 8.2 / 8.9 | 1.5 |
+| town-far | 9.9 / 10.3 | 12.2 / 12.7 | 8.2 / 8.9 | 1.5 |
 
 | Flight, 3,600 frames | Joined | The finish's branch | The picture before the join | Phone parts |
 | --- | --- | --- | --- | --- |
-| plain | 11.9 / 15.5 / 19, 138 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 9.5 / 12.2 / 15.6, 33 over 16 | 8.2 / 11.8 / 15.4, 28 over 16 |
-| hard | 11.4 / 24.1 / 27.6, 589 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 9.4 / 21.6 / 25.2, 388 over 16 | 8.4 / 11.8 / 15.7, 33 over 16 |
+| plain | 11.9 / 15.4 / 18.9, 117 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 9.5 / 12.2 / 15.6, 33 over 16 | 8.2 / 11.8 / 15.4, 28 over 16 |
+| hard | 11.4 / 24.1 / 27.3, 588 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 9.4 / 21.6 / 25.2, 388 over 16 | 8.4 / 11.8 / 15.7, 33 over 16 |
 
-The finish keeps to its 4 ms in every pose; its dearest is take-off. Over 16 ms at the 95th percentile: takeoff (19 ms), the hard flight (24.1 ms). The first sixth of the hard flight is inside a cloud bank, at a median of 21.1 ms, and most of that is the walk through the cloud: it was 18.2 before the join.
-The joined picture is dearer than either side alone. With every part of the finish off it still takes 10.2 ms on the ramp and 12.3 over the low coast, against 9.4 and 9.5
+| Seven poses | Full parts | Phone parts |
+| --- | --- | --- |
+| Triangles | 711k to 3,568k | 292k to 1,499k |
+| Draw calls | 216 to 309 | 131 to 192 |
+| Textures at most | 1014 MB | 241 MB |
+| Received by the first frame, the page's count | 13.4 MB | 14.4 MB |
+| Sent when every part is ready | 23.2 MB | 19.1 MB |
+
+The finish keeps to its 4 ms in every pose; its dearest is take-off. Over 16 ms at the 95th percentile: takeoff (19.6 ms), the hard flight (24.1 ms). The first sixth of the hard flight is inside a cloud bank, at a median of 21.1 ms, and most of that is the walk through the cloud: it was 18.2 before the join.
+The joined picture is dearer than either side alone. With every part of the finish off in the same trials it takes 10.2 ms on the ramp and 12.3 over the low coast, against 8.7 and 9.4
 on the finish's branch, whose land, rock and grass were plainer. What to try first is in `clouds.js`, then blur at take-off and landing (about 1 ms).
+The first frame is over its 12 MB limit now: 13.4 MB on the full parts and 14.4 MB on the phone's, against 10.3 and 11.2 before. The light's sky and the surface sets are the difference.
 
 ### On the finish's own branch, before the join
 

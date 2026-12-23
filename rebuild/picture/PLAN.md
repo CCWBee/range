@@ -18,12 +18,12 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 | Sea | Scale, a silver sheet under the bright band, no repeat | One sheet; a sum of waves in unrelated directions, each removed as it falls under a pixel and turned into roughness, reflecting the panorama; facets that lean away mirror the low band and lay the sheet, in patches | Arithmetic, no tiled map |
 | Trees, hedges | Give the land its grain at 300 m | Crowns built and shaded offline from several heights, one quad each; hedges on their banks, with granite walls along some of them | Instances |
 | Houses | Read as houses, some lit | Walls and pitched roofs from the real footprints, built on load; each room is lit or dark by the shared town's own lot. Panes fade between 520 and 1,000 m and each building becomes a few separate points of light | One mesh a cell |
-| Lamps | The scale of the place at dusk | The shared airfield lamps (1,193) and town lamps (4,276), the coloured strings along St Aubin's Bay (1,603 bulbs), rooms, cars, boats and 50 sea lights, all through one rule from candela to brightness | Points, a few draws |
+| Lamps | The scale of the place at dusk | The shared airfield lamps (1,193) and town lamps (4,276), the coloured strings along St Aubin's Bay (1,603 bulbs), rooms, cars, boats and 50 sea lights, all through one rule from candela to brightness. They are laid on after the history, tested against the depth of the solid scene | Points, a few draws |
 | Light on the ground | The pools under the lamps | The shared town's light map, read in the land shader | Four lookups |
 | Terminal and hangars | Something to steer by on the approach | The old rendered building with its lookout, the glazed hall under six vaults and the pier of gates on their real outlines; heights and roof shapes are estimates | Joined by material |
-| Pavement | Half of three frames: wet slabs and pools | The shared pavement map: 80 cm for the whole field, 20 and 10 cm pages round the eye. Slabs, joints and wear are its own, and each slab has its own film of water and its own lean, so neighbours give back different sky; joints cut the shine and pools have a wide dark margin | Near pixels only |
+| Pavement | Half of three frames: wet slabs and pools | The shared pavement map: 80 cm for the whole field, 20 and 10 cm pages round the eye. Slabs, joints and wear are its own, and each slab has its own film of water and its own lean, so neighbours give back different sky; joints cut the shine and pools have a wide dark margin. The shade under the aircraft is the finish's contact shade; none is baked in | Near pixels only |
 | Grass by the runway | Something to pass over | Tussocks in a square that wraps round the camera, kept off the concrete by a baked map of distances | 48,000 instances |
-| Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, lit by the same panorama | About 40 draws |
+| Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, lit by `dayLight` with its own gains by which way a face looks | About 40 draws |
 | Air | Separates near, middle and far | One function in every shader: extinction by colour and height, towards the colour of the horizon in that direction | A few instructions |
 | Light | One dusk on everything | `dayLight` from the shared finish, made from the sky panorama. Solid materials end in `sent(sky light, own light, place)`, and alpha is the share that came from the sky | Lookups in the surface shader |
 | Finish | Weight, steadiness, one picture | Contact shade on sky light only, reflections on the aprons, the history that settles edges, lamps laid on after it, blur, glow, then the grade | Times below |
@@ -163,27 +163,36 @@ held views in the first of them reached 66 ms on the desktop and 58 ms on the ph
 
 ### After the join
 
-GTX 1660, 1920 x 1080 for the full parts and 1266 x 585 for the phone's, milliseconds, median / 95th percentile, flights median / 95th / 99th. Full parts at c2de4ed;
-phone parts and the finish's share before the last two changes to levels, which alter numbers in the shader and no work.
+GTX 1660, 1920 x 1080 for the full parts and 1266 x 585 for the phone's, milliseconds, median / 95th percentile, flights median / 95th / 99th. Full parts at 0b50136;
+phone parts and the finish's share before the last changes to levels, which alter numbers in the shader and next to no work.
 
 | Pose | Joined | The finish's branch | Phone parts | The finish: all parts on less all off |
 | --- | --- | --- | --- | --- |
-| ramp | 13.1 / 13.7 | 11.7 / 12.2 | 7.8 / 10 | 3.2 |
-| takeoff | 15.3 / 19 | 13.1 / 13.6 | 8.6 / 9.3 | 3.8 |
-| cloud | 13.6 / 14.2 | 13.4 / 14.3 | 6.4 / 10.7 | 1.6 |
-| bomb | 10 / 10.6 | 9.1 / 9.7 | 8.1 / 8.8 | 1.7 |
+| ramp | 13.1 / 13.6 | 11.7 / 12.2 | 7.8 / 10 | 3.2 |
+| takeoff | 15.2 / 19.6 | 13.1 / 13.6 | 8.6 / 9.3 | 3.8 |
+| cloud | 13.5 / 14.5 | 13.4 / 14.3 | 6.4 / 10.7 | 1.6 |
+| bomb | 9.9 / 10.5 | 9.1 / 9.7 | 8.1 / 8.8 | 1.7 |
 | landing | 12.4 / 12.9 | 10.7 / 11.2 | 7.2 / 10 | 3.2 |
 | coast-low | 14.5 / 15.3 | 11.5 / 12.1 | 8.6 / 9.4 | 2.6 |
-| town-far | 9.9 / 10.4 | 12.2 / 12.7 | 8.2 / 8.9 | 1.5 |
+| town-far | 9.9 / 10.3 | 12.2 / 12.7 | 8.2 / 8.9 | 1.5 |
 
 | Flight, 3,600 frames | Joined | The finish's branch | The picture before the join | Phone parts |
 | --- | --- | --- | --- | --- |
-| plain | 11.9 / 15.5 / 19, 138 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 9.5 / 12.2 / 15.6, 33 over 16 | 8.2 / 11.8 / 15.4, 28 over 16 |
-| hard | 11.4 / 24.1 / 27.6, 589 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 9.4 / 21.6 / 25.2, 388 over 16 | 8.4 / 11.8 / 15.7, 33 over 16 |
+| plain | 11.9 / 15.4 / 18.9, 117 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 9.5 / 12.2 / 15.6, 33 over 16 | 8.2 / 11.8 / 15.4, 28 over 16 |
+| hard | 11.4 / 24.1 / 27.3, 588 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 9.4 / 21.6 / 25.2, 388 over 16 | 8.4 / 11.8 / 15.7, 33 over 16 |
 
-The finish keeps to its 4 ms in every pose; its dearest is take-off. Over 16 ms at the 95th percentile: takeoff (19 ms), the hard flight (24.1 ms). The first sixth of the hard flight is inside a cloud bank, at a median of 21.1 ms, and most of that is the walk through the cloud: it was 18.2 before the join.
-The joined picture is dearer than either side alone. With every part of the finish off it still takes 10.2 ms on the ramp and 12.3 over the low coast, against 9.4 and 9.5
+| Seven poses | Full parts | Phone parts |
+| --- | --- | --- |
+| Triangles | 711k to 3,568k | 292k to 1,499k |
+| Draw calls | 216 to 309 | 131 to 192 |
+| Textures at most | 1014 MB | 241 MB |
+| Received by the first frame, the page's count | 13.4 MB | 14.4 MB |
+| Sent when every part is ready | 23.2 MB | 19.1 MB |
+
+The finish keeps to its 4 ms in every pose; its dearest is take-off. Over 16 ms at the 95th percentile: takeoff (19.6 ms), the hard flight (24.1 ms). The first sixth of the hard flight is inside a cloud bank, at a median of 21.1 ms, and most of that is the walk through the cloud: it was 18.2 before the join.
+The joined picture is dearer than either side alone. With every part of the finish off in the same trials it takes 10.2 ms on the ramp and 12.3 over the low coast, against 8.7 and 9.4
 on the finish's branch, whose land, rock and grass were plainer. What to try first is in `clouds.js`, then blur at take-off and landing (about 1 ms).
+The first frame is over its 12 MB limit now: 13.4 MB on the full parts and 14.4 MB on the phone's, against 10.3 and 11.2 before. The light's sky and the surface sets are the difference.
 
 ## Working choices of the join
 
@@ -193,7 +202,7 @@ what alpha means and the order of the frame. Levels were set by comparing the sa
 - The levels of ground, rock, roads, harbour and aircraft stand on gains, listed in `JOINING.md`, because the light part reads less from the sky than the old
   `fill` did. Land, sea, fields, rock and roads came out within about 5 per cent of the old picture.
 - The aircraft keeps its old grey, lighter than the ground and warmer than the sky, with more light on its sides than the sky alone would give. Its tail and sides
-  are still darker than they were, about 96 against 132 on the tail over the coast: they were near white, and the shape of the body shows better now.
+  are still a little darker than they were, 113 against 132 on the tail over the coast and 123 against 152 on the body.
 - Standing water on the runway is a little rough. As a perfect mirror it picked single bright gaps out of the deck and showed them as white flecks.
 - Reheat lights the dry concrete no wider than the tail and fades just above the foot of the frame. The old build flooded a wider patch with orange; the concept has the glow close behind.
 - Lamps in open ground, and all lamps a long way off, are brought forward in depth by what their own size covers on the ground. Now that the pavement and land write
@@ -284,9 +293,8 @@ Also open to a better reason. This stage settled a critique of the whole picture
 - After any crash the aircraft is no longer drawn. One that breaks up at height burns there, not on the ground below.
 - In the bomb view the falling bomb is drawn nearer the camera than before, and in flight the camera leans in and down after it for 1.6 seconds.
 
-Still short: held to one view, the joined picture is close to the one before it, so what follows was short before the join and still is. The legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' (121 against 86 on one patch of the
-landing view) and streaked straight overhead, and single dark clouds still hang under it inland and to the south. The wet runway's highlights stop
-at 141 where the concept's reach 211. From the air the foreground is still too light and the distance too dark. The centre line still
+Still short: held to one view, the joined picture is close to the one before it, so what follows was short before the join and still is. The legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' and streaked straight overhead, and single dark clouds still hang under it inland and to the south. The wet runway's highlights stop
+far below the concept's: 141 against 211 before the join, and the join holds them level without closing the gap. From the air the foreground is still too light and the distance too dark. The centre line still
 shows between the two streaks of reheat in the staged take-off. Near fields are soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
 
 ## Where an outside scan or map would help
