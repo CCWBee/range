@@ -12,11 +12,14 @@ export function buildSky(scene, volume = null) {
     fragmentShader: `precision highp sampler3D;varying vec3 ray;uniform sampler3D volume;
  // How far the deck hangs down at a place on it, in lumps and tatters from the same baked cloud the banks are torn with.
  float lumps(vec2 p,float l){return .9*(textureLod(volume,vec3(p*.85,.17),max(0.,l-.2)).r-.5)+.40*(textureLod(volume,vec3(p.yx*2.4,.61),max(0.,l+1.3)).r-.5);}
- // How light its underside is there, about nothing: a few heavy bodies with frayed sides and paler cloud between, seams
- // between the lumps, and each lump a little brighter on one side.
- float under(vec2 p,float l){
-  float h=lumps(p,l),q=noise(p*1.5+vec2(19.,71.)),m=.50*noise(p*.38+vec2(37.,91.))+.42*noise(p*1.05+vec2(83.,12.))+h;
-  return .56*(smoothstep(-.72,.78,m)-.48)+.08*(exp(-q*q*24.)-.35)+.45*clamp(h-lumps(p+vec2(.035,-.025),l),-.3,.3);}
+ // How light its underside is there, about nothing: the panorama's broad shelves carried on overhead, each dark along its
+ // foot and paler up to the edge of the next. An edge is crisp and torn for part of its way and melts for the rest, a
+ // shelf fades out along its length, and the wisps come up as the eye nears.
+ float under(vec2 p,float l,float close){
+  float h=lumps(p,l),torn=smoothstep(-.30,.35,noise(p*.8+vec2(19.,71.))),fine=textureLod(volume,vec3(p*3.1,.40),max(0.,l+1.6)).r-.5;
+  float q=dot(p,vec2(.86,1.12))+.75*noise(p*.8+vec2(37.,91.))+.13*noise(p*2.3+vec2(83.,12.))+.15*h+fine*(.03+.15*torn)*(1.+close);
+  float f=fract(q),w=mix(.50,.15,torn),there=mix(.35,1.,smoothstep(-.30,.30,noise(p*.7+vec2(5.,33.))));
+  return there*.38*(smoothstep(0.,.8,f)-smoothstep(1.-w,1.,f)-.35)+.10*noise(p*.7+vec2(61.,8.))+.30*clamp(h-lumps(p+vec2(.035,-.025),l),-.3,.3);}
  void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
  // Overhead the panorama is plain, and the forms are laid in the plane the deck hangs in, so that they keep their shape right
@@ -25,9 +28,11 @@ export function buildSky(scene, volume = null) {
  if(up_>0.){
   float high=max(260.,1250.-cameraPosition.y)/1250.,l=log2(max(pixel/(d.y*d.y)*2.*high*128.,1e-4));
   vec2 p=d.xz/d.y*high+cameraPosition.xz/1250.;p+=.12*vec2(noise(p*.9+vec2(53.,7.)),noise(p*.9+vec2(11.,64.)));
-  c*=1.+up_*under(p,l);
+  c*=1.+up_*under(p,l,1.-high);
  }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
+ // A level or so of grain, or the plain parts show the steps the panorama is stored in.
+ c*=1.+.022*(hash(gl_FragCoord.xy)-.5);
  gl_FragColor=vec4(c,1.);}`,
   });
   const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 9;

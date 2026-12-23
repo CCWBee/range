@@ -8,11 +8,12 @@ import numpy as np
 from numba import njit, prange, set_num_threads
 from PIL import Image
 sys.path.insert(0, __file__.rsplit('picture_sky', 1)[0])
-from picture_noise import h2, n2, fbm2, fbm3, sst
+from picture_noise import n2, fbm2, fbm3, sst
 
 BASE, TOP = 1250.0, 2150.0
 STEPS = 130
-SHIFT = (-80300.0, -21000.0)
+SEED = 31262
+SHIFT = (82500.0, 37900.0)
 
 @njit(cache=True)
 def bump(a, c, w):
@@ -34,8 +35,8 @@ def slot(az):
 
 # Where the deck's lower edge stands on each heading, in degrees above the horizon: low over the end of the runway, a
 # little higher to its right and again out to the west, and down in the murk everywhere else.
-BROW = np.array([[-180, .5], [-156, .5], [-144, 1.4], [-131, 2.4], [-119, 2.8], [-106, 2.7], [-93, 2.0], [-80, 1.6], [-68, .5], [-36, .5], [-25, 2.0],
-                 [-12, 1.8], [0, 1.2], [9, 2.6], [20, 2.8], [31, 2.6], [45, 2.2], [58, 1.7], [72, .5], [180, .5]], np.float64)
+BROW = np.array([[-180, .5], [-160, .5], [-144, 1.6], [-131, 2.9], [-119, 3.4], [-106, 3.1], [-93, 2.3], [-79, 1.4], [-62, .5], [-32, .5], [-22, 1.6],
+                 [-12, 1.8], [-3, 1.5], [7, 3.2], [16, 3.7], [29, 3.5], [45, 2.6], [58, 1.8], [78, .5], [180, .5]], np.float64)
 
 @njit(cache=True)
 def brow(az):
@@ -60,70 +61,79 @@ def field(x, y, z, octaves, far):
     return past * max(0.0, (cover * 0.60 + n * 0.85) * shape - 0.10 * (1 - shape))
 
 @njit(cache=True)
-def tone(x, z, se, lively):
-    """How light the underside is at a place on it, about 1. A form is left out where the slant would press it into a streak."""
-    # Turned and moved off, or the cells of every size of noise would share one edge due north of the eye.
-    x, z = 0.80 * x - 0.60 * z + SHIFT[0], 0.60 * x + 0.80 * z + SHIFT[1]
-    a = x + 1300 * n2(x / 6100, z / 6100, 81) + 380 * n2(x / 1700, z / 1700, 82); b = z + 1300 * n2(x / 6100, z / 6100, 84) + 380 * n2(x / 1700, z / 1700, 85)
-    tall = se * se * 57.3 / BASE
-    # One field at many sizes, cut where it is high: a few heavy bodies with frayed sides, and paler cloud between them.
-    m = n2(a / 9500 + 2.2, b / 7600 + 5.1, 87) + (0.42 * n2(a / 3400, b / 2700, 88) + 0.26 * fbm2(a / 1100, b / 850, 90, 4.0, 0.58) * sst(0.15, 0.9, 700 * tall)) * sst(0.5, 2.0, 3000 * tall)
-    s = 0.38 * (sst(-0.34, 0.54, m) - 0.42) * sst(0.6, 2.4, 8000 * tall)
-    # Lumps with paler seams between them, faint except near an opening.
-    q = n2(a / 1700, b / 1300, 89); s += (0.022 + 0.11 * lively) * (np.exp(-(q / 0.13) ** 2) - 0.35) * sst(0.8, 2.5, 1500 * tall)
-    return 1 + s
+def ring(az, wide, seed):
+    """Noise along the horizon that meets itself after a full turn; wide is its size in degrees."""
+    r = 57.3 / wide; a = np.radians(az)
+    return n2(r * np.sin(a) + 40.37, r * np.cos(a) + 71.61, seed)
 
-CLEAR = np.array([[-0.5, 140, 134, 138], [0.30, 166, 148, 144], [0.9, 226, 180, 146], [1.8, 246, 208, 164], [3.0, 246, 222, 190],
-                  [4.6, 222, 217, 208], [14, 168, 182, 197], [30, 128, 147, 170], [90, 104, 124, 150]], np.float64)
-DULL = np.array([[-0.5, 90, 101, 119], [0.30, 92, 104, 122], [0.9, 95, 108, 127], [1.8, 98, 112, 131], [3.0, 102, 116, 136],
-                 [4.6, 108, 122, 142], [14, 120, 135, 156], [30, 118, 135, 157], [90, 104, 124, 150]], np.float64)
-
-# The solid clouds that stand in the openings: middle heading and half width, foot and height in degrees, how wide its heads
-# are, how pale the body is, and a seed. Painted from the far one to the near one.
-SHELVES = np.array([[-23, 17, -.5, 1.55, 2.6, .45, 29], [57, 8, 1.45, .32, .8, .30, 23], [41, 13, 1.45, 1.00, 1.9, .20, 11], [10, 10.5, 0.90, 2.40, 3.2, .22, 3], [47, 7, .80, .75, 1.6, .35, 19], [26, 9, .70, .36, 1.0, .40, 31],
-                    [-86, 15, -.5, 1.45, 2.4, .45, 53], [-94, 10, 1.55, .60, 1.5, .20, 43], [-129, 12, 0.90, 2.00, 3.0, .22, 37]], np.float64)
+# The deck hangs in broad shelves, each nearer one over the foot of the one beyond: how high the foot of each stands, in degrees.
+FEET = np.array([4.6, 7.4, 11.2, 16.5, 24.0, 34.0])
 
 @njit(cache=True)
-def behind(e, az, open_, glow, fine):
-    """The clear air past the deck, and the clouds that stand in it."""
-    k = CLEAR; c = DULL
-    i = 0
+def shelves(e, az, x, z, step, glow):
+    """How light the deck is there, about 1, and how much of the light in the openings its underside catches."""
+    x, z = 0.80 * x - 0.60 * z + SHIFT[0], 0.60 * x + 0.80 * z + SHIFT[1]
+    # Forms are laid on the deck itself, so they flatten towards the horizon, and stop at what the picture can hold.
+    octs = min(6.0, max(0.0, np.log2(2600 / (2.2 * step))))
+    fray = fbm2(x / 2600, z / 2600, 90, octs, 0.52)
+    soft = fbm2(x / 7000 + 2.2, z / 7000 + 5.1, 87, min(octs, 3.5), 0.55)
+    g = 0.98 + 0.12 * soft; lit = 0.5
+    for k in range(len(FEET)):
+        foot = FEET[k] * 2 ** (0.42 * ring(az, 48.0, SEED + k) + 0.10 * ring(az, 13.0, SEED + 20 + k))
+        there = sst(-0.40, 0.14, ring(az + (3 * k - 7) * e / foot, 30.0, SEED + 40 + k) + 0.45 * soft + 0.25 * fray)
+        d = (e - foot) / foot + 0.30 * (fray if k % 2 else soft) + 0.16 * (soft if k % 2 else fray)
+        if d < -0.6 or there <= 0: continue
+        # The far cloud is palest just under the foot of the near one, where it is thin.
+        g += there * 0.10 * np.exp(-(min(0.0, d) / 0.10) ** 2) * (1 - sst(-0.02, 0.05, d)) * max(0.0, 0.6 + 1.2 * soft) * (0.35 + 1.2 * glow)
+        body = 0.79 + 0.29 * sst(0.0, 0.8, d) + 0.10 * soft + 0.08 * fray
+        a = there * sst(-0.03, 0.11, d)
+        g += (body - g) * a
+        lit += (0.25 + 0.9 * np.exp(-max(0.0, d) / 0.22) - lit) * a
+    return g, lit
+
+CLEAR = np.array([[-0.5, 140, 134, 138], [0.30, 170, 150, 144], [0.8, 236, 184, 142], [1.5, 248, 212, 168], [2.4, 240, 224, 202],
+                  [3.6, 218, 220, 218], [14, 168, 182, 197], [30, 128, 147, 170], [90, 104, 124, 150]], np.float64)
+DULL = np.array([[-0.5, 90, 101, 119], [0.30, 92, 104, 122], [0.8, 95, 108, 128], [1.5, 97, 111, 132], [2.4, 99, 113, 135],
+                 [3.6, 101, 116, 138], [14, 100, 117, 141], [30, 100, 117, 141], [90, 100, 117, 141]], np.float64)
+
+# The bank of cloud that stands in each opening, head by head from the far ones to the near: heading, crown and half width in
+# degrees, and how pale it is. No two heads are of one size, and the bank thins away at both ends.
+HEADS = np.array([[25.0, 1.40, 4.2, .62], [20.5, 1.75, 3.2, .46], [16.0, 1.95, 3.6, .36], [10.6, 2.30, 4.4, .34], [4.0, 2.60, 3.9, .26], [-0.5, 1.80, 3.4, .52],
+                  [18.4, 1.50, 2.1, .36], [13.6, 1.65, 2.6, .28], [7.6, 2.05, 2.3, .18], [2.8, 1.60, 2.4, .36],
+                  [-105, 1.35, 4.4, .66], [-110.5, 1.60, 3.4, .52], [-118.5, 2.20, 4.2, .34], [-126, 2.45, 4.0, .30], [-132, 2.35, 3.8, .36], [-138, 1.75, 3.8, .52],
+                  [-114.5, 1.45, 2.6, .40], [-122.0, 1.75, 2.8, .28], [-129, 1.65, 2.3, .28]], np.float64)
+FOOT = 0.80
+
+@njit(cache=True)
+def behind(e, az, glow, line, fine):
+    """The clear air past the deck, and the cloud that stands in it."""
+    k = CLEAR; c = DULL; i = 0
     while i < 7 and e > k[i + 1, 0]: i += 1
     f = min(1.0, max(0.0, (e - k[i, 0]) / (k[i + 1, 0] - k[i, 0])))
-    w = min(1.0, glow * 1.15)
+    a = (az + 180) % 360 - 180
+    # The short gap left of the runway is lower and thinner than the others and as bright; every gap ends in haze.
+    w = min(1.0, glow * 1.15 + 0.85 * np.exp(-((a + 13) / 9) ** 2)) * sst(0.55, 1.55, line + 0.25 * ring(az, 5.0, 33))
     out = np.zeros(3)
     for q in range(3):
         out[q] = (k[i, q + 1] + (k[i + 1, q + 1] - k[i, q + 1]) * f) * w + (c[i, q + 1] + (c[i + 1, q + 1] - c[i, q + 1]) * f) * (1 - w)
-    murk = 1 - sst(0.1, 1.8, e)
-    for h in range(len(SHELVES)):
-        mid, half, foot, height, wide, pale, seed = SHELVES[h]
-        a = (az - mid + 540) % 360 - 180
-        if abs(a) > half + wide or e > foot + height * 1.5 or e < foot - 0.4: continue
-        s = int(seed)
-        # Rows of round heads, the tall row behind and lower and smaller ones before it. Each is frayed by noise, takes the
-        # light along its crown and hides what stands behind it.
-        fray = fbm2(a / 0.9, e / 0.7, s, min(6.0, max(1.0, np.log2(0.9 / (2 * fine)))), 0.55)
-        bottom = foot + 0.10 * height * n2(a / 3.1, 0.5, s + 5) + 0.05 * fray + height * 0.30 * (abs(a) / half) ** 3
-        for row in range(4):
-            size = wide * 0.72 ** row; gap = size * 0.52; k0 = int(np.floor((a - size) / gap)); reach = half * (1 - 0.06 * row)
-            for k in range(k0, k0 + int(2 * size / gap) + 2):
-                u1 = h2(k, row, s) / 4294967296.0; u2 = h2(k, row + 9, s) / 4294967296.0
-                mx = (k + 0.7 * u1) * gap; q = abs(mx) / reach
-                if q >= 1: continue
-                crown = foot + height * (1 - q ** 3) * (0.62 + 0.40 * u2 + 0.35 * n2(mx / 8.0, 0.5, s + 7)) * (1 - 0.23 * row)
-                rx = size * (0.36 + 0.24 * u2) * (1 - 0.5 * q ** 4); ry = min(rx * 0.62, height * 0.55)
-                dx = (a - mx) / rx; dy = (e - crown + ry) / ry
-                # Below its crown a head goes straight down to the foot.
-                if dy < 0: dy = 0.0
-                edge = 1 - np.sqrt(dx * dx + dy * dy) + 0.27 * fray
-                m = sst(0.0, 0.05 + 0.05 / ry, edge) * sst(-0.10, 0.12, e - bottom)
-                if m <= 0: continue
-                inside = max(0.0, edge) * ry; up = sst(-0.2, 0.9, dy)
-                shade = 80 + 34 * pale + 12 * up * np.exp(-inside / 0.36) - 5 * row + 5 * fray
-                lip = np.exp(-inside / 0.05) * up * (0.35 ** row)
-                for c_ in range(3):
-                    v = shade + (2, 12, 28)[c_] + (34, 18, 0)[c_] * w * (0.25 + 0.75 * murk) + (90, 74, 48)[c_] * lip * w
-                    out[c_] += (v - out[c_]) * m * (0.96 - 0.35 * murk)
+    # A low bank of haze along the horizon.
+    h = 0.85 - 0.25 * bump(az, -13, 11) + 0.40 * ring(az, 17.0, 35) + 0.16 * ring(az, 5.0, 36); m = 0.62 * (1 - sst(0.15 * h, 1.15 * h, e))
+    for q in range(3): out[q] += ((104, 113, 130)[q] + (40, 22, 10)[q] * w - out[q]) * m
+    if line < 0.9 or e > 4.4: return out
+    fray = fbm2(a / 1.5, e / 1.0, 3, min(6.0, max(1.0, np.log2(1.5 / (2 * fine)))), 0.55); thin = 0.5 + 0.5 * n2(a / 3.0, e / 1.2, 9)
+    for h in range(len(HEADS)):
+        mid, crown, rx, pale = HEADS[h]
+        if abs(a - mid) > rx * 1.5: continue
+        ry = min(0.62 * rx, 0.8 * (crown - FOOT)); dx = (a - mid) / rx; dy = max(0.0, (e - crown + ry) / ry)
+        edge = 1 - np.sqrt(dx * dx + dy * dy) + 0.34 * fray
+        bottom = FOOT + 0.22 * n2(a / 4.0, 0.5, 5) + 0.10 * fray + 0.35 * dx * dx
+        m = sst(0.0, 0.16 + 0.20 * pale, edge) * sst(-0.22, 0.20, e - bottom) * (1 - 0.55 * pale * thin)
+        if m <= 0: continue
+        up = sst(-0.1, 1.0, dy); inside = max(0.0, edge)
+        shade = 82 + 46 * pale + 30 * up * np.exp(-inside / 0.40) + 7 * fray - 6 * sst(0.0, 1.2, e - FOOT) * (1 - up)
+        for q in range(3):
+            v = shade + (2, 11, 27)[q] + (30, 17, 4)[q] * w * (1 - sst(FOOT, 2.4, e)) + (70, 60, 44)[q] * w * up * np.exp(-inside / 0.10)
+            out[q] += (v - out[q]) * m
     return out
 
 @njit(cache=True, parallel=True)
@@ -133,26 +143,34 @@ def render(W, H, img, j0, j1, i0, i1):
         se = np.sin(np.radians(e)); ce = np.cos(np.radians(e))
         de = np.radians(90 * 1.4 * ((j + 0.5) / H) ** 0.4 / H)
         # Overhead no heading differs from another, and the page lays its own forms on a plain ground.
-        low = 1 - sst(30, 62, e); plain = 1 - sst(34, 56, e); lid = 1 - 0.15 * sst(16, 52, e)
+        low = 1 - sst(30, 62, e); plain = 1 - sst(34, 56, e); lid = 1 - 0.13 * sst(20, 52, e)
         for i in range(i0, i1):
             az = (i + 0.5) / W * 360
             sa = np.sin(np.radians(az)); ca = np.cos(np.radians(az))
-            open_, glow = slot(az)
+            glow = slot(az)[1]
             # The lip is strands drawn out along the horizon, and rounder tatters hanging off them, down to the finest the
             # picture holds.
-            line = brow(az); torn = 0.0
-            if e < 2.2 * line:
+            line = brow(az); torn = 0.0; veil = 0.0
+            if e < 3.0 * line:
                 a = (az + 180) % 360 - 180; most = np.log2(W / 720)
                 torn = 0.75 * fbm2(a / 7.0, e / 0.55, 61, min(6.0, 2.8 + most), 0.60) + 0.85 * fbm2(a / 2.1 + 0.4 * e, e / 0.70, 67, min(6.0, 1.0 + most), 0.46)
                 torn *= sst(0.5, 1.2, line)
+                # Thinner sheets lie across the upper part of the gap, one below another, closing up towards the deck.
+                sheet = fbm2(a / 13.0 + 3.7, e / 0.60 + 0.03 * a, 44, min(6.0, 2.5 + most), 0.50) + 0.12 * torn
+                veil = 0.80 * sst(0.10, 0.62, sheet + 1.15 * sst(0.68 * line, 1.08 * line, e) - 0.32) * sst(0.6, 1.4, line)
             far = BASE / np.tan(np.radians(line)) * (1 + 0.14 * torn)
-            # How near this is to an opening, in degrees up from the deck's edge.
-            lively = glow * np.exp(-max(0.0, e - line) / 5.5)
-            open_ *= low; glow *= low
-            bg = behind(e, az, open_, glow, 360 / W)
-            # Which of the two bright quarters lights the cloud on this heading.
-            turn = 0.5 + (sst(162, 198, az) * (1 - sst(288, 342, az)) - 0.5) * low
+            t = BASE / max(se, 0.004)
+            g0, lit = shelves(e, az, t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W), glow)
+            # Paler above the two openings and darker away from them.
+            g0 += (0.10 * (glow - 0.25) * (1 - sst(8, 30, e)) if glow > 0.25 else 0.0) + 0.02 * bump(az, 40, 60) + 0.04 * bump(az, -20, 22)
+            g0 = 1 + (g0 - 1) * plain
+            # Light from the opening on the underside that faces it, uneven, gone within a few degrees.
+            catch = glow * lit * np.exp(-max(0.0, e - line) / 1.9) * (0.75 + 0.5 * ring(az, 9.0, 55))
+            glow *= low
+            bg = behind(e, az, glow, line, 360 / W)
             t0 = BASE / se; t1 = min(TOP / se, 150000.0)
+            r = 76 * g0 * lid + 84 * catch; g = 93 * g0 * lid + 66 * catch; b = 113 * g0 * lid + 48 * catch
+            for q in range(3): bg[q] += ((r, g, b)[q] * 0.80 + bg[q] * 0.22 - bg[q]) * veil
             T = 1.0; cr = 0.0; cg = 0.0; cb = 0.0
             if t0 < 150000.0:
                 foot = max(t0 * de / max(se, 0.15) * 0.8, t0 * 6.283 / W)
@@ -162,23 +180,12 @@ def render(W, H, img, j0, j1, i0, i1):
                 jit = (np.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1.0
                 for k in range(STEPS):
                     t = t0 + (k + jit) * dt
-                    x = t * ce * sa; z = -t * ce * ca; y = t * se
-                    d = field(x, y, z, octs, far)
+                    d = field(t * ce * sa, t * se, -t * ce * ca, octs, far)
                     if d <= 0.0002: continue
-                    near = np.exp(-max(0.0, far * 1.02 - t * ce) / (0.24 * far)) * glow
-                    warm = 0.0
-                    if near > 0.02:
-                        side = (1 - turn) * field(x + 205, y - 30, z - 257, 3.0, far) + turn * field(x - 320, y - 30, z + 66, 3.0, far)
-                        warm = near * (0.22 + 1.15 * np.exp(-side * 1.2 - d * 7.0))
-                    g = 1 + (tone(x, z, se, lively) - 1) * plain
-                    # The relief of the torn lip itself.
-                    if near > 0.02: g += 0.30 * near * min(0.5, max(-0.4, d - field(x + 62 * (1 - turn) - 96 * turn, y - 26, z - 78 * (1 - turn) + 20 * turn, octs, far)))
-                    g *= lid; r = 75 * g + 118 * warm; b = 107 * g + 78 * warm; g = 91 * g + 99 * warm
-                    # Air between here and there, brighter in front of an opening.
-                    f = 1 - np.exp(-t / 30000)
-                    r += (92 + 40 * glow - r) * f; g += (104 + 30 * glow - g) * f; b += (122 + 20 * glow - b) * f
+                    # Air between here and there, brighter in front of an opening, and light through the thin of the edge.
+                    f = 1 - np.exp(-t / 30000); thin = 60 * glow * np.exp(-max(0.0, far * 1.02 - t * ce) / (0.10 * far)) * np.exp(-d * 7.0)
                     a = 1 - np.exp(-d * dt * 0.030)
-                    cr += T * a * r; cg += T * a * g; cb += T * a * b
+                    cr += T * a * (r + thin * 1.2 + (88 + 44 * glow - r) * f); cg += T * a * (g + thin + (104 + 30 * glow - g) * f); cb += T * a * (b + thin * 0.8 + (124 + 22 * glow - b) * f)
                     T *= 1 - a
                     if T < 0.01: break
             img[j, i, 0] = cr + T * bg[0]; img[j, i, 1] = cg + T * bg[1]; img[j, i, 2] = cb + T * bg[2]
