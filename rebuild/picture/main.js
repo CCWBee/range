@@ -4,6 +4,9 @@ import * as THREE from '../../vendor/three.module.js';
 import { Flight, groundHeight } from '../../physics.js';
 import { Instructor } from '../../control.js';
 import { shared, SEA } from './glsl.js';
+import { GLSL as LIGHT, loadLight } from '../shared/finish/light/light.js';
+import { Shade } from '../shared/finish/shade/shade.js';
+import { Frame } from '../shared/finish/frame/frame.js';
 import { Land } from './land.js';
 import { buildSky, buildSea } from './sea.js';
 import { POSES, stage, frame, wetWork } from './stage.js';
@@ -13,7 +16,7 @@ import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks } from './
 import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats } from './lights.js';
 import { Squeeze } from './squeeze.js';
 import { Paving } from './paving.js';
-import { Frame } from './frame.js';
+import { Frame as PlainFrame } from './frame.js';
 import { Clouds, loadVolume, buildSpray } from './clouds.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, rad = THREE.MathUtils.degToRad;
@@ -21,8 +24,8 @@ const $ = (id) => document.getElementById(id), canvas = $('view'), say = (text) 
 const query = new URLSearchParams(location.search);
 const phone = query.get('tier') === 'phone' || (!query.get('tier') && matchMedia('(pointer: coarse)').matches);
 const TIER = phone
-  ? { ratio: 1.5, most: 1024, sky: 'sky_phone.webp', skyTexel: 4096, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
-  : { ratio: 1.5, sky: 'sky.webp', skyTexel: 8192, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
+  ? { level: 'phone', ratio: 1.5, most: 1024, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 }
+  : { level: 'high', ratio: 1.5, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .5, steps: 128 }, grass: 34000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 };
 
 const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (!context) {
@@ -31,7 +34,7 @@ if (!context) {
 }
 const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.sortObjects = true;
-const scene = new THREE.Scene(), aloft = new THREE.Scene(), finish = new Frame(renderer), camera = new THREE.PerspectiveCamera(50, 16 / 9, 1.2, 95000);
+const scene = new THREE.Scene(), aloft = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 1.2, 95000);
 scene.matrixWorldAutoUpdate = true;
 
 function resize() {
@@ -55,20 +58,22 @@ async function picture(url, { repeat = false, mip = true, flip = false, most = 8
 const bytes = () => performance.getEntriesByType('resource').reduce((n, e) => n + (e.transferSize || e.encodedBodySize || 0), 0);
 
 const flight = new Flight(), instructor = new Instructor();
-const wide = renderer.capabilities.maxTextureSize >= 8192;
-if (!wide) TIER.skyTexel = 4096;
-shared.skyTexel.value = TIER.skyTexel;
+// The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
+const level = query.get('finish') || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly ? 'off' : level });
+Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
+const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 d,float r){return dayMirror(d,r,0.);}`, uniforms: light.uniforms } });
+// Towards the middle of the bright quarter beyond the runway.
+shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
 land.squeeze = phone ? Squeeze.on(renderer) : null;
 const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
-const [sky, kit, made, paint, shade, far, near, place, volume, verge, fieldLamps] = await Promise.all([
-  picture(data + (wide ? TIER.sky : 'sky_phone.webp'), { repeat: true }), loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
+const [kit, made, paint, under, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+  loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
   picture(data + 'shade.png'), picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
-shared.sky.value = sky;
 buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves });
-const pavement = buildPavement(scene, place, shade, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
+const pavement = buildPavement(scene, place, under, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
@@ -93,14 +98,17 @@ function chase(dt, swing = 0) {
 // ---- one frame -------------------------------------------------------------------------------------
 const forward = V3();
 let clock = 0, uploads = 1;
-function draw() {
+function draw(dt = 0) {
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
   jet.update(flight); wetWork(flight, clock, pavement, spray);
   let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
   renderer.info.reset();
-  was = performance.now(); finish.render({ scene, camera, air }); ready(2); cost.scene = performance.now() - was;
+  was = performance.now(); finish.render({ scene, camera, air, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was;
 }
+const shaded = (view) => shade.render(renderer, { colour: view.colour, depth: view.solid, camera: view.camera });
+// A view that stands still is drawn until the running picture has settled.
+function photograph() { finish.cut?.(); for (let i = plainly ? 1 : 24; i > 0; i--) draw(); }
 // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
 function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
 // Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
@@ -123,32 +131,45 @@ async function settle(limit = 90000) {
 
 // ---- staged views ----------------------------------------------------------------------------------
 let held = false;
-const putAt = (p) => { stage(flight, p); rig.fresh = true; }, look = (p) => frame(camera, flight, p);
+const putAt = (p) => { stage(flight, p); rig.fresh = true; finish.cut?.(); }, look = (p) => frame(camera, flight, p);
 // Holds one of the fixed views once everything it needs has arrived.
 async function pose(name) {
   const p = POSES[name]; if (!p) throw new Error(`No pose called ${name}. The poses are ${Object.keys(POSES).join(', ')}.`);
   held = true; clock = 40; putAt(p); look(p); jet.root.visible = true; jet.loose.visible = !!p.loose;
   if (p.loose) { jet.loose.position.set(...p.loose).applyQuaternion(flight.attitude).add(flight.position); jet.loose.quaternion.setFromEuler(new THREE.Euler(rad(-30), -rad(p.heading) + rad(42), 0, 'YXZ')); }
   for (const s of jet.stores) s.visible = true;
-  $('read').hidden = true; say(''); const settled = await settle(); draw(); draw();
+  $('read').hidden = true; say(''); const settled = await settle(); photograph();
   return { name, settled, ...measure() };
 }
 // The view a pilot has, from the camera that follows the aircraft, at any place, speed and swing round it.
 async function follow(p) {
   held = true; clock = 40; putAt(p); chase(1, rad(p.swing || 0)); jet.root.visible = true; jet.loose.visible = false; for (const s of jet.stores) s.visible = true;
-  $('read').hidden = true; say(''); const settled = await settle(); draw(); draw(); return { settled, ...measure() };
+  $('read').hidden = true; say(''); const settled = await settle(); photograph(); return { settled, ...measure() };
+}
+// The same view in motion: flown straight on for some frames and left as the last of them stands.
+async function film(p, frames = 40, rate = 60) {
+  const said = await follow(p), v = flight.velocity.clone().divideScalar(rate), turn = rad(p.swing || 0); finish.cut?.();
+  for (let i = 0; i < frames; i++) { flight.position.add(v); clock += 1 / rate; if (p.turning) flight.attitude.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -rad(p.turning) / rate)); chase(1 / rate, turn); draw(1 / rate); }
+  window.slice.kept = true; return said;
 }
 // A free camera with no aircraft, for looking at the place from anywhere.
 async function view(x, y, z, heading, tilt, fov = 50) {
   held = true; clock = 40; jet.root.visible = jet.loose.visible = false; camera.position.set(x, y, z); camera.rotation.set(rad(tilt), -rad(heading), 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); flight.reheat = 0;
-  $('read').hidden = true; say(''); const settled = await settle(); draw(); draw(); return { settled, ...measure() };
+  $('read').hidden = true; say(''); const settled = await settle(); photograph(); return { settled, ...measure() };
 }
 function measure() {
   const tile = 512 * 512 * (land.squeeze ? 1 : 4) * 4 / 3, tiles = [...land.tiles.values()].filter((t) => t.mesh).length;
   return {
     size: [renderer.domElement.width, renderer.domElement.height], triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, tiles, drawn: land.drawn?.length,
-    textureMB: +((textures.reduce((n, t) => n + t[1], 0) + (land.made || 0) * tile + (land.squeeze ? 1.6e6 : 0) + clouds.sheet.width * clouds.sheet.height * 16 + (finish.bytes || 0)) / 1048576).toFixed(1),
+    textureMB: +((textures.reduce((n, t) => n + t[1], 0) + (land.made || 0) * tile + (land.squeeze ? 1.6e6 : 0) + clouds.sheet.width * clouds.sheet.height * 16 + weight()) / 1048576).toFixed(1),
   };
+}
+
+// What the finished frame holds on the graphics card, worked out from its targets.
+function weight() {
+  if (plainly) return finish.bytes || 0;
+  const { x: w, y: h } = finish.size, all = [...(finish.made?.all || []), ...Object.values(shade.targets || {})], each = (t) => { const c = t.texture; return t.width * t.height * ((c.format === THREE.RedFormat ? 1 : 4) * (c.type === THREE.FloatType ? 4 : c.type === THREE.HalfFloatType ? 2 : 1) + (t.samples || 0) * 12); };
+  return all.reduce((n, t) => n + each(t), 0) + w * h * 4;
 }
 
 // ---- the timed path --------------------------------------------------------------------------------
@@ -161,9 +182,9 @@ async function time(frames, step, draw_ = draw) {
   const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], rows = []; let triangles = 0, calls = 0;
   const heap = () => performance.memory?.usedJSHeapSize ?? 0; let held_ = heap(), cleared = 0;
   const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-  step(0); await settle(); for (let i = 0; i < 40; i++) { step(i % 4); draw_(); finish(); await breathe(); }
+  step(0); await settle(); for (let i = 0; i < 40; i++) { step(i % 4); draw_(1 / 60); finish(); await breathe(); }
   for (let f = 0, before = performance.now(); f < frames; f++) {
-    const start = performance.now(), loaded = land.loaded, made = land.made, dropped = land.dropped, warmed = queue.length; step(f); draw_(); const sent = performance.now(); finish(); const end = performance.now();
+    const start = performance.now(), loaded = land.loaded, made = land.made, dropped = land.dropped, warmed = queue.length; step(f); draw_(1 / 60); const sent = performance.now(); finish(); const end = performance.now();
     const now = heap(), grown = now - held_; held_ = now; if (grown < -2e6) cleared++; times.push(end - start); cpu.push(sent - start);
     rows.push({ frame: f, ms: +(end - start).toFixed(1), land: +cost.land.toFixed(1), scene: +cost.scene.toFixed(1), wait: +(end - sent).toFixed(1), since: +(start - before).toFixed(1), tiles: land.loaded - loaded, made: land.made - made, dropped: land.dropped - dropped, warmed: warmed - queue.length, heapKB: Math.round(grown / 1024) });
     triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls); before = end;
@@ -201,7 +222,7 @@ const pull = (e) => { const r = lever.getBoundingClientRect(); flight.setThrottl
 lever.addEventListener('pointerdown', (e) => { lever.setPointerCapture(e.pointerId); pull(e); }); lever.addEventListener('pointermove', (e) => { if (e.buttons) pull(e); });
 if (matchMedia('(pointer: coarse)').matches) lever.style.display = 'block';
 
-function restart() { flight.reset(); held = false; clock = 0; aim.active = false; aim.x = aim.y = 0; rig.fresh = true; jet.root.visible = true; jet.loose.visible = false; say(''); $('read').hidden = false; }
+function restart() { flight.reset(); held = false; clock = 0; aim.active = false; aim.x = aim.y = 0; rig.fresh = true; finish.cut?.(); jet.root.visible = true; jet.loose.visible = false; say(''); $('read').hidden = false; }
 const axis = (a, b) => (a ? 1 : 0) - (b ? 1 : 0);
 let last = 0, owed = 0, text = ''; const was = V3(0, 1e6), here = V3(), wasTurned = new THREE.Quaternion(), turned = new THREE.Quaternion();
 function tick(now) {
@@ -216,7 +237,7 @@ function tick(now) {
   // Drawn between the last two steps, so the ground passes evenly at any refresh rate; then put back.
   here.copy(flight.position); turned.copy(flight.attitude); const part = owed * 120;
   if (here.distanceToSquared(was) < 100) { flight.position.lerpVectors(was, here, part); flight.attitude.slerpQuaternions(wasTurned, turned, part); }
-  chase(dt); draw(); flight.position.copy(here); flight.attitude.copy(turned);
+  chase(dt); draw(dt); flight.position.copy(here); flight.attitude.copy(turned);
   const next = [Math.round(flight.ias * 2.23694), Math.round((flight.position.y - SEA) * 3.28084 / 10) * 10, Math.round(flight.throttle * 100)], joined = next.join();
   if (joined !== text) { text = joined; $('speed').textContent = next[0]; $('height').textContent = next[1]; $('power').textContent = next[2]; lever.firstElementChild.style.bottom = `${flight.throttle / ceiling * (lever.clientHeight - 40)}px`; lever.setAttribute('aria-valuenow', next[2]); }
   if (flight.crashed) say(phone ? 'Crashed. Tap to start again.' : 'Crashed. Press R to start again.');
@@ -224,7 +245,7 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, follow, fly, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
+window.slice = { pose, view, follow, film, fly, light, shade, photograph, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }
@@ -232,8 +253,8 @@ draw(); window.slice.first = { ms: Math.round(performance.now()), bytes: bytes()
 say(''); $('read').hidden = false; requestAnimationFrame(tick);
 
 const [built, plantData, rockData, wallData, atlas] = await Promise.all([loadTown(data, town, TIER.town), ...['plants', 'rocks', 'walls'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
-const houses = buildHouses(scene, built, { chimneys: TIER.chimneys }), light = lightMap(built.light);
-land.lit(light, built.light.meta); textures.push(['light on the ground', light.bytes], ['rooms', built.rooms.byteLength]);
+const houses = buildHouses(scene, built, { chimneys: TIER.chimneys }), lamplight = lightMap(built.light);
+land.lit(lamplight, built.light.meta); textures.push(['light on the ground', lamplight.bytes], ['rooms', built.rooms.byteLength]);
 buildLandmarks(scene, built, { detail: !phone });
 moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }), buildStreaks(scene, built.streaks), buildBoats(scene, built.berths));
 plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
