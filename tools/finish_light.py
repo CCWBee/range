@@ -8,7 +8,9 @@ out again here as radiance, where 1.0 is the white of the old picture and nothin
   light.json                 what the numbers mean, the nine harmonics and the measured range
 
 Run: python tools/finish_light.py [--sky 8192] [--work DIR] [--keep]    --keep reuses DIR/sky.npy and filters it again
-     python tools/finish_light.py --look DIR [width]                    a small sky and its tone-mapped views only"""
+     python tools/finish_light.py --look DIR [width]                    a small sky and its tone-mapped views only
+     python tools/finish_light.py --painted rebuild/picture/data/sky.webp     the sky a picture build already draws, given back
+                                                                        its range: no marching, and the same look"""
 import argparse, gzip, json, sys, time
 from pathlib import Path
 import cv2
@@ -100,6 +102,16 @@ def march(W, H, img):
 def make_sky(W):
     img = np.zeros((W // 4, W, 3), np.float32); t = time.time(); march(W, W // 4, img)
     print(f'sky {W} in {time.time() - t:.0f} s, {img.min():.3f} to {img.max():.3f}'); return img
+
+HOLD = .55                                              # where the frame's tone curve leaves the old one (frame/maths.js)
+
+def painted(file):
+    """Radiance that the new tone curve shows as the colour the painted sky has under the old one. The old curve stopped at
+    white and the new one bends towards it, so only what is bright changes, and that by as much as it had been held down."""
+    code = np.asarray(Image.open(file).convert('RGB'))
+    press = lambda c: (c * 1.05) * (1 + c * 1.05 * .12) / (1 + c * 1.05 * .24)
+    want = press((np.arange(256) / 255.) ** 2.2); bent = np.where(want < HOLD, want, HOLD - (1 - HOLD) * np.log(1 - (np.minimum(want, .985) - HOLD) / (1 - HOLD)))
+    fine = np.linspace(0, 12, 400001); return np.interp(bent, press(fine), fine).astype('f4')[code]
 
 def look(sky, folder):
     """The sky as a picture build would show it: straight from the camera for the headings the game is framed on."""
@@ -228,10 +240,11 @@ def build(sky):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('--sky', type=int, default=8192); p.add_argument('--work', type=Path, default=OUT.parents[3] / 'out/finish/light')
-    p.add_argument('--keep', action='store_true'); p.add_argument('--look', nargs='+'); a = p.parse_args(); set_num_threads(6)
+    p.add_argument('--keep', action='store_true'); p.add_argument('--look', nargs='+'); p.add_argument('--painted', type=Path); a = p.parse_args(); set_num_threads(6)
     if a.look: look(make_sky(int(a.look[1]) if len(a.look) > 1 else 2048), Path(a.look[0]))
     else:
         a.work.mkdir(parents=True, exist_ok=True); kept = a.work / 'sky.npy'
-        if a.keep and kept.exists(): sky = np.load(kept)
+        if a.painted: sky = painted(a.painted); np.save(kept, sky)
+        elif a.keep and kept.exists(): sky = np.load(kept)
         else: sky = make_sky(a.sky); np.save(kept, sky)
         look(sky, a.work / 'look'); build(sky)
