@@ -114,12 +114,15 @@ const slice = window.slice = {
     for (let k = 0; k < a.length; k += 4) { const d = Math.abs(a[k + 1] - b[k + 1]); sum += d; if (d > 24) far++; most = Math.max(most, d); } return { mean: +(sum / (a.length / 4)).toFixed(3), over24: far, most };
   },
   // Looks straight down from a height and slides the picture over itself by whole tiles and by other distances. A repeat
-  // shows as a likeness at one tile that is well above that at the others.
+  // shows as a likeness at one tile that is well above that at the others. What changes slower than two tiles, such as the sky in
+  // smooth paint, is taken out first: it is alike at every distance, and a mean over whole tiles leaves a repeat as it was.
   repeat(kind, height, flags = '') {
     only(plane); const m = shader('set', kind, flags); m.uniforms.X.value.set(1, 0, 0); m.uniforms.Y.value.set(0, 0, -1); m.uniforms.wet.value = 0; m.uniforms.slow.value = 0; plane.material = m; camera.position.set(3, height, 5); camera.up.set(0, 0, -1); camera.lookAt(3, 0, 5); camera.up.set(0, 1, 0); draw();
-    const n = Math.min(canvas.width, canvas.height), d = pixels(n, n), g = new Float32Array(n * n); let mean = 0; for (let k = 0; k < n * n; k++) mean += g[k] = d[k * 4 + 1]; mean /= n * n; let v = 0; for (let k = 0; k < n * n; k++) v += (g[k] -= mean) ** 2; v /= n * n;
-    const tile = sets.sets[sets.kinds[kind]].size / (height * shared.pixel.value), like = (s) => { let sum = 0, c = 0; for (let y = 0; y < n; y += 2) for (let x = 0; x + s < n; x += 2) { sum += g[y * n + x] * g[y * n + x + s]; c++; } return sum / c / v; };
-    const near = (s) => Math.max(...[-2, -1, 0, 1, 2].map((o) => like(Math.round(s) + o))); return { tile: +tile.toFixed(1), at: +near(tile).toFixed(3), beside: +Math.max(near(tile * .77), near(tile * 1.31)).toFixed(3) };
+    const n = Math.min(canvas.width, canvas.height), d = pixels(n, n), g = new Float32Array(n * n); let mean = 0; for (let k = 0; k < n * n; k++) mean += g[k] = d[k * 4 + 1]; mean /= n * n; const tile = sets.sets[sets.kinds[kind]].size / (height * shared.pixel.value), sum = new Float64Array((n + 1) * (n + 1)), r = Math.round(tile);
+    for (let y = 0; y < n; y++) for (let x = 0, row = 0; x < n; x++) { row += g[y * n + x] - mean; sum[(y + 1) * (n + 1) + x + 1] = sum[y * (n + 1) + x + 1] + row; }
+    let v = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = Math.max(0, x - r), b = Math.min(n, x + r), c = Math.max(0, y - r), d = Math.min(n, y + r), m = (sum[d * (n + 1) + b] - sum[c * (n + 1) + b] - sum[d * (n + 1) + a] + sum[c * (n + 1) + a]) / ((b - a) * (d - c)); v += (g[y * n + x] -= mean + m) ** 2; } v /= n * n;
+    const like = (s) => { let sum = 0, c = 0; for (let y = 0; y < n; y += 2) for (let x = 0; x + s < n; x += 2) { sum += g[y * n + x] * g[y * n + x + s]; c++; } return sum / c / v; };
+    const near = (s) => Math.max(...[-2, -1, 0, 1, 2].map((o) => like(Math.round(s) + o))); return { tile: +tile.toFixed(1), contrast: +Math.sqrt(v).toFixed(2), at: +near(tile).toFixed(3), beside: +Math.max(near(tile * .77), near(tile * 1.31)).toFixed(3) };
   },
   // Runs the shader itself on chosen places and reads the numbers back, for the test.
   probe(kind, body, count = 4096) {

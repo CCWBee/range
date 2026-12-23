@@ -80,7 +80,7 @@ try {
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/rebuild/shared/finish/materials/index.html?quiet&size=${arg('--size', 1024)}${arg('--query', '')}` }, sessionId);
   for (const stop = Date.now() + 180000; !(await run('!!window.slice?.ready')); await sleep(250)) if (Date.now() > stop || logs.some((l) => l.startsWith('error'))) throw new Error('the page was not ready: ' + logs.join('\n'));
   report.card = await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'); report.light = await run('slice.light'); console.log(report.card, '| light:', report.light, '| bytes', await run('slice.sets.bytes'));
-  const probe = async (kind, body) => { const v = await run(`Array.from(slice.probe(${JSON.stringify(kind)},${JSON.stringify(body)}))`), n = v.length / 4; return [0, 1, 2, 3].map((c) => mean(Array.from({ length: n }, (_, i) => v[i * 4 + c]))); };
+  const probe = async (kind, body, count = 4096) => { const v = await run(`Array.from(slice.probe(${JSON.stringify(kind)},${JSON.stringify(body)},${count}))`), n = v.length / 4; return [0, 1, 2, 3].map((c) => mean(Array.from({ length: n }, (_, i) => v[i * 4 + c]))); };
   const lay = (level) => `float w=MAT_FORM[KIND].x/1024.*exp2(float(${level}));Surface s=matAt(KIND,p,vec2(w,0),vec2(0,w),vec3(1,0,0),vec3(0,0,1));`, UP = 'vec3(0,1,0)', SIDE = 'vec3(0,0,1)';
   if (!flag('--no-check')) for (const s of map.sets) {
     const near = await probe(s.name, lay(1) + 'o=vec4(s.base,s.rough4);'), far = await probe(s.name, lay(6) + 'o=vec4(s.base,s.rough4);'), drift = Math.max(...[0, 1, 2].map((c) => Math.abs(near[c] / s.mean[c] - 1)));
@@ -95,8 +95,15 @@ try {
     // The slope it gives is the slope of its own height, turned patches and all.
     const [a, b, c] = await probe(s.name, `float e=MAT_FORM[KIND].x/1024.;vec2 d=vec2(e,0),q=vec2(0,e);vec3 X=vec3(1,0,0),Y=vec3(0,0,1);Surface s=matAt(KIND,p,d,q,X,Y);vec2 g=vec2(matAt(KIND,p+d,d,q,X,Y).height-matAt(KIND,p-d,d,q,X,Y).height,matAt(KIND,p+q,d,q,X,Y).height-matAt(KIND,p-q,d,q,X,Y).height)/(2.*e);o=vec4(dot(g,s.grad.xz),dot(g,g),dot(s.grad.xz,s.grad.xz),0.);`);
     ok(`${s.name}: its slopes agree with its heights`, a / Math.sqrt(b * c) > .65, (a / Math.sqrt(b * c)).toFixed(2));
-    const twin = await run(`[slice.repeat(${JSON.stringify(s.name)},14),slice.repeat(${JSON.stringify(s.name)},14,'MAT_PLAIN_TILES')]`); report[s.name] = { twin }; ok(`${s.name}: no likeness at the width of its square`, twin[0].at < twin[0].beside + .12 && twin[1].at > twin[0].at + .3, `${twin[0].at} there, ${twin[0].beside} elsewhere; plain tiles ${twin[1].at}`);
-    const shine = await run(`[slice.sparkle(${JSON.stringify(s.name)},3,.42),slice.sparkle(${JSON.stringify(s.name)},3,.42,'MAT_NO_SPREAD')]`); report[s.name].shine = shine; ok(`${s.name}: it does not sparkle along the ground`, shine[0].over24 <= shine[1].over24 * 1.05 + 40, `${shine[0].over24} pixels jump, ${shine[1].over24} without the lost slopes`); save();
+    const twin = await run(`[slice.repeat(${JSON.stringify(s.name)},${s.size * 5}),slice.repeat(${JSON.stringify(s.name)},${s.size * 5},'MAT_PLAIN_TILES')]`); report[s.name] = { twin }; ok(`${s.name}: no likeness at the width of its square`, twin[0].at < twin[0].beside + .12 && twin[1].at > twin[0].at + .3, `${twin[0].at} there, ${twin[0].beside} elsewhere; plain tiles ${twin[1].at}`);
+    // A lamp's glint on damp ground, seen by a pixel 32 texels wide: the mean of 256 looks at the sharp surface inside it, and what the
+    // one look gives with the lost slopes and without. Without them the glint is the wrong strength and jumps from pixel to pixel.
+    const seen = await probe(s.name, `
+#define GLINT(q) (q.rough4/pow(1.+(q.rough4-1.)*pow(max(dot(matNormal(q,N),H),0.),2.),2.))
+     vec3 N=vec3(0,1,0),X=vec3(1,0,0),Z=vec3(0,0,1),H=normalize(vec3(.17,1.,.25));float w=MAT_FORM[KIND].x/1024.,sharp=0.;for(int k=0;k<256;k++){vec2 q=(vec2(float(k%16),float(k/16))-7.5)*2.*w;Surface t=matWet(matAt(KIND,p+q,vec2(2.*w,0),vec2(0,2.*w),X,Z),KIND,.2,N);sharp+=GLINT(t)/256.;}
+     Surface a=matAt(KIND,p,vec2(32.*w,0),vec2(0,32.*w),X,Z),b=a;b.rough4=max(b.rough4-b.spread,.0004);b.spread=0.;a=matWet(a,KIND,.2,N);b=matWet(b,KIND,.2,N);float u=GLINT(a),v=GLINT(b);o=vec4(sharp,u,v,abs(u-sharp)-abs(v-sharp));`, 1024);
+    report[s.name].glint = seen; ok(`${s.name}: far off, a lamp's glint is the one the sharp surface gives`, Math.abs(seen[1] / seen[0] - 1) < .25, `${(seen[1] / seen[0]).toFixed(2)} of it, ${(seen[2] / seen[0]).toFixed(2)} without the lost slopes`);
+    const shine = await run(`[slice.sparkle(${JSON.stringify(s.name)},3,.42),slice.sparkle(${JSON.stringify(s.name)},3,.42,'MAT_NO_SPREAD')]`); report[s.name].shine = shine; ok(`${s.name}: it sparkles no more along the ground with the lost slopes than without`, shine[0].mean <= shine[1].mean * 1.05 + .001, `${shine[0].mean} levels a pixel, ${shine[1].mean} without`); save();
   }
   if (!flag('--no-check')) {
     const share = async (k, level) => (await probe('grass', lay(level) + `float v=MAT_FORM[MAT_ASPHALT].x/1024.*exp2(float(${level}));Surface a=matAt(MAT_ASPHALT,p,vec2(v,0),vec2(0,v),vec3(1,0,0),vec3(0,0,1));a.metal=0.;s.metal=1.;o=vec4(matBlend(a,s,${k.toFixed(2)}).metal);`))[0], near = [], far = [];
@@ -112,5 +119,6 @@ try {
     ok('a lost context given back is filled again', await run('slice.sets.fill().then(()=>slice.sets.whole)') && was[0] > 0 && (await probe('sand', lay(1) + 'o=vec4(s.base,s.rough4);')).every((v, i) => Math.abs(v - was[i]) < 1e-3));
   }
 } catch (e) { ok('the run finished', false, String(e.stack || e)); }
-ok('nothing failed in the console', !logs.some((l) => /^(error|warning)/.test(l) && !/simple light/.test(l)) && !lost.filter((u) => !/favicon|finish\/light/.test(u)).length, [...logs.slice(0, 8), ...lost].join('\n')); if (report.light !== 'shared') console.log('NOTE lit by the simple light, not the shared one'); save();
+const heard = logs.filter((l) => !/GPU stall due to ReadPixels/.test(l)); // Said of the reading back this test does itself.
+ok('nothing failed in the console', !heard.some((l) => /^(error|warning)/.test(l) && !/simple light/.test(l)) && !lost.filter((u) => !/favicon|finish\/light/.test(u)).length, [...heard.slice(0, 8), ...lost].join('\n')); if (report.light !== 'shared') console.log('NOTE lit by the simple light, not the shared one'); save();
 ws.close(); child.kill(); server.close(); console.log(bad ? `FAIL ${bad} checks` : 'PASS surface sets in the browser'); setTimeout(() => process.exit(bad ? 1 : 0), 500);

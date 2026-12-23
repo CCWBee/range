@@ -185,9 +185,10 @@ def slate():
 def render():
     """Painted roughcast on a wall, with hair cracks and damp."""
     n1, g1, w1 = cells(230, 230, 811, .95); n2, g2, w2 = cells(110, 110, 821, .95); bump = np.sqrt(np.clip(1 - (n1 * 1.6) ** 2, 0, 1)) * (.4 + .6 * w1); lump = np.sqrt(np.clip(1 - (n2 * 1.7) ** 2, 0, 1)) * (w2 > .45) * w2; trowel = fbm(6, 6, 4, 831)
-    crack = cracks(2, 841, .0050, .20, .05); bare = step(.74, .77, fbm(5, 5, 5, 861, .6)); h = .0011 * bump * (1 - bare) + .0017 * lump * (1 - bare) + .0014 * trowel + .00015 * fbm(800, 800, 1, 871) - .0025 * crack - .0010 * bare
+    crack = cracks(2, 841, .0050, .20, .05); bare = step(.66, .74, fbm(17, 17, 4, 861, .55)); # Many small falls, since one large one is known again wherever the set comes back.
+    h = .0011 * bump * (1 - bare) + .0017 * lump * (1 - bare) + .0014 * trowel + .00015 * fbm(800, 800, 1, 871) - .0025 * crack - .0010 * bare
     c = mix(C(.50, .475, .415), C(.42, .395, .345), step(-.5, .5, trowel)); hollow = 1 - step(0, .5, np.maximum(bump, lump)); c *= (1 - .16 * hollow + .05 * fbm(500, 500, 1, 881))[..., None]
-    damp = step(.05, .55, fbm(9, 2, 5, 891, .55)); c = mix(c, C(.235, .230, .180) * (1 + 0 * c), damp * .42); c = mix(c, C(.235, .215, .185) * (1 + .2 * fbm(300, 300, 2, 895))[..., None], bare * .85); c = mix(c, C(.07, .065, .058) * (1 + 0 * c), crack * .85)
+    damp = step(.05, .55, fbm(9, 2, 5, 891, .55)); c = mix(c, C(.235, .230, .180) * (1 + 0 * c), damp * .42); c = mix(c, C(.235, .215, .185) * (1 + .2 * fbm(300, 300, 2, 895))[..., None], bare * .7); c = mix(c, C(.07, .065, .058) * (1 + 0 * c), crack * .85)
     return dict(size=2.0, turn=.10, colour=c.astype(np.float32), height=h, rough=.86 + .06 * bare, soak=.42, film=.32)
 
 def metal():
