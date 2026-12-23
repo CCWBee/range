@@ -63,7 +63,7 @@ const flight = new Flight(), instructor = new Instructor();
 const level = query.get('finish') || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly ? 'off' : level });
 Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
 const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
-const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 d,float r){return dayMirror(d,r,0.);}`, uniforms: light.uniforms } });
+const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 d,float r){return dayMirror(d,r,0.);}`, uniforms: light.uniforms } });
 // Towards the middle of the bright quarter beyond the runway.
 shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
