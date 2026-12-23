@@ -118,3 +118,7 @@ Read from the captures after the sky and cloud work, each beside its concept fra
 4. **Grass and moor near the camera go to near black.** The concept keeps them dark but readable, with brown and olive in them.
 5. **The exhaust is two flat yellow discs.** The concept has small orange cores inside dark petals, with a thin plume.
 6. **Small separate clouds hang in a clear layer.** The concept's low cloud is one torn mass with wisps, open in the middle.
+
+## Engines in Stage 3
+
+Do the reheat's light on the ground and spray in this stage. Leave the nozzles and flame alone beyond removing the flat disc: the new Typhoon brings its own nozzles, and one engine pass follows it (`docs/specs/2026-12-23-engine-pass.md` in the main checkout).
