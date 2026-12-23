@@ -78,7 +78,8 @@ const run = async (expression) => { const r = await send('Runtime.evaluate', { e
 const report = {}, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify({ ...report, logs, lost }, null, 1));
 try {
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/rebuild/shared/finish/materials/index.html?quiet&size=${arg('--size', 1024)}${arg('--query', '')}` }, sessionId);
-  for (const stop = Date.now() + 180000; !(await run('!!window.slice?.ready')); await sleep(250)) if (Date.now() > stop || logs.some((l) => l.startsWith('error'))) throw new Error('the page was not ready: ' + logs.join('\n'));
+  for (const stop = Date.now() + 180000; !(await run('!!window.slice?.ready')); await sleep(250)) if (Date.now() > stop || logs.some((l) => l.startsWith('error'))) throw new Error(`the page was not ready: ${await Promise.race([run('String(window.stages)'), sleep(5000)])} ${logs.join('\n')}`);
+  console.log('ready:', await run('String(window.stages)'));
   report.card = await run('(()=>{const g=slice.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()'); report.light = await run('slice.light'); console.log(report.card, '| light:', report.light, '| bytes', await run('slice.sets.bytes'));
   const probe = async (kind, body, count = 4096) => { const v = await run(`Array.from(slice.probe(${JSON.stringify(kind)},${JSON.stringify(body)},${count}))`), n = v.length / 4; return [0, 1, 2, 3].map((c) => mean(Array.from({ length: n }, (_, i) => v[i * 4 + c]))); };
   const lay = (level) => `float w=MAT_FORM[KIND].x/1024.*exp2(float(${level}));Surface s=matAt(KIND,p,vec2(w,0),vec2(0,w),vec3(1,0,0),vec3(0,0,1));`, UP = 'vec3(0,1,0)', SIDE = 'vec3(0,0,1)';

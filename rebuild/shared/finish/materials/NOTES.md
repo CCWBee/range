@@ -59,7 +59,7 @@ s = matRound(MAT_GRANITE, bodyPoint, N);
 that is slope too fine to see), `metal`, `occ`, `height`, `lost`, `deep` (metres), `water` (share of the pixel under water).
 
 `matGround` and `matRound` take their own derivatives, so call them outside branches, or use `matAt` with steps worked out before.
-To save time where a pixel shows no detail: `if (matLevelOf(kind, dx, dy) > 9.6)` is already inside `matAt` and returns the mean.
+Where a pixel is too wide to show any detail `matAt` returns `matMean` by itself, without a texture read.
 
 ## What to know
 
@@ -92,7 +92,7 @@ A set at 1024 is 11.2 MB on the card, so `only` matters on a page that needs thr
 
 `python tools/finish_materials.py [--only sand,slate] [--sheet DIR] [--check]` draws the sets from code, about two minutes for all.
 `node tools/test_finish_materials.mjs` checks the files on any machine; with `--browser` it reads the shader's own numbers back,
-measures repeat and sparkle and takes the pictures. For looking: `index.html?set=grass`, `&size=512`, `&light=simple`.
+measures repeat, sparkle and glint, and takes the pictures. For looking: `index.html?set=grass`, `&size=512`, `&light=simple`.
 For comparing, define `MAT_PLAIN_TILES` (no random placing) or `MAT_NO_SPREAD` (no lost slope in the roughness) before the code.
 
 ## Choices open to change
@@ -100,4 +100,7 @@ For comparing, define `MAT_PLAIN_TILES` (no random placing) or `MAT_NO_SPREAD` (
 - Heath and grass are two sets, since one is brown and stands in clumps and the other lies in swathes.
 - The colours are chosen, not measured. Colour wider than about a hand has been flattened out of the sets: that belongs to the painted maps, or to `matSlow`.
 - Grass and heath are flat sets. They read as ground from standing height up; blades that stand against the sky need shapes.
+- One look at a far level gives a damp surface's glint within a tenth of what 256 looks at the sharp one give, but 14% short on
+  granite and 22% on slate, whose slopes sit in a few edges and not in a spread. For heath and grass it is a twentieth without the lost slopes.
+- A single mark that stands out is known again wherever its square comes back, even placed at random. Keep such marks small and many when a set is changed.
 - No parallax: the relief of all but heath, grass and granite is a few millimetres.

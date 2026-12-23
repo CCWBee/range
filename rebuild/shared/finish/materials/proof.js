@@ -8,6 +8,7 @@ import { Materials } from './materials.js';
 import { STAND_IN } from './stand-in.js';
 
 // The shared light where it is there; a simple one with the same five arguments where it is not, or `?light=simple` asks.
+const stages = window.stages = [], stage = (name) => stages.push(`${name} ${Math.round(performance.now())} ms`); stage('code'); // How far the page has come, for a test that finds it stuck.
 let light = null; if (new URLSearchParams(location.search).get('light') !== 'simple') try { light = await import('../light/light.js'); } catch { light = null; }
 const query = new URLSearchParams(location.search), canvas = document.getElementById('view'), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -19,15 +20,16 @@ renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight, false); ren
 async function picture(url) {
   const image = await new THREE.ImageLoader().loadAsync(url), t = new THREE.Texture(image); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; renderer.initTexture(t); return t;
 }
-shared.sky.value = await picture(at('../../../picture/data/sky.webp')); shared.sky.value.wrapS = THREE.RepeatWrapping; shared.skyTexel.value = shared.sky.value.image.width;
+shared.sky.value = await picture(at('../../../picture/data/sky.webp')); shared.sky.value.wrapS = THREE.RepeatWrapping; shared.skyTexel.value = shared.sky.value.image.width; stage('sky');
 let day = null; if (light) try { day = await light.loadLight(renderer); } catch (error) { console.warn('simple light:', error.message); }
+stage('light');
 const LIGHT = day ? `${light.GLSL}
 vec3 face;vec3 lit(vec3 base,vec3 normal,float rough,float metal,float occ){DayLight l=dayLight(base,normal,face,normalize(cameraPosition-wp),rough,metal,occ);return l.diffuse+l.specular;}
 #define TILE_LIGHT dayFall(N)
 ` : `vec3 face;${STAND_IN}
 #define TILE_LIGHT (fill(N)*2.4)
 `;
-const sky = buildSky(scene), sets = await Materials.load(renderer, { size: +(query.get('size') || 1024) }), names = sets.sets.map((s) => s.name);
+const sky = buildSky(scene), sets = await Materials.load(renderer, { size: +(query.get('size') || 1024) }), names = sets.sets.map((s) => s.name); stage('small sets');
 
 // How each set stands: level ground, a roof at 40 degrees or a wall. X runs along it and Y climbs it.
 const TILT = { slate: 40, render: 90, metal: 90 }, made = new Map();
@@ -72,7 +74,7 @@ function shader(body, kind, flags = '') {
   const m = material(body === 'ball' ? { ...BALL, uniforms, fragmentShader: code + 'varying vec3 wp;\n' + LIGHT + BALL.fragmentShader.replace('varying vec3 wp,n;', 'varying vec3 n;') } : { side: THREE.DoubleSide, uniforms, vertexShader: VERTEX, fragmentShader: code + 'varying vec3 wp;\n' + LIGHT + HEAD.replace('varying vec3 wp;', '') + BODY[body] }); made.set(key, m); return m;
 }
 const plane = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1), null); plane.frustumCulled = false; scene.add(plane);
-const paving = await new Paving(at('../../ground/'), {}).start(renderer, picture);
+const paving = await new Paving(at('../../ground/'), {}).start(renderer, picture); stage('pavement');
 
 const DISTANCES = ['1 m', '10 m', '100 m', 'Along it'];
 function place(kind, i) {
@@ -145,6 +147,6 @@ const slice = window.slice = {
   },
   grab: (type = 'image/png', q) => new Promise((r) => canvas.toBlob((b) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }, type, q)),
 };
-await sets.whole; slice.ready = true;
+await sets.whole; stage('sets'); slice.ready = true;
 const pick = document.getElementById('set'), show = () => slice.sheet(pick.value);
 if (pick.append) { pick.append(...names.map((n) => new Option(n[0].toUpperCase() + n.slice(1), n))); pick.value = query.get('set') || names[0]; pick.addEventListener('change', show); addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); show(); }); if (!query.has('quiet')) show(); }
