@@ -111,7 +111,7 @@ try {
     if (flag('--rough')) {
       const light = async () => run(`(()=>{const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d');slice.draw(1/60);x.drawImage(slice.renderer.domElement,0,0,96,54);const d=x.getImageData(0,0,96,54).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return +(n/d.length*4/3).toFixed(2)})()`);
       const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId); await sleep(400); };
-      await run("slice.pose('takeoff')"); const r = report.rough = { before: await light(), sizes: [] };
+      await run("slice.pose('takeoff')"); png('before', await run('slice.grab()')); const r = report.rough = { before: await light(), sizes: [] };
       for (const [w, h] of [[960, 540], [1600, 900], [1, 1], [width, height]]) { await size(w, h); r.sizes.push([w, h, await light(), await light()]); }
       await run(`(async()=>{const e=slice.renderer.getContext().getExtension('WEBGL_lose_context');e.loseContext();await new Promise(r=>setTimeout(r,500));slice.draw(1/60);e.restoreContext();await new Promise(r=>setTimeout(r,8000));})()`);
       r.restored = [await light(), await light()]; await run("slice.pose('takeoff')"); r.settled = await light(); png('restored', await run('slice.grab()')); console.log('rough', JSON.stringify(r)); save();

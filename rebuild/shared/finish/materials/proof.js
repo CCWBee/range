@@ -1,7 +1,7 @@
 // The page that shows each set: at 1 m, 10 m, 100 m and along the ground, dry above and wet below. `window.slice` drives it
 // for the photograph tool: view, sheet, field, land, meet, shape, sparkle, repeat, check and time.
 import * as THREE from '../../../../vendor/three.module.js';
-import { shared, material } from '../../../picture/glsl.js';
+import { shared, material } from '../before.js';
 import { buildSky } from '../../../picture/sea.js';
 import { Paving, PAVING } from '../../../picture/paving.js';
 import { Materials } from './materials.js';

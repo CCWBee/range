@@ -3,7 +3,7 @@
 // `window.proof` is what the test drives: show(name), numbers(), furnace(), dome(), cost(), grab().
 import * as THREE from '../../../../vendor/three.module.js';
 import { GLSL, loadLight } from './light.js';
-import { COMMON, shared } from '../../../picture/glsl.js';
+import { COMMON, shared } from '../before.js';
 import { Jet, loadKit } from '../../../picture/models.js';
 
 const query = new URLSearchParams(location.search), canvas = document.getElementById('view'), say = (t) => { document.getElementById('say').textContent = t; };
