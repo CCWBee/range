@@ -66,7 +66,7 @@ void main(){
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
  // The surface itself, under whatever the map says of the place. Its painted page is as fine as the grain that shows from
  // the air, so the mean of the set is enough.
- int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c*mix(2.2,2.9,paint),vec3(.95)),mix(.62,.9,sat(rough*2.)));
+ int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c*mix(2.05,3.3,paint),vec3(.95)),mix(.62,.9,sat(rough*2.)));
  vec3 up=vec3(0.,1.,0.);
  // What the water gives back: the sky, drawn out by the roughness of the film and gathering to a mirror where water stands.
  rough=mix(rough,.02,pool);
@@ -82,7 +82,7 @@ void main(){
  // A film seen at a low angle leans its facets towards the eye's far side, so it takes in the bright sky lying low.
  vec3 R=reflect(V,N),band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
  s=mix(s,max(s,band),.55*(1.-smoothstep(.06,.55,cosine)));
- c=(dry.diffuse+dry.specular*.35*(1.-film))*(1.-F)+s*F*1.35;
+ c=(dry.diffuse+dry.specular*.35*(1.-film))*(1.-F)+s*F*1.5;
  c*=1.-.34*seam*(1.-paint);
  vec3 lamp=vec3(0.);float wet=max(film*.8,pool);
  // Reheat on the wet. Every facet that stands halfway between the eye and the fire returns it, so each pipe lays its own
