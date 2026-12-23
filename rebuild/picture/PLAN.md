@@ -253,3 +253,20 @@ Nothing was fetched. These are the places where one would show, with the size an
 | Cloud edges from under 300 m | A volume of a real or simulated cumulus, cut to 128 a side | 2 to 4 MB, about 1 MB as slices | Several cloud volumes are free to download; none was checked for its licence |
 | Low reefs and gullies off the shore | A chart of drying rocks, as outlines with heights | Under 1 MB once cut to this coast | Official charts are licensed for a fee; the open map has only the larger rocks |
 | Terminal and hangar heights | Building heights from an airborne survey of the island | A few KB once reduced to this field | The licence of any Jersey survey has not been checked |
+
+## Working choices of the fourth pass, the shape of the ground
+
+Also open to a better reason. Shape, placement and pattern only; light and colour belong to the next piece.
+
+- Rain runs off the land's own heights: the ground is flooded from the sea inwards to find the line every slope drains by
+  (`drain` in `tools/picture_land.py`). Pools are beads along those lines, with a few more in level hollows, and rushes follow them.
+  From three degrees of slope there is only a wet film. Pools over 25 square metres in open country fell from 3,466 to about 640.
+- Mapped ponds are kept only where the ground under them is nearly level; the map draws two as wide marshes over a slope.
+- A track is two worn lines with grass between, uneven in width and in places nearly grown over. Its corners are rounded by a few
+  metres; its line is the map's. Tracks are no longer in `data/lanes.webp`, so nothing draws them as a strip near the eye.
+- In the town each building has a plot of its own, the ground nearer to it than to any other, paved, yard or garden by how close the
+  buildings stand. Works and quays are slabs, old tarmac and painted bays turned to the nearest building. Which slab goes where is invented.
+- The filled ground south of the harbour is levelled between 3 and 8 m over the sea and is no longer rock in the shore map.
+- The town has one finer level of tiles than before. The paint is plainer than it was, so the whole folder is still smaller.
+- Run in order: `picture_land.py`, `picture_harbour.py`, `picture_kit.py`, `picture_town.py`. The town script now also clears
+  plants from hard ground, so it goes last.
