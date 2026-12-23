@@ -23,6 +23,8 @@ varying vec3 wp;varying vec2 uvp;uniform sampler2D map,lanes;uniform vec4 lanesB
 const float DAY=.62;
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
+ // The slope is taken here, before anything branches: taken inside a branch it is undefined along the branch's own edge.
+ vec3 slope=cross(dFdx(wp),dFdy(wp));slope=dot(slope,slope)>0.?normalize(slope):vec3(0.,1.,0.);if(slope.y<0.)slope=-slope;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel/sqrt(max(.02,-V.y));
  // The ground ends in a torn line at the water, not along the straight sides of its own triangles.
  if(wp.y<SEA+1.6&&foot<.45){vec3 sh=shoreAt(wp.xz);if(sh.y>.3&&sh.z>.02&&wp.y-SEA<.55+.75*noise(wp.xz*.21)+.45*noise(wp.xz*.73+5.)+.25*noise(wp.xz*2.3))discard;}
@@ -31,7 +33,7 @@ void main(){
  float chroma=1.-c.b/max(.0001,c.r),rock=(1.-smoothstep(.34,.52,chroma))*step(-1.5,wp.y-SEA),grown=smoothstep(.50,.66,chroma)*(1.-smoothstep(.2,.6,wet));
  if(rock>0.&&foot<2.4&&wp.y<SEA+70.){vec3 sh=shoreAt(wp.xz);rock*=smoothstep(-95.,-45.,sh.x)*smoothstep(.15,.5,sh.y);}else rock=0.;
  if(rock>0.){
-  vec3 g=normalize(cross(dFdx(wp),dFdy(wp)));if(g.y<0.)g=-g;vec3 m=normalize(g+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
+  vec3 m=normalize(slope+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
   // The paint still says how much light gets into each hollow.
   float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,1.-smoothstep(2.,6.5,wp.y-SEA)),.5),.45,1.25);
   float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.9*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.5));

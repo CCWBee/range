@@ -37,7 +37,7 @@ export function layBanks() {
   // curtains and scraps hanging out of the thick of it. All keep clear of the sky ahead of the runway.
   for (const [x, z, turn, long] of [[-6900, -7600, .5, 5200], [7600, 4600, 1.9, 4600], [-6300, 3300, 1.2, 4200]]) {
     const ax = Math.cos(turn), az = Math.sin(turn);
-    for (let k = 0; k < 7; k++) { const t = k / 6 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 900; list.push([x + ax * t * long - az * off, 1330 + 90 * r(), z + az * t * long + ax * off, 1050 * thick + 350 * r(), 250 * thick + 60 * r(), 900 * thick + 200 * r(), 1.45]); }
+    for (let k = 0; k < 9; k++) { const t = k / 8 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 420; list.push([x + ax * t * long - az * off, 1330 + 90 * r(), z + az * t * long + ax * off, 1250 * thick + 300 * r(), 290 * thick + 50 * r(), 900 * thick + 200 * r(), 1.45]); }
     for (let k = 0; k < 5; k++) { const t = (r() - .5) * .7, off = (r() - .5) * 700; list.push([x + ax * t * long - az * off, 1130 - 90 * r(), z + az * t * long + ax * off, 420 + 380 * r(), 90 + 90 * r(), 330 + 260 * r(), .80 + .25 * r()]); }
   }
   return list;
@@ -153,7 +153,7 @@ void main(){
     vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.27+1.60*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.12;
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
-    l+=by*(1.-.75*room)*(over*(.30+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.10)*(.6+.6*torn);
+    l*=1.+deep*by*(1.9*torn-.55);l+=by*(1.-.75*room)*(over*(.30+.55*deep+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*(.10+.16*deep))*mix(.6+.6*torn,.15+1.15*torn,deep);
     if(sum<=0.)front=u;c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
    }
   }
@@ -227,7 +227,7 @@ void main(){
   vec3 w=vec3(p.x*.085-p.x/sqrt(1.+p.x*p.x)*p.y*.07,p.y*.13-time*.10+x*x/(1.+x)*.05,p.z*.046-time*1.05);
   float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.62-(1.-m)*2.15)*1.5);
   float A=1.-exp(-q*s*.62*power);
-  vec3 l=sky_*(.70+.50*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
+  vec3 l=sky_*(.95+.50*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
   c+=T*A*l;T*=1.-A;
  }
  float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,

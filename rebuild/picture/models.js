@@ -151,7 +151,7 @@ export class Jet {
     }
     for (const p of MOUNTS.bombs) { const b = assemble(kit, 'bomb', pick); b.position.set(...p); this.root.add(b); (this.stores ||= []).push(b); }
     for (const p of MOUNTS.missiles) { const a = assemble(kit, 'asraam', pick); a.position.set(...p); this.root.add(a); }
-    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.012, .015, .007].map((a, i) => a + d.c[i] * .24), rough: .42, craft: .7 }); }); this.loose.visible = false; scene.add(this.loose);
+    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.022, .026, .013].map((a, i) => a + d.c[i] * .30), rough: .42, craft: .7 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = MOUNTS.pipes.map(([x, y, z]) => {

@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -88,6 +88,20 @@ try {
       report.live = await run('(()=>{const g=window.gaps.slice(5).sort((a,b)=>a-b);const q=(p)=>+g[Math.min(g.length-1,g.length*p|0)].toFixed(1);window.gaps=[];return{frames:g.length,median:q(.5),p95:q(.95),p99:q(.99),worst:g.slice(-6).map((v)=>+v.toFixed(1)),over50:g.filter((v)=>v>50).length};})()'); console.log('live', JSON.stringify(report.live));
       report.drive = await run('({x:slice.flight.position.x,y:slice.flight.position.y,z:slice.flight.position.z,ias:slice.flight.ias,crashed:slice.flight.crashed,why:slice.flight.crashReason,air:slice.flight.airborneTime})');
       const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId); png('drive', 'data:image/png;base64,' + shot.data); await key('keyUp', 'ShiftLeft', 'Shift');
+      // A bomb let go by key, watched to its burst, then the nose held down into the ground or the sea.
+      const look = async (name) => png(name, 'data:image/png;base64,' + (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data);
+      if (flag('--sortie')) {
+        await key('keyDown', 'KeyF', 'f'); await key('keyUp', 'KeyF', 'f'); await sleep(700); report.sortie = { released: await run('slice.jet.loose.visible') }; await look('release');
+        for (const stop = Date.now() + 40000; Date.now() < stop && await run('slice.jet.loose.visible');) await sleep(100); await sleep(500); report.sortie.burst = await run('!slice.jet.loose.visible&&slice.blasts.mesh.visible');
+        await key('keyDown', 'KeyW', 'w'); for (const stop = Date.now() + 60000; Date.now() < stop && !await run('slice.flight.crashed');) await sleep(100); await key('keyUp', 'KeyW', 'w'); await sleep(900);
+        Object.assign(report.sortie, await run('({crashed:slice.flight.crashed,why:slice.flight.crashReason,fire:slice.blasts.mesh.visible})')); await look('crash');
+        await key('keyDown', 'KeyR', 'r'); await key('keyUp', 'KeyR', 'r'); await sleep(500); report.sortie.again = await run('!slice.flight.crashed&&slice.flight.onGround');
+        console.log('sortie', JSON.stringify(report.sortie)); if (!(report.sortie.released && report.sortie.burst && report.sortie.crashed && report.sortie.fire && report.sortie.again)) failed = true; save();
+      }
+    }
+    // The follow camera behind the aircraft on the runway: name:z:speed in m/s, reheat lit.
+    for (const v of arg('--rolls', '').split(',').filter(Boolean)) {
+      const [name, z, speed] = v.split(':'); try { report.views[name] = await run(`slice.follow({at:[11.3,0,${+z}],heading:0,speed:${+speed},pitch:3,gear:1,power:1.12,swing:0})`); png(name, await run('slice.grab("image/jpeg",.93)')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
     }
     for (const name of (arg('--poses', 'ramp,takeoff,cloud,bomb,landing,coast-low,town-far')).split(',').filter((n) => n && n !== 'none')) {
       try { report.views[name] = await run(`slice.pose(${JSON.stringify(name)})`); png(name, await run('slice.grab()')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();

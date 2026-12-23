@@ -35,6 +35,14 @@ for (const m of Object.values(new F.Frame({ extensions: { has: () => true } }).p
 // The language leaves a step with its edges the wrong way round undefined, and drivers differ on it.
 const backwards = []; for (const m of materials.values()) for (const code of [m.vertexShader, m.fragmentShader]) for (const q of code.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) if (+q[1] >= +q[2]) backwards.push(q[0]);
 ok('no step runs from a high edge to a low one', !backwards.length, [...new Set(backwards)].join(' '));
+// A slope taken inside a branch, or a picture read there without a stated size, is undefined along the edge of that branch.
+const branched = []; for (const m of materials.values()) { const code = m.fragmentShader.replace(/\/\/[^\n]*/g, ''), open = [], fixed = new Set(['if', 'else']);
+  // A branch on nothing but uniforms goes the same way for every pixel, and is safe.
+  for (const u of code.matchAll(/uniform\s+(?:highp\s+)?\w+\s+([^;]+);/g)) for (const n of u[1].split(',')) fixed.add(n.trim().split('[')[0]);
+  const splits = (s) => /\b(?:if|for|while|else)\b/.test(s) && !(/\bif\b/.test(s) && (s.match(/[A-Za-z_]\w*/g) || []).every((w) => fixed.has(w)));
+  for (const q of code.matchAll(/[{}]|\b(?:dFdx|dFdy|fwidth|texture2D|texture)\s*\(/g)) { const lead = code.slice(0, q.index).split(/[;{}]/).pop();
+    if (q[0] === '{') open.push(splits(lead)); else if (q[0] === '}') open.pop(); else if (open.some(Boolean) || splits(lead)) branched.push(code.slice(q.index, q.index + 50).replace(/\s+/g, ' ')); } }
+ok('no slope is taken inside a branch', !branched.length, [...new Set(branched)].join(' | '));
 const glslang = process.argv[2];
 if (glslang) {
   const dir = mkdtempSync(path.join(tmpdir(), 'glsl-')); let k = 0;

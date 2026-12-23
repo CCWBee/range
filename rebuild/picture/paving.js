@@ -88,8 +88,8 @@ export class Paving {
 // roughness and wet. The coarser pictures take over as the pixel grows.
 export const PAVING = `
 uniform sampler2D farColour,farData,pages;uniform highp sampler2DArray nearColour,nearData,midColour,midData;uniform vec4 field;uniform vec2 reach;
-void paving(vec2 p,float across,float along,out vec3 colour,out vec3 data){
- vec2 g=p-field.xy,dx=dFdx(p),dy=dFdy(p),uv=g/reach;float small=max(across,along*.125);
+void paving(vec2 p,vec2 dx,vec2 dy,float across,float along,out vec3 colour,out vec3 data){
+ vec2 g=p-field.xy,uv=g/reach;float small=max(across,along*.125);
  colour=textureGrad(farColour,uv,dx/reach,dy/reach).rgb;data=textureGrad(farData,uv,dx/reach,dy/reach).rgb;
  vec2 page=floor(g/field.zw);ivec2 n=ivec2(page);if(n.x<0||n.y<0||n.x>=textureSize(pages,0).x||n.y>=textureSize(pages,0).y)return;
  vec2 slot=floor(texelFetch(pages,n,0).rg*255.+.5),m=g-page*field.zw,cell=floor(m/25.);m-=cell*25.;float part=cell.y*2.+cell.x;

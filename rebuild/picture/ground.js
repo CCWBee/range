@@ -28,12 +28,14 @@ ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
  float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6);
+ // Slopes are taken before anything branches: inside a branch they are undefined along its edge.
+ vec3 ax=dFdx(wp),ay=dFdy(wp),t=vec3(0.),m=vec3(0.);bool slabs=k<.5;if(slabs)paving(wp.xz,ax.xz,ay.xz,fx,fz,t,m);
+ float h=m.r*.08;vec2 e=vec2(dFdx(h),dFdy(h));
  vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,edge=0.,grit=0.,paint=0.,seam=0.,shine=0.,mirror_=0.,low=1.;
- if(k<.5){
-  vec3 t,m;paving(wp.xz,fx,fz,t,m);
+ if(slabs){
   c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
   // Slabs a shade apart when dry are well apart when wet.
-  c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,1.75,paint);
+  c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,mix(1.05,1.75,smoothstep(45.,150.,length(wp-cameraPosition))),paint);
   // The slab is the unit of wetness: each has its own level of film and its own lean, and neighbours give back different sky.
   vec2 on=vec2((wp.x-10.541)+(wp.z+391.275)*.00105,-391.275-wp.z),bay=vec2(6.375,5.1);if(abs(on.x)>19.2||on.y<0.||on.y>1449.5){on=wp.xz;bay=vec2(6.1);}else if(on.y>260.&&on.y<929.)bay=vec2(3.1875,17.);
   vec2 g=on/bay,id=floor(g),part=(.5-abs(fract(g)-.5))*bay;float far=sat(1.35-fz/bay.y*.55),h0=hash(id+.5)-.5,h1=hash(id+61.3)-.5,h2=hash(id+113.7)-.5,group=noise(floor(g/vec2(2.,3.))*.77+3.);
@@ -41,27 +43,27 @@ void main(){
   vec2 way=on+vec2(noise(on*.12+5.),noise(on*.10+45.))*.5+vec2(h1*9.,h0*30.)*far*.35;float thread=fbmOver(way*vec2(.36,.075),6,max(fx*.36,fz*.075)),speckle=fbmOver(way*vec2(1.9,.8)+9.,4,max(fx*1.9,fz*.8));
   // Wheels keep two lanes smooth, and those hold the longest sheets.
   float lane=on.y>0.&&abs(on.x)<19.2?exp(-pow((abs(on.x)-6.5)/3.6,2.)):.35;
-  float level=m.b+far*(.10*h0+.09*group)+.23*thread+.05*speckle+.09*(lane-.45);
+  float level=m.b+far*(.10*h0+.09*group)+.17*thread+.05*speckle+.09*(lane-.45);
   film=sat(level*1.9+.05);
   // Round each pool a wide margin only darkens; the mirror comes in over it slowly, and is uneven all the way through.
-  shine=smoothstep(.27,.58,level);pool=smoothstep(.485,.575,m.b+.045*speckle+.03*thread);mirror_=clamp(.66+.85*thread+.35*speckle+.20*h1*far+.25*(lane-.4),.22,1.35);
+  shine=smoothstep(.27,.58,level);pool=smoothstep(.485,.575,m.b+.045*speckle+.03*thread);mirror_=clamp(.72+.58*thread+.28*speckle+.20*h1*far+.25*(lane-.4),.22,1.35);
   float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
   c*=(1.-mix(.55,.20,paint)*smoothstep(.12,.42,level))*(1.+.15*h2*far);rough=mix(.34,.10,shine)*(1.+.2*grain);
   // A joint is open and lets the water down.
   float joint=min(part.x,part.y),wide_=.018+max(fx,fz*.5)*.7;seam=max((1.-smoothstep(.30,.46,m.g))*(1.-paint),(1.-smoothstep(wide_*.4,wide_,joint))*sat(.045/wide_*1.6))*(1.-.45*pool);
   tilt=vec2(h1,h2)*.022*far*(1.-pool*.8);
   // The film lies over the slabs' own relief, which tips it a little one way or the other.
-  float h=m.r*.08;if(detail>0.){vec3 a=dFdx(wp),b=dFdy(wp);vec2 e=vec2(dFdx(h),dFdy(h));float q=a.x*b.z-b.x*a.z;if(abs(q)>1e-9)tilt+=clamp(vec2(e.x*b.z-e.y*a.z,e.y*a.x-e.x*b.x)/q,-.10,.10)*detail*(1.-pool);}
+  if(detail>0.){float q=ax.x*ay.z-ay.x*ax.z;if(abs(q)>1e-9)tilt+=clamp(vec2(e.x*ay.z-e.y*ax.z,e.y*ax.x-e.x*ay.x)/q,-.10,.10)*detail*(1.-pool);}
  }else{
   // Broken asphalt giving way to gravel, mud and then grass, with water in its ruts.
-  edge=texture2D(verge,(wp.xz-yard.xy)/yard.z).r*40.;float n0=fbmOver(wp.xz*.017+4.,3,fz*.017);
+  edge=textureLod(verge,(wp.xz-yard.xy)/yard.z,0.).r*40.;float n0=fbmOver(wp.xz*.017+4.,3,fz*.017);
   grit=noise(wp.xz*9.)*sat(1.5-fz*5.)+.7*noise(wp.xz*21.)*fine;vec2 bay=abs(fract(wp.xz/vec2(3.9,7.5)+.5)-.5)*vec2(3.9,7.5);float open_=(1.-smoothstep(.02,.07+fz*.9,min(bay.x,bay.y)+.03*n2))*sat(1.5-fz*3.),worn=smoothstep(2.6,6.2,edge+1.8*n2+1.6*n1),slab=hash(floor(wp.xz/vec2(3.9,7.5)+.5));
   c=mix(vec3(.074,.073,.071)*(.78+.44*slab),vec3(.070,.058,.036),worn)*(1.+.42*n2+.36*grit);c=mix(c,vec3(.020,.024,.012),open_*(1.-worn*.6)*.85);seam=open_;
   film=sat(.62+.5*n0+.5*n1+.3*n2-.05*edge);pool=smoothstep(.40,.46+fz*.02,.55*n1+.55*n0+.35*n2-.02*edge);c*=mix(1.,.55,film);rough=mix(.45,.16,film);shine=smoothstep(.45,1.,film+.35*n2)*(1.-.7*worn)*.8;mirror_=clamp(.6+.6*n2+.4*n1,.15,1.1);
  }
  float occ=1.;
  {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);vec2 uvj=q/22.+.5;
-  if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=texture2D(shade,uvj).rgb;occ=1.-mix(s.g*.86,s.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
+  if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=textureLod(shade,uvj,log2(max(1.,fz*float(textureSize(shade,0).x)/22.))).rgb;occ=1.-mix(s.g*.86,s.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
  c*=fill(vec3(0,1,0))*2.6*occ;
  // What the water gives back: the sky, drawn out upwards by the roughness of the film and gathering to a mirror where water
  // stands. A film seen at a low angle leans its facets towards the eye's far side, so it takes in the bright sky lying low.
@@ -71,7 +73,7 @@ void main(){
  vec3 s=.42*skyAt(R,mix(5.0,2.0,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(5.6,2.6,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.6,3.,pool));
  vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
  float F=.022+.978*pow(1.-cosine,mix(3.6,4.4,pool))/(1.+3.*rough);
- float gloss=mix(.34,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint);
+ float gloss=mix(.50,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint);
  s=mix(s,max(s,band),.55*(1.-smoothstep(.06,.55,cosine)));
  float take=min(1.,F*gloss*1.55);
  c=c*(1.-take)+s*take*1.35*mix(.30,1.,occ);
@@ -88,10 +90,10 @@ void main(){
    float far=float(j);vec3 q=fires[i]+aft*(far*2.3+.2)-wp;float r2=dot(q,q),r=sqrt(r2);vec3 L=q/r,H=normalize(E+L);
    vec2 flat_=cameraPosition.xz-fires[i].xz,axis=flat_/max(1.,length(flat_)),side=vec2(-axis.y,axis.x),lean=H.xz/max(.08,H.y)+tilt*(1.-pool)*.8+ripple;
    vec2 v=vec2(dot(lean,side),dot(lean,axis));float bulb=.40/r*.5;
-   vec2 tight=vec2(.010+bulb,.055+bulb),loose=vec2(.030+bulb,.20+bulb);vec2 a_=v/tight,b_=v/loose;
+   vec2 tight=vec2(.016+bulb,.060+bulb),loose=vec2(.048+bulb,.21+bulb);vec2 a_=v/tight,b_=v/loose;
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
-   own+=give*facing*(mix(.55*lie,1.9,pool)*sharp+.40*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-.62*paint)*mix(vec3(1.,.235,.035),vec3(1.,.40,.10),sat(sharp*pool*1.6-.6));
+   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-.62*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
    if(j<2)own+=give*vec3(1.,.25,.035)*min(c,vec3(.10))*2.6*max(.05,L.y)/(1.+r2*.10);
   }
   c+=power*own*FIRE;
