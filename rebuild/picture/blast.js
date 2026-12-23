@@ -29,7 +29,7 @@ void main(){
  float cover=1.-exp(-k.y*max(0.,A.a*A.a*deep-k.z*1.6)*1.4),room=texelFetch(solid,ivec2(gl_FragCoord.xy),0).r-dot(V,ahead);
  cover*=smoothstep(0.,1.6+.10*at.w,room+.5)*unclouded(d);if(cover<.003)discard;
  // Six stored lights: the sky from above, the horizon on either hand, and the fire at the foot from below.
- vec3 up=fill(vec3(0.,1.,0.)),R=normalize(sx),L=-R;
+ vec3 up=fill(vec3(0.,1.,0.))*.78,R=normalize(sx),L=-R;
  vec3 l=up*(1.25*A.b+.35*(A.r+A.g+B.g+B.b)*.5)+1.5*(skyAt(normalize(R+vec3(0.,.12,0.)),6.4)*A.g+skyAt(normalize(L+vec3(0.,.12,0.)),6.4)*A.r)+skyAt(normalize(ahead*vec3(1.,0.,1.)+vec3(0.,.12,0.)),6.4)*B.g*.9;
  l+=vec3(1.,.34,.07)*at.z*(B.r+.35*B.b)/(1.+dot(wp-vec3(at.x,wp.y,at.y),wp-vec3(at.x,wp.y,at.y))*.004);
  float hot=col.a*pow(B.a,1.7);vec3 glow=mix(vec3(1.,.20,.025),vec3(1.,.58,.22),sat(hot*.16))*min(hot,9.);

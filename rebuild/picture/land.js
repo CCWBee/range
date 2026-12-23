@@ -24,7 +24,7 @@ const float DAY=.62;
 void main(){
  vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
  // The slope is taken here, before anything branches: taken inside a branch it is undefined along the branch's own edge.
- vec3 slope=cross(dFdx(wp),dFdy(wp));slope=dot(slope,slope)>0.?normalize(slope):vec3(0.,1.,0.);if(slope.y<0.)slope=-slope;
+ vec3 qx=dFdx(wp),qy=dFdy(wp),slope=cross(qx,qy);slope=dot(slope,slope)>0.?normalize(slope):vec3(0.,1.,0.);if(slope.y<0.)slope=-slope;
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel/sqrt(max(.02,-V.y));
  // The ground ends in a torn line at the water, not along the straight sides of its own triangles.
  if(wp.y<SEA+1.6&&foot<.45){vec3 sh=shoreAt(wp.xz);if(sh.y>.3&&sh.z>.02&&wp.y-SEA<.55+.75*noise(wp.xz*.21)+.45*noise(wp.xz*.73+5.)+.25*noise(wp.xz*2.3))discard;}
@@ -36,7 +36,7 @@ void main(){
   vec3 m=normalize(slope+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
   // The paint still says how much light gets into each hollow.
   float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,1.-smoothstep(2.,6.5,wp.y-SEA)),.5),.45,1.25);
-  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.9*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.5));
+  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.6*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.5));
  }
  // Grass lies in tussocks, combed over one way by the wind: pale along the top of each and dark where one ends.
  if(grown>0.&&foot<.55){
@@ -49,11 +49,25 @@ void main(){
   s*=grown;c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.16,1.10,1.04)+vec3(.004,.004,.003),sat(s*1.2));
  }
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
- if(foot<texel*1.3&&d<1400.){
+ if(d<1400.){
+  // Close to, the ground is one of the surface sets, picked by the painted colour round about: turf, heath, bare sand or a
+  // made surface. Rock is drawn above, and has no set of its own. The paint keeps its colour and its light, and the set gives it grain, pits and tufts.
+  if(laid>.5&&d*pixel<.07){
+   vec3 wide=textureLod(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),max(0.,log2(1.6/texel))).rgb;float lead=max(wide.r,max(wide.g,wide.b)),green=(wide.g-wide.r)/lead,dull=1.-min(wide.r,min(wide.g,wide.b))/lead;
+   // On a steep face the set is laid from the side it looks to.
+   vec3 w=abs(slope);bool ax=w.x>w.y&&w.x>w.z,az=!ax&&w.z>w.y;vec2 at=ax?wp.zy:az?wp.xy:wp.xz,ux=ax?qx.zy:az?qx.xy:qx.xz,uy=ax?qy.zy:az?qy.xy:qy.xz;
+   int what=dull<.16?MAT_ASPHALT:wp.y<SEA+9.&&lead>.36&&green<.0?MAT_SAND:MAT_GRASS;
+   bool stone=wp.y<SEA+45.&&(w.y<.72||dull<.30&&w.y<.97);Surface s=matMean(what);
+   if(stone);else if(what==MAT_GRASS){float k=1.-smoothstep(-.03,.05,green+.03*noise(wp.xz*.21));if(k<1.)s=matAt(MAT_GRASS,at,ux,uy,vec3(1,0,0),vec3(0,0,1));if(k>0.){Surface b=matAt(MAT_HEATH,at,ux,uy,vec3(1,0,0),vec3(0,0,1));b.base*=MAT_MEAN[MAT_GRASS].rgb/MAT_MEAN[MAT_HEATH].rgb;s=matBlend(s,b,k);}}
+   else s=matAt(what,at,ux,uy,vec3(1,0,0),vec3(0,0,1));
+   float dry=1.-smoothstep(.3,.8,wet);vec3 tone=clamp(s.base/MAT_MEAN[what].rgb,.15,4.)*dayFall(matNormal(s,n))/dayFall(n)*s.occ/MAT_WET[what].y;
+   c*=mix(vec3(1.),tone,stone?0.:(1.-rock)*dry*(1.-smoothstep(.035,.07,d*pixel))*(what==MAT_GRASS?.75:1.));
+  }
+  if(foot<texel*1.3){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
-  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
+  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.||laid>.5&&w<.06)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
   s*=mix(1.,.4,max(grown*(1.-smoothstep(.2,.55,foot)),rock));c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
-  n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
+  n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);}
  }
  // Roads close to: the map says how far across the nearest one a point lies, and everything else is drawn at the pixel's size.
  vec2 lane=(wp.xz-lanesBox.xy)/lanesBox.zw;
@@ -80,7 +94,7 @@ void main(){
     w2=.34+.10*run+.55*smoothstep(hw-1.05,hw-.25,a+.35*e0)*smoothstep(-.35,.25,noise(wp.xz*.16+11.)+.3*e1);
     r=mix(vec3(.046,.038,.027)*(1.+.4*e2+.3*grit),r,in_);w2=mix(.45+.4*e0,w2,in_);
    }
-   on*=near;c=mix(c,r*fill(vec3(0.,1.,0.))*2.1,on);wet=mix(wet,sat(w2),on);n=normalize(mix(n,vec3((e1+.5*grit)*.02,1.,(e0-.5*grit)*.02),on));
+   on*=near;c=mix(c,r*fill(vec3(0.,1.,0.))*1.55,on);wet=mix(wet,sat(w2),on);n=normalize(mix(n,vec3((e1+.5*grit)*.02,1.,(e0-.5*grit)*.02),on));
   }
  }
  // A pool lies in a dark margin of soaked ground before it mirrors anything.
@@ -91,12 +105,12 @@ void main(){
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
- c+=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
+ vec3 lamp=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
  // The cover lets more of the day through in one place than in the next, over kilometres.
  c*=1.+.42*fbm(wp.xz*.00031+2.,3);
- c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.66);
- gl_FragColor=vec4(air(c,wp),1.);
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.66);lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.66);
+ gl_FragColor=sent(c,lamp,wp);
 }`;
 
 export class Land {
@@ -205,7 +219,7 @@ export class Land {
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
     // Only the uniforms differ between tiles, so they share one program.
-    const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const m = material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }
@@ -219,6 +233,9 @@ export class Land {
   drop(tile) {
     tile.mesh.visible = false; this.spare.push(tile.mesh); tile.mesh = null; this.tiles.delete(tile.key); this.dropped++;
   }
+
+  // The graphics card has lost everything: each tile is let go, to be fetched and sent again as it is wanted.
+  lost() { for (const t of [...this.tiles.values()]) if (t.mesh) this.drop(t); this.drawn = []; }
 
   update(camera, renderer, uploads = 1) {
     this.frame++;

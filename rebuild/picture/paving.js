@@ -35,6 +35,16 @@ export class Paving {
     return this;
   }
 
+  // The graphics card has lost every page: room is made for them again and they are brought in afresh.
+  lost(renderer) {
+    for (const r of this.ready.splice(0)) r.cells.flat().forEach((b) => b.close());
+    for (const s of this.sets) {
+      for (const q of s.slots) { q.key = null; q.here = false; }
+      for (const t of s.maps) { const { width, height, depth } = t.image; t.image.data = new Uint8Array(width * height * depth * 4); t.needsUpdate = true; renderer.initTexture(t); t.image.data = null; }
+    }
+    this.eye.set(1e9, 0, 0); this.mark(renderer);
+  }
+
   async bring(set, slot, k) {
     slot.key = k; slot.here = false; this.active++;
     try {

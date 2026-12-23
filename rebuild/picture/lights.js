@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { lampsOf } from '../shared/ground/lights.mjs';
 import { seaLight, streakAt } from '../shared/town/reference.mjs';
-import { material, SEA } from './glsl.js';
+import { material, OVER, LAST, SEA } from './glsl.js';
 
 const QUAD = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 const inst = (g, name, array, size, normal = false) => { const a = new THREE.InstancedBufferAttribute(array, size, normal); g.setAttribute(name, a); return a; };
@@ -12,22 +12,27 @@ const inst = (g, name, array, size, normal = false) => { const a = new THREE.Ins
 // a little with its strength. `bulb` is its own size in metres, for when the eye is close enough to see it.
 const SEEN = `
 varying vec2 q;varying vec3 c;uniform float pixel;uniform vec2 resolution;
-const float DARK=1500.;
+const float DARK=1500.;float lying=0.;
 vec4 seen(vec3 o,vec3 tone,float candela,float bulb){
  float d=distance(o,cameraPosition),s=candela*exp(-d/11000.)/max(d*d,60.)*DARK,strength=pow(s,.39);
  float px=d*pixel*max(1.,resolution.y/1080.),r=max(bulb,px*(1.5+min(5.5,.85*log2(1.+s))));
  c=tone*min(1.9,strength);q=position.xy*2.6;
- vec4 p=viewMatrix*vec4(o,1.);p.xy+=position.xy*r;vec4 e=projectionMatrix*vec4(p.xy,p.z+min(6.,d*.02),1.);e.z=e.z/max(e.w,1e-3);vec4 k=projectionMatrix*p;k.z=e.z*k.w;
+ // The lower half of a lamp set in open ground stands in front of ground that is nearer than the lamp, and far more so when it is
+ // seen along the ground, and so does every lamp a long way off: it is brought forward by what its own size takes up there.
+ float forward=max(min(6.,d*.02),max(lying,smoothstep(600.,2500.,d))*min(min(d*.14,120.),1.4*r*d/max(1.,abs(cameraPosition.y-o.y))));
+ vec4 p=viewMatrix*vec4(o,1.);p.xy+=position.xy*r;vec4 e=projectionMatrix*vec4(p.xy,p.z+forward,1.);e.z=e.z/max(e.w,1e-3);vec4 k=projectionMatrix*p;k.z=e.z*k.w;
  return strength<.012?vec4(2.,2.,2.,1.):k;}`;
-const GLOW = 'varying vec2 q;varying vec3 c;void main(){float r=length(q);vec3 o=c*exp(-r*r*2.)+vec3(1.,.93,.82)*max(max(c.r,c.g),c.b)*exp(-r*r*8.)*.8+c*.09*max(0.,1.-r/2.6);gl_FragColor=vec4(shine(o),1.);}';
-const lamps = (options) => material({ depthWrite: false, blending: THREE.AdditiveBlending, fragmentShader: GLOW, ...options });
+const GLOW = 'varying vec2 q;varying vec3 c;void main(){float r=length(q);vec3 o=c*exp(-r*r*2.)+vec3(1.,.93,.82)*max(max(c.r,c.g),c.b)*exp(-r*r*8.)*.8+c*.09*max(0.,1.-r/2.6);gl_FragColor=glowing(shine(o));}';
+const lamps = (options) => material({ depthWrite: false, ...OVER, fragmentShader: GLOW, ...options });
+// Lamps go into `points`, a scene of their own that is drawn last of all, or stay among the solid things if that is what is given.
+const bulbs = (scene, points, options) => lamps({ ...(points === scene ? OVER : LAST), ...options });
 const add = (scene, g, m, order) => { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = order; scene.add(mesh); return mesh; };
 
 // ---- the airfield ----------------------------------------------------------------------------------
 // Each kind is turned down from its full strength, as a tower does at dusk: at full they are meant for fog. A filament
 // turned down goes yellow.
 const TURNED = { edge: .10, centre: .006, threshold: .035, wingbar: .035, end: .10, extremity: .5, 'west area': 1, approach: .012, slope: .02, identifier: .01, 'taxi centre': .5, 'taxi edge': 5, 'stop bar': .5 };
-export function buildFieldLamps(scene, table) {
+export function buildFieldLamps(scene, table, points = scene) {
   const list = lampsOf(table), n = list.length, at = new Float32Array(n * 4), beam = new Float32Array(n * 4), way = new Float32Array(n * 4), front = new Float32Array(n * 3), back = new Float32Array(n * 4);
   list.forEach((l, i) => {
     const k = TURNED[l.kind.name] ?? .1, b = l.kind.beam, yaw = l.yaw * Math.PI / 180, warm = k < .2 && l.front.name === 'white' ? [1, .66, .34] : l.front.rgb;
@@ -43,7 +48,7 @@ float towards(vec3 eye,out vec3 tone){
  bool to=ahead>=0.||way.z<.5;if(!to)tone=back.rgb;
  return at.w+(ahead>=0.||way.z>.5?beam.x*exp(-.693*(side*side/(beam.y*beam.y)+(up-beam.w)*(up-beam.w)/(beam.z*beam.z))):0.);}`;
   const all = list.map((_, i) => i), wet = all.filter((i) => !/approach|slope|identifier|centre/.test(list[i].kind.name));
-  add(scene, geometry(all), lamps({ vertexShader: `${TOWARDS}\nvoid main(){vec3 tone;float k=towards(cameraPosition,tone);gl_Position=seen(at.xyz,tone,k,back.w);}` }), 10);
+  add(points, geometry(all), bulbs(scene, points, { vertexShader: `${TOWARDS}\nvoid main(){lying=1.;vec3 tone;float k=towards(cameraPosition,tone);gl_Position=seen(at.xyz,tone,k,back.w);}` }), 10);
   // The same lamps in the wet: drawn out below the mirrored lamp by the roughness of the ground.
   add(scene, geometry(wet), lamps({
     vertexShader: `${TOWARDS}
@@ -53,13 +58,13 @@ void main(){
  vec3 hit=mix(o,e,h/(h+e.y));vec4 base=projectionMatrix*viewMatrix*vec4(hit+vec3(0.,.05,0.),1.),p=viewMatrix*vec4(o.x,-h,o.z,1.);
  float r=max(.10,d*pixel*1.8);p.xy+=vec2(position.x*r,position.y*r*(1.+7.*graze)-r*3.2*graze);q=position.xy;
  vec4 t=projectionMatrix*p;t.z=(base.z/base.w-.00002)*t.w;gl_Position=power<.03||d>1500.||e.y<.2?vec4(2.,2.,2.,1.):t;}`,
-    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float a=exp(-q.x*q.x*4.)*(1.-smoothstep(0.,1.,abs(q.y)))*(.75+.25*sin(q.y*21.+time));gl_FragColor=vec4(shine(c*a),1.);}',
+    fragmentShader: 'varying vec2 q;varying vec3 c;void main(){float a=exp(-q.x*q.x*4.)*(1.-smoothstep(0.,1.,abs(q.y)))*(.75+.25*sin(q.y*21.+time));gl_FragColor=glowing(shine(c*a));}',
   }), 4);
 }
 
 // ---- the town --------------------------------------------------------------------------------------
 // Street lamps, strings of coloured bulbs, rooms seen from too far off to be windows, and the lights for shipping, in one draw.
-export function buildTownLamps(scene, { lamps: spots, tones, rooms, sea }) {
+export function buildTownLamps(scene, { lamps: spots, tones, rooms, sea }, points = scene) {
   const n = spots.length / 4, m = rooms.length, total = n + m + sea.lights.length, at = new Float32Array(total * 4), tone = new Uint8Array(total * 4);
   at.set(spots); tone.set(tones);
   rooms.forEach((r, i) => { at.set(r.slice(0, 4), (n + i) * 4); tone.set([...r.slice(4, 7).map((v) => v * 255), 9], (n + i) * 4); });
@@ -68,7 +73,7 @@ export function buildTownLamps(scene, { lamps: spots, tones, rooms, sea }) {
   const own = sea.lights.map((l) => (Math.hypot(l.position[0] - 2224.4, l.position[2] - 2592.4) < 60 ? { ...l, position: [2224.4, -51.6, 2592.4] } : l));
   own.forEach((l, i) => at.set(l.position, (first + i) * 4));
   const g = QUAD(), places = inst(g, 'at', at, 4), colours = inst(g, 'tone', tone, 4, true); g.instanceCount = total;
-  add(scene, g, lamps({ vertexShader: `attribute vec4 at,tone;${SEEN}
+  add(points, g, bulbs(scene, points, { vertexShader: `attribute vec4 at,tone;${SEEN}
 void main(){float kind=floor(tone.a*255.+.5),d=distance(at.xyz,cameraPosition),k=at.w;
  // A room is a window near by and a point far off.
  if(kind==9.)k*=smoothstep(520.,1000.,d);
@@ -85,6 +90,16 @@ void main(){float kind=floor(tone.a*255.+.5),d=distance(at.xyz,cameraPosition),k
   } };
 }
 
+// What the floodlights of the aprons and the quays stand on: a post down to the ground and a bar across the top of it.
+export function buildMasts(scene, { lamps: spots, tones }) {
+  const at = []; for (let i = 0; i < spots.length / 4; i++) if (tones[i * 4 + 3] === 4 || tones[i * 4 + 3] === 7) at.push(spots[i * 4], spots[i * 4 + 1], spots[i * 4 + 2]);
+  const g = new THREE.InstancedBufferGeometry(), p = [], x = [], box = (w, d, a, b) => { const s = p.length / 3; for (const y of [a, b]) p.push(-w, y, -d, w, y, -d, w, y, d, -w, y, d); for (const [i, j, k, l] of [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0], [4, 7, 6, 5]]) x.push(s + i, s + j, s + k, s + i, s + k, s + l); };
+  box(.13, .13, -22, .1); box(1.3, .16, .1, .5); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(x); inst(g, 'at', new Float32Array(at), 3); g.instanceCount = at.length / 3;
+  // A post narrower than a pixel is drawn a pixel wide.
+  return add(scene, g, material({ side: THREE.DoubleSide, vertexShader: `attribute vec3 at;uniform float pixel;varying vec3 wp;void main(){float d=distance(at,cameraPosition);vec3 o=position;o.xz*=max(1.,d*pixel*.3/.13*step(abs(o.x),.2)+step(.2,abs(o.x)));wp=at+o;gl_Position=d>4000.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+    fragmentShader: 'varying vec3 wp;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;DayLight day=dayLight(vec3(.13,.135,.14),n,n,normalize(cameraPosition-wp),.5,0.,1.);gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}' }), 1);
+}
+
 // Lamps of the harbours drawn out over the water towards the eye.
 export function buildStreaks(scene, rows) {
   const g = QUAD(), n = rows.length, from = new Float32Array(n * 4), to = new Float32Array(n * 4), a = inst(g, 'from', from, 4), b = inst(g, 'to', to, 4); g.instanceCount = 0;
@@ -94,7 +109,7 @@ void main(){vec3 e=cameraPosition,o=mix(from.xyz,vec3(to.x,from.y,to.y),position
  o.xz+=side*position.x*max(1.1,d*pixel*1.6);o.y+=.25;q=position.xy;c=vec3(1.,.62,.26)*min(.55,from.w)*mix(vec3(1.),vec3(1.,1.25,1.7),to.z);own=fract(sin(dot(from.xz,vec2(12.9898,78.233)))*43758.5453);wp=vec3(o.x,distance(o,e),o.z);gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`,
     // The waves break each one up: long unbroken pieces close to the lamp, scattered glints towards the eye.
     fragmentShader: `varying vec2 q;varying vec3 c,wp;varying float own;void main(){float t=q.y*.5+.5,foot=wp.y*pixel,g=noise(wp.xz*.55+vec2(time*.5,own*40.))+.6*noise(wp.xz*1.7-vec2(own*9.,time*.9))*sat(1.5-foot);
- float x=q.x+.5*noise(vec2(t*17.+own*30.,time*.7)),a=exp(-x*x*3.4)*smoothstep(0.,.12,t)*pow(1.-t,.6+1.8*own)*smoothstep(mix(-.7,.15,t),mix(.2,.75,t),g+.25)*(.35+.95*own*own);gl_FragColor=vec4(shine(c*a),1.);}`,
+ float x=q.x+.5*noise(vec2(t*17.+own*30.,time*.7)),a=exp(-x*x*3.4)*smoothstep(0.,.12,t)*pow(1.-t,.6+1.8*own)*smoothstep(mix(-.7,.15,t),mix(.2,.75,t),g+.25)*(.35+.95*own*own);gl_FragColor=glowing(shine(c*a));}`,
   }), 4.2);
   const was = new THREE.Vector3(1e9, 0, 0);
   return { update(eye) {
@@ -114,11 +129,11 @@ const DRIVE = `
 uniform highp usampler2D roads;uniform float time;attribute vec4 car;
 vec4 road(float i){uvec4 t=texelFetch(roads,ivec2(int(mod(i,512.)),int(floor(i/512.))),0);return vec4(float(t.x)/65535.*20000.-7000.,float(t.y)/256.-100.,float(t.z)/65535.*20000.-14000.,float(t.w)/65535.*6.2831853);}
 vec4 drive(){float s=mod(car.z*car.y+time*2.,car.y),i=min(floor(s),car.y-1.),f=s-i;vec4 a=road(car.x+i),b=road(car.x+mod(i+1.,car.y));float turn=b.w-a.w;turn-=floor(turn/6.2831853+.5)*6.2831853;return vec4(mix(a.xyz,b.xyz,f),a.w+turn*f);}`;
-export function buildCars(scene, rows, roads, count) {
+export function buildCars(scene, rows, roads, count, points = scene) {
   const map = new THREE.DataTexture(roads, 512, roads.length / 2048, THREE.RGBAIntegerFormat, THREE.UnsignedShortType); map.internalFormat = 'RGBA16UI'; map.needsUpdate = true;
   const car = new Float32Array(count * 4); for (let i = 0; i < count; i++) car.set([rows.start[i], rows.count[i], rows.phase[i], rows.lamp[i] + rows.kind[i] * 2], i * 4);
   const g = QUAD(); inst(g, 'car', car, 4); g.instanceCount = count; const uniforms = { roads: { value: map } };
-  const lights = add(scene, g, lamps({ uniforms, vertexShader: `${DRIVE}${SEEN}
+  const lights = add(points, g, bulbs(scene, points, { uniforms, vertexShader: `${DRIVE}${SEEN}
 void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),e=cameraPosition.xz-p.xz;float flat_=max(1.,length(e)),ahead=dot(e,way)/flat_,lamp=mod(car.w,2.);
  float white=step(0.,ahead);vec3 tone=mix(vec3(1.,.05,.02),mix(vec3(1.,.74,.44),vec3(.92,.95,1.),lamp),white);
  vec3 o=p.xyz+vec3(way.x,0.,way.y)*(white*4.-2.)+vec3(0.,.75,0.);
@@ -126,7 +141,7 @@ void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),e=cameraPosition.xz-
   // The road each one lights ahead of itself.
   const pool = add(scene, g, lamps({ uniforms, vertexShader: `${DRIVE}varying vec2 q;varying float k;
 void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),side=vec2(-way.y,way.x);float d=distance(p.xyz,cameraPosition);q=position.xy;k=(1.-smoothstep(700.,1800.,d));vec3 o=p.xyz;o.xz+=way*(12.+position.y*11.)+side*position.x*4.;o.y+=.35+d*.0012;gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(o,1.);}`,
-    fragmentShader: 'varying vec2 q;varying float k;void main(){float t=q.y*.5+.5;float a=exp(-q.x*q.x*4./(.12+t))*smoothstep(0.,.12,t)*pow(1.-t,1.4);gl_FragColor=vec4(shine(vec3(1.,.80,.55)*a*k*.16),1.);}' }), 3.9);
+    fragmentShader: 'varying vec2 q;varying float k;void main(){float t=q.y*.5+.5;float a=exp(-q.x*q.x*4./(.12+t))*smoothstep(0.,.12,t)*pow(1.-t,1.4);gl_FragColor=glowing(shine(vec3(1.,.80,.55)*a*k*.16));}' }), 3.9);
   // A body for the ones near enough to be seen: a low block with a cabin.
   const p = [], x = [], box = (a, b, c, d, e, f, w) => { const s = p.length / 4; for (const [X, Y, Z] of [[a, b, c], [d, b, c], [d, b, f], [a, b, f], [a * w, e, c * w], [d * w, e, c * w], [d * w, e, f * w], [a * w, e, f * w]]) p.push(X, Y, Z, w < 1 ? 1 : 0); for (const [i, j, k, l] of [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0], [4, 7, 6, 5]]) x.push(s + i, s + j, s + k, s + i, s + k, s + l); };
   box(-2, .3, -.85, 2, .95, .85, 1); box(-1.35, .95, -.78, 1.05, 1.5, .78, .82);
@@ -134,9 +149,9 @@ void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),side=vec2(-way.y,way
   b.setAttribute('position', new THREE.BufferAttribute(v, 3)); b.setAttribute('part', new THREE.BufferAttribute(part, 1)); b.setIndex(x); const near = new Float32Array(100 * 4), slot = inst(b, 'car', near, 4); b.instanceCount = 0;
   const body = add(scene, b, material({ uniforms, side: THREE.DoubleSide, vertexShader: `${DRIVE}attribute float part;varying vec3 wp;varying vec2 t;
 void main(){vec4 p=drive();vec2 w=vec2(cos(p.w),sin(p.w));float kind=floor(car.w/2.);vec3 o=position*vec3(kind>1.5?2.4:kind>.5?1.25:1.,kind>1.5?1.9:kind>.5?1.45:1.,kind>.5?1.15:1.);wp=p.xyz+vec3(w.x*o.x-w.y*o.z,o.y+.1,w.y*o.x+w.x*o.z);t=vec2(part,fract(car.z*517.));gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: 'varying vec3 wp;varying vec2 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.y<.3?vec3(.30):t.y<.55?vec3(.04):t.y<.75?vec3(.15,.16,.17):t.y<.88?vec3(.05,.08,.16):vec3(.20,.03,.03);if(t.x>.5&&n.y<.8)c=vec3(.02);gl_FragColor=vec4(air(c*fill(n)+(n.y>.5?.10:.04)*skyAt(vec3(n.x*.5,.5,n.z*.5),5.),wp),1.);}' }), 1);
+    fragmentShader: 'varying vec3 wp;varying vec2 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.y<.3?vec3(.30):t.y<.55?vec3(.04):t.y<.75?vec3(.15,.16,.17):t.y<.88?vec3(.05,.08,.16):vec3(.20,.03,.03);if(t.x>.5&&n.y<.8)c=vec3(.02);DayLight day=dayLight(c,n,n,normalize(cameraPosition-wp),.28,0.,1.);gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}' }), 1);
   let turn = 0;
-  return { mesh: lights, update(eye, time) {
+  return { mesh: lights, body, update(eye, time) {
     pool.visible = eye.y < 900; if (turn++ % 20) return; let k = 0;
     for (let i = 0; i < count && k < 100; i++) {
       const c = i * 4, s = Math.floor((car[c + 2] * car[c + 1] + time * 2) % car[c + 1]), a = (car[c] + s) * 4;
@@ -161,6 +176,6 @@ void main(){float board=size.w>2.5?9.:.55+size.x*.055;vec3 o=position*vec3(size.
  if(part==3.){o.y=board+(position.y-1.)*size.z;o.xz=(position.xz-vec2(.0275,0.))*vec2(6.,6.)*max(1.,distance(vec3(seat.x,SEAY,seat.y),cameraPosition)*.0055)+vec2(.03*size.x,0.);if(size.z<.5)o*=0.;}
  float roll=.03*sin(time*1.1+seat.w*40.);o.z+=o.y*roll;vec2 w=vec2(cos(seat.z),sin(seat.z));wp=vec3(seat.x+w.x*o.x-w.y*o.z,SEAY+o.y+.05*sin(time*.9+seat.w*60.),seat.y+w.y*o.x+w.x*o.z);t=vec3(part,seat.w,size.w);
  gl_Position=distance(wp,cameraPosition)>5200.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`.replaceAll('SEAY', SEA.toFixed(1)),
-    fragmentShader: 'varying vec3 wp;varying vec3 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.x<.5?(t.y<.72?vec3(.55,.56,.56):t.y<.86?vec3(.05,.08,.16):vec3(.16,.05,.04)):t.x<1.5?vec3(.34,.31,.26):t.x<2.5?vec3(.50):vec3(.30);if(t.x==2.&&n.y<.6)c*=.45;gl_FragColor=vec4(air(c*fill(n),wp),1.);}' }), 3.5);
-  return { update(eye) { mesh.visible = eye.y < 1500; } };
+    fragmentShader: 'varying vec3 wp;varying vec3 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.x<.5?(t.y<.72?vec3(.55,.56,.56):t.y<.86?vec3(.05,.08,.16):vec3(.16,.05,.04)):t.x<1.5?vec3(.34,.31,.26):t.x<2.5?vec3(.50):vec3(.30);if(t.x==2.&&n.y<.6)c*=.45;DayLight day=dayLight(c,n,n,normalize(cameraPosition-wp),.4,0.,1.);gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}' }), 3.5);
+  return { mesh, update(eye) { mesh.visible = eye.y < 1500; } };
 }

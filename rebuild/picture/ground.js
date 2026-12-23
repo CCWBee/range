@@ -2,27 +2,28 @@
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded } from './glsl.js';
 import { PAVING } from './paving.js';
+import { SURFACE } from '../shared/finish/frame/frame.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function buildPavement(scene, place, shade, verge, paving) {
-  const p = [], kind = [], index = [];
-  const lay = (polygons, y, k) => {
+export function buildPavement(scene, place, verge, paving) {
+  const p = [], kind = [];
+  const lay = (polygons, y, k, index = []) => {
     for (const [outer, ...holes] of polygons) {
       const v = (r) => r.slice(0, -1).map(([a, b]) => new THREE.Vector2(a, b)), a = v(outer), h = holes.map(v), all = [a, ...h].flat(), s = p.length / 3;
       for (const q of all) { p.push(q.x, y, q.y); kind.push(k); }
       for (const t of THREE.ShapeUtils.triangulateShape(a, h)) { const [A, B, C] = t.map((i) => all[i]); const up = (B.y - A.y) * (C.x - A.x) - (B.x - A.x) * (C.y - A.y) > 0; index.push(s + t[0], s + (up ? t[1] : t[2]), s + (up ? t[2] : t[1])); }
     }
+    return index;
   };
-  lay(place.shoulder, .010, 1); lay(place.pave, .022, 0);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(index);
-  const m = material({
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40, alphaToCoverage: true,
+  const margin = lay(place.shoulder, .010, 1), slabs = lay(place.pave, .022, 0), at = new THREE.Float32BufferAttribute(p, 3), kinds = new THREE.Float32BufferAttribute(kind, 1);
+  const options = {
+    surfaced: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40,
     uniforms: {
-      ...paving.uniforms, shade: { value: shade }, verge: { value: verge }, yard: { value: V3(...place.verge) }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) },
+      ...paving.uniforms, verge: { value: verge }, yard: { value: V3(...place.verge) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) }, yardside: { value: new THREE.Vector4(280, 0, -1010, 270) },
     },
     vertexShader: 'attribute float kind;varying vec3 wp;varying float k;void main(){wp=position;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D shade,verge;uniform vec4 jet;uniform vec3 fires[2],yard,aft;uniform float power;
+    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D verge;uniform vec3 fires[2],yard,aft;uniform float power;uniform vec4 yardside;
 const float FIRE=3.2;
 ${PAVING}
 void main(){
@@ -31,7 +32,7 @@ void main(){
  // Slopes are taken before anything branches: inside a branch they are undefined along its edge.
  vec3 ax=dFdx(wp),ay=dFdy(wp),t=vec3(0.),m=vec3(0.);bool slabs=k<.5;if(slabs)paving(wp.xz,ax.xz,ay.xz,fx,fz,t,m);
  float h=m.r*.08;vec2 e=vec2(dFdx(h),dFdy(h));
- vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,edge=0.,grit=0.,paint=0.,seam=0.,shine=0.,mirror_=0.,low=1.;
+ vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,edge=0.,grit=0.,paint=0.,seam=0.,shine=0.,mirror_=0.;
  if(slabs){
   c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
   // Slabs a shade apart when dry are well apart when wet.
@@ -61,24 +62,29 @@ void main(){
   c=mix(vec3(.074,.073,.071)*(.78+.44*slab),vec3(.070,.058,.036),worn)*(1.+.42*n2+.36*grit);c=mix(c,vec3(.020,.024,.012),open_*(1.-worn*.6)*.85);seam=open_;
   film=sat(.62+.5*n0+.5*n1+.3*n2-.05*edge);pool=smoothstep(.40,.46+fz*.02,.55*n1+.55*n0+.35*n2-.02*edge);c*=mix(1.,.55,film);rough=mix(.45,.16,film);shine=smoothstep(.45,1.,film+.35*n2)*(1.-.7*worn)*.8;mirror_=clamp(.6+.6*n2+.4*n1,.15,1.1);
  }
- float occ=1.;
- {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);vec2 uvj=q/22.+.5;
-  if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=textureLod(shade,uvj,log2(max(1.,fz*float(textureSize(shade,0).x)/22.))).rgb;occ=1.-mix(s.g*.86,s.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
- c*=fill(vec3(0,1,0))*2.6*occ;
- // What the water gives back: the sky, drawn out upwards by the roughness of the film and gathering to a mirror where water
- // stands. A film seen at a low angle leans its facets towards the eye's far side, so it takes in the bright sky lying low.
+ // Grass and mud close over the outer margin in tongues.
+ float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
+ // The surface itself, under whatever the map says of the place. Its painted page is as fine as the grain that shows from
+ // the air, so the mean of the set is enough.
+ int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c*mix(2.2,2.9,paint),vec3(.95)),mix(.62,.9,sat(rough*2.)));
+ vec3 up=vec3(0.,1.,0.);
+ // What the water gives back: the sky, drawn out by the roughness of the film and gathering to a mirror where water stands.
  rough=mix(rough,.02,pool);
  vec3 N=vec3(0.,1.,0.);N.xz-=tilt;N.xz+=vec2(n2,n1)*.012*(1.-pool)+vec2(noise(wp.xz*2.1+time*.35),noise(wp.xz*2.1+40.-time*.3))*.004*pool*detail;N=normalize(N);
- vec3 R=reflect(V,N);R.y=max(R.y,.004);float cosine=max(.02,-dot(V,N));
- vec3 s=.42*skyAt(R,mix(5.0,2.0,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(5.6,2.6,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.6,3.,pool));
- vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
- float F=.022+.978*pow(1.-cosine,mix(3.6,4.4,pool))/(1.+3.*rough);
- float gloss=mix(.50,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint);
+ float cosine=max(.02,-dot(V,N)),gloss=mix(.50,1.,shine)*mirror_*(1.-.80*seam)*mix(1.,.75,paint),still=wp.x<90.?.16:.03,sleek=clamp(mix(.16+.42*rough,still,pool),.03,1.);
+ // Standing water on the runway is ruffled, so it takes a patch of sky and never one bright gap in the cloud.
+ vec2 split_=daySplit(cosine,sleek);float F=min(1.,(.022*split_.x+split_.y)*gloss*1.55);
+#ifdef MIRROR
+ if(keep<.5||wp.x<90.)discard;gl_FragColor=frameSurface(N,sleek,F*(1.-smoothstep(yardside.w+90.,yardside.w+200.,distance(cameraPosition,yardside.xyz))));return;
+#endif
+ DayLight dry=dayLight(own_.base,up,up,-V,matRough(own_),0.,own_.occ),over=dayLight(vec3(0.),N,up,-V,sleek,0.,1.);
+ vec3 s=over.specular/max(1e-4,.04*split_.x+split_.y);
+ // A film seen at a low angle leans its facets towards the eye's far side, so it takes in the bright sky lying low.
+ vec3 R=reflect(V,N),band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
  s=mix(s,max(s,band),.55*(1.-smoothstep(.06,.55,cosine)));
- float take=min(1.,F*gloss*1.55);
- c=c*(1.-take)+s*take*1.35*mix(.30,1.,occ);
+ c=(dry.diffuse+dry.specular*.35*(1.-film))*(1.-F)+s*F*1.35;
  c*=1.-.34*seam*(1.-paint);
- float wet=max(film*.8,pool);
+ vec3 lamp=vec3(0.);float wet=max(film*.8,pool);
  // Reheat on the wet. Every facet that stands halfway between the eye and the fire returns it, so each pipe lays its own
  // streak: long towards the eye and narrow across, bright and close in standing water, wide and dim on the damp skin,
  // cut where a joint is open. The flame behind the pipe is a fainter lamp of the same kind.
@@ -94,16 +100,29 @@ void main(){
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
    own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-.62*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
-   if(j<2)own+=give*vec3(1.,.25,.035)*min(c,vec3(.10))*2.6*max(.05,L.y)/(1.+r2*.10);
+   if(j<2){
+    // On the dry the light of the fire itself, which goes no wider than the tail.
+    float wide=dot(q.xz,side);own+=give*vec3(1.,.27,.035)*min(own_.base,vec3(.22))*.62*max(.05,L.y)/(1.+r2*.11+wide*wide*.10);}
   }
-  c+=power*own*FIRE;
+  // Towards the eye the streak breaks up and is gone before the foot of the picture.
+  lamp=power*own*FIRE*smoothstep(8.,14.,d)*smoothstep(-.03,.07,gl_FragCoord.y/resolution.y);
  }
- // Grass and mud close over the outer margin in tongues.
- float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
- gl_FragColor=vec4(air(c,wp),keep);
+ gl_FragColor=sent(c,lamp,wp);
+#ifdef MARGIN
+ gl_FragColor.a=keep;
+#endif
 }`,
-  });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.2; scene.add(mesh); return mesh;
+  };
+  // The margin uses alpha for how much of it is there; the slabs use it for how much of their light is the sky's.
+  const group = new THREE.Group(), mirrors = [], make = (index, defines, order, more) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('kind', kinds); g.setIndex(index);
+    const mesh = new THREE.Mesh(g, material({ ...options, defines, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
+    // Only the slabs hold water still enough for the picture to be seen in it.
+    // Only the aprons have anything tall beside them, so the frame is told of a ball round those and draws no reflections elsewhere.
+    if (defines.MARGIN) return; g.boundingSphere = new THREE.Sphere(V3(280, 0, -1010), 270); const mirror = material({ ...options, defines: { ...defines, MIRROR: 1 } }); mirror.fragmentShader = SURFACE + mirror.fragmentShader; mirrors.push([mesh, mirror]);
+  };
+  make(margin, { MARGIN: 1 }, 2.2, { alphaToCoverage: true }); make(slabs, {}, 2.21);
+  scene.add(group); return { group, mirrors, uniforms: options.uniforms };
 }
 
 // Grass on the airfield, near the eye only: a square of tussocks that wraps round the camera as it moves, each
@@ -130,7 +149,7 @@ void main(){
  // A blade narrower than a pixel is drawn a pixel wide.
  q.xz*=max(1.,d*pixel/.055);q.x+=tip*tip*(.22+.10*sin(time*1.7+o.x*.21+o.y*.13));
  wp=vec3(o.x,-.06,o.y)+q*size*vec3(1.6,1.,1.6);up=tip;tone=seat.z*.5+seat.w*.5;gl_Position=size<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.030,.028,.013),mix(vec3(.062,.060,.025),vec3(.165,.138,.074),tone*tone),up);gl_FragColor=vec4(air(c*fill(vec3(0.,1.,0.))*3.3*mix(.30,1.,up),wp),1.);}`,
+    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.030,.028,.013),mix(vec3(.062,.060,.025),vec3(.165,.138,.074),tone*tone),up);gl_FragColor=vec4(air(c*fill(vec3(0.,1.,0.))*2.45*mix(.30,1.,up),wp),1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.4; scene.add(mesh);
   const [x, z, size] = place.verge;

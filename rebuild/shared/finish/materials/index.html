@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Surface sets · RANGE</title>
+<link rel="icon" href="../../../../assets/icon/favicon.svg">
+<script type="importmap">{"imports":{"../../../../vendor/three.module.js":"../../../../vendor/three.module.min.js"}}</script>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#20262e;color:#d5dbe1;font:500 15px/1.4 system-ui,"Segoe UI",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#names{position:fixed;inset:0;pointer-events:none}
+#names span{position:absolute;padding:8px 10px;text-shadow:0 1px 4px #0b0f14}
+#set{position:fixed;right:16px;top:12px;font:inherit;padding:6px 10px;background:#161c23;color:inherit;border:1px solid #59636e;border-radius:4px}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Surface sets"></canvas>
+<div id="names"></div>
+<select id="set" aria-label="Set"></select>
+<script type="module" src="./proof.js"></script>
+</body>
+</html>

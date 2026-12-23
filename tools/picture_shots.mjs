@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2]] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -26,7 +26,7 @@ const server = createServer((q, r) => {
   const zip = /html|js|json|svg|bin/.test(ext); sent += body.length; files.push([path.relative(root, p), body.length]);
   r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': body.length, 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
 });
-await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}`;
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}${arg('--query', '')}`;
 
 const shared = process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href;
 const { chromePath } = await import(shared + 'cdp.mjs');
@@ -56,6 +56,7 @@ for (const d of ['Page', 'Runtime', 'Log']) await send(`${d}.enable`, {}, sessio
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: +arg('--dsf', 1), mobile: false }, sessionId);
 if (flag('--no-webgl')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext=()=>null;' }, sessionId);
 await send('Page.addScriptToEvaluateOnNewDocument', { source: "(()=>{const f=()=>{if(window.slice&&window.slice.first)fetch('/first-frame');else setTimeout(f,4);};f();})();" }, sessionId);
+if (flag('--no-float')) await send('Page.addScriptToEvaluateOnNewDocument', { source: "for(const c of [WebGL2RenderingContext]){const g=c.prototype.getExtension;c.prototype.getExtension=function(n){return /color_buffer_float/.test(n)?null:g.call(this,n)}}" }, sessionId);
 if (flag('--no-webgpu')) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' }, sessionId);
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 const report = { angle, tier, logs, views: {} }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
@@ -111,6 +112,44 @@ try {
     }
     // A bomb's burst and a fuel fire part way through, so that their material is drawn at least once.
     if (flag('--blast')) { png('blast', await run('(async()=>{await slice.view(700,-30,250,-96,-8,40);slice.blasts.start("fuel",{x:560,y:-60,z:262},slice.clock(),2.4);slice.blasts.start("soil",{x:590,y:-60,z:215},slice.clock(),1.2);slice.draw();slice.draw();return slice.grab("image/jpeg",.93)})()')); report.blast = await run('slice.blasts.mesh.visible&&slice.blasts.mesh.geometry.instanceCount'); console.log('blast', report.blast); if (!report.blast) failed = true; save(); }
+    // The same views with each effect off by itself, standing still and as the last frame of a flight.
+    const each = arg('--each', '').split(',').filter(Boolean), swing = { at: [11.3, 3.2, -1300], heading: 1, pitch: 4, speed: 80, gear: 1, power: 1.12, swing: 62 };
+    if (each.length) {
+      const views = [...arg('--poses', 'ramp,takeoff,cloud,bomb,landing,coast-low,town-far').split(',').filter((n) => n && n !== 'none').map((n) => [n, n]), ...arg('--views', '').split(',').filter(Boolean).map((v) => { const [n, ...k] = v.split(':'); return [n, k.map(Number)]; }), ...(flag('--swing') ? [['swing', swing]] : [])];
+      for (const [name, at] of views) {
+        const still = typeof at === 'string' ? `slice.pose('${at}')` : Array.isArray(at) ? `slice.view(${at})` : `slice.follow(${JSON.stringify(at)})`;
+        for (const off of ['', ...each]) {
+          try {
+            if (off) await run(`slice.set({${off}:false})`);
+            if (flag('--still')) { await run(still); png(`${name}-still${off && '-no-' + off}`, await run('slice.grab("image/jpeg",.95)')); }
+            if (flag('--moving')) { await run(`slice.film(${JSON.stringify(at)})`); png(`${name}-moving${off && '-no-' + off}`, await run('slice.last')); }
+            if (off) await run(`slice.set({${off}:true})`);
+          } catch (e) { report.views[`${name} ${off}`] = { error: String(e.message) }; failed = true; }
+        }
+        console.log('each', name); save();
+      }
+    }
+    // Frames that follow one another in a flown view, as they were drawn.
+    for (const name of arg('--strip', '').split(',').filter(Boolean)) {
+      const n = +arg('--frames', 6), at = name === 'swing' ? swing : name === 'turn' ? { at: [2300, -20, 2900], heading: -46, pitch: 3, bank: -35, speed: 150, gear: 0, power: 1.12, swing: 25, turning: 40 } : name;
+      try { await run(`(async()=>{slice.strip=[];const c=slice.renderer.domElement;await slice.film(${JSON.stringify(at)},${30 + n},60,(i)=>{if(i>=30)slice.strip.push(c.toDataURL('image/jpeg',.95))})})()`); for (let i = 0; i < n; i++) png(`${name}-frame-${i}`, await run(`slice.strip[${i}]`)); console.log('strip', name); } catch (e) { report.views[`strip ${name}`] = { error: String(e.message) }; failed = true; } save();
+    }
+    // Changes of size and a lost graphics context: how light the picture is on the first frames after each, against before.
+    if (flag('--rough')) {
+      const light = async () => run(`(()=>{const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d');slice.draw(1/60);x.drawImage(slice.renderer.domElement,0,0,96,54);const d=x.getImageData(0,0,96,54).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return +(n/d.length*4/3).toFixed(2)})()`);
+      const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId); await sleep(400); };
+      await run("slice.pose('takeoff')"); png('before', await run('slice.grab()')); const r = report.rough = { before: await light(), sizes: [] };
+      for (const [w, h] of [[960, 540], [1600, 900], [1, 1], [width, height]]) { await size(w, h); r.sizes.push([w, h, await light(), await light()]); }
+      await run(`(async()=>{const e=slice.renderer.getContext().getExtension('WEBGL_lose_context');const c=slice.renderer.domElement,s=document.createElement('canvas');s.width=96;s.height=54;const x=s.getContext('2d',{willReadFrequently:true}),seen=window.seen=[];
+        const read=()=>{const shown=getComputedStyle(c).visibility!=='hidden';let n=0;if(shown){x.drawImage(c,0,0,96,54);const d=x.getImageData(0,0,96,54).data;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];n=+(n/d.length*4/3).toFixed(1)}seen.push([Math.round(performance.now()-began),shown,n])};
+        const began=performance.now();e.loseContext();await new Promise(r=>setTimeout(r,300));slice.draw(1/60);read();e.restoreContext();
+        for(let after=0;after<60&&performance.now()-began<30000;){await new Promise(r=>requestAnimationFrame(r));slice.draw(1/60);read();if(seen.at(-1)[1])after++;}})()`);
+      const shown = (await run('seen')).filter((v) => v[1]); r.back = { hidden: (await run('seen')).length - shown.length, firstShown: shown[0], shown: shown.length, darkest: Math.min(...shown.map((v) => v[2])), lightest: Math.max(...shown.map((v) => v[2])) };
+      if (!shown.length || r.back.darkest < r.before - 4) { failed = true; console.log('FAIL a frame after a lost context is dark'); }
+      r.restored = [await light(), await light()]; await run("slice.pose('takeoff')"); r.settled = await light(); png('restored', await run('slice.grab()')); console.log('rough', JSON.stringify(r)); save();
+      if (r.sizes.some(([w, , a, b]) => w > 1 && (Math.abs(a - r.before) > 4 || Math.abs(b - r.before) > 4))) { failed = true; console.log('FAIL a change of size changes the light of the picture'); }
+    }
+    if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }

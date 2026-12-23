@@ -114,7 +114,7 @@ void main(){
  vec2 most=vec2(textureSize(solid,0))-1.,at=gl_FragCoord.xy*share;float z=0.;bool near=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.;if(near)z=1e9;
  for(int i=0;i<4;i++){float s=texelFetch(solid,ivec2(min(at+(vec2(i&1,i>>1)-.5)*share*.5,most)),0).r;z=near?min(z,s):max(z,s);}
  z=min(17000.,z/dot(d,ahead));t1=min(t1,z);sheet=vec4(0.);far_=vec4(17000.,17000.,z,0.);if(t1<=t0)return;
- vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.)),under=fill(vec3(d.x,-.5,d.z))*.75;
+ vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.))*vec3(.73,.78,.81),under=fill(vec3(d.x,-.5,d.z))*vec3(1.16,1.32,1.46);
  float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
  // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
  float pw=.085+.55*pow(sat(cw),8.),pe=.085+.55*pow(sat(ce),8.);
@@ -218,7 +218,7 @@ float fire(vec3 p,float thick){float l=0.;for(int i=0;i<2;i++){vec3 q=p-fires[i]
 void main(){
  vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,2.)-eye)*inv,b=(vec3(17.,7.5,60.)-eye)*inv,n=min(a,b),f=max(a,b);
  float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(wp-cameraPosition),ahead)),min(f.y,f.z));if(t1<=t0)discard;
- float s=(t1-t0)/${steps}.,T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
+ float s=(t1-t0)/${steps}.,T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.))*.78;
  for(int i=0;i<${steps};i++){
   // Even steps, with the mist read as softly as a step is long: no pattern, and nothing between two steps to miss.
   vec3 p=eye+d*(t0+(float(i)+.5)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;

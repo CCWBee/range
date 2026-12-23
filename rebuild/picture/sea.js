@@ -121,7 +121,7 @@ void main(){
   float fp=max(across,along*.35),heap_=smoothstep(.50,.95,white),grain=0.;if(fp<1.2)grain=foamNet(p*.62+vec2(time*.07,-time*.05),fp<.3?4:2)*sat(1.6-fp*1.4);
   vec3 day=fill(vec3(0,1,0));day=mix(vec3(dot(day,vec3(.25,.6,.15)))*vec3(.98,1.,1.03),day,.35);
   float cover=sat(white*mix(.80,1.05,heap_)*(1.+.45*grain*(1.-.6*heap_)));
-  c=mix(c,day*mix(1.35,3.0,heap_)*(1.+.30*grain),cover*.95);}
+  c=mix(c,day*mix(1.0,2.2,heap_)*(1.+.30*grain),cover*.95);}
  gl_FragColor=vec4(air(c,wp),1.);
 }`,
   });
