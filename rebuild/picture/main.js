@@ -177,7 +177,7 @@ async function trial(name, { frames = 120, each = ['light', 'materials', 'shade'
   return { name, level, rows };
 }
 // A lost graphics card's memory: three.js sends its own pictures again, and these two make theirs again.
-canvas.addEventListener('webglcontextrestored', async () => { await light.restore(); await ground.fill(); finish.cut?.(); });
+canvas.addEventListener('webglcontextrestored', async () => { land.squeeze = phone ? Squeeze.on(renderer) : null; land.lost(); paving.lost(renderer); await light.restore(); await ground.fill(); finish.cut?.(); });
 // A free camera with no aircraft, for looking at the place from anywhere.
 async function view(x, y, z, heading, tilt, fov = 50) {
   held = true; clock = 40; jet.root.visible = jet.loose.visible = false; camera.position.set(x, y, z); camera.rotation.set(rad(tilt), -rad(heading), 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); flight.reheat = 0;

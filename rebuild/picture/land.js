@@ -173,6 +173,9 @@ export class Land {
     tile.mesh.visible = false; this.spare.push(tile.mesh); tile.mesh = null; this.tiles.delete(tile.key); this.dropped++;
   }
 
+  // The graphics card has lost everything: each tile is let go, to be fetched and sent again as it is wanted.
+  lost() { for (const t of [...this.tiles.values()]) if (t.mesh) this.drop(t); this.drawn = []; }
+
   update(camera, renderer, uploads = 1) {
     this.frame++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix);
