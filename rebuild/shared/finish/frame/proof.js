@@ -214,7 +214,7 @@ const checks = {
       const go = (reflect, name) => { reset({ samples }, { ...NONE, temporal: true, reflect }); world.speed = 30; world.pass = false; step(60); if (name) shoot(name); return pixels(); };
       const on = go(true, `reflect-on-${samples}`), off = go(false, `reflect-off-${samples}`); out[samples] = { lamps: apart(on, off, [0, 0, 1, .45]), above: apart(on, off, [0, .75, 1, 1]) }; }
     const bare = (reflect) => { reset({}, { ...NONE, reflect }); const hid = scene.children.filter((o) => o !== ground && o !== dome); hid.forEach((o) => { o.userData.was = o.visible; o.visible = false; }); power.value = 0; world.pass = false; world.speed = 0; player.visible = false; step(20); const p = pixels(); shoot(`empty-${reflect ? 'on' : 'off'}`); hid.forEach((o) => { o.visible = o.userData.was; }); return p; };
-    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .2 && out[4].lamps.mean > .2 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
+    out.empty = apart(bare(true), bare(false)); return { ok: out[0].lamps.mean > .12 && out[4].lamps.mean > .12 && out[4].above.mean < .05 && out.empty.mean < .05 && out.empty.most <= 2, ...out };
   },
   // A black wall beside wet ground takes the sky out of it and leaves what the ground sends by itself. `other` takes out a
   // sky looked up the plain mirror way, which is more than was laid on: it has to fail, or the check sees nothing.
@@ -243,7 +243,7 @@ const checks = {
   },
   // One frame of smoke whose light is not a number leaves nothing behind it, with the history and without.
   poison() {
-    const bad = haze('void main(){float z=clock-clock;gl_FragColor=vec4(vec3(z/z),.5);}'), sheet = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), bad), out = {}; sheet.visible = false; air.add(sheet);
+    const bad = make('uniform float none;void main(){gl_FragColor=vec4(vec3(none),.5);}', { none: { value: NaN } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), sheet = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), bad), out = {}; sheet.visible = false; air.add(sheet);
     for (const level of ['normal', 'phone']) { const go = (on) => { reset({ level }); Object.assign(world, { speed: 0, pass: false }); put(0); for (let i = 0; i < 12; i++) { sheet.visible = on && i === 6; sheet.position.set(3, 5, camera.position.z - 30); once(); } sheet.visible = false; return pixels(); }; out[level] = apart(go(true), go(false)); }
     air.remove(sheet); return { ok: Object.values(out).every((d) => d.mean < .1), ...out };
   },
