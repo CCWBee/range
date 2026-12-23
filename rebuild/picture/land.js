@@ -24,11 +24,25 @@ void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;
  float foot=d*pixel/sqrt(max(.02,-V.y)),texel=place.z/512.;vec3 n=vec3(0,1,0);
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
- if(foot<texel*1.3&&d<1400.){
+ if(d<1400.){
+  // Close to, the ground is one of the surface sets, picked by the painted colour round about: turf, heath, bare sand or a
+  // made surface. The paint keeps its colour and its light, and the set gives it grain, pits and tufts.
+  if(laid>.5&&d*pixel<.3){
+   vec3 wide=textureLod(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),max(0.,log2(1.6/texel))).rgb;float lead=max(wide.r,max(wide.g,wide.b)),green=(wide.g-wide.r)/lead,dull=1.-min(wide.r,min(wide.g,wide.b))/lead;
+   // On a steep face the set is laid from the side it looks to.
+   vec3 qx=dFdx(wp),qy=dFdy(wp),face=normalize(cross(qx,qy)),w=abs(face);bool ax=w.x>w.y&&w.x>w.z,az=!ax&&w.z>w.y;vec2 at=ax?wp.zy:az?wp.xy:wp.xz,ux=ax?qx.zy:az?qx.xy:qx.xz,uy=ax?qy.zy:az?qy.xy:qy.xz;
+   int what=wp.y<SEA+45.&&(w.y<.72||dull<.30&&w.y<.97)?MAT_GRANITE:dull<.16?MAT_ASPHALT:wp.y<SEA+9.&&lead>.36&&green<.0?MAT_SAND:MAT_GRASS;
+   Surface s=matMean(what);
+   if(what==MAT_GRASS){float k=smoothstep(.05,-.03,green+.03*noise(wp.xz*.21));if(k<1.)s=matAt(MAT_GRASS,at,ux,uy,vec3(1,0,0),vec3(0,0,1));if(k>0.){Surface b=matAt(MAT_HEATH,at,ux,uy,vec3(1,0,0),vec3(0,0,1));b.base*=MAT_MEAN[MAT_GRASS].rgb/MAT_MEAN[MAT_HEATH].rgb;s=matBlend(s,b,k);}}
+   else s=matAt(what,at,ux,uy,vec3(1,0,0),vec3(0,0,1));
+   float dry=1.-smoothstep(.3,.8,wet);vec3 tone=clamp(s.base/MAT_MEAN[what].rgb,.15,4.)*dayFall(matNormal(s,n))/dayFall(n)*s.occ/MAT_WET[what].y;
+   c*=mix(vec3(1.),tone,dry*smoothstep(.3,.16,d*pixel));
+  }
+  if(foot<texel*1.3){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
-  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
+  for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.||laid>.5&&w<.3)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
   c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
-  n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);
+  n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);}
  }
  if(wet>.03){
   vec3 R=reflect(V,n);R.y=abs(R.y)+.02;float F=.03+.97*pow(1.-sat(-dot(V,n)),5.);
@@ -36,10 +50,10 @@ void main(){
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
- c+=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
+ vec3 lamp=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
- c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);
- gl_FragColor=vec4(air(c,wp),1.);
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.80);
+ gl_FragColor=sent(c,lamp,wp);
 }`;
 
 export class Land {
@@ -144,7 +158,7 @@ export class Land {
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
     // Only the uniforms differ between tiles, so they share one program.
-    const m = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const m = material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }
