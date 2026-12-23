@@ -51,6 +51,10 @@ Commits on this branch, oldest first. Each may be merged alone after the first t
 Conflicts to expect: `glsl.js` (the old `skyAt`, `fill` and the `sky` uniform are gone), the end of every fragment shader (it must call
 `sent()` or `glowing()`), and `main.js` where the frame is made.
 
+A trial merge against the picture branch at c6ee8b0, which came after the merge above, conflicts in `glsl.js`, `ground.js`, `land.js`,
+`main.js`, `models.js`, `sea.js` and `tools/picture_shots.mjs`. That commit reworks the wet runway, the paint, foam, haze and cloud, so in those files take
+its look first and lay the lighting calls of this list over it. It may also need the light's sky made again.
+
 ## Rules for a new object
 
 - Solid: `material({ surfaced: true, ... })`, light from `dayLight`, last line `gl_FragColor=sent(sky light, its own light, wp)`.
