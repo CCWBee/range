@@ -149,9 +149,10 @@ The key-flown check now also lets a bomb go, waits for its burst, dives until th
 
 Earlier runs stalled for 100 to 500 ms several times a flight. The timer made a new message channel for every
 wait, thousands a second, and each stall was the browser clearing them away: the heap fell by 10 to 39 MB in
-the same frame, and the stalls came just as well with nothing drawn. With one channel kept for every wait no
-flight has a frame over 50 ms, and nor has the page's own animation loop in 25 seconds of keyed flight. One
-frame of about 110 ms remains in the run that draws nothing; it is spent waiting on the graphics process.
+the same frame, and the stalls came just as well with nothing drawn. With one channel kept for every wait those
+stalls went, and the page's own animation loop has no frame over 50 ms in 25 seconds of keyed flight. In the last run one frame of
+the desktop's hard flight took 63 ms, 60 of them waiting on the graphics process; the two runs before it had none there, but single
+held views in the first of them reached 66 ms on the desktop and 58 ms on the phone, and some runs that draw nothing have one frame of about 110 to 123 ms.
 
 ## Working choices of the third pass, first stage
 
