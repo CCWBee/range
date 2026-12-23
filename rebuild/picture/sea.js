@@ -10,22 +10,22 @@ export function buildSky(scene, volume = null) {
     depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, volume: { value: volume } },
     vertexShader: 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: `precision highp sampler3D;varying vec3 ray;uniform sampler3D volume;
- // How far the deck hangs down at a place on it, from the same baked cloud the banks are torn with.
- // Read at four places round the point, so that the cube's own cells do not show as facets.
- float soft(vec3 p,float l){const float e=.45/128.;return .25*(textureLod(volume,p+vec3(e,e*.4,e),l).r+textureLod(volume,p+vec3(-e*.4,e,-e),l).r+textureLod(volume,p+vec3(e*.4,-e,e*.2),l).r+textureLod(volume,p+vec3(-e,-e*.4,-e*.2),l).r);}
- float hang(vec2 p,float foot,float over_){float l=log2(max(foot*128.,1e-4));return over_*((textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r-.5)*.26+(textureLod(volume,vec3(p.yx*4.3,.8),max(0.,l+2.1)).r-.5)*.17+(textureLod(volume,vec3(p*9.1,.2),max(0.,l+3.2)).r-.5)*.08)+soft(vec3(p*.27,.17),max(0.,l-1.9))*.50+soft(vec3(p.yx*.66,.61),max(0.,l-.6))*.33+textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r*.13+textureLod(volume,vec3(p.yx*3.7,.8),max(0.,l+1.9)).g*.05;}
+ // How far the deck hangs down at a place on it, in lumps and tatters from the same baked cloud the banks are torn with.
+ float lumps(vec2 p,float l){return .9*(textureLod(volume,vec3(p*.85,.17),max(0.,l-.2)).r-.5)+.40*(textureLod(volume,vec3(p.yx*2.4,.61),max(0.,l+1.3)).r-.5);}
+ // How light its underside is there, about nothing: a few heavy bodies with frayed sides and paler cloud between, seams
+ // between the lumps, and each lump a little brighter on one side.
+ float under(vec2 p,float l){
+  float h=lumps(p,l),q=noise(p*1.5+vec2(19.,71.)),m=.50*noise(p*.38+vec2(37.,91.))+.42*noise(p*1.05+vec2(83.,12.))+h;
+  return .56*(smoothstep(-.72,.78,m)-.48)+.08*(exp(-q*q*24.)-.35)+.45*clamp(h-lumps(p+vec2(.035,-.025),l),-.3,.3);}
  void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
- // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in, so that they
- // slide past as the eye moves. Most of the deck is quiet: relief gathers at the torn lips and near the openings, and
- // overhead, where the panorama has the fewest of its own pixels, it carries more.
- if(d.y>.045){
-  vec2 p=d.xz/d.y;float foot=pixel/(d.y*d.y)*2.;float up_=smoothstep(.34,.80,d.y),high=max(260.,1250.-cameraPosition.y)/1250.;p=p*high+cameraPosition.xz/1250.;foot*=high;p+=.22*vec2(noise(p*1.1+3.),noise(p*1.1+40.));
-  // A lump is bright on the side that faces the brighter quarters and dark in the lee of the one before it.
-  vec2 to=vec2(.075,-.055);float h=hang(p,foot,up_),lee=h-hang(p+to,foot,up_),far=hang(p+to*3.5,foot*2.,up_),light=dot(c,vec3(.25,.6,.15));
-  float lively=smoothstep(.05,.60,noise(p*.31+17.)+.25*noise(p*.9+5.))+1.1*smoothstep(.10,.30,light)*(1.-smoothstep(.34,.6,light));
-  float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*min(1.1,.16+.50*lively+.50*up_);
-  c*=1.+(.30+.26*up_)*a/(1.+.95*abs(a))*smoothstep(.045,.20,d.y);
+ // Overhead the panorama is plain, and the forms are laid in the plane the deck hangs in, so that they keep their shape right
+ // up to the zenith and slide past as the eye moves.
+ float up_=smoothstep(.50,.80,d.y);
+ if(up_>0.){
+  float high=max(260.,1250.-cameraPosition.y)/1250.,l=log2(max(pixel/(d.y*d.y)*2.*high*128.,1e-4));
+  vec2 p=d.xz/d.y*high+cameraPosition.xz/1250.;p+=.12*vec2(noise(p*.9+vec2(53.,7.)),noise(p*.9+vec2(11.,64.)));
+  c*=1.+up_*under(p,l);
  }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
  gl_FragColor=vec4(c,1.);}`,
