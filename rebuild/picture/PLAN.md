@@ -123,7 +123,8 @@ passes low over the reef and flies the whole approach.
 
 Three desktop figures are over the limits of 10 and 16 ms. Inside a bank a frame takes about 20 ms, which is the first
 sixth of the hard flight and nearly all of its slow frames; the held cloud view takes 11.2 ms and the far view of the
-town 10.3. A walk that starts inside cloud meets it at every step. Asking for the light at every third step took 1.6 ms
+town 10.3. The likely reason, read from the code and
+not measured part by part, is that a walk that starts inside cloud meets it at every step. Asking for the light at every third step took 1.6 ms
 off. Longer steps showed as a weave over the whole cloud and were taken out again. What is left to try is a smaller cloud
 picture while the eye is inside, or frames that share their rays over time once the finish keeps the last one.
 
