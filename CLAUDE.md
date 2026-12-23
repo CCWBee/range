@@ -369,7 +369,10 @@ no pill labels, no decorative dots, no emoji icons.
   ENTER was enabled (4.6 s on the desktop run, 3.5 s on the throttled phone). The boot now yields a
   frame between stages under the load gauge, uploads the textures and compiles every shader before
   ENTER lights, and draws the first frame behind the full gauge. The check is `tools/qa_boot.mjs`:
-  no long task after ENTER, and the gauge's stages in order.
+  no long task after ENTER on the desktop, and the gauge's stages in order. The phone run, at a quarter of the CPU's speed in
+  software, still shows tasks of 60 to 130 ms just after ENTER (108 ms was once taken for a fault). They are the first ordinary
+  frames, about 371 draw calls each, with no program, texture or geometry added; a real freeze is half a second or more, and
+  the script fails on one.
 - A boot that crawls in a background tab: a hidden page gets no animation frames and its timers
   are throttled to about one a second, so a boot that waits for a frame between stages takes minutes
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in

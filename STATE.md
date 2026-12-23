@@ -18,8 +18,12 @@ slightly different path: metres apart at 10 s, up to about 500 m after 20 s of h
 Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
 The main legs (`wyvern_leg_l`, `wyvern_leg_r`) carry the doors that close the wells, so a renderer that takes the
 aircraft over must draw them with the gear up. The boot now builds the Wyvern hidden and compiles for the post pass's target.
-Checked in the built pages on 22 December 2026 (oracle jobs `1222-161210-8c41` and `1222-164847-a708`): `qa_wyvern`, `qa_play`, `qa_fleet`
-and `qa_black_frames` pass on this build, and no shader is first built once a sortie has started. Sheets are in `out/wyvern/` (`page-*.jpg`).
+The glow of a runway lamp now fades out before the ground cuts it (`buildLamps` in `src/world.js`).
+Checked on the final build at `b6482c6` (desktop 25,248,787 bytes, phone 11,676,551; oracle jobs `1222-213950-72f6`, `1222-213950-f7e1`,
+`1222-213951-df6d`, `1222-213951-5a10`): the test chain, `qa_wyvern`, `qa_play`, `qa_fleet`, `qa_black_frames` on both tiers, `qa_ui`,
+`qa_shell --check`, `qa_hud_feedback`, `qa_east_coast` and `qa_boot` on both tiers pass. The pictures are in `out/wyvern/final.jpg`.
+Left alone (the sky shader is unchanged from `master`): a faint upright line, two pixels wide, in the sky behind an aircraft seen from its left or right
+on the runway. It looks like the join of the sky picture (`atan` in the sky shader in `src/world.js`), which is not proved.
 Not measured: frame time on a real phone, and whether compiling for the post pass's target shortens the boot (`qa_boot` was not run on
 an older build in the same job). To run the browser checks again: build, `git add -N -f dist/index.html dist/mobile.html`, submit, then `git reset -- dist`:
 `node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile & node tools/qa_boot.mjs`
