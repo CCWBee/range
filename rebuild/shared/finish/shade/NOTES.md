@@ -62,7 +62,9 @@ Multiply the picture by its red channel, by hand or with `SHADE_GLSL`, which def
 2. In one half-size pass, occlusion looks along slices of the view and marks, in 32 sectors, what each sample hides between its front and
    0.4 m behind that. A post hides its own width only. Samples further off than `radius` do not count, which is why there is no halo.
    In the same pass, one to three rays a pixel are marched to the opening, turned by up to 30 degrees either way, so the shadow softens with distance.
-3. The pattern is fixed to the screen and repeats every four pixels. Two passes average exactly four, along the same plane only.
+3. The pattern is fixed to the screen and repeats every four pixels. Two passes average exactly four, and only pixels on the same
+   plane that face the same way: near a crease the wall lies within a finger's width of the ground's plane, so the plane alone would
+   let the wall's lighter shade out over the ground as a pale line.
 4. At full size a pixel takes shade only from half-size pixels on its own surface. If there is none it is left alone.
 5. An aircraft's shadow is worked out, not searched for: how much of an even sky its underside hides from ground at ten heights below it, plus a
    part shifted away from the opening. Bank and pitch are followed. It is gone 26 m below the aircraft.
@@ -73,9 +75,9 @@ the factor is exactly 1.
 ## Limits
 
 - Contact and occlusion know only what is on the screen. A tyre hidden behind a box casts no contact shadow, and one leaving the frame loses it.
-- Grass has a different shade on each blade, and in motion it flickers about twice as much as unshaded grass does. The history part steadies it;
+- Grass has a different shade on each blade, and in motion it flickers about half as much again as unshaded grass does. The history part steadies it;
   with that switched off, lower `strength` or the level if it shows.
-- Slits a pixel wide, such as the gap round a rudder, can break into dashes.
+- Slits a pixel wide, such as the gap round a rudder, can break into faint dashes.
 - The aircraft's shadow takes the ground as level under it, and lies on a wall as it would on the ground.
 - It needs `EXT_color_buffer_float`. Without it `render` throws and says so; set the level to `'off'`.
 
