@@ -19,26 +19,32 @@ export function buildPavement(scene, place, shade, verge, paving) {
   const m = material({
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40, alphaToCoverage: true,
     uniforms: {
-      ...paving.uniforms, shade: { value: shade }, verge: { value: verge }, yard: { value: V3(...place.verge) }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 },
+      ...paving.uniforms, shade: { value: shade }, verge: { value: verge }, yard: { value: V3(...place.verge) }, jet: { value: new THREE.Vector4(0, 1e5, 0, 0) }, fires: { value: [V3(0, 1e5, 0), V3(0, 1e5, 0)] }, power: { value: 0 }, aft: { value: V3(0, 0, 1) },
     },
     vertexShader: 'attribute float kind;varying vec3 wp;varying float k;void main(){wp=position;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D shade,verge;uniform vec4 jet;uniform vec3 fires[2],yard;uniform float power;
+    fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D shade,verge;uniform vec4 jet;uniform vec3 fires[2],yard,aft;uniform float power;
+const float FIRE=3.2;
 ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
  float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6);
- vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,sheen,still=1.,edge=0.,grit=0.,paint=0.;
+ vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,sheen,still=1.,edge=0.,grit=0.,paint=0.,skin=0.,seam=0.,brim=0.;
  if(k<.5){
   vec3 t,m;paving(wp.xz,fx,fz,t,m);
   c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
   // Slabs a shade apart when dry are well apart when wet.
   c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,.95,paint);
-  film=min(1.,2.*m.b);float soft=clamp(max(fx*.2,fz*.03),.004,.085);pool=smoothstep(.503-soft*1.2,.503+soft*.55,m.b);
+  film=min(1.,2.*m.b);float soft=clamp(max(fx*.2,fz*.03),.004,.085);pool=smoothstep(.503-soft*1.2,.503+soft*.55,m.b);brim=smoothstep(.455,.515,m.b);
   float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
   c*=1.-mix(.6,.34,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film)*(1.+.2*grain);
   // What the wheels have polished and what drains last runs the length of the field, so the sheen does too.
   vec2 way=vec2(wp.x-wp.z*.001,wp.z);float lane=.6*noise(vec2(way.x*.30+7.,way.y*.0014))+.5*noise(vec2(way.x*.85,way.y*.0045+3.))*sat(1.8-fx*2.);if(wp.x<-12.||wp.x>36.)lane=.45*n1+.25*n2;
   float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)*max(.10,1.+3.1*lane)+.95*brink*brink*max(.35,1.+1.1*lane))*mix(1.,.45,paint)+.03;
+  // Rain still lies on all of it as a skin, thicker where the map is wetter and in the lanes: at a low angle that skin is a
+  // mirror of the sky, broken by whatever breaks the skin.
+  skin=clamp(mix(.30,1.,smoothstep(.10,.46,m.b))*(1.+1.5*lane+.45*n2),.06,1.6)*mix(1.,.55,paint);
+  // A joint is open and lets the water down.
+  seam=(1.-smoothstep(.30,.46,m.g))*(1.-paint)*(1.-.75*pool);
   // Standing water is stirred in some places and still in others, so no pool is one flat tone.
   still=clamp(1.+1.5*lane+.35*n2,.42,1.25);
   // The film lies over the slabs' own relief, which tips it a little one way or the other.
@@ -51,7 +57,7 @@ void main(){
  }
  float occ=1.;
  {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);vec2 uvj=q/22.+.5;
-  if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=texture2D(shade,uvj).rgb;occ=1.-mix(s.g*.95,s.b*.9,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
+  if(jet.y<30.&&min(min(uvj.x,uvj.y),min(1.-uvj.x,1.-uvj.y))>0.){vec3 s=texture2D(shade,uvj).rgb;occ=1.-mix(s.g*.86,s.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}}
  c*=fill(vec3(0,1,0))*2.6*occ;
  // The sheen: the sky drawn out upwards by the roughness of the surface, and gathering to a mirror only
  // where water stands.
@@ -59,19 +65,28 @@ void main(){
  vec3 N=vec3(0.,1.,0.);N.xz-=tilt*(1.-pool);N.xz+=vec2(n2,n1)*.012*(1.-pool)+vec2(noise(wp.xz*2.1+time*.35),noise(wp.xz*2.1+40.-time*.3))*.004*pool*detail;N=normalize(N);
  vec3 R=reflect(V,N);R.y=max(R.y,.004);float cosine=max(.02,-dot(V,N));
  vec3 s=.42*skyAt(R,mix(5.4,2.0,pool))+.34*skyAt(normalize(R+vec3(0.,rough*.45,0.)),mix(6.,2.6,pool))+.24*skyAt(normalize(R+vec3(0.,rough*1.25,0.)),mix(6.8,3.,pool));
- float F=.022+.978*pow(1.-cosine,5.)/(1.+5.*rough*rough+1.8*rough);
- float gloss=mix(max(.05,sheen),1.6*still,pool)*(k>.5?.8:1.);
+ float cosine_=-V.y,F=.022+.978*pow(1.-cosine,mix(3.9,5.,pool))/(1.+5.*rough*rough+1.8*rough);
+ float gloss=mix(max(max(.05,sheen),skin*(1.-smoothstep(.16,.50,cosine_))*(1.-.7*seam)),1.25*still,max(pool,brim*.8))*(k>.5?.8:1.);
  c=c*(1.-min(1.,F*gloss))+s*min(1.,F*gloss*1.25+.010*film)*mix(.35,1.,occ);
  float wet=max(film*.8,pool);
- // Reheat on the wet: warmth close round the pipes, and each pipe's own reflection, drawn out towards the eye
- // and broken by the slabs.
- if(power>.01)for(int i=0;i<2;i++){
-  vec3 q=fires[i]-wp;float r2=dot(q,q);c+=power*vec3(1.,.30,.04)*(.02+c)*5./(3.+r2)*(.5+.8*wet);
-  vec3 im=vec3(fires[i].x,-fires[i].y,fires[i].z)-cameraPosition;float len=length(im);im/=len;
-  float side=dot(cross(vec3(0,1,0),normalize(vec3(im.x,0.,im.z))),V)+.0045*n2,rise=V.y-im.y;
-  float w=(.36+.55*rough)/len,s1=exp(-pow(side/w,2.)),low=rise<0.?exp(-pow(rise/(.055+.12*rough),2.))+.22*exp(rise/.12):exp(-pow(rise/(.030+.05*rough),2.));
-  float hot=power*s1*low*(.35+1.05*wet);
-  c+=hot*mix(vec3(1.,.27,.035),vec3(1.6,.44,.10),sat(hot*1.5-.35))*1.75;
+ // Reheat on the wet. Every facet that stands halfway between the eye and the fire returns it, so each pipe lays its own
+ // streak: long towards the eye and narrow across, bright and close in standing water, wide and dim on the damp skin,
+ // cut where a joint is open. The flame behind the pipe is a fainter lamp of the same kind.
+ if(power>.01){
+  float lie=clamp(wet*1.1,.25,1.);vec3 E=-V,own=vec3(0.);
+  // The film is never flat: a fine ripple, combed across the streak by the blast, breaks it into glints.
+  vec2 ripple=(vec2(noise(wp.xz*vec2(2.3,5.1)+vec2(0.,time*7.)),noise(wp.xz*vec2(2.9,7.7)+vec2(time*3.,time*11.)))*sat(1.5-fz*4.)+.6*vec2(noise(wp.xz*vec2(9.,17.)),noise(wp.xz*vec2(11.,23.)+time*9.))*fine)*mix(.020,.030,pool);
+  for(int i=0;i<2;i++)for(int j=0;j<3;j++){
+   float far=float(j);vec3 q=fires[i]+aft*(far*2.3+.2)-wp;float r2=dot(q,q),r=sqrt(r2);vec3 L=q/r,H=normalize(E+L);
+   vec2 flat_=cameraPosition.xz-fires[i].xz,axis=flat_/max(1.,length(flat_)),side=vec2(-axis.y,axis.x),lean=H.xz/max(.08,H.y)+tilt*(1.-pool)*.8+ripple;
+   vec2 v=vec2(dot(lean,side),dot(lean,axis));float bulb=.40/r*.5;
+   vec2 tight=vec2(.010+bulb,.055+bulb),loose=vec2(.030+bulb,.20+bulb);vec2 a_=v/tight,b_=v/loose;
+   float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
+   float give=j==0?1.:j==1?.30:.12;
+   own+=give*facing*(mix(.45*lie,2.3,pool)*sharp+.30*lie*broad)*(1.-.8*seam)*mix(vec3(1.,.235,.035),vec3(1.,.40,.10),sat(sharp*pool*1.6-.6));
+   if(j<2)own+=give*vec3(1.,.27,.035)*c*2.2*max(.05,L.y)/(1.+r2*.16);
+  }
+  c+=power*own*FIRE;
  }
  // Grass and mud close over the outer margin in tongues.
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;

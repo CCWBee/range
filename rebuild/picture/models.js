@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { material, SEA } from './glsl.js';
 import { COVER, inCloud } from './clouds.js';
+import { MOUNTS } from './mounts.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -29,10 +30,16 @@ void main(){
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
  vec3 o=c*light*(1.-metal*.75)+s*F*mix(vec3(1),c*2.2,metal)*mix(.25,1.,ao*ao);
  if(throat>.5){
-  // Hottest at the flame holder, falling off along the walls to the lip.
-  float deep=(1.-smoothstep(-.42,.62,lp.z)),lip=length(lp.xy)/.44;
-  o=o*.30+power*mix(vec3(1.1,.24,.035),vec3(2.7,1.25,.42),deep*deep)*(.20+1.45*deep*deep)*(.80+.20*noise(vec2(atan(lp.y,lp.x)*5.,time*7.)));
-  if(abs(ln.z)>.5&&lp.z<-.5)o+=power*vec3(4.2,2.7,1.35)*exp(-lip*lip*.8);
+  // Hottest at the flame holder deep inside, with the ring of the holder and its spokes against it; the walls glow in
+  // orange ribs that die away before the lip, so the mouth itself is dark metal.
+  float deep=1.-smoothstep(-.42,.50,lp.z),lip=length(lp.xy)/.44,round_=atan(lp.y,lp.x),flick=.86+.14*noise(vec2(round_*4.,time*9.)+lp.z*3.);
+  if(abs(ln.z)>.5&&lp.z<-.5){
+   float ring=exp(-pow((lip-.52)/.10,2.)),spoke=pow(abs(cos(round_*4.)),24.)*smoothstep(.10,.25,lip)*(1.-smoothstep(.75,.95,lip));
+   o=o*.2+power*flick*(vec3(4.2,1.9,.62)*exp(-lip*lip*11.)+vec3(1.9,.44,.065)*(.55*exp(-lip*lip*2.6)+.55*ring+.22*spoke));
+  }else{
+   float rib=.55+.45*smoothstep(-.3,.6,cos(round_*18.));
+   o=o*.35+power*flick*mix(vec3(.60,.095,.012),vec3(1.9,.47,.075),deep)*deep*deep*rib;
+  }
   // Held to a few times white, so that the edge of the pipe still blends over its samples.
   o/=1.+.22*max(o.r,max(o.g,o.b));
  }
@@ -92,18 +99,20 @@ function assemble(kit, name, pick) {
 // ---- the aircraft ----------------------------------------------------------------------------------
 const PLUME = `
 ${COVER}
-varying vec3 lp,wp;uniform vec3 eye;uniform float power;
+varying vec3 lp,wp;uniform vec3 eye;uniform float power,long_;
 void main(){
  vec3 ray=normalize(lp-eye);float sum=0.,hot=0.;
- float jitter=hash(gl_FragCoord.xy+fract(time)*17.);
+ // The stretch of the ray that lies inside a tube round the flame, so that every sample falls where there is flame.
+ float A=dot(ray.xy,ray.xy)+1e-6,B=dot(eye.xy,ray.xy),C=dot(eye.xy,eye.xy)-.384,D=max(0.,B*B-A*C),q=sqrt(D);
+ float t0=max(0.,(-B-q)/A),t1=(-B+q)/A;if(abs(ray.z)>1e-5){float a=-eye.z/ray.z,b=(1.-eye.z)/ray.z;t0=max(t0,min(a,b));t1=min(t1,max(a,b));}if(t1<=t0)discard;
+ float run=(t1-t0)/18.,metres=run*length(ray*vec3(1.,1.,long_));
  for(int i=0;i<18;i++){
-  vec3 s=lp+ray*(float(i)+jitter)*mix(.09,.55,abs(ray.z));
-  if(s.z<0.||s.z>1.)continue;
-  float t=s.z,r=length(s.xy)/(.30+.16*t);
-  float flick=1.+.22*sin(t*41.-time*63.+s.x*9.)+.15*sin(t*23.-time*47.);
-  float e=exp(-r*r*3.2)*pow(1.-t,1.6)*flick;sum+=e;hot+=e*exp(-t*13.)*(1.+.8*pow(max(0.,cos(t*58.)),6.));
+  vec3 s=eye+ray*(t0+(float(i)+.5)*run);
+  float t=s.z,r=length(s.xy)/(.27+.20*t);
+  float torn=noise(vec2(t*9.-time*21.,atan(s.y,s.x)*1.3+t*3.)),flick=1.+.25*torn+.15*sin(t*23.-time*47.);
+  float e=exp(-r*r*3.4)*pow(1.-t,1.7)*flick*metres;sum+=e;hot+=e*exp(-t*9.)*(.55+1.3*pow(max(0.,cos(t*50.)),4.));
  }
- vec3 c=vec3(1.0,.30,.075)*sum*.042+vec3(1.4,.80,.42)*hot*.10;
+ vec3 c=vec3(1.0,.27,.055)*sum*.20+vec3(1.4,.70,.30)*hot*.20;
  gl_FragColor=vec4(shine(pow(c*power,vec3(1./1.8)))*unclouded(distance(wp,cameraPosition)),1.);
 }`;
 
@@ -130,18 +139,18 @@ export class Jet {
         this.hinges[name] = { hinge, part, axis: V3(...pivot.axis).normalize(), range: pivot.range, leg: wheels.indexOf(name) };
       } else this.root.add(part);
     }
-    for (const [x, y, z] of [[-2.4, -1.036, .75], [2.4, -1.036, .75], [-3.55, -.981, 1.85], [3.55, -.981, 1.85]]) { const b = assemble(kit, 'bomb', pick); b.position.set(x, y, z); this.root.add(b); (this.stores ||= []).push(b); }
-    for (const s of [-1, 1]) { const a = assemble(kit, 'asraam', pick); a.position.set(s * 4.65, -.857, 2.8); this.root.add(a); }
+    for (const p of MOUNTS.bombs) { const b = assemble(kit, 'bomb', pick); b.position.set(...p); this.root.add(b); (this.stores ||= []).push(b); }
+    for (const p of MOUNTS.missiles) { const a = assemble(kit, 'asraam', pick); a.position.set(...p); this.root.add(a); }
     this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.32, .26, .12].map((a, i) => a + d.c[i] * .9 + (d.c[0] + d.c[1] + d.c[2]) * .12), rough: .5 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
-    this.plumes = [-.576, .576].map((x) => {
+    this.plumes = MOUNTS.pipes.map(([x, y, z]) => {
       const m = new THREE.Mesh(cone, material({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
-        uniforms: { ...inCloud, eye: { value: V3() }, power: { value: 0 } },
+        uniforms: { ...inCloud, eye: { value: V3() }, power: { value: 0 }, long_: { value: 1 } },
         vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: PLUME,
       }));
-      m.position.set(x, -.023, 6.12); m.renderOrder = 22; this.fire.add(m);
+      m.position.set(x, y, z + MOUNTS.flame); m.renderOrder = 22; this.fire.add(m);
       m.onBeforeRender = (r, s, camera) => { m.material.uniforms.eye.value.copy(camera.position); m.worldToLocal(m.material.uniforms.eye.value); m.material.uniformsNeedUpdate = true; };
       return m;
     });
@@ -163,7 +172,7 @@ export class Jet {
     }
     const power = flight.crashed ? 0 : flight.reheat, warm = Math.max(power, clamp(flight.spool - .5, 0, 1) * .22);
     for (const n of this.pipes) n.uniforms.power.value = warm;
-    for (const m of this.plumes) { m.visible = power > .02; m.material.uniforms.power.value = power; m.scale.set(1, 1, 8.5 * (.7 + .3 * power)); }
+    for (const m of this.plumes) { m.visible = power > .02; m.material.uniforms.power.value = power; m.scale.set(1, 1, m.material.uniforms.long_.value = 8.5 * (.7 + .3 * power)); }
   }
 }
 

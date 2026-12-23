@@ -78,14 +78,16 @@ let plants = null, rocks = null; const moving = [];
 
 // ---- the camera ------------------------------------------------------------------------------------
 const rig = { heading: 0, pitch: 0, offset: V3(), fresh: true };
-function chase(dt) {
+function chase(dt, swing = 0) {
   const { forward } = flight.basis(), speed = flight.velocity.length(), path = speed > 40 ? flight.velocity.clone().normalize() : forward;
   const heading = Math.atan2(path.x, -path.z), pitch = Math.asin(clamp(path.y, -1, 1)), k = rig.fresh ? 1 : 1 - Math.exp(-dt / .38);
   let turn = heading - rig.heading; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); rig.heading += turn * k; rig.pitch += (pitch - rig.pitch) * k; rig.fresh = false;
-  const down = rig.pitch - .29, back = 19 + speed / 90, c = Math.cos(down);
-  camera.position.set(flight.position.x - Math.sin(rig.heading) * c * back, flight.position.y - Math.sin(down) * back, flight.position.z + Math.cos(rig.heading) * c * back);
+  // Low down it stands further off, so that the aircraft's own light on the ground behind it stays in the picture.
+  const low = 1 - clamp((flight.position.y - groundHeight(flight.position.x, flight.position.z) - 6) / 60, 0, 1);
+  const around = rig.heading + swing, down = rig.pitch - .29 + .02 * low, back = 19 + speed / 90 + 5.5 * low, c = Math.cos(down);
+  camera.position.set(flight.position.x - Math.sin(around) * c * back, flight.position.y - Math.sin(down) * back, flight.position.z + Math.cos(around) * c * back);
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 3, SEA + 3);
-  camera.rotation.set(rig.pitch - .145, -rig.heading, 0, 'YXZ'); camera.fov = 50 + clamp(speed / 300, 0, 1) * 5; camera.updateProjectionMatrix();
+  camera.rotation.set(rig.pitch - .145 - .02 * low, -around, 0, 'YXZ'); camera.fov = 50 + clamp(speed / 300, 0, 1) * 5; camera.updateProjectionMatrix();
 }
 
 // ---- one frame -------------------------------------------------------------------------------------
@@ -130,6 +132,11 @@ async function pose(name) {
   for (const s of jet.stores) s.visible = true;
   $('read').hidden = true; say(''); const settled = await settle(); draw(); draw();
   return { name, settled, ...measure() };
+}
+// The view a pilot has, from the camera that follows the aircraft, at any place, speed and swing round it.
+async function follow(p) {
+  held = true; clock = 40; putAt(p); chase(1, rad(p.swing || 0)); jet.root.visible = true; jet.loose.visible = false; for (const s of jet.stores) s.visible = true;
+  $('read').hidden = true; say(''); const settled = await settle(); draw(); draw(); return { settled, ...measure() };
 }
 // A free camera with no aircraft, for looking at the place from anywhere.
 async function view(x, y, z, heading, tilt, fov = 50) {
@@ -217,7 +224,7 @@ function tick(now) {
 canvas.addEventListener('click', () => { if (flight.crashed && phone) restart(); });
 
 // ---- first frame, then the rest --------------------------------------------------------------------
-window.slice = { pose, view, fly, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
+window.slice = { pose, view, follow, fly, hold, blank, measure, poses: Object.keys(POSES), flight, camera, land, renderer, shared, scene, aloft, finish, clouds, sea, jet, draw, restart, textures,
   resume() { restart(); }, grab: (type = 'image/png', quality = .95) => { draw(); return canvas.toDataURL(type, quality); } };
 flight.reset(); chase(0); camera.updateMatrixWorld();
 { const stop = performance.now() + 60000; while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); } }

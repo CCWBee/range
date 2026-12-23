@@ -209,22 +209,25 @@ export function buildSpray(scene, volume, steps = 22) {
   const box = new THREE.BoxGeometry(34, 7.5, 58); box.translate(0, 3.75, 31);
   const m = material({
     transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { ...inCloud, solid: { value: null }, ahead: { value: V3() }, volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, turn: { value: new THREE.Vector4() } },
+    uniforms: { ...inCloud, solid: { value: null }, ahead: { value: V3() }, volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, fires: { value: [V3(), V3()] }, aft: { value: V3(0, 0, 1) } },
     vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `precision highp sampler3D;varying vec3 lp,wp;${COVER}
-uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler3D volume;uniform vec3 eye;uniform float power;
+uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler3D volume;uniform vec3 eye,fires[2],aft;uniform float power;
+// Light from each pipe and the flame behind it: from the nearest point of that short line, less what mist it has crossed.
+float fire(vec3 p,float thick){float l=0.;for(int i=0;i<2;i++){vec3 q=p-fires[i];float t=clamp(dot(q,aft),0.,5.5);q-=aft*t;float r2=dot(q,q);l+=(1.-.13*t)*exp(-sqrt(r2)*(.10+.30*thick))/(.35+r2);}return l;}
 void main(){
  vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,2.)-eye)*inv,b=(vec3(17.,7.5,60.)-eye)*inv,n=min(a,b),f=max(a,b);
  float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(wp-cameraPosition),ahead)),min(f.y,f.z));if(t1<=t0)discard;
- float s=(t1-t0)/${steps}.,jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
+ float s=(t1-t0)/${steps}.,T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.));
  for(int i=0;i<${steps};i++){
-  vec3 p=eye+d*(t0+(float(i)+jitter)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
+  // Even steps, with the mist read as softly as a step is long: no pattern, and nothing between two steps to miss.
+  vec3 p=eye+d*(t0+(float(i)+.5)*s);float z=p.z,wide=2.6+z*.30,high=1.0+z*.115;
   // Two jets lie close together and roll outwards from the line between them as they slow.
-  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body-=.14;if(body<0.)continue;
-  vec3 w=vec3(p.x*.085-sign(p.x)*p.y*.07,p.y*.13-time*.10+x*.05,p.z*.046-time*1.05);
-  float m=textureLod(volume,w,0.).r*.72+textureLod(volume,w*2.7+.3,0.).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
-  float A=1.-exp(-q*s*.62*power);float r=length(vec2(x-.6,p.y-1.5));
-  vec3 l=sky_*(.42+.32*exp(-q*2.))+vec3(1.,.33,.07)*(1.1*exp(-r*1.5)*exp(-z*.13)+.012*exp(-r*.3)*exp(-z*.09));
+  float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body*=.55+.45*smoothstep(.0,1.6,x);body-=.14;if(body<0.)continue;
+  vec3 w=vec3(p.x*.085-p.x/sqrt(1.+p.x*p.x)*p.y*.07,p.y*.13-time*.10+x*x/(1.+x)*.05,p.z*.046-time*1.05);
+  float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.55-(1.-m)*1.75)*1.7);
+  float A=1.-exp(-q*s*.62*power);
+  vec3 l=sky_*(.50+.42*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
   c+=T*A*l;T*=1.-A;
  }
  float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,
