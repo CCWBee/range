@@ -67,6 +67,15 @@ const checks = {
       const jumps = []; let covered = 0, at = null, top = 0; for (let k = 1; k < 13; k++) for (let g = 0; g < grid.length; g++) { const n = Math.abs(runs[k][g] - (runs[k - 1][g] + runs[k + 1][g]) / 2); if (Number.isNaN(n)) { covered++; continue; } jumps.push(n); if (n > top) { top = n; at = grid[g].map((c) => +c.toFixed(2)); } } out[`${v} ${level}`] = { covered, at, points: grid.length, mean: +(jumps.reduce((a, b) => a + b, 0) / jumps.length).toFixed(5), p99: rank(jumps, .99), worst: rank(jumps, 1) };
     } shade.setLevel('high'); return out;
   },
+  // The same for the strip of ground at the foot of the long wall from 10 to 30 m, where that strip is only a pixel or two wide.
+  strip() {
+    const out = {}; for (const far of [10, 14, 18, 24, 30]) {
+      jetAt(0); round(66, .5, -25, far, -20, 14, 50); const seat = camera.position.clone(), yaw = camera.rotation.y, runs = [], jumps = []; camera.updateMatrixWorld();
+      for (let k = 0; k < 16; k++) { camera.position.set(seat.x + k * .012, seat.y + k * .004, seat.z - k * .016); camera.rotation.y = yaw + k * .0004; camera.updateMatrixWorld(); const { f } = read({ map: false }), row = []; for (let i = 0; i < 240; i++) for (const z of [-25.6, -25.4, -25.1]) row.push(probe(f, 55 + i / 11, 0, z) ?? NaN); runs.push(row); }
+      for (let k = 1; k < 15; k++) for (let g = 0; g < runs[0].length; g++) { const n = Math.abs(runs[k][g] - (runs[k - 1][g] + runs[k + 1][g]) / 2); if (!Number.isNaN(n)) jumps.push(n); }
+      out[far + ' m'] = { points: jumps.length, mean: +(jumps.reduce((a, b) => a + b, 0) / jumps.length).toFixed(4), p99: rank(jumps, .99), worst: rank(jumps, 1) };
+    } return out;
+  },
   // Blades change from frame to frame by themselves; this is how much more they do so with the shade, in levels of 255.
   blades() {
     VIEWS.grass(); const seat = camera.position.clone(), out = {};
