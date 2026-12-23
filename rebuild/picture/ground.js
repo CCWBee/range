@@ -59,7 +59,7 @@ void main(){
  // Grass and mud close over the outer margin in tongues.
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
  // The surface itself, under whatever the map says of the place: its grain, its pits and what they hide of the sky.
- int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=laid>.5&&fz<.5?matAt(what,wp.xz,stepx,stepy,vec3(1,0,0),vec3(0,0,1)):matMean(what);
+ int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matMean(what);if(laid>.5&&fz<.5)own_=matAt(what,wp.xz,stepx,stepy,vec3(1,0,0),vec3(0,0,1));
  // Water fills the pits, and stands deepest in the lowest of them.
  float sunk=sat(.5+(own_.height-MAT_FACT[what*11+10].x*.4)/max(1e-5,own_.deep)*.25);film=sat(film+(.5-sunk)*.35*film);
  own_=matOver(own_,what,min(c*2.0,vec3(.9)),mix(.62,.9,sat(rough)));own_.grad*=1.-.8*pool;
