@@ -35,7 +35,7 @@ void main(){float az=at.x*6.2831853,e=radians(90.*pow(at.y,1.4));vec3 d=vec3(cos
  float c=d.y,t=sqrt(1.-(1.-c*c)/(1.333*1.333)),p=(c-1.333*t)/(c+1.333*t),q=(t-1.333*c)/(t+1.333*c);
  gl_FragColor=vec4(soil*fallen*(1.-wet*.5)+wet*.5*(p*p+q*q)*sum/w,1.);}`, { ...light.uniforms, soil: { value: V3(...g.soil) }, fallen: { value: V3(...light.facts.measured.onFlatGround) }, wet: { value: g.wet }, lobe: { value: g.lobe } }), wetGround = () => pass(soak, ground); wetGround();
 window.stage = 'building the scenes'; const TRUTH = GLSL + `uniform sampler2D ground;
-vec3 truth(vec3 d){if(d.y>0.)return dayAt(d,0.);return textureLod(ground,vec2(atan(d.x,-d.z)/6.2831853,pow(degrees(asin(clamp(-d.y,0.,1.)))/90.,1./1.4)),0.).rgb;}`;
+vec3 truth(vec3 d){vec3 c=textureLod(ground,vec2(atan(d.x,-d.z)/6.2831853,pow(degrees(asin(clamp(-d.y,0.,1.)))/90.,1./1.4)),0.).rgb;if(d.y>0.)c=dayAt(d,0.);return c;}`;
 const all = { ...light.uniforms, ground: { value: ground.texture } };
 
 // ---- one surface, lit three ways ------------------------------------------------------------------------------------
@@ -43,7 +43,7 @@ const VERTEX = 'varying vec3 wp,wn,lp,ln;varying vec2 uvp;varying vec3 shade;\n#
 const SURFACE = `
 varying vec3 wp,wn,lp,ln;varying vec2 uvp;varying vec3 shade;uniform vec3 base,seat;uniform float rough,metal,painted,tinted,bumps,wet;uniform sampler2D map;
 void surface(out vec3 c,out vec3 N,out vec3 G,out vec3 V,out float r,out float m,out float ao){
- V=normalize(cameraPosition-wp);G=normalize(wn);if(dot(G,V)<0.)G=-G;N=G;c=base;r=rough;m=metal;ao=shade.r;
+ V=normalize(cameraPosition-wp);G=normalize(wn);if(!gl_FrontFacing)G=-G;N=G;c=base;r=rough;m=metal;ao=shade.r;
  if(tinted>.5){c*=lin(shade);ao=1.;}
  if(painted>.5){vec3 n=normalize(ln),jp=lp+seat;float v=(jp.z+8.8)/16.4;vec4 a=texture2D(map,vec2((jp.x+5.7)/22.8,v)),b=texture2D(map,vec2(.5+(jp.y+1.7)/11.4,v)),t=mix(b,a,smoothstep(.48,.62,abs(n.y)));c*=lin(t.rgb);r=mix(rough,t.a,.8);}
  if(bumps>0.){vec3 q=lp*14.;N=normalize(G+bumps*vec3(sin(q.y*3.+q.z),sin(q.z*3.+q.x),sin(q.x*3.+q.y)));}

@@ -84,7 +84,15 @@ if (flag('--browser')) {
     const send = (method, params = {}, sessionId) => new Promise((res, rej) => { waiting.set(++id, { res, rej }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }); for (const d of ['Page', 'Runtime', 'Log']) await send(`${d}.enable`, {}, sessionId);
     const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
-    const open = async (more = '') => { await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/rebuild/shared/finish/light/spheres.html?test=1&width=${width}&height=${height}&turns=${turns}${more}` }, sessionId); for (const stop = Date.now() + 300000; ; await new Promise((r) => setTimeout(r, 200))) { if (await run('!!window.proof?.ready').catch(() => false)) return; if (Date.now() > stop || report.logs.some((l) => l.startsWith('exception'))) throw new Error(`the page was not ready: ${await run('window.stage || document.readyState').catch(String)}`); } };
+    const open = async (more = '') => {
+      const url = `http://127.0.0.1:${server.address().port}/rebuild/shared/finish/light/spheres.html?test=1&width=${width}&height=${height}&turns=${turns}${more}`, start = Date.now(); let again = false; await send('Page.navigate', { url }, sessionId);
+      for (; ; await new Promise((r) => setTimeout(r, 200))) {
+        if (await run('!!window.proof?.ready').catch(() => false)) return; const spent = Date.now() - start;
+        // Now and then a machine short of memory never starts the page's script. Say what had arrived, and load it once more.
+        if (!again && spent > 60000 && await run('!window.stage').catch(() => false)) { again = true; console.log('the script had not started after a minute; loading again. Arrived:', await run("performance.getEntriesByType('resource').map((e) => e.name.split('/').pop() + ' ' + e.responseStatus).join(', ')").catch(String)); await send('Page.navigate', { url }, sessionId); continue; }
+        if (spent > 300000 || report.logs.some((l) => l.startsWith('exception'))) throw new Error(`the page was not ready: ${await run('window.stage || document.readyState').catch(String)}`);
+      }
+    };
     const shot = async (name, call) => { await run(call); writeFileSync(path.join(out, name + '.png'), Buffer.from((await run('proof.grab()')).split(',')[1], 'base64')); };
     await open(); report.bytes = await run('proof.light.bytes'); report.gpu = await run('proof.gpu'); console.log('drawn by', report.gpu);
     report.furnace = await run('proof.furnace()'); console.log('furnace', JSON.stringify(report.furnace)); save();
