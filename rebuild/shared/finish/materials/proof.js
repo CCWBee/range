@@ -1,7 +1,8 @@
 // The page that shows each set: at 1 m, 10 m, 100 m and along the ground, dry above and wet below. `window.slice` drives it
 // for the photograph tool: view, sheet, field, land, meet, shape, sparkle, repeat, check and time.
 import * as THREE from '../../../../vendor/three.module.js';
-import { shared, material } from '../before.js';
+import { COMMON, shared, material } from '../before.js';
+import { shared as world } from '../../../picture/glsl.js';
 import { buildSky } from '../../../picture/sea.js';
 import { Paving, PAVING } from '../../../picture/paving.js';
 import { Materials } from './materials.js';
@@ -30,7 +31,7 @@ vec3 face;vec3 lit(vec3 base,vec3 normal,float rough,float metal,float occ){DayL
 #define TILE_LIGHT (fill(N)*2.4)
 `;
 // The true light is a dusk one. The page is held open a little longer than the game, sky and ground alike, so that a surface can be judged.
-const STOP = day ? '2.4*' : '', sky = buildSky(scene); let found = false; sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor=grade(', () => { found = true; return `gl_FragColor=grade(${STOP}`; }); if (!found) throw new Error('the sky has no grade to hold open');
+const STOP = day ? '2.4*' : ''; if (day) Object.assign(world, day.uniforms); world.resolution = shared.resolution; const sky = buildSky(scene); let found = false; sky.material.fragmentShader = sky.material.fragmentShader.replace('void main()', () => `${COMMON.slice(COMMON.indexOf('vec4 grade('))}void main()`).replace('gl_FragColor=vec4(c,1.)', () => { found = true; return `gl_FragColor=grade(${STOP}c,1.)`; }); if (!found) throw new Error('the sky has no grade to hold open');
 const sets = await Materials.load(renderer, { size: +(query.get('size') || 1024) }), names = sets.sets.map((s) => s.name); stage('small sets');
 
 // How each set stands: level ground, a roof at 40 degrees or a wall. X runs along it and Y climbs it.
