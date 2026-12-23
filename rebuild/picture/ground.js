@@ -33,16 +33,16 @@ void main(){
   vec3 t,m;paving(wp.xz,fx,fz,t,m);
   c=lin(t);float grey=dot(c,vec3(.25,.6,.15));paint=smoothstep(.24,.42,grey);
   // Slabs a shade apart when dry are well apart when wet.
-  c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,.95,paint);
+  c*=mix(clamp(pow(grey/.16,1.1),.4,1.7)*.78,1.6,paint);
   film=min(1.,2.*m.b);float soft=clamp(max(fx*.2,fz*.03),.004,.085);pool=smoothstep(.503-soft*1.2,.503+soft*.55,m.b);brim=smoothstep(.455,.515,m.b);
   float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
-  c*=1.-mix(.6,.34,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film)*(1.+.2*grain);
+  c*=1.-mix(.6,.18,paint)*film;float damp=smoothstep(.33,.50,m.b);rough=mix(.62*m.g,.30,film)*(1.+.2*grain);
   // What the wheels have polished and what drains last runs the length of the field, so the sheen does too.
   vec2 way=vec2(wp.x-wp.z*.001,wp.z);float lane=.6*noise(vec2(way.x*.30+7.,way.y*.0014))+.5*noise(vec2(way.x*.85,way.y*.0045+3.))*sat(1.8-fx*2.);if(wp.x<-12.||wp.x>36.)lane=.45*n1+.25*n2;
-  float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)*max(.10,1.+3.1*lane)+.95*brink*brink*max(.35,1.+1.1*lane))*mix(1.,.45,paint)+.03;
+  float brink=smoothstep(.44,.503,m.b);sheen=(mix(.03,.27,damp)*max(.10,1.+3.1*lane)+.95*brink*brink*max(.35,1.+1.1*lane))*mix(1.,.7,paint)+.03;
   // Rain still lies on all of it as a skin, thicker where the map is wetter and in the lanes: at a low angle that skin is a
   // mirror of the sky, broken by whatever breaks the skin.
-  skin=clamp(mix(.30,1.,smoothstep(.10,.46,m.b))*(1.+1.5*lane+.45*n2),.06,1.6)*mix(1.,.55,paint);
+  skin=clamp(mix(.30,1.,smoothstep(.10,.46,m.b))*(1.+1.5*lane+.45*n2),.06,1.6)*mix(1.,.8,paint);
   // A joint is open and lets the water down.
   seam=(1.-smoothstep(.30,.46,m.g))*(1.-paint)*(1.-.75*pool);
   // Standing water is stirred in some places and still in others, so no pool is one flat tone.
