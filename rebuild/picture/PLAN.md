@@ -2,7 +2,7 @@
 
 Thesis: the frame is the subject. Decide what each part of the picture must do, do the heavy work
 offline at the resolution it is seen at, and keep the page to one forward pass with no shadow maps, a pass for what
-hangs in the air and a last one for the grade. The light in all five concepts is one thing: a dusk after rain, with the sun behind a deck of
+hangs in the air and the finish: contact shade, reflections on the aprons, a settled history, blur, glow and grade. The light in all five concepts is one thing: a dusk after rain, with the sun behind a deck of
 cloud and a clear slot at the horizon. There are no cast sun shadows in any of them. So the light can be
 baked: sky light, occlusion and a soft directional term go into the ground, the cloud and the models.
 
@@ -25,7 +25,8 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 | Grass by the runway | Something to pass over | Tussocks in a square that wraps round the camera, kept off the concrete by a baked map of distances | 48,000 instances |
 | Aircraft | The one bright, precise object | Our own airframe, lofted and painted offline, sky occlusion at every corner, lit by the same panorama | About 40 draws |
 | Air | Separates near, middle and far | One function in every shader: extinction by colour and height, towards the colour of the horizon in that direction | A few instructions |
-| Grade | One picture | Every material gives back light. The frame is drawn into half floats and the grade is put on once, at the end | One full screen pass |
+| Light | One dusk on everything | `dayLight` from the shared finish, made from the sky panorama. Solid materials end in `sent(sky light, own light, place)`, and alpha is the share that came from the sky | Lookups in the surface shader |
+| Finish | Weight, steadiness, one picture | Contact shade on sky light only, reflections on the aprons, the history that settles edges, lamps laid on after it, blur, glow, then the grade | Times below |
 
 ## Sums
 
@@ -40,11 +41,15 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 
 ## The frame
 
-`frame.js`. Sky, ground, sea, lamps and aircraft go into one half-float target with four samples and a depth that can be
+The page draws with `Frame` from `rebuild/shared/finish/frame`, in this order: solid scene, contact shade, reflections, the join of the two, what hangs in the
+air, the history, lamps, blur, glow, grade. `rebuild/shared/finish/JOINING.md` has the rules a new material must keep, the switches and what the join gave up.
+The rest of this section describes `frame.js`, the plain frame, which `?finish=off` still draws with.
+
+Sky, ground, sea, lamps and aircraft go into one half-float target with four samples and a depth that can be
 read. A pass turns that depth into metres. The cloud is walked against it and laid over, then spray and engine flame are
 added, each asking how much cloud stands in front of it. The last pass grades the whole picture. Lamps, fire and lit
 rooms may be brighter than white, which gives a later glow something to work from. The order and the names follow the
-separate finishing work, so that it can take this file's place: solid scene, distance, a drawing of what is in the air
+separate finishing work, which has now taken its place: solid scene, distance, a drawing of what is in the air
 with `depth` in metres, then the picture.
 
 ## The slot
@@ -73,6 +78,8 @@ fewer parts, not a second renderer.
 | Waves | 24 | 13 |
 | Cloud walk | half size, 128 steps | two fifths size, 44 steps |
 | Grass by the runway | 48,000 tussocks | none |
+| Surface sets | 512 pixel pages | the same |
+| Finish | the normal level | the phone level: shade and glow, without reflections, history or blur |
 | Rocks | to 2.6 km | to 1.3 km |
 | Pavement pages | five of 10 cm, twelve of 20 cm | six of 20 cm |
 | Light on the ground | every 4 m | every 8 m |
@@ -98,7 +105,7 @@ Counts from the running page in headless Chrome on a GTX 1660, eight fixed views
 | Sent by the server at that same moment, the server's count | 15.1 MB | 14.7 MB |
 | Sent by the server when every part is ready, the server's count | 20.6 MB | 15.9 MB |
 
-The figures in this table and the next are from the fourth stage's final code, `c52de14`, both tiers in one run.
+The figures in this table and the next are from the third pass's last stage, `c52de14`, both tiers in one run, **before the finish was joined**. Those since are under "After the join".
 
 The limit is 12 MB for the first frame. By the page's own count it is met; by the server's it is not. The server's is higher because finer tiles are already on
 their way when the first frame is drawn, and it changes from run to run with how many are.
@@ -153,6 +160,46 @@ the same frame, and the stalls came just as well with nothing drawn. With one ch
 stalls went, and the page's own animation loop has no frame over 50 ms in 25 seconds of keyed flight. In the last run one frame of
 the desktop's hard flight took 63 ms, 60 of them waiting on the graphics process; the two runs before it had none there, but single
 held views in the first of them reached 66 ms on the desktop and 58 ms on the phone, and some runs that draw nothing have one frame of about 110 to 123 ms.
+
+### After the join
+
+GTX 1660, 1920 x 1080 for the full parts and 1266 x 585 for the phone's, milliseconds, median / 95th percentile, flights median / 95th / 99th. Full parts at c2de4ed;
+phone parts and the finish's share before the last two changes to levels, which alter numbers in the shader and no work.
+
+| Pose | Joined | The finish's branch | Phone parts | The finish: all parts on less all off |
+| --- | --- | --- | --- | --- |
+| ramp | 13.1 / 13.7 | 11.7 / 12.2 | 7.8 / 10 | 3.2 |
+| takeoff | 15.3 / 19 | 13.1 / 13.6 | 8.6 / 9.3 | 3.8 |
+| cloud | 13.6 / 14.2 | 13.4 / 14.3 | 6.4 / 10.7 | 1.6 |
+| bomb | 10 / 10.6 | 9.1 / 9.7 | 8.1 / 8.8 | 1.7 |
+| landing | 12.4 / 12.9 | 10.7 / 11.2 | 7.2 / 10 | 3.2 |
+| coast-low | 14.5 / 15.3 | 11.5 / 12.1 | 8.6 / 9.4 | 2.6 |
+| town-far | 9.9 / 10.4 | 12.2 / 12.7 | 8.2 / 8.9 | 1.5 |
+
+| Flight, 3,600 frames | Joined | The finish's branch | The picture before the join | Phone parts |
+| --- | --- | --- | --- | --- |
+| plain | 11.9 / 15.5 / 19, 138 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 9.5 / 12.2 / 15.6, 33 over 16 | 8.2 / 11.8 / 15.4, 28 over 16 |
+| hard | 11.4 / 24.1 / 27.6, 589 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 9.4 / 21.6 / 25.2, 388 over 16 | 8.4 / 11.8 / 15.7, 33 over 16 |
+
+The finish keeps to its 4 ms in every pose; its dearest is take-off. Over 16 ms at the 95th percentile: takeoff (19 ms), the hard flight (24.1 ms). The first sixth of the hard flight is inside a cloud bank, at a median of 21.1 ms, and most of that is the walk through the cloud: it was 18.2 before the join.
+The joined picture is dearer than either side alone. With every part of the finish off it still takes 10.2 ms on the ramp and 12.3 over the low coast, against 9.4 and 9.5
+on the finish's branch, whose land, rock and grass were plainer. What to try first is in `clouds.js`, then blur at take-off and landing (about 1 ms).
+
+## Working choices of the join
+
+These were made while joining and are open to a better reason. The rule was that this build owns colour, pattern and shape, and the finish owns how light is added up,
+what alpha means and the order of the frame. Levels were set by comparing the same views block by block with this build as it was at `d54e7bf`.
+
+- The levels of ground, rock, roads, harbour and aircraft stand on gains, listed in `JOINING.md`, because the light part reads less from the sky than the old
+  `fill` did. Land, sea, fields, rock and roads came out within about 5 per cent of the old picture.
+- The aircraft keeps its old grey, lighter than the ground and warmer than the sky, with more light on its sides than the sky alone would give. Its tail and sides
+  are still darker than they were, about 96 against 132 on the tail over the coast: they were near white, and the shape of the body shows better now.
+- Standing water on the runway is a little rough. As a perfect mirror it picked single bright gaps out of the deck and showed them as white flecks.
+- Reheat lights the dry concrete no wider than the tail and fades just above the foot of the frame. The old build flooded a wider patch with orange; the concept has the glow close behind.
+- Lamps in open ground, and all lamps a long way off, are brought forward in depth by what their own size covers on the ground. Now that the pavement and land write
+  depth, the lower half of each was buried: the centre line had gone after four lamps and the island's lights had gone from the cloud view.
+- Wet roofs keep the old sheen of the low sky, or every slope in town is the same dark.
+- The cloud's light is leant towards blue by the two factors where `over` and `under` are set in `clouds.js`. The finish's plain factors turned the banks brown.
 
 ## Working choices of the third pass, first stage
 
@@ -237,7 +284,7 @@ Also open to a better reason. This stage settled a critique of the whole picture
 - After any crash the aircraft is no longer drawn. One that breaks up at height burns there, not on the ground below.
 - In the bomb view the falling bomb is drawn nearer the camera than before, and in flight the camera leans in and down after it for 1.6 seconds.
 
-Still short: the legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' (121 against 86 on one patch of the
+Still short: held to one view, the joined picture is close to the one before it, so what follows was short before the join and still is. The legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' (121 against 86 on one patch of the
 landing view) and streaked straight overhead, and single dark clouds still hang under it inland and to the south. The wet runway's highlights stop
 at 141 where the concept's reach 211. From the air the foreground is still too light and the distance too dark. The centre line still
 shows between the two streaks of reheat in the staged take-off. Near fields are soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.

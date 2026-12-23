@@ -1,6 +1,7 @@
 # Joining the finish to the picture build
 
-What was changed in `rebuild/picture` to use the four parts, why, and how to bring it into a branch that is still moving.
+What was changed in `rebuild/picture` to use the four parts and why. **The two branches are joined** on `rebuild/joined`; the steps that did it are kept below as a record,
+with what was done otherwise. The rules for a new object, further down, are the part to read before adding one.
 The decisions here are the joining agents' own and open to change by anyone with a better reason.
 
 ## Decisions
@@ -37,14 +38,27 @@ The decisions here are the joining agents' own and open to change by anyone with
 ## Gains that stand in for light that is not there
 
 The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
-rocks 2.5, field walls 1.7, houses 1.1, grass blades 1.8, small clouds .78 above and 1.4 below, concrete 2.0 and paint on it 3.1 (`matOver` in `ground.js`),
-aircraft skin `1 + .62` on scattered and `1 + 1.9` on mirrored light where it is painted. If the ground is painted again under the new light they should go back to 1.
+| What | Gain | Where |
+| --- | --- | --- |
+| Concrete, and paint on it | 2.2, 2.9; the sky in the film 1.35 | `ground.js` |
+| Grass blades | 2.45 | `ground.js` |
+| Granite in the land, near roads | 1.6, 1.55 | `land.js` |
+| Boulders | 2.1 | `models.js` |
+| Field walls | 1.8 | `models.js` |
+| Houses and landmarks | 1.1 | `town.js` |
+| Harbour, flat and upright | about 2.1 and 2.8, a little warm | `town.js` |
+| Aircraft | 1.3 below, 4.1 on the sides, 5.6 above, leant warm by 1.31 .96 .78; mirrored light `1 + 1.9` where painted | `models.js` |
+| A falling bomb | .3 below to 3.6 above, on top of the aircraft's | `models.js` |
+| Cloud, from above and below | .73 .78 .81 and 1.16 1.32 1.46 | `clouds.js` |
+| Foam | 1.0, 2.2 | `sea.js` |
 
-## Merging into `rebuild/picture`
+If the ground is painted again under the new light they should go back to 1.
 
-Checked against `rebuild/picture` at c52de14 with `git merge-tree` only; the merge itself has not been made. The two branches part at 1b982c4.
-Nine files conflict: `glsl.js`, `ground.js`, `land.js`, `lights.js`, `main.js`, `models.js`, `sea.js`, `town.js` in `rebuild/picture`, and `tools/picture_shots.mjs`.
-`clouds.js`, `stage.js`, `paving.js` and `blast.js` merge by themselves.
+## How the merge into `rebuild/picture` was made
+
+Made from `rebuild/picture` at d54e7bf and `feat/finish` at 0957099. The two branches part at 1b982c4.
+Nine files conflicted: `glsl.js`, `ground.js`, `land.js`, `lights.js`, `main.js`, `models.js`, `sea.js`, `town.js` in `rebuild/picture`, and `tools/picture_shots.mjs`.
+`clouds.js`, `stage.js` and `paving.js` merged by themselves; `blast.js` took one gain.
 
 The rule throughout: **the picture branch owns colour, pattern and shape; this branch owns how light is added up, what alpha means and the order of the frame.**
 
@@ -84,17 +98,24 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
     `node tools/picture_shots.mjs --check --poses ramp,takeoff,cloud,bomb,landing,coast-low,town-far --rough`. Then `--trial` and `--fly 60 --hold 400` on the slowest card.
 15. Compare with `out/finish/poses.jpg` and their last pictures. Look again at what is listed next.
 
-### What the picture branch already answers
+### Done otherwise than the steps say
 
-These points of the review were left alone here because the files that hold them were rebuilt over there, and work on them would be thrown away in the merge.
-Each has to be looked at again afterwards.
+- Step 3: concrete 2.2 and paint 2.9, not 2.0 for both. The film's rough mirror and its low bright band are the picture's, over the light part's split of mirrored and scattered light.
+- Step 6: field walls take the picture's stones and earth bank, with the finish's granite relief and light. They were to stay the finish's.
+- Step 7: roofs keep the picture's wet sheen on top of `dayLight`.
+- Step 9: `seen` in `lights.js` brings some lamps forward in depth. Neither branch had that; without it lamps were lost.
+- The small clouds' factors are colours now, not plain numbers.
 
-| Point | Here | There |
-| --- | --- | --- |
-| Wet runway at landing: silver patches that run towards the eye | an even mid grey, 69 78 90 on the concrete | c6ee8b0, b7b2528: slab by slab film, torn threads |
-| Reef mounds brown beside grey blocks | joints made quieter, mounds unchanged | 16983e6, 4405cdf: one granite for both |
-| Small clouds browner than the deck | unchanged | fab439b, c6ee8b0 |
-| Time inside thick cloud (below) | unchanged; it is the build's own cost | not answered: `clouds.js` takes steps .7 as long inside a bank there, so it may cost more. Measure the hard flight first |
+### What the join gave up
+
+From the picture: the shade of the aircraft baked on to the pavement (contact shade does it), the old formula for light on the aircraft with its own broad sheen, the wide orange flood
+of the reheat on dry concrete, and the `side` argument of `daylight`, which is read and ignored.
+From the finish: its joints on rock and its granite set on boulders and land (the shared `GRANITE` does both), gloss in lanes on the runway, the coursed field walls, the count and spread
+of its grass, and its angle for the falling bomb. Its jet pipes keep their bands, a little warmer and about as light.
+
+### What the review had left to the picture branch
+
+The wet runway, the one granite for mounds and blocks, and clouds the colour of the deck are all in the joined picture.
 
 ## Rules for a new object
 
@@ -121,6 +142,32 @@ and reads every frame from the moment it is back, `--no-float` hides full float 
 `light` turns off its reflections only.
 
 ## Cost
+
+### Joined
+
+GTX 1660, 1920 x 1080 for the full parts and 1266 x 585 for the phone's, milliseconds, median / 95th percentile, flights median / 95th / 99th. Full parts at c2de4ed;
+phone parts and the finish's share before the last two changes to levels, which alter numbers in the shader and no work.
+
+| Pose | Joined | The finish's branch | Phone parts | The finish: all parts on less all off |
+| --- | --- | --- | --- | --- |
+| ramp | 13.1 / 13.7 | 11.7 / 12.2 | 7.8 / 10 | 3.2 |
+| takeoff | 15.3 / 19 | 13.1 / 13.6 | 8.6 / 9.3 | 3.8 |
+| cloud | 13.6 / 14.2 | 13.4 / 14.3 | 6.4 / 10.7 | 1.6 |
+| bomb | 10 / 10.6 | 9.1 / 9.7 | 8.1 / 8.8 | 1.7 |
+| landing | 12.4 / 12.9 | 10.7 / 11.2 | 7.2 / 10 | 3.2 |
+| coast-low | 14.5 / 15.3 | 11.5 / 12.1 | 8.6 / 9.4 | 2.6 |
+| town-far | 9.9 / 10.4 | 12.2 / 12.7 | 8.2 / 8.9 | 1.5 |
+
+| Flight, 3,600 frames | Joined | The finish's branch | The picture before the join | Phone parts |
+| --- | --- | --- | --- | --- |
+| plain | 11.9 / 15.5 / 19, 138 over 16 | 10.7 / 13.0 / 17.4, 46 over 16 | 9.5 / 12.2 / 15.6, 33 over 16 | 8.2 / 11.8 / 15.4, 28 over 16 |
+| hard | 11.4 / 24.1 / 27.6, 589 over 16 | 10.4 / 25.5 / 29.8, 425 over 16 | 9.4 / 21.6 / 25.2, 388 over 16 | 8.4 / 11.8 / 15.7, 33 over 16 |
+
+The finish keeps to its 4 ms in every pose; its dearest is take-off. Over 16 ms at the 95th percentile: takeoff (19 ms), the hard flight (24.1 ms). The first sixth of the hard flight is inside a cloud bank, at a median of 21.1 ms, and most of that is the walk through the cloud: it was 18.2 before the join.
+The joined picture is dearer than either side alone. With every part of the finish off it still takes 10.2 ms on the ramp and 12.3 over the low coast, against 9.4 and 9.5
+on the finish's branch, whose land, rock and grass were plainer. What to try first is in `clouds.js`, then blur at take-off and landing (about 1 ms).
+
+### On the finish's own branch, before the join
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and
 materials with the plain last pass. The last two columns come from trials at the normal level that switch parts between short runs of frames.
