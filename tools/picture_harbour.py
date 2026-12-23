@@ -2,7 +2,8 @@
 harbour.bin: a count of corners and of indices, then x, y, z as floats, then normal and kind as four signed bytes, then the
 indices. Kinds: 0 wall, 1 quay, 2 coping, 3 pontoon.
 lanes.webp: for every point near a road, how far it is across it (red, signed, a tenth of a metre a step about 128), and how
-wide the road is (green, a tenth of a metre, with 128 added for a track).
+wide the road is (green, a tenth of a metre). Tracks, footpaths and narrow cycle ways are left to the painted ground: the page draws
+what is in here as one solid strip, and they are two worn lines with grass between.
 Run after picture_land.py: python tools/picture_harbour.py BAKE OUT"""
 import sys, os, json, gzip, struct, tempfile
 os.environ['NUMBA_CACHE_DIR'] = os.path.join(tempfile.gettempdir(), 'picture_harbour')
@@ -62,6 +63,7 @@ open(f'{OUT}/harbour.bin', 'wb').write(struct.pack('<II', len(p), len(x)) + p.to
 # --- roads: each drawn from its widest reach inwards, so that the nearest line has the last word
 x0, z0, px, W, H = -2700.0, -2700.0, 1.6, 4096, 3840; best = np.full((H, W), 1e9, 'f4'); side = np.zeros((H, W), 'f4'); wide = np.zeros((H, W), 'u1')
 for pts, width, track in w.v['roads']:
+    if track or width < 3: continue
     pts = np.asarray(pts, 'f8'); reach = width / 2 + 4
     for a, b in zip(pts[:-1], pts[1:]):
         lo, hi = np.minimum(a, b) - reach, np.maximum(a, b) + reach; i0, j0 = int((lo[0] - x0) / px), int((lo[1] - z0) / px); i1, j1 = int((hi[0] - x0) / px) + 2, int((hi[1] - z0) / px) + 2
@@ -70,6 +72,6 @@ for pts, width, track in w.v['roads']:
         xs, zs = np.meshgrid(x0 + (np.arange(i0, i1) + .5) * px, z0 + (np.arange(j0, j1) + .5) * px); d = b - a; q = max(d @ d, 1e-9)
         t = np.clip(((xs - a[0]) * d[0] + (zs - a[1]) * d[1]) / q, 0, 1); ex, ez = xs - a[0] - t * d[0], zs - a[1] - t * d[1]; r = np.hypot(ex, ez); s = np.where(ex * d[1] - ez * d[0] > 0, 1, -1)
         v = (best[j0:j1, i0:i1], side[j0:j1, i0:i1], wide[j0:j1, i0:i1]); k = (r < reach) & (r - width / 2 < v[0])
-        v[0][k] = (r - width / 2)[k]; v[1][k] = (r * s)[k]; v[2][k] = min(127, round(width * 10)) + (128 if track else 0)
+        v[0][k] = (r - width / 2)[k]; v[1][k] = (r * s)[k]; v[2][k] = min(127, round(width * 10))
 im = np.zeros((H, W, 3), 'u1'); im[..., 0] = np.where(wide > 0, np.clip(np.round(side * 10 + 128), 1, 255), 0); im[..., 1] = wide
 Image.fromarray(im).save(f'{OUT}/lanes.webp', lossless=True, method=6); print('lanes', os.path.getsize(f'{OUT}/lanes.webp'))
