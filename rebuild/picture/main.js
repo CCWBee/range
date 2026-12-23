@@ -67,7 +67,7 @@ const [sky, kit, made, paint, shade, far, near, place, volume, verge, fieldLamps
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 shared.sky.value = sky;
-buildSky(scene); const sea = buildSea(scene, far, near, { waves: TIER.waves });
+buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves });
 const pavement = buildPavement(scene, place, shade, verge, paving), jet = new Jet(scene, aloft, kit, made, paint);
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);

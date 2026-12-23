@@ -10,7 +10,7 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 
 | Part | Job in the frame | How it is drawn | Running cost |
 |---|---|---|---|
-| Sky | The top half: a heavy, varied deck, closed and dark to the left of the runway, with a thin broken gold band under it on two sides | A volume of cloud marched offline into one 8192 x 2048 panorama, rows packed towards the horizon; its own shader adds finer billows in the plane of the deck | One full screen lookup and six of noise |
+| Sky | The top half: a heavy, varied deck, closed and dark to the left of the runway, with a thin broken gold band under it on two sides | A volume of cloud marched offline into one 8192 x 2048 panorama, rows packed towards the horizon; its own shader hangs finer lumps under the deck from the baked cloud cube, bright on the side towards the light and dark in the lee | One full screen lookup, thirty of the cube and six of noise |
 | Cloud banks | Depth in the air, something to fly through | Each bank is a heap of lobes laid into a coarse grid on load, with the sky and slot light that reaches each cell; a 128 cube of baked billow and wisp gives it form at five scales. Walked in up to 128 steps into a half-size picture, each ray as far as the first solid thing, with three looks towards the light at every step inside cloud | One pass at a quarter of the pixels, only where there is cloud |
 | Land | Dark, varied, real places; never one brown sheet | A quadtree of 512 px tiles painted offline from the map data at up to 0.3 m a pixel, sky light and occlusion already in them, wetness in alpha; heights in the same file | One texture lookup, one mesh a tile |
 | Near ground | Holds up at 10 to 60 m, where a tile runs out | Noise evaluated in the shader at the scale of the pixel, faded out by footprint | Near pixels only |
@@ -153,8 +153,13 @@ Also open to a better reason.
 - The aircraft is given 1.4 times the sky's light. By the sky alone it is a dark shape, where the concepts have it as the
   brightest solid thing in the frame.
 - How much of the bright band reaches a piece of sea is a slow noise and is not worked out from the banks overhead.
-- A bank is not solid round the eye. Within 900 m it opens into rooms about 500 m across, lit from the open side, so that
-  flying through one has something to pass and a way out. From outside the same bank is closed.
+- A bank is not solid round the eye. It opens into rooms about 500 m across, lit from the open side, so that flying through one
+  has something to pass and a way out: within 900 m of an eye in clear air, and out to 2 km from an eye deep in the bank.
+  From outside the same bank is closed.
+- A bank's lobes hang at uneven heights and the whole heap leans a little, so its base is broken. The bend in its sides turns
+  with height; without that, a bank seen from beside it stood in straight curtains.
+- The lumps under the deck are strong in some places and nearly absent in others, by a slow noise. Even strength all over
+  looked like fur.
 - Bright rims come from how much of the whole ray is cloud, not from the cloud at one point.
 - Scattered banks are kept out of the bright quarter beyond the runway, where three long low ones are placed by hand.
 - The haze takes less than half its colour from the horizon behind it. All of it made the far sea pink.

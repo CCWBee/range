@@ -3,20 +3,28 @@
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded, SEA } from './glsl.js';
 
-export function buildSky(scene) {
+export function buildSky(scene, volume = null) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
   const m = material({
-    depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() } },
+    depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, volume: { value: volume } },
     vertexShader: 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader: `varying vec3 ray;void main(){vec3 d=normalize(ray);
+    fragmentShader: `precision highp sampler3D;varying vec3 ray;uniform sampler3D volume;
+ // How far the deck hangs down at a place on it, from the same baked cloud the banks are torn with.
+ // Read at four places round the point, so that the cube's own cells do not show as facets.
+ float soft(vec3 p,float l){const float e=.45/128.;return .25*(textureLod(volume,p+vec3(e,e*.4,e),l).r+textureLod(volume,p+vec3(-e*.4,e,-e),l).r+textureLod(volume,p+vec3(e*.4,-e,e*.2),l).r+textureLod(volume,p+vec3(-e,-e*.4,-e*.2),l).r);}
+ float hang(vec2 p,float foot){float l=log2(max(foot*128.,1e-4));return soft(vec3(p*.27,.17),max(0.,l-1.9))*.50+soft(vec3(p.yx*.66,.61),max(0.,l-.6))*.33+textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r*.13+textureLod(volume,vec3(p.yx*3.7,.8),max(0.,l+1.9)).g*.05;}
+ void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
  // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in: bent by
- // slow noise, longer one way than the other, and gone where they would be smaller than a pixel or where the sky is open.
+ // slow noise, and gone where they would be smaller than a pixel or where the sky is open.
  if(d.y>.045){
-  vec2 p=d.xz/d.y*vec2(1.,1.5);float foot=pixel/(d.y*d.y)*3.;p+=.5*vec2(noise(p*.9+3.),noise(p*.9+40.));
-  float a=0.,w=.55,f=2.3;for(int i=0;i<6;i++){float k=sat(1.5-2.*foot*f);if(k<=0.)break;float n=noise(p*f+float(i)*11.3);a+=w*k*(i<2?n:.42-1.7*abs(n));f*=2.07;w*=.60;}
-  c*=1.+.30*clamp(a,-.8,.9)*smoothstep(.045,.16,d.y)*(1.-.75*smoothstep(.16,.42,c.g));
+  vec2 p=d.xz/d.y;float foot=pixel/(d.y*d.y)*2.;p+=.22*vec2(noise(p*1.1+3.),noise(p*1.1+40.));
+  // Relief: a lump is bright on the side that faces the brighter quarters and dark in the lee of the one before it.
+  vec2 to=vec2(.075,-.055);float h=hang(p,foot),lee=h-hang(p+to,foot),far=hang(p+to*3.5,foot*2.);
+  // Some of the deck is smooth and some of it torn.
+  float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*(.35+.9*smoothstep(-.35,.45,noise(p*.55+17.)));
+  c*=1.+.62*a/(1.+.95*abs(a))*smoothstep(.045,.16,d.y)*(1.-.72*smoothstep(.16,.42,c.g));
  }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
  gl_FragColor=vec4(c,1.);}`,
