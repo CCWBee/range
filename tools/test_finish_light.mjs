@@ -88,7 +88,7 @@ if (flag('--browser')) {
       const url = `http://127.0.0.1:${server.address().port}/rebuild/shared/finish/light/spheres.html?test=1&width=${width}&height=${height}&turns=${turns}${more}`, start = Date.now(); let again = false; await send('Page.navigate', { url }, sessionId);
       for (; ; await new Promise((r) => setTimeout(r, 200))) {
         if (await run('!!window.proof?.ready').catch(() => false)) return; const spent = Date.now() - start;
-        // Now and then a machine short of memory never starts the page's script. Say what had arrived, and load it once more.
+        // Once in a while the page's script never starts. Say what had arrived, and load it once more.
         if (!again && spent > 60000 && await run('!window.stage').catch(() => false)) { again = true; console.log('the script had not started after a minute; loading again. Arrived:', await run("performance.getEntriesByType('resource').map((e) => e.name.split('/').pop() + ' ' + e.responseStatus).join(', ')").catch(String)); await send('Page.navigate', { url }, sessionId); continue; }
         if (spent > 300000 || report.logs.some((l) => l.startsWith('exception'))) throw new Error(`the page was not ready: ${await run('window.stage || document.readyState').catch(String)}`);
       }
@@ -107,6 +107,8 @@ if (flag('--browser')) {
       await shot(`${view}-halves`, `proof.show('${view}','halves')`);
     }
     for (const [name, kind] of [['towards', 'fresh'], ['towards', 'truth'], ['towards', 'old'], ['bumps', 'bare'], ['bumps', 'fresh'], ['bumps', 'truth'], ['chase', 'old'], ['chase', 'fresh'], ['chase', 'truth'], ['side', 'old'], ['side', 'fresh'], ['west', 'old'], ['west', 'fresh'], ['under', 'fresh']]) await shot(`${name}-${kind}`, `proof.show('${name}','${kind}')`);
+    report.off = await run("(async()=>{proof.light.reflect=false;await proof.show('chase','fresh');return proof.light.reflect})()"); const plain = await run('proof.grab()'), was = readFileSync(path.join(out, 'chase-fresh.png')); writeFileSync(path.join(out, 'chase-without.png'), Buffer.from(plain.split(',')[1], 'base64')); await run('proof.light.reflect=true'); await shot('chase-again', "proof.show('chase','fresh')");
+    check(report.off === false && !was.equals(readFileSync(path.join(out, 'chase-without.png'))) && was.equals(readFileSync(path.join(out, 'chase-again.png'))), 'reflections switch off, and on again to the same picture');
     report.lost = await run('proof.lose()'); check(report.lost.worst < .02 && report.lost.mean > .01, `the light comes back after the graphics context is lost (worst ${report.lost.worst.toFixed(4)})`);
     if (flag('--cost')) { report.cost = await run('proof.cost()'); console.log('cost', JSON.stringify(report.cost)); }
     await open('&tier=phone'); await shot('phone-towards-halves', "proof.show('towards','halves')"); report.phoneBytes = await run('proof.light.bytes');

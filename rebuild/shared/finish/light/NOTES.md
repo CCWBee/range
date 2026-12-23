@@ -77,7 +77,8 @@ Forty spheres, five surfaces (white paint, grey paint, half metal, steel, copper
 | Mean brightness of a sphere against its rays | within 2.8 per cent for the worst of 160 |
 | Shape: usual error of a 6 pixel square, against the sphere's mean | 4 to 8 per cent on average by view, 21 at worst: a mirror-like steel rim, where the function averages the glint that the rays leave as single bright pixels |
 | White surface under an even white sky, any roughness, any metalness | gives back all of it, to 0.1 per cent |
-| White surface under a dome of equal lamps | 99.8 to 100.1 per cent |
+| White surface under a dome of equal lamps, roughness 0.3 and up | 99.8 to 100.1 per cent; 99.2 to 100.6 within 9 degrees of edge on |
+| Bumped spheres, where the check against `G` acts | half to three quarters of the error left, against rays |
 | Nine harmonics against the full sum | within 5.6 per cent of the mean light |
 | Cube levels at roughness 0.67 and 1 against the lobe summed again | within 2.6 and 1.7 per cent |
 | Split-sum table against its integral | within 0.0034 |
@@ -92,5 +93,15 @@ It holds 91 MB of graphics memory, 23 MB on a phone.
 - The lobe is filtered as seen straight on, so on rough metal at a grazing angle the reflection is rounder than the true, drawn-out one. It
   shows as the per-sphere spread above, worst for bare metal at roughness 0.2 to 0.45. Wet ground needs its long streaks from the reflection pass or from `dayLamp`.
 - `slot` keeps the opening's outline as the picture build has it. This light only decides how bright each part of it is: strongest at headings 24 and 263, dim at 330.
-- Nothing here sets exposure. At the proof page's 1.12 the aircraft's upper wing and the deck come out darker and a little greyer than the old build and the concept
-  frames; the last pass has to lift them. The brightest part of the opening is already paler than the concept at that setting.
+- **Exposure alone does not bring this sky to the concept frames.** Take-off view, 0 to 255, red green blue:
+
+  | | Deck | Opening, right | Strip low on the left |
+  | --- | --- | --- | --- |
+  | Concept | 83 98 117 | 215 178 149 | 80 90 104 |
+  | Proof page's curve, exposure 1.12 | 73 80 93 | 229 205 180 | 117 114 121 |
+  | `frame/`'s curve, exposure 1 | 73 81 97 | 253 240 211 | 125 120 131 |
+  | `frame/`'s curve, exposure 1.23, the most it gives | 82 91 109 | 254 246 225 | 139 134 146 |
+
+  A setting that lifts the deck burns the opening out. When the parts are joined, either that curve needs a longer shoulder that keeps its
+  colour, or `CLEAR` comes down and the sky is made again. The left strip needs a lower `gold` there (now .04 plus `DULL`) or a narrower `slot`.
+- The aircraft's upper wing is darker than in the old build (55 against 68 in green on the proof page). The two are developed with different curves, so that is not the light alone.
