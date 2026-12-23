@@ -1,7 +1,7 @@
 # Light: one sky, one lighting function
 
 Everything here is linear radiance. **1.0 is the white of the old 8-bit picture**, and nothing stops there. The covered deck
-overhead is about 0.1, the opening 1.6 to 2.6. No tone curve, no air and no grade is applied: that is the last pass's work.
+overhead is about 0.1, the opening about 0.65. No tone curve, no air and no grade is applied: that is the last pass's work.
 
 ## Use
 
@@ -48,14 +48,16 @@ It throws if the card cannot draw into floating point pictures, which the rest o
 
 | File | Size | Holds |
 | --- | --- | --- |
-| `sky.webp`, `sky_phone.webp` | 376 KB, 138 KB | the panorama at 8192 and 4096, each channel as a logarithm: `low * 2 ^ (code * stops)`. Same layout as the old one: clockwise from heading 000, elevation `90 * v ^ 1.4`, bottom row first |
-| `light.bin.gz` | 231 KB | five cube levels (128 to 8 wide) as shared-exponent words, then the 64 x 64 table as half floats |
+| `sky.webp`, `sky_phone.webp` | 520 KB, 246 KB | the panorama at 8192 and 4096, each channel as a logarithm: `low * 2 ^ (code * stops)`. Same layout as the old one: clockwise from heading 000, elevation `90 * v ^ 1.4`, bottom row first |
+| `light.bin.gz` | 209 KB | five cube levels (128 to 8 wide) as shared-exponent words, then the 64 x 64 table as half floats |
 | `light.json` | 1 KB | the numbers that read the other two, the nine harmonics, the measured range |
 
 The panorama is decoded once on the graphics card into an 11-11-10 bit float picture, the size of the old one in memory, so its smaller levels are true means of light.
 
 ## How it is made
 
+- The sky in use comes from `python tools/finish_light.py --painted rebuild/picture/data/sky.webp` (under a minute). Run it again when that panorama
+  changes. Without `--painted` the tool marches a sky of its own, as the next point says.
 - Cloud shapes come from `field` and `slot` in `tools/picture_sky.py`. **When those change, run this again** and the light follows. The colours and
   strengths are this file's own and are not shared: `CLEAR`, `DULL`, `gold`, `clear_air` (its thin bars copy `behind`), and the three lights in `march`.
   The small scraps that `picture_skytidy.py` paints out afterwards are stopped here at the source, by ending the deck at its edge.
@@ -79,10 +81,10 @@ Forty spheres, five surfaces (white paint, grey paint, half metal, steel, copper
 | White surface under an even white sky, any roughness, any metalness | gives back all of it, to 0.1 per cent |
 | White surface under a dome of equal lamps, roughness 0.3 and up | 99.8 to 100.1 per cent; 99.2 to 100.6 within 9 degrees of edge on |
 | Bumped spheres, where the check against `G` acts | half to three quarters of the error left, against rays |
-| Nine harmonics against the full sum | within 5.6 per cent of the mean light |
+| Nine harmonics against the full sum | within 3.2 per cent of the mean light |
 | Cube levels at roughness 0.67 and 1 against the lobe summed again | within 2.6 and 1.7 per cent |
 | Split-sum table against its integral | within 0.0034 |
-| Opening against deck | 16 to 1 in the sharp sky |
+| Opening against deck | 6.4 to 1 in the sharp sky |
 | Lost graphics context | the picture comes back the same |
 
 On a GTX 1660, lighting every pixel of 1920 x 1080 once with `dayLight` takes about 0.2 ms; the picture build's old lighting takes about 0.13 ms.
@@ -93,15 +95,8 @@ It holds 91 MB of graphics memory, 23 MB on a phone.
 - The lobe is filtered as seen straight on, so on rough metal at a grazing angle the reflection is rounder than the true, drawn-out one. It
   shows as the per-sphere spread above, worst for bare metal at roughness 0.2 to 0.45. Wet ground needs its long streaks from the reflection pass or from `dayLamp`.
 - `slot` keeps the opening's outline as the picture build has it. This light only decides how bright each part of it is: strongest at headings 24 and 263, dim at 330.
-- **Exposure alone does not bring this sky to the concept frames.** Take-off view, 0 to 255, red green blue:
-
-  | | Deck | Opening, right | Strip low on the left |
-  | --- | --- | --- | --- |
-  | Concept | 83 98 117 | 215 178 149 | 80 90 104 |
-  | Proof page's curve, exposure 1.12 | 73 80 93 | 229 205 180 | 117 114 121 |
-  | `frame/`'s curve, exposure 1 | 73 81 97 | 253 240 211 | 125 120 131 |
-  | `frame/`'s curve, exposure 1.23, the most it gives | 82 91 109 | 254 246 225 | 139 134 146 |
-
-  A setting that lifts the deck burns the opening out. When the parts are joined, either that curve needs a longer shoulder that keeps its
-  colour, or `CLEAR` comes down and the sky is made again. The left strip needs a lower `gold` there (now .04 plus `DULL`) or a narrower `slot`.
+- **The sky in use is the painted one.** The first sky, marched on its own, ran 16 to 1 and could not be brought to the concept frames by exposure
+  through `frame/`'s curve: at exposure 1 the deck was 73 81 97 against 83 98 117 and the opening 253 240 211 against 215 178 149. The sky here is
+  made from the panorama the picture build already draws, each colour turned back into the radiance the curve needs to show it. The price is
+  range: the opening is 6.4 times the deck, not 16, so what it lights and what mirrors it is gentler than a real dusk.
 - The aircraft's upper wing is darker than in the old build (55 against 68 in green on the proof page). The two are developed with different curves, so that is not the light alone.

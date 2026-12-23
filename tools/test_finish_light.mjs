@@ -32,9 +32,9 @@ check(Math.abs(sets[0].reduce((n, t) => n + t.size, 0) / (4 * Math.PI) - 1) < 1e
 let refused = false; try { unpackLight(raw.subarray(8), facts); } catch { refused = true; } check(refused, 'a file of the wrong length is refused');
 
 const deck = sets[0].filter((t) => t.d[1] > Math.sin(20 / 57.3)).map((t) => grey(t.c)).sort((a, b) => a - b), middle = deck[deck.length >> 1], most = Math.max(...sets[0].map((t) => grey(t.c)));
-check(facts.measured.ratio > 10 && most / middle > 5, `the opening is ${facts.measured.ratio} times the deck in the sharp sky and ${(most / middle).toFixed(1)} times at roughness 0.2`);
+check(facts.measured.ratio > 5 && most / middle > 2.5, `the opening is ${facts.measured.ratio} times the deck in the sharp sky and ${(most / middle).toFixed(1)} times at roughness 0.2`);
 const bearing = (t) => (Math.atan2(t.d[0], -t.d[2]) * 57.2958 + 360) % 360, near = (a, b) => Math.abs((a - b + 540) % 360 - 180) < 14, low = (h) => { const q = sets[0].filter((t) => near(bearing(t), h) && t.d[1] > .02 && t.d[1] < .07); return q.reduce((n, t) => n + grey(t.c), 0) / q.length; };
-check(low(24) > 3 * low(330) && low(24) > 5 * low(110) && low(262) > 4 * low(110), `the light stands right of the runway and out to the west: ${[24, 262, 330, 110].map((h) => `${h} deg ${low(h).toFixed(2)}`).join(', ')}`);
+check(low(24) > 2 * low(330) && low(24) > 2 * low(110) && low(262) > 2 * low(110), `the light stands right of the runway and out to the west: ${[24, 262, 330, 110].map((h) => `${h} deg ${low(h).toFixed(2)}`).join(', ')}`);
 
 // ---- diffuse light --------------------------------------------------------------------------------------------------
 const H = facts.harmonics, fall = (n) => { const [x, y, z] = n, b = [.282095, .488603 * y, .488603 * z, .488603 * x, 1.092548 * x * y, 1.092548 * y * z, .315392 * (3 * z * z - 1), 1.092548 * x * z, .546274 * (x * x - y * y)]; return [0, 1, 2].map((q) => b.reduce((s, v, i) => s + v * H[i][q], 0)); };
