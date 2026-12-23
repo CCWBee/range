@@ -29,7 +29,9 @@ void main(){
  // The aircraft is what the eye is on: more of the day is let fall on it than on the ground, from the side it comes from, and
  // less into its roots and hollows.
  vec3 light=fill(N)*mix(.30,1.,ao);
- if(craft>.5){light=daylight(N,.80)*mix(.16,1.,ao*ao)*(1.+1.55*sat(.35+.75*N.y));light=mix(vec3(dot(light,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),light,.26);}
+ if(craft>.5){light=daylight(N,.80)*mix(.16,1.,ao*ao)*(1.+1.55*sat(.35+.75*N.y));light=mix(vec3(dot(light,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),light,.26);
+  // A bomb is small and dark, and is told from the ground by its lit top and black belly.
+  if(craft<.9)light*=mix(.22,1.8,smoothstep(-.25,.85,N.y));}
  vec3 R=reflect(V,N);float F=mix(mix(.045,.085,painted),.55,metal);F+=(1.-F)*pow(1.-sat(-dot(V,N)),5.)*(1.-.75*ro);
  float lod=mix(1.5,7.6,sat(ro*1.25));
  vec3 s=mix(vec3(.028,.032,.036),skyAt(normalize(vec3(R.x,max(R.y,.01),R.z)),lod),smoothstep(-.25,.18,R.y));
@@ -151,7 +153,7 @@ export class Jet {
     }
     for (const p of MOUNTS.bombs) { const b = assemble(kit, 'bomb', pick); b.position.set(...p); this.root.add(b); (this.stores ||= []).push(b); }
     for (const p of MOUNTS.missiles) { const a = assemble(kit, 'asraam', pick); a.position.set(...p); this.root.add(a); }
-    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.022, .026, .013].map((a, i) => a + d.c[i] * .30), rough: .42, craft: .7 }); }); this.loose.visible = false; scene.add(this.loose);
+    this.loose = assemble(kit, 'bomb', (m, name) => { const d = kit.materials[m]; return cache['bomb ' + m] ||= surface({ colour: [.024, .024, .016].map((a, i) => a + d.c[i] * .21), rough: .42, craft: .7 }); }); this.loose.visible = false; scene.add(this.loose);
     // Reheat: a cone of light marched in its own space.
     const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
     this.plumes = MOUNTS.pipes.map(([x, y, z]) => {
