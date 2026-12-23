@@ -45,11 +45,12 @@ export class Frame {
 
   // Tells the frame about something with more to it than its colour. `moves`: it goes through the world as a solid
   // body. `player`: the same, and never blurred. `surface`: a material that writes frameSurface(), for wet ground and sea.
-  add(object, { moves = false, player = false, surface = null, material = null } = {}) {
+  // `reach`: how far off, in metres, its reflections are still worth drawing.
+  add(object, { moves = false, player = false, surface = null, material = null, reach = Infinity } = {}) {
     if (surface && !this.sky) throw new Error('Reflections need the sky they stand in for: give the frame `sky` when it is made.');
     object.traverse((source) => {
       if (!source.isMesh) return;
-      if (surface) this.stand(source, object, this.mirrors, this.ready(surface));
+      if (surface) { this.stand(source, object, this.mirrors, this.ready(surface)).reach = reach; if (!source.geometry.boundingSphere) source.geometry.computeBoundingSphere(); }
       if (moves || player || !surface) {
         const m = material || new THREE.ShaderMaterial({ ...S.MOVER, uniforms: {} });
         Object.assign(m.uniforms, { frameWas: { value: this.was.projection }, frameNow: { value: this.now.projection }, frameWasView: { value: M4() }, framePlayer: { value: player ? 1 : 0 } });
@@ -94,7 +95,7 @@ export class Frame {
       r.setClearColor(black, 0);
       this.pass('distance', made.distance, { solid: made.depth, f_range: [P[10], P[14]] }, S.DISTANCE);
       u.f_depth.value = made.distance.texture; u.drawn.value = made.scene.texture;
-      const mirrors = on.reflect && this.list(this.mirrors), moving = made.motion && this.list(this.movers);
+      const mirrors = on.reflect && this.list(this.mirrors, camera), moving = made.motion && this.list(this.movers);
       if (made.motion) { r.setRenderTarget(made.motion); r.clear(true, false, false); if (moving) r.render(this.movers, camera); u.f_motion.value = made.motion.texture; }
       // 2. Shade from depth.
       const shaded = on.shade && shade ? shade(view) : null;
@@ -155,10 +156,13 @@ export class Frame {
   }
 
   // Brings the stand-ins into line with what they stand for; false when none can be seen.
-  list(scene) {
-    let any = false;
+  list(scene, camera = null) {
+    let any = false; const ball = this.ball ||= new THREE.Sphere(), sides = this.sides ||= new THREE.Frustum();
+    if (camera) sides.setFromProjectionMatrix(M4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of this.parts) {
       if (p.mesh.parent !== scene) continue; let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
+      // Nothing is reflected in what is out of the picture or too far off to show it.
+      if (shown && camera && !p.source.isInstancedMesh) { ball.copy(p.source.geometry.boundingSphere).applyMatrix4(p.source.matrixWorld); shown = ball.distanceToPoint(camera.position) < p.reach && sides.intersectsSphere(ball); }
       p.mesh.visible = shown; if (p.was && (shown !== before || (shown && !p.was.equals(p.source.matrixWorld)))) this.quiet = 0; if (!shown) continue; any = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = p.source.count;
       if (p.was && (p.fresh || this.fresh)) { p.was.copy(p.source.matrixWorld); p.fresh = false; }
     }

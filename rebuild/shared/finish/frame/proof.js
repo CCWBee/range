@@ -3,7 +3,19 @@
 import * as THREE from '../../../../vendor/three.module.js';
 import { Frame, SURFACE, LEVELS } from './frame.js';
 import { Shade } from '../shade/shade.js';
-import { COMMON, shared } from '../../../picture/glsl.js';
+// The last line every material had before the frame took it over: what the new curve is held to in the mid-tones.
+const OLD = `float sat(float x){return clamp(x,0.,1.);}uniform vec2 resolution;
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec4 grade(vec3 c,float a){
+ vec2 q=gl_FragCoord.xy/resolution-.5;
+ c*=1.-.20*smoothstep(.30,1.,length(q*vec2(1.12,.95)));
+ c=min(c*1.05,vec3(9.));c=c*(1.+c*.12)/(1.+c*.24);
+ float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.05)*mix(vec3(.98,1.,1.03),vec3(1.),sat(l*3.2));
+ c=pow(clamp(c,0.,1.),vec3(1./2.2));
+ c=mix(c,c*c*(3.-2.*c),.42);
+ c+=(hash(gl_FragCoord.xy)-.5)*.010;
+ return vec4(c,a);}
+`;
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), canvas = document.getElementById('view');
 const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -114,7 +126,7 @@ function passes(what, samples, after, speed = 0) {
 const checks = {
   // A strip of greys and one of colours, graded here and by the materials' own old last line.
   tone() {
-    reset({}, NONE); const strip = (code) => { const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { ...shared, sky: { value: null }, resolution: { value: new THREE.Vector2(canvas.width, canvas.height) } }, vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `${COMMON}varying vec2 q;void main(){float v=exp2(mix(-9.,2.,q.x));vec3 c=q.y>.5?vec3(v):v*vec3(1.4,.8,.4);${code}}` })); m.frustumCulled = false; s.add(m); return s; };
+    reset({}, NONE); const strip = (code) => { const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { resolution: { value: new THREE.Vector2(canvas.width, canvas.height) } }, vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `${OLD}varying vec2 q;void main(){float v=exp2(mix(-9.,2.,q.x));vec3 c=q.y>.5?vec3(v):v*vec3(1.4,.8,.4);${code}}` })); m.frustumCulled = false; s.add(m); return s; };
     renderer.setRenderTarget(null); renderer.render(strip('gl_FragColor=grade(c,1.);'), camera); const old = pixels();
     frame.render({ scene: strip('gl_FragColor=vec4(c,1.);'), camera, dt: 1 / 60 }); const now = pixels(), w = canvas.width, h = canvas.height, rows_ = [];
     for (let i = 0; i <= 22; i++) { const x = Math.min(w - 1, Math.round(i / 22 * w)), j = (Math.round(h * .75) * w + x) * 4; rows_.push([+(2 ** (-9 + 11 * x / w)).toFixed(4), old[j], now[j]]); }
