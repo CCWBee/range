@@ -103,11 +103,11 @@ const NONE = { shade: false, reflect: false, temporal: false, blur: false, bloom
 const shots = {}; const shoot = (name) => { shots[name] = canvas.toDataURL('image/png'); };
 
 // Eight frames of rounds, rain or nothing past a camera that has stood still for forty, then `after` more without them.
-function passes(what, samples, after) {
+function passes(what, samples, after, speed = 0) {
   const k = new THREE.Matrix4(), fall = (n) => { for (let i = 0; i < rain.count; i++) { k.makeTranslation((i * 7.31 % 30) - 15, (i * 3.77 + 1e4 - n * .15) % 14, camera.position.z - 12 - i * 5.19 % 25); rain.setMatrixAt(i, k); } rain.instanceMatrix.needsUpdate = true; };
-  reset({ samples }, { ...NONE, temporal: true }); Object.assign(world, { speed: 0, pass: false }); power.value = 0; player.visible = false; put(0); for (let i = 0; i < 40; i++) once();
-  for (let i = 0; i < 8; i++) { rounds.forEach((m) => { m.visible = what === 'rounds'; m.position.set(-30 + i * 8, 6 + m.userData.i * 5, camera.position.z - 75); }); rain.visible = what === 'rain'; fall(i); once(); }
-  rounds.forEach((m) => { m.visible = false; }); rain.visible = false; for (let i = 0; i < after; i++) once();
+  reset({ samples }, { ...NONE, temporal: true }); Object.assign(world, { speed: 0, pass: false }); power.value = 0; player.visible = false; put(0); const go = () => { if (speed) put(world.t + 1 / 60); once(); }; world.speed = speed; for (let i = 0; i < 40; i++) go();
+  for (let i = 0; i < 8; i++) { rounds.forEach((m) => { m.visible = what === 'rounds'; m.position.set(-30 + i * 8, 6 + m.userData.i * 5, camera.position.z - 75); }); rain.visible = what === 'rain'; fall(i); go(); }
+  rounds.forEach((m) => { m.visible = false; }); rain.visible = false; for (let i = 0; i < after; i++) go();
 }
 
 // ---- the checks ------------------------------------------------------------------------------------
@@ -134,7 +134,8 @@ const checks = {
       out[samples] = { behind: apart(live, never, [at - .32, .5, at - .05, .75]), horizon: apart(live, never, [at - .32, .585, at - .05, .63]), ahead: apart(live, never, [at + .08, .5, at + .33, .75]), itself: apart(live, alone, own).mean, blind: apart(blind, alone, own).mean }; }
     return { ok: Object.values(out).every((o) => o.horizon.mean < .8 && o.ahead.most < 6 && o.itself < o.blind * .6), ...out };
   },
-  // Things in the air that cannot be followed, past a camera that does not move at all, when the history is kept longest.
+  // Things in the air that cannot be followed, past a camera that does not move at all, when the history is kept longest,
+  // and past one that rolls.
   // What stays once they have gone by is measured against the same view that never had them: on
   // plain sky, over the whole picture, and in how much warmer the horizon is where the orange rounds crossed it. There the picture
   // begins again behind them, so for some ten frames single pixels differ both ways, which no colour of theirs would do.
@@ -142,8 +143,9 @@ const checks = {
     const out = {}, w = canvas.width, h = canvas.height, warmer = (a, b) => { let s = 0, n = 0; for (let y = Math.floor(h * .55); y < h * .6; y++) for (let x = Math.floor(w * .2); x < w * .7; x++) { const i = (y * w + x) * 4; s += a[i] - b[i] - a[i + 2] + b[i + 2]; n++; } return +(s / n).toFixed(3); }; for (const samples of [0, 4]) {
       const go = (what, after) => { passes(what, samples, after); if (after === 1) shoot(`passing-${what}-${samples}`); return pixels(); }, r = {};
       for (const after of [1, 12]) { const none = go('nothing', after); for (const what of ['rounds', 'rain']) { const p = go(what, after); r[`${what} ${after}`] = { sky: apart(p, none, [0, .62, 1, 1]).most, whole: apart(p, none), warmer: warmer(p, none) }; } }
-      out[samples] = r; }
-    return { ok: Object.values(out).every((o) => Math.abs(o['rounds 1'].warmer) < .06 && ['rounds', 'rain'].every((n) => o[`${n} 1`].sky <= 9 && o[`${n} 1`].whole.mean < .15 && o[`${n} 12`].whole.most <= 26)), ...out };
+      // The same from a camera that rolls forward.
+      passes('nothing', samples, 1, 20); const none = pixels(); passes('rounds', samples, 1, 20); r.rolling = warmer(pixels(), none); out[samples] = r; }
+    return { ok: Object.values(out).every((o) => Math.abs(o['rounds 1'].warmer) < .06 && Math.abs(o.rolling) < .06 && ['rounds', 'rain'].every((n) => o[`${n} 1`].sky <= 9 && o[`${n} 1`].whole.mean < .15 && o[`${n} 12`].whole.most <= 26)), ...out };
   },
   // Shade made from this frame's own depth: darker at the foot of things, nothing taken from lamps and nozzles, and one
   // picture with the shade switched off as with none given.

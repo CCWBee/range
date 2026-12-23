@@ -132,11 +132,11 @@ vec4 before(vec2 uv){
  vec4 s=textureLod(held,b,0.)*m.x*m.y+textureLod(held,vec2(b.x,a.y),0.)*m.x*w0.y+textureLod(held,vec2(a.x,b.y),0.)*w0.x*m.y+textureLod(held,vec2(d.x,b.y),0.)*w3.x*m.y+textureLod(held,vec2(b.x,d.y),0.)*m.x*w3.y;
  return s/(m.x*m.y+m.x*w0.y+w0.x*m.y+w3.x*m.y+m.x*w3.y);}
 void main(){
- ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(f_size)-1,best=p;float near_=1e9;vec4 c=texelFetch(fresh_,p,0);vec3 m=vec3(0.),mm=vec3(0.),lo=vec3(1e9),hi=vec3(-1e9),here=vec3(0.);float n=0.,cover=0.;
+ ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(f_size)-1,best=p;float near_=1e9;vec4 c=texelFetch(fresh_,p,0);vec3 m=vec3(0.),mm=vec3(0.),lo=vec3(1e9),hi=vec3(-1e9),here=vec3(0.);float n=0.,cover=0.,most=0.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
   ivec2 o=clamp(p+ivec2(x,y),ivec2(0),top);vec4 raw=texelFetch(fresh_,o,0);vec3 s=split(f_press(raw.rgb));m+=s;
   // The new picture as it would be with the camera unshifted, so that the shift itself does not show.
-  vec2 d=vec2(x,y)+shift;float w=exp(-2.6*dot(d,d));here+=s*w;cover+=clamp(raw.a,0.,1.)*w;n+=w;mm+=s*s;lo=min(lo,s);hi=max(hi,s);
+  vec2 d=vec2(x,y)+shift;float w=exp(-2.6*dot(d,d));here+=s*w;cover+=clamp(raw.a,0.,1.)*w;most=max(most,raw.a);n+=w;mm+=s*s;lo=min(lo,s);hi=max(hi,s);
   float z=texelFetch(f_depth,o,0).r;if(z<near_){near_=z;best=o;}}
  // An edge goes with the nearer of its two sides. Along one surface a neighbour's own speed would shift the picture a
  // little every frame, so there each pixel keeps its own.
@@ -146,8 +146,9 @@ void main(){
  // What a mover has just left has no history of its own, only the mover's, so it begins again.
  float had=texelFetch(held,ivec2(uv*f_size),0).a,age=had<0.&&!mover?0.:floor(abs(had));
  // The same where smoke, a round or a raindrop was over it and has gone: its light is still in the history, and beside
- // lamps or a broken horizon the clipping alone would let it stay.
- age*=1.-clamp((fract(abs(had))/.9-cover)*4.-.05,0.,1.);
+ // lamps or a broken horizon the clipping alone would let it stay. Not where some is still beside it: the edge of a flame
+ // that flies with the camera would lose its smoothing.
+ age*=1.-clamp((fract(abs(had))/.9-most-.12)*5.,0.,1.);
  float speed=length(v*f_size);m/=9.;vec3 e=sqrt(max(vec3(0.),mm/9.-m*m))*mix(1.5,1.,min(1.,speed*.5));lo=max(lo,m-e);hi=min(hi,m+e);
  vec3 h=split(f_press(max(before(uv).rgb,vec3(0.)))),mid=.5*(lo+hi),half_=.5*(hi-lo)+1e-5,o=h-mid,r=abs(o/half_);
  // While the camera and everything in view stand still, a wire thinner than a pixel is missed by most frames, so the
