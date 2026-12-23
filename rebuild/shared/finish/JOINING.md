@@ -15,3 +15,59 @@ The decisions here are the joining agent's own and open to change by anyone with
 4. **Alpha** of a solid material is the share of its light that came from the sky. Where a material uses alpha for coverage
    (plants, the grass margin of the pavement) it stays coverage, and shade falls on all of its light.
 5. **Hand-made streaks stay.** Lamps and flames leave no depth in the scene, so the reflection pass cannot find them.
+6. **The normal level is the default** on a desktop. High costs up to 1 ms more at 1920 x 1080 and is hard to tell apart. `?finish=high` asks for it.
+7. **Only wet slabs reflect**, within 1.5 km, and never the player's own aircraft. The picture holds the top of the aircraft while
+   the water shows its belly, so what could be found was a wheel or a nozzle, and it looked like dirt.
+8. **The glow starts lower and is stronger** (`from .75, strength .3`) than the frame's own setting, which could not be seen here.
+
+## Gains that stand in for light that is not there
+
+The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
+rocks 2.5, field walls 1.7, houses 1.1, grass blades 1.8, aircraft skin 1.55 on scattered and 1.9 on mirrored light, small clouds .78 above and 1.4 below.
+If the ground is painted again under the new light they should all go back to 1.
+
+## What each file group got
+
+Commits on this branch, oldest first. Each may be merged alone after the first two; the shared code in `glsl.js` must come before any object.
+
+| Commit | Files in `rebuild/picture` | What it does |
+| --- | --- | --- |
+| 042a884 | all | brings in the picture branch as it stood, its half-float scene and single last pass included |
+| 4375b17 | none | the light's sky made from `data/sky.webp`; run again when that file changes |
+| a6d7dc6 | `glsl.js`, `main.js` | one sky, `sent()` with the sky's share in alpha, `glowing()`, the finished frame in place of the plain one |
+| ba8e008 | `ground.js`, `stage.js`, parts of `glsl.js`, `main.js`, `models.js`, `lights.js` | pavement in two meshes, concrete and asphalt sets, stand-ins for reflections, its own shade under the aircraft taken out |
+| bd95eae | `models.js` | aircraft, bombs, airfield, rocks and field walls under the shared light, metal and granite sets |
+| 349e3c3 | `town.js` | houses and landmarks under the shared light, four surface sets |
+| e8b39da | `land.js` | turf, heath, sand, asphalt and granite close to |
+| 1be1cc8 | `lights.js` | cars and boats under the shared light, lamps as light laid over |
+| ea9b049 | `ground.js`, `sea.js`, `clouds.js` | grass, foam and cloud brought to the same level |
+| a7e27b6 | `main.js` | a switch for every part, a film and a timing trial |
+| 91a05ab | `main.js` | the reflecting stand-in passes the depth test (it never did before) |
+| ba3cdf1 | `ground.js` | a choice between two surfaces that a browser accepts |
+| 409f286, a8b12cb | `ground.js`, `land.js` | the near surface stops where it cannot be seen |
+| 150b1d2, 59e23ff | `main.js` | the normal level, and the glow |
+| c3d09a8 | `land.js`, `paving.js`, `main.js` | land and pavement come back after a lost graphics context |
+
+Conflicts to expect: `glsl.js` (the old `skyAt`, `fill` and the `sky` uniform are gone), the end of every fragment shader (it must call
+`sent()` or `glowing()`), and `main.js` where the frame is made.
+
+## Rules for a new object
+
+- Solid: `material({ surfaced: true, ... })`, light from `dayLight`, last line `gl_FragColor=sent(sky light, its own light, wp)`.
+- A choice between two `Surface` values is an `if`, never `?:`. The offline compiler takes it and WebGL does not.
+- `matAt` stops at a pixel of 15 to 25 cm. Past that it costs and shows nothing.
+- Laid over the picture: the `OVER` or `GLOWING` blend, and alpha says how much of the pixel it covers.
+- Something that moves by itself: `finish.add(object, { moves: true })`.
+
+## Still on the bridge
+
+- Plants keep the light baked into their atlas, and shade falls on all of it.
+- Grass blades, sea, cloud and spray take their light from the one sky but not from `dayLight`. The sea keeps its own mirror sum.
+- The sea has no screen reflections, and cars and boats do not tell the frame how they move.
+- Lamps leave no depth, so the wet ground shows lit windows and hangars but not runway lamps, apart from the streaks drawn by hand.
+
+## Switches
+
+`?finish=off|phone|normal|high` and `?off=light,materials,shade,reflect,temporal,blur,bloom,exposure`; the same names in `slice.set({...})`.
+`tools/picture_shots.mjs --each` photographs them, `--trial` times them, `--rough` changes the size and loses the context.
+`light` turns off its reflections only; `finish=off` is the old last pass over the new light, not the old picture.
