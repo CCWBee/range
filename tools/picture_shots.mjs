@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2]] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -23,7 +23,7 @@ const server = createServer((q, r) => {
   const zip = /html|js|json|svg|bin/.test(ext); sent += body.length; files.push([path.relative(root, p), body.length]);
   r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': body.length, 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
 });
-await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}`;
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/rebuild/picture/index.html?tier=${tier}${arg('--query', '')}`;
 
 const shared = process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href;
 const { chromePath } = await import(shared + 'cdp.mjs');
@@ -90,6 +90,24 @@ try {
     for (const v of (arg('--views', '')).split(',').filter(Boolean)) {
       const [name, ...n] = v.split(':'); try { report.views[name] = await run(`slice.view(${n.join(',')})`); png(name, await run('slice.grab("image/jpeg",.93)')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
     }
+    // The same views with each effect off by itself, standing still and as the last frame of a flight.
+    const each = arg('--each', '').split(',').filter(Boolean), swing = { at: [11.3, 3.2, -1300], heading: 1, pitch: 4, speed: 80, gear: 1, power: 1.12, swing: 62 };
+    if (each.length) {
+      const views = [...arg('--poses', 'ramp,takeoff,cloud,bomb,landing,coast-low,town-far').split(',').filter((n) => n && n !== 'none').map((n) => [n, n]), ...arg('--views', '').split(',').filter(Boolean).map((v) => { const [n, ...k] = v.split(':'); return [n, k.map(Number)]; }), ...(flag('--swing') ? [['swing', swing]] : [])];
+      for (const [name, at] of views) {
+        const still = typeof at === 'string' ? `slice.pose('${at}')` : Array.isArray(at) ? `slice.view(${at})` : `slice.follow(${JSON.stringify(at)})`;
+        for (const off of ['', ...each]) {
+          try {
+            if (off) await run(`slice.set({${off}:false})`);
+            if (flag('--still')) { await run(still); png(`${name}-still${off && '-no-' + off}`, await run('slice.grab("image/jpeg",.95)')); }
+            if (flag('--moving')) { await run(`slice.film(${JSON.stringify(at)})`); png(`${name}-moving${off && '-no-' + off}`, await run('slice.last')); }
+            if (off) await run(`slice.set({${off}:true})`);
+          } catch (e) { report.views[`${name} ${off}`] = { error: String(e.message) }; failed = true; }
+        }
+        console.log('each', name); save();
+      }
+    }
+    if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }
