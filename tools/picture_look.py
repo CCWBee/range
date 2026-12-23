@@ -24,6 +24,7 @@ def G(name):
         at = dll.wglGetProcAddress(('gl' + name[0].upper() + name[1:]).encode())
         f = Call(at) if at and at > 3 else getattr(dll, 'gl' + name[0].upper() + name[1:]); known[name] = f
     return f
+for always in (0x8DB9, 0x884F): G('enable')(always)     # a page's colours are encoded on writing and its cubes have no seams
 F, D, V = ctypes.c_float, ctypes.c_double, ctypes.c_void_p
 def geti(name, *args): v = ctypes.c_int(); G(name)(*args, ctypes.byref(v)); return v.value
 objects, images = {0: 0}, {}; flipped = [False]
