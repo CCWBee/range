@@ -126,7 +126,7 @@ void matCorners(vec2 q,out ivec2 v[3],out vec3 near){
 // A set laid on a plane: p in metres, its steps from pixel to pixel, and the plane's two axes. Patches a little over half
 // a square across are each taken from a place and a turn of their own, and where they meet the higher one shows.
 Surface matAt(int kind,vec2 p,vec2 dx,vec2 dy,vec3 X,vec3 Y){
- float level=matLevelOf(kind,dx,dy);if(level>9.6)return matMean(kind);
+ Surface s=matMean(kind);float level=matLevelOf(kind,dx,dy);if(level<=9.6){
  vec4 form=MAT_FORM[kind],lay=MAT_LAY[kind];float size=form.x;vec3 fact=matFact(kind,level);
 #ifdef MAT_PLAIN_TILES
  vec4 a=textureGrad(matColour,vec3(p/size,kind),dx/size,dy/size),b=textureGrad(matData,vec3(p/size,kind),dx/size,dy/size);vec2 slope=(b.xy-128./255.)*2.*form.w;b.z*=b.z;b.z*=b.z;
@@ -135,7 +135,7 @@ Surface matAt(int kind,vec2 p,vec2 dx,vec2 dy,vec3 X,vec3 Y){
  for(int i=0;i<3;i++){
   if(near[i]<.07)continue;
   vec3 r=vec3(matHash(v[i],kind)&65535u)/65536.;float t=(r.z-.5)*6.2831853*lay.x;way[i]=vec2(cos(t),sin(t));
-  if(lay.y>0.)uv[i]=vec3(p/size+floor(r.xy/lay.yz)*lay.yz,kind);
+  if(lay.y>0.)uv[i]=vec3(p/size+floor(r.xy/max(lay.yz,vec2(1e-4)))*lay.yz,kind);
   else{vec2 q=p-vec2(float(v[i].x)+.5*float(v[i].y),float(v[i].y)*.8660254)*size*.6;uv[i]=vec3(vec2(way[i].x*q.x-way[i].y*q.y,way[i].y*q.x+way[i].x*q.y)/size+r.xy,kind);}
   vec2 u=vec2(way[i].x*dx.x-way[i].y*dx.y,way[i].y*dx.x+way[i].x*dx.y)/size,o=vec2(way[i].x*dy.x-way[i].y*dy.y,way[i].y*dy.x+way[i].x*dy.y)/size;
   c[i]=textureGrad(matColour,uv[i],u,o);float n=near[i]-.07;w[i]=n*n*n*exp2(7.*(c[i].a-.5));
@@ -144,7 +144,7 @@ Surface matAt(int kind,vec2 p,vec2 dx,vec2 dy,vec3 X,vec3 Y){
  for(int i=0;i<3;i++){
   if(w[i]<.004)continue;
   vec2 u=vec2(way[i].x*dx.x-way[i].y*dx.y,way[i].y*dx.x+way[i].x*dx.y)/size,o=vec2(way[i].x*dy.x-way[i].y*dy.y,way[i].y*dy.x+way[i].x*dy.y)/size;
-  vec4 d=textureGrad(matData,uv[i],u,o);vec2 s=(d.xy-128./255.)*2.*form.w;d.z*=d.z;d.z*=d.z;a+=w[i]*c[i];b+=w[i]*d;slope+=w[i]*vec2(way[i].x*s.x+way[i].y*s.y,way[i].x*s.y-way[i].y*s.x);
+  vec4 d=textureGrad(matData,uv[i],u,o);vec2 g=(d.xy-128./255.)*2.*form.w;d.z*=d.z;d.z*=d.z;a+=w[i]*c[i];b+=w[i]*d;slope+=w[i]*vec2(way[i].x*g.x+way[i].y*g.y,way[i].x*g.y-way[i].y*g.x);
  }
 #endif
   // A painted sheet keeps where its paint is gone in the place of occlusion.
@@ -152,13 +152,14 @@ Surface matAt(int kind,vec2 p,vec2 dx,vec2 dy,vec3 X,vec3 Y){
 #ifdef MAT_NO_SPREAD
  b.z=max(b.z-fact.y,.0004);fact.y=0.;
 #endif
- return Surface(a.rgb,X*slope.x+Y*slope.y,b.z,fact.y,chip,b.w,form.y+a.a*form.z,fact.x,MAT_FACT[kind*11+10].x,0.);}
+ s=Surface(a.rgb,X*slope.x+Y*slope.y,b.z,fact.y,chip,b.w,form.y+a.a*form.z,fact.x,MAT_FACT[kind*11+10].x,0.);}
+ return s;}
 // On level ground, with x and z of the world.
 Surface matGround(int kind,vec2 p){return matAt(kind,p,dFdx(p),dFdy(p),vec3(1,0,0),vec3(0,0,1));}
 Surface matMix(Surface a,Surface b,float w){return Surface(mix(a.base,b.base,w),mix(a.grad,b.grad,w),mix(a.rough4,b.rough4,w),mix(a.spread,b.spread,w),mix(a.metal,b.metal,w),mix(a.occ,b.occ,w),mix(a.height,b.height,w),mix(a.lost,b.lost,w),mix(a.deep,b.deep,w),mix(a.water,b.water,w));}
 // On a shape that faces every way: from up to three sides, by the way the surface faces. y is up.
 Surface matRound(int kind,vec3 p,vec3 n){
- vec3 dx=dFdx(p),dy=dFdy(p),w=max(abs(n)-.22,0.);w*=w*w;w/=w.x+w.y+w.z;Surface s;float sum=0.;
+ vec3 dx=dFdx(p),dy=dFdy(p),w=max(abs(n)-.22,0.);w*=w*w;w/=w.x+w.y+w.z;Surface s=matMean(kind);float sum=0.;
  if(w.y>.02){s=matAt(kind,p.xz,dx.xz,dy.xz,vec3(1,0,0),vec3(0,0,1));sum=w.y;}
  if(w.x>.02){Surface t=matAt(kind,p.zy+37.,dx.zy,dy.zy,vec3(0,0,1),vec3(0,1,0));sum+=w.x;if(sum>w.x)s=matMix(s,t,w.x/sum);else s=t;}
  if(w.z>.02){Surface t=matAt(kind,p.xy+71.,dx.xy,dy.xy,vec3(1,0,0),vec3(0,1,0));sum+=w.z;if(sum>w.z)s=matMix(s,t,w.z/sum);else s=t;}

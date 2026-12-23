@@ -29,12 +29,14 @@ vec3 face;vec3 lit(vec3 base,vec3 normal,float rough,float metal,float occ){DayL
 ` : `vec3 face;${STAND_IN}
 #define TILE_LIGHT (fill(N)*2.4)
 `;
-const sky = buildSky(scene), sets = await Materials.load(renderer, { size: +(query.get('size') || 1024) }), names = sets.sets.map((s) => s.name); stage('small sets');
+// The true light is a dusk one. The page is held open a little longer than the game, sky and ground alike, so that a surface can be judged.
+const STOP = day ? '2.4*' : '', sky = buildSky(scene); sky.material.fragmentShader = sky.material.fragmentShader.replace('grade(', `grade(${STOP}`);
+const sets = await Materials.load(renderer, { size: +(query.get('size') || 1024) }), names = sets.sets.map((s) => s.name); stage('small sets');
 
 // How each set stands: level ground, a roof at 40 degrees or a wall. X runs along it and Y climbs it.
 const TILT = { slate: 40, render: 90, metal: 90 }, made = new Map();
 const VERTEX = 'varying vec3 wp;varying vec2 at;uniform vec3 X,Y;void main(){at=position.xy;wp=X*at.x+Y*at.y;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}';
-const HEAD = `varying vec3 wp;varying vec2 at;uniform vec3 X,Y;uniform float wet,slow,part;`, END = ' face=N;gl_FragColor=grade(air(lit(s.base,matNormal(s,N),matRough(s),s.metal,s.occ),wp),1.);}';
+const HEAD = `varying vec3 wp;varying vec2 at;uniform vec3 X,Y;uniform float wet,slow,part;`, END = ` face=N;gl_FragColor=grade(${STOP}air(lit(s.base,matNormal(s,N),matRough(s),s.metal,s.occ),wp),1.);}`;
 const BODY = {
   set: `void main(){vec3 N=normalize(cross(X,Y));if(N.y<-.01)N=-N;float across=length(vec2(length(dFdx(at)),length(dFdy(at))))*.7;Surface s=matAt(KIND,at,dFdx(at),dFdy(at),X,Y);
 #ifdef BARE
@@ -148,5 +150,6 @@ const slice = window.slice = {
   grab: (type = 'image/png', q) => new Promise((r) => canvas.toBlob((b) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }, type, q)),
 };
 await sets.whole; stage('sets'); slice.ready = true;
+if (query.has('quiet')) document.getElementById('set').hidden = true;
 const pick = document.getElementById('set'), show = () => slice.sheet(pick.value);
 if (pick.append) { pick.append(...names.map((n) => new Option(n[0].toUpperCase() + n.slice(1), n))); pick.value = query.get('set') || names[0]; pick.addEventListener('change', show); addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); show(); }); if (!query.has('quiet')) show(); }
