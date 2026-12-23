@@ -50,7 +50,7 @@ uint byte(uint v,int k){return (v>>uint(k*8))&255u;}
 void main(){
  vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V);V/=d;float code=mod(f.w,8.);uint sown=room.x&65535u;float seed=float(sown);
  float a=hash(vec2(seed,1.)),b=hash(vec2(seed,2.)),foot=d*pixel;vec3 c;vec3 glow=vec3(0.);
- vec3 light=fill(N);
+ vec2 fx=dFdx(f.xy),fy=dFdy(f.xy);float occ=1.,rough=.85,win=0.;vec3 pane=vec3(0.);int what=MAT_RENDER;
  if(code<2.5){
   uint coat=byte(room.z,0);float big=step(1.5,code),storeys=float(byte(room.x,2)),rise=max(2.3,f.z/max(1.,storeys));c=walls[coat]*.72*(.82+.32*b);
   if(coat>=6u&&coat<=8u)c*=1.+.30*noise(vec2(f.x*2.2,f.y*4.))*sat(1.5-foot*3.);
@@ -59,14 +59,14 @@ void main(){
   bool sheet=coat>=10u;vec2 bay=vec2(sheet?2.4:2.9,rise),g=vec2(f.x/bay.x,f.y/bay.y),id=floor(g),u=fract(g)-.5;
   float has=step(sheet?.02:.20,hash(id+seed*1.7))*step(f.y,f.z-.2)*step(.3,f.y);
   vec2 half_=sheet?vec2(.40,.33):vec2(.19,.24);vec2 aa=vec2(foot)/bay*.7+.012;
-  vec2 e=(1.-smoothstep(half_-aa,half_+aa,abs(u-vec2(0.,.04))));float win=e.x*e.y*has;
+  vec2 e=(1.-smoothstep(half_-aa,half_+aa,abs(u-vec2(0.,.04))));win=e.x*e.y*has;
   vec2 e2=(1.-smoothstep(half_+.045-aa,half_+.045+aa,abs(u-vec2(0.,.04))));float frame=e2.x*e2.y*has-win;
   uint storey=uint(max(0.,id.y)),h=dice(sown,storey,uint(id.x+512.)>>1),share=storey>0u?byte(room.y,0):byte(room.y,2),level=storey>0u?byte(room.y,1):byte(room.y,3);
   float lit=(h&255u)<share?.35+float(level*(80u+((h>>8)&127u)))/16000.:0.,warm=float(byte(room.z,2))/255.+float(byte(room.z,3))/255.*(float((h>>15)&255u)/127.5-1.);
-  vec3 R=reflect(V,N);vec3 pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.30+vec3(.006);
+  if(coat>=6u&&coat<=8u)what=MAT_GRANITE;if(sheet)rough=.5;
+  vec3 R=reflect(V,N);pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.30+vec3(.006);
   c=mix(c,vec3(.42),sat(frame)*.6*(sheet?0.:1.));
-  light*=mix(.62,1.,sat(f.y/2.2))*mix(.80,1.,sat((f.z-f.y)*1.8));
-  c=c*light;c=mix(c,pane,win*.9);
+  occ=mix(.62,1.,sat(f.y/2.2))*mix(.80,1.,sat((f.z-f.y)*1.8));
   // Curtains, blinds and what stands behind them: no two panes are the same flat square of light.
   float inside=.62+.5*hash(id*5.+seed)*smoothstep(-.3,.25,u.y+.25*hash(id+7.))+.22*step(.5,hash(id*3.+floor(u.x*8.)));
   glow=win*lit*inside*mix(vec3(1.,.47,.15),vec3(.95,.80,.58),sat(warm))*(1.-smoothstep(520.,1000.,d));
@@ -75,10 +75,11 @@ void main(){
   c*=.8+.5*hash(vec2(seed,3.));
   if(code>3.5)c=(roof==4u?vec3(.13,.135,.14):vec3(.080,.080,.080))*(.7+.7*b);
   float rows=sat(1.4-foot*7.);c*=1.+(code<3.5?.16:0.)*rows*sin(f.y*17.)+.22*noise(vec2(f.x*.7,f.y*.7)+seed)*sat(1.5-foot);
-  c*=light;
-  vec3 R=reflect(V,N);float F=.04+.6*pow(1.-sat(-dot(V,N)),4.);c+=skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),5.6)*F*.55;
- }else c=vec3(.13,.09,.07)*(.7+.6*b)*light;
- gl_FragColor=vec4(air(c+glow,wp),1.);
+  what=code>3.5?MAT_ASPHALT:MAT_SLATE;rough=.6;
+ }else c=vec3(.13,.09,.07)*(.7+.6*b);
+ Surface s=matMean(what);if(laid>.5&&foot<.05){vec3 X=normalize(vec3(N.z,0.,-N.x)+vec3(1e-4,0.,0.));s=matAt(what,f.xy,fx,fy,X,cross(N,X));}
+ s=matOver(s,what,c*1.1,rough);DayLight day=dayLight(s.base,matNormal(s,N),N,-V,matRough(s),0.,s.occ*occ);
+ gl_FragColor=sent(mix(day.diffuse+day.specular,pane,win*.9),glow,wp);
 }`;
 
 export function buildHouses(scene, town, { chimneys = true } = {}) {
@@ -137,7 +138,7 @@ export function buildHouses(scene, town, { chimneys = true } = {}) {
   const tall = Math.ceil(count / 128), bits = new Uint32Array(128 * tall * 4); bits.set(town.rooms.subarray(0, count * 4));
   const map = new THREE.DataTexture(bits, 128, tall, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); map.internalFormat = 'RGBA32UI'; map.needsUpdate = true;
   const coats = Object.values(town.districts.walls).map((v) => new THREE.Vector3(...v));
-  const m = material({ vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide, uniforms: { rooms: { value: map }, walls: { value: coats } } }), group = new THREE.Group();
+  const m = material({ surfaced: true, vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide, uniforms: { rooms: { value: map }, walls: { value: coats } } }), group = new THREE.Group();
   for (const o of cells.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(o.n), 3, true));
     g.setAttribute('info', new THREE.Float32BufferAttribute(o.f, 4)); g.setIndex(o.x); g.computeBoundingSphere();
@@ -161,16 +162,17 @@ export function buildLandmarks(scene, { sites, stone, all }, { detail = true } =
     vertexShader: `attribute vec2 kind;varying vec3 wp,wn;flat varying vec2 k;void main(){wp=position;wn=normal;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec3 wp,wn;flat varying vec2 k;uniform vec4 colours[${sites.materials.length}];uniform float homes[${sites.sites.length}],ground[${sites.sites.length}];
 void main(){
- vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V),foot=d*pixel;V/=d;if(dot(N,V)>0.)N=-N;int s=int(k.y+.5);vec4 q=colours[int(k.x+.5)];vec3 c=q.rgb*.75,glow=vec3(0.),light=fill(N),R=reflect(V,N);
+ vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V),foot=d*pixel;V/=d;if(!gl_FrontFacing)N=-N;int s=int(k.y+.5);vec4 q=colours[int(k.x+.5)];vec3 c=q.rgb*.75,glow=vec3(0.),R=reflect(V,N),pane=vec3(0.);float win=0.;
  c*=1.+.10*noise(vec2(wp.x+wp.z,wp.y)*.5);bool glass=q.a<.2;
  if(abs(N.y)<.4&&homes[s]>.5&&k.x<5.5||glass){
   vec2 g=vec2(dot(wp.xz,normalize(vec2(1e-5-N.z,N.x)))/2.7,(wp.y-ground[s])/3.0),id=floor(g),u=fract(g)-.5,aa=vec2(foot)/2.8*.7+.01,e=(1.-smoothstep(vec2(.27,.25)-aa,vec2(.27,.25)+aa,abs(u-vec2(0.,.04))));
   if(glass)e=(1.-smoothstep(vec2(.45,.40)-aa,vec2(.45,.40)+aa,abs(u)));
   // Close to, the rooms that are lit; past a kilometre only the few brightest, so that no floor draws a line.
-  float far=smoothstep(600.,1500.,d),win=e.x*e.y*step(.3,wp.y-ground[s]),h=hash(floor(id*vec2(.5,1.))+k.y*7.);vec3 pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.34+vec3(.006);
-  c=mix(c*light,pane,win*.9);glow=homes[s]*win*step(mix(.68,.93,far),h)*(.25+.75*fract(h*31.))*(1.+.8*far)*mix(vec3(1.,.50,.18),vec3(.95,.82,.62),fract(h*77.))*(1.-.7*smoothstep(1500.,4000.,d));
- }else c=c*light+skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),5.4)*(.03+.4*(1.-q.a)*pow(1.-sat(-dot(V,N)),4.));
- gl_FragColor=vec4(air(c+glow,wp),1.);
+  float far=smoothstep(600.,1500.,d),h=hash(floor(id*vec2(.5,1.))+k.y*7.);win=e.x*e.y*step(.3,wp.y-ground[s]);pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.34+vec3(.006);
+  glow=homes[s]*win*step(mix(.68,.93,far),h)*(.25+.75*fract(h*31.))*(1.+.8*far)*mix(vec3(1.,.50,.18),vec3(.95,.82,.62),fract(h*77.))*(1.-.7*smoothstep(1500.,4000.,d));
+ }
+ DayLight day=dayLight(c*1.1,N,N,-V,q.a,0.,1.);
+ gl_FragColor=sent(mix(day.diffuse+day.specular,pane,win*.9),glow,wp);
 }`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.renderOrder = 1; scene.add(mesh); return mesh;
