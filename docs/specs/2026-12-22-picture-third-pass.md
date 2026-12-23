@@ -121,4 +121,4 @@ Read from the captures after the sky and cloud work, each beside its concept fra
 
 ## Engines in Stage 3
 
-Do the reheat's light on the ground and spray in this stage. Leave the nozzles and flame alone beyond removing the flat disc: the new Typhoon brings its own nozzles, and one engine pass follows it (`docs/specs/2026-12-23-engine-pass.md` in the main checkout).
+Do the reheat's light on the ground and spray in this stage. Leave the nozzles and flame alone beyond removing the flat disc: the new Typhoon brings its own nozzles, and one engine pass follows it (`docs/specs/2026-12-23-engine-pass.md`).

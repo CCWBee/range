@@ -14,7 +14,7 @@ Seen in `out/rebuild/engines-close.jpg` and `out/rebuild/nozzles.jpg`:
 
 1. `picture`: each pipe is a flat yellow disc that fills the nozzle. No depth, no petals, no flame holder.
 2. `land`: a soft halo wider than the nozzle, so light seems to come through its wall.
-3. `light`: the whole back of the jet, fin included, is orange. Its flame is a solid tube of one colour.
+3. `light`: orange lies on the outside of the petals between the two engines, which is the leak, and the back of the jet and the fin are orange too. Its flame is a solid tube of one colour.
 4. In all three the flame starts as a separate object, with a visible step at the lip.
 
 ## What the references show
