@@ -65,7 +65,7 @@ there, and it leaves a trail when the camera is quite still.
 | Level | Samples | Shade | Reflections | History | Blur | Bloom | Exposure |
 |---|---|---|---|---|---|---|---|
 | high | 4 | yes | 56 steps, 8 gathered | yes | 12 taps | yes | yes |
-| normal | 4 | yes | 36 steps, 5 gathered | yes | 8 taps | yes | yes |
+| normal | 4 | yes | 36 steps, 5 gathered | yes | 12 taps | yes | yes |
 | phone | 4 | yes | no | no | no | yes | yes |
 
 ## What it cannot do
