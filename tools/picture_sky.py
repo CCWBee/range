@@ -34,8 +34,8 @@ def slot(az):
 
 # Where the deck's lower edge stands on each heading, in degrees above the horizon: low over the end of the runway, a
 # little higher to its right and again out to the west, and down in the murk everywhere else.
-BROW = np.array([[-180, .5], [-156, .5], [-144, 1.4], [-131, 2.4], [-119, 3.0], [-106, 2.7], [-93, 2.0], [-80, 1.6], [-68, .5], [-36, .5], [-25, 2.0],
-                 [-12, 1.8], [0, 1.2], [9, 2.9], [20, 3.4], [31, 2.9], [45, 2.3], [58, 1.7], [72, .5], [180, .5]], np.float64)
+BROW = np.array([[-180, .5], [-156, .5], [-144, 1.4], [-131, 2.4], [-119, 2.8], [-106, 2.7], [-93, 2.0], [-80, 1.6], [-68, .5], [-36, .5], [-25, 2.0],
+                 [-12, 1.8], [0, 1.2], [9, 2.6], [20, 2.8], [31, 2.6], [45, 2.2], [58, 1.7], [72, .5], [180, .5]], np.float64)
 
 @njit(cache=True)
 def brow(az):
@@ -80,8 +80,8 @@ DULL = np.array([[-0.5, 90, 101, 119], [0.30, 92, 104, 122], [0.9, 95, 108, 127]
 
 # The solid clouds that stand in the openings: middle heading and half width, foot and height in degrees, how wide its heads
 # are, how pale the body is, and a seed. Painted from the far one to the near one.
-SHELVES = np.array([[-23, 17, -.5, 1.55, 2.6, .45, 29], [57, 8, 1.45, .32, .8, .30, 23], [37, 14, 1.75, .75, 1.6, .20, 11], [16, 14, 1.00, 2.70, 3.6, .22, 3], [41, 7, .95, .85, 1.6, .35, 19],
-                    [-86, 15, -.5, 1.45, 2.4, .45, 53], [-106, 15, 1.55, .60, 1.5, .20, 43], [-129, 12, 0.90, 2.00, 3.0, .22, 37]], np.float64)
+SHELVES = np.array([[-23, 17, -.5, 1.55, 2.6, .45, 29], [57, 8, 1.45, .32, .8, .30, 23], [41, 13, 1.45, 1.00, 1.9, .20, 11], [10, 10.5, 0.90, 2.40, 3.2, .22, 3], [47, 7, .80, .75, 1.6, .35, 19], [26, 9, .70, .36, 1.0, .40, 31],
+                    [-86, 15, -.5, 1.45, 2.4, .45, 53], [-94, 10, 1.55, .60, 1.5, .20, 43], [-129, 12, 0.90, 2.00, 3.0, .22, 37]], np.float64)
 
 @njit(cache=True)
 def behind(e, az, open_, glow, fine):
@@ -138,8 +138,13 @@ def render(W, H, img, j0, j1, i0, i1):
             az = (i + 0.5) / W * 360
             sa = np.sin(np.radians(az)); ca = np.cos(np.radians(az))
             open_, glow = slot(az)
-            # The lip is drawn out along the horizon into strands, down to the finest the picture holds.
-            line = brow(az); torn = fbm2(((az + 180) % 360 - 180) / 7.0, e / 0.55, 61, min(6.0, np.log2(7 * W / 720)), 0.60) * sst(0.5, 1.2, line) if e < 2.2 * line else 0.0
+            # The lip is strands drawn out along the horizon, and rounder tatters hanging off them, down to the finest the
+            # picture holds.
+            line = brow(az); torn = 0.0
+            if e < 2.2 * line:
+                a = (az + 180) % 360 - 180; most = np.log2(W / 720)
+                torn = 0.75 * fbm2(a / 7.0, e / 0.55, 61, min(6.0, 2.8 + most), 0.60) + 0.85 * fbm2(a / 2.1 + 0.4 * e, e / 0.70, 67, min(6.0, 1.0 + most), 0.46)
+                torn *= sst(0.5, 1.2, line)
             far = BASE / np.tan(np.radians(line)) * (1 + 0.14 * torn)
             # How near this is to an opening, in degrees up from the deck's edge.
             lively = glow * np.exp(-max(0.0, e - line) / 5.5)
