@@ -73,6 +73,11 @@ Multiply the picture by its red channel, by hand or with `SHADE_GLSL`, which def
 Occlusion stops at 170 m (high), 140 m (normal) or 70 m (phone), and contact at 90, 70 or 40 m, fading over the second half. Past that, and on the sky,
 the factor is exactly 1.
 
+## Cost
+
+Milliseconds a frame on a GTX 1660 at 1920 x 1080, the middle value over five views, aircraft shadow included:
+high 1.3 to 1.7, normal 0.9 to 1.1, phone 0.7 to 0.9.
+
 ## Limits
 
 - Contact and occlusion know only what is on the screen. A tyre hidden behind a box casts no contact shadow, and one leaving the frame loses it.
