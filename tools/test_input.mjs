@@ -138,6 +138,12 @@ const button = (text) => {
   input.suspended = true; asked = 0;
   send('mousedown', { button: 0 });
   assert.equal(asked, 0, 'a click asks for nothing while the view is unavailable');
+  // Nor does a lock that was already on its way end the pause.
+  document.exitPointerLock = () => { document.pointerLockElement = null; send('pointerlockchange'); };
+  document.pointerLockElement = canvas;
+  send('pointerlockchange');
+  assert.equal(document.pointerLockElement, null, 'a late grant is handed back');
+  assert.equal(input.paused, true, 'and the sortie stays paused');
   pass('a pause ends when the lock is granted, not when it is asked for', {});
 }
 

@@ -144,7 +144,9 @@ export class Input {
       this.pendingMouse.y += (event.movementY || 0) * this.sensitivity;
     });
     document.addEventListener('pointerlockchange', () => {
-      if (this.locked) this.setPaused(false);
+      // A lock asked for just before the view was lost is handed back: the pause stays until a click.
+      if (this.locked && this.suspended) this.exitLock();
+      else if (this.locked) this.setPaused(false);
       else if (this.running) { this.gunHeld = false; this.zoomHeld = false; this.setPaused(true); }
     });
     document.addEventListener('pointerlockerror', () => { this.setPaused(true); });
