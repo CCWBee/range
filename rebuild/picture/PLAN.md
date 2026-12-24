@@ -445,3 +445,5 @@ Open to a better reason.
   springs were set again so that it stands level at the same height. It leaves the ground at the same speed and place. Braked mains
   hold .505 where they held .45, or the run would be 11 per cent longer. It turns about a fifth quicker for the same pedal while rolling.
 - Pinned take-off figures in `tools/test_airframes.mjs` were measured again for that: 0.45 m higher, 0.8 m shorter, 0.27 m/s slower after the same time.
+- Measured in one job on the GTX 1660, held poses, 300 frames, 95th percentile, before and after: ramp 13.9 and 13.1 ms, take-off 16.6 and 15.0,
+  cloud 14.1 and 13.6, bomb 10.4 and 10.3, landing 12.7 and 12.8. About 60,000 more triangles, 30 to 46 fewer draw calls, 1.4 MB more to fetch.
