@@ -102,7 +102,7 @@ void main(){
  // streak: long towards the eye and narrow across, bright and close in standing water, wide and dim on the damp skin,
  // cut where a joint is open. The flame behind the pipe is a fainter lamp of the same kind.
  if(power>.01){
-  float lie=clamp(wet*1.1,.25,1.);float pale=dot(own_.base,vec3(.25,.6,.15))/.055;vec3 c0=own_.base/sqrt(1.+pale*pale),E=-V,own=vec3(0.);
+  float lie=clamp(wet*1.1,.25,1.);float pale=dot(own_.base,vec3(.25,.6,.15)),c0=pale/sqrt(1.+pale*pale/.0011);vec3 E=-V,own=vec3(0.);
   // The film is never flat: a fine ripple, combed across the streak by the blast, breaks it into glints.
   vec2 ripple=(vec2(noise(wp.xz*vec2(2.3,3.7)+vec2(0.,time*7.)),noise(wp.xz*vec2(2.9,4.6)+vec2(time*3.,time*11.)))*sat(1.5-fz*4.)+.6*vec2(noise(wp.xz*vec2(9.,12.)),noise(wp.xz*vec2(11.,14.)+time*9.))*fine)*mix(.024,.030,pool);
   for(int i=0;i<2;i++)for(int j=0;j<3;j++){
@@ -115,8 +115,8 @@ void main(){
    own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-.55*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
    if(j<2){
     // On the dry the light of the fire itself, which goes no wider than the tail. Paint takes little more of it than the
-    // concrete beside it, with no step between the two, or the centre line becomes a third streak.
-    float wide=dot(q.xz,side);own+=give*vec3(1.,.27,.035)*c0*1.5*max(.05,L.y)/(1.+r2*.11+wide*wide*.10);}
+    // concrete beside it, whatever its colour, or a white or yellow line becomes a third streak.
+    float wide=dot(q.xz,side);own+=give*vec3(1.,.27,.035)*c0*1.75*max(.05,L.y)/(1.+r2*.11+wide*wide*.10);}
   }
   // Towards the eye the streak breaks up and is gone before the foot of the picture.
   lamp=power*own*FIRE*smoothstep(8.,14.,d)*smoothstep(-.03,.07,gl_FragCoord.y/resolution.y);
