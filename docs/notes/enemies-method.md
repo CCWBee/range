@@ -1,7 +1,7 @@
 # Making a traffic aircraft
 
 One aircraft is one module, `tools/enemy_<name>.py`, its files `assets/enemies/<name>.*`, and its sources
-`docs/notes/enemies-sources-<name>.md`. The shared files know no aircraft and need no edit to take another. The MiG-15 is the worked example.
+a section of `docs/notes/enemies-sources.md`. The shared files know no aircraft and need no edit to take another. The MiG-15 is the worked example.
 
     python tools/enemy_<name>.py --draft --out DIR     a quick look, about a minute; leave both options off for the real one
     python tools/enemy_sheet.py <name> [--folder DIR --out DIR] --set all
@@ -29,7 +29,8 @@ on the chart, its normals and its material through every cut, so an intake is a 
 - `pivot` is `{point, axis, range}`; the part is stored about that point. `breaks` is `{'away': [x, y, z]}`, the way it goes.
 - `show`: `always`; `still` for blades at rest and `spin` for the `disc` that takes their place; `broken` for what only a wreck shows.
 - The far level is one part called `all`, so `far_<name>`. The others are `<name>_<part>` and `mid_<name>_<part>`. Middle keeps every part that comes away.
-- A `disc` wants a material of its own with `opacity`, and its part in `CHECK['open']`.
+- A `disc` carries a picture of its own, uv 0 to 1 over the circle. The module's `pictures()` returns it by name, made with `whirl`, blur in the alpha; its material names it as `map` with
+  `transparent`, and its part goes in `CHECK['open']`. No corners show, and the far level can have it for a few triangles.
 
 A chart named `sw:<finish>` is a flat finish from `FINISHES`: no texels, shading in the corners. Use it for anything small. The atlas is
 shared by all three levels, so name a chart the same in each.
@@ -40,6 +41,7 @@ shared by all three levels, so name a chart the same in each.
 catches every chart that begins so. Fields `c.x c.y c.z c.run c.across` are arrays; build other fields from them, such as the share of the chord. Tools: `patches`, `joint`,
 `rivets`, `cut`, `door`, `vent`, `hole`, `coat`, `stamp`, `soot`, `wear` (last), `torn`; `red_star`, `lettering`. Relief and
 roughness carry the lines, colour only a little. `heat(c)` says where it burned, 0 to 1; the scorched set follows from it.
+`c.noise` goes by the chart, so it stretches and turns with it; `c.burn` goes by place on the aircraft, one size everywhere. Use the second for burns, and wherever a chart is squeezed.
 
 ## The module
 
@@ -55,7 +57,9 @@ roughness carry the lines, colour only a little. `heat(c)` says where it burned,
 | `MIDDLE`, `CLOSE`, `BREAKS`, `OLD` | where the sheets look; every asset of the present model with its place, for the sheet beside it and for the test that none of its corners is in the new one |
 
 `CHECK`: `length`, `span`, `height` (each optional but the sheets need the first two), `tolerance`, `budget` and `draws` for each level, `away` (parts that come off), `open`
-(parts not closed), `apart` (metres the sheet pulls them), `oneSided` (boxes, low corner then high, where the sides differ on purpose). Where blades reach past the
+(parts not closed), `apart` (metres the sheet pulls them), `oneSided` (boxes, low corner then high, where the sides differ on purpose).
+`memory` caps the megabytes of sheets a desktop, a phone and a burnt aircraft load; `also` holds a second published length, with boxes to leave out. `ATTACH['viewing']` gives the hit camera's distance and where the
+far level may begin. No piece left on the body may touch nothing, and a wire holds nothing up. Where blades reach past the
 body, `measure` names the parts the size is taken of, and `far` gives the far level its own sizes.
 
 ## What went wrong here
