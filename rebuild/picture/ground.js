@@ -32,7 +32,7 @@ void main(){
  // Slopes are taken before anything branches: inside a branch they are undefined along its edge.
  vec3 ax=dFdx(wp),ay=dFdy(wp),t=vec3(0.),m=vec3(0.);bool slabs=k<.5;if(slabs)paving(wp.xz,ax.xz,ay.xz,fx,fz,t,m);
  float h=m.r*.08;vec2 e=vec2(dFdx(h),dFdy(h));
- vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,edge=0.,grit=0.,paint=0.,seam=0.,shine=0.,mirror_=0.;
+ vec3 c;vec2 tilt=vec2(0.);float film,pool,rough,edge=0.,grit=0.,paint=0.,seam=0.,shine=0.,mirror_=0.,speckle_=0.;
  // On the aprons, from here on, the water stands flatter and mirrors more plainly than on the runway.
  float parked=smoothstep(75.,105.,wp.x);
  if(slabs){
@@ -51,7 +51,7 @@ void main(){
   // Round each pool a wide margin only darkens; the mirror comes in over it slowly, and is uneven all the way through.
   shine=smoothstep(.27,.58,level);pool=smoothstep(.485,.575,m.b+.045*speckle+.03*thread);pool=max(pool,parked*smoothstep(.47,.55,level));mirror_=clamp(.72+.58*thread+.28*speckle+.20*h1*far+.25*(lane-.4),.22,1.35);
   float grain=fine>0.?noise(wp.xz*23.)*fine+.6*noise(wp.xz*61.)*sat(1.5-fz*40.):0.;c*=1.+.16*grain;
-  c*=(1.-mix(.55,.20,paint)*smoothstep(.12,.42,level))*(1.+.15*h2*far);rough=mix(.34,.10,shine)*(1.+.2*grain);
+  c*=(1.-mix(.55,.20,paint)*smoothstep(.12,.42,level))*(1.+.15*h2*far);rough=mix(.34,.10,shine)*(1.+.2*grain);speckle_=speckle+.5*grain;
   // A joint is open and lets the water down.
   float joint=min(part.x,part.y),wide_=.018+max(fx,fz*.5)*.7;seam=max((1.-smoothstep(.30,.46,m.g))*(1.-paint),(1.-smoothstep(wide_*.4,wide_,joint))*sat(.045/wide_*1.6))*(1.-.45*pool);
   tilt=vec2(h1,h2)*.022*far*(1.-pool*.8);
@@ -70,7 +70,7 @@ void main(){
  // the air, so the mean of the set is enough.
  int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c,vec3(.95)),mix(.62,.9,sat(rough*2.)));
  // The level is made up on the light and not on the colour, where bright paint would run into white and lose its wear.
- float lift=mix(2.05,2.3,paint);
+ vec3 lift=mix(vec3(2.05),mix(2.3,3.3,smoothstep(60.,150.,d))*mix(vec3(1.),vec3(1.10,1.,.88),smoothstep(60.,150.,d)),paint);
  vec3 up=vec3(0.,1.,0.);
  // What the water gives back: the sky, drawn out by the roughness of the film and gathering to a mirror where water stands.
  rough=mix(rough,.02,pool);
@@ -95,6 +95,10 @@ void main(){
  // aprons: they mirror the plain sky with its own colours, and buildings stand in it.
  vec3 R=reflect(V,N),band=skyAt(normalize(vec3(R.x,length(R.xz)*.05,R.z)),5.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.95,1.,1.08),band,.35);
  s=mix(s,max(s,band),.55*(1.-parked)*(1.-smoothstep(.06,.55,cosine)));
+ // Where water stands, or lies in the lanes the wheels keep smooth, it gives back the low sky at its full range, and those few
+ // places are far brighter than the damp concrete round them.
+ float bright_=(1.-parked)*(1.-paint*.6)*smoothstep(.84,1.16,mirror_*mix(.72,1.12,max(shine*.8,pool))+.16*speckle_)*max(shine*.75,pool)*mix(.30,1.,smoothstep(35.,170.,d));
+ s*=1.+1.9*bright_*vec3(1.03,1.,.95);
  c=(dry.diffuse*lift+dry.specular*.35*(1.-film))*(1.-F)+s*laid_;c*=covered/max(1e-3,own_.occ);
  c*=1.-.34*seam*(1.-paint);
  vec3 lamp=vec3(0.);float wet=max(film*.8,pool);
@@ -163,7 +167,7 @@ void main(){
  // A blade narrower than a pixel is drawn a pixel wide.
  q.xz*=max(1.,d*pixel/.055);q.x+=tip*tip*(.22+.10*sin(time*1.7+o.x*.21+o.y*.13));
  wp=vec3(o.x,-.06,o.y)+q*size*vec3(1.6,1.,1.6);up=tip;tone=seat.z*.5+seat.w*.5;gl_Position=size<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.084,.073,.038),mix(vec3(.100,.090,.043),vec3(.158,.134,.073),tone*tone),up);gl_FragColor=vec4(air(c*vec3(1.12,1.,.82)*fill(vec3(0.,1.,0.))*3.7*mix(.62,1.,up),wp),1.);}`,
+    fragmentShader: `varying vec3 wp;varying float up,tone;void main(){vec3 c=mix(vec3(.084,.073,.038),mix(vec3(.100,.090,.043),vec3(.158,.134,.073),tone*tone),up);gl_FragColor=vec4(air(c*vec3(1.12,1.,.82)*fill(vec3(0.,1.,0.))*2.75*mix(.62,1.,up),wp),1.);}`,
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2.4; scene.add(mesh);
   const [x, z, size] = place.verge;

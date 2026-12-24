@@ -109,6 +109,8 @@ void main(){
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
  // The cover lets more of the day through in one place than in the next, over kilometres.
  c*=1.+.42*fbm(wp.xz*.00031+2.,3);
+ // Wet heath and turf soak up what light there is near the eye; far off the damp air between has lifted them.
+ c*=mix(1.,mix(.62,1.10,smoothstep(300.,2600.,d)),smoothstep(.30,.52,chroma)*(1.-smoothstep(.45,.8,wet)));
  c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.66);lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.66);
  gl_FragColor=sent(c,lamp,wp);
 }`;

@@ -162,7 +162,7 @@ void main(){
     float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
     // The small lumps catch the light on the side it comes from.
     float lump=fine;if(t<4000.)lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;float lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
-    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.27+1.60*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.12;
+    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.64+.70*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.26;
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
     l*=1.+deep*by*(1.9*torn-.55);l+=by*(1.-.75*room)*(over*(.30+.55*deep+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*(.10+.16*deep))*mix(.6+.6*torn,.15+1.15*torn,deep);
