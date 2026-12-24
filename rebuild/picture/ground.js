@@ -47,15 +47,17 @@ void main(){
   if(abs(on_.x)<23.5&&on_.y>-125.&&on_.y<1560.){
    // On the runway wheels have worn two shallow tracks and the water stands in those, in sheets with a clear edge that the camber
    // draws across the track, and in thin threads that run on for a hundred metres. Between them the concrete is only damp, and so is the ground between the threshold's bars.
-   float u=on_.x+1.1*noise(vec2(on_.y*.017,3.5))+.45*noise(vec2(on_.y*.071,on_.x*.05)),side=u<0.?31.:0.,a=abs(u);
+   float u=on_.x+1.1*noise(vec2(on_.y*.017,3.5))+.45*noise(vec2(on_.y*.071,on_.x*.05)),a=abs(u);
    lane=exp(-pow((a-8.6)/4.2,2.))+.38*exp(-pow((a-20.5)/2.2,2.));
-   vec2 p=vec2(u*.12+side,on_.y*.085),q=vec2(u*.60+side,on_.y*.022);
-   float sheet=fbmOver(p,5,max(span_.x*.12,span_.y*.085)),run=fbmOver(q,4,max(span_.x*.60,span_.y*.022));
+   vec2 p=vec2(u*.12+31.,on_.y*.085),q=vec2(u*.78+31.,on_.y*.019);
+   float sheet=fbmOver(p,5,max(span_.x*.12,span_.y*.085)),run=fbmOver(q,4,max(span_.x*.78,span_.y*.019));
    thread=1.-smoothstep(0.,.05+span_.x*.35,abs(run+.12));thread*=sat(1.3-span_.x*1.2);
    // Close to, the sheets are torn at the edge by the grain of the concrete and are not drawn out.
-   float torn=fbmOver(on_*vec2(.95,.42)+side,4,max(span_.x*.95,span_.y*.42));
-   float stand=.80*lane-.06+.66*sheet+.80*run+.36*torn+.5*(m.b-.42)+far*(.34*h0+.16*group)+.12*thread*lane-.42*smoothstep(38.,48.,on_.y)*(1.-smoothstep(82.,98.,on_.y));
+   float torn=fbmOver(on_*vec2(.95,.42)+31.,4,max(span_.x*.95,span_.y*.42));
+   float stand=.80*lane-.06+.46*sheet+.95*run+.42*torn+.5*(m.b-.42)+far*(.34*h0+.16*group)+.12*thread*lane-.42*smoothstep(38.,48.,on_.y)*(1.-smoothstep(82.,98.,on_.y));
    water=.26*smoothstep(-.35,.30,stand)+.40*smoothstep(.12,.64,stand)+.34*smoothstep(.60,.78,stand);core=smoothstep(.62,.80,stand);speckle=.6*sheet+.6*torn;
+   // Even standing water is not one flat sheet: it is ruffled and thin in places, so the bright of it comes and goes.
+   core*=.42+.58*smoothstep(-.32,.38,.8*run+.9*torn);
    level=.20+.10*smoothstep(-.5,.1,stand)+.34*water;
   }else{
   // Water is dragged down the field by wheels and wind, in torn threads a few metres long, never in one long band.
@@ -88,7 +90,7 @@ void main(){
  // the air, so the mean of the set is enough.
  int what=k>.5?MAT_ASPHALT:MAT_CONCRETE;Surface own_=matOver(matMean(what),what,min(c,vec3(.95)),mix(.62,.9,sat(rough*2.)));
  // The level is made up on the light and not on the colour, where bright paint would run into white and lose its wear.
- vec3 lift=mix(vec3(2.05),mix(2.3,6.8,away)*vec3(1.30,1.,.90),paint);
+ vec3 lift=mix(vec3(2.05),mix(2.3,5.6,away)*vec3(1.30,1.,.90),paint);
  // Close behind the fires paint shines no more than the wet it lies in, or a white line stands between their two streaks.
  float heat=0.;if(power>.01){vec3 q=.5*(fires[0]+fires[1])+aft*9.-wp;heat=power*exp(-dot(q,q)/220.);lift*=1.-.78*heat*paint;}
  vec3 up=vec3(0.,1.,0.);
@@ -136,7 +138,7 @@ void main(){
    vec2 tight=vec2(.016+bulb,.060+bulb),loose=vec2(.048+bulb,.21+bulb);vec2 a_=v/tight,b_=v/loose;
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
-   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-mix(.55,.12,heat)*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
+   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-mix(.55,0.,min(1.,heat*2.5))*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
    if(j<2){
     // On the dry the light of the fire itself, which goes no wider than the tail. Paint takes little more of it than the
     // concrete beside it, whatever its colour, or a white or yellow line becomes a third streak.
