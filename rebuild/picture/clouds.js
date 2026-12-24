@@ -24,31 +24,32 @@ export function volumeTexture(data, n) {
   t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
-// Where the cloud lies: middle, half extents, and how solid it is. The first few make the break the climb comes
-// out of, the next hang over the bay.
+// Where the cloud lies: middle, half extents, how solid it is, and whether it hangs from the deck. The first four are the
+// left-hand mass the climb comes out of. The right-hand one is made of the same lobes and reaches towards it over the gap.
 export function layBanks() {
   const r = seeded(9), list = [
-    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1500, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
-    [640, 610, 9020, 520, 120, 480, .8], [1900, 560, 7000, 1200, 95, 800, .8], [2700, 1500, 5600, 1500, 330, 1300, 1.2], [3600, 1250, 4500, 1300, 230, 1100, .95],
-    [-2700, 1050, 3500, 900, 260, 1100, 1.15],
-    [4700, 900, -9300, 1500, 105, 620, 1.05], [2300, 1010, -9700, 900, 80, 460, .8], [7000, 1130, -6700, 700, 90, 1100, .9],
+    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1950, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
+    [640, 610, 9020, 520, 120, 480, .8], [2250, 930, 7250, 760, 150, 480, .9],
+    [1560, 1240, 7850, 640, 360, 820, 1.25], [2500, 1290, 6500, 900, 340, 900, 1.25], [3500, 1290, 5300, 1200, 320, 1200, 1.2], [1700, 1340, 5500, 760, 210, 560, 1.15],
+    [1330, 960, 8150, 360, 150, 330, .95], [2050, 1030, 6900, 520, 140, 330, .95], [2900, 1010, 5900, 620, 130, 360, .9],
+    [900, 1290, 4900, 900, 130, 260, .95], [-250, 1330, 4500, 760, 120, 250, .9],
   ];
-  // Then three large systems, each a chain of pieces that run into one another with their tops in the deck, and ragged
-  // curtains and scraps hanging out of the thick of it. All keep clear of the sky ahead of the runway.
+  // Then three large systems hanging out of the deck well to the sides, each a chain of pieces that run into one another.
+  // All keep clear of the sky ahead of the runway.
   for (const [x, z, turn, long] of [[-6900, -7600, .5, 5200], [7600, 4600, 1.9, 4600], [-6300, 3300, 1.2, 4200]]) {
     const ax = Math.cos(turn), az = Math.sin(turn);
-    for (let k = 0; k < 9; k++) { const t = k / 8 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 420; list.push([x + ax * t * long - az * off, 1330 + 90 * r(), z + az * t * long + ax * off, 1250 * thick + 300 * r(), 290 * thick + 50 * r(), 900 * thick + 200 * r(), 1.45]); }
-    for (let k = 0; k < 5; k++) { const t = (r() - .5) * .7, off = (r() - .5) * 700; list.push([x + ax * t * long - az * off, 1130 - 90 * r(), z + az * t * long + ax * off, 420 + 380 * r(), 90 + 90 * r(), 330 + 260 * r(), .80 + .25 * r()]); }
+    for (let k = 0; k < 9; k++) { const t = k / 8 - .5, thick = 1 - 1.5 * t * t, off = (r() - .5) * 620; list.push([x + ax * t * long - az * off, 1400 + 60 * r(), z + az * t * long + ax * off, 1250 * thick + 300 * r(), 300 * thick + 60 * r(), 900 * thick + 200 * r(), 1.45, 1]); }
   }
   return list;
 }
 
 // A bank is a heap of round lobes: large ones through its middle, smaller ones over its shoulders, torn pieces hanging
-// under it and thin scraps beside it.
-export function heap([x, y, z, lx, ly, lz, solid], seed) {
+// under it and thin scraps beside it. One that hangs has no shoulders: curtains fall out of its middle instead.
+export function heap([x, y, z, lx, ly, lz, solid, hung], seed) {
   const r = seeded(seed * 77 + 5), out = [], wide = Math.min(lx, lz), way = r() * 6.283, lean = 40 + 90 * r();
   const put = (a, d, h, size, tall, s) => out.push([x + Math.cos(a) * d * lx, y + h * ly + lean * Math.cos(a - way) * d, z + Math.sin(a) * d * lz, Math.max(210, size), Math.max(95, tall), s]);
   for (let k = 0, n = Math.round(5 + lx * lz / 160000); k < n; k++) { const d = Math.sqrt(r()) * .78, size = wide * (.42 + .30 * r()) * (1.1 - .45 * d); put(r() * 6.283, d, -.42 + .75 * r(), size, Math.min(size * .8, ly * (.62 + .62 * r())), solid * (.72 + .38 * r())); }
+  if (hung) { for (let k = 0, n = Math.round(5 + lx * lz / 190000); k < n; k++) { const size = 210 + 190 * r(); put(r() * 6.283, .8 * Math.sqrt(r()), -.75 - .55 * r(), size, 170 + 150 * r(), solid * .72); } return out; }
   for (let k = 0, n = Math.round(6 + lx * lz / 110000); k < n; k++) { const d = .22 + .64 * r(), size = wide * (.16 + .22 * r()); put(r() * 6.283, d, .15 + .75 * r() * (1.15 - d), size, size * .75, solid * .9); }
   for (let k = 0, n = Math.round(4 + lx * lz / 150000); k < n; k++) { const size = 180 + 170 * r(); put(r() * 6.283, .95 * Math.sqrt(r()), -.62 - .45 * r(), size, size * (.45 + .4 * r()), solid * .62); }
   for (let k = 0; k < 6; k++) { const size = 220 + 240 * r(); put(r() * 6.283, .88 + .30 * r(), -.7 + 1.1 * r(), size, size * .38, solid * .50); }
@@ -122,6 +123,11 @@ void main(){
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  // Deep in a bank its rooms reach further off and stand wider open; from outside the same bank stays closed.
  float deep=smoothstep(.25,.9,textureLod(grid,(e-LO)/SIZE,0.).r*1.25);
+ // Cloud goes up into the deck, which is drawn behind it and has no edge, so it thins out upwards into whatever is there. The
+ // two masses of the climb are whole only for an eye on the climb's own line between them; from anywhere else, where their far
+ // ends would show, they thin like the rest. What hangs is gone before the eye is level with it and could see round it.
+ float level=smoothstep(560.,800.,e.y)*smoothstep(6900.,8300.,e.z)*(1.-smoothstep(9600.,11000.,e.z))*(1.-smoothstep(900.,1900.,abs(e.x+300.)));
+ float whole=level*(1.-smoothstep(1150.,1500.,e.y)),under_=1.-smoothstep(650.,950.,e.y);if(max(whole,under_)<=0.)return;
  float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
   if(u>=t1||T<.02)break;
@@ -131,6 +137,12 @@ void main(){
   if(k<.03){u+=s*2.4;continue;}
   float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
   float q=k*1.34-(1.-big)*.95;
+  // Torn, not level, so that no height can be read off it.
+  vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off)),y_=p.y+500.*(big-.5),hang=sat((1450.-y_)/560.);
+  float firm=whole*ours*(1.-smoothstep(4600.,7000.,t)),veil=mix(under_*.95*hang*sqrt(hang)*mix(1.,smoothstep(820.,1120.,p.y),ours),1.-smoothstep(1210.,1540.,y_),smoothstep(0.,.45,firm));
+  // A mass on its way in or out is eaten from below and from its edges, so it draws up into the deck and never turns to glass.
+  q-=ours*(1.-firm)*smoothstep(0.,.2,firm)*mix(2.6,.35,smoothstep(760.,1300.,y_));
+  if(veil<.01){u+=s;continue;}
   if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
   if(q>0.){
    float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
@@ -154,14 +166,14 @@ void main(){
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
     l*=1.+deep*by*(1.9*torn-.55);l+=by*(1.-.75*room)*(over*(.30+.55*deep+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*(.10+.16*deep))*mix(.6+.6*torn,.15+1.15*torn,deep);
-    if(sum<=0.)front=u;c+=T*A*l;reach+=T*A*t;sum+=T*A;T*=1.-A;
+    if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
    }
   }
   u+=s;
  }
  if(sum<.004)return;
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
- c+=sum*(1.-sum)*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.34*(1.-smoothstep(.1,.5,abs(d.y)));
+ c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.34*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  c=c*thru+airColour(d)*(1.-thru)*sum;
  sheet=vec4(c,sum)*smoothstep(0.,.10,sum);far_=vec4(front,reach/sum,z,0.);

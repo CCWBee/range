@@ -245,7 +245,7 @@ Also open to a better reason.
 - The lumps under the deck are strong in some places and nearly absent in others, by a slow noise. Even strength all over
   looked like fur.
 - Bright rims come from how much of the whole ray is cloud, not from the cloud at one point.
-- Scattered banks are kept out of the bright quarter beyond the runway, where three long low ones are placed by hand.
+- Banks are kept out of the bright quarter beyond the runway. The three long low ones once placed there by hand went in the fourth pass.
 - The haze takes less than half its colour from the horizon behind it. All of it made the far sea pink.
 - The two smallest scales of the cloud fade out with distance, so far banks have rounder edges than near ones.
 - `tools/picture_sky.py` writes both sizes of the sky and nothing tidies it afterwards.
@@ -286,7 +286,8 @@ Also open to a better reason. This stage settled a critique of the whole picture
   6.5 km round the airfield, desktop only; beyond it, past about 170 to 320 m, and on the phone the baked paint stands.
 - The sky has a few large shelves and slits, with fine relief gathered near the lit edges. Overhead the finer lumps are read from the baked
   cloud cube, since the panorama has the fewest pixels there.
-- The scattered banks are gone. Three large systems stand off to the sides, and the cloud view is two masses round an opening.
+- Three large systems stand off to the sides, and the cloud view is two masses round an opening. This line used to say that the scattered
+  banks were gone. They were not: twelve single banks were still placed by hand, four of them in no staged view. The fourth pass took those four out.
 - Deep inside a bank the view is shorter, the steps are shorter near the eye, and torn cloud is lit from the open side.
 - Slopes (`dFdx` and its kin) are taken before anything branches. Taken inside a branch they drew a dotted white line along every edge between sand and
   rock, on Direct3D only. `tools/picture_check.mjs` fails on one, and on a step whose edges run from high to low. The second and third
@@ -296,9 +297,46 @@ Also open to a better reason. This stage settled a critique of the whole picture
 - After any crash the aircraft is no longer drawn. One that breaks up at height burns there, not on the ground below.
 - In the bomb view the falling bomb is drawn nearer the camera than before, and in flight the camera leans in and down after it for 1.6 seconds.
 
-Still short: held to one view, the joined picture is close to the one before it, so what follows was short before the join and still is. The legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' and streaked straight overhead, and single dark clouds still hang under it inland and to the south. The wet runway's highlights stop
+Still short: held to one view, the joined picture is close to the one before it, so what follows was short before the join and still is. The legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' (121 against 86 on one patch of the
+landing view, before the join) and streaked straight overhead. The wet runway's highlights stop
 far below the concept's: 141 against 211 before the join, and the join holds them level without closing the gap. From the air the foreground is still too light and the distance too dark. The centre line still
 shows between the two streaks of reheat in the staged take-off. Near fields are soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
+
+## Working choices of the fourth pass, clouds
+
+Also open to a better reason. Shape and placement only; the light in the cloud was not touched.
+
+- No cloud may show an outline that closes all the way round, from either runway end, the harbour or above. Four single banks that belonged to
+  no view are gone. What is placed now is the climb's two masses (fifteen banks) and three chains of nine.
+- The sky's deck is a picture at no distance, so nothing can be lifted until it touches it. Each bank thins out with height instead, by a torn
+  line and not a level one, until the deck behind shows through and no top edge is left.
+- The chains have no shoulders and no loose scraps beside them, only curtains hanging out of the middle.
+- The climb's two masses are whole only for an eye on the climb's own line: between about 750 and 1,200 m up, within about 900 m of the line, and from
+  about 8.2 to 9.8 km out. From anywhere else over the bay, a long final included, their ends and loose scraps showed as closed outlines.
+  On the way in or out a mass is eaten from below and from its edges, so it draws up into the deck and does not turn see-through.
+- Everything that hangs fades as the eye climbs from 650 to 950 m, before it is level with the curtains and could see round them. The climb's masses
+  go between 1,150 and 1,500 m. Over that there is open sea and the deck, and no cloud below.
+- The right-hand mass is made of the same lobes as the left at three distances, with rags under it and thin scraps reaching over the gap.
+- Pale holes came from banks two or three cells thick, which the tearing went right through. Those banks are gone or are now scraps.
+
+Still short here: the two pale puffs at the bottom of the cloud view are soft, and none passes in front of a wing. That needs the cloud's own light
+and its finest scales near the eye, and a grid finer than its 100 m cells. A turn of 30 degrees or more to the right on the climb's line shows the far end
+of the right-hand mass in clear air. Coming on to the line, the masses form in about seven seconds at 200 m/s; that has been judged from stills only.
+
+| | Before | After |
+|---|---|---|
+| Banks placed | 54 | 42 |
+| Lobes laid | 2,168 | 1,145 |
+| Grid cells with cloud in them | 137,785 (6.6 per cent) | 122,671 (5.8 per cent) |
+| Hard flight, median and 95 in 100 | 9.4 and 21.3 to 21.9 ms | 9.4 and 21.4 to 21.5 ms |
+| Hard flight's first sixth, inside the bank, median | 18.4 ms | 18.2 to 18.6 ms |
+| Cloud view held, median | 11.4 ms | 12.3 to 12.4 ms |
+| Plain flight, median | 9.4 to 9.5 ms | 9.4 to 9.5 ms |
+
+The bank, lobe and cell counts are the final ones. The times are not: they were taken before the climb's masses were tied to the climb's line, in one job
+on the GTX 1660, two runs of each. Fewer banks bought no speed that shows there: the flights are level, and the cloud view was about 1 ms slower.
+The final code was timed against that version in one job on an RTX 5070 Ti, two runs of each, and the two are level: hard flight 3.6 against
+3.6 to 3.7 ms, cloud view held 3.3 to 3.4 against 3.4 ms. The final code has not been timed on the GTX 1660.
 
 ## Where an outside scan or map would help
 
