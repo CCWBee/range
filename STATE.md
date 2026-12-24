@@ -9,6 +9,8 @@ reload, seeker and laser notices that repeated the readouts are gone; the deskto
 `src/airframes.js` is the gear speed both tiers print and the phone's auto gear follows (Typhoon 335 km/h, Wyvern 290, the
 latter the agent's choice: the flight model enforces no gear limit). Open: pointer lock on the end screens has only been run
 headless, so try them once with a real mouse (click beside the buttons, FLY AGAIN, R, Esc, P).
+Review the same day: under the landed screen the wheel brake holds until the throttle opens (the Typhoon creeps at idle and
+the screen used to vanish), the screen is back at the next stop, and R with Ctrl still down no longer reloads the page.
 
 24 December 2026, branch `feat/hit-camera` (spec `docs/specs/2026-12-24-hit-camera.md`), not merged or pushed: the weapon camera
 stays on a hit for up to 4 seconds, goes with a falling target, stays on its impact and then comes back; a kill now has a flash, a fireball
