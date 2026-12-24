@@ -16,9 +16,10 @@ export async function proof(slice) {
   // One flat surface a metre away, lit by the sky alone, by a lamp alone, and by as much of each.
   const eye = new THREE.PerspectiveCamera(40, 1, .1, 10), flat = new THREE.Scene(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(4, 4)); sheet.frustumCulled = false; flat.add(sheet); eye.position.set(0, 100, 1); sheet.position.y = 100; eye.updateMatrixWorld();
   const cases = [['sky alone', '.4', '0.', 1], ['a lamp alone', '0.', '.4', 0], ['half of each', '.2', '.2', .5]];
+  // A broken copy has its alpha set to 1 after everything else, whatever the shared lines above it say.
   const flats = (broken) => cases.map(([name, day, own, want]) => {
-    const m = material({ vertexShader: 'varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: `varying vec3 wp;void main(){gl_FragColor=sent(vec3(${day}),vec3(${own}),wp);}` });
-    sheet.material = broken ? swap(m, 'return vec4(o,sat(', 'return vec4(o,1.+0.*sat(') : m; const got = read(flat, eye)[32 * 64 + 32]; sheet.material.dispose(); return [name, got, Math.abs(got - want) < .02];
+    const m = material({ vertexShader: 'varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: `varying vec3 wp;void main(){gl_FragColor=sent(vec3(${day}),vec3(${own}),wp);${broken ? 'gl_FragColor.a=1.;' : ''}}` });
+    sheet.material = m; const got = read(flat, eye)[32 * 64 + 32]; sheet.material.dispose(); return [name, got, Math.abs(got - want) < .02];
   });
   for (const [name, got, pass] of flats(false)) ok(`alpha of a surface lit by ${name}`, pass, got.toFixed(3));
   ok('and the check fails when alpha is always 1', flats(true).some((f) => !f[2]), '');

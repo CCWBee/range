@@ -49,7 +49,7 @@ The ground colours were tuned under the old, stronger light. These factors keep 
 | Aircraft | its own sum: `fill` at .80 and the two openings in the cloud at .72, times `1 + 1.55 (.35 + .75 up)`, three quarters greyed, and a broad sheen where painted | `models.js` |
 | A falling bomb | .22 below to 1.8 above, on top of the aircraft's | `models.js` |
 | Airfield buildings and the lighthouse | up to 1.12 on upright faces, with the low sky mirrored at a glancing angle | `models.js` |
-| Fire on the ground | 1.5 on a colour held softly under .055, concrete and paint alike | `ground.js` |
+| Fire on the ground | 1.75 on a grey held softly under .033, whatever the colour of the paint | `ground.js` |
 | Grass blades | 3.7, leant warm by 1.12 1 .82 | `ground.js` |
 | Cloud, from above and below | .73 .78 .81 and 1.16 1.32 1.46 | `clouds.js` |
 | Foam | 1.0, 2.2 | `sea.js` |
@@ -96,9 +96,10 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
     **Do this again whenever `data/sky.webp` changes**: it writes `sky.webp`, `sky_phone.webp`, `light.bin.gz` and `light.json` in the light part. Then look at the gains again.
 13. Search for what neither side flags: `grep -n "gl_FragColor=vec4(air(" rebuild/picture/*.js` must find only plants, whose alpha is coverage, grass blades
     and the sea, which send nothing but sky light. Anything else solid must end in `sent(`, or shade and reflections will treat its lamps as sky.
-14. Check, in this order: `node tools/picture_check.mjs [glslang]`; the four `node tools/test_finish_*.mjs`; `node tools/test_flight.mjs`;
+14. Check, in this order: `node tools/picture_check.mjs glslang` (it fails without the compiler, since a broken shader would pass unseen); the four `node tools/test_finish_*.mjs`; `node tools/test_flight.mjs`;
     `python tools/picture_look.py --poses ramp,takeoff,landing` by eye; then a browser, which refuses GLSL that the other two accept:
-    `node tools/picture_shots.mjs --check --poses ramp,takeoff,cloud,bomb,landing,coast-low,town-far --rough`. Then `--trial` and `--fly 60 --hold 400` on the slowest card.
+    `node tools/picture_shots.mjs --check --poses ramp,takeoff,cloud,bomb,landing,coast-low,town-far,apron --rough`; `--check` also reads back what alpha means.
+    After a change to a check, `node tools/picture_breaks.mjs glslang` and the same with `--browser` break the slice on purpose and must show the checks failing. Then `--trial` and `--fly 60 --hold 400` on the slowest card.
 15. Compare with `out/finish/poses.jpg` and their last pictures. Look again at what is listed next.
 
 ### Done otherwise than the steps say

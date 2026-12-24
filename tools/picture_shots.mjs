@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha, which --check brings with it] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -104,7 +104,7 @@ try {
     for (const v of arg('--rolls', '').split(',').filter(Boolean)) {
       const [name, z, speed] = v.split(':'); try { report.views[name] = await run(`slice.follow({at:[11.3,0,${+z}],heading:0,speed:${+speed},pitch:3,gear:1,power:1.12,swing:0})`); png(name, await run('slice.grab("image/jpeg",.93)')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
     }
-    for (const name of (arg('--poses', 'ramp,takeoff,cloud,bomb,landing,coast-low,town-far')).split(',').filter((n) => n && n !== 'none')) {
+    for (const name of (arg('--poses', 'ramp,takeoff,cloud,bomb,landing,coast-low,town-far,apron')).split(',').filter((n) => n && n !== 'none')) {
       try { report.views[name] = await run(`slice.pose(${JSON.stringify(name)})`); png(name, await run('slice.grab()')); console.log(name, JSON.stringify(report.views[name])); } catch (e) { report.views[name] = { error: String(e.message) }; failed = true; } save();
     }
     for (const v of (arg('--views', '')).split(',').filter(Boolean)) {
@@ -135,7 +135,7 @@ try {
       try { await run(`(async()=>{slice.strip=[];const c=slice.renderer.domElement;await slice.film(${JSON.stringify(at)},${30 + n},60,(i)=>{if(i>=30)slice.strip.push(c.toDataURL('image/jpeg',.95))})})()`); for (let i = 0; i < n; i++) png(`${name}-frame-${i}`, await run(`slice.strip[${i}]`)); console.log('strip', name); } catch (e) { report.views[`strip ${name}`] = { error: String(e.message) }; failed = true; } save();
     }
     // What alpha means, read back from surfaces and from the aircraft's and the lighthouse's own materials.
-    if (flag('--alpha')) { report.alpha = await run("import('/tools/picture_alpha.js').then((m)=>m.proof(slice))"); for (const [name, pass, note] of report.alpha) { console.log(`${pass ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!pass) failed = true; } save(); }
+    if (flag('--alpha') || (flag('--check') && !flag('--no-float'))) { report.alpha = await run("import('/tools/picture_alpha.js').then((m)=>m.proof(slice))"); for (const [name, pass, note] of report.alpha) { console.log(`${pass ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!pass) failed = true; } save(); }
     // Changes of size and a lost graphics context: how light the picture is on the first frames after each, against before.
     if (flag('--rough')) {
       const light = async () => run(`(()=>{const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d');slice.draw(1/60);x.drawImage(slice.renderer.domElement,0,0,96,54);const d=x.getImageData(0,0,96,54).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return +(n/d.length*4/3).toFixed(2)})()`);

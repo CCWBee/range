@@ -1,6 +1,6 @@
 // Builds every part of the slice in node from the baked data, without a browser, and checks it:
-// no NaN in the geometry, indices in range, and every shader compiles when a validator is given.
-//   node tools/picture_check.mjs [path to glslang]
+// no NaN in the geometry, indices in range, and every shader compiles. Without a validator it fails, since a broken shader would pass unseen.
+//   node tools/picture_check.mjs path/to/glslang     (or --no-shaders, which leaves them unchecked and says so)
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +47,9 @@ const branched = []; for (const m of materials.values()) { const code = m.fragme
     if (q[0] === '{') open.push(splits(lead)); else if (q[0] === '}') open.pop(); else if (open.some(Boolean) || splits(lead)) branched.push(code.slice(q.index, q.index + 50).replace(/\s+/g, ' ')); } }
 ok('no slope is taken inside a branch', !branched.length, [...new Set(branched)].join(' | '));
 const glslang = process.argv[2];
-if (glslang) {
+if (glslang === '--no-shaders') console.log('NOT CHECKED: the shaders were not compiled');
+else if (!glslang) ok('the shaders are compiled', false, 'give the path to glslang, or --no-shaders to go without');
+else {
   const dir = mkdtempSync(path.join(tmpdir(), 'glsl-')); let k = 0;
   const head = { vert: '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;\n#define attribute in\n#define varying out\n#define texture2D texture\nuniform mat4 modelMatrix,modelViewMatrix,projectionMatrix,viewMatrix;uniform mat3 normalMatrix;uniform vec3 cameraPosition;in vec3 position,normal;in vec2 uv;\n',
     frag: '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;\n#define varying in\n#define texture2D texture\nlayout(location=0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\nuniform mat4 viewMatrix;uniform vec3 cameraPosition;\n' };
