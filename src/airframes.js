@@ -27,7 +27,9 @@
 //   gear          `tailwheel`, and the three legs: the third wheel first (it steers), then the left
 //                 and right mains. A leg is the bottom of its tyre in body metres (`x`, `y`, `z`),
 //                 the `belly` height there with the gear up, the spring `k` N/m and its `share` of
-//                 the weight. `rest` pins the parked height and pitch; without it they are solved
+//                 the weight. `brake` is the grip of the braked mains and
+//                 `steer` the share of the steering law's angle, less for a short wheelbase.
+//                 `rest` pins the parked height and pitch; without it they are solved
 //   tips          body points that end the flight when they touch: nose, propeller, wingtips
 //   thrust(...)   newtons from the engine's spool and reheat state, speed, mach and density
 //   gun           `period` seconds between shots, `speed` muzzle velocity in m/s, `muzzles` the
@@ -69,11 +71,11 @@ export const SPECS = {
       roll: { rate: 4.2, speed: 120, stores: 0.5, gear: 0.6 }, breaks: [12, -5],
     },
     gear: {
-      tailwheel: false,
+      tailwheel: false, brake: 0.505, steer: 0.8,
       legs: [
-        { x: 0, y: -1.83, z: -4.35, belly: -0.9, k: 160000, share: 0.216 },
-        { x: -1.935, y: -1.87, z: 1.2, belly: -0.9, k: 260000, share: 0.392 },
-        { x: 1.935, y: -1.87, z: 1.2, belly: -0.9, k: 260000, share: 0.392 },
+        { x: 0, y: -1.83, z: -3.24, belly: -0.9, k: 217800, share: 0.27 },
+        { x: -1.935, y: -1.87, z: 1.2, belly: -0.9, k: 242000, share: 0.365 },
+        { x: 1.935, y: -1.87, z: 1.2, belly: -0.9, k: 242000, share: 0.365 },
       ],
       rest: { height: 1.645, pitch: 0 }, // the mains compressed 0.225 m
     },
@@ -128,7 +130,7 @@ export const SPECS = {
     // A tail-dragger: the mains stand ahead of the centre of mass and the tail wheel holds the nose up
     // about nine degrees, which is what keeps the four-metre propeller off the ground.
     gear: {
-      tailwheel: true,
+      tailwheel: true, brake: 0.45, steer: 1,
       legs: [
         { x: 0, y: -1.34, z: 5.3, belly: 0, k: 250000, share: 0.24 },
         { x: -2.2, y: -2.4, z: -1.3, belly: -1.15, k: 340000, share: 0.38 },

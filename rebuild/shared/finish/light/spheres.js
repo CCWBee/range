@@ -4,7 +4,7 @@
 import * as THREE from '../../../../vendor/three.module.js';
 import { GLSL, loadLight } from './light.js';
 import { COMMON, shared } from '../before.js';
-import { Jet, loadKit } from '../../../picture/models.js';
+import { Jet, loadKit } from '../../../picture/jet.js';
 
 const query = new URLSearchParams(location.search), canvas = document.getElementById('view'), say = (t) => { document.getElementById('say').textContent = t; };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -41,11 +41,11 @@ const all = { ...light.uniforms, ground: { value: ground.texture } };
 // ---- one surface, lit three ways ------------------------------------------------------------------------------------
 const VERTEX = 'varying vec3 wp,wn,lp,ln;varying vec2 uvp;varying vec3 shade;\n#ifdef SHADED\nattribute vec3 color;\n#endif\nvoid main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=mat3(modelMatrix)*normal;lp=position;ln=normal;uvp=uv;shade=vec3(1);\n#ifdef SHADED\nshade=color;\n#endif\ngl_Position=projectionMatrix*viewMatrix*w;}';
 const SURFACE = `
-varying vec3 wp,wn,lp,ln;varying vec2 uvp;varying vec3 shade;uniform vec3 base,seat;uniform float rough,metal,painted,tinted,bumps,wet;uniform sampler2D map;
+varying vec3 wp,wn,lp,ln;varying vec2 uvp;varying vec3 shade;uniform vec3 base;uniform float rough,metal,painted,tinted,bumps,wet;uniform sampler2D map;
 void surface(out vec3 c,out vec3 N,out vec3 G,out vec3 V,out float r,out float m,out float ao){
  V=normalize(cameraPosition-wp);G=normalize(wn);if(!gl_FrontFacing)G=-G;N=G;c=base;r=rough;m=metal;ao=shade.r;
  if(tinted>.5){c*=lin(shade);ao=1.;}
- if(painted>.5){vec3 n=normalize(ln),jp=lp+seat;float v=(jp.z+8.8)/16.4;vec4 a=texture2D(map,vec2((jp.x+5.7)/22.8,v)),b=texture2D(map,vec2(.5+(jp.y+1.7)/11.4,v)),t=mix(b,a,smoothstep(.48,.62,abs(n.y)));c*=lin(t.rgb);r=mix(rough,t.a,.8);}
+ if(painted>.5)c*=lin(texture2D(map,uvp).rgb);
  if(bumps>0.){vec3 q=lp*14.;N=normalize(G+bumps*vec3(sin(q.y*3.+q.z),sin(q.z*3.+q.x),sin(q.x*3.+q.y)));}
  if(wet>0.){float pool=smoothstep(-.05,.22,fbm(wp.xz*vec2(.16,.05),5));c=mix(vec3(.10,.10,.098),vec3(.045),pool)*(1.+.25*fbm(wp.xz*2.3,4));r=mix(.52+.12*fbm(wp.xz*.8,4),.06,pool);N=normalize(vec3(.02*(1.-pool)*fbm(wp.xz*6.,3),1.,.02*(1.-pool)*fbm(wp.xz*6.+9.,3)));}
 }`;
@@ -78,8 +78,8 @@ void main(){vec3 c,N,G,V;float r,m,ao;surface(c,N,G,V,r,m,ao);ivec2 p=ivec2(gl_F
 const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
 const got = new THREE.WebGLMultipleRenderTargets(W, H, 2, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
 const common = { ...shared, ...all, turn: { value: 0 }, turns: { value: 1 }, gotA: { value: got.texture[0] }, gotB: { value: got.texture[1] }, bare: { value: 0 } };
-function lit({ base = [.5, .5, .5], rough = .5, metal = 0, map = null, seat = [0, 0, 0], tinted = 0, bumps = 0, wet = 0, shaded = false, given = null, own = {} } = {}) {
-  const uniforms = { ...common, base: { value: V3(...base) }, rough: { value: rough }, metal: { value: metal }, map: { value: map || blank }, painted: { value: map ? 1 : 0 }, seat: { value: V3(...seat) }, tinted: { value: tinted }, bumps: { value: bumps }, wet: { value: wet }, ...given, ...own }, defines = shaded ? { SHADED: '' } : {};
+function lit({ base = [.5, .5, .5], rough = .5, metal = 0, map = null, tinted = 0, bumps = 0, wet = 0, shaded = false, given = null, own = {} } = {}) {
+  const uniforms = { ...common, base: { value: V3(...base) }, rough: { value: rough }, metal: { value: metal }, map: { value: map || blank }, painted: { value: map ? 1 : 0 }, tinted: { value: tinted }, bumps: { value: bumps }, wet: { value: wet }, ...given, ...own }, defines = shaded ? { SHADED: '' } : {};
   const one = (fragmentShader, more = {}) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, defines, ...more });
   return { fresh: one(NEW), old: one(OLD), settle: one(SETTLE), gather: new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX.replace(/varying /g, 'out ').replace('attribute ', 'in '), fragmentShader: GATHER, uniforms, defines, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }) };
 }
@@ -95,9 +95,9 @@ for (const [row, [name, base, metal]] of STUFF.entries()) for (const [column, ro
 const bumpy = new THREE.Group(); for (const [i, [rough, metal]] of [[.08, 1], [.25, 1], [.5, 1], [.25, 0]].entries()) { const m = new THREE.Mesh(ball); m.position.set((i - 1.5) * 1.15, 0, 0); m.scale.setScalar(1.15); m.userData = { ways: lit({ base: [.56, .57, .58], rough, metal, bumps: .35 }), name: 'bumped', rough }; bumpy.add(m); }
 const hangar = new THREE.Group(); let jet = null;
 async function park() {
-  if (jet) return; const [kit, made, paint] = await Promise.all([loadKit(pictures), loadKit(pictures, 'made'), picture(pictures + 'paint.webp')]);
-  jet = new Jet(hangar, new THREE.Group(), kit, made, paint); for (const p of jet.plumes) p.visible = false; const cache = new Map();
-  jet.root.traverse((o) => { if (!o.isMesh || jet.plumes.includes(o)) return; const u = o.material.uniforms; if (!cache.has(o.material)) cache.set(o.material, lit({ shaded: true, map: u.map.value, given: Object.fromEntries(['base', 'metal', 'rough', 'map', 'painted', 'tinted', 'seat'].map((n) => [n, u[n]])) })); o.userData.ways = cache.get(o.material); });
+  if (jet) return; const [kit, paint] = await Promise.all([loadKit(pictures, 'jet'), picture(pictures + 'jet_paint_half.webp')]);
+  jet = new Jet(hangar, new THREE.Group(), { kit, skin: {} }); for (const p of jet.plumes) p.visible = false; const cache = new Map();
+  jet.root.traverse((o) => { if (!o.isMesh || jet.plumes.includes(o)) return; const u = o.material.uniforms; if (!cache.has(o.material)) cache.set(o.material, lit({ shaded: true, map: /typhoon/.test(o.name) ? paint : null, given: Object.fromEntries(['base', 'metal', 'rough'].map((n) => [n, u[n]])) })); o.userData.ways = cache.get(o.material); });
   jet.root.position.y = 2.35; const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2)); floor.userData = { ways: lit({ wet: 1 }) }; hangar.add(floor);
 }
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, W / H, .1, 4000); scene.add(balls, bumpy, hangar);
@@ -182,7 +182,7 @@ gl_FragColor=vec4(steel.r,paint.r,both.r,1.);}`, light.uniforms), target);
 async function cost(rounds = 40, layers = 8) {
   await park(); const target = floats(1920, 1080, THREE.HalfFloatType), px = new Uint16Array(4), face = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), room = new THREE.Scene(); face.frustumCulled = false; room.add(face);
   const flat = 'varying vec3 wp,wn,lp,ln;varying vec2 uvp;varying vec3 shade;void main(){lp=ln=shade=vec3(1);uvp=uv;wp=vec3(position.x*30.,-3.+position.y*2.,-20.+position.y*14.);wn=normalize(vec3(.3*sin(position.x*9.),1.,.3*cos(position.y*7.)));gl_Position=vec4(position.xy,0.,1.);}';
-  const way = (body) => new THREE.ShaderMaterial({ vertexShader: flat, fragmentShader: body, uniforms: { ...common, base: { value: V3(.3, .3, .3) }, rough: { value: .3 }, metal: { value: .3 }, map: { value: blank }, painted: { value: 0 }, seat: { value: V3() }, tinted: { value: 0 }, bumps: { value: 0 }, wet: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true });
+  const way = (body) => new THREE.ShaderMaterial({ vertexShader: flat, fragmentShader: body, uniforms: { ...common, base: { value: V3(.3, .3, .3) }, rough: { value: .3 }, metal: { value: .3 }, map: { value: blank }, painted: { value: 0 }, tinted: { value: 0 }, bumps: { value: 0 }, wet: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true });
   const ways = { bare: way(COMMON + SURFACE + 'void main(){vec3 c,N,G,V;float r,m,ao;surface(c,N,G,V,r,m,ao);gl_FragColor=vec4(c+N*r+V*m*ao,1.);}'), old: way(OLD), fresh: way(NEW), sharp: way(NEW.replace('surface(c,N,G,V,r,m,ao);D', 'surface(c,N,G,V,r,m,ao);r=.05;D')) }, times = {};
   const each = (m) => { face.material = m; renderer.setRenderTarget(target); const t = performance.now(); for (let i = 0; i < layers; i++) renderer.render(room, camera); renderer.readRenderTargetPixels(target, 0, 0, 1, 1, px); return (performance.now() - t) / layers; };
   for (const m of Object.values(ways)) { each(m); each(m); }

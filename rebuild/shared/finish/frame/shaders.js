@@ -245,13 +245,21 @@ void main(){gl_FragColor=vec4((g(0.,0.)*4.+(g(-1.,0.)+g(1.,0.)+g(0.,-1.)+g(0.,1.
 export const FINISH = `varying vec2 q;uniform highp sampler2D from;uniform vec2 f_size;uniform vec2 edge;uniform float clock;
 #ifdef BLOOM
 uniform highp sampler2D glow;uniform float strength;
+#ifdef PLAYER
+uniform highp sampler2D f_motion;
+#endif
 #endif
 ${TONE}
 float f_hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 void main(){
  vec3 c=textureLod(from,q,0.).rgb;
 #ifdef BLOOM
- c+=textureLod(glow,q,0.).rgb*strength;
+ vec3 spill=textureLod(glow,q,0.).rgb*strength;
+#ifdef PLAYER
+ // Hardly any of it on the player's own aircraft, or the fire behind it would seem to shine through its metal.
+ {ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(f_size)-1;float own=0.;for(int i=0;i<4;i++)own+=step(.5,texelFetch(f_motion,min(p+ivec2(i&1,i>>1),top),0).z);spill*=1.-.92*own*.25;}
+#endif
+ c+=spill;
 #endif
  c*=1.-edge.x*smoothstep(.30,1.,length((q-.5)*vec2(1.12,.95)));
  c=f_grade(c);c+=(f_hash(gl_FragCoord.xy+fract(clock)*61.)-.5)*edge.y;

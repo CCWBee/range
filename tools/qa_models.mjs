@@ -44,7 +44,7 @@ const POSES = {
   'gear-side': { jet: [-8.5, -.5, -3], gear: 1 },
   'gear-front': { jet: [-4, -1.0, -11], gear: 1 },
   // The nose two degrees down about the point the flight model rolls the nose wheel on, as in braking.
-  'gear-nose-down': { jet: [-1.9, -1.2, -7.2], look: [0, -1.75, -3.4], gear: 1, pitch: -2, about: [0, -1.83, -4.35] },
+  'gear-nose-down': { jet: [-1.9, -1.2, -7.2], look: [0, -1.75, -3.4], gear: 1, pitch: -2, about: [0, -1.83, -3.24] },
   'gear-up-below': { jet: [-7, -7, -9], gear: 0, air: true },
 };
 const TIERS = {

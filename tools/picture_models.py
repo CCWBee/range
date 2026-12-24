@@ -1,14 +1,13 @@
-"""Models made for this page from plain geometry: the aircraft's skin, canopy, fin, wings, foreplanes and pipes,
-lofted from its published dimensions; La Corbiere lighthouse; the windsock; airfield buildings' roofs and clutter;
-the range's targets; and broken granite. Each corner carries the open sky it can see. Also paints the aircraft.
-Writes made.json, made.bin and paint.webp. Run: python tools/picture_models.py OUTDIR [--look]"""
+"""Models made for this page from plain geometry: La Corbiere lighthouse; the windsock; airfield buildings' roofs and clutter;
+the range's targets; and broken granite. Each corner carries the open sky it can see.
+Writes made.json and made.bin. Run: python tools/picture_models.py OUTDIR [--look]"""
 import sys, json, os
 import numpy as np, cv2
 from numba import njit, prange, set_num_threads
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n3, fbm3, fbm2, n2
-OUT = sys.argv[1]; set_num_threads(6)
+OUT = sys.argv[1]; set_num_threads(4)
 parts = []            # name, material, positions, normals, triangles, colour or None
 
 def smooth(P, T, crease=40):
@@ -54,108 +53,9 @@ def box(x0, y0, z0, x1, y1, z1, turn=0, at=None):
     if turn: c, s = np.cos(turn), np.sin(turn); P[:, [0, 2]] = P[:, [0, 2]] @ np.array([[c, s], [-s, c]])
     return P + (np.array(at) if at is not None else 0), T
 
-# ---- the aircraft: +x right wing, +y up, -z nose, metres -------------------------------------------------
-from scipy.interpolate import PchipInterpolator as Curve
-def skin():
-    """One star-shaped skin: at each station the outline is the blend of a core, a spine, the intake box and the two
-    engine barrels, all read outwards from the middle."""
-    z =    [-8.60, -8.45, -8.0, -7.2, -6.2, -5.2, -4.2, -3.3, -2.4, -1.2, 0.0, 1.5, 3.0, 4.2, 5.0, 5.50]
-    hw = Curve(z, [.015, .085, .20, .345, .455, .535, .59, .64, .76, .90, .98, 1.02, 1.03, 1.00, .90, .80])
-    top = Curve(z, [.01, .075, .175, .32, .47, .62, .74, .82, .88, .90, .88, .82, .72, .60, .52, .46])
-    bot = Curve(z, [.015, .085, .20, .335, .43, .49, .53, .56, .60, .66, .70, .72, .70, .64, .56, .50])
-    spine = Curve(z, [.01, .07, .17, .31, .46, .61, .76, .98, 1.22, 1.24, 1.20, 1.12, 1.00, .86, .74, .62])
-    sw = Curve(z, [.01, .07, .17, .28, .36, .42, .44, .44, .42, .36, .30, .25, .22, .20, .18, .15])
-    ih = Curve(z, [.001, .001, .001, .001, .001, .001, .001, .05, 1.02, 1.06, 1.05, 1.00, .90, .74, .60, .48])
-    iw = Curve(z, [.001, .001, .001, .001, .001, .001, .001, .05, .86, .92, .95, .97, .92, .80, .66, .50])
-    br = Curve(z, [.001, .001, .001, .001, .001, .001, .001, .001, .02, .25, .45, .56, .60, .60, .585, .565])
-    Z = np.unique(np.r_[np.linspace(-8.60, -8.2, 7), np.linspace(-8.2, -3.4, 30), np.linspace(-3.4, -2.3, 12), np.linspace(-2.3, 5.50, 36)]); n = 72; th = (np.arange(n) + .5) / n * 2 * np.pi
-    c, s = np.cos(th), np.sin(th); R = np.zeros((len(Z), n, 3))
-    def ell(a, bu, bd, p): b = np.where(s > 0, bu, bd); return (np.abs(c / a) ** p + np.abs(s / b) ** p) ** (-1 / p)
-    for i, zz in enumerate(Z):
-        r = [ell(hw(zz), top(zz), bot(zz), 2.35), ell(sw(zz), spine(zz), .3 * bot(zz) + .001, 2.3)]
-        if zz > -3.3: r.append(np.where(s < 0, ell(iw(zz), .02, ih(zz), 5.), .001))
-        b = float(br(zz))
-        if b > .05:
-            for q in (-.576, .576):
-                k = q * c; h = k * k - q * q + b * b; r.append(np.where(h > 0, k + np.sqrt(np.maximum(h, 0)), .001))
-        r = np.maximum(np.array(r), .001); w = 11.; r = (r ** w).sum(0) ** (1 / w)
-        R[i, :, 0] = r * c; R[i, :, 1] = r * s; R[i, :, 2] = zz
-    return R
-body = skin(); P, T = grid(body, flip=True); add('jet_body', 'skin', *join((P, T), fan(body[-1] * [.98, .98, 1] - [0, 0, .52])), crease=50)
-
-def aerofoil(n=11):
-    """Half thickness against chord: thin, sharp at the back, a little round in front."""
-    x = (1 - np.cos(np.linspace(0, np.pi, n))) / 2; return x, 2.9 * (np.sqrt(x) * .30 + .20 * x - .50 * x ** 2) * (1 - x) ** .25 / 1.05
-def both(name, material, P, T, pivot=None, crease=35):
-    """The left one as made (x negative) and its mirror."""
-    for side, tag in ((-1, '_l'), (1, '_r')):
-        Q = P.copy(); Q[:, 0] *= -side; t = T if side < 0 else T[:, ::-1]
-        # Turn the faces outwards whichever way the sections ran.
-        if pivot is not None: Q = Q - np.array([side * abs(pivot[0]), pivot[1], pivot[2]])
-        add(name + tag, material, Q, orient(Q, t), crease)
 def orient(P, T):
     """Faces of a closed part turned to look outwards."""
     v = np.einsum('ij,ij->i', P[T[:, 0]], np.cross(P[T[:, 1]], P[T[:, 2]])).sum(); return T if v > 0 else T[:, ::-1]
-Y, tan = -.50, 1.327
-def wing_le(x): return -2.35 + (x - .9) * tan if x > .9 else -2.35 - (.9 - x) * 2.2
-HINGE, BACK = 3.6879, 4.60
-def part(xs, z0, z1):
-    rows = []; x_, t_ = aerofoil(23)
-    for x in xs:
-        le = wing_le(x); L = BACK - le; a = max(0, (z0 - le) / L) if z0 is not None else 0; b = (z1 - le) / L if z1 is not None else 1
-        u = a + (b - a) * (1 - np.cos(np.linspace(0, np.pi, 11))) / 2; h = np.interp(u, x_, t_) * (.036 - .002 * x) * L + .006; y = Y - .02 * (x - .9); z = le + u * L
-        rows.append(np.vstack([np.c_[np.full(11, -x), y + h, z], np.c_[np.full(11, -x), y - h, z][::-1]]))
-    R = np.array(rows); P, T = grid(R); return join((P, T), fan(R[-1]), fan(R[0], True))
-both('jet_wing', 'skin', *part((.45, .9, 1.6, 2.6, 3.6, 4.6, 5.25), None, HINGE - .02))
-both('jet_stub', 'skin', *part((.45, .9, 1.27), HINGE - .03, None))
-E_ = part((1.30, 2.2, 3.28), HINGE, None), part((3.31, 4.2, 5.24), HINGE, None)
-both('jet_elevon', 'skin', *join(*E_), pivot=(3.3073, -.5375, HINGE))
-# Foreplanes, drooped a little; they turn about a line across the hull.
-rows = []; x_, t_ = aerofoil(23)
-for q in np.linspace(0, 1, 6):
-    x = .44 + 1.62 * q; le = -6.42 + 1.98 * q; L = 1.92 - 1.36 * q; u = (1 - np.cos(np.linspace(0, np.pi, 11))) / 2; h = np.interp(u, x_, t_) * .034 * L + .005; y = .06 - .20 * q
-    rows.append(np.vstack([np.c_[np.full(11, -x), y + h, le + u * L], np.c_[np.full(11, -x), y - h, le + u * L][::-1]]))
-R = np.array(rows); P, T = grid(R); both('jet_canard', 'skin', *join((P, T), fan(R[-1]), fan(R[0], True)), pivot=(.4994, -.0005, -5.4531))
-# Fin and rudder.
-def fin(z0, z1, y0, y1, k=7):
-    rows = []
-    for y in np.linspace(y0, y1, k):
-        q = (y - .55) / 2.78; le = 1.35 + 3.55 * q; te = 5.72 + .92 * q; L = te - le; a = 0 if z0 is None else (z0 - le) / L; b = 1 if z1 is None else (z1 - le) / L; u = a + (b - a) * (1 - np.cos(np.linspace(0, np.pi, 11))) / 2; h = np.interp(u, x_, t_) * .034 * L + .006
-        rows.append(np.vstack([np.c_[h, np.full(11, y), le + u * L], np.c_[-h, np.full(11, y), le + u * L][::-1]]))
-    R = np.array(rows); P, T = grid(R); return join((P, T), fan(R[-1]), fan(R[0], True))
-P, T = join(fin(None, 5.10, .55, 2.80), fin(None, None, 2.80, 3.33, 3), fin(None, None, .55, .74, 2)); add('jet_fin', 'skin', P, orient(P, T), 35)
-P, T = fin(5.114, None, .76, 2.78); P = P - [0, 1.7284, 5.1145]; add('jet_rudder', 'skin', P, orient(P, T), 35)
-# Intake lip in the shadow, wing-tip pods, the fairing between the pipes, pylons.
-def pod(z0, z1, r, at): L = z1 - z0; return lathe([(.004, z0), (r * .45, z0 + .10), (r * .8, z0 + .28), (r, z0 + .62), (r, z1 - .5), (r * .72, z1 - .12), (r * .5, z1), (.004, z1 + .005)], 18, 'z', at)
-P, T = join(pod(1.75, 5.05, .125, (-5.33, -.585, 0)), pod(1.75, 5.05, .125, (5.33, -.585, 0))); add('jet_pods', 'skin', P, T, 45)
-P, T = join(lathe([(.13, 4.6), (.14, 5.6), (.10, 6.15), (.05, 6.32), (.003, 6.33)], 14, 'z', (0, .30, 0))); add('jet_tail', 'skin', P, T, 45)
-P, T = join(*[box(x - .045, -.99, z - .9, x + .045, -.50, z + .9) for x, z in ((-2.4, .75), (2.4, .75), (-3.55, 1.85), (3.55, 1.85))], *[box(x - .035, -.80, 2.0, x + .035, -.55, 3.8) for x in (-4.65, 4.65)]); add('jet_pylons', 'skin', P, T, 30)
-# A swelling over each main wheel, faired into the root of the wing.
-q = np.linspace(0, np.pi, 11); R = np.array([[[.58 * np.sin(a) * np.cos(b), .25 * np.sin(a) * np.sin(b), -1.05 * np.cos(a)] for b in np.arange(18) / 18 * 2 * np.pi] for a in np.clip(q, .02, np.pi - .02)]); P, T = grid(R, flip=True)
-add('jet_blister', 'skin', *join((P + [1.27, -.48, 1.40], T), (P + [-1.27, -.48, 1.40], T)), crease=70)
-# The dark mouth of the intake.
-R = np.array([[[a * .80, -.62 - .36 * (1 - abs(a) ** 6 * .35) * (.5 - .5 * b), -2.62 + .0 * b] for a, b in [(np.cos(t), np.sin(t)) for t in np.arange(32) / 32 * 2 * np.pi]]]); P, T = fan(R[0], True); add('jet_mouth', 'black', P, T)
-# Pipes: petals outside, a hot throat inside with its flame holder. Local z runs aft from the hinge.
-a = np.arange(60) / 60 * 2 * np.pi; ring = lambda r, z, w=0.: np.c_[(r + w * (np.arange(60) % 4 == 0)) * np.cos(a), (r + w * (np.arange(60) % 4 == 0)) * np.sin(a), np.full(60, z)]
-out = np.array([ring(.565, -.62), ring(.570, -.22), ring(.560, -.18, -.012), ring(.535, .10, -.014), ring(.490, .38, -.014), ring(.448, .60, -.012), ring(.436, .625)])
-inn = np.array([ring(.436, .625), ring(.424, .60), ring(.440, .30), ring(.425, -.05), ring(.435, -.55)])
-P, T = grid(out, flip=True); P2, T2 = grid(inn, flip=True); add('jet_nozzle_l', 'pipe', P, T, 30); add('jet_nozzle_r', 'pipe', P, T, 30)
-back, bt = fan(inn[-1]); hold = [lathe([(r - .018, -.36), (r - .018, -.28), (r + .018, -.28), (r + .018, -.36), (r - .018, -.36)], 40, 'z') for r in (.14, .27)] + [box(-.012, .0, -.35, .012, .40, -.30)]
-spokes = []
-for k in range(8): p, t = box(-.011, .05, -.35, .011, .42, -.31); c, s = np.cos(k * np.pi / 4), np.sin(k * np.pi / 4); p = p @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]); spokes.append((p, t))
-for tag in 'lr': add('jet_throat_' + tag, 'throat', *join((P2, T2), (back, bt)), crease=60); add('jet_holder_' + tag, 'throat', *join(*hold[:2], *spokes), crease=30)
-# Canopy: a bubble with its frame, over a dark tub.
-Z = np.linspace(-6.35, -2.35, 26); n = 33; R = np.zeros((26, n, 3))
-for i, z in enumerate(Z):
-    q = (z + 6.35) / 4.0; h = np.interp(q, [0, .10, .25, .45, .7, 1], [.44, .68, .97, 1.20, 1.31, 1.24]); w = np.interp(q, [0, .10, .25, .45, .7, 1], [.10, .27, .395, .44, .43, .36]); base = np.interp(q, [0, 1], [.40, .72]); t = np.linspace(0, np.pi, n)
-    R[i] = np.c_[w * np.cos(t), base + (h - base + .02) * np.sin(t) ** .9, np.full(n, z)]
-P, T = grid(R, close=False, flip=True); add('jet_canopy', 'canopy', P, T, 60)
-bow = []
-for z0, z1 in ((-5.02, -4.93), (-6.33, -6.26)):
-    rr = []
-    for z in (z0, z1): i = np.interp(z, Z, np.arange(26)); f = int(i); r = R[f] * (1 - i + f) + R[min(25, f + 1)] * (i - f); c0 = np.array([0, .6, z]); rr.append((r - c0) * [1.02, 1.02, 1] + c0)
-    bow.append(grid(np.array(rr), close=False, flip=True))
-add('jet_frame', 'skin', *join(*bow), crease=60)
 
 # ---- La Corbiere: rock top is y 0, tower on the origin ------------------------------------------------------
 W, G, D, S, L = 'white', 'grey', 'dark', 'slate', 'glass'
@@ -317,18 +217,16 @@ def open_sky(P, N, A, E1, E2, dirs, reach, out):
             got += w * (1.0 if hit > reach else (hit / reach) ** .7)
         out[i] = got / max(tot, 1e-6)
 n = 140; k = np.arange(n) + .5; ph = np.arccos(1 - 2 * k / n); th = np.pi * (1 + 5 ** .5) * k; DIRS = np.c_[np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)]
-pivots = json.load(open('rebuild/picture/data/kit.json'))['pivots']
-def family(p):
-    nm = p['name']; return 'jet' if nm.startswith('jet_') else nm.replace('light_glass', 'light')
+def family(p): return p['name'].replace('light_glass', 'light')
 groups = {}
 for p in parts: groups.setdefault(family(p), []).append(p)
 for fam, list_ in groups.items():
-    P, T, k = [], [], 0; off = [np.array(pivots.get(p['name'], {}).get('point', (0, 0, 0)) if fam == 'jet' else (0, 0, 0)) for p in list_]
-    for p, o in zip(list_, off):
-        if p['material'] in ('canopy', 'lantern'): continue
-        P.append(p['P'] + o); T.append(p['T'] + k); k += len(p['P'])
-    P, T = np.vstack(P), np.vstack(T); A, E1, E2 = P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]; reach = dict(jet=1.6, light=8, sock=1, yard=9, shelter=9, target=5).get(fam, .55)
-    for p, o in zip(list_, off): ao = np.zeros(len(p['P'])); open_sky(p['P'] + o, p['N'], A, E1, E2, DIRS, float(reach), ao); p['ao'] = ao
+    P, T, k = [], [], 0
+    for p in list_:
+        if p['material'] == 'lantern': continue
+        P.append(p['P']); T.append(p['T'] + k); k += len(p['P'])
+    P, T = np.vstack(P), np.vstack(T); A, E1, E2 = P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]; reach = dict(light=8, sock=1, yard=9, shelter=9, target=5).get(fam, .55)
+    for p in list_: ao = np.zeros(len(p['P'])); open_sky(p['P'], p['N'], A, E1, E2, DIRS, float(reach), ao); p['ao'] = ao
     print(fam, len(T), 'faces')
 
 # ---- pack -------------------------------------------------------------------------------------------------------
@@ -342,51 +240,3 @@ for p in parts:
     small = len(P) < 65536
     man.setdefault(p['name'], []).append(dict(m=p['material'], n=len(P), i=int(p['T'].size), b=[round(float(v), 5) for v in (*lo, *hi)], ib=2 if small else 4, p=put(np.round((P - lo) / (hi - lo) * 65535).astype('<u2')), no=put(np.clip(np.round(p['N'] * 127), -127, 127).astype('i1')), c=put(np.clip(c, 0, 255).round().astype('u1')), x=put(p['T'].astype('<u2' if small else '<u4'))))
 json.dump(dict(assets=man), open(OUT + '/made.json', 'w'), separators=(',', ':')); open(OUT + '/made.bin', 'wb').write(blob); print('made', len(blob), {k: sum(q['i'] // 3 for q in v) for k, v in man.items()})
-
-# ---- paint ------------------------------------------------------------------------------------------------------
-# Two plans at 2048: the left half from above (x across 11.4 m, z down 16.4 m), the right half from the side (z down, y across 5.7 m).
-S = 2; W_, H_ = 1024 * S, 2048 * S; mx, mz = W_ / 11.4, H_ / 16.4
-base = np.zeros((H_, 2 * W_, 3), 'f4'); base[:] = (150, 156, 160); line = np.zeros((H_, 2 * W_), 'f4'); rough = np.full((H_, 2 * W_), .50, 'f4')
-top = lambda x, z: (int(round((x + 5.7) * mx)), int(round((z + 8.8) * mz))); sm = W_ / 5.7
-side = lambda y, z: (int(round(W_ + (y + 1.7) * sm)), int(round((z + 8.8) * mz)))
-def tone(pts, k, both_=True):
-    for s in ((1, -1) if both_ else (1,)): m = np.zeros(line.shape, 'u1'); cv2.fillPoly(m, [np.array([top(s * x, z) for x, z in pts])], 255, cv2.LINE_AA); base[:] *= 1 + (m / 255. * k)[..., None]
-def rule(pts, a=.5, w=1, f=top):
-    m = np.zeros(line.shape, 'u1'); cv2.polylines(m, [np.array([f(*q) for q in pts])], False, 255, w, cv2.LINE_AA); np.maximum(line, m / 255. * a, out=line)
-def pair(pts, a=.5, w=2):
-    for s in (1, -1): rule([(s * x, z) for x, z in pts], a, w)
-rr = np.random.default_rng(8)
-for x0, x1 in ((.95, 1.9), (1.9, 2.9), (2.9, 3.85), (3.85, 4.65), (4.65, 5.2)):
-    pair([(x1, wing_le(x1) + .12), (x1, 3.66)], .34); zs = np.sort(rr.uniform(min(wing_le(x1) + .25, 3.2), 3.4, 2))
-    for z in zs: pair([(x0, z), (x1, z)], .26)
-    q = [wing_le(x1) + .1, *zs, 3.66]
-    for a, b in zip(q[:-1], q[1:]): tone([(x0, max(a, wing_le(x0))), (x1, a), (x1, b), (x0, b)], rr.uniform(-.035, .03))
-pair([(.95, wing_le(.95) + .42), (5.2, wing_le(5.2) + .30)], .5); pair([(1.28, 3.68), (5.25, 3.68)], .8, 3); pair([(3.295, 3.68), (3.295, 4.6)], .8, 3)
-tone([(.95, wing_le(.95) - .2), (5.3, wing_le(5.3) - .2), (5.3, wing_le(5.3) + .10), (.95, wing_le(.95) + .22)], -.05)
-for z in (-7.25, -6.4, -5.3, -4.5, -3.35, -2.2, -1.2, -.1, 1.1, 2.3, 3.4, 4.5): rule([(-1.05, z), (1.05, z)], .34, 2); rule([(-1.2, z), (1.0, z)], .30, 2, side)
-for x in (.34, .74): pair([(x, -2.2), (x, 4.9)], .30)
-for z, x, a, b in ((-1.7, .55, .16, .28), (.4, .52, .2, .3), (1.7, .56, .17, .34), (2.9, .55, .2, .26), (3.9, .57, .14, .2)):
-    pair([(x - a, z), (x + a, z), (x + a, z + b), (x - a, z + b), (x - a, z)], .42)
-rule([(-.05, -3.2), (.25, 5.6)], .30, 2, side); rule([(-.35, -8.0), (-.30, 5.6)], .26, 2, side)
-for y in (1.35, 1.95, 2.55): rule([(y, 2.2 + (y - .75) * 1.25), (y, 5.1)], .32, 2, side)
-rule([(.76, 5.115), (2.78, 5.115)], .8, 3, side); rule([(2.80, 4.3), (2.80, 6.5)], .5, 2, side)
-# Rivets, too fine to see one by one, as a faint change of tone along the lines.
-soft = cv2.GaussianBlur(line, (0, 0), 9 * S); base *= (1 - .16 * soft)[..., None]
-yy, xx = np.mgrid[0:H_:4, 0:2 * W_:4].astype('f8'); u, v = xx / mx, yy / mz; g = np.zeros(xx.shape)
-@njit(cache=True, parallel=True)
-def wear(u, v, g):
-    for j in prange(u.shape[0]):
-        for i in range(u.shape[1]): g[j, i] = .55 * fbm2(u[j, i] * 1.1, v[j, i] * .8, 71, 5.0, .55) + .10 * fbm2(u[j, i] * 9, v[j, i] * .55, 81, 4.0, .5)
-wear(u, v, g); g = cv2.resize(g.astype('f4'), (2 * W_, H_), interpolation=cv2.INTER_CUBIC); base *= (1 + .055 * g)[..., None]; rough += .10 * g
-# Heat and soot by the pipes, rubbed walkways, a darker nose cone.
-zz = (np.arange(H_) / mz - 8.8)[:, None]; xt = (np.arange(W_) / mx - 5.7)[None]; hot = np.clip((zz - 4.0) / 1.5, 0, 1) * np.exp(-(np.maximum(np.abs(xt) - .95, 0) / .12) ** 2); base[:, :W_] *= (1 - .32 * hot)[..., None]; base[:, W_:] *= (1 - .32 * np.clip((zz - 4.0) / 1.5, 0, 1) * (np.arange(W_)[None] / sm - 1.7 < .75))[..., None]
-nose = np.clip((-7.25 - zz) / .05, 0, 1); base *= (1 - .10 * nose)[..., None]
-base *= (1 - .62 * line)[..., None]; rough = np.clip(rough + .25 * line, 0, 1)
-def disc(c, r, col): cv2.circle(base, c, int(r), col, -1, cv2.LINE_AA)
-for s in (-1, 1):
-    c = top(s * 4.42, 3.05)
-    for r_, col in ((.30, (92, 104, 138)), (.115, (150, 88, 88))): cv2.ellipse(base, c, (int(r_ * mx), int(r_ * mz)), 0, 0, 360, col, -1, cv2.LINE_AA)
-for q, (z, col) in enumerate(((4.55, (146, 92, 90)), (4.78, (166, 168, 170)), (5.01, (92, 104, 138)))): cv2.fillPoly(base, [np.array([side(1.95, z), side(2.35, z), side(2.35, z + .23), side(1.95, z + .23)])], col, cv2.LINE_AA)
-img = np.dstack([base, rough * 255]); img = cv2.resize(img, (2048, 2048), interpolation=cv2.INTER_AREA)
-Image.fromarray(np.clip(img, 0, 255).round().astype('u1'), 'RGBA').save(OUT + '/paint.webp', quality=88, alpha_quality=80, method=6, exact=True)
-print('paint', os.path.getsize(OUT + '/paint.webp'))

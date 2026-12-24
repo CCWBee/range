@@ -1,8 +1,8 @@
-"""Everything the page loads besides the sky, the puffs and the land: the aircraft and airfield models cut
-out of the packed library, tree pictures, the aircraft's shade, the distance to the waterline, and the
+"""Everything the page loads besides the sky, the puffs and the land: the airfield models cut
+out of the packed library, tree pictures, the distance to the waterline, and the
 tables of plants and pavement.
 Run after picture_models.py: python tools/picture_kit.py BAKE OUT [--models]"""
-import sys, os, json, pickle, struct, io
+import sys, os, json
 import numpy as np, cv2
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +13,7 @@ rng = np.random.default_rng(5)
 
 # --- models: the parts this page draws, in the library's own encoding
 lib = json.load(open('assets/library.json')); blob = open('assets/library.bin', 'rb').read()
-want = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r', 'bomb', 'asraam', 'tower', 'fire_station', 'fuel_tank']
+want = ['tower', 'fire_station', 'fuel_tank']
 out = bytearray(); assets = {}
 def put(b):
     while len(out) % 4: out.append(0)
@@ -27,22 +27,8 @@ for k in want:
         if p.get('color') is not None: q['c'] = put(blob[p['color']:p['color'] + n * 3])
         q['x'] = put(blob[p['index']:p['index'] + p['indexCount'] * p['indexBytes']]); assets[k].append(q)
 mats = {p['m']: lib['materials'][p['m']] for a in assets.values() for p in a}
-json.dump(dict(assets=assets, materials={k: dict(c=v['colour'], m=v.get('metallic', 0), r=v.get('roughness', .7)) for k, v in mats.items()},
-               pivots={k: v for k, v in lib['pivots'].items() if k.startswith('jet_')}), open(f'{OUT}/kit.json', 'w'), separators=(',', ':'))
+json.dump(dict(assets=assets, materials={k: dict(c=v['colour'], m=v.get('metallic', 0), r=v.get('roughness', .7)) for k, v in mats.items()}), open(f'{OUT}/kit.json', 'w'), separators=(',', ':'))
 open(f'{OUT}/kit.bin', 'wb').write(out); print('kit', len(assets), len(out))
-
-# --- the aircraft from above, blurred at two widths: the shade it throws on the ground under it
-S = 256; img = np.zeros((S, S), 'u1'); half = 11.0
-made = json.load(open(f'{OUT}/made.json'))['assets']; mb = open(f'{OUT}/made.bin', 'rb').read()
-for k, a in made.items():
-    if not k.startswith(('jet_body', 'jet_wing', 'jet_stub', 'jet_elevon', 'jet_canard', 'jet_pods')): continue
-    for p in a:
-        b = np.array(p['b']); v = np.frombuffer(mb, '<u2', p['n'] * 3, p['p']).reshape(-1, 3) / 65535 * (b[3:] - b[:3]) + b[:3]
-        if k in lib['pivots']: v = v + np.array(lib['pivots'][k]['point'])
-        ix = np.frombuffer(mb, '<u2' if p['ib'] == 2 else '<u4', p['i'], p['x']).reshape(-1, 3); t = np.round((v[:, [0, 2]] + half) / (2 * half) * S).astype('i4')
-        for f in ix: cv2.fillConvexPoly(img, t[f], 255)
-near, far = cv2.GaussianBlur(img, (0, 0), 9), cv2.GaussianBlur(img, (0, 0), 24)
-Image.fromarray(np.dstack([img, near, far])).save(f'{OUT}/shade.png'); print('shade', img.mean())
 
 if '--models' in sys.argv: sys.exit()
 

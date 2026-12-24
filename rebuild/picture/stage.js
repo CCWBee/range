@@ -12,7 +12,7 @@ export const POSES = {
   takeoff: { at: [11.3, 2.35, -1450], heading: 1, pitch: 5, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [25, 9.5, -5.2, -6, 50] },
   cloud: { at: [130, 880, 9500], heading: -1, pitch: 5, bank: 0, speed: 200, gear: 0, power: 1.12, cam: [23.5, 16.5, -6, 0, 50] },
   bomb: { at: [880, 180, 235], heading: -95, pitch: 1, bank: 7, speed: 155, gear: 0, power: .96, cam: [35, 17, -13.5, -6, 50, .7], loose: [2.4, -3.5, 7] },
-  landing: { at: [11.3, 11.5, -382], heading: 0, pitch: 5, speed: 84, gear: 1, power: .5, cam: [25, 15, -9.6, 0, 41] },
+  landing: { at: [11.3, 12, -382], heading: 0, pitch: -.5, speed: 84, gear: 1, power: .5, cam: [25, 13.8, -9.2, 0, 41] },
   apron: { at: [336, 0, -905], heading: 0, speed: 0, gear: 1, power: 0, cam: [23, 5.5, -3.5, -9, 50] },
   'landing-old': { at: [11.3, 18, -315], heading: 0, pitch: 3.5, speed: 84, gear: 1, power: .5, cam: [21, 9, -6.2, 0, 50] },
   'coast-low': { at: [2375, SEA + 60, 2960], heading: -46, pitch: 2, bank: -7, speed: 150, gear: 0, power: .9, cam: [30, 9, -4.5, 4, 52, 10] },
@@ -37,7 +37,8 @@ const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 // The aircraft's glow on the wet ground, and the water its jet pipes throw up.
 export function wetWork(flight, clock, pavement, spray) {
   const p = flight.position, u = pavement.uniforms; euler.setFromQuaternion(flight.attitude);
-  u.power.value = flight.reheat; u.jet.value.set(p.x, p.y, p.z, -euler.y);
+  // The fire's streaks on the wet have gone by the time it is some twenty metres up.
+  u.power.value = flight.reheat * (1 - THREE.MathUtils.smoothstep(p.y, 9, 21)); u.jet.value.set(p.x, p.y, p.z, -euler.y);
   for (const [i, at] of MOUNTS.pipes.entries()) u.fires.value[i].set(...at).applyQuaternion(flight.attitude).add(p);
   u.aft.value.set(0, 0, 1).applyQuaternion(flight.attitude);
   // Water thrown up off the runway by the jet pipes at low height.

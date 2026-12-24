@@ -11,7 +11,8 @@ import { Frame } from '../shared/finish/frame/frame.js';
 import { Land } from './land.js';
 import { buildSky, buildSea } from './sea.js';
 import { POSES, stage, frame, wetWork } from './stage.js';
-import { loadKit, Jet, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
+import { Jet, loadJet } from './jet.js';
+import { loadKit, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
 import { buildPavement, buildGrass } from './ground.js';
 import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks, buildHarbour } from './town.js';
 import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats, buildMasts } from './lights.js';
@@ -49,14 +50,14 @@ addEventListener('resize', resize); resize();
 
 // ---- loading ---------------------------------------------------------------------------------------
 const data = new URL('./data/', import.meta.url).href, textures = [];
-async function picture(url, { repeat = false, mip = true, flip = false, most = 8192 } = {}) {
+async function picture(url, { repeat = false, mip = true, flip = false, most = 8192, two = false } = {}) {
   let image = await new THREE.ImageLoader().loadAsync(url);
   // A phone holds the larger maps at half their width.
   if (image.width > most) image = await createImageBitmap(image, { resizeWidth: most, resizeHeight: Math.round(image.height * most / image.width), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const t = new THREE.Texture(image);
-  t.flipY = flip; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  t.flipY = flip; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; renderer.initTexture(t);
-  textures.push([url.split('/').pop(), image.width * image.height * 4 * (mip ? 4 / 3 : 1)]); return t;
+  textures.push([url.split('/').pop(), image.width * image.height * (two ? 2 : 4) * (mip ? 4 / 3 : 1)]); return t;
 }
 const bytes = () => performance.getEntriesByType('resource').reduce((n, e) => n + (e.transferSize || e.encodedBodySize || 0), 0);
 
@@ -73,20 +74,20 @@ const baked = shade.level === 'off' ? await picture(new URL('./data/shade.png', 
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
 land.squeeze = phone ? Squeeze.on(renderer) : null;
 const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
-const [kit, made, paint, far, near, place, volume, verge, fieldLamps] = await Promise.all([
-  loadKit(data), loadKit(data, 'made'), picture(data + 'paint.webp', { most: TIER.most }),
+const [kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+  loadKit(data), loadKit(data, 'made'), loadJet(data, picture, { phone }),
   picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
-const pavement = buildPavement(scene, place, verge, paving, baked), jet = new Jet(scene, aloft, kit, made, paint);
+const pavement = buildPavement(scene, place, verge, paving, baked), jet = new Jet(scene, aloft, craft, { volume, phone });
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
 renderer.info.autoReset = false;
 if (!plainly) {
   // Its shade is taken from its shape as it stands, with its weight on the wheels.
-  flight.reset(); jet.update(flight); shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
+  flight.reset(); jet.show('mid'); jet.update(flight); shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
   // The pavement is drawn a little towards the eye, so its stand-in is drawn a little nearer still.
   for (const [mesh, surface] of pavement.mirrors) { finish.add(mesh, { surface, reach: 200 }); surface.polygonOffsetFactor = -4.5; surface.polygonOffsetUnits = -60; }
 }
@@ -109,13 +110,13 @@ function chase(dt, swing = 0) {
 }
 
 // ---- one frame -------------------------------------------------------------------------------------
-const forward = V3();
+const forward = V3(), tail = V3();
 let clock = 0, uploads = 1, waiting = false;
 function draw(dt = 0) {
   if (waiting) return;
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
-  jet.update(flight); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock);
+  jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock);
   let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
   renderer.info.reset();
   was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was;
@@ -130,7 +131,7 @@ const shaded = (view) => {
 // A view that stands still is drawn until the running picture has settled.
 function photograph() { finish.cut?.(); for (let i = plainly ? 1 : 24; i > 0; i--) draw(); }
 // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
-function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; blasts?.behind(view.depth); view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
+function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; blasts?.behind(view.depth); jet.engines.behind(view.depth, view.camera); view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
 // Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
 const cost = { land: 0, scene: 0 }, queue = [], corner = new THREE.WebGLRenderTarget(1, 1);
 function ready(n) {

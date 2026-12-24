@@ -321,7 +321,7 @@ export class Flight {
     // a taxi turn command 0.9 g, which lifts the inner main wheel and rolls the aircraft over: the
     // roll moment acts 1.87 m above the contact and its restoring arm shrinks as the bank grows.
     // The real aircraft limits steering angle with speed for the same reason.
-    const steering = yawIn * clamp(19 / (Math.max(speed, 5.6) ** 2), 0.02, 0.6);
+    const steering = yawIn * spec.gear.steer * clamp(19 / (Math.max(speed, 5.6) ** 2), 0.02, 0.6);
     const de = this.elevon, da = this.aileron, dr = this.rudderAngle;
 
     // Aerodynamic coefficients (spec 2.4).
@@ -409,7 +409,7 @@ export class Flight {
         const dirLat = dirLong.clone().cross(WORLD_UP); // right of the wheel
         const vLong = c.vPoint.dot(dirLong) + predicted.dot(dirLong) * dt;
         const vLat = c.vPoint.dot(dirLat) + predicted.dot(dirLat) * dt;
-        const muLong = (c.pavement ? 0.02 : 0.08) + (this.brake && c.i > 0 ? 0.45 : 0);
+        const muLong = (c.pavement ? 0.02 : 0.08) + (this.brake && c.i > 0 ? spec.gear.brake : 0);
         const cap = c.share / dt; // force that would null the velocity in one step
         const fLong = -Math.sign(vLong) * Math.min(muLong * c.fz, cap * Math.abs(vLong));
         const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 2));

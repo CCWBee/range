@@ -93,7 +93,7 @@ there, and it leaves a trail when the camera is quite still.
 - Reflecting surfaces are drawn a second time for normal, roughness and mirror, so that no other material needs a second
   output.
 - The history keeps more of itself only while the camera and every added object stand still.
-- `fresh` and `quick` in `LOOK` trade steadiness against sharpness. `strength` is the bloom.
+- `fresh` and `quick` in `LOOK` trade steadiness against sharpness. `strength` is the bloom. Where the movers are recorded it is held to a twelfth on them, so a light behind the aircraft does not glare through its metal.
 - There is no automatic exposure. It moved the whole frame a little and put right one view at the cost of another.
 - A ray that finds a single lone point fades to sky, which also dims the reflection of a very small lamp.
 - The blur is shorter for ground within 4 to 14 m (`near`), so that some grain is left close to the camera.
