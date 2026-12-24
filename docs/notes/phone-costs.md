@@ -33,9 +33,10 @@ GTX 1660 over Direct3D 11. The page is untouched: the tool reaches into its runn
   1266 x 585, 18 per cent fewer pixels. On the phone itself Safari's bars and the margins round the notch may leave less than 932 x 430; not checked.
 - Times are from the browser's GPU timer queries (`EXT_disjoint_timer_query_webgl2`), one round each whole frame. The row
   with the wait is the script plus a one-pixel read back, and holds about 3 ms that belongs to the timer and the browser.
-- Frames run one after another, not paced, so the card had no time to slow down: its core clock stayed at 1890 to 1905 MHz.
+- Frames run one after another, not paced, so the card had no time to slow down: its core clock read 1890 to 1905 MHz at the median and the 95th percentile
+  in every pose. The low end of those readings was lost: some of the clock's lines were read in pieces, so a dip would not have shown.
 - Each switch ran 60 frames, three times over, between runs of the whole picture. A saving is the middle of the three. Two runs of the
-  whole picture lay 0.004 ms apart at most by the median and 0.012 by the 95th percentile, so a saving under 0.02 ms is nothing.
+  whole picture lay 0.004 ms apart at most by the median and 0.012 by the 95th percentile, so a saving under 0.02 ms is nothing. That holds within one job: take-off as a whole was 3.69, 3.72 and 3.74 ms in three of them.
 - Savings do not add up. Take the land away and the sea behind it is drawn instead, which is why a plain land saves as much as none.
 - **Read the medians. The 95th percentile here is the tool's own rhythm, not a tail in the picture.** The tool pauses for the browser after every fourth frame,
   and frames after a pause can take about 1 ms more. With no pauses take-off was 3.66 median and 3.68 at the 95th, in cloud 5.94 and 5.98. With a pause after every
@@ -177,7 +178,8 @@ also shows a fine weave over the whole picture. That belongs to the cloud work, 
 
 ## Memory
 
-Worked out from every size given to WebGL, mip levels and samples included. A driver may pad or compress.
+Worked out from every size given to WebGL, mip levels and samples included. A driver may pad or compress. Here a MB is 1,048,576 bytes;
+under "Loading and stalls" it is a million.
 
 | | MB |
 |---|---|
@@ -218,8 +220,8 @@ The report that it takes the desktop's plant and cloud files is right. `plants.b
 `volume.webp` (0.81) are the same files on both levels. So are `shore_near.webp` (1.45) and `paint.webp` (0.64), sent at full size and then
 shrunk on the device. Together 5.0 of the 17.6 MB. The rest: ground tiles 4.9, surface sets 2.6, pavement 0.65, town 0.59, scripts 0.51, and smaller ones.
 
-- Cold start on that machine: first picture at 19.4 s, of which **15.3 s was the page standing still at 39 waits for compiled
-  programs**, the land the longest at 3.4 s, two pavement ones 1.9 each. A second visit with the browser's stored shaders took 4.6 s. This is Direct3D's
+- Cold start on that machine: first picture at 19.4 s, ready at 22.8. **The page stood still for 15.3 s at 39 waits for compiled
+  programs**, 24 of them and 12.7 s before the first picture and the last three just after it was ready. The land was the longest at 3.4 s, two pavement ones 1.9 each. A second visit with the browser's stored shaders took 4.6 s. This is Direct3D's
   compiler; Metal's is another, so the count of blocking waits carries over and the seconds do not.
 - After ready: two more programs in the first pose (29 ms), one first draw of 144 ms, the packing of new tiles 135 ms over seven uploads. In a
   minute's flight after that, no new program, and one frame in 3,600 over 50 ms.
@@ -242,8 +244,8 @@ what makes the litter was not traced. In the picture's own code the largest are 
 | `WEBGL_multisampled_render_to_texture`, which would join in tile memory | Not among [WebKit's WebGL 2 extensions](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/html/canvas/WebGL2RenderingContext.cpp) | Read |
 | 21 passes a frame, most of them sampling the one before | Apple's chips draw in tiles and [write each to memory when it is done](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering); a load is ["significantly slower"](https://developer.apple.com/documentation/metal/setting-load-and-store-actions) than a clear or none. Counted here: no pass after the first is cleared or let go. The joined picture is drawn into in two separate passes, so its first contents and depth are loaded again | Read. Cost not confirmed; a GTX 1660 hides it |
 | Overdraw: land under rocks, sea under land | An Apple GPU [works out what is visible in a tile before shading it](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering), so solid things hidden by others should cost less there. Shaders that `discard` are thought to lose some of that | First part read; `discard` not confirmed at source |
-| Drawing into R32F, RGBA16F, R11F_G11F_B10F, and pairs of RGBA16F | Needs `EXT_color_buffer_float`, [there since iOS 16.4](https://bugs.webkit.org/show_bug.cgi?id=247240). The [Metal tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) allow all three on this chip | Read |
-| Smooth filtering of 32-bit float | iOS chips of 2023 could not, and early iOS 16 [said they could](https://bugs.webkit.org/show_bug.cgi?id=247240). It does not matter: every R32F picture here is read without filtering, and the filtered ones are half float or R11F_G11F_B10F | Read, and checked in the code |
+| Drawing into R32F, RGBA16F, R11F_G11F_B10F, and pairs of RGBA16F | Needs `EXT_color_buffer_float`, [there in iOS 16.4 at the latest](https://bugs.webkit.org/show_bug.cgi?id=247240). The [Metal tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) allow all three on this chip | Read |
+| Smooth filtering of 32-bit float | The iOS devices of May 2023, before this chip, could not, and iOS 16.4 and earlier wrongly [said they could](https://bugs.webkit.org/show_bug.cgi?id=247240). It does not matter: every R32F picture here is read without filtering, and the filtered ones are half float or R11F_G11F_B10F | Read, and checked in the code |
 | Blending into 32-bit float (`EXT_float_blend`) | [Missing on iOS devices in 2023](https://bugs.webkit.org/show_bug.cgi?id=247240). Nothing here blends into one | Read, and checked in the code |
 | 24-bit depth | Not among the depth formats of Apple's chips: ANGLE [gives 32-bit float](https://raw.githubusercontent.com/google/angle/main/src/libANGLE/renderer/metal/mtl_format_table_autogen.mm). Same size, slightly different rounding far away | Read in the general part of that table; the rest of the file was not read |
 | Samplers with no precision given: the cloud sheet and its distance (to 17,000 m in half float), the lamplight, the surface sets. GLSL ES makes a plain `sampler2D` `lowp`, three makes arrays `mediump` | Safe today: the file in which ANGLE writes its Metal shaders [emits full floats and never half](https://raw.githubusercontent.com/google/angle/main/src/compiler/translator/msl/EmitMetal.cpp). That is how it is built, not a promise, and another phone's driver may round them. `highp` on those that carry distances is the safe form | Read in one file of ANGLE; the picture on the phone not confirmed |
@@ -256,8 +258,10 @@ what makes the litter was not traced. In the picture's own code the largest are 
 | `createImageBitmap` with resize, `premultiplyAlpha: 'none'`, `colorSpaceConversion: 'none'` | [WebKit's code](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/html/ImageBitmap.cpp) handles the first two and does not appear to read the third. It matters only if a data picture carries a colour profile | Code read; effect not confirmed |
 | Compiling without a stall | `KHR_parallel_shader_compile` is [in WebKit's list](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/html/canvas/WebGL2RenderingContext.cpp) | Read |
 | Timing on the phone | The timer query needs a setting that is [off by default, marked for developers](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml), so a page on an ordinary iPhone must time frames, not parts | Read |
-| Memory at which Safari reloads the page | A WebKit engineer, August 2024: page processes on an iPhone have [a "soft" limit of around 1.5GB](https://bugs.webkit.org/show_bug.cgi?id=277848) and are liable to be killed past it. No figure from Apple for WebGL was found. WebGL was [moved to a separate graphics process on iOS in 2022](https://bugs.webkit.org/show_bug.cgi?id=236382); whether its memory counts against the page or has a limit of its own is not known | One engineer's remark; the rest not confirmed |
-| 30 frames a second | Safari [holds a page to 30 in Low Power Mode, on purpose](https://bugs.webkit.org/show_bug.cgi?id=215745) (2020). Heat was not looked into | Read |
+| Memory at which Safari reloads the page | A WebKit engineer, August 2024: page processes on an iPhone have [a "soft" limit of around 1.5GB](https://bugs.webkit.org/show_bug.cgi?id=277848) and may be killed past it if other processes need the memory, less on phones with less RAM. The report he was answering saw reloads at about 3 GB on an iPhone 15 Pro and Pro Max, and at 1.5 on a 12 Pro. No figure from Apple for WebGL was found. WebGL was [moved to a separate graphics process on iOS in 2022](https://bugs.webkit.org/show_bug.cgi?id=236382); whether its memory counts against the page or has a limit of its own is not known | One engineer's remark; the rest not confirmed |
+| 30 frames a second | Safari [holds a page to 30 in Low Power Mode, on purpose](https://bugs.webkit.org/show_bug.cgi?id=215745) (2020). Its [frame rate code](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/platform/graphics/AnimationFrameRate.cpp) would halve the rate for heat too, but only with a [setting that is off by default](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml) | Read; whether the phone's Safari turns that setting on: not known |
+| Screens faster than 60 | WebKit [prefers a rate near 60 by default](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml), so this phone's 120 Hz screen should give a page 60 | Read; on the phone not confirmed |
+| Times of frames | Given [to the whole millisecond](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/page/Performance.cpp) on a page that is not isolated from other sites. At 60 a second single gaps read 16 or 17 ms, so a median reads as 59 or 63 and only an average is right; at 30 a median of 33 reads as 30 | Read |
 
 ## What to do, in order
 

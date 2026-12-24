@@ -49,10 +49,10 @@ The 16 ms is 4.0 on the GTX 1660 by the assumed factor. Of that, 0.45 is set asi
 
 | Part, GTX 1660 ms and (phone ms, E) | Now, outside cloud (M) | Budget outside | Now, in cloud (M) | Budget in cloud |
 |---|---|---|---|---|
-| Solid world, aircraft included | about 1.9 to 2.8 | 2.20 (8.8) | about 1.2 | 0.50 (2.0) |
-| Edge smoothing, or joining samples | 0.14 to 0.18 | 0.10 (0.4) | about 0.2 | 0.10 (0.4) |
-| Distance and shade | 0.22 to 0.36 | 0.30 (1.2) | 0.04 | 0.05 (0.2) |
-| Cloud, walked and laid over | 0.33 to 0.34 | 0.45 (1.8) | 4.43 | 2.60 (10.4) |
+| Solid world, aircraft included | about 1.9 to 2.8 | 2.20 (8.8) | about 1.2 | 0.45 (1.8) |
+| Edge smoothing, or joining samples | 0.14 to 0.18 | 0.10 (0.4) | 0.13 | 0.10 (0.4) |
+| Distance and shade | 0.22 to 0.36 | 0.30 (1.2) | 0.08 | 0.10 (0.4) |
+| Cloud, walked and laid over | 0.32 to 0.35 | 0.45 (1.8) | 4.43 | 2.60 (10.4) |
 | Flame and its light in mist | 0.03, the old flame | 0.10 (0.4) | 0.03, the old flame | 0.15 (0.6) |
 | Spray and smoke | 0 to 0.27 | 0.25 (1.0) | 0 | 0 |
 | Glow and grade | 0.15 | 0.15 (0.6) | 0.15 | 0.15 (0.6) |
@@ -62,7 +62,7 @@ The 16 ms is 4.0 on the GTX 1660 by the assumed factor. Of that, 0.45 is set asi
 
 The 95th percentiles of those frames were 4.11 to 4.92 ms outside cloud and 6.78 in it. The gate is on the median because the tool's own pauses make that tail: with no pauses take-off was 3.66 and 3.68, and in cloud 5.94 and 5.98. Report both, and run once with no pauses.
 
-The solid world is what is left of the frame after the other rows. Outside cloud the frame is at the gate: landing passes, and take-off, the turn and coast-low miss it by 0.01 to 0.14 ms. In cloud it misses by 2.4.
+The solid world is what is left of the frame after the other rows. Outside cloud the frame is at the gate: landing passes, and take-off, the turn and coast-low miss it by 0.01 to 0.14 ms. In cloud it misses by 2.4. The same take-off came out at 3.66 to 3.74 ms from job to job, so a miss under 0.1 needs a second job before it counts.
 
 Outside cloud the cloud's row is larger than today's cost on purpose. The wispy edge may cost more there.
 
@@ -107,7 +107,7 @@ Done when every **M** in the tables above is from the merged build. If the phone
 
 ### Step 1. Even 30, and a drawing size that follows the work
 
-**Pace.** Measure the screen's refresh rate at start and again after the page returns from the background. Draw on every nth refresh, where n is the rate divided by 30, rounded, and never under 1. Do not assume 60: this phone's screen can go faster, and Low Power Mode holds Safari to 30 (**D**). Count refreshes and give the picture exactly n refreshes of time, since timestamps wobble. If refreshes were missed, add them. The flight keeps its own 120 steps a second. The desktop has no cap.
+**Pace.** Measure the screen's refresh rate at start and again after the page returns from the background. Draw on every nth refresh, where n is the rate divided by 30, rounded, and never under 1. Do not assume 60: Low Power Mode holds Safari to 30, and WebKit keeps a 120 Hz screen to 60 only by a setting that is on by default (**D**). Count refreshes and give the picture exactly n refreshes of time, since timestamps wobble and Safari gives them to the whole millisecond (**D**), so work out the refresh rate from the average of many gaps and not from the middle one. If refreshes were missed, add them. The flight keeps its own 120 steps a second. The desktop has no cap.
 
 **What to measure.** With the cap on, frames arrive 33 ms apart whether the work took 10 ms or 30, so the interval cannot show spare time. Use two signals:
 - Missed draws: a draw that came one refresh or more late.
@@ -145,7 +145,7 @@ Outside, nothing changes. As the eye goes in, move from 0.4 to 0.25 of the pictu
 
 The in-cloud picture already showed a fine weave (before the new clouds), and fewer rays make a weave coarser. If it shows, or the gate is still missed, spread the rays over frames:
 
-- Each frame walks a quarter of the rays of the 0.4 picture, a different quarter each time, into a kept copy. This needs two kept pairs, 4.6 MB together.
+- Each frame walks a quarter of the rays of the 0.4 picture, a different quarter each time, into a kept copy. This needs two kept pairs, 4.4 MB together.
 - Bring the old copy forward by the camera's movement and the distance already kept in the sheet. Cloud stands nearly still, so no picture of what moved is needed.
 - Drop an old value where the first solid thing on its ray has changed, or the wing drags a ghost through the cloud. Drop everything on a cut.
 - It costs one more pass, and a new view takes four frames to fill, 133 ms at 30. Streaming wisps within about 150 m smear first: walk those afresh each frame.
@@ -178,7 +178,7 @@ Done when ramp, take-off and landing are within two levels of 255 on average ove
 
 ### Step 8. Files, memory and shaders
 
-**Shaders.** A cold start waited 39 times for compiled programs, 15.3 s in all with Direct3D's compiler (**M**). Safari's compiler is different, so the seconds do not carry over. Make every material and pass first, ask for all of them together with `compileAsync` (`KHR_parallel_shader_compile` is in WebKit's list, **D**), and wait without blocking. `Frame.pass` makes its materials at first use, so give it a list to make in advance. The one-sample, in-cloud and pace variants go on that list too. Turn off three's reading of each program's log outside tests. The aircraft becomes playable only when all programs are linked and each has drawn once into the one-pixel target. Today it can be flown from the first picture, so this makes the player wait a little longer at the start in exchange for no stalls in the first minute.
+**Shaders.** A cold start waited 39 times for compiled programs, 15.3 s in all with Direct3D's compiler, 24 of them and 12.7 s before the first picture (**M**). Safari's compiler is different, so the seconds do not carry over. Make every material and pass first, ask for all of them together with `compileAsync` (`KHR_parallel_shader_compile` is in WebKit's list, **D**), and wait without blocking. `Frame.pass` makes its materials at first use, so give it a list to make in advance. The one-sample, in-cloud and pace variants go on that list too. Turn off three's reading of each program's log outside tests. The aircraft becomes playable only when all programs are linked and each has drawn once into the one-pixel target. Today it can be flown from the first picture, so this makes the player wait a little longer at the start in exchange for no stalls in the first minute.
 
 Done when `phone_costs` counts no new program and no wait for one after the aircraft is playable, through both paths, a crash and a restart.
 
@@ -212,9 +212,9 @@ By the page's own sums, as `phone-costs.md` counts it. The limit is today's peak
 | Weapons, enemies, sound, screen controls | none yet | 60 |
 | **All** | **252** | **252** |
 
-With two samples the targets are about 57 MB: take the difference from the game's share or say that the limit has moved. The 29 MB from other pictures should come first from the lamplight on the ground (21.3 MB) and the two plain 2048 pictures (32 MB); compare night lamps and the shoreline by eye.
+With two samples the targets are about 56 MB: take the difference from the game's share or say that the limit has moved. The 29 MB from other pictures should come first from the lamplight on the ground (21.3 MB) and the two plain 2048 pictures (32 MB); compare night lamps and the shoreline by eye.
 
-The only limit found is one WebKit engineer's remark of about 1.5 GB for a page's process (**D**, one remark). Whether graphics memory counts towards it is not known. The proof is that Safari does not reload the page.
+The only limit found is one WebKit engineer's remark of about 1.5 GB for a page's process, which may be passed while the phone has memory to spare; the person he was answering saw reloads at about 3 GB on an iPhone 15 Pro Max (**D**, one bug report). Whether graphics memory counts towards it is not known. The proof is that Safari does not reload the page.
 
 ## Download budget
 
@@ -251,9 +251,9 @@ A run at 30 without the loaded mode does not show that there is room for the gam
 
 ## What also speeds up the desktop
 
-On the GTX 1660 at 1920 x 1080, waiting on the card, the desktop's take-off has a median of 14.1 to 14.4 ms and a 95th percentile of 15.4 to 16.9. Its long frames come from being close to the limit, and about 1 ms off cures them (`rebuild/picture/PLAN.md`, "The long frames at take-off", on `rebuild/whole`).
+On the GTX 1660 at 1920 x 1080, waiting on the card, the desktop's take-off has a median of 14.1 to 14.4 ms and a 95th percentile of 15.4 to 17.6 from run to run. Its long frames come from being close to the limit, and about 1 ms off cures them (`rebuild/picture/PLAN.md`, "The long frames at take-off", on `rebuild/whole`).
 
-What is recorded for hard flying is the hard flight, 22.7 ms at the 95th percentile. Its slow sixth is inside the bank, at a median of 19 ms, so cloud steps cure it and rock steps do not. The low banked turn has not been timed at the desktop level; step 0 does that.
+What is recorded for hard flying is the hard flight, 22.7 ms at the 95th percentile. Its slow sixth is inside the bank, at a median of 18 to 19 ms, so cloud steps cure it and rock steps do not. The low banked turn has not been timed at the desktop level; step 0 does that.
 
 The gains below are expectations. Time each at the desktop level.
 
@@ -274,4 +274,5 @@ For step 4 the desktop goes straight to spreading the rays, because its picture 
 - Anything about the phone's speed, heat, memory limit or loading time.
 - What the new clouds, land, aircraft and flames cost at the phone level by GPU timer.
 - Whether the factor of four is near. At a higher factor a frame at the gate takes more than its 16 ms, first out of the room kept for heat and then out of the drawing size.
-- Whether Safari's fence answers finely enough for step 1.
+- Whether Safari's fence answers finely enough for step 1. WebKit looks at a fence at most once in a task, and its clock counts whole milliseconds (**D**), so a reading cannot be finer than that.
+- Whether a hot phone halves Safari's rate. WebKit has such a setting, off by default (**D**); what the phone's own Safari sets is not known. A run that starts at 60 refreshes and later shows 30 would look like it.
