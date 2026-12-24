@@ -67,9 +67,9 @@ void main(){
   if(coat>=6u&&coat<=8u)what=MAT_GRANITE;if(sheet)rough=.5;
   vec3 R=reflect(V,N);pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.30+vec3(.006);
   c=mix(c,vec3(.42),sat(frame)*.6*(sheet?0.:1.));
-  occ=mix(.62,1.,sat(f.y/2.2))*mix(.80,1.,sat((f.z-f.y)*1.8));
+  c*=mix(.55,1.,step(rise,f.y));occ=mix(.42,1.,sat(f.y/3.))*mix(.80,1.,sat((f.z-f.y)*1.8));
   // Curtains, blinds and what stands behind them: no two panes are the same flat square of light.
-  float inside=.62+.5*hash(id*5.+seed)*smoothstep(-.3,.25,u.y+.25*hash(id+7.))+.22*step(.5,hash(id*3.+floor(u.x*8.)));
+  float inside=.62+.5*hash(id*5.+seed)*smoothstep(-.3,.25,u.y+.25*hash(id+7.))+.22*step(.5,hash(id*3.+floor(u.x*8.)));inside*=mix(.10,1.45,pow(hash(id*9.+seed*.3),2.));
   glow=win*lit*inside*mix(vec3(1.,.47,.15),vec3(.95,.80,.58),sat(warm))*(1.-smoothstep(520.,1000.,d));
  }else if(code<4.5){
   uint roof=byte(room.z,1);c=roof==6u?vec3(.125,.062,.044):b<.80?vec3(.052,.056,.066):vec3(.075,.074,.072);
@@ -206,7 +206,7 @@ void main(){
   if(glass)e=(1.-smoothstep(vec2(.45,.40)-aa,vec2(.45,.40)+aa,abs(u)));
   // Close to, the rooms that are lit; past a kilometre only the few brightest, so that no floor draws a line.
   float far=smoothstep(600.,1500.,d),h=hash(floor(id*vec2(.5,1.))+k.y*7.);win=e.x*e.y*step(.3,wp.y-ground[s]);pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.34+vec3(.006);
-  glow=homes[s]*win*step(mix(.68,.93,far),h)*(.25+.75*fract(h*31.))*(1.+.8*far)*mix(vec3(1.,.50,.18),vec3(.95,.82,.62),fract(h*77.))*(1.-.7*smoothstep(1500.,4000.,d));
+  glow=homes[s]*win*step(mix(.68,.93,far),h)*mix(.10+1.3*pow(fract(h*31.),2.),.25+.75*fract(h*31.),far)*(1.+.8*far)*mix(vec3(1.,.50,.18),vec3(.95,.82,.62),fract(h*77.))*(1.-.7*smoothstep(1500.,4000.,d));
  }
  DayLight day=dayLight(c*1.1,N,N,-V,q.a,0.,1.);
  gl_FragColor=sent(mix(day.diffuse+day.specular,pane,win*.9),glow,wp);
