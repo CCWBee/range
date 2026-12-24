@@ -480,7 +480,7 @@ function drawFrame(dt, stepSim, aim) {
   // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
   const heldCap = weaponCap.update(dt) && !input.paused;
   munitionCamera.update(camera, heldCap ? weaponCap.weapon : effects.lastMunition,
-    !input.devCamera && !flight.crashed && (input.keys.has('KeyU') || heldCap), stepSim ? dt : 0);
+    input.keys.has('KeyU') || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed);
   // The view has come back with the key still down: the mouse flies the aircraft again.
   input.weaponViewOver = munitionCamera.over;
   if (input.devCamera) {
@@ -527,7 +527,7 @@ function drawFrame(dt, stepSim, aim) {
 // flying, or the loop would overwrite the staged hint with the paused one a tenth of a second later.
 function hudOptions(paused = staged ? false : input.paused) {
   if (!touch?.active) return { paused, weaponView: !!munitionCamera.target };
-  const hint = touch.hint(flight, effects, paused, instructor);
+  const hint = touch.hint(flight, effects, paused, instructor, !!munitionCamera.target);
   return { paused, touch: true, hint: hint.text, hintVoice: hint.voice };
 }
 

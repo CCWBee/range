@@ -36,12 +36,14 @@ class Eased {
 
 // The view of a weapon in flight, then of what it hit.
 //
-//   update(camera, weapon, held, dt)   true while this camera has the view. `weapon` is the one to follow if none is
-//                                      followed yet, `held` the key or cap, `dt` simulated seconds (0 while paused)
+//   update(camera, weapon, held, dt, taken)
+//                                      true while this camera has the view. `weapon` is the one to follow if none is
+//                                      followed yet, `held` the key or cap, `dt` simulated seconds (0 while paused),
+//                                      `taken` whether something else has the view, which is not a release
 //   weapon.expired, weapon.strike      set by the simulation when it goes off: { target, position }, target null for a miss
 //   target                             the weapon being followed or whose hit is being watched, else null
 //   watched                            during the hold on a target, { point, target }, else null
-//   over                               the hold has run its time; nothing is followed until `held` has been false
+//   over                               the hold has ended; nothing is followed until `held` has been false
 //
 // The aircraft camera continues updating underneath, so giving the view back restores its current mode at once.
 export class MunitionCamera {
@@ -59,9 +61,10 @@ export class MunitionCamera {
 
   drop() { this.target = null; this.hold = null; return false; }
 
-  update(camera, weapon, held, dt) {
+  update(camera, weapon, held, dt, taken = false) {
     // No weapon at all is a new sortie: nothing has been released since the reset.
     if (!held || !weapon) { this.over = false; return this.drop(); }
+    if (taken) { this.over ||= !!this.hold; return this.drop(); }
     if (this.over) return false;
     if (!this.hold && this.target?.expired && this.target.strike) this.begin(this.target.strike);
     if (this.hold) return this.watch(camera, dt);

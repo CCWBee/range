@@ -40,7 +40,7 @@ function world(hz = 60) {
       commands: () => ({}), firing: () => false });
     effects.draw(dt, flight, null);
     w.sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
-    w.on = w.view.update(w.camera, w.weapon, w.held, dt);
+    w.on = w.view.update(w.camera, w.weapon, w.held, dt, !!w.taken);
     w.camera.updateMatrixWorld(true);
     w.sim.restore(flight);
     return w.on;
@@ -207,6 +207,21 @@ check('a reset ends the hold, key down or not', () => {
   missileAt(w, w.mig); assert(w.frame(), 'and the next weapon is followed');
 });
 
+check('the map camera or a crash is not a release: the key still down does not take the next weapon', () => {
+  for (const when of ['after the hold', 'during it']) {
+    const w = world(); missileAt(w, w.mig); strikeWith(w);
+    for (let i = 0; i < 60; i++) assert(w.frame(), 'held');
+    if (when === 'after the hold') while (w.frame());
+    missileAt(w, w.bear, { back: 4000 });
+    w.taken = true; for (let i = 0; i < 5; i++) assert(!w.frame(), 'the other camera has the view');
+    w.taken = false; for (let i = 0; i < 5; i++) assert(!w.frame(), `${when}: not without a new press`);
+    w.held = false; w.frame(); w.held = true; assert(w.frame(), 'pressed again, it follows');
+  }
+  // In flight, before any hit, the weapon is picked up again as it was.
+  const w = world(); missileAt(w, w.mig, { back: 2000 }); assert(w.frame());
+  w.taken = true; assert(!w.frame()); w.taken = false; assert(w.frame(), 'back to the weapon');
+});
+
 check('with several weapons in the air it holds on the hit of the one it followed', () => {
   const w = world(), first = missileAt(w, w.mig); w.frame();
   missileAt(w, w.hind, { back: 2500 });
@@ -242,11 +257,16 @@ check('buildings: the view stays above the roofs it passes and sees over what st
   // A tower between the view and the vehicle, on the side the bomb comes from.
   const tower = (x, z) => Math.abs(x - at.x + 24) < 6 && Math.abs(z - at.z) < 40 ? at.y + 14 : surface(x, z);
   w.view = new cameras.MunitionCamera(tower); bombAt(w, w.pad); strikeWith(w);
-  while (w.frame() && w.view.hold.time < 3.9) {
+  let held = 0, sighted = 0;
+  while (w.frame()) {
+    held += 1 / 60;
     const eye = w.camera.position; assert(eye.y > tower(eye.x, eye.z) + 1.9, 'above the roof');
     if (w.view.hold.time < 2) continue;
     for (let k = .05; k < .75; k += .05) { const p = eye.clone().lerp(at, k); assert(p.y > tower(p.x, p.z), `sight at ${k}`); }
+    sighted++;
   }
+  assert(held > 3.9 && sighted > 110, `held ${held} s, ${sighted} frames with the sight tested`);
+  return { held: +held.toFixed(2), sighted };
 });
 
 if (failures.length) throw new Error(`${failures.length} hit camera checks failed: ${failures.join('; ')}`);

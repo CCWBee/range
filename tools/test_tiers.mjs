@@ -23,9 +23,9 @@ function desktop(f, effects, options = {}) {
   hud.updateHint(f, input, effects, options);
   return hud.el.hint.textContent;
 }
-function phone(f, effects, { paused = false, instructor = LEVEL } = {}) {
+function phone(f, effects, { paused = false, instructor = LEVEL, watching = false } = {}) {
   const touch = Object.assign(Object.create(Touch.prototype), { sensors: true, fallbackNoted: false, veteran: false });
-  return touch.hint(f, effects, paused, instructor);
+  return touch.hint(f, effects, paused, instructor, watching);
 }
 const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
 
@@ -41,6 +41,17 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
     assert.equal(desktop(pausedOut, effects(), { paused: true }), '', 'and paused outside it');
   }
   pass('paused or lost, neither tier repeats the status block in the hint', {});
+}
+{
+  // The weapon camera has the view: no coaching, but a stall and the edge of the map still speak.
+  const near = { position: V3(RANGE_CENTRE.x, 800, RANGE_CENTRE.z) }, watching = true;
+  for (const airframe of ['typhoon', 'wyvern']) for (const set of [near, { ...near, bombs: 0 }, {}]) {
+    assert.notEqual(phone(flying(airframe, set), effects()).text, '', 'spoken in the ordinary view');
+    assert.equal(phone(flying(airframe, set), effects(), { watching }).text, '', 'and silent while a hit is watched');
+  }
+  assert.equal(phone(flying('typhoon', { ...near, alpha: 1 }), effects(), { watching }).voice, 'warning');
+  assert.match(phone(flying('typhoon', { position: V3(12000, 900, 0) }), effects(), { watching }).text, /Turn back/);
+  pass('the phone does not coach over the weapon camera', {});
 }
 {
   // The leg home. The Typhoon goes when its bombs are gone; a Wyvern without its torpedo still has

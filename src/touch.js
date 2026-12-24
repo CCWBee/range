@@ -427,8 +427,9 @@ export class Touch {
   // The sortie's hints, one clause each, in two voices: `voice` is undefined for the instructor's
   // sentence case, 'notice' for the aircraft's own upper case and 'warning' for the stall. A
   // coaching line says nothing at all to a player who has flown before; an act-now line always
-  // speaks. The engagement notice still overrides the lot.
-  hint(flight, effects, paused, instructor = null) {
+  // speaks. The engagement notice still overrides the lot. `watching` is the weapon camera having the
+  // view: only what cannot wait is said then.
+  hint(flight, effects, paused, instructor = null, watching = false) {
     const say = (text, voice) => ({ text, voice });
     const coach = (text) => say(this.veteran ? '' : text);
     const silent = say('');
@@ -451,6 +452,7 @@ export class Touch {
     if (flight.gear && flight.airborneTime < 6) return silent;
     if (stallWarning(flight, instructor) || flight.alpha > 0.28 + flight.alphaShift) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
+    if (watching) return silent;
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap PAVEWAY over the target.');
