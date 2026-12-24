@@ -182,6 +182,11 @@ try {
   assert.match(screen(), /id="flyAgain">FLY AGAIN<kbd>R<\/kbd>.*id="returnMenu">CHANGE AIRCRAFT</);
   update({});
   assert.deepEqual(ended, ['lost'], 'said once');
+  input.locked = false; input.stopScreen = true; update({});
+  assert.equal(elements.get('hint').text, '', 'the buttons have the cursor, so nothing asks for a click on the view');
+  input.stopScreen = false; update({});
+  assert.match(elements.get('hint').text, /^Click the view/, 'with no buttons standing, a click is what takes the controls');
+  input.locked = true;
   hud.setStatus(''); update({});
   assert.match(screen(), /AIRCRAFT LOST/, 'drawn again when a resume or a restored view clears it');
   hud.setStatus('GRAPHICS LOST'); update({});

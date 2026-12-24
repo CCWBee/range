@@ -279,7 +279,7 @@ export class Hud {
     if (options.paused) {
       // The status block already says how to resume, as it does on touch.
       hint = '';
-    } else if (!input.locked) {
+    } else if (!input.locked && !input.stopScreen) {
       hint = 'Click the view to take the controls. The aircraft flies towards the circle.';
     } else if (flight.crashed) {
       // The status block already says it; one instruction in one place, as on touch.
