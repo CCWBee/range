@@ -214,7 +214,8 @@ export default {
     DROP.forEach(h => headers.delete(h));
     secure(headers); // after the drop: GitHub's HSTS goes, ours (max-age=0) stays
     if (social && (res.status < 400 || res.status === 416)) {
-      headers.set("Cache-Control", SOCIAL_CACHE);
+      // A 416 answers one request's range, not the file.
+      headers.set("Cache-Control", res.status === 416 ? "no-store" : SOCIAL_CACHE);
       headers.set("Access-Control-Allow-Origin", "*");
     }
 

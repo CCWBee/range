@@ -111,6 +111,8 @@ for (const path of ["/", "/index.html", "/mobile.html", "/mobile", "/apple-touch
   {
     const { res } = await ask(VIDEO, { headers: { Range: "bytes=5000-" } });
     check("a range past the end is a 416 with Content-Range bytes */1000", res.status === 416 && res.headers.get("content-range") === "bytes */1000", `status ${res.status}`);
+    check("the 416 is not stored, and still has open CORS",
+      res.headers.get("cache-control") === "no-store" && res.headers.get("access-control-allow-origin") === "*", res.headers.get("cache-control"));
   }
   {
     const { res, calls: made } = await ask(VIDEO, { method: "HEAD" });
