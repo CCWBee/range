@@ -506,6 +506,14 @@ These are the building agent's choices and are open to change. They replace what
 - The bright band on the sea keeps two thirds of its own colour, where it kept two fifths, and is read twice as wide, so the brightest stretch of the
   gold no longer hangs a pale column on the water under it. The air over the far sea is read wider for the same reason.
 - Wet rock near the eye takes a sheen on its level tops, and its joints are deeper. A pool is dark at its shallow rim, and its edge runs in and out.
+- Seen across the island from its dark side a bank takes on part of the sky behind it past 3.5 km, and heath with fields round it is not darkened.
+- Cost on a GTX 1660, median / 95th percentile, 300 held frames, old and new in one job. Desktop: cloud 13.1 / 13.7 and 13.3 / 14.1 ms, landing 12.3 / 12.9
+  and 12.7 / 13.3, take-off 14.3 / 16.2 and 14.3 / 16.0, the other views within 0.2. One commit earlier the hard flight was 10.4 / 23.0 and 10.5 / 20.9.
+  Phone parts at 1266 x 585: cloud 6.1 / 10.0 and 7.9 / 8.5, the other views within 0.2, hard flight 8.2 / 11.7 and 8.1 / 11.8.
+
+Still weak: from inland, looking south, the two masses are plain dark shapes under the deck; the left one has an orange stain where its edge crosses the gold;
+patches of heath near the airport are still very dark; the warmth on the sea is slight beside the concept's; the ramp and cloud skies are bluer and
+darker than theirs; the ground left of the nose at landing lost another 4 levels of 255 with the new sky.
 
 ## The long frames at take-off
 
