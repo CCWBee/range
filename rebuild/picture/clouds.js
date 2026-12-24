@@ -146,7 +146,7 @@ void main(){
   if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
   if(q>0.){
    float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
-   if(t<1500.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(500.,1500.,t));
+   if(t<1200.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(450.,1200.,t));
    // The finer structure eats in from outside, so a lobe keeps its round middle and its rim runs out in threads.
    q-=fine*(1.05+.75*(1.-m.g))*(1.-.86*sat(q*1.6));
    if(q>0.){

@@ -335,6 +335,27 @@ Also open to a better reason. Where these differ from the section above, these a
 - The aircraft takes a third less light above 450 to 850 m. Height stands in for the cloud round it. The falling bomb has a pale nose and a brighter top.
 - Lit rooms run from dim to bright, and the lowest storey of a building is darker.
 
+## Working choices of the fourth pass, land, sky and the light in the cloud
+
+Also open to a better reason. Where these differ from the sections around them, these are the ones in the code.
+
+- The open ground behind the bay is moor and not fields: broad patches of olive grass, brown bracken and nearly black heather, with strips of wet gravel on the
+  level. Fields are closer to one another in tone, their rows and furrows about half as strong, and their hedges paler. Fine speckle was what made the island one dark mat from the air.
+- Pools are fewer and narrower: beads along the drains, and thin strips where the ground is level. Their brightness is uneven, as wind would leave it.
+- Grey paint is paving. The test had been made in the wrong units, so that streets, yards and quays in the town were given grass, which was the bare mud between the buildings.
+  Paving is smooth and takes the blue of the sky, less so from far off, where estates read as snow.
+- Broad light and dark over about 2.6 km, slopes that look to the openings lighter from a distance, and dark growth darker still and browner from 180 m up. Near the
+  eye the same dark growth is lifted, or a hillside of heather is black. The gains near and far are in `JOINING.md`.
+- Water stands along one edge of a road at a time, seldom, and not at all from more than 60 m up. Along both edges it read as painted dashes.
+- Grass close to the eye is walked through as tufts in five steps. Before, noise was combed along the line of sight, which looked like a smeared photograph.
+- Wet rock and weed keep their middle tones close to; from a distance they are as they were.
+- Above about eight degrees the level shelves of the deck give way to heads of cloud packed side by side, paler and less blue in the creases, more so towards the two openings.
+  One sky serves every view and their concepts disagree. Landing, which shows eleven degrees, was matched first, so the ramp and cloud skies stay darker than theirs: 101 against 135 and 111 against 144.
+- Overhead the page lays the same heads itself (`under` in `sea.js`).
+- Inside a bank the light is slate: about 80 of 255 where it was 137, with one side darker. What is nearly closed is closed, because the bright horizon showed through as a line.
+- The tops of the masses are lighter and their feet darker, and below 1000 m less light reaches a cloud, so that the low puffs stand back from the masses over them.
+- The second mass on the right of the climb is wider and flatter, so that its scraps no longer close into a ring.
+
 ## Working choices of the fourth pass, clouds
 
 Also open to a better reason. Shape and placement only; the light in the cloud was not touched.

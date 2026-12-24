@@ -50,7 +50,8 @@ The ground colours were tuned under the old, stronger light. These factors keep 
 | A falling bomb | .26 below to 2.9 above, on top of the aircraft's | `models.js` |
 | Airfield buildings and the lighthouse | up to 1.12 on upright faces, with the low sky mirrored at a glancing angle | `models.js` |
 | Fire on the ground | 1.75 on a grey held softly under .033, whatever the colour of the paint | `ground.js` |
-| Land with something growing on it | .76 near the eye to 1.10 beyond 2.6 km | `land.js` |
+| Land with something growing on it | .76 near the eye, .60 there from 220 m up, to 1.22 beyond 2.6 km; .70 to 1.38 over broad patches | `land.js` |
+| Paving in the land | 1.16 1.29 1.46 near the eye, .80 .88 .98 beyond 1.3 km | `land.js` |
 | Grass blades | 2.75, leant warm by 1.12 1 .82 | `ground.js` |
 | Cloud, from above and below | .73 .78 .81 and 1.16 1.32 1.46 | `clouds.js` |
 | Foam | 1.0, 2.2 | `sea.js` |
