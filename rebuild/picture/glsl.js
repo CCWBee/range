@@ -27,8 +27,10 @@ const mat2 TURN=mat2(1.62,1.21,-1.21,1.62);
 float fbm(vec2 p,int n){float s=0.,a=.5;for(int i=0;i<n;i++){s+=a*noise(p);p=TURN*p+7.3;a*=.5;}return s;}
 // The same, with every octave taken out as it falls under a footprint of w (in the units of p).
 float fbmOver(vec2 p,int n,float w){float s=0.,a=.5;for(int i=0;i<n;i++){float k=sat(1.7-2.4*w);if(k<=0.)break;s+=a*k*noise(p);p=TURN*p+7.3;a*=.5;w*=2.02;}return s;}
+// The further the eye looks down, the wider the piece of sky that lights the air it looks through: read as narrowly as at the
+// horizon, one short gap in the cloud laid a bright upright band over the land below it.
 vec3 airColour(vec3 d){
- vec3 low=skyAt(normalize(vec3(d.x,.010,d.z)),5.2),high=skyAt(normalize(vec3(d.x,.16,d.z)),6.5);
+ vec3 low=skyAt(normalize(vec3(d.x,.010+.03*sat(-d.y*4.),d.z)),mix(5.2,8.,smoothstep(.01,.20,-d.y))),high=skyAt(normalize(vec3(d.x,.16,d.z)),6.5);
  low=mix(vec3(dot(low,vec3(.25,.6,.15)))*vec3(.92,1.,1.12),low,.45);
  return mix(low,high,.42)*vec3(.82,.87,.93);}
 vec3 airThrough(vec3 a,vec3 b){
