@@ -396,4 +396,5 @@ delete globalThis.window;delete globalThis.document;
   assert.equal(settle([left,right]).target,left,'and the seeker takes the next pair again after the change');
   pass('the one-pass seeker keeps the first of equal heats and reports each stage that stops a target');
 }
+await import('./test_hit_camera.mjs');
 console.log('ALL ENGAGEMENT CHECKS PASS');
