@@ -203,6 +203,30 @@ usual (`--probe takeoff`), so no single object or pass is behind them; the cause
 
 Still open: far reflections on the aprons break into dark flecks, where rays that meet a building stand beside rays that miss it. Widening the gather does not cure it.
 
+### With the fourth pass's clouds, ground and sky
+
+GTX 1660, one job with the joined picture before them (55c9e0a), 400 frames held, median / 95th percentile, milliseconds. Phone parts at 1266 x 585.
+
+| Pose | Now | Joined before | Phone parts now |
+| --- | --- | --- | --- |
+| ramp | 12.2 / 12.8 | 13.2 / 13.7 | 7.2 / 10.1 |
+| takeoff | 13.9 / 14.7, 7 over 16 | 15.3 / 19, 101 over 16 | 7.7 / 10 |
+| cloud | 12.9 / 13.5 | 13.6 / 15.5, 8 over 16 | 6.1 / 10.4 |
+| bomb | 9.4 / 10 | 10 / 10.6 | 7.6 / 8.5 |
+| landing | 11.5 / 12 | 12.4 / 13 | 6.8 / 9.8 |
+| apron | 12.3 / 12.9 | 13.8 / 14.4 | 7.1 / 9.7 |
+| landing-old | 10.8 / 11.3 | 12.1 / 12.7 | 8.7 / 9.5 |
+| coast-low | 13.1 / 13.6 | 14.5 / 17.2, 23 over 16 | 7.7 / 10.3 |
+| town-far | 9.2 / 9.6 | 9.9 / 10.4 | 5.6 / 9 |
+
+| Flight, 3,600 frames, median / 95th / 99th | Now | Joined before | Phone parts now |
+| --- | --- | --- | --- |
+| plain | 10.9 / 14.4 / 18.1, 64 over 16 | 12 / 15.7 / 19.5, 135 over 16 | 8.4 / 12.3 / 14.9, 27 over 16 |
+| hard | 10.4 / 22.9 / 26.5, 416 over 16 | 11.4 / 24.2 / 27.9, 579 over 16 | 8.2 / 11.6 / 15.3, 33 over 16 |
+
+Every pose held still is inside 16 ms at the 95th percentile, take-off included. The hard flight is not: its first sixth, inside the bank, has a median of 19 ms.
+The page's own count of the first frame was 12.6 MB in one run and 6.7 in the next, so the count depends on what has arrived by then; the server had sent 17.5 MB in the first of them.
+
 ### On the finish's own branch, before the join
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and

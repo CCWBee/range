@@ -349,7 +349,7 @@ of the right-hand mass in clear air. Coming on to the line, the masses form in a
 The bank, lobe and cell counts are the final ones. The times are not: they were taken before the climb's masses were tied to the climb's line, in one job
 on the GTX 1660, two runs of each. Fewer banks bought no speed that shows there: the flights are level, and the cloud view was about 1 ms slower.
 The final code was timed against that version in one job on an RTX 5070 Ti, two runs of each, and the two are level: hard flight 3.6 against
-3.6 to 3.7 ms, cloud view held 3.3 to 3.4 against 3.4 ms. The final code has not been timed on the GTX 1660.
+3.6 to 3.7 ms, cloud view held 3.3 to 3.4 against 3.4 ms. On the GTX 1660 it has been timed only with the ground, the sky and the finish; `JOINING.md` has those times.
 
 ## Where an outside scan or map would help
 
