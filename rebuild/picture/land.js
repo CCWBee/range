@@ -136,9 +136,9 @@ void main(){
  // Wet heath and turf soak up what light there is near the eye; far off the damp air between has lifted them.
  c*=mix(1.,mix(mix(.76,.60,smoothstep(60.,220.,tall)),1.22,smoothstep(300.,2600.,d)),smoothstep(.30,.52,chroma)*(1.-smoothstep(.45,.8,wet)));
  // From the air dark heather and pale grass stand further apart than the paint has them, or a hillside is one even tone.
- // Fields differ from one to the next by their crop alone, none of them black.
- float tone=dot(c,vec3(.25,.6,.15));
- c*=mix(1.,mix(clamp(pow(tone/.0165,.68),.36,1.32),1.22*clamp(pow(tone/.0165,.22),.78,1.30),field),smoothstep(40.,180.,tall)*(1.-smoothstep(1500.,4000.,d))*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet)));
+ // Fields differ from one to the next by their crop alone, none of them black, and a scrap of heath among them is no darker.
+ float tone=dot(c,vec3(.25,.6,.15));vec3 round_=lin(texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),6.).rgb);float among=smoothstep(.32,.42,round_.b/max(.0001,round_.r))*(1.-made)*(1.-rock);
+ c*=mix(1.,mix(clamp(pow(tone/.0165,.68),mix(.36,.95,among),1.32),1.22*clamp(pow(tone/.0165,.22),.78,1.30),field),smoothstep(40.,180.,tall)*(1.-smoothstep(1500.,4000.,d))*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet)));
  // Close to, the eye is used to the dark of heather and peat and finds the growth in it.
  c*=mix(clamp(pow(.0135/max(.001,dot(c,vec3(.25,.6,.15))),.45),1.,1.9),1.,max(smoothstep(60.,180.,tall),max(made,max(rock,smoothstep(.12,.45,wet)))));
  // Wet paving takes the blue of the sky over it, which soil and grass do not.

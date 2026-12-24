@@ -188,6 +188,8 @@ void main(){
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
  c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.16*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
+ // A bank seen across the island from its dark side is one shade of grey on another: it takes on the sky it hangs before.
+ float off_=smoothstep(3500.,8500.,reach/sum)*(1.-sat(1.6*max(cw,ce)));if(off_>0.)c=mix(c,skyAt(normalize(vec3(d.x,max(d.y,.03),d.z)),5.5)*sum,.55*off_);
  c=c*thru+airColour(d)*(1.-thru)*sum;
  sheet=vec4(c,sum)*smoothstep(0.,.02,sum);far_=vec4(front,reach/sum,z,0.);
 }`;
