@@ -2,7 +2,7 @@
 
     python tools/enemy_mi24.py [--draft] [--out assets/enemies]
 
-Built from published dimensions; docs/notes/enemies-sources-mi24.md says which figures are published, which follow from
+Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
 them and which are by eye. Nothing here reads another model, a drawing or a picture. The main rotor's hub stands over
 z 0, the nose is at z -6 and the wheels are up.
 """
@@ -12,7 +12,7 @@ import numpy as np
 
 import enemy_shape as shape
 from enemy_shape import FLAT, Solid, body, box, common, corners, curve, even, join, minus, pieces, tear, tube, wing
-from enemy_surface import RED, SOOT, STAIN, WHITE, lettering, red_star, step, within
+from enemy_surface import RED, SOOT, STAIN, WHITE, lettering, red_star, step, whirl, within
 
 NAME, ATLAS = 'mi24', 2048
 NOSE, LENGTH, SPAN = -6.0, 17.51, 6.66
@@ -27,23 +27,23 @@ FINISHES = {  # flat finishes for small parts: linear colour, roughness, metalne
     'steel': ((.20, .20, .205), .45, .7), 'grease': ((.080, .078, .070), .5, .4), 'rubber': ((.016, .016, .016), .9, 0), 'grey': ((.20, .22, .215), .55, .1),
     'cockpit': ((.075, .165, .165), .7, 0), 'seat': ((.045, .040, .032), .85, 0), 'suit': ((.075, .085, .050), .85, 0), 'helmet': ((.30, .31, .28), .5, 0),
     'face': ((.42, .24, .16), .6, 0), 'visor': ((.02, .025, .03), .1, .2), 'dial': ((.012, .012, .013), .25, 0), 'strap': ((.24, .20, .12), .85, 0),
-    'lens': ((.010, .014, .020), .08, .3), 'farglass': ((.030, .042, .048), .12, .1), 'tube': ((.085, .100, .052), .6, 0), 'white': ((.7, .7, .66), .25, 0),
+    'lens': ((.010, .014, .020), .08, .3), 'farglass': ((.052, .070, .074), .12, .1), 'tube': ((.085, .100, .052), .6, 0), 'white': ((.7, .7, .66), .25, 0),
     'red': ((.5, .02, .015), .3, 0), 'lime': ((.01, .32, .06), .3, 0), 'casing': ((.20, .165, .13), .55, .6), 'hot': ((.075, .060, .050), .6, .5),
 }
 GLOW = {'red': (1, .035, .02), 'lime': (.02, 1, .16), 'white': (1, .93, .78)}
 SHEETS = {'colour': [1, 1, 1], 'metallic': 0, 'roughness': 1, 'map': 'mi24_colour', 'normalMap': 'mi24_normal', 'ormMap': 'mi24_orm', 'uvScale': 1}
 MATERIALS = {
     'mi24': SHEETS,
-    'mi24_glass': {'colour': [.030, .040, .040], 'metallic': 0, 'roughness': .06, 'opacity': .24},
+    'mi24_glass': {'colour': [.034, .052, .056], 'metallic': 0, 'roughness': .05, 'opacity': .42},
     'mi24_lamp': {**SHEETS, 'emissive': [1, 1, 1], 'emissiveMap': 'mi24_glow', 'emissiveIntensity': 4},
-    # Two strengths of blur: the middle of the arc a blade sweeps in one picture, and its thinner edges.
-    'mi24_blur': {'colour': [.022, .024, .022], 'metallic': 0, 'roughness': .9, 'opacity': .40},
-    'mi24_blur_edge': {'colour': [.022, .024, .022], 'metallic': 0, 'roughness': .9, 'opacity': .17},
+    # The turning blades are pictures of their own, with the blur in the alpha.
+    'mi24_blur': {'colour': [1, 1, 1], 'metallic': 0, 'roughness': .9, 'map': 'mi24_rotor', 'transparent': True},
+    'mi24_tail_blur': {'colour': [1, 1, 1], 'metallic': 0, 'roughness': .9, 'map': 'mi24_tailrotor', 'transparent': True},
 }
 BURNT = {'map': 'mi24_scorched', 'ormMap': 'mi24_scorched_orm', 'emissive': [1, 1, 1], 'emissiveMap': 'mi24_scorched_glow', 'emissiveIntensity': 2}
 INNER = ('casing', 'hot')            # finishes seen only where a part has come away
 SCORCHED = {'mi24': BURNT, 'mi24_lamp': {**BURNT, 'emissiveIntensity': 0}, 'mi24_glass': {'colour': [.012, .011, .010], 'roughness': .7, 'opacity': .72},
-            'mi24_blur': {'opacity': .40}, 'mi24_blur_edge': {'opacity': .17}}
+            'mi24_blur': {}, 'mi24_tail_blur': {}}
 
 # ---------------------------------------------------------------- shape
 
@@ -154,8 +154,8 @@ def lamp(centre, radii, finish, sides=10):
     return pieces(p, 'mi24_lamp')
 
 
-def crew(p, y, z, level):
-    """A man in his seat with what is round him, his hips at (0, y, z)."""
+def crew(p, y, z, floor, level):
+    """A man in his seat with what is round him, his hips at (0, y, z) and the floor under him."""
     few = lambda n: n if level == 0 else max(6, n // 4 * 2) if n > 8 else 4
     if level == 0:
         p.box('sight', 'dark', (0, y + .54, z - .68), (.12, .10, .14))
@@ -169,6 +169,7 @@ def crew(p, y, z, level):
             p.rod('strap', 'strap', (s * .08, y + .575, z + .05), (s * .05, y + .20, z - .135), .017, 6)
     p.box('panel', 'dial', (0, y + .30, z - .68), (.62, .30, .04))
     p.box('coaming', 'seat', (0, y + .475, z - .72), (.66, .05, .20), top=.9)
+    p.box('seat base', 'seat', (0, (floor + y - .08) / 2 - .01, z), (.34, y - .06 - floor, .34))
     p.box('seat pan', 'seat', (0, y - .03, z), (.42, .12, .44))
     p.box('seat back', 'seat', (0, y + .36, z + .20), (.42, .74, .08), top=.9)
     p.ellipsoid('chest', 'suit', (0, y + .32, z + .01), (.205, .26, .14), few(12), few(7))
@@ -179,7 +180,7 @@ def crew(p, y, z, level):
         for i, x in enumerate((-.21, -.07, .07, .21)):
             for j, up in enumerate((.24, .36)):
                 p.rod('dial', 'steel', (x, y + up, z - .659), (x, y + up, z - .648), .048 - .010 * ((min(i, 3 - i) + j) % 2), 10)
-        p.rod('stick', 'dark', (0, y, z - .42), (0, y + .24, z - .36), .015, 6)
+        p.rod('stick', 'dark', (0, floor - .01, z - .42), (0, y + .24, z - .36), .015, 6)
         p.rod('neck', 'suit', (0, y + .52, z + .01), (0, y + .62, z), .06, 8)
 
 
@@ -256,13 +257,17 @@ def head(level):
     hub = pieces(p, 'mi24')
     for i in range(BLADES):
         p = shape.Pieces()
-        p.box('arm', 'grease', (.40, 0, 0), (.42, .15, .17))
-        p.box('hinge', 'steel', (.60, 0, 0), (.14, .22, .26))
+        if level == 0:
+            p.rod('arm', 'grease', (.18, 0, 0), (.62, 0, 0), .105, 8, end=.082)
+            p.rod('hinge', 'steel', (.60, -.12, 0), (.60, .12, 0), .115, 10)
+        else:
+            p.box('arm', 'grease', (.40, 0, 0), (.42, .15, .17))
+            p.box('hinge', 'steel', (.60, 0, 0), (.14, .22, .26))
         p.rod('grip', 'grease', (.64, 0, 0), (1.10, 0, 0), .088, k, end=.072)
         if level == 0:
             p.rod('drag damper', 'steel', (.36, .06, -.20), (.70, .04, -.21), .058, 7)
             p.rod('damper rod', 'steel', (.70, .04, -.21), (.94, .02, -.09), .026, 6)
-            p.box('drag hinge', 'steel', (.88, 0, 0), (.13, .19, .21))
+            p.rod('drag hinge', 'steel', (.88, 0, -.105), (.88, 0, .105), .095, 10)
             p.rod('hinge pin', 'steel', (.60, 0, -.17), (.60, 0, .17), .042, 8)
             p.rod('drag pin', 'steel', (.88, -.13, 0), (.88, .13, 0), .045, 8)
             p.box('horn', 'grease', (.80, -.02, .19), (.12, .05, .22))
@@ -271,21 +276,6 @@ def head(level):
         p.rod('pitch link', 'steel', (.36, -.46, .16), (.80, -.03, .27), .021, 6 if level == 0 else 4)
         hub = hub + placed(pieces(p, 'mi24'), about(1, math.radians(FIRST + i * 360 / BLADES)))
     return hub
-
-
-def blur(rows, turns, up, chart=FLAT + 'dark', sides=4):
-    """Arcs swept by blades: rows of (inner radius, outer radius, material) and turns of (first, last) angle. Both faces, so open."""
-    out = None
-    for r0, r1, material in rows:
-        for a0, a1 in turns:
-            a = np.linspace(a0, a1, sides + 1)
-            g = np.zeros((2, sides + 1, 3))
-            for i, r in enumerate((r0, r1)):
-                g[i] = np.column_stack([r * np.cos(a), np.full(len(a), up(r)), -r * np.sin(a)])
-            P, S, C, M = shape.sheet(g, None, chart, material)
-            one = Solid(np.concatenate([P, P[:, ::-1]]), None, np.concatenate([C, C]), np.concatenate([M, M]), crease=1)
-            out = one if out is None else out + one
-    return out
 
 
 def tail_head(level):
@@ -327,17 +317,13 @@ def rotors(level):
     for i in range(BLADES):
         rotor = rotor + placed(short if i in (1, 3) else one, turn(i))
     off = [main(placed(long, turn(i))) for i in (1, 3)]
-    # A blade caught in the time a picture takes: a firm middle and thin edges to the arc it sweeps.
-    lift = lambda r: .030 * (r - 1)
-    arcs = lambda a, b: [(math.radians(FIRST + i * 360 / BLADES + a), math.radians(FIRST + i * 360 / BLADES + b)) for i in range(BLADES)]
-    swept = blur([(1.02, RADIUS, 'mi24_blur')], arcs(-3, 3), lift, sides=(2, 1, 1)[level])
-    if level < 2:
-        swept = swept + blur([(1.02, RADIUS, 'mi24_blur_edge')], arcs(-8, -3) + arcs(3, 8), lift, sides=(2, 1)[level])
+    # Turning, the blades cone up a little.
+    swept = shape.disc((0, 0, 0), RADIUS, (48, 28, 18)[level], 'mi24_blur', axis=1, rise=lambda r: .030 * (r - 1) if r else .02)
     small = tail_head(level)
     still = small
     for i in range(3):
         still = still + placed(tail_blade(level), about(1, math.tau * i / 3 + .5))
-    fast = blur([(.12, TAIL_RADIUS, 'mi24_blur_edge')], [(0, math.tau)], lambda r: .03, sides=(40, 20, 8)[level])
+    fast = shape.disc((0, 0, 0), TAIL_RADIUS, (40, 24, 16)[level], 'mi24_tail_blur', axis=1, rise=lambda r: .03)
     return dict(stump=stump, rotor=main(rotor), off=off, spin=main((hub + swept) if level < 2 else swept), tail=tail(still), tail_spin=tail((small + fast) if level < 2 else fast), turn=turn, main=main)
 
 
@@ -449,7 +435,7 @@ def build(level):
     ends = lambda a, b, r0, r1: [(a, r0 * .92, r0 * 1.12), (a + (b - a) * .5, (r0 + r1) / 2 * .92, (r0 + r1) / 2 * 1.12), (b, r1 * .92, r1 * 1.12)][::n(1, 1, 2)]
     whole = join(whole, pipe(ends(-.1, .76, .27, .25), 'stack_R', skin, FLAT + ('steel' if level < 2 else 'black')))
     if level < 2:
-        whole = minus(whole, pipe(ends(.12, .80, .19, .232), 'pipe_R', 'mi24_lamp', 'core_R'))
+        whole = minus(whole, pipe(ends(-.04, .80, .165, .232), 'pipe_R', 'mi24_lamp', 'core_R'))
     # The cooler's mouth between the engines, over the filters.
     if level < 2:
         whole = join(whole, body(lambda z, v: square(v, *SCOOP(z), 2.6), n([-1.98, -1.96, -1.9, -1.6, -1.2, -.7], [-1.98, -1.9, -1.2, -.7]), 'scoop_R', skin, np.linspace(0, 1, n(20, 10)), caps=(FLAT + 'green',) * 2))
@@ -482,8 +468,8 @@ def build(level):
     p = shape.Pieces()
     # The shaft to the tail rotor, seen in the break.
     p.rod('drive', 'casing', (0, .62, TAIL_CUT - .9), (0, .62, TAIL_CUT + .06), .045, n(10, 6))
-    crew(p, -.28, -4.22, level)
-    crew(p, .20, -2.92, level)
+    crew(p, -.28, -4.22, -.42, level)
+    crew(p, .20, -2.92, -.10, level)
     front = body_part.whole() + pieces(p, skin) + r['stump'] + turret(level) + fittings(level)
     p = shape.Pieces()
     p.rod('drive', 'casing', (0, .62, TAIL_CUT - .12), (0, .62, TAIL_CUT + .8), .045, n(10, 6))
@@ -491,6 +477,7 @@ def build(level):
     if level == 0:
         for y in np.arange(.95, 2.2, .32):
             p.rod('aerial post', 'dark', (0, y - .02, fin_le(y) + .02), (0, y + .06, fin_le(y) - .10), .008, 6)
+        wire_end(p, 5.9, .83, .28, 1.11, -1)
         p.rod('skid', 'steel', (0, .30, 8.35), (0, -.02, 8.75), .030, 8)
         p.box('skid foot', 'rubber', (0, -.04, 8.80), (.09, .05, .22))
     else:
@@ -556,6 +543,13 @@ def turret(level):
     return pieces(p, 'mi24')
 
 
+def wire_end(p, z, y, tall, top, way):
+    """One post of the aerial wire along the boom, and its half of the wire as far as the break: each goes with what it stands on."""
+    p.rod('mast', 'dark', (0, y - .03, z), (0, y + tall, z + .05), .012, 6)
+    middle = float(np.interp(TAIL_CUT, [3.0, 5.94], [1.35, 1.11]))
+    p.rod('wire', 'dark', *[(0, top, z + .05 - .01 * (way < 0)), (0, middle, TAIL_CUT)][::way], .004, 4)
+
+
 def fittings(level):
     """Small things on the body: the air data boom, aerials, the jammer, flares, wheels and lamps."""
     k = (12, 6)[level]
@@ -594,11 +588,7 @@ def fittings(level):
                 for q in (-.10, .10):
                     p.rod('handle foot', 'dark', (s * (x - .04), y, z + q), (s * (x + .03), y, z + q), .009, 6)
             p.rod('drain', 'steel', (s * .74, 1.0, .25), (s * .83, .93, .33), .014, 6)
-        # The wire from the boom to the fin.
-        for z, y, tall in ((2.95, 1.0, .36), (5.9, .83, .28)):
-            p.rod('mast', 'dark', (0, y, z), (0, y + tall, z + .05), .012, 6)
-        p.rod('wire', 'dark', (0, 1.35, 3.0), (0, 1.11, 5.95 - .01), .004, 4)
-        p.rod('fuel cap', 'steel', (.0, .80, 2.0), (.0, .81, 2.0), .02, 6)
+        wire_end(p, 2.95, 1.0, .36, 1.35, 1)
     p.plate('blade aerial', 'dark', [(0, -.98, .30), (0, -.98, .58), (0, -1.22, .60), (0, -1.22, .44)], (1, 0, 0), .016)
     lights = lamp((0, .90, 3.62), (.045, .055, .060), 'red', (10, 6)[level]) + lamp((0, -1.0, 1.15), (.045, .050, .055), 'red', (10, 6)[level])
     return pieces(p, 'mi24') + lights
@@ -871,19 +861,20 @@ def stack(c, s):
     out = step(np.abs(c.x), .80, 1.12)
     c.blend([.055, .048, .045], out * .75)
     c.joint(np.abs(c.x), .90, along=c.across, depth=1.)
+    c.coat(SOOT, step(np.abs(c.x), 1.02, 1.14) * .85, .9, .1)              # the lip
     c.wear(.7, False)
 
 
 def pipe(c, s):
-    deep = step(1.05 - np.abs(c.x), 0, .45)
-    c.coat([.045, .038, .034], np.ones(c.mask.shape), .85, .3)
-    c.colour *= (1 - .6 * deep)[..., None]
-    c.glow = (deep ** 2 * .03)[..., None] * np.array([1., .20, .035])
+    deep = step(1.10 - np.abs(c.x), 0, .45)
+    c.coat([.026, .022, .020], np.ones(c.mask.shape), .9, .2)
+    c.colour *= (1 - .8 * deep)[..., None]
+    c.glow = (step(.62 - np.abs(c.x), 0, .25) * .0035)[..., None] * np.array([1., .10, .012])
 
 
 def core(c, s):
-    c.coat([.03, .025, .02], np.ones(c.mask.shape), .85, .2)
-    c.glow = np.clip(.055 + .012 * c.noise(6, 6, 62), 0, 1)[..., None] * np.array([1., .24, .045])
+    c.coat([.010, .009, .008], np.ones(c.mask.shape), .9, .1)
+    c.glow = np.clip(.0035 + .0012 * c.noise(6, 6, 62), 0, 1)[..., None] * np.array([1., .10, .012])
 
 
 def skin_blade(c, s, upper):
@@ -923,7 +914,13 @@ def heat(c):
     """Where it burned: worst round the engines and the gearbox, then the wings' breaks and the boom's, least at the nose."""
     x = np.abs(c.x)
     return (.95 * np.exp(-((c.z + .1) / 1.7) ** 2) * step(c.y, -.5, .9) + .55 * np.exp(-((x - WING_CUT) / .5) ** 2) * within(c.z, -1, 2.2)
-            + .55 * np.exp(-((c.z - TAIL_CUT) / 1.1) ** 2) + .16 + .15 * step(c.z, -3.6, -2.2) + .10 * np.clip(c.noise(1.1, .7, 87), -1, 1))
+            + .55 * np.exp(-((c.z - TAIL_CUT) / 1.1) ** 2) + .16 + .15 * step(c.z, -3.6, -2.2) + .10 * np.clip(c.burn(1.1, .7, 87), -1, 1))
+
+
+def pictures():
+    """The two rotors at speed. The main one turns clockwise from above, so each streak trails off the other way round."""
+    return {'rotor': whirl(BLADES, .10, .46, .060, [.020, .022, .020], hub=.075, trail=1.5),
+            'tailrotor': whirl(3, .13, .20, .24, [.024, .026, .025], hub=.10)}
 
 
 # ---------------------------------------------------------------- what a page and the tests need
@@ -931,6 +928,7 @@ def heat(c):
 _nozzle = [1.11, 1.13, -.21]
 ATTACH = {
     'units': 'metres in the body frame: +X right wing, +Y up, -Z nose',
+    'viewing': {'hit': 28, 'far': 500},
     'main_rotor': {'hub': HUB.tolist(), 'axis': [round(float(v), 5) for v in SHAFT], 'turns': 'clockwise from above: a negative angle about the axis', 'revolutionsPerMinute': 240},
     'tail_rotor': {'hub': TAIL_HUB.tolist(), 'axis': [-1, 0, 0], 'turns': 'the blade ahead goes up: a positive angle about the axis', 'revolutionsPerMinute': 1112},
     'nozzle_exit': [_nozzle, [-_nozzle[0], *_nozzle[1:]]],
@@ -945,6 +943,7 @@ CHECK = {
     'length': LENGTH, 'span': SPAN, 'tolerance': .015, 'apart': 1.5, 'measure': ['body', 'wing_r', 'wing_l', 'tail'],
     'budget': {'near': 41000, 'middle': 14000, 'far': 1500}, 'draws': {'near': 24, 'middle': 24, 'far': 4},
     'open': ['disc', 'tail_disc'], 'away': ['wing_r', 'wing_l', 'tail', 'canopy', 'rotor', 'blade_a', 'blade_b'],
+    'memory': {'desktop': 55, 'phone': 18, 'burnt': 10},
     # Boxes, low corner then high, where the two sides differ on purpose: the rotor over the body, its drooping blades out to the sides and ahead, its mast, the tail rotor, what is under the nose, the air data boom.
     'oneSided': [[[-9, 1.62, -9], [9, 4.2, 8.7]], [[4, .3, -9], [9, 2, 9]], [[-1, .3, -9], [1, 2, -6.02]], [[-1, 1, -6.1], [1, 2, -5]], [[-.5, 1.3, -.7], [.5, 1.7, .7]], [[-1, .4, 8.7], [-.13, 4.6, 12.8]], [[-.35, 2.2, 10.4], [.35, 2.85, 11.1]],
                  [[.18, -1.05, -5.6], [.55, -.4, -4.4]], [[-.55, -1.05, -5.6], [-.18, -.4, -4.4]], [[.3, .28, -6], [.5, .5, -4.9]], [[-.45, .6, -4], [.45, 1.0, -1.7]]],

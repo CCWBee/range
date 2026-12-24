@@ -2,7 +2,7 @@
 
     python tools/enemy_mig15.py [--draft] [--out assets/enemies]
 
-Built from published dimensions; docs/notes/enemies-sources-mig15.md says which figures are published, which follow from
+Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
 them and which are by eye. Nothing here reads another model, a drawing or a picture. The nose is at z -5.05 and the
 wheels are up.
 """
@@ -25,14 +25,14 @@ FINISHES = {  # flat finishes for small parts: linear colour, roughness, metalne
     'skin': SKIN, 'dark': ((.020, .021, .022), .7, .1), 'black': ((.004, .004, .005), .95, 0), 'steel': ((.10, .10, .105), .42, .8),
     'cockpit': ((.070, .105, .115), .7, .05), 'seat': ((.045, .040, .032), .85, 0), 'suit': ((.16, .115, .070), .8, 0), 'helmet': ((.15, .088, .048), .6, 0),
     'face': ((.42, .24, .16), .6, 0), 'goggles': ((.02, .025, .03), .1, .2), 'dial': ((.012, .012, .013), .25, 0), 'strap': ((.24, .20, .12), .85, 0),
-    'farglass': ((.030, .042, .048), .12, .1), 'red': ((.5, .02, .015), .3, 0), 'green': ((.01, .32, .06), .3, 0), 'white': ((.7, .7, .66), .25, 0),
+    'farglass': ((.062, .076, .083), .14, .1), 'red': ((.5, .02, .015), .3, 0), 'green': ((.01, .32, .06), .3, 0), 'white': ((.7, .7, .66), .25, 0),
     'blister': ((.40, .41, .405), .47, .6), 'casing': ((.20, .165, .13), .55, .6), 'hot': ((.075, .060, .050), .6, .5),
 }
 GLOW = {'red': (1, .035, .02), 'green': (.02, 1, .16), 'white': (1, .93, .78)}
 SHEETS = {'colour': [1, 1, 1], 'metallic': 0, 'roughness': 1, 'map': 'mig15_colour', 'normalMap': 'mig15_normal', 'ormMap': 'mig15_orm', 'uvScale': 1}
 MATERIALS = {
     'mig15': SHEETS,
-    'mig15_glass': {'colour': [.030, .038, .038], 'metallic': 0, 'roughness': .06, 'opacity': .26},
+    'mig15_glass': {'colour': [.030, .038, .038], 'metallic': 0, 'roughness': .06, 'opacity': .32},
     'mig15_lamp': {**SHEETS, 'emissive': [1, 1, 1], 'emissiveMap': 'mig15_glow', 'emissiveIntensity': 4},
     'mig15_burner': {**SHEETS, 'emissive': [1, 1, 1], 'emissiveMap': 'mig15_glow', 'emissiveIntensity': .5},
 }
@@ -60,11 +60,15 @@ wing_y = lambda x: WING_Y - DROOP * x
 wing_thick = lambda x: wing_chord(x) * (.105 - .010 * x / 5.04)
 FENCES = (1.95, 3.30)
 
-fin_le = lambda y: .51 + 1.466 * y
-fin_te = lambda y: 2.75 + 1.205 * (y - .45)
-FIN_TOP = 2.30
-PLANE_Y, PLANE_LE, PLANE_SWEEP, PLANE_HALF = 1.72, 3.005, .923, 1.54
-plane_chord = lambda x: 1.25 - .57 * x / PLANE_HALF
+# The fin's leading edge has the published 56 degrees. Its chords are set so that, carried down to the middle of the body,
+# it has the published 4.0 square metres; the tailplane has its 3.0, and 40 degrees.
+FIN_TOP, FIN_AREA = 2.30, 4.0
+FIN_SWEEP, FIN_BACK, FIN_TIP_END = math.tan(math.radians(56)), 1.139, 4.86
+FIN_TIP = FIN_AREA / FIN_TOP - FIN_TOP * (FIN_SWEEP - FIN_BACK) / 2
+fin_te = lambda y: FIN_TIP_END + FIN_BACK * (y - FIN_TOP)
+fin_le = lambda y: FIN_TIP_END - FIN_TIP + FIN_SWEEP * (y - FIN_TOP)
+PLANE_Y, PLANE_LE, PLANE_SWEEP, PLANE_HALF = 1.72, 3.080, math.tan(math.radians(40)), 1.54
+plane_chord = lambda x: 1.20 - .46 * x / PLANE_HALF
 
 TAIL_CUT, WING_CUT = .58, 2.62
 
@@ -103,10 +107,10 @@ def wing_rows(inner=.30, outer=None):
     return rows
 
 
-def fence(x, material):
+def fence(x, material, coarse=False):
     c, le = wing_chord(x), wing_le(x)
     rings = []
-    for t, h in ((.015, .010), (.04, .070), (.09, .105), (.25, .115), (.60, .112), (.84, .100), (.90, .010)):
+    for t, h in ((.05, .09), (.86, .10)) if coarse else ((.015, .010), (.04, .070), (.09, .105), (.25, .115), (.60, .112), (.84, .100), (.90, .010)):
         top = wing_y(x) + wing_thick(x) * float(shape.foil(np.array([t]))[0])
         w = .008
         rings.append([(x - w, top + h, le + t * c), (x + w, top + h, le + t * c), (x + w, wing_y(x), le + t * c), (x - w, wing_y(x), le + t * c), (x - w, top + h, le + t * c)])
@@ -159,7 +163,7 @@ def build(level):
     n = lambda *counts: counts[level]
     skin = 'mig15'
     # The body and all that grows from it, starboard half.
-    stations = even(NOSE, TAIL_END, n(72, 28, 15), [(-4.98, .12, 5), (-2.2, 1.1, .6), (3.0, .12, 2)])
+    stations = even(NOSE, TAIL_END, n(72, 28, 13), [(-4.98, .12, 5), (-2.2, 1.1, .6), (3.0, .12, 2)])
     round_ = np.linspace(0, 1, n(35, 15, 7))
     round_ = round_ - n(.075, .06, 0) * np.sin(2 * math.pi * round_) / math.pi     # closer together over the spine
     hull = body(fuselage, stations, 'body_R', skin, round_, caps=(FLAT + 'skin', FLAT + 'steel'), straight=True)
@@ -168,11 +172,11 @@ def build(level):
     fin_rows = []
     for y in n((.30, .55, .66, .78, .92, 1.1, 1.45, 1.8, 2.1, 2.20), (.30, .60, .74, .95, 1.4, 1.9, 2.18), (.30, .8, 2.2)):
         k = max(0., 1 - max(0., y - .55) / .42) ** 2
-        le, te = fin_le(y) - .48 * k, fin_te(y) + .02 * k
-        fin_rows.append((y, le, te - le, (fin_te(y) - fin_le(y)) * .092 + .05 * k, 0))
+        le, te = fin_le(y) - .38 * k, fin_te(y) + .02 * k
+        fin_rows.append((y, le, te - le, (fin_te(y) - fin_le(y)) * .09 + .04 * k, 0))
     for y, share in ((2.26, .95), (2.29, .84), (FIN_TOP, .66)):
         c = fin_te(y) - fin_le(y)
-        fin_rows.append((y, fin_te(y) - c * share - .01, c * share, c * .092 * share ** 1.6, 0))
+        fin_rows.append((y, fin_te(y) - c * share - .01, c * share, c * .09 * share ** 1.6, 0))
     fin = wing(fin_rows if level < 2 else fin_rows[:3] + fin_rows[-1:], ('fin', '_R'), skin, n(22, 10, 5), upright, True, caps=(FLAT + 'skin',) * 2)
     rows = [(x, PLANE_LE + PLANE_SWEEP * x, plane_chord(x), plane_chord(x) * (.085 + .05 * max(0, 1 - x / .16)), PLANE_Y) for x in n((.012, .05, .09, .16, .5, 1.0, 1.42), (.012, .09, .2, 1.42), (.012, 1.42))]
     rows += [(x, PLANE_LE + PLANE_SWEEP * x + plane_chord(x) * (1 - s) * .5, plane_chord(x) * (1 - (1 - s) * .5) - plane_chord(x) * (1 - s) * .5, plane_chord(x) * .085 * s ** 1.5, PLANE_Y) for x, s in ((1.50, .93), (1.53, .78), (PLANE_HALF, n(.55, .55, .88)))[n(0, 0, 2):]]
@@ -196,7 +200,10 @@ def build(level):
     pipe = pipe if level < 2 else [pipe[1], pipe[3]]
     opened = minus(opened, tube(pipe, 'pipe_R', 'mig15_burner', 0, .06, n(24, 10, 6), True, caps=('core_R' if level < 2 else FLAT + 'black', FLAT + 'steel')))
     if level == 2:
-        m.add('all', opened.finish(material='mig15').whole())
+        far = opened.finish(material='mig15')
+        for x in FENCES:
+            far = far + fence(x, skin, True)
+        m.add('all', far.whole())
         return m
 
     # Where it breaks: the outer wing, and the tail behind the engine. Each side is hollow behind its torn edge.
@@ -406,7 +413,7 @@ def skin_fin(c, s):
     front = step(.03 - share, 0, .02)
     c.rough += .14 * front
     c.colour *= 1 - .09 * front[..., None]
-    red_star(c, (0, 1.24, 2.88), (0, 1, 0), (s, 0, 0), .60)
+    red_star(c, (0, 1.24, 2.52), (0, 1, 0), (s, 0, 0), .70)
     c.coat(SOOT, step(.80 - y, 0, .3) * step(z, 2.0, 2.9) * .22, .7, .3)
     c.wear(.9)
 
@@ -442,23 +449,23 @@ def wall(c, s):
 
 
 def pipe(c, s):
-    """The jet pipe: soot and heat stain, glowing dull red further in."""
+    """The jet pipe: soot and heat stain, with a dull red only at its far end. The engine has no reheat."""
     deep = step(-c.z, -2.95, -1.75)
-    c.coat([.075, .062, .052], np.ones(c.mask.shape), .7, .5)
-    c.colour *= (1 - .75 * deep)[..., None]
+    c.coat([.055, .046, .040], np.ones(c.mask.shape), .8, .4)
+    c.colour *= (1 - .85 * deep)[..., None]
     c.cut(c.away(c.z, 2.55), depth=1.)
     c.cut(c.away(c.z, 2.10), depth=1.)
-    c.glow = (deep ** 1.6 * np.clip(.62 + .10 * c.noise(5, 4, 56), 0, 1))[..., None] * np.array([1., .23, .045])
+    c.glow = (deep ** 3 * np.clip(.055 + .01 * c.noise(5, 4, 56), 0, 1))[..., None] * np.array([1., .10, .012])
     c.wear(.5, False)
 
 
 def core(c, s):
-    """The end of the pipe: the cone behind the turbine, and the blades round it, lit by the fire behind them."""
+    """The end of the pipe: the cone behind the turbine, and the blades round it, dull red against the dark."""
     r, a = np.hypot(c.x, c.y - .06), np.arctan2(c.x, c.y - .06)
     blade = .5 + .5 * np.sign(np.sin(a * 48))
-    c.coat([.05, .04, .034], np.ones(c.mask.shape), .7, .4)
+    c.coat([.014, .012, .011], np.ones(c.mask.shape), .85, .3)
     ring = step(r, .13, .145)
-    c.glow = ((ring * (.25 + .70 * blade) + (1 - ring) * .16) * (1 - .3 * step(r, .24, .29)))[..., None] * np.array([1., .33, .075])
+    c.glow = ((ring * (.035 + .075 * blade) + (1 - ring) * .018) * (1 - .5 * step(r, .22, .29)))[..., None] * np.array([1., .10, .012])
 
 
 PAINT = {
@@ -473,13 +480,14 @@ def heat(c):
     """Where it burned: worst at the engine and the tail joint, then the breaks in the wings, least at the nose."""
     x = np.abs(c.x)
     return (.95 * np.exp(-((c.z - .55) / 1.35) ** 2) * np.exp(-(x / 2.2) ** 2) + .62 * np.exp(-((x - WING_CUT) / .55) ** 2)
-            + .25 * step(c.z, 1.5, 3.4) + .12 * step(c.z, -3.6, -1.8) + .10 * np.clip(c.noise(1.1, .7, 87), -1, 1))
+            + .10 + .25 * step(c.z, 1.5, 3.4) + .12 * step(c.z, -3.6, -1.8) + .10 * np.clip(c.burn(1.1, .7, 87), -1, 1))
 
 
 # ---------------------------------------------------------------- what a page and the tests need
 
 ATTACH = {
     'units': 'metres in the body frame: +X right wing, +Y up, -Z nose',
+    'viewing': {'hit': 16, 'far': 290},
     'nozzle_exit': [[0, .06, TAIL_END]],
     'wingtip_lights': [[5.04, round(wing_y(5.0), 3), round(wing_le(5.0) + .47, 3)], [-5.04, round(wing_y(5.0), 3), round(wing_le(5.0) + .47, 3)]],
     'tail_light': [0, 2.02, round(fin_te(2.02) + .03, 3)],
@@ -492,6 +500,7 @@ CHECK = {
     'budget': {'near': 40000, 'middle': 13000, 'far': 1500}, 'draws': {'near': 14, 'middle': 14, 'far': 1},
     # What is not closed on purpose, by part; and boxes, low corner then high, where the two sides differ on purpose.
     'open': [], 'away': ['wing_r', 'wing_l', 'tail', 'canopy'],
+    'memory': {'desktop': 52, 'phone': 15, 'burnt': 10},
     'oneSided': [[[-.60, -.80, -5.0], [.60, -.38, -2.85]], [[-.40, .15, -3.0], [.40, 1.25, -.70]], [[4.35, -.3, -.4], [4.5, .1, 1.0]], [[-4.5, -.3, -.4], [-4.35, .1, 1.0]]],
 }
 MIDDLE = (0, .35, .1)

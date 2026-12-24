@@ -88,6 +88,68 @@ function welded(P) {
   return id.map((i) => sets.find(i));
 }
 
+// How far a point is from a triangle, given as nine numbers from `at` in P.
+const [A, B, C, P0] = [0, 0, 0, 0].map(() => new THREE.Vector3()), flat = new THREE.Triangle(), on = new THREE.Vector3();
+function offFace(x, y, z, P, at) {
+  flat.set(A.fromArray(P, at), B.fromArray(P, at + 3), C.fromArray(P, at + 6));
+  return flat.closestPointToPoint(P0.set(x, y, z), on).distanceTo(P0);
+}
+
+// The closed pieces of an asset that touch nothing on the way back to its largest: each as the middle of its box. A wire
+// may hang from a piece but holds nothing up, so a post at its far end does not count as fixed.
+function adrift(P, id, find, reach = .02) {
+  const shells = new Map();
+  for (let f = 0; f < P.length / 9; f++) {
+    const key = find(id[f * 3]);
+    if (!shells.has(key)) shells.set(key, { faces: [], lo: [9e9, 9e9, 9e9], hi: [-9e9, -9e9, -9e9] });
+    const s = shells.get(key);
+    s.faces.push(f);
+    for (let i = f * 9; i < f * 9 + 9; i++) { s.lo[i % 3] = Math.min(s.lo[i % 3], P[i]); s.hi[i % 3] = Math.max(s.hi[i % 3], P[i]); }
+  }
+  const all = [...shells.values()].sort((a, b) => Math.hypot(...b.hi.map((v, k) => v - b.lo[k])) - Math.hypot(...a.hi.map((v, k) => v - a.lo[k])));
+  for (const s of all) {
+    let volume = 0;
+    for (const f of s.faces) { const q = P.subarray(f * 9, f * 9 + 9); volume += (q[0] * (q[4] * q[8] - q[5] * q[7]) - q[1] * (q[3] * q[8] - q[5] * q[6]) + q[2] * (q[3] * q[7] - q[4] * q[6])) / 6; }
+    const long = Math.hypot(...s.hi.map((v, k) => v - s.lo[k]));
+    s.wire = long > .8 && Math.abs(volume) / long < 1e-4;
+  }
+  const sets = roots(all.length), meets = (a, b) => a.lo.every((v, k) => v <= b.hi[k] + reach && b.lo[k] <= a.hi[k] + reach);
+  const touches = (a, b) => {
+    const faces = b.faces.filter((f) => [0, 1, 2].every((k) => Math.min(P[f * 9 + k], P[f * 9 + 3 + k], P[f * 9 + 6 + k]) <= a.hi[k] + reach && Math.max(P[f * 9 + k], P[f * 9 + 3 + k], P[f * 9 + 6 + k]) >= a.lo[k] - reach));
+    if (!faces.length) return false;
+    for (const f of a.faces) for (let e = 0; e < 3; e++) {
+      const p = P.subarray(f * 9 + e * 3, f * 9 + e * 3 + 3), q = P.subarray(f * 9 + (e + 1) % 3 * 3, f * 9 + (e + 1) % 3 * 3 + 3);
+      const steps = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / reach);
+      for (let s = 0; s < Math.max(steps, 1); s++) {
+        const [x, y, z] = [0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * s / Math.max(steps, 1));
+        if ([x, y, z].some((v, k) => v < b.lo[k] - reach || v > b.hi[k] + reach)) continue;
+        if (faces.some((g) => offFace(x, y, z, P, g * 9) <= reach)) return true;
+      }
+    }
+    return false;
+  };
+  for (let i = 1; i < all.length; i++) for (let j = 0; j < i; j++) if (!all[i].wire && !all[j].wire && sets.find(i) !== sets.find(j) && meets(all[i], all[j]) && (touches(all[i], all[j]) || touches(all[j], all[i]))) sets.tie(i, j);
+  const held = all.filter((s, i) => !s.wire && sets.find(i) === sets.find(0));
+  return all.filter((s, i) => (s.wire ? !held.some((h) => meets(s, h) && (touches(s, h) || touches(h, s))) : sets.find(i) !== sets.find(0))).map((s) => s.lo.map((v, k) => +((v + s.hi[k]) / 2).toFixed(2)));
+}
+
+// The width and height a .webp gives in its first bytes.
+function webpSize(b) {
+  const kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  if (kind === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, (v >>> 14 & 0x3fff) + 1]; }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+}
+
+// Megabytes on the graphics card with their smaller copies, for the sets a page loads: one roughness set at a time, the
+// half sheets on a phone where there are any, and the burnt ones only once something burns.
+function memoryOf(name, sizes) {
+  const sum = (files) => files.reduce((s, f) => s + sizes[f][0] * sizes[f][1] * 4 * 4 / 3, 0) / 1e6;
+  const all = Object.keys(sizes).map((f) => f.slice(name.length + 1, -5)), file = (f) => `${name}_${f}.webp`;
+  const dry = all.filter((f) => !f.endsWith('_half') && !f.startsWith('scorched') && f !== 'orm_wet');
+  return { desktop: sum(dry.map(file)), phone: sum(dry.map((f) => file(all.includes(`${f}_half`) ? `${f}_half` : f))), burnt: sum(all.filter((f) => f.startsWith('scorched')).map(file)) };
+}
+
 function faultsOf(data) {
   const { check, levels, parts, pivots, materials, used, soups, old } = data, faults = [], fail = (kind, text) => faults.push({ kind, text });
   const size = {}, whole = (level) => levels[level].filter((n) => ['always', 'still'].includes(parts[n].show));
@@ -101,6 +163,15 @@ function faultsOf(data) {
     // The far level may lose a little at its tips.
     const slack = level === 'far' ? Math.max(check.tolerance, .004 * check.length) : check.tolerance;
     for (const k of ['length', 'span', 'height']) if (want[k] && Math.abs(size[level][k] - want[k]) > slack) fail('size', `${level}: ${k} is ${size[level][k].toFixed(3)} m, not ${want[k]}`);
+    // A second published size, of the aircraft without whatever lies in the boxes.
+    for (const { what, axis, size: wanted, without } of level === 'far' ? [] : check.also || []) {
+      let [a, b] = [9e9, -9e9];
+      for (const n of whole(level)) for (let i = 0, P = soups[n].P; i < P.length; i += 3) {
+        if (without.some(([l, h]) => l.every((v, k) => P[i + k] >= v && P[i + k] <= h[k]))) continue;
+        a = Math.min(a, P[i + axis]); b = Math.max(b, P[i + axis]);
+      }
+      if (Math.abs(b - a - wanted) > slack) fail('also', `${level}: ${what} is ${(b - a).toFixed(3)} m, not ${wanted}`);
+    }
     const count = levels[level].reduce((s, n) => s + soups[n].P.length / 9, 0), draws = levels[level].reduce((s, n) => s + used[n].length, 0);
     if (count > check.budget[level]) fail('budget', `${level}: ${count} triangles against ${check.budget[level]}`);
     if (draws > check.draws[level]) fail('budget', `${level}: ${draws} draws against ${check.draws[level]}`);
@@ -131,6 +202,11 @@ function faultsOf(data) {
     for (let f = 0; f < faces; f++) {
       const q = [...P.subarray(f * 9, f * 9 + 9)], shell = sets.find(id[f * 3]);
       volume.set(shell, (volume.get(shell) || 0) + (q[0] * (q[4] * q[8] - q[5] * q[7]) - q[1] * (q[3] * q[8] - q[5] * q[6]) + q[2] * (q[3] * q[7] - q[4] * q[6])) / 6);
+    }
+    // Once the parts are gone, nothing may be left standing in the air.
+    if (!name.startsWith('far_') && !parts[name].away && parts[name].show === 'always') {
+      const gone = adrift(P, id, sets.find);
+      if (gone.length) fail('adrift', `${name}: ${gone.length} pieces touch nothing, the first at ${gone.slice(0, 40).join(' | ')}`);
     }
     const inside = [...volume.values()].filter((v) => v < -1e-6);
     if (inside.length) fail('outward', `${name}: ${inside.length} shells are inside out`);
@@ -163,6 +239,10 @@ function faultsOf(data) {
   for (const m of new Set(levels.near.flatMap((n) => used[n]))) if (!data.scorched[m]) fail('files', `${m} has no scorched version`);
   for (const [f, sum] of Object.entries(data.files)) if (data.found[f] !== sum) fail('files', `${f} is ${data.found[f] ? 'not the one its build wrote' : 'missing'}`);
   for (const f of Object.keys(data.found)) if (!data.files[f]) fail('files', `${f} is left over from another build`);
+  const memory = memoryOf(data.name, data.sheets);
+  for (const [k, most] of Object.entries(check.memory)) if (memory[k] > most) fail('memory', `${k}: ${memory[k].toFixed(1)} MB of textures against ${most}`);
+  size.memory = memory;
+  if (!(data.viewing?.hit > check.length && data.viewing.far > data.viewing.hit)) fail('viewing', 'no distance for the hit camera that clears the aircraft, or none for the far level');
   if (old.length) {
     const near = new Near(old, .0005), all = levels.near.flatMap((n) => [...soups[n].P]);
     let same = 0;
@@ -178,7 +258,8 @@ function gather(name) {
   const own = open(folder, name), m = own.manifest;
   const found = Object.fromEntries(readdirSync(folder).filter((f) => (f === `${name}.bin` || f.startsWith(`${name}_`)))
     .map((f) => [f, createHash('sha256').update(readFileSync(join(folder, f))).digest('hex')]));
-  return { name, check: m.check, levels: m.levels, parts: m.parts, pivots: m.pivots, materials: m.materials, scorched: m.scorched, files: m.files, found,
+  const sheets = Object.fromEntries(Object.keys(found).filter((f) => f.endsWith('.webp')).map((f) => [f, webpSize(readFileSync(join(folder, f)))]));
+  return { name, sheets, viewing: m.attachments.viewing, check: m.check, levels: m.levels, parts: m.parts, pivots: m.pivots, materials: m.materials, scorched: m.scorched, files: m.files, found,
     soups: Object.fromEntries(Object.keys(own.geometries).map((a) => [a, soup(own, a)])),
     used: Object.fromEntries(Object.entries(own.geometries).map(([a, p]) => [a, p.map((x) => x.materialName)])),
     old: Float64Array.from(m.check.replaces.flatMap((n) => { assert(library.has(n), `${name} replaces ${n}, which the page's library does not have`); return [...soup(library, n).P]; })) };
@@ -193,6 +274,15 @@ const spoil = {
   symmetry: (d) => { const s = d.soups[d.check.away.length ? `${d.name}_${d.check.away[0]}` : d.levels.near[0]]; for (let i = 1; i < s.P.length; i += 3) s.P[i] += .01; },
   away: (d) => { delete d.pivots[`${d.name}_${d.check.away[0]}`]; },
   lights: (d) => { for (const m of Object.values(d.materials)) delete m.emissiveMap; },
+  adrift: (d) => {
+    const s = d.soups[`${d.name}_body`], box = [[0, 0, 0], [0, 0, .1], [0, .1, 0], [.1, 0, 0]], put = (a, v) => Float64Array.from([...a, ...v]);
+    const faces = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]].flat();
+    s.P = put(s.P, faces.flatMap((i) => box[i].map((v, k) => v + [0, 40, 0][k])));
+    s.N = put(s.N, faces.flatMap(() => [0, 0, 0]));
+  },
+  memory: (d) => { d.sheets[`${d.name}_colour.webp`] = [4096, 4096]; },
+  viewing: (d) => { d.viewing.hit = 1; },
+  also: (d) => { d.check.also = (d.check.also || [{ what: 'length', axis: 2, size: d.check.length, without: [] }]).map((a) => ({ ...a, size: a.size + .5 })); },
   files: (d) => { d.found[Object.keys(d.found)[0]] = 'x'; },
   new: (d) => { d.old = d.soups[d.levels.near[0]].P.slice(0, 90000); },
 };
@@ -204,7 +294,7 @@ for (const name of only ? [only] : names) {
   const { faults, size } = faultsOf(gather(name));
   assert.deepEqual(faults.map((f) => f.text), [], `${name} is not what its file promises`);
   const round = Object.fromEntries(Object.entries(size).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([a, b]) => [a, +b.toFixed(3)]))]));
-  pass(`${name}: size, sides, closed skin, outward faces, breaks, lights, budgets and files`, round);
+  pass(`${name}: size, sides, closed skin, outward faces, loose pieces, breaks, lights, budgets, texture memory and files`, round);
   if (!prove) continue;
   for (const [kind, act] of Object.entries(spoil)) {
     const d = structuredClone(gather(name));
