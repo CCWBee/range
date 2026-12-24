@@ -43,8 +43,10 @@ void main(){
   float e=sat(dot(N,EAST)*.8+.2),w=sat(dot(N,WEST)*.8+.2);
   vec3 falls=fill(N)*.80+.72*(skyAt(normalize(vec3(EAST.x,.045,EAST.z)),6.2)*e*e*1.05+skyAt(normalize(vec3(WEST.x,.045,WEST.z)),6.2)*w*w*.70);
   falls*=mix(.16,1.,ao*ao)*(1.+1.05*sat(.35+.75*N.y));falls=mix(vec3(dot(falls,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),falls,.26);
-  // A bomb is small and dark, and is told from the ground by its lit top and black belly.
-  if(craft<.9)falls*=mix(.22,1.8,smoothstep(-.25,.85,N.y));
+  // A bomb is small and dark, and is told from the ground by its lit top, black belly and pale nose. The aircraft itself takes
+  // less of the day up among the cloud than low down in front of the openings.
+  if(craft<.9){falls*=mix(.26,2.9,smoothstep(-.25,.85,N.y));c=mix(c,vec3(.34,.33,.29),(1.-smoothstep(-1.02,-.98,lp.z))*.9);}
+  else falls*=mix(1.,.66,smoothstep(450.,850.,wp.y));
   o=min(c,vec3(.95))*falls*(1.-bare*.75)+day.specular*(1.+.9*metal);
   if(painted>.5){
    // Matt paint has a broad sheen, widest where it looks towards an opening.
