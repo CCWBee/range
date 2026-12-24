@@ -136,7 +136,7 @@ const RUN = `window.__run=(f,n)=>{const gl=range.renderer.getContext();const ts=
 
 try {
   // ---- the desktop bundle -----------------------------------------------------------------
-  let page = await open('index.html', { width: 1440, height: 810 });
+  let page = await open('index.html?touch=0', { width: 1440, height: 810 });
   if (!await ready(page)) throw new Error('the desktop page did not start: ' + page.logs.join(' | '));
   await page.eval(READ); await page.eval(RUN);
   report.notes.glRenderer = await page.eval(`(()=>{const gl=range.renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()`);
@@ -229,7 +229,7 @@ try {
 
   // ---- no WebGL 2 -------------------------------------------------------------------------------
   await section('the no WebGL 2 page', async () => {
-    page = await open('index.html', { width: 1440, height: 810, init: 'HTMLCanvasElement.prototype.getContext=function(){return null;};' });
+    page = await open('index.html?touch=0', { width: 1440, height: 810, init: 'HTMLCanvasElement.prototype.getContext=function(){return null;};' });
     await sleep(2500);
     report.webgl = await page.eval(`(()=>{const e=document.getElementById('error');return {hidden:e.classList.contains('hidden'),text:e.textContent,buttons:e.querySelectorAll('button').length,loadingHidden:document.getElementById('loading').classList.contains('hidden')};})()`);
     await page.shot('no-webgl');
