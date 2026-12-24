@@ -327,7 +327,7 @@ globalThis.document ||= new EventTarget();
         input.paused = true;
         press('pointermove', window, 5, 0, 0);
         assert(near(t.throttle, .56), 'a slide does not move the lever while paused');
-        t.endSlide(); input.paused = false;
+        t.update(0, { spec: { throttleMax: 1.12 } }); input.paused = false;
         press('pointermove', window, 5, 0, 0);
         assert(near(t.throttle, .56), 'nor after the pause has let go of it');
         input.paused = true;
