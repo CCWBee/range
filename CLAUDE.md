@@ -80,6 +80,10 @@ thesis, tokens and the primitive registry.
   exports; `python tools/model_wyvern.py --preview out/preview/library.json` does it without Blender, and `--report`
   prints the mounts. `src/wyvern.js` assembles it: hinges from the library's `pivots`, mounts in
   `WYVERN_MOUNTS`, `gearStages` for the order of doors and legs, and a disc in place of the blades once they blur.
+- `assets/enemies/`: new traffic aircraft in the packed library's format, each in three levels with its own webp textures, worn, wet and scorched,
+  and parts that come away. `python tools/enemy_<name>.py` writes one (no Blender); `tools/enemy_shape.py`, `enemy_pack.py`, `enemy_surface.py` and
+  `enemy_sheet.py` are shared. The game does not load them yet. `docs/notes/enemies-method.md` says how to add one,
+  `docs/notes/enemies-sources.md` what wiring them in needs. `tools/test_enemies.mjs` is chained; `python tools/test_enemies.py` rebuilds and compares every byte.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
 - `concepts/`: the five concept frames the demo is matched against. `screenshots/`: the matching
@@ -134,7 +138,7 @@ no pill labels, no decorative dots, no emoji icons.
   the drawn corners.
 - The engines in the picture: `python tools/picture_fire.py --out out/fire` (offscreen, not in the chain) checks what the reheat may light,
   counts the diamonds and must fail with `--leak`. After a change to the model's shape, `tools/picture_jet.py` bakes the light again.
-- The new Typhoon: `node tools/test_typhoon.mjs` (chained) loads `assets/typhoon` into the game's own
+- The new Typhoon: `node tools/test_typhoon_model.mjs` (chained) loads `assets/typhoon` into the game's own
   `Library` and `Aircraft`. `python tools/test_typhoon.py --prove` (needs numpy; not in the chain) checks the shape and
   shows each check failing on a spoiled copy; `--rebuild` checks that a build repeats byte for byte.
   `python tools/typhoon_sheet.py --set all --out out/typhoon` draws the preview sheets offscreen; `--before DIR` adds a

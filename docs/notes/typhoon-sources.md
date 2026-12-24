@@ -9,7 +9,7 @@ not load it yet.
 - The build reads no model, texture or drawing. `typhoon_model.py`, `typhoon_pack.py` and `typhoon_surface.py` open
   no file but their own output. (`typhoon_pack.py` imports the packing functions of `tools/pack_library.py`, not its data.)
 - Three scripts open the present aircraft: `tools/typhoon_compare.py` for the outlines, `tools/typhoon_sheet.py` for
-  the picture of the two side by side, and `tools/test_typhoon.mjs` to put the new parts over the old in the game's own
+  the picture of the two side by side, and `tools/test_typhoon_model.mjs` to put the new parts over the old in the game's own
   classes. The build imports none of them, and none of them writes to `assets/typhoon`.
 - What the comparison printed for this build, new outline against present:
 
@@ -202,7 +202,7 @@ file that is not `.jpg` as PNG and turns the phone's textures into 768 pixel JPE
 ## Loading it
 
 `typhoon.json` and `typhoon.bin` are in the packed library's version 3 format, so `Library` in `src/loader.js` reads
-them. `tools/test_typhoon.mjs` does what a page would:
+them. `tools/test_typhoon_model.mjs` does what a page would:
 
 1. Read both files into a second `Library`, then run `buildMaterials` and `buildGeometries` on it.
 2. Copy its `geometries`, `materials`, `pivots` and `manifest.assets` over the main library's. Every name `Aircraft`

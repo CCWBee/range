@@ -6,7 +6,7 @@ Draws both outlines from above and from the side and both sections at eight stat
 how far apart they are and how many vertices coincide. A copied outline would lie on top of the old one.
 It also slides and turns the new outline to its best fit on the old one, so that a difference of placing is not
 counted as a difference of shape. Three scripts open the present aircraft: this one, typhoon_sheet.py for its
-picture of the two together, and test_typhoon.mjs, which lays the new parts over the old library as a page would.
+picture of the two together, and test_typhoon_model.mjs, which lays the new parts over the old library as a page would.
 The build imports none of them and none of them writes to assets/typhoon.
 """
 import argparse
