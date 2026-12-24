@@ -139,7 +139,7 @@ export class Engagement {
   // How to follow a munition on this tier: hold U on a keyboard, keep holding the cap on the phone.
   // main.js sets touch when the phone layer exists; notices are upper case on both tiers.
   followHint(){return this.touch?'HOLD THE CAP TO FOLLOW':'HOLD U TO FOLLOW';}
-  toggleSeeker(){const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;this.message(s.enabled?'SEEKER WARMING':'SEEKER OFF');}
+  toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;this.message(s.enabled?'SEEKER WARMING':'SEEKER OFF');}
   select(flight,aim){
     const axis=aim?.direction||flight.basis().forward;
     const choices=[...this.airTargets,...this.effects.targets].filter(t=>!t.destroyed&&clearSight(flight.position,t.position));
@@ -227,6 +227,8 @@ export class Engagement {
       if(target.hp<target.maxHp*.5)this.effects.damageTrail(target,dt);
     }
     const s=this.seeker;
+    // A lost aircraft's seeker is dead, and so is its tone.
+    if(flight.crashed)Object.assign(s,{enabled:false,warm:0,dwell:0,target:null,locked:false,status:''});
     if(s.enabled){
       s.warm=Math.min(1,s.warm+dt/1.4);
       const axis=flight.basis().forward;
@@ -252,6 +254,8 @@ export class Engagement {
         visible?'IR TOO WEAK · CLOSE OR CHANGE ASPECT':inCone?'TARGET MASKED':'NO SEEKER CONTACT';
       if(target)s.direction.copy(target.position).sub(flight.position).normalize();
     }
+    // A destroyed target frees the designator for the next one.
+    if(this.laser.active&&this.laser.target?.destroyed){this.laser.active=false;this.message('LASER OFF');}
     if(this.laser.active && (!clearSight(flight.position,this.laser.point)||flight.position.distanceTo(this.laser.point)>7000)) {this.laser.active=false;this.message('LASER MASKED');}
     for(let i=this.missiles.length-1;i>=0;i--){
       const m=this.missiles[i],before=_before.copy(m.position);

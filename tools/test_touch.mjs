@@ -113,6 +113,8 @@ globalThis.document ||= new EventTarget();
   assert.equal(seekerPress(engagement, {}), 'off'); assert(!engagement.seeker.enabled);
   engagement.remaining = 0;
   assert.equal(seekerPress(engagement, {}), 'reloading');
+  engagement.remaining = 2;
+  assert.equal(seekerPress(engagement, { crashed: true }), 'inhibited', 'a lost aircraft has no seeker');
   assert.deepEqual(log, ['toggle', 'launch', 'toggle']);
   pass('seeker labels and the one-button state machine');
 }
@@ -315,6 +317,40 @@ globalThis.document ||= new EventTarget();
       assert(t.frame, 'turning to portrait keeps the frame');
       portrait.matches = false; portrait.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
       recentred(t, 'the return from portrait');
+      // The lever: dead behind the pause screen, let go of by a pause, and at idle for a new sortie.
+      {
+        const input = t.input, press = (type, target, id, clientX, clientY) => target.dispatchEvent(
+          Object.assign(new Event(type), { pointerId: id, clientX, clientY }));
+        t.maxThrottle = 1.12; input.paused = false;
+        press('pointerdown', t.el.track, 5, 0, 50);
+        assert(near(t.throttle, .56), `half way up the slot is half the lever: ${t.throttle}`);
+        input.paused = true;
+        press('pointermove', window, 5, 0, 0);
+        assert(near(t.throttle, .56), 'a slide does not move the lever while paused');
+        t.endSlide(); input.paused = false;
+        press('pointermove', window, 5, 0, 0);
+        assert(near(t.throttle, .56), 'nor after the pause has let go of it');
+        input.paused = true;
+        press('pointerdown', t.el.track, 6, 0, 0);
+        assert(near(t.throttle, .56), 'a press does not move it while paused');
+        input.paused = false;
+        press('pointerdown', t.el.track, 7, 0, 0);
+        assert(near(t.throttle, 1.12), 'full power');
+        t.reset();
+        press('pointermove', window, 7, 0, 0);
+        assert.equal(t.throttle, 0, 'a new sortie starts at idle, with the old finger still down');
+        // Two fingers on the view: the one that owns the drag keeps it when the other lifts.
+        const canvas = t.canvas;
+        press('pointerdown', canvas, 1, 10, 10); press('pointerdown', canvas, 2, 100, 100);
+        assert(input.touchLook, 'a drag looks round while the sensors steer');
+        press('pointerup', canvas, 1, 10, 10);
+        assert(input.touchLook, 'lifting the other finger does not end the look');
+        const before = input.look.x;
+        press('pointermove', canvas, 2, 150, 100);
+        assert(input.look.x > before, 'and it goes on following');
+        press('pointerup', canvas, 2, 150, 100);
+        assert(!input.touchLook, 'lifting its own finger does');
+      }
       // An inactive layer ignores a turn.
       const idle = Object.create(Touch.prototype); idle.active = false; idle.frame = { kept: true };
       idle.onScreenTurn();
@@ -325,6 +361,7 @@ globalThis.document ||= new EventTarget();
     for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
   }
   pass('a turn between landscapes recentres the tilt frame, through both events and the return from portrait');
+  pass('the lever is dead while paused and idle after a restart, and a drag ends with its own finger');
 }
 
 {

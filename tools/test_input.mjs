@@ -3,6 +3,7 @@
 // A stand-in window records the listeners the real Input registers and the test calls them, so the
 // real Input, Audio and bindSound run; only the DOM is faked.
 import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.js';
 import { Input } from '../src/input.js';
 import { Audio } from '../src/audio.js';
 import { bindSound } from '../src/sound.js';
@@ -105,4 +106,69 @@ const button = (text) => {
   input.running = true;
   assert.equal(count(), 1, 'and one for the next sortie');
   pass('the leave listener is on the page only while a sortie runs', {});
+}
+
+{
+  // A click on a paused view asks for the lock and changes nothing until it is granted: the pause
+  // screen and the silence must not blink when the browser refuses it.
+  const { canvas, input, send } = stage();
+  const edges = [];
+  input.on('pause', (value) => edges.push(value));
+  input.running = true;
+  input.setPaused(true);
+  let ask = () => undefined, asked = 0;
+  canvas.requestPointerLock = () => { asked++; return ask(); };
+  send('mousedown', { button: 0 });
+  assert.equal(asked, 1, 'the click asks for the lock');
+  assert.equal(input.paused, true, 'and the sortie stays paused until it is granted');
+  ask = () => { throw new Error('refused'); };
+  send('mousedown', { button: 0 });
+  assert.equal(input.paused, true, 'a request that throws leaves it paused');
+  ask = () => Promise.reject(new Error('refused'));
+  send('mousedown', { button: 0 });
+  await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(edges, [true], 'no refusal is seen or heard as a resume');
+  document.pointerLockElement = canvas;
+  send('pointerlockchange');
+  assert.equal(input.paused, false, 'the grant resumes');
+  assert.equal(input.gunHeld, false, 'and the click was never the gun');
+  // With the graphics gone there is nothing to take the controls of.
+  document.pointerLockElement = null;
+  send('pointerlockchange');
+  input.suspended = true; asked = 0;
+  send('mousedown', { button: 0 });
+  assert.equal(asked, 0, 'a click asks for nothing while the view is unavailable');
+  pass('a pause ends when the lock is granted, not when it is asked for', {});
+}
+
+{
+  // The steering direction survives a pause, whatever the camera did meanwhile.
+  const { canvas, input, send } = stage();
+  const camera = new THREE.PerspectiveCamera(54, 16 / 9);
+  input.running = true;
+  document.pointerLockElement = canvas;
+  input.aim(camera);
+  send('mousemove', { movementX: 300, movementY: -80 });
+  const asked = input.aim(camera).direction.clone();
+  document.pointerLockElement = null;
+  send('pointerlockchange');
+  const idle = input.aim(camera);
+  assert(!idle.active && idle.direction === null, 'paused, the instructor is given nothing');
+  camera.rotation.set(0.1, 0.2, 0);
+  document.pointerLockElement = canvas;
+  send('pointerlockchange');
+  assert(input.aim(camera).direction.distanceTo(asked) < 1e-9, 'resumed, it is the direction asked for before');
+  input.centreCursor();
+  assert(input.aim(camera).direction.distanceTo(asked) > 0.1, 'a new sortie starts from the view');
+  pass('the steering direction outlives a pause', {});
+}
+
+{
+  // Under the touch layer's lock a mouse is read as a pointer, so its movement must not steer as well.
+  const { input, send } = stage();
+  input.running = true;
+  input.virtualLock = true;
+  send('mousemove', { movementX: 50, movementY: 20 });
+  assert.equal(input.pendingMouse.lengthSq(), 0);
+  pass('a mouse over the touch layer steers only by dragging', {});
 }

@@ -133,6 +133,7 @@ export function throttleCommands(throttle, flight) {
 // SEEKER / FIRE: off turns it on, locked fires, on without a lock turns it off.
 export function seekerPress(engagement, flight) {
   const s = engagement.seeker;
+  if (flight.crashed) return 'inhibited';
   if (engagement.remaining <= 0) return 'reloading';
   if (!s.enabled) { engagement.toggleSeeker(); return 'on'; }
   if (s.locked) return engagement.launch(flight) ? 'launched' : 'inhibited';
@@ -319,6 +320,9 @@ export class Touch {
   // Tests and the staged screenshot inject a sample without a device.
   simulate(beta, gamma) { this.onOrientation({ beta, gamma }); }
 
+  // A new sortie starts with the lever at idle, whatever a finger still on it says.
+  reset() { this.throttle = 0; this.endSlide(); this.renderThrottle(); }
+
   recentre() { this.frame = null; this.roll = 0; this.pitch = 0; }
 
   // The tilt frame is captured once, so a phone turned to the other landscape (a 180 degree flip)
@@ -347,6 +351,8 @@ export class Touch {
     // main.js calls frame() on every animation frame whatever stepSim is, so this runs while
     // paused and the release actually happens.
     this.syncWakeLock(this.input.paused);
+    // A pause lets go of the lever: its finger must lift and press again after it.
+    if (this.input.paused) this.endSlide();
     if (!this.sensors && this.armed && !this.fallbackNoted && performance.now() - this.armed > SENSOR_WAIT) {
       this.fallbackNoted = true;
       this.fire('notice', 'NO SENSORS · DRAG TO AIM');
@@ -511,12 +517,15 @@ export class Touch {
     let sliding = null;
     swallow(el.track);
     el.track.addEventListener('pointerdown', (event) => {
-      event.preventDefault(); sliding = event.pointerId;
+      event.preventDefault();
+      if (input.paused) return;
+      sliding = event.pointerId;
       el.track.classList.add('sliding');   // reveals the transient numeral in the gate column
       setThrottle(event);
     });
-    window.addEventListener('pointermove', (event) => { if (sliding !== null && event.pointerId === sliding) setThrottle(event); });
-    const endSlide = (event) => { if (event.pointerId === sliding) { sliding = null; el.track.classList.remove('sliding'); } };
+    window.addEventListener('pointermove', (event) => { if (sliding !== null && event.pointerId === sliding && !input.paused) setThrottle(event); });
+    this.endSlide = () => { if (sliding !== null) { sliding = null; el.track.classList.remove('sliding'); } };
+    const endSlide = (event) => { if (event.pointerId === sliding) this.endSlide(); };
     window.addEventListener('pointerup', endSlide);
     window.addEventListener('pointercancel', endSlide);
 
@@ -555,7 +564,8 @@ export class Touch {
       input.pendingMouse.x += dx * DRAG_GAIN;
       input.pendingMouse.y += dy * DRAG_GAIN;
     });
-    const endDrag = () => { last = null; input.touchLook = false; };
+    // Only the finger that owns the drag ends it.
+    const endDrag = (event) => { if (event.pointerId === last?.id) { last = null; input.touchLook = false; } };
     this.canvas.addEventListener('pointerup', endDrag);
     this.canvas.addEventListener('pointercancel', endDrag);
 

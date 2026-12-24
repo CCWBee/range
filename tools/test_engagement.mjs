@@ -142,6 +142,29 @@ delete globalThis.window;delete globalThis.document;
   const ship=effects.targets.find(t=>t.ship);
   effects.detonate('paveway',ship.position);effects.update(.1,f,new THREE.PerspectiveCamera(),0);
   assert(ship.destroyed&&ship.mesh.visible&&ship.smokeSource&&ship.mesh.position.y<ship.home.y,'Ship must retain its burning, settling hull');
+  // The designator lets go of a target once it is destroyed, so the next release can take another.
+  effects.reset();e.reset();
+  const dead=effects.targets[0],next=effects.targets[1],overhead=airborne();
+  overhead.position.copy(dead.position).add(V3(0,900,600));
+  e.selected=dead;e.designate(overhead,null);
+  assert(e.laser.active&&e.laser.target===dead);
+  effects.detonate('paveway',dead.position,dead);e.update(dt,overhead,null);
+  assert(!e.laser.active,'A destroyed target must not hold the laser');
+  e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
+  assert(e.laser.active&&e.laser.target===next,'and one press designates the next target');
+  // A lost aircraft's seeker goes quiet and cannot be switched on again.
+  const tones=[];e.audio={seeker:(on)=>tones.push(on)};
+  e.toggleSeeker(overhead);e.update(dt,overhead,null);assert.equal(tones.at(-1),true);
+  overhead.crashed=true;e.update(dt,overhead,null);
+  assert(!e.seeker.enabled&&tones.at(-1)===false,'A crash must silence the seeker');
+  e.toggleSeeker(overhead);assert(!e.seeker.enabled,'and a wreck cannot warm it again');
+  e.audio=null;
+  pass('the laser leaves a destroyed target and a crash silences the seeker');
+  // The last bomb away is remembered past the reload, until the next sortie.
+  aircraft.releaseStore=()=>overhead.position.clone();overhead.crashed=false;overhead.bombs=2;effects.reset();
+  assert(effects.dropBomb(overhead,aircraft)&&!effects.bombsSpent);assert(effects.dropBomb(overhead,aircraft)&&effects.bombsSpent);
+  overhead.bombs=4;assert(effects.bombsSpent,'a reload does not clear it');effects.reset();assert(!effects.bombsSpent,'a new sortie does');
+  pass('the last bomb away is remembered until the next sortie');
   let bombReloads=0;aircraft.resetStores=()=>bombReloads++;
   f.bombs=0;f.rounds=0;e.remaining=0;
   for(let i=0;i<110;i++){effects.update(.1,f,null,0);e.update(.1,f,null);}

@@ -42,6 +42,8 @@ export class Input {
     this.aimState = { direction: null, active: false };
     // Touch mode: the sim runs under a virtual lock, since phones have no pointer lock.
     this.virtualLock = false;
+    // While the view is unavailable a click must not take the controls back.
+    this.suspended = false;
     // While a sortie runs, leaving the page asks first. Ctrl is the throttle-down and brake key and
     // W lowers the nose, so a landing hand holds exactly the chord a browser reads as close tab, and
     // no page can cancel that one with preventDefault. The prompt is the only thing a page can do.
@@ -60,9 +62,9 @@ export class Input {
 
   // Only ever called from a user gesture on the canvas, never from start() or stage().
   requestLock() {
-    if (this.virtualLock) return;
+    if (this.virtualLock || this.suspended) return;
     let result;
-    try { result = this.canvas.requestPointerLock(); } catch { result = null; }
+    try { result = this.canvas.requestPointerLock(); } catch { this.setPaused(true); }
     if (result && typeof result.catch === 'function') {
       result.catch(() => { this.setPaused(true); });
     }
@@ -109,8 +111,8 @@ export class Input {
       // Under the virtual lock the touch layer owns the view, and a tap is never a gun event.
       if (!this.running || this.virtualLock) return;
       if (!this.locked) {
-        // The click that takes the lock back is not a gun event.
-        this.setPaused(false);
+        // The click that takes the lock back is not a gun event, and the pause ends when the lock is
+        // granted: a browser that refuses it leaves the pause screen and the silence as they were.
         this.requestLock();
         return;
       }
@@ -127,6 +129,8 @@ export class Input {
         this.devLook.y = THREE.MathUtils.clamp(this.devLook.y - (event.movementY || 0) * .003, -1.5, 1.5);
         return;
       }
+      // The touch layer reads the pointer itself, a mouse included.
+      if (this.virtualLock) return;
       // Weapon view must not redirect the aircraft using the munition camera's axes.
       if (this.keys.has('KeyU') && !this.weaponViewOver) return;
       if (this.freeLook) {
@@ -196,11 +200,12 @@ export class Input {
   gunFiring() { return this.gunHeld || this.keys.has('Space'); }
 
   // The world direction of the camera ray through the cursor. Inactive without the lock, which is
-  // the instructor's signal to take its hands off.
+  // the instructor's signal to take its hands off. The saved direction outlives a pause, so a turn
+  // goes on as it was; centreCursor clears it.
   aim(camera) {
     if (!this.locked) {
       this.aimState.direction = null; this.aimState.active = false;
-      this.worldAim = null; this.pendingMouse.set(0, 0);
+      this.pendingMouse.set(0, 0);
       return this.aimState;
     }
     camera.updateMatrixWorld();
