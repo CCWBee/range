@@ -6,6 +6,25 @@ The joined scene (`b8ece5d`) was checked on 24 December 2026 and is ready for th
 
 Sources: the checker's findings and both fixers' open lists are in `out/rebuild/whole-check-findings.json` of the main checkout. The sheet beside the concepts is `out/rebuild/whole-against-concept-2026-12-24.jpg` there.
 
+## The owner's notes on the joined pictures, 24 December (these come before the lists below)
+
+- "Runways fine for now": the runway is accepted. No further work on its water or concrete in this round beyond what is already committed; a fault that the new aircraft causes there is still fixed.
+- Clouds "do need love they're lumpy not fluffy clouds whispy": clouds are now the first job of the scene line, before fields and sky. See "Clouds" below.
+- Reheat "doesn't get those diamonds and it's kinda opaque when it should be clearer": see "Seen in the joined scene" in the engine spec.
+- It is "meant to be an optimised game that can run fine on desktop or mobile", with the mobile version at about 30 frames a second on an iPhone 15 Pro Max. So every new effect in this round has a phone version when it is built, and its cost is reported at both levels.
+
+### Clouds
+
+Now: closed, rounded masses with a hard skin, like rock. Wanted: fluffy bodies whose edges come apart into thin wisps.
+
+- Density falls off gradually from the core to nothing. No surface: at any outline the sky behind shows through a band of thin cloud before the body closes.
+- Edges are eaten away by finer noise the nearer they are to the outside, and that noise is pulled into strands by a swirling offset, so the fringe is torn and drawn out and not a row of round bumps. Bases are flatter and ragged, tops billow softly.
+- Loose scraps and thin veils stand between and below the main masses. Sizes vary; no two neighbours alike.
+- Light passes through the thin parts: bright, warm fringes towards the sunset, soft grey inside, no dark outline.
+- Flying in, the picture whitens gradually, with streaming wisps, and never crosses a wall.
+- Judge at three distances and in consecutive frames against the concept frames. Wispiness must not turn to grain, shimmer or banding.
+- Cost: no more on the GTX 1660 than the clouds cost now at the normal level. Prefer detail held in the noise volume to more steps. The phone level keeps the same soft outline with fewer steps.
+
 ## Line one, branch `rebuild/typhoon-in`
 
 1. **The aircraft.** Bring in `feat/typhoon` as a squash, never with its history. Follow "wiring it in" in `docs/notes/typhoon-sources.md`. National markings go on: the owner decided that. The credit for the lettering font goes in with it. Three levels of detail, the wet surface set in the rain, gear that folds, moving surfaces, and the stand-in taken out. The landing view shows the wheels down, as the concept does.
