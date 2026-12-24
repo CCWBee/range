@@ -10,24 +10,29 @@ export function buildSky(scene, volume = null) {
     depthWrite: false, uniforms: { corner: { value: new THREE.Matrix4() }, volume: { value: volume } },
     vertexShader: 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: `precision highp sampler3D;varying vec3 ray;uniform sampler3D volume;
- // How far the deck hangs down at a place on it, from the same baked cloud the banks are torn with.
- // Read at four places round the point, so that the cube's own cells do not show as facets.
- float soft(vec3 p,float l){const float e=.45/128.;return .25*(textureLod(volume,p+vec3(e,e*.4,e),l).r+textureLod(volume,p+vec3(-e*.4,e,-e),l).r+textureLod(volume,p+vec3(e*.4,-e,e*.2),l).r+textureLod(volume,p+vec3(-e,-e*.4,-e*.2),l).r);}
- float hang(vec2 p,float foot,float over_){float l=log2(max(foot*128.,1e-4));return over_*((textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r-.5)*.26+(textureLod(volume,vec3(p.yx*4.3,.8),max(0.,l+2.1)).r-.5)*.17+(textureLod(volume,vec3(p*9.1,.2),max(0.,l+3.2)).r-.5)*.08)+soft(vec3(p*.27,.17),max(0.,l-1.9))*.50+soft(vec3(p.yx*.66,.61),max(0.,l-.6))*.33+textureLod(volume,vec3(p*1.7,.38),max(0.,l+.77)).r*.13+textureLod(volume,vec3(p.yx*3.7,.8),max(0.,l+1.9)).g*.05;}
+ // How far the deck hangs down at a place on it, in lumps and tatters from the same baked cloud the banks are torn with.
+ float lumps(vec2 p,float l){return .9*(textureLod(volume,vec3(p*.85,.17),max(0.,l-.2)).r-.5)+.40*(textureLod(volume,vec3(p.yx*2.4,.61),max(0.,l+1.3)).r-.5);}
+ // How light its underside is there, about nothing: the panorama's broad shelves carried on overhead, each dark along its
+ // foot and paler up to the edge of the next. An edge is crisp and torn for part of its way and melts for the rest, a
+ // shelf fades out along its length, and the wisps come up as the eye nears.
+ float under(vec2 p,float l,float close){
+  float h=lumps(p,l),torn=smoothstep(-.30,.35,noise(p*.8+vec2(19.,71.))),fine=textureLod(volume,vec3(p*3.1,.40),max(0.,l+1.6)).r-.5;
+  float q=dot(p,vec2(.86,1.12))+.75*noise(p*.8+vec2(37.,91.))+.13*noise(p*2.3+vec2(83.,12.))+.15*h+fine*(.03+.15*torn)*(1.+close);
+  float f=fract(q),w=mix(.50,.15,torn),there=mix(.35,1.,smoothstep(-.30,.30,noise(p*.7+vec2(5.,33.))));
+  return there*.38*(smoothstep(0.,.8,f)-smoothstep(1.-w,1.,f)-.35)+.10*noise(p*.7+vec2(61.,8.))+.05*fine+.46*clamp(h-lumps(p+vec2(.035,-.025),l),-.26,.26);}
  void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
- // The underside of the deck goes on in finer billows than the panorama holds, laid in the plane it hangs in, so that they
- // slide past as the eye moves. Most of the deck is quiet: relief gathers at the torn lips and near the openings, and
- // overhead, where the panorama has the fewest of its own pixels, it carries more.
- if(d.y>.045){
-  vec2 p=d.xz/d.y;float foot=pixel/(d.y*d.y)*2.;float up_=smoothstep(.34,.80,d.y),high=max(260.,1250.-cameraPosition.y)/1250.;p=p*high+cameraPosition.xz/1250.;foot*=high;p+=.22*vec2(noise(p*1.1+3.),noise(p*1.1+40.));
-  // A lump is bright on the side that faces the brighter quarters and dark in the lee of the one before it.
-  vec2 to=vec2(.075,-.055);float h=hang(p,foot,up_),lee=h-hang(p+to,foot,up_),far=hang(p+to*3.5,foot*2.,up_),light=dot(c,vec3(.25,.6,.15));
-  float lively=smoothstep(.05,.60,noise(p*.31+17.)+.25*noise(p*.9+5.))+1.1*smoothstep(.10,.30,light)*(1.-smoothstep(.34,.6,light));
-  float a=(.9*(.53-h)-2.6*lee-.7*(far-h))*min(1.1,.16+.50*lively+.50*up_);
-  c*=1.+(.30+.26*up_)*a/(1.+.95*abs(a))*smoothstep(.045,.20,d.y);
+ // Overhead the panorama is plain, and the forms are laid in the plane the deck hangs in, so that they keep their shape right
+ // up to the zenith and slide past as the eye moves.
+ float up_=smoothstep(.50,.80,d.y);
+ if(up_>0.){
+  float high=max(260.,1250.-cameraPosition.y)/1250.,l=log2(max(pixel/(d.y*d.y)*2.*high*128.,1e-4));
+  vec2 p=d.xz/d.y*high+cameraPosition.xz/1250.;p+=.12*vec2(noise(p*.9+vec2(53.,7.)),noise(p*.9+vec2(11.,64.)));
+  c*=1.+up_*under(p,l,1.-high);
  }
  c=mix(c,airColour(d),(1.-smoothstep(-.002,.012,d.y)));
+ // A level or so of grain, or the plain parts show the steps the panorama is stored in.
+ c*=1.+.022*(hash(gl_FragCoord.xy)-.5);
  gl_FragColor=vec4(c,1.);}`,
   });
   const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.renderOrder = 9;
@@ -95,9 +100,9 @@ void main(){
  // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
  // under it. How much of the band reaches a piece of water depends on the cloud between, so the sheet comes in patches.
  float up_=asin(clamp(R.y,0.,1.)),tilt=tan(max(0.,up_-.035)*.5),half_=sin((up_+.035)*.5);
- vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),5.2);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
+ vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),6.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
  float gap=smoothstep(-.42,.62,noise(p*.00031+vec2(4.7,1.3))+.45*noise(p*.0011+9.));
- c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.25+1.05*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
+ c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.29+1.21*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.
  float white=0.;
  if(off<230.&&off>-30.){
