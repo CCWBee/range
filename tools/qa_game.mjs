@@ -17,7 +17,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? proce
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(root, arg('--out', 'out/game')); mkdirSync(out, { recursive: true });
 const phone = arg('--tier', 'desktop') === 'phone', angle = arg('--angle', 'd3d11'), size = phone ? { width: 844, height: 390, dsf: 3 } : { width: 1600, height: 900, dsf: 1 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 const missing = [], bytes = {}; const server = createServer((q, r) => {
   const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
@@ -29,17 +29,22 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = `http:/
 const shared = process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href;
 const { chromePath } = await import(shared + 'cdp.mjs');
 const GL = angle === 'd3d11' ? ['--use-gl=angle', '--use-angle=d3d11'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const profile = mkdtempSync(path.join(tmpdir(), 'game-'));
-// A new profile makes Chrome try one logon with an empty password; ten of those lock the Windows account. This skips it.
-writeFileSync(path.join(profile, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '90000000000000000' } }));
-const child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.width},${size.height}`, '--no-first-run', '--no-default-browser-check',
-  '--no-proxy-server', '--disable-background-networking', '--disable-sync', '--ignore-gpu-blocklist', '--enable-webgl', '--mute-audio', ...GL, 'about:blank'], { stdio: 'ignore' });
-let exited = null; child.on('exit', (c) => { exited = c; });
-let address; for (const stop = Date.now() + 90000; Date.now() < stop && !address;) {
-  if (exited !== null) throw new Error(`chrome exited with ${exited}`);
-  try { const l = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); if (l[1]) address = `ws://127.0.0.1:${l[0].trim()}${l[1].trim()}`; } catch { /* not written yet */ }
-  await sleep(100);
+// A browser that closes again as it starts, as one does while it is being updated, is started afresh.
+let child, exited, address;
+for (let go = 0; go < 4 && !address; go++) {
+  const profile = mkdtempSync(path.join(tmpdir(), 'game-')); exited = null;
+  // A new profile makes Chrome try one logon with an empty password; ten of those lock the Windows account. This skips it.
+  writeFileSync(path.join(profile, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '90000000000000000' } }));
+  child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.width},${size.height}`, '--no-first-run', '--no-default-browser-check',
+    '--no-proxy-server', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--ignore-gpu-blocklist', '--enable-webgl', '--mute-audio', ...GL, 'about:blank'], { stdio: 'ignore' });
+  child.on('exit', (c) => { exited = c; });
+  for (const stop = Date.now() + 90000; Date.now() < stop && !address && exited === null;) {
+    try { const l = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); if (l[1]) address = `ws://127.0.0.1:${l[0].trim()}${l[1].trim()}`; } catch { /* not written yet */ }
+    await sleep(100);
+  }
+  if (!address) { console.log('chrome did not start', exited); await sleep(5000); }
 }
+if (!address) throw new Error('no browser');
 const ws = new WebSocket(address); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
 let id = 0; const pending = new Map(), logs = [], asked = [];
 ws.onmessage = (ev) => {
