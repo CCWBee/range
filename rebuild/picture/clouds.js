@@ -129,22 +129,25 @@ void main(){
  // What hangs from the deck to the sides is gone before the eye is level with it and could see round it.
  float under_=1.-smoothstep(900.,1500.,e.y);
  // In the thick of it the sky is a few hundred metres of cloud away on every side, and what reaches the eye is slate.
- float slate=mix(.86,.74,deep);
+ vec3 slate=mix(.76,.70,deep)*vec3(1.05,1.,.93);
  float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
-  if(u>=t1||T<.03)break;
+  if(u>=t1||T<.06)break;
   // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
   float s=max(rough.x*mix(1.,.8,deep),u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
   if(k<.03){u+=s*2.4;continue;}
+  // Out to the sides there is nothing for an eye that is up beside the deck.
+  vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off));
+  if(under_*(1.-ours)+ours<.01){u+=s*2.4;continue;}
   // Long steps find only what is large enough to be met twice, or each ray would tell its own story and the cloud would be grain.
   float foot=max(t*pixel*2.,s*rough.z);vec2 big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).rg;
   float q=k*1.42+.10-(1.-big.r)*1.05;
   // Cloud goes up into the deck, which is drawn behind it and has no edge, so it thins out upwards into whatever is there,
   // by a torn line and not a level one, so that no height can be read off it.
-  vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off)),y_=p.y+500.*(big.r-.5),hang=sat((1450.-y_)/560.);
+  float y_=p.y+500.*(big.r-.5),hang=sat((1450.-y_)/560.);
   float veil=mix(under_*.95*hang*sqrt(hang),1.-smoothstep(1210.,1540.,y_),ours);
-  if(veil<.01||q<=0.){u+=s;continue;}
+  if(veil<.01||q<=0.){u+=s*(1.+sat(-2.*q));continue;}
   vec2 mid=textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).rg;q-=(1.-mid.r)*.58;
   if(q>0.){
    // The finer structure is read at a place pushed about by the larger, by more than its own size: that winds its lumps up
@@ -181,7 +184,7 @@ void main(){
  }
  if(sum<.002)return;
  // The light in the openings is many times brighter than any cloud, so what is all but closed is closed.
- float shut=smoothstep(.90,.985,sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
+ float shut=smoothstep(.88,.94,sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
  c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.16*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
@@ -191,7 +194,7 @@ void main(){
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
 export class Clouds {
-  constructor(volume, { part = .5, steps = 128, near = 16, growth = .019, soft = .03 } = {}) {
+  constructor(volume, { part = .5, steps = 112, near = 18, growth = .024, soft = .03 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
