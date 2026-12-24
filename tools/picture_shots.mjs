@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha, which --check brings with it] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--pace takeoff,landing] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha, which --check brings with it] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -173,6 +173,21 @@ try {
         for(const way of ['plain','drained']){drain=way==='drained';rows=[];const h=await slice.hold(${JSON.stringify(name)},300);rows=rows.slice(-300);const by=[...rows].sort((a,b)=>b.ms-a.ms),mean=(l)=>{const o={};for(const r of l)for(const k in r.parts)o[k]=(o[k]||0)+r.parts[k]/l.length;return Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>[k,+v.toFixed(2)]);},av=(l,k)=>+(l.reduce((n,r)=>n+r[k],0)/l.length).toFixed(2);
           said[way]={median:h.median,p95:h.p95,cpuMedian:h.cpuMedian,cpuP95:h.cpuP95,over16:h.over16,slow:{ms:av(by.slice(0,30),'ms'),before:av(by.slice(0,30),'before'),parts:mean(by.slice(0,30))},rest:{ms:av(by.slice(30),'ms'),before:av(by.slice(30),'before'),parts:mean(by.slice(30))}};}
         for(const k in kept)delete gl[k];delete f.render;delete f.pass;delete f.draw;return said;})()`); console.log('probe', name, JSON.stringify(report.probe[name])); save();
+    }
+    // Is a tail of long frames the view's own, or what any view gets once it fills the sixtieth of a second it is given? The same
+    // view at several paces, without its dearest parts and never shown on the page, beside a cheaper view given idle work for the card.
+    if (arg('--pace')) {
+      const [dear, cheap] = arg('--pace').split(','); report.pace = [];
+      await run(`(async()=>{const T=await import('/vendor/three.module.js'),f=slice.finish,r=slice.renderer,to=new T.WebGLRenderTarget(960,540,{depthBuffer:false}),m=new T.ShaderMaterial({uniforms:{n:{value:1}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform float n;void main(){float a=gl_FragCoord.x;for(float i=0.;i<n;i++)a=fract(sin(a)*43.7+i);gl_FragColor=vec4(a);}',depthTest:false}),
+        scene=new T.Scene(),mesh=new T.Mesh(f.sheet.geometry,m);mesh.frustumCulled=false;scene.add(mesh);const own=f.render,unseen=new T.WebGLRenderTarget(1920,1080,{depthBuffer:false});
+        window.paced={load:(n)=>()=>{m.uniforms.n.value=n;r.setRenderTarget(to);r.render(scene,f.eye);r.setRenderTarget(null);},hide:(on)=>{if(on)f.render=function(v){return own.call(f,{...v,target:unseen});};else delete f.render;}};})()`);
+      const go = async (label, expression) => { const h = await run(expression); const row = { label, median: h.median, p95: h.p95, p99: h.p99, over16: h.over16, cpuMedian: h.cpuMedian, cpuP95: h.cpuP95 }; report.pace.push(row); console.log('pace', JSON.stringify(row)); save(); return row; };
+      for (let k = 0; k < +arg('--pairs', 2); k++) {
+        for (const pace of [16.667, 20, 25, 33.333]) await go(`${dear} every ${pace.toFixed(1)} ms`, `slice.hold('${dear}',300,{pace:${pace}})`);
+        await go(`${dear} never shown`, `(async()=>{paced.hide(true);try{return await slice.hold('${dear}',300)}finally{paced.hide(false)}})()`);
+        for (const off of ['blur', 'temporal', 'shade']) await go(`${dear} without ${off}`, `(async()=>{slice.set({${off}:false});try{return await slice.hold('${dear}',300)}finally{slice.set({${off}:true})}})()`);
+        for (const n of [0, 150, 300, 450, 600, 800]) await go(`${cheap} and load ${n}`, `slice.hold('${cheap}',300,{also:paced.load(${n})})`);
+      }
     }
     if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)},frames:${+arg('--length', 120)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.

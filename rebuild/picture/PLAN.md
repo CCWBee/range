@@ -58,6 +58,28 @@ There are two openings, centred on headings 028 and 248, because the runway and 
 concepts. Between and behind them the deck runs on to the horizon and the sky there is dark. A low tail of the first
 opening reaches a little left of the runway's end.
 
+## What the water does in the concepts
+
+Read off `concepts/landing.png` with the runway laid out flat (22 m over the ground, 45 m between the edge lines, 125 to 425 m ahead), and by eye off the
+ramp and take-off frames. This was written after a first trial of the new pattern and before it was settled.
+
+- **Where.** Two wet zones, about 6 to 12 m either side of the middle and thinner out to 19 m; the right one is wider. Within 5 m of the middle there is
+  hardly any: a strip of plain dark concrete runs the whole length.
+- **Threads.** Bright lines a quarter to half a metre wide run dead straight along the joints and cracks, at about 7, 10, 12 and 17 m to the right and 8, 11 and 17 to the
+  left. They can be followed for 100 m, but every few metres they thin, bead or stop. Not one bends.
+- **Pools.** Between and beside the threads lie pools 1.5 to 4 m across and 10 to 25 m long, made of close fibres that run up the runway. They go
+  from grey to silver without a hard edge, and only the core is bright. Over 130 of 255 a run across is 0.6 m at the middle and 4.3 at the
+  ninetieth in a hundred, and 7 and 22 m along.
+- **Where they break.** At the joints that run across, every 25 to 30 m. Water banks up on the far side of such a joint for 2 to 4 m, cut off straight at
+  it, and reaches from one thread to the next. A whole block between two joints can be a step paler than its neighbour.
+- **Between.** Blue grey concrete at 73 to 99 of 255, faintly combed along the runway. Half of the ground is under 99; a quarter is over 130, an eighth
+  over 160 and a fortieth over 190.
+- **On the ramp** there is no lane. The unit is the slab: whole slabs a step paler or darker, soft grey bands with torn ends lying across the view, open black joints, and
+  nothing near white. Its runway beyond is dark, with a few pale combed lines.
+- **At take-off** the water is broad and dim, cut by the joints, with silver and a little gold only beyond 60 m on the right.
+
+What stood before had one torn sheet a side with a level top, and its long noise was read across a line that wandered by a metre: that was the wriggle.
+
 ## Riskiest part
 
 Cloud that holds from any side, and painted ground that reads as land from the air rather than as a map.

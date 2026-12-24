@@ -227,7 +227,7 @@ const PATH = new THREE.CatmullRomCurve3([[250, 760, 5600], [330, 420, 3600], [-3
 const HARD = new THREE.CatmullRomCurve3([[130, 880, 9500], [-560, 900, 9050], [-900, 890, 8540], [-760, 800, 7500], [300, 420, 5200], [1700, 0, 3400], [2290, -26, 2560], [2250, -10, 1500], [3000, 60, 1300], [3300, 130, 2700], [2200, 170, 4300], [500, 165, 3900], [11, 105, 2400], [11, 45, 800], [11, 8, -420], [11, 5, -900], [11, 5, -1500]].map((p) => V3(...p)), false, 'centripetal');
 const at = (list, k) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * k))].toFixed(2);
 // Draws and waits for the picture to be finished, sixty times a second, and says where the time of each slow one went.
-async function time(frames, step, draw_ = draw) {
+async function time(frames, step, draw_ = draw, pace = 1000 / 60) {
   const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], cpu = [], rows = []; let triangles = 0, calls = 0;
   const heap = () => performance.memory?.usedJSHeapSize ?? 0; let held_ = heap(), cleared = 0;
   const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -238,7 +238,7 @@ async function time(frames, step, draw_ = draw) {
     rows.push({ frame: f, ms: +(end - start).toFixed(1), land: +cost.land.toFixed(1), scene: +cost.scene.toFixed(1), wait: +(end - sent).toFixed(1), since: +(start - before).toFixed(1), tiles: land.loaded - loaded, made: land.made - made, dropped: land.dropped - dropped, warmed: warmed - queue.length, heapKB: Math.round(grown / 1024) });
     triangles = Math.max(triangles, renderer.info.render.triangles); calls = Math.max(calls, renderer.info.render.calls); before = end;
     // Keep to sixty frames a second, so the island arrives at the rate it would for a person flying it.
-    do await breathe(); while (performance.now() - start < 1000 / 60);
+    do await breathe(); while (performance.now() - start < pace);
   }
   return { frames, cleared, median: at(times, .5), p95: at(times, .95), p99: at(times, .99), worst: at(times, 1), cpuMedian: at(cpu, .5), cpuP95: at(cpu, .95), over16: times.filter((t) => t > 16).length, over50: times.filter((t) => t > 50).length, over100: times.filter((t) => t > 100).length, triangles, calls, legs: Array.from({ length: 6 }, (_, i) => at(times.slice(i * frames / 6 | 0, (i + 1) * frames / 6 | 0), .5)), slow: rows.sort((a, b) => b.ms - a.ms).slice(0, 12) };
 }
@@ -256,7 +256,8 @@ async function fly(seconds = 60, { path = 'plain' } = {}) {
 // The same clock, wait and pace with an empty picture: a long frame here is the machine or the browser, not the drawing.
 async function blank(frames = 3600) { held = true; const r = await time(frames, () => {}, () => { const s = performance.now(); while (performance.now() - s < 1.4); renderer.setRenderTarget(null); renderer.clear(); cost.land = cost.scene = 0; }); return { name: 'blank', ...r }; }
 // Times one of the fixed views, held, with the sea and cloud moving.
-async function hold(name, frames = 300) { await pose(name); const r = await time(frames, () => { clock += 1 / 60; }); return { name, ...r }; }
+// `pace` is the milliseconds from one frame's start to the next at the least, and `also` is work added to each.
+async function hold(name, frames = 300, { pace, also } = {}) { await pose(name); const r = await time(frames, () => { clock += 1 / 60; }, also ? (dt) => { draw(dt); also(); } : draw, pace); return { name, ...r }; }
 
 // ---- flying ----------------------------------------------------------------------------------------
 const keys = {}, aim = { active: false, direction: V3(0, 0, -1), x: 0, y: 0 };
