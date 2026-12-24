@@ -183,6 +183,25 @@ The joined picture is dearer than either side alone. With every part of the fini
 on the finish's branch, whose land, rock and grass were plainer. What to try first is in `clouds.js`, then blur at take-off and landing (about 1 ms).
 The first frame is over its 12 MB limit now: 13.4 MB on the full parts and 14.4 MB on the phone's, against 10.3 and 11.2 before. The light's sky and the surface sets are the difference.
 
+Timed again at b1ac833, in one job with the picture as it was before the join (d54e7bf), 400 frames held, median / 95th percentile:
+
+| Pose | Joined | The picture before the join |
+| --- | --- | --- |
+| ramp | 13.1 / 13.6 | 9.5 / 10.1 |
+| takeoff | 15.4 / 19.3, 109 over 16 | 11.4 / 12.0 |
+| cloud | 13.6 / 15.4 | 11.4 / 11.7 |
+| bomb | 10.0 / 10.5 | 8.8 / 9.2 |
+| landing | 12.3 / 12.9 | 9.3 / 9.8 |
+| apron | 13.7 / 14.3 | no such pose |
+| coast-low | 14.4 / 15.8 | 12.0 / 12.5 |
+| town-far | 9.9 / 10.5 | 8.7 / 9.2 |
+
+Flights: plain 12.0 / 15.6 against 9.4 / 12.2, hard 11.5 / 24.4 against 9.4 / 21.6. In the short flown trials with all parts on, at an earlier state, take-off (21.6),
+coast-low (19.5), landing (17.2) and cloud (16.3) were over 16 at the 95th percentile. In the slow frames at take-off every kind of drawing call takes two to three times as long as
+usual (`--probe takeoff`), so no single object or pass is behind them; the cause is not known.
+
+Still open: far reflections on the aprons break into dark flecks, where rays that meet a building stand beside rays that miss it. Widening the gather does not cure it.
+
 ### On the finish's own branch, before the join
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and
