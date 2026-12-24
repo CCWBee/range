@@ -116,9 +116,14 @@ export function autoGear(flight) {
 // release. The Paveway still releases ballistically when the designator finds nothing.
 export function releaseBomb(engagement, effects, flight, aircraft, aim) {
   if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
-  if (flight.spec.designator && !engagement.laser.active) engagement.designate(flight, aim);
+  // A laser that will not go on has said why. The bomb still falls, so the reason rides with its notice.
+  let refused = '';
+  if (flight.spec.designator && !engagement.laser.active) {
+    engagement.designate(flight, aim);
+    if (!engagement.laser.active) refused = engagement.notice;
+  }
   const released = effects.dropBomb(flight, aircraft);
-  if (released && flight.spec.designator) engagement.message(engagement.laser.active ? 'PAVEWAY AWAY · LASER ON' : 'PAVEWAY AWAY · NO LASER TARGET');
+  if (released && refused) engagement.message(`${engagement.notice} · ${refused}`);
   return released;
 }
 

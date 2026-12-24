@@ -124,16 +124,20 @@ globalThis.document ||= new EventTarget();
   const engagement = {
     laser: { active: true },
     designate() { this.laser.active = !this.laser.active; calls.push('designate'); },
-    message(text) { calls.push(text); },
+    message(text) { this.notice = text; calls.push(text); },
   };
-  const effects = { dropBomb() { calls.push('drop'); return true; } };
+  const effects = { dropBomb() { calls.push('drop'); engagement.message('PAVEWAY AWAY'); return true; } };
   const f = airborne(); f.bombs = 4;
   assert(releaseBomb(engagement, effects, f, {}, null));
   assert(engagement.laser.active && !calls.includes('designate'), 'an active laser stays on');
   engagement.laser.active = false; calls.length = 0;
   assert(releaseBomb(engagement, effects, f, {}, null));
-  assert.deepEqual(calls.slice(0, 2), ['designate', 'drop']);
-  assert(engagement.laser.active && calls[2] === 'PAVEWAY AWAY · LASER ON');
+  assert(engagement.laser.active);
+  assert.deepEqual(calls, ['designate', 'drop', 'PAVEWAY AWAY'], 'the notice of the drop stands');
+  engagement.laser.active = false; calls.length = 0;
+  engagement.designate = function () { this.message('OUT OF LASER RANGE'); };
+  assert(releaseBomb(engagement, effects, f, {}, null));
+  assert.equal(engagement.notice, 'PAVEWAY AWAY · OUT OF LASER RANGE', 'a laser that stays off says why');
   f.bombs = 0; assert(!releaseBomb(engagement, effects, f, {}, null), 'nothing to release');
   const parked = new Flight(); parked.bombs = 4;
   assert(!releaseBomb(engagement, effects, parked, {}, null), 'no release on the ground');
