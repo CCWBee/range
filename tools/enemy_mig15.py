@@ -3,7 +3,7 @@
     python tools/enemy_mig15.py [--draft] [--out assets/enemies]
 
 Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
-them and which are by eye; docs/notes/enemies-likeness-mig15.md has the ratios taken from photographs. Nothing here
+them and which are by eye; the same note has the ratios taken from photographs. Nothing here
 reads another model, a drawing or a picture. The nose is at z -5.05 and the wheels are up.
 """
 import math
@@ -64,10 +64,10 @@ wing_thick = lambda x: wing_plain(x) * (.105 - .010 * x / 5.04)
 FENCES = (1.60, 2.65)
 
 # The published 56 degrees of the fin and 40 of the tailplane are held at the quarter chord. The fin has about its
-# published 4.0 square metres above the body and the tailplane its 3.0. Below the rudder the fin's foot runs in over the jet pipe.
-FIN_TOP, FIN_BACK, FIN_FOOT = 2.36, .70, .45
+# published 4.0 square metres above the body and the tailplane its 3.0. The rudder ends at FIN_FOOT, on a fairing over the jet pipe.
+FIN_TOP, FIN_BACK, FIN_FOOT = 2.36, .70, .60
 FIN_SWEEP = (math.tan(math.radians(56)) - .25 * FIN_BACK) / .75
-fin_te = lambda y: np.where(np.asarray(y) < .59, np.interp(y, [.34, .40, FIN_FOOT, .59], [3.12, 3.50, 3.72, 3.90]), 3.90 + FIN_BACK * (np.asarray(y) - .59))
+fin_te = lambda y: np.where(np.asarray(y) < .59, np.interp(y, [.34, .40, .46, .575, .59], [3.02, 3.05, 3.42, 3.77, 3.86]), 3.90 + FIN_BACK * (np.asarray(y) - .59))
 fin_le = lambda y: 1.54 + FIN_SWEEP * (y - .92)
 hinge = lambda y: 3.08 + .86 * (y - .44)
 PLANE_Y, PLANE_LE, PLANE_HALF, PLANE_ROOT, PLANE_TAPER = 1.55, 3.00, 1.58, 1.33, .48
@@ -75,6 +75,21 @@ PLANE_SWEEP = math.tan(math.radians(40)) + .25 * PLANE_TAPER
 plane_chord = lambda x: PLANE_ROOT - PLANE_TAPER * x
 
 TAIL_CUT, WING_CUT = .58, 2.12
+
+
+# The top of the rear body carried on aft: from under the fin's foot to a blunt point behind the pipe. Its under edge, and half its width there.
+FOOT_FROM, FOOT_TO = 2.35, 3.82
+FOOT = curve([(FOOT_FROM, .28, .05), (2.7, .28, .12), (2.95, .33, .145), (3.06, .375, .130), (3.2, .400, .090), (3.4, .440, .056), (3.6, .490, .038), (3.72, .530, .028), (3.79, .565, .018), (FOOT_TO, .585, .008)])
+
+
+def foot(z, v):
+    """As narrow as the fin at the top, a little wider lower down, and round below, like a keel."""
+    low, w = FOOT(z)
+    top, turn = .597, .7 * min(w, .597 - low)
+    t = np.clip(v / .55, 0, 1)
+    k = float(np.interp(z, [2.9, 3.5], [.22, .75]))
+    a = np.clip((v - .55) / .45, 0, 1) * math.pi / 2
+    return np.column_stack([np.where(v < .55, w * np.minimum(t * 4, 1) * (k + (1 - k) * t ** 1.5), w * np.cos(a)), np.where(v < .55, top - (top - low - turn) * t, low + turn * (1 - np.sin(a)))])
 
 
 def fuselage(z, v, grow=0.):
@@ -177,11 +192,11 @@ def build(level):
     wing_r = wing(wing_rows() if level < 2 else [r for r in wing_rows() if r[0] in (.30, .80, KINK, 4.67, 5.04)], ('wing', '_R'), skin, n(26, 10, 6), caps=(FLAT + 'skin',) * 2)
     upright = lambda s, a, z: np.stack([a, s, z], -1)
     fin_rows = []
-    for y in n((.34, .40, FIN_FOOT, .52, .62, .75, 1.0, 1.4, 1.8, 2.1), (.34, .42, .50, .8, 1.3, 1.75, 2.1), (.42, 1.2, 2.1)):
+    for y in n((.34, .40, .45, .52, .575, .59, .64, .75, 1.0, 1.4, 1.8, 2.1), (.34, .42, .50, .8, 1.3, 1.75, 2.1), (.42, 1.2, 2.1)):
         k = max(0., 1 - max(0., y - .45) / .30) ** 2
         le, te = fin_le(y) - .12 * k, float(fin_te(y))
         fin_rows.append((y, le, te - le, (3.90 + FIN_BACK * (y - .59) - fin_le(y)) * .085 + .05 * k, 0))
-    for y, front, back, thick in ((2.24, .01, .25, .85), (2.32, .06, .49, .60), (FIN_TOP, .22, .68, .25)):
+    for y, front, back, thick in ((2.20, 0, .012, .97), (2.26, .015, .045, .84), (2.31, .055, .105, .66), (2.345, .12, .185, .44), (FIN_TOP, .21, .29, .22))[::n(1, 2, 2)]:
         le, te = fin_le(y), float(fin_te(y))
         fin_rows.append((y, le + front, te - back - le - front, (te - le) * .085 * thick, 0))
     fin = wing(fin_rows if level < 2 else fin_rows[:3] + fin_rows[-1:], ('fin', '_R'), skin, n(22, 10, 5), upright, True, caps=(FLAT + 'skin',) * 2)
@@ -189,7 +204,10 @@ def build(level):
     rows += [(x, PLANE_LE + PLANE_SWEEP * x + plane_chord(x) * (1 - s) * .85, plane_chord(x) * s, plane_chord(x) * .085 * s ** 1.5, PLANE_Y) for x, s in ((1.52, .90), (1.56, .75), (PLANE_HALF, n(.55, .55, .88)))[n(0, 0, 2):]]
     plane = wing(rows, ('plane', '_R'), skin, n(18, 8, 4), caps=(FLAT + 'skin',) * 2)
     whole = join(hull, wing_r, fin, plane)
-    if level < 2:       # the fairing where the tailplane crosses the fin, drawn out to a point behind
+    if level < 2:
+        zs = n((FOOT_FROM, 2.7, 3.0, 3.08, 3.2, 3.4, 3.6, 3.72, 3.79, FOOT_TO), (FOOT_FROM, 3.0, 3.35, 3.72, FOOT_TO))
+        whole = join(whole, body(foot, zs, 'foot_R', skin, n(np.array([0, .1375, .26, .40, .55, .70, .85, 1]), np.array([0, .1375, .55, 1])), caps=(FLAT + 'skin',) * 2))
+        # And the fairing where the tailplane crosses the fin, drawn out to a point behind
         whole = join(whole, tube([(3.35, .015), (3.75, .070), (4.35, .075), (4.62, .045), (4.74, .010)], FLAT + 'skin', skin, 0, PLANE_Y - .045, n(9, 4), True, caps=(FLAT + 'skin',) * 2))
     # The intake: a lip that turns in, a duct going back into the dark, and the wall that parts it.
     duct = [(-5.07, .376), (-5.05, .372), (-5.035, .360), (-5.0, .349), (-4.95, .345), (-4.8, .350), (-4.4, .39), (-3.95, .43)]
@@ -228,7 +246,9 @@ def build(level):
     def bays(a, b):
         rows = [(x, wing_le(x), wing_chord(x), wing_thick(x), wing_y(x)) for x in (a, b)]
         return [wing(rows, ('torn_bay', '_R'), skin, n(8, 2), inset=.010, part=p, caps=('torn_end_R',) * 2, camber=0) for p in ((.07, .27), (.31, .60), (.64, .88))]
-    wing_part = minus(wing_part, *bays(WING_CUT - .2, WING_CUT + .5))
+    # The lamp sits in a notch at the tip.
+    lens = (4.998, float(wing_y(5.0)), float(wing_le(5.0) + .47))
+    wing_part = minus(wing_part, *([box((5.0, -.5, lens[2] - .085), (5.2, .3, lens[2] + .085), FLAT + 'skin', skin)] if level == 0 else []), *bays(WING_CUT - .2, WING_CUT + .5))
     body_part = minus(body_part, *bays(WING_CUT - .5, WING_CUT + .2))
     hollow = lambda a, b: body(lambda z, v: fuselage(z, v, -.032), [a, (a + b) / 2, b], 'torn_shell_R', skin, np.linspace(0, 1, n(17, 7)), caps=('torn_deck_R',) * 2)
     tail_part = minus(tail_part, hollow(TAIL_CUT - .18, TAIL_CUT + .6))
@@ -265,8 +285,8 @@ def build(level):
     p.rod('boom', 'skin', (x, wing_y(x), wing_le(x) + .10), (x, wing_y(x), wing_le(x) - .42), .017, 8)
     p.rod('boom tip', 'steel', (x, wing_y(x), wing_le(x) - .40), (x, wing_y(x), wing_le(x) - .80), .010, 8, end=.007)
     at = lambda x, t: (x, wing_y(x), wing_le(x) + t * wing_chord(x))
-    right = wing_part + pieces(p, skin) + lamp(at(5.015, .30), (.030, .022, .085), 'green', n(10, 6))
-    left = wing_part.mirrored() + lamp((-1 * at(5.015, .30)[0],) + at(5.015, .30)[1:], (.030, .022, .085), 'red', n(10, 6))
+    right = wing_part + pieces(p, skin) + lamp(lens, (.044, .032, .083), 'green', n(10, 6))
+    left = wing_part.mirrored() + lamp((-lens[0],) + lens[1:], (.044, .032, .083), 'red', n(10, 6))
     tail = tail + lamp((0, 2.02, fin_te(2.02) + .004), (.014, .034, .026), 'white', n(10, 6))
 
     # The canopy: thin glass inside a metal frame, cut to sit on the skin.
@@ -426,6 +446,12 @@ def skin_fin(c, s):
     c.wear(.9)
 
 
+def skin_foot(c, s):
+    c.colour *= 1 - (step(c.z, 2.3, 3.3) * step(.60 - c.y, 0, .22))[..., None] * np.array([.22, .30, .38])       # tinted by the pipe's heat
+    c.coat(SOOT, step(c.z, 2.2, 3.1) * (.20 + .25 * step(.50 - c.y, 0, .12)), .7, .3)
+    c.wear(.6)
+
+
 def skin_plane(c, s, upper):
     z, x = c.z, np.abs(c.x)
     share = (z - PLANE_LE - PLANE_SWEEP * x) / plane_chord(x)
@@ -477,7 +503,7 @@ def core(c, s):
 
 
 PAINT = {
-    'body': skin_body, 'wing_top': lambda c, s: skin_wing(c, s, True), 'wing_low': lambda c, s: skin_wing(c, s, False), 'fin': skin_fin,
+    'body': skin_body, 'wing_top': lambda c, s: skin_wing(c, s, True), 'wing_low': lambda c, s: skin_wing(c, s, False), 'fin': skin_fin, 'foot': skin_foot,
     'plane_top': lambda c, s: skin_plane(c, s, True), 'plane_low': lambda c, s: skin_plane(c, s, False),
     'duct': duct, 'wall': wall, 'pipe': pipe, 'core': core, 'torn*': lambda c, s: c.torn(),
 }

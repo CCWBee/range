@@ -6,6 +6,7 @@ a section of `docs/notes/enemies-sources.md`. The shared files know no aircraft 
     python tools/enemy_<name>.py --draft --out DIR     a quick look, about a minute; leave both options off for the real one
     python tools/enemy_sheet.py <name> [--folder DIR --out DIR] --set all
     python tools/enemy_sheet.py <name> --one "azimuth,elevation,distance,x,y,z,fov" --out FILE.jpg [--clay] [--backs] [--level middle] [--broken 1] [--scorched]
+    python tools/enemy_sheet.py <name> --before FOLDER                 an earlier build beside the present one, five sides
     node tools/test_enemies.mjs [name] [--folder DIR] [--prove]       chained from tools/test_flight.mjs; finds assets/enemies/*.json
     python tools/test_enemies.py [name]                builds again, compares every byte with assets/enemies
 

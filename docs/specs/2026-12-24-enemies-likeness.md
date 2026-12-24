@@ -26,6 +26,6 @@ looked at. This pass compares each with photographs and corrects the shape.
 
 ## Record
 
-Each aircraft gets `docs/notes/enemies-likeness-<name>.md`: a table of ratio, photograph figure, ours before,
+Each aircraft first got a note of its own, since folded into its section of `docs/notes/enemies-sources.md`: a table of ratio, photograph figure, ours before,
 ours after, and the page address of each photograph used. The three are written by different agents, so
 nobody edits `enemies-sources.md` until the last step, which folds the results in.

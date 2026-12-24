@@ -326,6 +326,7 @@ def main():
     ap.add_argument('--broken', type=float, default=0., help='metres the parts have moved apart')
     ap.add_argument('--scorched', action='store_true')
     ap.add_argument('--sun', default='', help='x,y,z: where the light comes from')
+    ap.add_argument('--before', default='', help='a folder with an earlier build of the same aircraft: draws the two side by side and nothing else')
     ap.add_argument('--close', default='', help='comma separated numbers from the list of close views in the module')
     o = ap.parse_args()
     craft = importlib.import_module('enemy_' + o.name)
@@ -345,9 +346,15 @@ def main():
         views = [(n, (a, e, d, (x, y, z), f)) for n, (a, e, d, x, y, z, f) in views] + [craft.CLOSE[int(k)] for k in o.close.split(',') if k]
         sheet([(n, shot(*v)) for n, v in views], 1 if len(views) == 1 else 2, out)
         return
+    tile, name = (960, 600), o.name
+    if o.before:
+        earlier, tiles = Library(Path(o.before), o.name), []
+        for n, a, e in (('side', 90, 2), ('front', 180, 3), ('above', 0, 89), ('front quarter', 142, 18), ('rear quarter', 35, 16)):
+            tiles += [(f'{n}, {when}', shot(a, e, long * 2.6, middle, 19 if abs(e) < 80 else 27, tile, lib=lib)) for when, lib in (('before', earlier), ('after', new))]
+        sheet(tiles, 2, out / f'{name}-before-after.jpg')
+        return
     want = o.set.split(',')
     on = lambda n: 'all' in want or n in want
-    tile, name = (960, 600), o.name
     if on('angles'):
         views = [('behind', 0, 6), ('rear quarter, above', 35, 24), ('side', 90, 3), ('front quarter, above', 142, 20), ('front', 180, 3), ('front quarter, below', 215, -24), ('above', 0, 89), ('below', 180, -89)]
         sheet([(n, shot(a, e, long * 2.6, middle, 19 if abs(e) < 80 else 27, tile)) for n, a, e in views], 2, out / f'{name}-angles.jpg')

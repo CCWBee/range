@@ -3,7 +3,7 @@
     python tools/enemy_mi24.py [--draft] [--out assets/enemies]
 
 Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
-them and which are by eye, and docs/notes/enemies-likeness-mi24.md the proportions checked against photographs. Nothing
+them and which are by eye, and the proportions checked against photographs. Nothing
 here reads another model, a drawing or a picture. The nose is at z -6, the belly at y -1 and the wheels are up.
 """
 import math
@@ -458,7 +458,8 @@ def build(level):
             whole = join(whole, canopy_solids(which, 2)[0])
         r = rotors(2)
         p = shape.Pieces()
-        p.rod('mast', 'grease', (0, 1.85, -.2), tuple(HUB + [0, .1, 0]), .10, 4, end=.36)
+        p.rod('mast', 'steel', (0, 1.85, -.2), tuple(HUB + [0, .10, 0]), .12, 4)
+        p.rod('head', 'steel', tuple(HUB - [0, .10, 0]), tuple(HUB + [0, .02, 0]), .40, 6)
         m.add('all', whole.whole() + (stores(2) + stores(2).mirrored()) + turret(2) + pieces(p, skin))
         m.add('disc', r['spin'], {'point': tuple(HUB), 'axis': [round(float(v), 5) for v in SHAFT], 'range': [-math.pi, math.pi]}, show='spin')
         m.add('tail_disc', r['tail_spin'], {'point': tuple(TAIL_HUB), 'axis': [-1, 0, 0], 'range': [-math.pi, math.pi]}, show='spin')
@@ -537,9 +538,12 @@ def turret(level):
     k = (14, 8, 4)[level]
     p = shape.Pieces()
     z, y = -5.62, -.82
-    if level < 2:
-        p.rod('ring', 'dark', (0, -.60, z), (0, y + .02, z), .245, k + 4)
-    p.ellipsoid('turret', 'green', (0, y, z), (.235, .185, .27), k + 2 if level < 2 else 4, max(4, k // 2) if level < 2 else 2)
+    if level < 2:       # a round drum, bowl-shaped below, with a dark slot up its front for the gun to rise in
+        bowl = [(.10, -1.030), (.19, -.995), (.245, -.925), (.268, -.83), (.268, -.60)]
+        p.revolve('turret', 'green', (0, 0, z), bowl, k + 6, cap_bottom=True)
+        p.loft('slot', 'black', [[(-.062, h, z - r - .006), (.062, h, z - r - .006), (.062, h, z - r + .10), (-.062, h, z - r + .10)] for r, h in bowl[1:]], smooth=False)
+    else:
+        p.ellipsoid('turret', 'green', (0, y, z), (.235, .185, .27), 4, 2)
     if level == 0:
         p.box('gun body', 'dark', (0, y - .045, z - .20), (.13, .13, .26))
         for i in range(4):
@@ -552,9 +556,9 @@ def turret(level):
         p.rod('barrels', 'steel', (0, y - .045, z - .15), (0, y - .045, MUZZLE), .045, 4)
     if level < 2:
         # The gunner's sight: a box with a window in its face.
-        p.loft('sight house', 'green', [[(.20, -.74, -5.55), (.47, -.72, -5.55), (.47, -1.16, -5.55), (.20, -1.18, -5.55)], [(.19, -.62, -5.42), (.50, -.56, -5.42), (.50, -1.18, -5.42), (.19, -1.22, -5.42)],
+        p.loft('sight house', 'green', [[(.235, -.79, -5.555), (.435, -.78, -5.555), (.435, -1.13, -5.555), (.235, -1.14, -5.555)], [(.20, -.74, -5.525), (.47, -.72, -5.525), (.47, -1.16, -5.525), (.20, -1.18, -5.525)], [(.19, -.62, -5.42), (.50, -.56, -5.42), (.50, -1.18, -5.42), (.19, -1.22, -5.42)],
                                         [(.19, -.62, -4.85), (.52, -.56, -4.85), (.52, -1.16, -4.85), (.19, -1.22, -4.85)], [(.22, -.72, -4.28), (.46, -.70, -4.28), (.46, -.96, -4.28), (.22, -1.0, -4.28)]], smooth=False)
-        p.box('sight window', 'lens', (.335, -.96, -5.552), (.19, .24, .016))
+        p.box('sight window', 'lens', (.335, -.96, -5.557), (.17, .24, .016))
         p.ellipsoid('aerial', 'dark', (-.31, -1.08, -5.22), (.115, .125, .29), k, max(4, k // 2))
         p.box('aerial foot', 'green', (-.31, -.93, -5.12), (.10, .20, .24))
     return pieces(p, 'mi24')

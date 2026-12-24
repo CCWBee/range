@@ -3,7 +3,7 @@
     python tools/enemy_tu95.py [--draft] [--out assets/enemies]
 
 Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
-them and which are by eye; docs/notes/enemies-likeness-tu95.md gives the ratios taken by eye from photographs. Nothing
+them and which are by eye; the same note gives the ratios taken by eye from photographs. Nothing
 here reads another model, a drawing or a picture. The tip of the refuelling probe is at z -24.565, the pod on top of the
 fin ends at 24.565, and the wheels are up. Both sides share one chart wherever nothing on it reads as writing, which
 doubles the texels on the wing.
@@ -46,10 +46,11 @@ SCORCHED = {'tu95': BURNT, 'tu95_lamp': {**BURNT, 'emissiveIntensity': 0}, 'tu95
 # ---------------------------------------------------------------- the body
 
 # The front is set out in metres behind the nose: top, foot, half width, the height of the widest place, and how square
-# the section is, 1 for an oval. The nose proper starts a little behind the radome under it, which is the foremost thing.
+# the section is, 1 for an oval. The upper nose falls in one line from the glass to the radome under it, which is the
+# foremost thing; both follow one outline, so that where they meet there is only a shallow step.
 aft = lambda rows: [(NOSE + r[0], *r[1:]) for r in rows]
-HULL = curve([*aft([(.24, -.10, -.25, .10, -.16, .9), (.27, .06, -.42, .34, -.18, .88), (.34, .22, -.66, .54, -.20, .85), (.50, .42, -.90, .76, -.24, .78), (.80, .62, -1.03, .95, -.27, .74), (1.2, .73, -1.14, 1.09, -.28, .72),
-                    (1.7, .80, -1.24, 1.21, -.27, .73), (2.1, .84, -1.32, 1.29, -.25, .76), (2.6, .87, -1.37, 1.35, -.21, .82), (3.3, .92, -1.41, 1.41, -.15, .93), (4.2, 1.12, -1.44, 1.44, -.08, .97), (5.1, 1.36, -1.45, 1.45, -.02, 1),
+HULL = curve([*aft([(.24, -.22, -.60, .40, -.42, .86), (.27, -.18, -.70, .55, -.43, .86), (.32, -.11, -.84, .74, -.43, .86), (.50, .08, -.97, .885, -.42, .86), (.90, .33, -1.10, 1.065, -.38, .86), (1.4, .50, -1.21, 1.20, -.33, .86),
+                    (2.1, .63, -1.33, 1.30, -.25, .87), (2.6, .73, -1.38, 1.355, -.20, .89), (3.3, .89, -1.41, 1.41, -.15, .94), (4.2, 1.12, -1.44, 1.44, -.08, .97), (5.1, 1.36, -1.45, 1.45, -.02, 1),
                     (6.0, 1.45, -1.45, 1.45, 0, 1)]),
               (6.5, 1.45, -1.45, 1.45, 0, 1), (10, 1.43, -1.36, 1.39, .035, 1), (13, 1.39, -1.13, 1.22, .13, 1), (15.5, 1.33, -.90, 1.02, .215, 1), (18, 1.22, -.66, .78, .28, .98), (20, 1.08, -.48, .67, .30, .94),
               (21.4, .98, -.40, .61, .29, .92), (21.7, .92, -.36, .57, .28, .92), (21.95, .74, -.20, .44, .27, .92)])
@@ -72,7 +73,7 @@ def fuselage(z, v, grow=0.):
 
 # The flight deck: only the glass and its roof stand out of the body, which has the same height behind them.
 CAB_FROM, CAB_TO = NOSE + 3.25, NOSE + 5.95
-ROOF = curve(aft([(3.25, .84), (3.35, .93), (3.75, 1.23), (4.05, 1.43), (4.25, 1.51), (4.7, 1.56), (5.3, 1.53), (5.95, 1.38)]))
+ROOF = curve(aft([(3.25, .81), (3.35, .92), (3.75, 1.23), (4.05, 1.43), (4.25, 1.51), (4.7, 1.56), (5.3, 1.53), (5.95, 1.38)]))
 CAB = curve(aft([(3.25, .62), (3.35, .72), (3.75, .90), (4.05, 1.0), (4.25, 1.05), (4.7, 1.12), (5.3, 1.13), (5.95, 1.02)]))
 
 
@@ -85,11 +86,24 @@ def cabin(z, v):
     return np.column_stack([x * (1 - under), np.where(under > 0, .55, y)])
 
 
-# The radome: as wide as the body, blunt, flat across the bottom, and gone two metres back.
+# The radome: as wide as the body, blunt, flat across the bottom, and gone two metres back. SEAM is the height of its upper
+# edge, a nearly level line; above it the radome is a flat lid inside the nose.
 CHIN_TO = 2.12
-CHIN = curve(aft([(0, -.43, -.50, .05, -.46, .70), (.03, -.36, -.63, .27, -.47, .70), (.10, -.28, -.76, .48, -.47, .70), (.25, -.19, -.89, .70, -.46, .70), (.50, -.03, -1.0, .90, -.44, .70), (.90, .10, -1.12, 1.08, -.41, .70),
-                  (1.4, .18, -1.23, 1.21, -.37, .71), (CHIN_TO, .24, -1.345, 1.315, -.28, .74)]))
-chin = lambda z, v: rounded(v, *CHIN(z))
+CHIN = curve(aft([(0, -.42, -.50, .05, -.46, .80), (.03, -.34, -.63, .27, -.465, .80), (.10, -.25, -.76, .48, -.46, .82), (.25, -.13, -.89, .71, -.445, .85), (.32, -.08, -.93, .78, -.435, .86), (.50, .10, -1.0, .905, -.42, .86),
+                  (.90, .35, -1.12, 1.085, -.38, .86), (1.4, .52, -1.23, 1.22, -.33, .86), (CHIN_TO, .65, -1.35, 1.32, -.25, .87)]))
+SEAM = curve(aft([(0, -.43), (.10, -.27), (.25, -.15), (.40, -.105), (.90, -.05), (CHIN_TO, .06)]))
+LID = .1
+
+
+def chin(z, v):
+    top, foot, w, mid, p = CHIN(z)
+    seam = min(float(SEAM(z)), top - .004)
+    start = math.acos(((seam - mid) / (top - mid)) ** (1 / p))
+    a = start + (math.pi - start) * np.clip((v - LID) / (1 - LID), 0, 1)
+    s, c = np.maximum(np.sin(a), 0), np.cos(a)
+    q = np.where(c > 0, p, .72)
+    x, y = w * s ** q, mid + np.where(c > 0, top - mid, mid - foot) * np.sign(c) * np.abs(c) ** q
+    return np.column_stack([np.where(v < LID, w * math.sin(start) ** p * v / LID, x), np.where(v < LID, seam, y)])
 
 
 # The gunner's place and the root of the tailplane: one narrow deck on top of the tapering body.
@@ -253,7 +267,7 @@ def build(level):
     stations = even(NOSE + .24, 21.95, n(76, 20, 6), [(NOSE + .24, .35, 9), (NOSE + 2.4, 2.2, 2.), (21.8, .5, 5), (16, 6, .5)])
     hull = body(fuselage, stations, 'body_R', skin, n(22, 8, 4), caps=(FLAT + 'pale', FLAT + 'dark'), straight=True)
     cab = body(cabin, even(CAB_FROM, CAB_TO, n(22, 8, 4), [(CAB_FROM + .5, .5, 1.5)]), 'cabin', skin, np.concatenate([np.linspace(0, .85, n(17, 8, 4)), [1]]), caps=(FLAT + 'skin',) * 2)
-    beard = body(chin, even(NOSE, NOSE + CHIN_TO, n(22, 7, 3), [(NOSE, .25, 5)]), 'radome', skin, n(26, 8, 4), caps=(FLAT + 'pale',) * 2)
+    beard = body(chin, even(NOSE, NOSE + CHIN_TO, n(22, 7, 3), [(NOSE, .25, 5)]), 'radome', skin, np.concatenate([[0], np.linspace(LID, 1, n(25, 8, 4))]), caps=(FLAT + 'pale',) * 2)
     xs = n((.9, 1.42, 1.6, 1.85, 2.1, 2.42, 3.4, 4.6, 5.6, 6.275, 7.2, 8.35, 9.4, 10.6, 12.0, 13.6, 15.6, 17.8, 20.2, 22.4, 24.0, 24.55), (.9, 1.5, 2.42, 6.275, 9.4, 12.8, 18, 24.5), (.9, 6.275, 24.5))
     rows = wing_rows(xs)
     if level:
@@ -287,8 +301,8 @@ def build(level):
         pipes, bores = exhausts(which, n(14, 6))
         whole = minus(join(minus(whole, ring, slot), *pipes), *bores)
     small = shape.Pieces()
-    probe = lambda p: (p.rod('probe', 'dark', (0, .80, NOSE + 3.3), (0, .87, -24.12), .15, n(14, 8, 4), end=.085),
-                       p.rod('probe tip', 'steel', (0, .869, -24.08), (0, .872, FRONT), .11, n(14, 8, 4), end=.05))
+    probe = lambda p: (p.rod('probe', 'dark', (0, .57, NOSE + 2.75), (0, .688, -24.12), .15, n(14, 8, 4), end=.085),
+                       p.rod('probe tip', 'steel', (0, .687, -24.08), (0, .69, FRONT), .11, n(14, 8, 4), end=.05))
     pod = tube(FIN_POD[::n(1, 2, 3)], FLAT + 'pale', skin, 0, 8.09, n(16, 8, 4), caps=(FLAT + 'pale',) * 2)
     if level == 2:
         probe(small)
@@ -359,6 +373,7 @@ def build(level):
     probe(p)
     if level == 0:
         for s in (-1, 1):
+            p.ellipsoid('nose blister', 'pale', (s * .77, .28, NOSE + 1.30), (.13, .11, .24), 12, 6)
             p.rod('pitot mast', 'skin', (s * 1.25, .30, NOSE + 5.0), (s * 1.60, .28, NOSE + 4.85), .035, 8)
             p.rod('pitot', 'steel', (s * 1.60, .28, NOSE + 4.98), (s * 1.60, .28, NOSE + 4.25), .024, 8, end=.014)
             p.ellipsoid('blister', 'plastic', (s * 1.34, .55, NOSE + 10.9), (.12, .10, .42), 12, 6)
@@ -486,9 +501,10 @@ def skin_body(c, s):
         c.coat(red, (np.abs(z - v) < .055) * within(h, -.72, .30) * .85, .55, .0)
     number(c, s, '204', (s * 1.4, .02, NOSE + 7.35), .78)
     c.wear(1.25)
-    # Dull black ahead of the glass and under the probe; then the pale plastic cap over the aerial in the nose.
-    c.coat([.016, .018, .019], step(.34 + .16 * d - np.abs(c.x), 0, .03) * within(d, .88, 4.4) * step(y, .45, .5) * .93, .7, .05)
-    c.coat(PALE, step(.86 - d, 0, .03) * .95, .5, .02)
+    # Dull black ahead of the glass and under the probe; then the upper nose in grey paint, with a small pale panel over the aerial.
+    c.coat([.016, .018, .019], step(.34 + .16 * d - np.abs(c.x), 0, .03) * within(d, 1.95, 4.4) * step(y, .45, .5) * .93, .7, .05)
+    c.coat([.19, .20, .21], step(1.97 - d, 0, .03) * step(y, -.30, -.25) * .9, .5, .15)
+    c.coat(PALE, step(.56 - np.abs(c.x), 0, .03) * step(d, .42, .45) * step(1.92 - d, 0, .03) * step(y, -.05, .0) * .95, .5, .02)
 
 
 def skin_cabin(c, s):
@@ -715,7 +731,7 @@ ATTACH = {
     'carried': {before + NAME + '_' + k: before + NAME + '_' + v for before in ('', 'mid_') for k, v in _carried.items()},
     'exhausts': [p for w in ('in', 'out') for k in (-1, 1) for p in _both([round(CENTRES[w] + k * .80, 3), round(AXIS[w] - .35, 3), round(LIPS[w] + 3.95, 3)])],
     'wingtip_lights': _both(_wing(25.0, .30)), 'tail_light': [0, 7.6, round(float(fin_te(7.6)) + .05, 3)], 'beacons': [[0, 1.55, -6.4], [0, -1.55, -1.6]],
-    'muzzles': [[.155, .32, GUNS], [-.155, .32, GUNS]], 'probe': [0, .872, round(FRONT, 3)],
+    'muzzles': [[.155, .32, GUNS], [-.155, .32, GUNS]], 'probe': [0, .69, round(FRONT, 3)],
     'fires': [*_both([INNER_X, AXIS['in'], round(ENGINE_CUT, 3)]), *_both(_wing(WING_CUT, .40)), [0, .1, TAIL_CUT]],
 }
 _discs = [[[sign * CENTRES[w] - 2.85 if sign > 0 else -CENTRES[w] - 2.85, AXIS[w] - 2.85, PLANES[w][0] - .30], [sign * CENTRES[w] + 2.85, AXIS[w] + 2.85, PLANES[w][1] + .30]] for w in ('in', 'out') for sign in (1, -1)]
@@ -724,7 +740,7 @@ CHECK = {
     'budget': {'near': 60000, 'middle': 13000, 'far': 1500}, 'draws': {'near': 20, 'middle': 20, 'far': 2},
     'memory': {'desktop': 54, 'phone': 16, 'burnt': 10},
     # The published length leaves out the probe: the size again without what lies in this box.
-    'also': [{'what': 'length without the probe', 'axis': 2, 'size': BARE, 'without': [[[-.2, .5, -26], [.2, 1.1, -22.6]]]}],
+    'also': [{'what': 'length without the probe', 'axis': 2, 'size': BARE, 'without': [[[-.2, .3, -26], [.2, 1.1, -22.6]]]}],
     'open': ['blur', 'blur_ri', 'blur_ro', 'blur_li', 'blur_lo'], 'away': ['wing_r', 'wing_l', 'tail', 'engine_r', 'engine_l'],
     'oneSided': _discs,          # the blades turn the same way on both wings, so the two sides are not mirror images there
 }
