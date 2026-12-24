@@ -135,6 +135,28 @@ try {
   hud.updateEngagement(flight, camera, input, engagement, true, null);
   assert(shown(over, 1) && shown(over, 2), 'a detached view does not reserve the jet');
   });
+
+  check('the mark stays on a target whose hit is being watched, and the view says so', () => {
+  const weapon = { target: airTargets[0] }, watched = { target: airTargets[0], point: airTargets[1].position.clone() };
+  const head = elements.get('seekerHead'), at = () => head.getAttribute('transform');
+  airTargets[0].destroyed = true;
+  hud.updateEngagement(flight, camera, input, engagement, true, weapon, null);
+  assert.equal(head.getAttribute('visibility'), 'hidden', 'a destroyed target nobody is watching has no mark');
+  hud.updateEngagement(flight, camera, input, engagement, true, weapon, watched);
+  assert.equal(head.getAttribute('visibility'), 'visible', 'the watched one keeps it');
+  const p = hud.project(watched.point, camera);
+  assert.equal(at(), `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, 'at the point the view keeps');
+  airTargets[0].position.x += 900;
+  hud.updateEngagement(flight, camera, input, engagement, true, weapon, watched);
+  assert.equal(at(), `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, 'and not where the target went when it came back');
+  airTargets[0].destroyed = false;
+  input.keys.add('KeyU');
+  const says = (weaponView) => { hud.update(flight, camera, input, instructor, effects, { weaponView });
+    return [...elements.values()].some((e) => /MUNITION VIEW/.test(e.text)); };
+  assert(says(true), 'the notice shows while the view is on a weapon or its hit');
+  assert(!says(false), 'and goes when the view has come back with the key still down');
+  input.keys.delete('KeyU');
+  });
   if (failures.length) throw failures[0];
 } finally {
   for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }

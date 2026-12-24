@@ -128,7 +128,7 @@ export class Input {
         return;
       }
       // Weapon view must not redirect the aircraft using the munition camera's axes.
-      if (this.keys.has('KeyU')) return;
+      if (this.keys.has('KeyU') && !this.weaponViewOver) return;
       if (this.freeLook) {
         this.look.x = THREE.MathUtils.clamp(this.look.x + (event.movementX || 0) * .004, -2.9, 2.9);
         this.look.y = THREE.MathUtils.clamp(this.look.y - (event.movementY || 0) * .004, -1.1, 1.1);

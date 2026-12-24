@@ -327,7 +327,7 @@ export class Hud {
     const notice = (text) => { hint = text; voice = 'notice'; };
     if(effects.engagement?.noticeTime>0) notice(effects.engagement.notice);
     else if(input.freeLook&&!options.touch) notice('FREE LOOK · RELEASE C TO RETURN');
-    if(input.keys.has('KeyU')&&effects.lastMunition) notice('MUNITION VIEW · RELEASE U TO RETURN');
+    if(options.weaponView&&input.keys.has('KeyU')) notice('MUNITION VIEW · RELEASE U TO RETURN');
     if(input.devCamera) notice('MAP CAMERA · WASD MOVE · Q/E DOWN/UP · SHIFT FASTER · ` RETURN');
     if (this.el.hint.className !== voice) this.el.hint.className = voice;
     setText(this.el.hint, hint);
@@ -417,7 +417,7 @@ export class Hud {
 
   setFps(text) { setText(this.el.fps, text); }
 
-  updateEngagement(flight,camera,input,e,detachedView=false,munition=null){
+  updateEngagement(flight,camera,input,e,detachedView=false,munition=null,watched=null){
     const el=this.el,svg=el.markers,ns='http://www.w3.org/2000/svg';
     const anchorV=(this._anchor||(this._anchor=V3())),sightV=(this._sight||(this._sight=V3()));
     const now=performance.now(),labelled=this.labelled,observer=detachedView?camera.position:flight.position;
@@ -480,8 +480,9 @@ export class Hud {
     // Project the actual contact. A fixed point along the aircraft's seeker ray has incorrect
     // parallax once a munition camera moves away from the aircraft or passes that point.
     const tracked = munition ? munition.target : s.target;
-    const contact = tracked && !tracked.destroyed ? tracked : null;
-    const anchor = contact?.mesh ? contact.mesh.getWorldPosition(point) : contact?.position;
+    // A target whose hit is being watched keeps its mark, at the point the view keeps, whatever has become of it.
+    const contact = watched || (tracked && !tracked.destroyed ? tracked : null);
+    const anchor = watched ? watched.point : contact?.mesh ? contact.mesh.getWorldPosition(point) : contact?.position;
     const head=this.project(anchor || point.copy(flight.position).addScaledVector(s.direction,1000),camera,projected.head);
     this.place(el.seekerHead,head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');

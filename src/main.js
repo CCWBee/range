@@ -8,7 +8,8 @@ import { loadLibrary } from './loader.js';
 import { World } from './world.js';
 import { Aircraft } from './aircraft.js';
 import { Effects } from './effects.js';
-import { ChaseCamera, MunitionCamera } from './camera.js';
+import { ChaseCamera, MunitionCamera, WeaponCap, openSurface } from './camera.js';
+import { Rooftops } from './rooftops.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Audio } from './audio.js';
@@ -24,8 +25,7 @@ import { AIRPORT } from './airport.js';
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SHOW_FPS = new URLSearchParams(location.search).has('fps');
-const munitionCamera = new MunitionCamera();
-let touchFollow = null;
+const weaponCap = new WeaponCap();
 
 const canvas = $('view');
 // A failure while loading or building the world must say so, rather than leave the intro up with a
@@ -136,6 +136,8 @@ if (touch) document.body.classList.add('touch');
 
 const scene = world.scene;
 const camera = chase.camera;
+const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
+const munitionCamera = new MunitionCamera((x, z) => Math.max(openSurface(x, z), rooftops.height(x, z)));
 
 // A lost WebGL context (a phone backgrounded under memory pressure, a driver reset) leaves three.js
 // skipping every render: before this the canvas went black under a live HUD while the sortie flew
@@ -246,6 +248,8 @@ function reset() {
   input.devCamera = false;
   input.devPosition = null;
   input.zoomHeld = false;
+  weaponCap.release();
+  munitionCamera.drop();
   input.setPaused(false);
   hud.reset();
   sim.reset();
@@ -273,7 +277,6 @@ function returnToMenu() {
   input.keys.clear();
   input.gunHeld = false;
   input.touchLook = false;
-  touchFollow = null;
   if (touch) { touch.active = false; touch.throttle = 0; touch.syncWakeLock(true); }
   reset();
   staged = false;
@@ -406,16 +409,16 @@ bindSwitch('aircraftSwitch', 'aircraftTrack', AIRFRAME_LEGENDS, setAircraft);
 $('start').onclick = () => { if (touch) touch.enter(); start(); touch?.pauseIfPortrait(); };
 if (touch) {
   const watchRelease = (action) => {
-    touchFollow=null;
+    weaponCap.release();
     if(input.paused || input.devCamera) return;
     const previous=effects.lastMunition;
     action();
-    if(effects.lastMunition!==previous) touchFollow={target:effects.lastMunition,age:0};
+    if(effects.lastMunition!==previous) weaponCap.press(effects.lastMunition);
   };
   touch.on('bomb', () => watchRelease(()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
   touch.on('seeker', () => watchRelease(()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
-  touch.on('releaseWeapon', () => { touchFollow=null; });
-  window.addEventListener('blur',()=>{touchFollow=null;});
+  touch.on('releaseWeapon', () => weaponCap.release());
+  window.addEventListener('blur', () => weaponCap.release());
   touch.on('pause', () => { if (running) input.setPaused(true); });
   touch.on('resume', () => { input.setPaused(false); audio.start(); });
   touch.on('notice', (text) => engagement.message(text));
@@ -474,10 +477,12 @@ function frame(dt, stepSim) {
 function drawFrame(dt, stepSim, aim) {
   if (stepSim) effects.draw(dt, flight, camera, (1 - sim.blend) * STEP);
   chase.update(dt, flight, aim, running, false, input);
-  if(touchFollow) touchFollow.age+=dt;
-  const heldTouch=touchFollow && touchFollow.age>=.18 && !input.paused;
-  munitionCamera.update(camera,heldTouch?touchFollow.target:effects.lastMunition,
-    !input.devCamera && (input.keys.has('KeyU') || heldTouch),dt);
+  // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
+  const heldCap = weaponCap.update(dt) && !input.paused;
+  munitionCamera.update(camera, heldCap ? weaponCap.weapon : effects.lastMunition,
+    !input.devCamera && !flight.crashed && (input.keys.has('KeyU') || heldCap), stepSim ? dt : 0);
+  // The view has come back with the key still down: the mouse flies the aircraft again.
+  input.weaponViewOver = munitionCamera.over;
   if (input.devCamera) {
     input.devPosition ||= camera.position.clone();
     input.devLook ||= new THREE.Vector2();
@@ -497,7 +502,7 @@ function drawFrame(dt, stepSim, aim) {
   if (running) {
     const detachedView = !!munitionCamera.target || input.devCamera;
     hud.updateMarkers(flight, camera, input, effects, detachedView);
-    hud.updateEngagement(flight, camera, input, engagement, detachedView, munitionCamera.target);
+    hud.updateEngagement(flight, camera, input, engagement, detachedView, munitionCamera.target, munitionCamera.watched);
     hud.updateKillConfirmation(input.paused ? 0 : dt, effects);
     if (touch?.active) touch.render(flight, effects, engagement);
   }
@@ -521,7 +526,7 @@ function drawFrame(dt, stepSim, aim) {
 // presentation still: the sim is stopped so the pose holds, but the HUD is written as if it were
 // flying, or the loop would overwrite the staged hint with the paused one a tenth of a second later.
 function hudOptions(paused = staged ? false : input.paused) {
-  if (!touch?.active) return { paused };
+  if (!touch?.active) return { paused, weaponView: !!munitionCamera.target };
   const hint = touch.hint(flight, effects, paused, instructor);
   return { paused, touch: true, hint: hint.text, hintVoice: hint.voice };
 }

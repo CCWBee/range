@@ -9,7 +9,8 @@ import * as cameras from '../src/camera.js';
 import { Engagement } from '../src/engagement.js';
 import { Effects } from '../src/effects.js';
 import { JERSEY } from '../src/jersey.js';
-import { Sim, STEP } from '../src/sim.js';
+import { Rooftops } from '../src/rooftops.js';
+import { Sim } from '../src/sim.js';
 
 const V3 = (...v) => new THREE.Vector3(...v);
 const surface = (x, z) => Math.max(JERSEY.seaLevel, groundHeight(x, z));
@@ -230,6 +231,22 @@ check('on the phone, holding the cap follows and holds, and letting go returns',
   for (let i = 0; i < 20; i++) frame();
   assert(w.on, 'the next press follows the next weapon');
   cap.release(); assert(!frame(), 'let go, the view returns at once');
+});
+
+check('buildings: the view stays above the roofs it passes and sees over what stands in the way', () => {
+  const block = new THREE.BoxGeometry(40, 60, 40); block.translate(0, 30, 0); block.computeBoundingBox();
+  const library = { manifest: { assets: { settlement_0_0: 1, mobile_settlement_0_0: 1, tree: 1 } }, bounds: () => block.boundingBox, parts: () => [{ geometry: block }] };
+  const roofs = new Rooftops(library);
+  assert(roofs.blocks.length === 1 && roofs.height(0, 0) === 60 && roofs.height(15, -15) === 60 && roofs.height(90, 0) === -Infinity);
+  const w = world(), at = w.pad.position;
+  // A tower between the view and the vehicle, on the side the bomb comes from.
+  const tower = (x, z) => Math.abs(x - at.x + 24) < 6 && Math.abs(z - at.z) < 40 ? at.y + 14 : surface(x, z);
+  w.view = new cameras.MunitionCamera(tower); bombAt(w, w.pad); strikeWith(w);
+  while (w.frame() && w.view.hold.time < 3.9) {
+    const eye = w.camera.position; assert(eye.y > tower(eye.x, eye.z) + 1.9, 'above the roof');
+    if (w.view.hold.time < 2) continue;
+    for (let k = .05; k < .75; k += .05) { const p = eye.clone().lerp(at, k); assert(p.y > tower(p.x, p.z), `sight at ${k}`); }
+  }
 });
 
 if (failures.length) throw new Error(`${failures.length} hit camera checks failed: ${failures.join('; ')}`);
