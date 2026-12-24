@@ -60,6 +60,8 @@ The 16 ms is 4.0 on the GTX 1660 by the assumed factor. Of that, 0.45 is set asi
 | **Whole** | **2.90 to 3.69** | **4.00 (16.0)** | **5.98** | **4.00 (16.0)** |
 | **Whole, as this card can show it: the gate** | **2.90 to 3.69** | **3.55** | **5.98** | **3.55** |
 
+The 95th percentiles of those frames were 4.11 to 4.92 ms outside cloud and 6.78 in it. The gate is on the median because the tool's own pauses make that tail: with no pauses take-off was 3.66 and 3.68, and in cloud 5.94 and 5.98. Report both, and run once with no pauses.
+
 The solid world is what is left of the frame after the other rows. Outside cloud the frame is at the gate: landing passes, and take-off, the turn and coast-low miss it by 0.01 to 0.14 ms. In cloud it misses by 2.4.
 
 Outside cloud the cloud's row is larger than today's cost on purpose. The wispy edge may cost more there.
@@ -92,7 +94,7 @@ Outside cloud the cloud's row is larger than today's cost on purpose. The wispy 
 | 7. Cheaper runway surface at a distance | Up to 1.20 at take-off and 0.63 at landing (**M** with no pavement at all); perhaps half (**E**) | Fine wear and thin water far down the runway |
 | 8. Smaller files, and shaders before play | No frame time; removes waits | A slightly softer shore close to |
 
-Savings do not add up. After each step run every pose again, and stop taking picture away once the gates and the phone run pass. Steps 5 to 7 are only for a gate that is still missed. Steps 1 to 3 and 8 are done whatever the figures say.
+Savings do not add up. After each step run every pose again, and stop taking picture away once the gates and the phone run pass. Steps 1 to 3 and 8 are done whatever the figures say. Steps 4, 5 and 7 are for a gate that is still missed. Step 6 is decided by the phone and not by the GTX 1660, which hides most of what four samples cost there: if one or two samples save more on the phone than steps 4, 5 or 7, do it before them.
 
 ### Step 0. Measure again
 
@@ -176,11 +178,11 @@ Done when ramp, take-off and landing are within two levels of 255 on average ove
 
 ### Step 8. Files, memory and shaders
 
-**Shaders.** A cold start waited 39 times for compiled programs, 15.3 s in all with Direct3D's compiler (**M**). Safari's compiler is different, so the seconds do not carry over. Make every material and pass first, ask for all of them together with `compileAsync` (`KHR_parallel_shader_compile` is in WebKit's list, **D**), and wait without blocking. `Frame.pass` makes its materials at first use, so give it a list to make in advance. The one-sample, in-cloud and pace variants go on that list too. Turn off three's reading of each program's log outside tests. The aircraft becomes playable only when all programs are linked and each has drawn once into the one-pixel target.
+**Shaders.** A cold start waited 39 times for compiled programs, 15.3 s in all with Direct3D's compiler (**M**). Safari's compiler is different, so the seconds do not carry over. Make every material and pass first, ask for all of them together with `compileAsync` (`KHR_parallel_shader_compile` is in WebKit's list, **D**), and wait without blocking. `Frame.pass` makes its materials at first use, so give it a list to make in advance. The one-sample, in-cloud and pace variants go on that list too. Turn off three's reading of each program's log outside tests. The aircraft becomes playable only when all programs are linked and each has drawn once into the one-pixel target. Today it can be flown from the first picture, so this makes the player wait a little longer at the start in exchange for no stalls in the first minute.
 
 Done when `phone_costs` counts no new program and no wait for one after the aircraft is playable, through both paths, a crash and a restart.
 
-**Bytes.** See the budget below. Send the phone only its 45 per cent of the plants, a shore map already at 2048, and no field walls: the phone fetches `walls.bin` and never uses it. Ask for town, roads, rocks, plants and smoke only after the first picture. Fetch fewer than today's 109 tiles before it. Pack at most one new tile in a frame while flying; packing tiles took 135 ms over seven uploads (**M**).
+**Bytes.** See the budget below. Send the phone only its 45 per cent of the plants, a shore map already at 2048, and no field walls: the phone fetches `walls.bin` and never uses it. Town, roads, rocks, plants and smoke already wait for the first picture. What comes before it is mostly ground tiles (4.9 MB, 109 of them), surface sets (2.6), the near shore (1.45), the cloud volume (0.8), pavement (0.65) and the aircraft's paint (0.64). So the saving there is the smaller shore and about half the tiles: fetch the nearest and coarsest first and the rest after. Pack at most one new tile in a frame while flying; packing tiles took 135 ms over seven uploads (**M**).
 
 **Memory.** Close each source picture once it is on the graphics chip. Find what the 180 KB of litter a frame is and remove it: clearing it up made most of the slow script frames.
 
@@ -218,12 +220,12 @@ The only limit found is one WebKit engineer's remark of about 1.5 GB for a page'
 
 | | Now, MB (M) | Budget, MB (E) |
 |---|---|---|
-| Asked for before the first picture | 13.9 and 16.8 in two jobs | 10 |
+| At the first picture, by the page's own count | 12.9 | 10 |
 | The whole picture | 17.6 | 15.5 |
 | Weapons, enemies and sound | none yet | 2.5 |
 | **All, when ready to play** | **17.6** | **18** |
 
-The older limit was 12 MB for the first picture, and by the server's count it was missed. The 15.5 is 17.6, less about 1.0 of plants, 1.0 of shore, 0.15 of walls and 0.64 for the old aircraft's paint, plus an assumed 0.7 for the new aircraft. Count it on the merged build.
+The server had sent 13.9 and 16.8 MB by the time the tool saw the first picture, since later files were already on their way. The older limit for the first picture was 12 MB, and it is missed by both counts. The 15.5 is 17.6, less about 1.0 of plants, 1.0 of shore, 0.15 of walls and 0.64 for the old aircraft's paint, plus an assumed 0.7 for the new aircraft. Count it on the merged build.
 
 ## Proof: the test page on the real phone
 
@@ -232,7 +234,7 @@ The older limit was 12 MB for the first picture, and by the server's count it wa
 **Change the test page first:**
 1. **Count drawn frames.** It counts screen refreshes now, so with the cap on it would report about 60 whatever was drawn. Have the picture say when it draws.
 2. Report late draws, the drawing size over time, the work readings, and seconds to playable. Give the lap comparison for each leg too, since the average can hide one leg.
-3. Add a measuring mode with the cap off and the size held. For each pose draw eight frames, read back one pixel, and divide the time by eight; repeat 20 times. This gives the work without a graphics timer, which Safari keeps off (**D**). Run it at 1.0, 1.25 and 1.5, and with each part switched off as in `phone_costs_page.js`.
+3. Add a measuring mode with the cap off and the size held. For each pose draw eight frames, read back one pixel, and divide the time by eight; repeat 20 times. This gives the work without a graphics timer, which Safari keeps off (**D**). Run it at 1.0, 1.25 and 1.5, and with each part switched off as in `phone_costs_page.js`, one and two samples included. The samples' reading also replaces the 0.45 ms set aside for tiles.
 4. Add a loaded mode that stands in for the game: 2.5 ms of script and a full-screen drawing set to 2.5 ms on that phone by the read-back. Drop it when the real parts exist.
 5. Add a long mode: the route flown for 15 minutes.
 
@@ -241,7 +243,7 @@ The older limit was 12 MB for the first picture, and by the server's count it wa
 **It passes when**, in loaded mode, in every leg of every lap, the last included:
 - the usual figure is 30, and so is the slowest 1 in 20;
 - no more than 1 draw in 100 is late, and after the first lap none takes over 100 ms;
-- the drawing size stays at 1.0 or above, and at 1.3 or above for most of each leg outside cloud in the first lap;
+- for most of each leg outside cloud the drawing size is 1.3 or above in the first lap and 1.15 or above in the last;
 - there is no error, no lost graphics context and no reload;
 - the owner, flying it himself, is content with the clouds, the flame and the edges.
 
