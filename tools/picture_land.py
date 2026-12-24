@@ -134,8 +134,9 @@ def pool(x, z, line, flow, flat, low, fin, more):
     e = big * (3.0 * sst(.10, .75, bead) - .25) * flat - max(0.0, d)
     t = sst(-.2, .9, e) if bead > .10 else 0.0
     a = fbm2(x / 92 + 9, z / 128, 262, 4.0, .56) + .34 * low + .05 * fin + more
-    t = max(t, sst(.66, .72, a) * flat)
-    return t, max(.9 * sst(-7, 0, e) * flat, sst(.52, .68, a) * flat)
+    # Water is there or it is not: a faint one would only be a dark stain.
+    t = sst(.45, .80, max(t, sst(.66, .72, a) * flat))
+    return t, max(.9 * sst(-4, 0, e) * flat, sst(.60, .69, a) * flat)
 
 @njit(cache=True)
 def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, wt, db, dp, dq, qu, qv, urb, hol, line, flow, tilt, down, lot, turn, edge, home, work, park, dens, pond, col, micro, w2):
@@ -154,7 +155,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 s = 1 + .20 * fin + .07 * np.sin(v * (.9 + q2)) * (1 if q2 > .55 else 0) + .10 * mid
                 r *= s; g *= s; b *= s; m = .2 * fin
                 f, t = pool(x, z, wide, much, flat, low, fin, -.16); t *= .7; r += (43 - r) * t; g += (41 - g) * t; b += (28 - b) * t
-                r += (30 - r) * f; g += (32 - g) * f; b += (31 - b) * f; w = max(w, .3 * t, .97 * f); m *= 1 - f
+                r += (30 - r) * f; g += (32 - g) * f; b += (31 - b) * f; w = max(w, .2 * t, .97 * f); m *= 1 - f
             elif k == 2:
                 row = np.sin(v * 6.283 / (1.9 + 1.2 * q2))
                 if px > 1.0: row *= .35
@@ -192,7 +193,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 # Rushes and black peat follow the drains, and water stands along them where they run level.
                 t = .55 * sst(16, 3, wide + 6 * n2(x / 31, z / 31, 505) + 2 * e) * (1 - sst(.12, .25, slope[j, i])); r += (37 - r) * t; g += (39 - g) * t; b += (21 - b) * t; m += .35 * t * fin
                 f, t = pool(x, z, wide, much, flat, low, fin, -.07 if k == 7 else -.05); t *= .8; r += (36 - r) * t; g += (34 - g) * t; b += (22 - b) * t
-                r += (31 - r) * f; g += (32 - g) * f; b += (30 - b) * f; w = max(w, .42 * t, .97 * f); m *= 1 - f
+                r += (31 - r) * f; g += (32 - g) * f; b += (30 - b) * f; w = max(w, .24 * t, .97 * f); m *= 1 - f
                 if slope[j, i] > .5 or rocky[j, i] > .3:
                     t = sst(.32, .75, slope[j, i] + .35 * e) * max(rocky[j, i], .4)
                     r += (80 + 30 * e - r) * t; g += (69 + 28 * e - g) * t; b += (61 + 26 * e - b) * t; m += .8 * e * t
@@ -212,18 +213,29 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 t = sst(.05, .6, fbm2((x * .8 + z * .6) / 21, (-x * .6 + z * .8) / 4.6, 242, 3.0 + lo) + .3 * mid) * .55; r += (86 - r) * t; g += (76 - g) * t; b += (52 - b) * t
                 s = 1 + .26 * fin + .05 * np.sin(x * .42) * (1 - sst(40, 90, dp[j, i])); r *= s; g *= s; b *= s; m = .2 * fin + .12 * e
                 t = sst(.34, .74, fbm2(x / 30, z / 41, 281, 6.0 + lo) + .2 * fin) * (1 - sst(20, 70, dp[j, i])); r += (33 - r) * t * .8; g += (31 - g) * t * .8; b += (22 - b) * t * .8; w = max(w, .5 * t)
-                f, t = pool(x, z, wide, much, flat, low, fin, -.02); q = sst(11, 18, dp[j, i]); f *= q; t *= q; w = max(w, .97 * f, .4 * t); r += (31 - r) * f; g += (32 - g) * f; b += (29 - b) * f; m *= 1 - f
+                f, t = pool(x, z, wide, much, flat, low, fin, -.02); q = sst(11, 18, dp[j, i]); f *= q; t *= q; w = max(w, .97 * f, .24 * t); r += (31 - r) * f; g += (32 - g) * f; b += (29 - b) * f; m *= 1 - f
             if pond[j, i] > 0: f = sst(.46, .56, pond[j, i] + .22 * fbm2(x / 24, z / 24, 506, 4.0)) * (1 - sst(.05, .09, tilt[j, i])); r += (30 - r) * f; g += (32 - g) * f; b += (32 - b) * f; w += (.97 - w) * f; m *= 1 - f
             y = h[j, i] - SEA; d = sd[j, i]; rk = rocky[j, i]; green = park[j, i]; dock = quay(x, z) * sst(-2, 2, d) * (1 - green) * sst(8.5, 5.5, y)
             near_ = sst(60, 34, db[j, i]); yard = work[j, i] * sst(1, 4, d) * (1 - green); town = max(max(sst(.10, .45, urb[j, i]), home[j, i] * near_) * (1 - green), max(yard, dock))
             # Between the houses each building has its own plot, walled off from the next: paved to the street, a yard or a
             # garden behind. Works and quays are laid in slabs from one side to the other.
+            # Ground too steep to build on goes wild, and so do parts of the works far from any shed, and their bank above the rocks.
+            wild = 0.0; heap_ = 0.0
+            if town > .02 and dock < .1:
+                a = dr[j, i] - wr[j, i] * .5; wild = sst(.26, .42, tilt[j, i] + .05 * mid) * sst(1.5, 5, a)
+                if yard > .5 and db[j, i] > 26:
+                    c = .83 * x + .56 * z; t = -.56 * x + .83 * z; j1 = int(np.floor(t / 74)); i1 = int(np.floor(c / 96 + .4 * j1)); q = r2(i1, j1, 388); f = sst(26, 36, db[j, i] + 6 * mid) * sst(3, 7, a)
+                    wild = max(wild, max(sst(50, 40, d + 14 * mid) * (1 - quay(x, z)), 1.0 if q < .34 else 0.0) * f * sst(-.42, -.20, fin + mid)); heap_ = f if q > .74 else 0.0
+                town *= 1 - wild
             if town > .02 and k != 5:
                 p = lot[j, i]; q0, q1, q2, q3 = r2(p, 3, 371), r2(p, 5, 372), r2(p, 7, 373), r2(p, 11, 374); e = fbm2(x / 6.5, z / 6.5, 373, 4.0 + lo); W = .34; M = 0.0
                 ca = np.cos(turn[j, i]); sa = np.sin(turn[j, i]); u = x * ca + z * sa; v = -x * sa + z * ca; near = db[j, i]; s = 1 + .13 * e + .09 * fin; street = dr[j, i] - wr[j, i] * .5 - 2.2
-                if yard > .5 or dock > .5 or near > 60:
-                    # Bays of concrete and old tarmac, joints between the slabs, oil and patches.
-                    s = 1 + .05 * e + .06 * fin; j0 = int(np.floor(v / 23)); i0 = int(np.floor(u / 34 + .37 * j0)); a = r2(i0, j0, p + 378); c = r2(int(np.floor(u / 6)), int(np.floor(v / 6)), 379)
+                if heap_ > .5:
+                    # Crushed stone, with heaps of it tipped here and there.
+                    c, q = crown(x + 2 * e, z, 17.0, 389); c = 1.6 * max(0.0, c - .52) if q > .45 else 0.0; R, G, B = 80 + 13 * e, 76 + 12 * e, 69 + 11 * e; s = 1 + .10 * fin + .12 * mid; M = 4.2 * c; W = .30 - .2 * min(1.0, 2 * c)
+                elif yard > .5 or dock > .5 or near > 60:
+                    # Bays of concrete and old tarmac, like beside like, joints between the slabs, oil and patches.
+                    s = 1 + .05 * e + .06 * fin; j0 = int(np.floor(v / 23)); i0 = int(np.floor(u / 34 + .37 * j0)); a = min(.99, max(0.0, .47 + .62 * n2(i0 * .27 + p * .37, j0 * .19 + p * .11, 387) + .30 * (r2(i0, j0, p + 378) - .5))); c = r2(int(np.floor(u / 6)), int(np.floor(v / 6)), 379)
                     if a < .48: R, G, B = 49 + 18 * a, 53 + 18 * a, 60 + 18 * a
                     elif a < .84: R, G, B = 70 + 12 * c, 74 + 12 * c, 79 + 11 * c
                     else: R, G, B = 66 + 5 * c, 66 + 5 * c, 65 + 4 * c
@@ -293,17 +305,17 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 s = 1 + plain * (.13 * e + .10 * fin - .20 * wheel - .26 * patch - .20 * sst(hw - .9, hw, q)); old = .5 + .5 * n2(x / 210, z / 210, 334)
                 r += ((60 + 8 * old) * s - r) * f; g += ((61 + 6 * old) * s - g) * f; b += ((64 + 3 * (1 - plain)) * s - b) * f; m = m * (1 - f) - .02 * wheel * f
                 w = w * (1 - f) + f * min(.93, .34 + .28 * (1 - plain) + .16 * wheel * plain + .10 * sst(.05, .45, e + .5 * e2) + .6 * dip * sst(hw - 1.5, hw - .5, q))
-            # Tracks: grass worn down along two lines a wheel or a boot wide, now plain, now nearly grown over, and never a band
+            # Tracks: grass worn down along two lines a wheel or a boot wide, now plain, now nearly grown over, fainter where only feet go, and never a band
             # with an edge of its own. In the streets a footway is only a paler line of paving.
             hw = wt[j, i] * .5
             if hw > 0 and dt[j, i] < hw + 3:
-                e = fbm2(x / 5, z / 5, 341, 3.0 + lo); long_ = n2(x / 83, z / 83, 342) + .6 * n2(x / 27, z / 27, 343); worn = .14 + .86 * sst(-.55, .22, long_ + .25 * e); d2 = dt[j, i] + .10 * e
-                if town > .5: f = sst(hw + .3, hw - .3, d2) * .5; s = 1 + .08 * fin; r += (84 * s - r) * f; g += (81 * s - g) * f; b += (75 * s - b) * f; m *= 1 - f
+                e = fbm2(x / 5, z / 5, 341, 3.0 + lo); long_ = n2(x / 83, z / 83, 342) + .6 * n2(x / 27, z / 27, 343); worn = (.08 + .92 * sst(-.50, .42, long_ + .25 * e)) * (.58 + .42 * sst(.80, 1.25, hw)); d2 = dt[j, i] + .10 * e
+                if town > .5: f = sst(hw + .3, hw - .3, d2) * .24; s = 1 + .08 * fin; r += (84 * s - r) * f; g += (81 * s - g) * f; b += (75 * s - b) * f; m *= 1 - f
                 elif w < .9:
-                    gauge = .72 + .34 * hw + .12 * n2(x / 17, z / 17, 344); thin = .24 + .19 * (1 + n2(x / 13, z / 13, 345)) * (.6 + .3 * hw); fat = np.sqrt(thin * thin + .20 * px * px)
-                    rut = np.exp(-.5 * ((d2 - gauge) / fat) ** 2) * (thin / fat) ** .5; trod = np.exp(-.5 * (d2 / (gauge + .5)) ** 2)
-                    f = trod * worn * .40; s = 1 + .2 * fin; r += (62 * s - r) * f; g += (60 * s - g) * f; b += (35 * s - b) * f
-                    f = min(1.0, rut * worn * (.95 + .5 * e)); s = 1 + .22 * e + .12 * fin; r += (106 * s - r) * f; g += (93 * s - g) * f; b += (73 * s - b) * f
+                    gauge = .72 + .34 * hw + .12 * n2(x / 17, z / 17, 344); thin = .24 + .19 * (1 + n2(x / 13, z / 13, 345)) * (.6 + .3 * hw); fat = np.sqrt(thin * thin + .20 * px * px); worn *= 1 - sst(.10, .30, w)
+                    rut = np.exp(-.5 * ((d2 - gauge) / fat) ** 2) * (thin / fat); trod = np.exp(-.5 * (d2 / (gauge + .5)) ** 2)
+                    f = trod * worn * .34; s = 1 + .2 * fin; r += (62 * s - r) * f; g += (60 * s - g) * f; b += (35 * s - b) * f
+                    f = min(1.0, rut * worn * (.95 + .5 * e)); s = 1 + .22 * e + .12 * fin; r += (98 * s - r) * f; g += (86 * s - g) * f; b += (66 * s - b) * f
                     f = min(1.0, rut * worn * 1.2); m -= .10 * f; w = max(w * (1 - .6 * f), f * (.50 + .08 * flat * sst(.2, .5, n2(x / 31, z / 31, 346))))
             # Hard standing round houses and the shade at their feet.
             if db[j, i] < 9:
@@ -331,7 +343,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
 def rough(xs, zs, out):
     for k in range(xs.size): out.flat[k] = 1.1 * fbm2(xs.flat[k] / 170, zs.flat[k] / 170, 511, 3.0)
 
-def eased(p, most=7.0):
+def eased(p, most=10.0):
     """A line with its corners rounded off, never far from where it was drawn."""
     p = np.asarray(p, 'f8')
     for _ in range(3):
@@ -340,7 +352,7 @@ def eased(p, most=7.0):
         for a, b, c in zip(p[:-2], p[1:-1], p[2:]):
             u, v = a - b, c - b; l, m = np.hypot(*u), np.hypot(*v)
             if l < .5 or m < .5: out.append(b[None]); continue
-            cut = min(most, l * .3, m * .3); out.append(np.array([b + u / l * cut, b + v / m * cut]))
+            cut = min(most, l * .42, m * .42); out.append(np.array([b + u / l * cut, b + v / m * cut]))
         p = np.vstack(out + [p[-1:]]); most *= .5
     return p
 
@@ -444,14 +456,14 @@ class World:
         for i in s.near(s.lb, ox - 9, oz - 9, ex + 9, ez + 9):
             p, d = s.v['lines'][i]; t = [T(p)]
             cv2.polylines(hl, t, True, 0, 1, shift=4); cv2.polylines(hdv, t, True, float(d), max(3, int(14 / px)), shift=4)
-        dh = cv2.distanceTransform(hl, cv2.DIST_L2, 5) * px
+        dh = np.minimum(cv2.distanceTransform(hl, cv2.DIST_L2, 5), 1e4) * px
         # How far each point is from the middle of the nearest road, and that road's width.
         S = 2; line = np.full((2, q * S, q * S), 255, 'u1'); wide = np.zeros((2, q, q), 'f4')
         for i in s.near(s.rb, ox - 9, oz - 9, ex + 9, ez + 9):
             p, w, k = s.v['roads'][i]; k = 1 if k else 0
             cv2.polylines(line[k], [np.round((p - [ox, oz]) / px * S * 16 - 8).astype('i4')], False, 0, 1, shift=4)
             cv2.polylines(wide[k], [T(p)], False, float(w), max(2, int(np.ceil((w + 7) / px))), shift=4)
-        away = [cv2.resize(cv2.distanceTransform(line[k], cv2.DIST_L2, 5), (q, q), interpolation=cv2.INTER_AREA).astype('f8') * px / S for k in (0, 1)]
+        away = [cv2.resize(np.minimum(cv2.distanceTransform(line[k], cv2.DIST_L2, 5), 1e4), (q, q), interpolation=cv2.INTER_AREA).astype('f8') * px / S for k in (0, 1)]
         # The nearest building to each point: the plot is its own, and the line half way to the next is the wall. It is looked for
         # well outside the picture, so that neighbouring pictures agree on it.
         O = int(np.ceil(62 / px)); Q = q + 2 * O; bm = np.full((Q, Q), 255, 'u1'); who = np.zeros((Q, Q), 'i4'); crop = np.s_[O:O + q, O:O + q]; some = s.near(s.bb, ox - 62, oz - 62, ex + 62, ez + 62)
@@ -462,6 +474,8 @@ class World:
             line_ = np.full((Q, Q), 255, 'u1'); line_[:, 1:][lot[:, 1:] != lot[:, :-1]] = 0; line_[1:][lot[1:] != lot[:-1]] = 0
             edge = (np.minimum(cv2.distanceTransform(line_, cv2.DIST_L2, 5), 1e4) * px)[crop]; db = (np.minimum(db, 1e4) * px)[crop]; lot = lot[crop].astype('i4')
         turn = s.face[lot] if len(some) else np.full((q, q), .59)
+        # Far from any building one picture cannot know which is nearest, so open ground belongs to none.
+        far = db > 60; turn = np.where(far, .59, turn); lot = np.where(far, 0, lot).astype('i4'); edge = np.where(far, 1e3, edge).astype('f4')
         used = np.zeros((4, q, q), 'f4')
         for i in s.near(s.ub, ox, oz, ex, ez):
             p, k = s.uses[i]
@@ -474,7 +488,7 @@ class World:
         pm = np.full((q, q), 255, 'u1')
         for r in s.v['pave']:
             cv2.fillPoly(pm, [T(p) for p in r], 0, shift=4)
-        dp = cv2.distanceTransform(pm, cv2.DIST_L2, 5) * px
+        dp = np.minimum(cv2.distanceTransform(pm, cv2.DIST_L2, 5), 1e4) * px
         dq = np.full((q, q), 1e3); qu = np.zeros((q, q)); qv = np.zeros((q, q)); ct, st = np.cos(PAD_TURN), np.sin(PAD_TURN)
         for px_, pz_ in RANGE_PADS:
             U = (xs - px_) * ct + (zs - pz_) * st; V = -(xs - px_) * st + (zs - pz_) * ct; du, dv = np.abs(U) - 26, np.abs(V) - 19; e = np.hypot(np.maximum(du, 0), np.maximum(dv, 0)) + np.minimum(np.maximum(du, dv), 0); k = e < dq; dq[k] = e[k]; qu[k] = U[k]; qv[k] = V[k]
