@@ -8,7 +8,7 @@ import numpy as np
 from numba import njit, prange, set_num_threads
 from PIL import Image
 sys.path.insert(0, __file__.rsplit('picture_sky', 1)[0])
-from picture_noise import n2, fbm2, fbm3, sst
+from picture_noise import h2, n2, n3, fbm2, fbm3, sst
 
 BASE, TOP = 1250.0, 2150.0
 STEPS = 130
@@ -89,13 +89,85 @@ def relief(x, z, step):
     return quiet * a / (1 + abs(a))
 
 @njit(cache=True)
+def head(x, z, seed):
+    """One size of round heads packed side by side: 1 under the middle of one, falling away softly, about 0 where several meet."""
+    i = int(np.floor(x)); j = int(np.floor(z)); sum_ = 1e-9
+    for a in range(-1, 3):
+        for b in range(-1, 3):
+            h = h2(i + a, j + b, seed); dx = i + a + ((h & 1023) / 1023. - 0.5) * 0.9 - x; dz = j + b + (((h >> 10) & 1023) / 1023. - 0.5) * 0.9 - z
+            sum_ += np.exp(-11.0 * (dx * dx + dz * dz) / (0.70 + 0.7 * ((h >> 20) & 1023) / 1023.))
+    # The nearest one counts, with a soft turn from one to the next.
+    return max(0.0, 1 + np.log(sum_) / 5.5)
+
+@njit(cache=True)
 def heaps(x, z, step):
-    """The deck from below as heads packed side by side: nothing in the creases between them, about a half in the thick."""
-    x += 420 * n2(x / 1900, z / 1900, 151) + 60 * n2(x / 520, z / 520, 153); z += 420 * n2(x / 1900, z / 1900, 152) + 60 * n2(x / 520, z / 520, 154)
-    h = 0.0; a = 0.62; s = 1500.0; k = 0
-    while k < 5 and s > 3 * step:
-        q = 1.7 * n2(x / s + 3.7 * k, z / (0.72 * s) - 5.3 * k, 160 + k); h += a * min(1.0, np.sqrt(q * q + 0.03) - 0.10); a *= 0.46; s *= 0.47; k += 1
-    return h
+    """The deck from below as round heads of three sizes, the small ones on the large: 0 in the gaps, about 1 in the thick."""
+    # Pushed about at three scales, so that no head is a disc and each has a torn rim.
+    x, z = x + 420 * n2(x / 2100, z / 2100, 151) + 110 * n2(x / 520, z / 520, 153) + 36 * n2(x / 170, z / 170, 155), z + 420 * n2(x / 2100, z / 2100, 152) + 110 * n2(x / 520, z / 520, 154) + 36 * n2(x / 170, z / 170, 156)
+    h = 0.0; a = 0.56; s = 1500.0; k = 0; full = 0.0
+    while k < 3:
+        # A size too small for the picture stands at its own mean.
+        w = sst(1.6, 4.0, s / step); full += a; h += a * (0.62 + (min(1.0, head(x / s + 3.7 * k, z / s - 5.3 * k, 160 + k)) - 0.62) * w); a *= 0.60; s *= 0.45; k += 1
+    return h / full
+
+HANG = 520.0            # how far the lowest heads hang under the deck, in metres
+SPAN, CELLS = 21000.0, 4096     # the plan of the underside: metres across, middle under the eye, and cells a side
+
+@njit(cache=True, parallel=True)
+def plan():
+    """How low the deck hangs at each place, 0 at the lowest heads, and how pale it is for the way it leans."""
+    n = CELLS; step = SPAN / n; h = np.zeros((n, n), np.float32); out = np.zeros((n, n, 2), np.float32)
+    for j in prange(n):
+        for i in range(n): h[j, i] = heaps((i + 0.5) * step - SPAN / 2, (j + 0.5) * step - SPAN / 2, step)
+    o = int(160 / step)
+    for j in prange(n):
+        for i in range(n):
+            x = (i + 0.5) * step - SPAN / 2; z = (j + 0.5) * step - SPAN / 2
+            wide = n2(x / 6800 + 8.3, z / 6800 - 3.9, 141) + 0.40 * n2(x / 2300 + 1.3, z / 2300, 142)
+            # The heads hang lower where the deck is thick and draw up where it is thin.
+            out[j, i, 0] = 1.02 - 1.25 * h[j, i] - 0.55 * wide
+            a = h[max(0, j - int(0.91 * o)), min(n - 1, i + int(0.41 * o))]; b = h[min(n - 1, j + int(0.34 * o)), max(0, i - int(0.94 * o))]
+            out[j, i, 1] = 0.65 * (h[j, i] - a) + 0.35 * (h[j, i] - b)
+    return out
+
+def pyramid(a):
+    """The plan at every halving of its size, laid end to end."""
+    parts = [a.reshape(-1, 2)]
+    while a.shape[0] > 32: a = a.reshape(a.shape[0] // 2, 2, a.shape[0] // 2, 2, 2).mean((1, 3)); parts.append(a.reshape(-1, 2))
+    return np.concatenate(parts).astype(np.float32)
+
+@njit(cache=True)
+def seen(plans, x, z, step):
+    """The plan at a place, read as softly as the look is wide there."""
+    level = min(7, max(0, int(np.floor(np.log2(max(1.0, step * CELLS / SPAN)) + 0.5)))); at = 0; n = CELLS
+    for _ in range(level): at += n * n; n //= 2
+    u = min(n - 1.001, max(0.0, (x / SPAN + 0.5) * n - 0.5)); v = min(n - 1.001, max(0.0, (z / SPAN + 0.5) * n - 0.5)); i = int(u); j = int(v); u -= i; v -= j; q = at + j * n + i
+    a = (plans[q, 0] * (1 - u) + plans[q + 1, 0] * u) * (1 - v) + (plans[q + n, 0] * (1 - u) + plans[q + n + 1, 0] * u) * v
+    b = (plans[q, 1] * (1 - u) + plans[q + 1, 1] * u) * (1 - v) + (plans[q + n, 1] * (1 - u) + plans[q + n + 1, 1] * u) * v
+    return a, b
+
+@njit(cache=True)
+def underside(plans, se, sx, sz, px, jit):
+    """What a look up at the deck meets: heads of cloud with height, so that a near one stands in front of the pale hollow behind it
+    and neither lies flat. Gives how light it is, about 1, how far the light of a gap comes through, and how much of the look is closed.
+    sx and sz are the look's run over the ground for each metre along it, px a pixel's size at a metre."""
+    N = 120; t0 = (BASE - HANG) / se; dt = HANG / se / N; T = 1.0; g = 0.0; open_ = 0.0; run = np.hypot(sx, sz)
+    for k in range(N):
+        t = t0 + (k + jit) * dt; x = t * sx; z = t * sz; up = (t * se - BASE + HANG) / HANG
+        step = max(t * px, 0.25 * dt * run); low, side = seen(plans, x, z, step)
+        if up - low < -0.42: continue
+        # Smaller than that, cloud is lumps in the air and not columns.
+        fray = 0.46 * fbm3(x / 330, up * HANG / 230, z / 330, 171, min(4.0, max(1.0, np.log2(330 / (1.5 * t * px)))), 0.56)
+        d = sst(0.0, 0.26, up - low + fray)
+        if d <= 0.001: continue
+        a = 1 - np.exp(-d * dt * 0.010)
+        # Dark at the foot of a head, paler up in the hollows between them, where the deck is thin.
+        g += T * a * (0.62 + 0.70 * sst(0.0, 0.95, up) + 0.14 * (1 - d) + 1.5 * min(0.15, max(-0.12, side)))
+        T *= 1 - a
+        if T < 0.02: break
+    # Through a gap one sees the thin sheet over it, which is not plain either.
+    t = 1.25 * BASE / se; g += T * (1.24 + 0.38 * fbm2(t * sx / 900, t * sz / 900, 173, 4.0, 0.55)); open_ = T
+    return g, open_
 
 @njit(cache=True)
 def shelves(e, az, x, z, step, glow):
@@ -169,7 +241,7 @@ def behind(e, az, glow, line, fine):
     return out
 
 @njit(cache=True, parallel=True)
-def render(W, H, img, j0, j1, i0, i1):
+def render(W, H, img, j0, j1, i0, i1, plans):
     for j in prange(j0, j1):
         e = 90 * ((j + 0.5) / H) ** 1.4
         se = np.sin(np.radians(e)); ce = np.cos(np.radians(e))
@@ -195,18 +267,18 @@ def render(W, H, img, j0, j1, i0, i1):
             g0, lit = shelves(e, az, t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W), glow)
             form = relief(t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W))
             # Up here one looks at the underside and not along it: the shelves give way to heaped cloud, pale where it is thin.
-            over = sst(7.5, 14, e); face = max(bump(az, 24, 50), bump(az, -110, 48))
+            over = sst(8.0, 14.5, e); face = max(bump(az, 24, 50), bump(az, -110, 48))
             g0 = 1 + (g0 - 1) * (1 - 0.62 * over)
             thin_ = 0.0
             if over > 0:
-                heap = heaps(t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W))
-                wide = n2(t * ce * sa / 3900 + 8.3, -t * ce * ca / 2900 - 3.9, 141)
-                g0 += over * (0.14 + 0.03 * face - 0.46 * heap) * (0.55 + 0.45 * sst(-0.3, 0.3, wide))
-                thin_ = over * (0.45 * (1 - sst(0.10, 0.60, heap)) + 0.50 * (1 - sst(0.10, 0.36, heap))) * sst(-0.25, 0.35, wide + 0.55 * n2(t * ce * sa / 900 + 1.3, -t * ce * ca / 700, 142))
+                light, gap = underside(plans, se, ce * sa, -ce * ca, max(de, 6.283 / W), (np.sin(i * 7.233 + j * 151.7) * 43758.5453) % 1.0)
+                g0 += over * (light - 0.96 - 0.22 * sst(14, 25, e) + 0.07 * face); thin_ = over * 0.9 * gap
             # Paler above the two openings, more so in the east, and darker away from them.
             g0 += (0.10 * (glow - 0.25) * (1 - sst(8, 30, e)) if glow > 0.25 else 0.0) + 0.07 * bump(az, 40, 60) + 0.04 * bump(az, -20, 22) - 0.08 * bump(az, -78, 48)
-            g0 += (0.09 + 0.09 * sst(4, 13, e) + 0.03 * over) * form + 0.05 * over * face
+            g0 += (0.09 + 0.09 * sst(4, 13, e) * (1 - over)) * form + 0.05 * over * face
             g0 = 1 + (g0 - 1) * plain
+            # No head is so dark that the picture's own scale for light runs out under it: there the blue would go before the red.
+            g0 += over * (0.66 + 0.07 * np.log(1 + np.exp((g0 - 0.66) / 0.07)) - g0)
             # Light from the opening on the underside that faces it, uneven, gone within a few degrees.
             up = max(0.0, e - line)
             catch = glow * lit * np.exp(-up / 1.9) * (0.75 + 0.5 * ring(az, 9.0, 55))
@@ -217,8 +289,8 @@ def render(W, H, img, j0, j1, i0, i1):
             t0 = BASE / se; t1 = min(TOP / se, 150000.0)
             r = 76 * g0 * lid + 84 * catch + 66 * spill; g = 93 * g0 * lid + 66 * catch + 60 * spill; b = 113 * g0 * lid + 48 * catch + 56 * spill
             # Thin places are bright where an opening lights the deck, and only paler elsewhere.
-            thin_ *= 0.30 + 0.70 * face; over *= 0.25 + 0.75 * face
-            r += 7 * over + 54 * thin_ * plain; g += 5 * over + 52 * thin_ * plain; b += 1 * over + 49 * thin_ * plain
+            thin_ *= 0.30 + 0.70 * face; over *= 0.55 + 0.45 * face
+            r += 12 * over * g0 + 60 * thin_ * plain; g += 5 * over * g0 + 53 * thin_ * plain; b += 44 * thin_ * plain - 2 * over * g0
             for q in range(3): bg[q] += ((r, g, b)[q] * 0.80 + bg[q] * 0.22 - bg[q]) * veil
             T = 1.0; cr = 0.0; cg = 0.0; cb = 0.0
             if t0 < 150000.0:
@@ -241,10 +313,10 @@ def render(W, H, img, j0, j1, i0, i1):
 
 if __name__ == '__main__':
     out = sys.argv[1]; W = int(sys.argv[2]) if len(sys.argv) > 2 else 8192; H = W // 4
-    set_num_threads(5)
+    set_num_threads(4)
     img = np.zeros((H, W, 3), np.float32)
     t = time.time()
-    render(W, H, img, 0, H, 0, W)
+    render(W, H, img, 0, H, 0, W, pyramid(plan()))
     print('march', round(time.time() - t), 's', img.astype(np.float64).reshape(-1, 3).mean(0), np.isnan(img).sum())
     np.save(out + '.npy', img)
     # Two levels of grain and a high quality, or the plain deck comes back from the file in squares.
