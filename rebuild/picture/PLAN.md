@@ -98,7 +98,7 @@ fewer parts, not a second renderer.
 | Ground mesh | full grid near | half grid near, quarter grid beyond |
 | Trees and hedges | all, to 5.2 km and 1.9 km | 45 per cent, to 2.6 km and 0.9 km |
 | Waves | 24 | 13 |
-| Cloud walk | half size, 128 steps | two fifths size, 44 steps |
+| Cloud walk | half size, 112 steps | two fifths size, 44 steps |
 | Grass by the runway | 48,000 tussocks | none |
 | Surface sets | 512 pixel pages | the same |
 | Finish | the normal level | the phone level: shade and glow, without reflections, history or blur |
@@ -482,6 +482,30 @@ Still weak: at landing the pools are wider and paler than the concept's fine thr
 the far left at take-off is still lighter, 93 against 80;
 take-off has none of its concept's gold beyond 60 m; the shoulder's water is soft where the concept's is torn; the edge
 lines have a saw tooth close to; the two aiming blocks are grey and flat.
+
+## Working choices of the fifth pass, clouds, sky, fields and sea
+
+These are the building agent's choices and are open to change. They replace what the fourth pass says on the same points.
+
+- Clouds are to be soft and in strands. Density gathers from nothing over some hundreds of metres, so there is no skin. The finest noise is read at
+  a place pushed about by the larger noise, which draws it out into strands, and it eats only the rim.
+- The climb's two masses now stand in the air for an eye anywhere. Before, they grew out of clear sky within about three seconds on the
+  climb towards the island. The rule against loose cloud is dropped with it: thin sheets hang under the deck between the two, with six loose scraps
+  below. Only the chains to the sides still fade, between 900 and 1,500 m of height.
+- The cloud walk pays for that by taking longer steps through empty air, stopping at six per cent of light left, passing over the side chains
+  when the eye is up beside the deck, and asking for the light at every second step beyond 900 m. The phone's steps are long, so it reads its noise
+  softer in step with them, or the cloud turns to grain.
+- Over eight degrees the sky is an underside with height: round heads in three sizes hang from the deck by up to 520 m and are walked through, so a near one
+  stands in front of the pale hollow behind. A flat pattern on the deck lay squashed into streaks there, however round it was drawn.
+  Under eight degrees, and so in the landing view, the sky has not moved.
+- The darkest head has a floor. The panorama's scale for light ends at 0.04, and under it blue ran out before red and left brown patches.
+- The sky's own light on level ground is about 6 per cent above what it was, and a little less blue, so that wet concrete keeps its tones.
+- Fields are painted a grey olive, and the page knows them from heath by the share of blue in the paint read over a few metres (0.35 to 0.68 of
+  the red; heath has less, and paving more). They take no warm push from the air, no black, and past 350 m their banks sink into the ground they divide.
+  Every tile was painted again; heights and the tile list are unchanged.
+- The bright band on the sea keeps two thirds of its own colour, where it kept two fifths, and is read twice as wide, so the brightest stretch of the
+  gold no longer hangs a pale column on the water under it. The air over the far sea is read wider for the same reason.
+- Wet rock near the eye takes a sheen on its level tops, and its joints are deeper. A pool is dark at its shallow rim, and its edge runs in and out.
 
 ## The long frames at take-off
 
