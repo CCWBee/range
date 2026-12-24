@@ -228,6 +228,36 @@ GTX 1660, one job with the joined picture before them (55c9e0a), 400 frames held
 Every pose held still is inside 16 ms at the 95th percentile, take-off included. The hard flight is not: its first sixth, inside the bank, has a median of 19 ms.
 The page's own count of the first frame was 12.6 MB in one run and 6.7 in the next, and why is not known; the server had sent 17.5 MB in the first of them.
 
+### With the new aircraft, its engines and the fifth pass on the scene
+
+Where the two met, and which way it went:
+
+- The reheat's light on the runway follows the runway's new water: it gathers in the fibres and torn patches, on the same drawn aircraft and the same spray.
+  Paint and dry concrete share a lower ceiling for it, so no dash of the centre line stands out.
+- The glow in cloud reads the cloud's thickness between cells. Its strength used to jump from one frame to the next. It adds nothing to what the shader does.
+- The light held back from the bloom on the aircraft, the shade under the wheels and the spray needed no change. The phone level keeps no record of the
+  aircraft's pixels, so a little bloom still reaches the outside of the petals there.
+
+Against the merge before these passes (b8ece5d), one job on the GTX 1660, 300 frames held, median / 95th percentile in ms. The phone level is on the same card
+at 1266 x 585, not on a phone.
+
+| View | Before | Again | After | Again | Phone level before | Phone level after |
+| --- | --- | --- | --- | --- | --- | --- |
+| ramp | 12.6 / 13.2 | 12.6 / 13.1 | 12.6 / 13.2 | 13.3 / 13.9 | 7.4 / 10.2 | 7.1 / 9.9 |
+| takeoff | 14.4 / 18.0 | 14.2 / 15.0 | 14.4 / 17.2 | 14.4 / 16.7 | 8.1 / 9.6 | 7.9 / 8.8 |
+| cloud | 13.1 / 13.6 | 13.1 / 13.8 | 13.4 / 14.0 | 13.4 / 14.3 | 6.3 / 7.5 | 7.9 / 8.6 |
+| bomb | 9.8 / 10.6 | 9.8 / 10.5 | 9.8 / 10.4 | 9.8 / 10.4 | 8.3 / 9.0 | 7.9 / 8.7 |
+| landing | 12.3 / 12.9 | 12.3 / 12.8 | 12.5 / 13.1 | 12.2 / 12.8 | 7.1 / 9.8 | 7.0 / 9.6 |
+| apron | 12.6 / 13.1 | 12.6 / 13.3 | 12.4 / 13.0 | 12.4 / 13.0 | 7.2 / 9.8 | 7.0 / 9.8 |
+| coast-low | 13.4 / 14.0 | 13.4 / 13.8 | 13.5 / 14.0 | 13.6 / 14.3 | 7.9 / 9.0 | 7.7 / 10.2 |
+| town-far | 9.3 / 9.8 | 9.3 / 9.9 | 9.2 / 9.8 | 9.3 / 9.8 | 7.9 / 8.6 | 8.0 / 8.6 |
+| plain flight | 11.1 / 14.6 | not run | 11.3 / 14.7 | not run | 8.3 / 12.2 | 8.4 / 12.2 |
+| hard flight | 10.4 / 22.6 | not run | 10.5 / 20.4 | not run | 8.2 / 11.6 | 8.1 / 11.6 |
+
+Take-off is still over 16 ms at the 95th percentile, as it was before, and its figure swings from 15.0 to 18.0 for the same build. The cloud view costs 0.3 ms more
+at the median, and 1.6 more at the phone level. The hard flight is 2.2 ms better at the 95th percentile, though more of its frames pass 16 ms (536 of 3,600 against 475).
+A desktop page has fetched 18.4 MB by its first frame against 17.4, and a phone page 16.2 against 16.4.
+
 ### On the finish's own branch, before the join
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and

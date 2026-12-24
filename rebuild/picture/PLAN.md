@@ -577,3 +577,16 @@ Open to a better reason.
   and 16.8; cloud 13.7 and 13.9, then 13.8 and 13.7; landing 12.5 and 12.9, then 12.9 and 12.6. The take-off median went from 14.1 to 14.2 and
   14.3. So the engines cost 0.1 to 0.2 ms there, and the 95th percentile moves more than that by itself. One run each: ramp 13.4 and 13.3, bomb 10.4 and
   10.7. Phone level on the same card, take-off median 8.1 and 7.9.
+
+## Working choices where the aircraft meets the new scene
+
+The joining agent's, open to a better reason.
+
+- The runway's middle strip is drier than it was, and that is where the glow of the reheat falls. The glow gathers in the water's own fibres and
+  torn patches (`held` in `ground.js`), so it breaks up along them instead of lying as a smooth stain. Brightness is about what it was.
+- A dash of the centre line stood out of the glow as a flat bar. Paint and concrete now share a lower ceiling for the fire's light, which rises by degrees, and
+  the paint's own daylight is held down along the strip behind the pipes, some 30 m back and 6 m to either side. Dimming the paint alone was tried and drew a pale outline round it.
+- The thickness of the cloud round the tail is read between eight cells of the grid. From one cell the glow jumped by a third of its strength in a single
+  frame; `tools/picture_check.mjs` holds it to less than a sixteenth.
+- Left alone, and weak: water that ends dead along a joint across the runway, which shows as a ruled line at rolling speed.
+- Kept as they came: the landing view with its wheels showing, the glow's strength in cloud, the colour of the paint under the new sky.
