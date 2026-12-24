@@ -120,3 +120,47 @@ function rocketAt(w, target, offset = 0) {
   assert(mig.impacted && under.destroyed, 'an aircraft that comes down on a range vehicle destroys it');
   pass('explosions alone hurt nothing, ground strikes and wreckage follow the same rule', {});
 }
+{
+  // The kill as it is drawn. The fire goes with a falling aircraft, the wreck turns in its type's own way, marked
+  // parts come off and come back, and none of it changes where the wreck falls.
+  const report = {};
+  for (const name of ['mig', 'bear', 'hind']) {
+    const turns = [];
+    let path = null;
+    for (let run = 0; run < 6; run++) {
+      const w = world(), target = w.targets[name], part = new THREE.Group();
+      part.userData.breakaway = true; target.mesh.add(part);
+      const skin = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff })), paint = skin.material;
+      target.mesh.add(skin);
+      w.engagement.update(dt, w.flight, null);
+      const speed = target.velocity.length();
+      w.effects.detonate('missile', target.position.clone(), target); w.effects.damage(target, 99, target.position);
+      assert(target.destroyed && skin.material !== paint && skin.material.color.r < .5, `the ${name} is burnt`);
+      assert(target.lost.length > 0 && target.lost.every((o) => !o.visible), 'at least one marked part has come off');
+      const before = target.mesh.quaternion.clone();
+      for (let i = 0; i < 120; i++) { w.engagement.update(dt, w.flight, null); w.effects.step(dt, w.flight); w.effects.draw(dt, w.flight, null); }
+      turns.push(target.mesh.quaternion.angleTo(before));
+      if (path) assert(target.position.distanceTo(path) < 1e-9, 'the fall is the same whatever the tumble');
+      path ||= target.position.clone();
+      const near = w.effects.fire.live.filter((p) => p.position.distanceTo(target.position) < 18);
+      assert(near.length >= 8, `${name}: ${near.length} flames still on it a second later at ${speed.toFixed(0)} m/s`);
+      assert(w.effects.smoke.live.some((p) => p.position.distanceTo(target.position) > speed * .5), 'and a trail behind it');
+      target.age = 45; w.engagement.update(dt, w.flight, null);
+      assert(!target.destroyed && skin.material === paint && target.lost.length === 0 && part.visible, 'mended for its next life');
+    }
+    assert(Math.max(...turns) - Math.min(...turns) > .01, `the ${name} does not fall the same way twice`);
+    report[name] = +(turns.reduce((a, b) => a + b) / turns.length).toFixed(2);
+  }
+  assert(report.bear < report.mig / 2 && report.bear < report.hind / 2, `the bomber is the slow one: ${JSON.stringify(report)}`);
+  // Water: a column, and no dust. Land: dust and no column.
+  const sea = world(); sea.effects.detonate('wreckage', V3(6000, JERSEY.seaLevel, -4000));
+  const high = () => { for (let i = 0; i < 60; i++) sea.effects.draw(1 / 60, sea.flight, null); return Math.max(...sea.effects.spray.live.map((p) => p.position.y)) - JERSEY.seaLevel; };
+  assert.equal(sea.effects.dust.live.length, 0); const column = high(); assert(column > 9, `${column} m`);
+  const land = world(); land.effects.detonate('wreckage', land.targets.pad.position); assert(land.effects.dust.live.length > 0 && land.effects.spray.live.length === 0);
+  // Something burning for a minute must not use up the smoke of the next kill.
+  const full = world(); full.effects.damage(full.targets.ship, 99, full.targets.ship.position);
+  for (let i = 0; i < 3000; i++) { full.effects.step(dt, full.flight); full.effects.draw(dt, full.flight, null); }
+  full.effects.damage(full.targets.mig, 99, full.targets.mig.position); full.effects.draw(dt, full.flight, null);
+  assert(full.effects.smoke.live.filter((p) => p.position.distanceTo(full.targets.mig.position) < 40).length >= 15, 'the kill has its smoke');
+  pass('kills: fire that stays on, a tumble to suit the type, parts off and back, strikes on land and water', { radiansInASecond: report, column: +column.toFixed(1) });
+}

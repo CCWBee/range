@@ -123,12 +123,12 @@ export class Engagement {
       mesh.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
       const rotors=[];
       if(route.asset==='tu95') for(const x of [-14,-7,7,14]) for(const sign of [-1,1]) {
-        const rotor=library.asset('bear_prop');rotor.position.set(x,.2,(Math.abs(x)>10?-4:-8.5)+sign*.35);mesh.add(rotor);rotors.push({mesh:rotor,axis:'z',sign});
+        const rotor=library.asset('bear_prop');rotor.userData.breakaway=true;rotor.position.set(x,.2,(Math.abs(x)>10?-4:-8.5)+sign*.35);mesh.add(rotor);rotors.push({mesh:rotor,axis:'z',sign});
       }
       if(route.asset==='hind') {
-        const rotor=library.asset('hind_rotor');rotor.position.set(0,2.1,-.5);mesh.add(rotor);rotors.push({mesh:rotor,axis:'y',sign:1});
+        const rotor=library.asset('hind_rotor');rotor.userData.breakaway=true;rotor.position.set(0,2.1,-.5);mesh.add(rotor);rotors.push({mesh:rotor,axis:'y',sign:1});
       }
-      this.airTargets.push({route,rotors,kind:'air',name:route.name,mesh,position:mesh.position,velocity:V3(),engine:route.heat,throttle:.9,afterburner:false,hp:route.hp,maxHp:route.hp,destroyed:false,age:0,fall:V3()});
+      this.airTargets.push({route,rotors,span:route.span,kind:'air',name:route.name,mesh,position:mesh.position,velocity:V3(),engine:route.heat,throttle:.9,afterburner:false,hp:route.hp,maxHp:route.hp,destroyed:false,age:0,fall:V3()});
     }
     effects.engagement=this;
     for(const [i,t] of effects.targets.entries())Object.assign(t,{kind:'ground',name:t.name||`RANGE ${i+1}`,maxHp:t.maxHp||3});
@@ -194,6 +194,7 @@ export class Engagement {
         target.age+=dt;
         if(target.age>=45){
           target.destroyed=false;target.hp=target.maxHp;target.engine=target.route.heat;target.impacted=false;target.age=0;target.mesh.visible=true;
+          this.effects.mend(target);
           // A previous missile must not acquire this new life through a stale object reference.
           for(const m of this.missiles)if(m.target===target)m.target=null;
           if(this.seeker.target===target){this.seeker.target=null;this.seeker.locked=false;this.seeker.dwell=0;}
@@ -203,7 +204,9 @@ export class Engagement {
         }
         if (!target.impacted) {
           target.fall.y-=9.81*dt;target.fall.multiplyScalar(Math.exp(-dt*.04));
-          target.position.addScaledVector(target.fall,dt);target.mesh.rotateZ(dt*.65);target.mesh.rotateX(dt*.24);
+          target.position.addScaledVector(target.fall,dt);
+          this.tumble(target,dt);
+          if(target.cookOff!==null&&target.age>=target.cookOff){target.cookOff=null;this.effects.explosion(target.position,.4,target.fall);}
           // Over the sea the wreck stops at the surface and goes under after its splash, rather
           // than settling on the sea bed where it drew, still burning, through the water.
           const ground=groundHeight(target.position.x,target.position.z),sea=ground<JERSEY.seaLevel;
@@ -213,13 +216,15 @@ export class Engagement {
             if(sea)target.mesh.visible=false;else this.effects.addCrater(target.position,13);
           }
         }
-        if(target.mesh.visible)this.effects.burningTrail(target,target.fall,dt);
+        if(target.mesh.visible)this.effects.burningTrail(target,target.fall,dt,target.route.death);
         continue;
       }
       trafficPose(target,this.elapsed);
       for(const rotor of target.rotors)rotor.mesh.rotation[rotor.axis]+=dt*35*rotor.sign;
       const forward=_forward.copy(target.velocity).normalize(),right=_right.copy(forward).cross(WORLD_UP).normalize(),up=_up.copy(right).cross(forward);
       _basis.makeBasis(right,up,_back.copy(forward).negate());target.mesh.quaternion.setFromRotationMatrix(_basis);target.mesh.rotateZ(target.route.bank);
+      // One that has lost most of its hit points flies on trailing smoke.
+      if(target.hp<target.maxHp*.5)this.effects.damageTrail(target,dt);
     }
     const s=this.seeker;
     if(s.enabled){
@@ -271,11 +276,18 @@ export class Engagement {
       if(expired||hit){
         m.expired=true;
         // It goes off on whatever it reached, the ground included; a missile that ran out of time does not.
-        if(hit||m.rocket||m.age<=AAM.life)this.effects.detonate(m.rocket?'rocket':'missile',m.position,hit);
+        const victim=hit||m.rocket||m.age<=AAM.life?this.effects.detonate(m.rocket?'rocket':'missile',m.position,hit):null;
+        m.strike={target:victim,position:m.position.clone()};
         this.scene.remove(m.mesh);this.missiles.splice(i,1);
       }
     }
     this.audio?.seeker?.(s.enabled,s.locked,!!s.target);
+  }
+  // How a wreck turns as it falls. Only its attitude: the path is the fall's own.
+  tumble(target,dt){
+    const spin=target.spin,build=1-Math.exp(-target.age/spin.settle);
+    target.mesh.rotateY(spin.yaw*build*dt);target.mesh.rotateX(-spin.drop*build*dt);target.mesh.rotateZ(spin.roll*build*dt);
+    for(const rotor of target.rotors)rotor.mesh.rotation[rotor.axis]+=dt*35*rotor.sign*Math.exp(-target.age*.6);
   }
   reset(){
     this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets?.();
@@ -283,7 +295,7 @@ export class Engagement {
     this.remaining=2;this.selected=null;this.elapsed=0;this.laser.active=false;
     Object.assign(this.seeker,{enabled:false,warm:0,dwell:0,target:null,locked:false,status:''});
     for(const m of this.missiles)this.scene.remove(m.mesh);this.missiles.length=0;
-    for(const t of this.airTargets){t.destroyed=false;t.hp=t.maxHp;t.engine=t.route.heat;t.mesh.visible=true;t.age=0;t.impacted=false;trafficPose(t,0);}
+    for(const t of this.airTargets){t.destroyed=false;t.hp=t.maxHp;t.engine=t.route.heat;t.mesh.visible=true;t.age=0;t.impacted=false;this.effects.mend(t);trafficPose(t,0);}
     this.aircraft.resetMissiles?.();this.notice='';this.noticeTime=0;
   }
 }
