@@ -62,7 +62,7 @@ The 16 ms is 4.0 on the GTX 1660 by the assumed factor. Of that, 0.45 is set asi
 
 The 95th percentiles of those frames were 4.11 to 4.92 ms outside cloud and 6.78 in it. The gate is on the median because the tool's own pauses make that tail: with no pauses take-off was 3.66 and 3.68, and in cloud 5.94 and 5.98. Report both, and run once with no pauses.
 
-The solid world is what is left of the frame after the other rows. Outside cloud the frame is at the gate: landing passes, and take-off, the turn and coast-low miss it by 0.01 to 0.14 ms. In cloud it misses by 2.4. The same take-off came out at 3.66 to 3.74 ms from job to job, so a miss under 0.1 needs a second job before it counts.
+The solid world is what is left of the frame after the other rows. Outside cloud the frame is at the gate: landing passes, and take-off, the turn and coast-low miss it by 0.01 to 0.14 ms. In cloud it misses by 2.4. The same take-off, timed the same way, was 3.69 ms in one job and 3.74 in another, so a miss under 0.1 needs a second job before it counts.
 
 Outside cloud the cloud's row is larger than today's cost on purpose. The wispy edge may cost more there.
 
