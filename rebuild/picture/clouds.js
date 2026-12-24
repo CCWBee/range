@@ -30,7 +30,7 @@ export function layBanks() {
   const r = seeded(9), list = [
     [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1950, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
     [640, 610, 9020, 520, 120, 480, .8], [2250, 930, 7250, 760, 150, 480, .9],
-    [1560, 1240, 7850, 640, 360, 820, 1.25], [2500, 1290, 6500, 900, 340, 900, 1.25], [3500, 1290, 5300, 1200, 320, 1200, 1.2], [1700, 1340, 5500, 760, 210, 560, 1.15],
+    [1560, 1240, 7850, 640, 360, 820, 1.25], [2500, 1290, 6500, 900, 340, 900, 1.25], [3500, 1290, 5300, 1200, 320, 1200, 1.2], [2000, 1300, 5500, 1150, 170, 520, 1.25],
     [1330, 960, 8150, 360, 150, 330, .95], [2050, 1030, 6900, 520, 140, 330, .95], [2900, 1010, 5900, 620, 130, 360, .9],
     [900, 1290, 4900, 900, 130, 260, .95], [-250, 1330, 4500, 760, 120, 250, .9],
   ];
@@ -146,7 +146,7 @@ void main(){
   if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
   if(q>0.){
    float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
-   if(t<900.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(300.,900.,t));
+   if(t<1500.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(500.,1500.,t));
    // The finer structure eats in from outside, so a lobe keeps its round middle and its rim runs out in threads.
    q-=fine*(1.05+.75*(1.-m.g))*(1.-.86*sat(q*1.6));
    if(q>0.){
@@ -162,16 +162,20 @@ void main(){
     float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
     // The small lumps catch the light on the side it comes from.
     float lump=fine;if(t<4000.)lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;float lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
-    vec3 l=over*vec3(1.30,1.15,1.06)*(.38+.62*m.g)*(.64+.70*roof)*(1.+lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.26;
+    vec3 l=over*vec3(1.30,1.15,1.06)*(.46+.62*m.g)*(.44+1.30*roof)*(1.+2.2*lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.26+over*1.1*m.b*m.b*wall*(1.-.7*sat(cw));
+    // Low down, under the masses, less of the sky is open.
+    l*=mix(.62,1.18,smoothstep(620.,1000.,p.y));
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
-    l*=1.+deep*by*(1.9*torn-.55);l+=by*(1.-.75*room)*(over*(.30+.55*deep+.35*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*(.10+.16*deep))*mix(.6+.6*torn,.15+1.15*torn,deep);
+    l*=mix(1.,(.45+.62*torn)*(1.+.50*max(cw,ce)),deep*by);l+=by*(1.-.75*room)*(over*(.30-.12*deep+.22*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.08)*(.6+.6*torn)*(1.-.25*deep);
     if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
    }
   }
   u+=s;
  }
  if(sum<.004)return;
+ // The light in the openings is many times brighter than any cloud, so what is nearly closed is closed, or it shows as a line.
+ float shut=smoothstep(.78,.96,sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
  c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.34*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
