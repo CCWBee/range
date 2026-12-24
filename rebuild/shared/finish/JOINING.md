@@ -258,6 +258,29 @@ Take-off is still over 16 ms at the 95th percentile, as it was before, and its f
 at the median, and 1.6 more at the phone level. The hard flight is 2.2 ms better at the 95th percentile, though more of its frames pass 16 ms (536 of 3,600 against 475).
 A desktop page has fetched 18.4 MB by its first frame against 17.4, and a phone page 16.2 against 16.4.
 
+### After the check of the whole
+
+b8ece5d against `babbc1e`, one job on the GTX 1660, 300 frames held, median / 95th percentile in ms.
+
+| View | Before | After | Phone level before | Phone level after |
+| --- | --- | --- | --- | --- |
+| ramp | 13.0 / 13.5 | 12.8 / 13.3 | 7.4 / 10.0 | 7.4 / 10.0 |
+| takeoff | 14.3 / 17.5 | 14.5 / 16.9 | 7.8 / 9.0 | 8.0 / 8.9 |
+| cloud | 13.1 / 13.7 | 13.5 / 15.0 | 5.9 / 10.3 | 8.1 / 8.8 |
+| bomb | 9.8 / 10.4 | 10.1 / 10.7 | 8.1 / 8.9 | 8.1 / 8.8 |
+| landing | 12.5 / 13.0 | 12.6 / 13.1 | 7.0 / 9.7 | 7.2 / 9.8 |
+| apron | 12.6 / 13.3 | 12.5 / 13.0 | 7.2 / 9.9 | 7.1 / 9.6 |
+| coast-low | 13.4 / 13.8 | 13.8 / 14.3 | 7.8 / 8.9 | 8.0 / 9.2 |
+| town-far | 9.3 / 9.8 | 9.2 / 9.7 | 7.9 / 8.6 | 8.0 / 8.6 |
+| plain flight | 11.2 / 14.6 | 11.3 / 15.1 | 8.4 / 12.1 | 8.4 / 12.0 |
+| hard flight | 10.4 / 22.8 | 10.6 / 20.1 | 8.2 / 11.7 | 8.2 / 11.6 |
+
+Take-off, the two builds turn and turn about: 95th percentile 17.5, 16.8, 15.9, 16.9 before and 16.9, 15.6, 17.2, 15.9 after, so no loss. The cloud view did lose: 13.7 to 13.8 before,
+14.9 to 15.7 after in the same four runs.
+
+The held take-off view without one thing at a time, three rounds (`--parts takeoff`): whole 14.4 to 14.5 / 17.3 to 18.0; no spray 12.8 to 12.9 / 13.4 to 13.5; no fire on the ground
+13.6 / 14.0 to 14.1; no flames 14.3 / 15.2 to 17.1; no haze 14.5 / 17.4 to 17.6. The long frames come when the whole frame passes about 14 ms, and the spray is the dearest part of it.
+
 ### On the finish's own branch, before the join
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and

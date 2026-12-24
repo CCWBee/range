@@ -2,6 +2,47 @@
 
 ## Where it stands
 
+### The rebuilt picture, branch `rebuild/whole`
+
+24 December 2026. A new renderer lives in `rebuild/picture` beside the game, judged against `concepts/`. It is not merged into `master`, not pushed and not played by anyone
+yet: the published game still runs from `src/`. Read `docs/specs/2026-12-24-typhoon-engines-and-second-polish.md`, then `rebuild/picture/PLAN.md` (what was chosen and why) and
+`rebuild/shared/finish/JOINING.md` (how the parts meet, and what they cost).
+
+In it: the whole island with its town, harbour, roads and lamps; wet concrete, sea and shore; soft cloud that can be flown into; a baked sky and light; shade, reflections, blur
+and bloom; the new Typhoon with its gear, moving surfaces, markings and stores in three levels; engines with clear flames and diamonds; a bomb's burst. It flies on the game's own
+`physics.js` and `control.js`, with a plain read-out of speed, height and power. There is a phone level.
+
+Checked last: 24 December 2026, on `babbc1e` (only documents changed after it): the flight chain and four finish tests pass; the picture check passes with 70 shaders compiled;
+`tools/picture_fire.py` passes on the desktop level and fails with `--leak` as it must. One browser job on the GTX 1660 gave no console errors: sheets `out/whole2/poses.jpg`, `views.jpg`,
+`engines.jpg` and `phone.jpg` in the worktree. `out/` is not kept by git, so copy what is wanted before the worktree goes.
+
+Open, for the owner's eye first:
+
+- **The runway at rolling speed is drier than it was** (`out/last/r70-r95.jpg` in the worktree). He has accepted the runway, so nothing was changed. If he wants the shine back: more and
+  brighter thin streaks, not wider ones, with staggered ends.
+- **The reheat from behind**, `out/whole2/engines.jpg`: is that the flame he asked for? The diamonds stand apart in the air and at take-off. Rolling straight ahead, the
+  far ones still run into the glow on the wet ground.
+- Ramp and cloud skies are still darker and bluer than their concepts. Raising them further takes take-off's past its own.
+- Take-off runs from 15.6 to 17.3 ms at the 95th percentile on the GTX 1660, the same as before this round (15.9 to 17.5). Without the spray it is 13.5, without the fire on the ground 14.1:
+  the frame sits just under 16 ms and those two are what push it over. The cloud view got slower, about 13.8 to 15.0. The hard flight through the bank is at 20.1.
+- Less of the wheels shows at landing than in the concept; pitch and camera do not cure it.
+- From inland, looking south, two dark cloud masses hang apart from the deck. Fields to the east are very dark. The aiming blocks are flat. The glow behind the engines at
+  take-off is two streaks where the concept has one pool.
+- On the phone level a little glare still lies on the outside of the petals (`tools/picture_fire.py --tier phone`, one row fails).
+- Never run on a real phone.
+
+What comes next, none of it begun in the rebuilt picture. The order is the agent's working choice, open to change:
+
+1. **Speed and phone.** A real iPhone first (about 30 frames a second on a 15 Pro Max is the aim), then take-off's margin and the hard flight through the bank, before more is put into the frame.
+2. **Weapons**: gun, missiles, bombs and their smoke, on the game's `src/sim.js`, `src/engagement.js` and `src/damage.js`, drawn in the new light. Only a falling bomb and its burst are drawn now.
+3. **Enemies**: the MiG-15, Tu-95 and Mi-24 of `src/traffic.js`, and the coaster and range vehicles, with paint for this light.
+4. **HUD**, then **menus** (start, pause, settings, touch controls), from `docs/DESIGN.md`.
+5. **Sound**, from `src/audio.js`.
+6. **The Wyvern**: its model, propellers and exhaust under the same rules as the engines.
+7. One file to publish, its size (a desktop page fetches about 19 MB before its first frame), and then taking the old renderer's place.
+
+### The game as published, and its branches
+
 22 December 2026, branch `feat/typhoon` (specs `docs/specs/2026-12-22-typhoon-from-scratch.md` and
 `2026-12-22-typhoon-round-two.md`, both built), not merged or pushed: a new Typhoon built by script from published
 figures and photographs is in `assets/typhoon`, with tests and `docs/notes/typhoon-sources.md`. The game still draws
