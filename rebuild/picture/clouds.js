@@ -226,8 +226,11 @@ export class Clouds {
 
   // How thick the cloud is at a point, for the few metres of it that lie in front of the aircraft.
   thickness(p) {
-    const i = Math.floor((p.x - ORIGIN[0]) / CELL), j = Math.floor((p.y - ORIGIN[1]) / RISE), k = Math.floor((p.z - ORIGIN[2]) / CELL);
-    return i < 0 || j < 0 || k < 0 || i >= NX || j >= NY || k >= NZ ? 0 : Math.max(0, this.m[(k * NY + j) * NX + i] - .35) * .02;
+    // Between the middles of eight cells: read from one cell alone, a light in the cloud would jump where the next begins.
+    const x = (p.x - ORIGIN[0]) / CELL - .5, y = (p.y - ORIGIN[1]) / RISE - .5, z = (p.z - ORIGIN[2]) / CELL - .5, i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+    if (i < 0 || j < 0 || k < 0 || i > NX - 2 || j > NY - 2 || k > NZ - 2) return 0;
+    let m = 0; for (let n = 0; n < 8; n++) { const a = n & 1, b = n >> 1 & 1, c = n >> 2; m += this.m[((k + c) * NY + j + b) * NX + i + a] * (a ? x - i : 1 - x + i) * (b ? y - j : 1 - y + j) * (c ? z - k : 1 - z + k); }
+    return Math.max(0, m - .35) * .02;
   }
 }
 
