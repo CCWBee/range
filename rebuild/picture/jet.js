@@ -1,7 +1,7 @@
-// The aircraft: its skin, its moving parts, its levels of detail and its flames.
+// The aircraft: its skin, its moving parts and its levels of detail. Its fire is in engines.js.
 import * as THREE from '../../vendor/three.module.js';
-import { GLOWING, material, shared } from './glsl.js';
-import { COVER, inCloud } from './clouds.js';
+import { material, shared } from './glsl.js';
+import { Engines, FIRELIGHT, fire } from './engines.js';
 import { loadKit } from './models.js';
 export { loadKit };
 import { MOUNTS } from './mounts.js';
@@ -10,11 +10,11 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Ma
 
 // ---- its surface -----------------------------------------------------------------------------------
 const HULL_VERTEX = `
-attribute vec3 color;varying vec3 wp,lp,ln,shade;varying vec2 uvp;
-void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const HULL_FRAGMENT = `
-varying vec3 wp,lp,ln,shade;varying vec2 uvp;
-uniform mat4 modelMatrix;uniform vec3 base;uniform float metal,rough,power,craft,opacity;uniform sampler2D paint,bent,worn,glow;
+attribute vec3 color;attribute float seen;varying vec3 wp,lp,ln,shade;varying vec2 uvp;varying float open_to;
+void main(){open_to=seen;vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const HULL_FRAGMENT = `${FIRELIGHT}
+varying vec3 wp,lp,ln,shade;varying vec2 uvp;varying float open_to;
+uniform mat4 modelMatrix;uniform vec3 base;uniform float metal,rough,craft,opacity;uniform sampler2D paint,bent,worn,glow;
 void main(){
  vec3 n=normalize(ln),V=normalize(wp-cameraPosition),c=base;float ao=1.,ro=rough,bare=metal;
 #ifdef PAINTED
@@ -54,8 +54,10 @@ void main(){
  o+=wide*(.05+.50*pow(1.-facing,2.4))*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3)*.65*ro*hollow*(1.-bare);
 #endif
 #ifdef BURNER
- // The inside of the pipe, lit by its own picture. Held to a few times white, so that its edge still blends over its samples.
- own=lin(texture2D(glow,uvp).rgb)*7.*power*power;own/=1.+.22*max(own.r,max(own.g,own.b));
+ own=inside(wp,texture2D(glow,uvp).rgb);
+#else
+ // The reheat on the faces that look at it, and on no other.
+ if(open_to>.002&&shines>.01)own=min(c,vec3(.8))*firelight(wp,N)*open_to;
 #endif
  gl_FragColor=sent(o,own,wp);
 #endif
@@ -68,7 +70,7 @@ function hull({ colour = [1, 1, 1], metal = 0, rough = 1, skin = null, burner = 
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, transparent: glass, depthWrite: !glass,
     ...(glass ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } : {}),
     uniforms: {
-      base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, power: { value: 0 }, craft: { value: craft }, opacity: { value: opacity },
+      base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, ...fire, craft: { value: craft }, opacity: { value: opacity },
       paint: { value: skin?.paint ?? null }, bent: { value: skin?.bent ?? null }, worn: { value: skin?.worn ?? null }, glow: { value: skin?.glow ?? null },
     },
   });
@@ -87,26 +89,6 @@ export async function loadJet(base, picture, { phone = false } = {}) {
   return { kit, skin: { paint, bent, worn, glow } };
 }
 
-// ---- its flames ------------------------------------------------------------------------------------
-const PLUME = `
-${COVER}
-varying vec3 lp,wp;uniform vec3 eye;uniform float power,long_;
-void main(){
- vec3 ray=normalize(lp-eye);float sum=0.,hot=0.;
- // The stretch of the ray that lies inside a tube round the flame, so that every sample falls where there is flame.
- float A=dot(ray.xy,ray.xy)+1e-6,B=dot(eye.xy,ray.xy),C=dot(eye.xy,eye.xy)-.384,D=max(0.,B*B-A*C),q=sqrt(D);
- float t0=max(0.,(-B-q)/A),t1=(-B+q)/A;if(abs(ray.z)>1e-5){float a=-eye.z/ray.z,b=(1.-eye.z)/ray.z;t0=max(t0,min(a,b));t1=min(t1,max(a,b));}if(t1<=t0)discard;
- float run=(t1-t0)/18.,metres=run*length(ray*vec3(1.,1.,long_));
- for(int i=0;i<18;i++){
-  vec3 s=eye+ray*(t0+(float(i)+.5)*run);
-  float t=s.z,r=length(s.xy)/(.27+.20*t);
-  float torn=noise(vec2(t*9.-time*21.,atan(s.y,s.x)*1.3+t*3.)),flick=1.+.25*torn+.15*sin(t*23.-time*47.);
-  float e=exp(-r*r*3.4)*pow(1.-t,1.7)*flick*metres;sum+=e;hot+=e*exp(-t*9.)*(.55+1.3*pow(max(0.,cos(t*50.)),4.));
- }
- vec3 c=vec3(1.0,.27,.055)*sum*.20+vec3(1.4,.70,.30)*hot*.20;
- gl_FragColor=glowing(shine(pow(c*power,vec3(1./1.8)))*unclouded(distance(wp,cameraPosition)));
-}`;
-
 export const LEVELS = ['near', 'mid', 'far'], PREFIX = { near: '', mid: 'mid_', far: 'far_' };
 // How wide a pixel may be at the aircraft, in metres, before the next level takes over, and by how much it has to pass that.
 const WIDE = [.032, .11], SLACK = .12, LEGS = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r'];
@@ -114,13 +96,12 @@ const share = ([from, to], x) => clamp((x - from) / (to - from), 0, 1);
 
 export class Jet {
   // Its solid parts go into `scene` and its flames into `air`, which is drawn after the cloud.
-  constructor(scene, air, { kit, skin }) {
-    this.root = new THREE.Group(); scene.add(this.root); this.fire = new THREE.Group(); air.add(this.fire);
-    this.kit = kit; this.pipes = []; this.shown = null; this.slat = 0; this.levels = {};
+  constructor(scene, air, { kit, skin }, { volume = null, phone = false } = {}) {
+    this.root = new THREE.Group(); scene.add(this.root); this.engines = new Engines(air, { volume, phone }); this.plumes = this.engines.plumes;
+    this.kit = kit; this.shown = null; this.slat = 0; this.levels = {};
     const cache = {}, pick = (m) => {
       const d = kit.materials[m]; if (cache[m]) return cache[m];
-      const made = cache[m] = hull({ colour: d.c, metal: d.m, rough: d.r, opacity: d.o, skin: /typhoon/.test(m) ? skin : null, burner: m === 'typhoon_burner' });
-      if (m === 'typhoon_burner') this.pipes.push(made); return made;
+      return cache[m] = hull({ colour: d.c, metal: d.m, rough: d.r, opacity: d.o, skin: /typhoon/.test(m) ? skin : null, burner: m === 'typhoon_burner' });
     };
     const assemble = (name, choose = pick) => { const g = new THREE.Group(); g.name = name; for (const p of kit.parts[name] || []) { const m = new THREE.Mesh(p.geometry, choose(p.material)); m.renderOrder = 1; m.name = p.material; m.userData.shut = p.shut; g.add(m); } return g; };
     this.stores = MOUNTS.bombs.map((p) => { const g = new THREE.Group(); g.position.set(...p); this.root.add(g); return g; });
@@ -143,18 +124,6 @@ export class Jet {
     }
     this.show(this.levels.near ? 'near' : 'mid');
     const bomb = {}; this.loose = assemble(this.levels.near ? 'bomb' : 'mid_bomb', (m) => bomb[m] ||= hull({ colour: [.21, .21, .19], skin, craft: .7 })); this.loose.visible = false; scene.add(this.loose);
-    // Reheat: a cone of light marched in its own space.
-    const cone = new THREE.CylinderGeometry(.62, .40, 1, 20, 1, false); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .5);
-    this.plumes = MOUNTS.pipes.map(([x, y, z]) => {
-      const m = new THREE.Mesh(cone, material({
-        transparent: true, depthWrite: false, ...GLOWING, side: THREE.FrontSide,
-        uniforms: { ...inCloud, eye: { value: V3() }, power: { value: 0 }, long_: { value: 1 } },
-        vertexShader: 'varying vec3 lp,wp;void main(){lp=position;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: PLUME,
-      }));
-      m.position.set(x, y, z + MOUNTS.flame); m.renderOrder = 22; this.fire.add(m);
-      m.onBeforeRender = (r, s, camera) => { m.material.uniforms.eye.value.copy(camera.position); m.worldToLocal(m.material.uniforms.eye.value); m.material.uniformsNeedUpdate = true; };
-      return m;
-    });
   }
 
   // Draws one level and hides the others.
@@ -167,11 +136,11 @@ export class Jet {
     return have.find((n) => LEVELS.indexOf(n) >= k) || have.at(-1);
   }
 
-  update(flight, dt = 0, camera = null) {
+  update(flight, dt = 0, camera = null, mist = 0) {
     this.root.position.copy(flight.position); this.root.quaternion.copy(flight.attitude);
-    this.fire.position.copy(this.root.position); this.fire.quaternion.copy(this.root.quaternion); this.fire.visible = this.root.visible;
+    this.engines.update(flight, dt, { whole: this.root.visible, mist });
     const s = flight.surfaces, gear = flight.gearPosition, { travel } = this.kit, legs = share(travel.legs, gear), doors = share(travel.doors, gear);
-    if (camera && !this.held) this.show(this.choose(camera.position.distanceTo(this.root.position) * shared.pixel.value, gear > .002 || flight.reheat > .02 || flight.spool > .52));
+    if (camera && !this.held) this.show(this.choose(camera.position.distanceTo(this.root.position) * shared.pixel.value, gear > .002 || this.engines.heat.liner > .05));
     // The slats come out as the wing is asked for more: slow with the wheels down, or pulling hard.
     const slow = flight.onGround ? 0 : gear * .5, want = Math.max(slow, smooth(flight.alpha, .14, .26)); this.slat = dt > 0 ? this.slat + clamp(want - this.slat, -dt * .9, dt * .9) : want;
     // The rudder's axis stands up, so a positive turn takes its trailing edge to the right; the flight's own count is to the left.
@@ -191,8 +160,5 @@ export class Jet {
       const up = clamp(flight.legs[i].compression * .35, 0, .35); if (Math.abs(up - leg.travel) < .001 && (up || !leg.travel)) return; leg.travel = up;
       for (const { geometry, long } of leg.parts) { const p = geometry.attributes.position; for (let v = 1; v < long.length; v += 3) p.array[v] = long[v] + up * smooth(-long[v], .30, .95); p.needsUpdate = true; }
     });
-    const power = flight.crashed ? 0 : flight.reheat, warm = Math.max(power, clamp(flight.spool - .5, 0, 1) * .22);
-    for (const m of this.pipes) m.uniforms.power.value = warm;
-    for (const m of this.plumes) { m.visible = power > .02; m.material.uniforms.power.value = power; m.scale.set(1, 1, m.material.uniforms.long_.value = 8.5 * (.7 + .3 * power)); }
   }
 }

@@ -4,6 +4,6 @@
 export const MOUNTS = {
   bombs: [[-2.4, -.50, .75], [2.4, -.50, .75], [-3.55, -.53, 1.85], [3.55, -.53, 1.85]],
   missiles: [[-4.65, -.45, 2.3], [4.65, -.45, 2.3]],
-  // The middle of each jet pipe's mouth, and where the flame starts.
-  pipes: [[-.50, -.06, 6.20], [.50, -.06, 6.20]], flame: -.12,
+  // The middle of each jet pipe's mouth.
+  pipes: [[-.50, -.06, 6.20], [.50, -.06, 6.20]],
 };

@@ -80,7 +80,7 @@ const [kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Pr
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
-const pavement = buildPavement(scene, place, verge, paving, baked), jet = new Jet(scene, aloft, craft);
+const pavement = buildPavement(scene, place, verge, paving, baked), jet = new Jet(scene, aloft, craft, { volume, phone });
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
@@ -110,13 +110,13 @@ function chase(dt, swing = 0) {
 }
 
 // ---- one frame -------------------------------------------------------------------------------------
-const forward = V3();
+const forward = V3(), tail = V3();
 let clock = 0, uploads = 1, waiting = false;
 function draw(dt = 0) {
   if (waiting) return;
   shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
   camera.updateMatrixWorld(); camera.getWorldDirection(forward);
-  jet.update(flight, dt, camera); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock);
+  jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock);
   let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
   renderer.info.reset();
   was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was;
@@ -131,7 +131,7 @@ const shaded = (view) => {
 // A view that stands still is drawn until the running picture has settled.
 function photograph() { finish.cut?.(); for (let i = plainly ? 1 : 24; i > 0; i--) draw(); }
 // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
-function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; blasts?.behind(view.depth); view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
+function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; blasts?.behind(view.depth); jet.engines.behind(view.depth, view.camera); view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
 // Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
 const cost = { land: 0, scene: 0 }, queue = [], corner = new THREE.WebGLRenderTarget(1, 1);
 function ready(n) {

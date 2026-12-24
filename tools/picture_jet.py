@@ -5,11 +5,20 @@ Run after typhoon_model.py: python tools/picture_jet.py OUT"""
 import io, json, os, sys
 import numpy as np, cv2
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import picture_firelight as fire
 SRC, OUT = 'assets/typhoon', sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 lib = json.load(open(f'{SRC}/typhoon.json')); blob = open(f'{SRC}/typhoon.bin', 'rb').read()
 
+def shape(k, i):
+    p = lib['assets'][k][i]; b = np.array(p['bounds']); v = np.frombuffer(blob, '<u2', p['vertexCount'] * 3, p['position']).reshape(-1, 3) / 65535 * (b[3:] - b[:3]) + b[:3]
+    return v + lib['pivots'].get(k, {}).get('point', [0, 0, 0]), np.frombuffer(blob, '<u2' if p['indexBytes'] == 2 else '<u4', p['indexCount'], p['index']).astype('i8')
+
 def pack(names, file, more={}):
     out, assets = bytearray(), {}
+    # The reheat's light: on what is hung with the wheels up, and never on the outside of a nozzle, a store or the glass.
+    whole = [k for k in names if 'jet_' in k and k != 'jet_far' and not any(w in k for w in ('gear', 'door'))]
+    walls = fire.triangles([shape(k, i) for k in whole for i in range(len(lib['assets'][k]))]) if whole else None; lit = {k for k in whole if not any(w in k for w in ('nozzle', 'burner', 'canopy', 'airbrake', 'slat', 'canard'))}
     def put(b):
         while len(out) % 4: out.append(0)
         o = len(out); out.extend(b); return o
@@ -22,6 +31,9 @@ def pack(names, file, more={}):
                 uv = np.frombuffer(blob, '<u2', n * 2, p['uv']).reshape(-1, 2).copy(); uv[:, 1] = 65535 - uv[:, 1]
                 a, b, c, d = p['uvBounds']; q['uv'] = put(uv.tobytes()); q['ub'] = [a, 1 - d, c, 1 - b]
             q['c'] = put(blob[p['color']:p['color'] + n * 3])
+            if k in lit:
+                f = fire.seen(shape(k, i)[0], np.frombuffer(blob, 'i1', n * 3, p['normal']).reshape(-1, 3).astype('f8'), walls)
+                if f.any(): q['f'] = put(f.tobytes()); print(k, i, 'corners the reheat lights', int((f > 0).sum()), 'of', n)
             q['x'] = put(blob[p['index']:p['index'] + p['indexCount'] * p['indexBytes']])
             # Where each corner goes as the nozzle closes, in the same order.
             shut = lib['shut'].get({'jet_far': 'far_jet'}.get(k, k), [])

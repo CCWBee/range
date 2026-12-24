@@ -62,6 +62,8 @@ export async function loadKit(base, name = 'kit') {
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buffer, p.no, n * 3), 3, true));
     g.setAttribute('uv', new THREE.BufferAttribute(p.uv != null ? spread(p.uv, n, 2, p.ub.slice(0, 2), p.ub.slice(2)) : new Float32Array(n * 2), 2));
     g.setAttribute('color', new THREE.BufferAttribute(p.c != null ? new Uint8Array(buffer, p.c, n * 3) : new Uint8Array(n * 3).fill(255), 3, true));
+    // How much of the reheat's light gets to each corner with no metal in the way.
+    if (p.f != null) g.setAttribute('seen', new THREE.BufferAttribute(new Uint8Array(buffer, p.f, n), 1, true));
     g.setIndex(new THREE.BufferAttribute(p.ib === 2 ? new Uint16Array(buffer, p.x, p.i) : new Uint32Array(buffer, p.x, p.i), 1));
     // Where each corner goes when the part closes, for the ones that do.
     return { geometry: g, material: p.m, shut: p.s != null ? spread(p.s, n, 3, p.sb.slice(0, 3), p.sb.slice(3)) : null };
