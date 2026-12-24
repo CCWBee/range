@@ -50,7 +50,7 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
    mouse and adds a hover lift, one of the affordances the phone build has no use for. */
 #start{display:inline-flex;align-items:center;justify-content:center;margin:26px 0 0;padding:0 26px;min-height:46px;font-size:14px;font-weight:500;letter-spacing:.16em}
 #start:hover:not(:disabled),#status .key:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 2px 3px var(--panel-contact),0 10px 22px var(--cap-glass-drop)}
-#intro small{display:block;margin-top:22px;font-size:10px;font-weight:500;line-height:1.5;letter-spacing:.14em;color:var(--ink)}
+#intro small{display:block;margin-top:22px;font-size:13px;font-weight:500;line-height:1.5;letter-spacing:.04em;color:var(--ink)}
 /* The HUD shares the touch build's ink, halo and state ramp so the two read as one product; the
    desktop side keeps its screen-edge vignette (below) and its fuller layout, showing the secondary
    readouts the phone hides. */
@@ -107,10 +107,10 @@ body:has(#returnMenu) #pauseButton,body:has(#returnMenu) #pauseTouch{visibility:
    own background so the render dims while the HUD text and the status line stay lit. */
 body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 /* The load gauge: the switch slot's material laid flat and graduated every tenth like the throttle
-   quadrant, with a machined metal bar advancing in it under a legend naming the stage. Monochrome,
+   quadrant, with a machined metal bar advancing in it under its legend. Monochrome,
    since loading is not a live system, and it moves only when the load does. */
 #loading{position:absolute;bottom:30px;left:6%;display:flex;flex-direction:column;gap:8px;width:220px}
-#loadingStage{font-size:11px;font-weight:500;letter-spacing:.16em;line-height:1;color:var(--ink);text-shadow:var(--halo)}
+#loadingStage{font-size:13px;font-weight:500;letter-spacing:.04em;line-height:1;color:var(--ink);text-shadow:var(--halo)}
 #loadingSlot{position:relative;display:block;height:8px;padding:1px;box-sizing:border-box;border-radius:4px;background:var(--slot-tint);
  box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
 #loadingSlot::before{content:"";position:absolute;inset:0;border-radius:inherit;
@@ -381,9 +381,8 @@ body.touch #start{display:inline-flex;align-items:center;justify-content:center;
  min-height:44px;border:0;border-radius:10px;font-size:13px;font-weight:500;letter-spacing:.16em;color:var(--ink)}
 /* Two element selectors, because #intro small and body.touch #intro small would otherwise win on
    specificity and keep their margin and their grey. */
-body.touch #intro #introTouch{margin:0;font-size:9px;font-weight:500;letter-spacing:.14em;line-height:1.5;color:var(--ink)}
+body.touch #intro #introTouch{margin:0;font-size:13px;font-weight:500;letter-spacing:.04em;line-height:1.5;color:var(--ink)}
 body.touch #loading{left:var(--inset-left);bottom:calc(22px + var(--sab));width:180px;gap:7px}
-body.touch #loadingStage{font-size:10px}
 
 /* ---- the switches: the quadrant in miniature. A slot cut into the veil with a machined knob at
    one end or the other and the two legends etched either side. Monochrome, because a skin or an
@@ -639,7 +638,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <video id="cover" src="assets/loading/loop.mp4" poster="assets/loading/poster.jpg" muted loop playsinline autoplay aria-hidden="true"></video>
 <script>/* reduced motion: the loop's first frame, held */if(matchMedia('(prefers-reduced-motion: reduce)').matches){const v=document.getElementById('cover');v.removeAttribute('autoplay');v.pause();}</script>
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">MOVE THE MOUSE TO STEER</small><small id="introTouch">TILT TO FLY</small></div>
+<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>
@@ -724,7 +723,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <dt>P, Esc</dt><dd>Pause</dd>
 <dt>M</dt><dd>Sound on / off</dd>
 </dl><details><summary>Map credits</summary><p>Mapzen Terrain Tiles. Europe terrain produced using Copernicus data and information funded by the European Union (EU-DEM). SRTM and GMTED2010 courtesy of USGS; ETOPO1 NOAA. Roads, buildings and harbour geometry © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Building heights are estimated where not supplied. Horizontal scale 85%. Jersey Airport location and runway bearing follow the NATS aerodrome chart; runway length and airfield buildings are adapted for gameplay. Barlow Condensed, copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1; the licence text is at assets/fonts/OFL-BarlowCondensed.txt.</p></details></div>
-<div id="status"></div><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingStage">LOADING</span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div>
+<div id="status" role="status"></div><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingStage">Loading</span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div>
 <script>/* load-gauge: the one writer of #loading, and it only moves forwards. The bundle's data scripts
    (tools/build.py) call RANGE_LOAD, RANGE_PART and RANGE_TEX as the page arrives, so the download
    itself moves the gauge and the library is decoded a slice at a time rather than in one block at
@@ -758,7 +757,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
      and inside a display:none ancestor it never painted on the intro at all. Last but for the error
      box, so nothing paints over the one surface allowed to go nearly opaque. -->
 <div id="rotate"><p>TURN THE PHONE SIDEWAYS</p><p class="detail">Portrait lock on? Switch it off, then turn the phone.</p></div>
-<div id="error" class="hidden"></div>
+<div id="error" class="hidden" role="alert"></div>
 <script>/* start-failure: the one writer of the start-up failure box, and the watch for a failure before
    main.js runs, when none of its own listeners exist: a script that did not load, or one the browser
    cannot read. main.js takes the watch over in its first lines. */

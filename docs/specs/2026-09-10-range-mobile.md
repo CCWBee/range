@@ -83,7 +83,7 @@ sortie for a phone held sideways, in the same codebase and on the same Pages sit
 ## 6. Automatic gear
 
 - Raise: airborne more than 3 s, more than 50 m above the ground, climbing.
-- Lower: airborne, below 200 m above the ground, indicated airspeed below 110 m/s, descending.
+- Lower: airborne, below 200 m above the ground, indicated airspeed below the airframe's `gearSpeed` (the figure the hints give), descending.
 - On the ground the model extends the gear itself (`physics.js`, `if (this.onGround) this.gear = true`).
 
 ## 7. Layout and design
