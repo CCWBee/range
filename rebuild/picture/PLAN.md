@@ -457,9 +457,9 @@ Open to a better reason. Where these differ from the fourth pass's runway sectio
 - The water runs dead straight. Nothing bends the line it is read across; that bend was the wriggle.
 - Threads lie on every 3.19 m along the slabs and are broken into beads. Two wet lanes, at 9.7 and 16.6 m from the middle, hold most of the water, with a dry strip between.
 - Blocks of 25.5 or 34 m each have their own wetness. Water is held against the joint at the end of a block for a few metres and stops there with a dark line.
-- Pools are combed: fine fibres along the runway, so a wide pool still reads as many narrow ones. Near the eye standing water loses most of its brightness,
+- Pools are combed: fine fibres along the runway, so a wide pool still reads as many narrow ones. Near the eye standing water loses most of its brightness and is banked less at the joints,
   or it reads as spilt paint.
-- Before the threshold water lies slab by slab in bands across, as on the concept's ramp. No threads there.
+- Before the threshold water lies slab by slab in torn patches, each slab a step paler or darker, as on the concept's ramp. No threads there. Thin bands across were tried first and read as sideways motion.
 - From 560 to 820 m along, and under the threshold bars, the ground is drier. This and a thinner film brought the take-off runway down.
 - The shoulder's wet marks are stretched along the runway, and more of it shines, which lifted the ground left of the nose at landing.
 - The coarse noises that only stir the water's face lost two octaves each on the runway; nothing changed that could be seen, and the pattern costs no more than the old one.
@@ -468,14 +468,14 @@ Open to a better reason. Where these differ from the fourth pass's runway sectio
 | --- | --- | --- | --- |
 | Landing, middle of the runway | 107 | 102 | 99 |
 | Landing, threshold bars | 107 | 101 | 96 |
-| Landing, concrete left of the nose | 100 | 85 | 93 |
-| Take-off, runway on the right | 83 | 106 | 77 |
+| Landing, concrete left of the nose | 100 | 85 | 91 |
+| Take-off, runway on the right | 83 | 106 | 78 |
 | Take-off, far on the left | 80 | 104 | 93 |
-| Take-off, near on the right | 46 | 55 | 49 |
+| Take-off, near on the right | 46 | 55 | 50 |
 | Ramp, runway beyond | 89 | 82 | 85 |
-| Ramp, apron on the left | 51 | 49 | 46 |
+| Ramp, apron on the left | 51 | 49 | 45 |
 
-Still weak: the shoulder's water is soft where the concept's is torn; wide pools between threads still show at rolling height; the edge
+Still weak: the shoulder's water is soft where the concept's is torn; the edge
 lines have a saw tooth close to; the two aiming blocks are grey and flat.
 
 ## The long frames at take-off

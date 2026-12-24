@@ -50,19 +50,19 @@ void main(){
    // concrete: long pools combed into fibres by wheels and wind, thin bright threads along the joints that run up the runway,
    // and a bank of it held against a joint that runs across, which cuts it off straight. Nothing here bends, or the far end wriggles.
    float a=abs(on_.x),side=step(0.,on_.x),bank=on_.y>260.&&on_.y<929.?34.:25.5,row=on_.y/bank,ir=floor(row),past=(row-ir)*bank;
-   bool pad=on_.y<45.9;float worn_=pad?0.:1.,close_=smoothstep(20.,85.,d);lane=(exp(-pow((a-9.7)/3.8,2.))+(.36+.18*side)*exp(-pow((a-16.6)/2.6,2.)))*worn_+(1.-worn_)*.70*(1.-smoothstep(20.,23.5,a));
+   bool pad=on_.y<45.9;float worn_=pad?0.:1.,close_=smoothstep(20.,85.,d);lane=(exp(-pow((a-9.7)/3.8,2.))+(.36+.18*side)*exp(-pow((a-16.6)/2.6,2.)))*worn_+(1.-worn_)*.77*(1.-smoothstep(20.,23.5,a));
    vec3 block=vec3(hash(vec2(ir+.5,floor(on_.x/6.375)+3.1)),hash(vec2(ir+17.3,floor(on_.x/6.375)+8.7)),hash(vec2(ir+41.9,side*3.+1.3)));float seen=sat(1.5-span_.y/bank*2.);
    float dam=smoothstep(.30,1.,block.x)*(.55+.45*noise(vec2(on_.x*.9,ir*3.7)))*exp(-past/(1.+6.*block.y))*smoothstep(0.,.05+span_.y*.6,past)*smoothstep(4.6,7.,a)*(1.-smoothstep(19.,21.5,a));
    float slit=.18+span_.y*.6,cut=(1.-smoothstep(slit*.4,slit,min(past,bank-past)))*min(1.,.4/slit)*(.4+.6*block.z);
-   // On the pad before the threshold nothing has run up and down: there it lies slab by slab, in bands across.
-   vec2 s0=pad?vec2(.10,.17):vec2(.17,.043),s1=pad?vec2(.24,.80):vec2(.66,.15),s2=pad?vec2(.11,1.9):vec2(1.9,.036);
-   float sheet=fbmOver(on_*s0+31.,4,max(span_.x*s0.x,span_.y*s0.y)),torn=fbmOver(on_*s1+7.,4,max(span_.x*s1.x,span_.y*s1.y)),comb=fbmOver(on_*s2+51.,3,max(span_.x*s2.x,span_.y*s2.y));
+   // On the pad before the threshold nothing has run up and down: there it lies slab by slab, each a little its own way, in torn patches.
+   vec2 s0=pad?vec2(.09,.14):vec2(.17,.043),s1=pad?vec2(.26,.44):vec2(.66,.15),s2=pad?vec2(.75,1.25):vec2(1.9,.036);
+   vec2 lie=pad?on_+vec2(h1,h2)*5.+40.:on_;float sheet=fbmOver(lie*s0+31.,4,max(span_.x*s0.x,span_.y*s0.y)),torn=fbmOver(lie*s1+7.,4,max(span_.x*s1.x,span_.y*s1.y)),comb=fbmOver(on_*s2+51.,3,max(span_.x*s2.x,span_.y*s2.y));
    // The threads. They lie on the joints, or half way between two, and each is broken by its own noise.
    float q=on_.x/3.1875+.05*noise(vec2(on_.y*.021,5.5)),line=floor(q+.5),off=abs(q-line)*3.1875,rank=abs(line),share=(rank<1.5?0.:rank<2.5?.55:rank<4.5?.9:rank<5.5?.6:rank<6.5?.55:0.)*(.75+.5*hash(vec2(line,3.7)))*worn_;
    float carry=noise(vec2(on_.y*.034,line*7.7+2.)),bead=noise(vec2(on_.y*.17,line*3.3+9.))+.5*noise(vec2(on_.y*.61,line*5.1+2.)),wide=.09+.20*sat(.5+carry+.5*bead),w_=wide+span_.x*.6;
    thread=share*(1.-smoothstep(w_*.35,w_,off))*min(1.,wide*1.7/w_)*smoothstep(-.25,.65,carry+.7*bead+.7*(share-.7))*mix(.45,1.,close_);
    float dry_=.38*smoothstep(560.,820.,on_.y)+(pad?0.:.42*(1.-smoothstep(82.,98.,on_.y)));
-   float stand=.86*lane-.10+.74*sheet+mix(.62,.42,close_)*torn+(.30+.72*lane)*(pad?.65:mix(.42,1.,close_))*comb+1.05*dam-.55*cut+.34*(block.z-.5)*seen*smoothstep(3.,7.,a)+(pad?.40*h1*far:0.)+.30*(m.b-.42)+far*.14*h0-dry_;
+   float stand=.86*lane-.10+.74*sheet+mix(.62,.42,close_)*torn+(.30+.72*lane)*(pad?.55:mix(.78,1.,close_))*comb+mix(.45,1.05,close_)*dam-.55*cut+.34*(block.z-.5)*seen*smoothstep(3.,7.,a)+(pad?.52*h1*far:0.)+.30*(m.b-.42)+far*.14*h0-dry_;
    // Close to, a pool has an edge, frayed by the grain of the concrete; from a distance it goes over by degrees.
    if(close_<1.)stand+=(1.-close_)*.10*(noise(on_*vec2(2.7,.9))+.35*noise(on_*vec2(8.3,2.9)))*sat(1.4-span_.y*2.);
    float soft=mix(.42,1.,close_);
