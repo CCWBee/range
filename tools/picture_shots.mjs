@@ -183,10 +183,10 @@ try {
         window.paced={load:(n)=>()=>{m.uniforms.n.value=n;r.setRenderTarget(to);r.render(scene,f.eye);r.setRenderTarget(null);},hide:(on)=>{if(on)f.render=function(v){return own.call(f,{...v,target:unseen});};else delete f.render;}};})()`);
       const go = async (label, expression) => { const h = await run(expression); const row = { label, median: h.median, p95: h.p95, p99: h.p99, over16: h.over16, cpuMedian: h.cpuMedian, cpuP95: h.cpuP95 }; report.pace.push(row); console.log('pace', JSON.stringify(row)); save(); return row; };
       for (let k = 0; k < +arg('--pairs', 2); k++) {
-        for (const pace of [16.667, 20, 25, 33.333]) await go(`${dear} every ${pace.toFixed(1)} ms`, `slice.hold('${dear}',300,{pace:${pace}})`);
+        for (const pace of [0, 15.5, 16.667, 17.5, 18.5, 20, 25, 33.333]) await go(`${dear} every ${pace.toFixed(1)} ms`, `slice.hold('${dear}',300,{pace:${pace}})`);
         await go(`${dear} never shown`, `(async()=>{paced.hide(true);try{return await slice.hold('${dear}',300)}finally{paced.hide(false)}})()`);
         for (const off of ['blur', 'temporal', 'shade']) await go(`${dear} without ${off}`, `(async()=>{slice.set({${off}:false});try{return await slice.hold('${dear}',300)}finally{slice.set({${off}:true})}})()`);
-        for (const n of [0, 150, 300, 450, 600, 800]) await go(`${cheap} and load ${n}`, `slice.hold('${cheap}',300,{also:paced.load(${n})})`);
+        for (const n of [0, 800, 1400, 2000, 2600]) await go(`${cheap} and load ${n}`, `slice.hold('${cheap}',300,{also:paced.load(${n})})`);
       }
     }
     if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)},frames:${+arg('--length', 120)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
