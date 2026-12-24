@@ -21,6 +21,8 @@ const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
 const SCENES = {
   mig: { target: 0 }, bear: { target: 1, hp: 10 }, hind: { target: 2 }, 'bear-survives': { target: 1 },
   paveway: { ground: true }, torpedo: { ship: true },
+  // The Mi-24 thrown down at once, so that it strikes inside the hold, over land and then over the bay.
+  'strike-land': { target: 2, down: 50 }, 'strike-sea': { target: 2, down: 50, elapsed: 62 },
 };
 const TIMES = [0, .15, .45, .9, 1.5, 2.2, 3, 3.85];
 const TIERS = {
@@ -34,38 +36,42 @@ window.__step = () => { range.post.render = () => {}; try { range.renderOnce(1 /
 window.__arm = (scene) => {
   const r = range, f = r.flight, V = r.camera.position.constructor, Q = f.attitude.constructor;
   if (r.input.running) r.returnToMenu();
-  r.setAircraft(scene.ship ? 'wyvern' : 'typhoon'); r.stage('cloud'); r.input.devCamera = false; r.input.keys.clear();
+  r.setAircraft(scene.ship ? 'wyvern' : 'typhoon'); r.touch?.enter(); r.stage('cloud'); r.input.devCamera = false; r.input.keys.clear();
   r.input.virtualLock = true; r.input.setPaused(false);
   const place = (position, direction, speed) => {
     f.position.copy(position); f.velocity.copy(direction).multiplyScalar(speed);
     f.attitude.setFromUnitVectors(new V(0, 0, -1), direction); r.input.worldAim = direction.clone();
+    r.aircraft.update(1 / 60, f, r.camera, 0); r.aircraft.root.updateMatrixWorld(true); // the stores leave from the drawn mounts
   };
-  let t;
+  // The phone's own caps release the weapon and are held; the desktop holds the key.
+  const release = (cap, direct) => { if (r.touch) r.touch.fire(cap); else { direct(); r.input.keys.add('KeyU'); } };
+  let t; if (scene.elapsed) r.engagement.elapsed = scene.elapsed;
   if (scene.ship) {
-    t = r.targets.find((x) => x.ship); place(t.home.clone().add(new V(-330, 22, 60)), new V(1, 0, 0), 105); f.throttle = f.spool = .7;
-    r.dropBomb(); r.input.worldAim = new V(.6, .5, .6).normalize();
+    t = r.targets.find((x) => x.ship); place(t.home.clone().add(new V(-330, 22, 6)), new V(1, 0, 0), 105); f.throttle = f.spool = .7;
+    release('bomb', r.dropBomb); r.input.worldAim = new V(.6, .5, .6).normalize();
   } else if (scene.ground) {
     t = r.targets.find((x) => !x.ship); place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190);
     Object.assign(r.engagement.laser, { active: true, target: t }); r.engagement.laser.point.copy(t.position).add(new V(0, 1, 0));
-    r.dropBomb();
+    release('bomb', r.dropBomb);
   } else {
     r.engagement.update(1 / 120, f, null);
     t = r.engagement.airTargets[scene.target]; if (scene.hp) t.hp = scene.hp;
     const along = t.velocity.clone().normalize();
     place(t.position.clone().addScaledVector(along, -1500).add(new V(0, 60, 0)), along, 240); f.throttle = f.spool = .9;
     Object.assign(r.engagement.seeker, { enabled: true, warm: 1, dwell: 1, target: t, locked: true });
-    if (!r.engagement.launch(f)) throw new Error('no launch: ' + r.engagement.notice);
+    release('seeker', () => r.engagement.launch(f));
   }
-  window.__weapon = r.effects.lastMunition; window.__target = t; r.input.keys.add('KeyU');
+  window.__weapon = r.effects.lastMunition; window.__target = t;
+  if (!window.__weapon) throw new Error('nothing released: ' + r.engagement.notice);
   let steps = 0; while (!window.__weapon.expired && steps++ < 2400) window.__step();
   if (!window.__weapon.expired) throw new Error('the weapon never arrived');
-  window.__held = 1 / 60;
+  window.__held = 1 / 60; if (scene.down) t.fall.y = -scene.down;
   return { flownSeconds: steps / 60, struck: window.__weapon.strike?.target === t, destroyed: t.destroyed, following: !!r.followingMunition };
 };
 window.__to = (seconds) => {
   const r = range;
   while (window.__held < seconds - 1 / 120 && r.followingMunition) { window.__step(); window.__held += 1 / 60; }
-  r.post.render(r.scene, r.camera, 40, r.effects.hitFlash);
+  r.renderer.info.reset(); r.post.render(r.scene, r.camera, 40, r.effects.hitFlash);
   const t = window.__target, p = t.position.clone().project(r.camera);
   return { t: +window.__held.toFixed(2), metres: +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), x: +p.x.toFixed(2), y: +p.y.toFixed(2),
     impacted: !!t.impacted, following: !!r.followingMunition, calls: r.renderer.info.render.calls };
@@ -80,7 +86,7 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     const page = await chrome.page({ ...spec.size, ...spec.options });
     await page.goto(pathToFileURL(path.resolve(flag('--dist', 'dist'))).href + '/' + spec.page);
     for (let i = 0; i < 1600 && !await page.eval('!!window.range'); i++) await sleep(250);
-    await page.eval(`${HELPERS} document.getElementById('cover')?.remove(); true`); await sleep(500);
+    await page.eval(`${HELPERS} document.getElementById('cover')?.remove(); true`); await sleep(1500); // a frame already asked for still runs
     report[tier] = {};
     const safely = (code) => page.eval(`(()=>{try{return ${code};}catch(e){return {error:String(e&&e.stack||e)};}})()`);
     for (const [name, scene] of Object.entries(SCENES)) {
