@@ -19,7 +19,7 @@ def put(name, a, note=''): parts[name] = a; order.append(name)
 B = read_table('buildings'); outline = {}
 for f in read_extract()['buildings']: outline.setdefault(f['id'], []).append(f)
 terminal = [Polygon(f['points']).buffer(4) for f in json.load(open('assets/map_refinement.json')) if f.get('closed') and f['tags'].get('aeroway') == 'terminal']
-rows, bits, flat, points = [], [], [], []; missing = 0
+rows, bits, flat, points = [], [], [], []; missing = raised = 0
 for i in range(len(B['id'])):
     cx, cz = float(B['x'][i]), float(B['z'][i]); fl = int(B['flags'][i])
     if fl & 8 or np.hypot(cx - 2224, cz - 2592) < 12: continue
@@ -35,9 +35,13 @@ for i in range(len(B['id'])):
     L, W = np.hypot(*a), np.hypot(*b); m = e.mean(0); ring = np.vstack([r, e]); g = drawn(ring[:, 0], ring[:, 1])
     boxy = p.area / q.area > .8 or len(r) <= 4; n, first = (0, 0) if boxy else (len(r), len(flat))
     if n: flat += [tuple(v) for v in r]
-    tall = float(np.clip(B['height'][i], 2.4, 62)); lights = not fl & 16
+    tall = float(np.clip(B['height'][i], 2.4, 62)); lights = not fl & 16; storeys = int(B['storeys'][i])
+    # The page stands walls on the low side of a slope, so a long building on a hill needs more of them, or the hill comes
+    # through its roof. A small one has only a poor height under it and is raised by one floor at most.
+    more = g.max() - g.min() - 1.5 + min(tall, 2.8) - tall
+    if more > 0: more = min(more, 24 if L > 40 else 3.0); storeys = min(255, max(1, round(storeys * (tall + more) / tall))); tall += more; raised += 1
     rows.append([m[0], m[1], np.arctan2(a[1], a[0]), L, W, tall, g.min(), g.max() - g.min(), n, first])
-    bits.append([int(B['seed'][i]) & 0xffff | int(B['storeys'][i]) << 16 | int(B['use'][i]) << 24,
+    bits.append([int(B['seed'][i]) & 0xffff | storeys << 16 | int(B['use'][i]) << 24,
                  (int(B['lit'][i]) | int(B['level'][i]) << 8 | int(B['lit0'][i]) << 16 | int(B['level0'][i]) << 24) if lights else 0,
                  int(B['colour'][i]) | int(B['roof'][i]) << 8 | int(round(float(B['warmth'][i]) * 255)) << 16 | int(round(float(B['spread'][i]) * 255)) << 24,
                  int(B['glow'][i]) if lights else 0])
@@ -80,7 +84,7 @@ for name, keep in (('town', order[:-1]), ('roads', order[-1:])):
     for k in keep: head[k]['at'] -= lo
     data = gzip.compress(bytes(body[lo:hi]), 9, mtime=0); open(f'{OUT}/{name}.bin.gz', 'wb').write(data); print(name, len(data))
 json.dump(head, open(f'{OUT}/town.json', 'w'), separators=(',', ':'))
-print(len(rows), 'buildings', missing, 'without an outline', len(flat), 'corners', len(x), 'lamps', len(bulbs), 'bulbs')
+print(len(rows), 'buildings', missing, 'without an outline', raised, 'raised clear of a slope', len(flat), 'corners', len(x), 'lamps', len(bulbs), 'bulbs')
 
 # --- what grows on hard ground, and how rocky the shore map says it is
 import cv2
