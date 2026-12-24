@@ -40,17 +40,18 @@ The decisions here are the joining agents' own and open to change by anyone with
 The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
 | What | Gain | Where |
 | --- | --- | --- |
-| Concrete, and paint on it | 2.05, 2.3, on the light and not the colour; the sky in the film 1.5, the same for the reflections | `ground.js` |
+| Concrete, and paint on it | 2.05, and 2.3 near the eye to 3.3 beyond 150 m, on the light and not the colour; the brightest water up to 2.9 times the sky it mirrors; the sky in the film 1.5, the same for the reflections | `ground.js` |
 | Granite in the land, near roads | 1.6, 1.55 | `land.js` |
 | Boulders | 2.1 | `models.js` |
 | Field walls | 1.8 | `models.js` |
 | Houses and landmarks | 1.1 | `town.js` |
 | Harbour, flat and upright | about 2.1 and 2.8, a little warm | `town.js` |
-| Aircraft | its own sum: `fill` at .80 and the two openings in the cloud at .72, times `1 + 1.55 (.35 + .75 up)`, three quarters greyed, and a broad sheen where painted | `models.js` |
+| Aircraft | its own sum: `fill` at .80 and the two openings in the cloud at .72, times `1 + 1.05 (.35 + .75 up)`, three quarters greyed, and a broad sheen where painted | `models.js` |
 | A falling bomb | .22 below to 1.8 above, on top of the aircraft's | `models.js` |
 | Airfield buildings and the lighthouse | up to 1.12 on upright faces, with the low sky mirrored at a glancing angle | `models.js` |
 | Fire on the ground | 1.75 on a grey held softly under .033, whatever the colour of the paint | `ground.js` |
-| Grass blades | 3.7, leant warm by 1.12 1 .82 | `ground.js` |
+| Land with something growing on it | .76 near the eye to 1.10 beyond 2.6 km | `land.js` |
+| Grass blades | 2.75, leant warm by 1.12 1 .82 | `ground.js` |
 | Cloud, from above and below | .73 .78 .81 and 1.16 1.32 1.46 | `clouds.js` |
 | Foam | 1.0, 2.2 | `sea.js` |
 

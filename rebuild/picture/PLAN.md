@@ -10,7 +10,7 @@ baked: sky light, occlusion and a soft directional term go into the ground, the 
 
 | Part | Job in the frame | How it is drawn | Running cost |
 |---|---|---|---|
-| Sky | The top half: a heavy, varied deck, closed and dark to the left of the runway, with a thin broken gold band under it on two sides | A volume of cloud marched offline into one 8192 x 2048 panorama, rows packed towards the horizon; its own shader hangs finer lumps under the deck from the baked cloud cube, bright on the side towards the light and dark in the lee | One full screen lookup, thirty of the cube and six of noise |
+| Sky | The top half: a heavy, varied deck, closed and dark to the left of the runway, with a thin broken gold band under it on two sides | A volume of cloud marched offline into one 8192 x 2048 panorama, rows packed towards the horizon; overhead, where it is plain, its shader lays shelves and lumps from the baked cloud cube in the plane the deck hangs in | One full screen lookup; overhead a few of the cube and of noise as well |
 | Cloud banks | Depth in the air, something to fly through | Each bank is a heap of lobes laid into a coarse grid on load, with the sky and slot light that reaches each cell; a 128 cube of baked billow and wisp gives it form at five scales. Walked in up to 128 steps into a half-size picture, each ray as far as the first solid thing, with three looks towards the light at every step inside cloud | One pass at a quarter of the pixels, only where there is cloud |
 | Land | Dark, varied, real places; never one brown sheet | A quadtree of 512 px tiles painted offline from the map data at up to 0.3 m a pixel, sky light and occlusion already in them, wetness in alpha; heights in the same file | One texture lookup, one mesh a tile |
 | Near ground | Holds up at 10 to 60 m, where a tile runs out | Noise evaluated in the shader at the scale of the pixel, faded out by footprint | Near pixels only |
@@ -284,8 +284,8 @@ Also open to a better reason. This stage settled a critique of the whole picture
 - Inside built-up ground the paint is paving, yards and gardens in place of heath, and streets have kerbs and pavements at an assumed width by class.
 - Near roads are drawn in the shader from `data/lanes.webp`: how far across the nearest road a point is, and what kind of road. It covers the
   6.5 km round the airfield, desktop only; beyond it, past about 170 to 320 m, and on the phone the baked paint stands.
-- The sky has a few large shelves and slits, with fine relief gathered near the lit edges. Overhead the finer lumps are read from the baked
-  cloud cube, since the panorama has the fewest pixels there.
+- The sky is one dark deck in broad shelves over a thin broken band of light, with a bank of cloud standing in each opening. Overhead the
+  forms are read from the baked cloud cube, since the panorama has the fewest pixels there.
 - Three large systems stand off to the sides, and the cloud view is two masses round an opening. This line used to say that the scattered
   banks were gone. They were not: twelve single banks were still placed by hand, four of them in no staged view. The fourth pass took those four out.
 - Deep inside a bank the view is shorter, the steps are shorter near the eye, and torn cloud is lit from the open side.
@@ -297,10 +297,23 @@ Also open to a better reason. This stage settled a critique of the whole picture
 - After any crash the aircraft is no longer drawn. One that breaks up at height burns there, not on the ground below.
 - In the bomb view the falling bomb is drawn nearer the camera than before, and in flight the camera leans in and down after it for 1.6 seconds.
 
-Still short: held to one view, the joined picture is close to the one before it, so what follows was short before the join and still is. The legs and the pipes wait for the new airframe. The sky is brighter and busier than the concepts' (121 against 86 on one patch of the
-landing view, before the join) and streaked straight overhead. The wet runway's highlights stop
-far below the concept's: 141 against 211 before the join, and the join holds them level without closing the gap. From the air the foreground is still too light and the distance too dark. The centre line still
-shows between the two streaks of reheat in the staged take-off. Near fields are soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
+Still short: the legs and the pipes wait for the new airframe. The sky over the ramp and the cloud views is darker than in their concepts. From the air the
+foreground is still too light and the near and far land too close in tone. The centre line still shows between the two streaks of reheat in the staged take-off.
+Near fields are soft from under 15 m; large flat roofs in town are plain; and nothing has been tried on a real phone.
+
+## Working choices of the fourth pass, all of it together
+
+Also open to a better reason. The clouds, the ground and the sky were merged into the joined picture, the light was made again from the new sky, and these levels
+were then set by eye against the concepts, with the old joined picture beside them.
+
+- Standing water on the runway, and the wheel lanes where they are wettest, give back the low sky at up to 2.9 times its softened level. The brightest
+  hundredth of the runway at landing went from 135 to 186; the concept has 207. The effect fades inside 170 m of the eye, down to under a third at 35 m, because
+  close to, soft bright patches read as ice.
+- Paint beyond 60 to 150 m gets more light, up to 3.3, and slightly warm. Near the eye it keeps 2.3, or the centre line becomes a third streak behind the pipes.
+- The aircraft's upper side gets less light than before, since the deck over it is darker now.
+- Cloud is lit more evenly from top to foot, so the big masses are nearer the deck behind them and the low puffs no longer outshine it.
+- Grass and heath within a few hundred metres are darker, and land beyond about 2.5 km a little lighter. At .62 near the eye the fields away from the runway went almost black; it is .76.
+- Haze seen looking down takes its colour from a wider piece of sky. Read as narrowly as at the horizon, a short gap in the cloud laid an upright bright band over the land.
 
 ## Working choices of the fourth pass, clouds
 
