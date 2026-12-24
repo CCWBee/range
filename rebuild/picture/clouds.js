@@ -162,9 +162,9 @@ void main(){
     // What there is of it lies in the strands first, and fills the space between them further in.
     float full=sat(q*1.35),thread=smoothstep(.60,.16,fine),body=full*full*(1.6-.6*full)*mix(.05+2.0*thread,1.,smoothstep(.15,.95,full)*mix(.45,1.,smoothstep(700.,2600.,t)));
     // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
-    // Near the eye the steps are short and this changes little between them, so there it is asked for at every third, and
+    // Near the eye the steps are short and this changes little between them, so there it is asked for at every third, further off at every second, and
     // in the thinnest of the fringe not at all.
-    if(full>.12&&(t>900.||stale<=0)){stale=3;roof=shape(p+vec3(18.,70.,-24.),1.5)*70.+shape(p+vec3(60.,235.,-82.),2.5)*150.;wall=shape(p+aim*150.,2.)*230.;
+    if(full>.12&&stale<=0){stale=t>900.?2:3;roof=shape(p+vec3(18.,70.,-24.),1.5)*70.+shape(p+vec3(60.,235.,-82.),2.5)*150.;wall=shape(p+aim*150.,2.)*230.;
     roof=exp(-roof*.0105);wall=exp(-wall*.0085);}else if(full<=.12){roof=mix(roof,1.,.25);wall=mix(wall,1.,.25);}stale--;
     // Close to, torn structure streams past even in the thick of it.
     float torn=1.;if(t<900.)torn=mix(.35+1.45*textureLod(volume,T1*(p+pull*.5)/140.,log2(max(1.,foot/1.1))).g,1.,smoothstep(250.,900.,t));body*=torn;
@@ -194,7 +194,7 @@ void main(){
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
 export class Clouds {
-  constructor(volume, { part = .5, steps = 112, near = 18, growth = .024, soft = .03 } = {}) {
+  constructor(volume, { part = .5, steps = 112, near = 19, growth = .026, soft = .03 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
