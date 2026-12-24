@@ -160,7 +160,7 @@ void main(){
    if(q>0.){
     // There is no skin: cloud gathers from nothing to its full weight over some hundreds of metres.
     // What there is of it lies in the strands first, and fills the space between them further in.
-    float full=sat(q*1.35),thread=smoothstep(.60,.16,fine),body=full*full*(1.6-.6*full)*mix(.05+2.0*thread,1.,smoothstep(.15,.95,full)*mix(.45,1.,smoothstep(700.,2600.,t)));
+    float full=sat(q*1.35),thread=1.-smoothstep(.16,.60,fine),body=full*full*(1.6-.6*full)*mix(.05+2.0*thread,1.,smoothstep(.15,.95,full)*mix(.45,1.,smoothstep(700.,2600.,t)));
     // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
     // Near the eye the steps are short and this changes little between them, so there it is asked for at every third, further off at every second, and
     // in the thinnest of the fringe not at all.
