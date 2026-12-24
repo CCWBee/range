@@ -128,8 +128,10 @@ def turned(point, axis, angle):
 
 
 def standing(library, level='near', spin=True, broken=0.):
-    """[(asset, matrix)] for one level. `broken` metres moves every part that comes away off along its own way, tumbling."""
-    out = []
+    """[(asset, matrix)] for one level. `broken` metres moves every part that comes away off along its own way, tumbling.
+    `carried` in the attachments names parts, such as a propeller, that go wherever another part goes."""
+    out, carried = [], library.manifest['attachments'].get('carried', {})
+    spin = spin and not (broken and carried)
     for name in library.manifest['levels'][level]:
         part = library.manifest['parts'][name]
         pivot = library.manifest['pivots'].get(name)
@@ -140,7 +142,12 @@ def standing(library, level='near', spin=True, broken=0.):
             away = np.array(part['away'], float)
             m = shift(away * broken) @ turned(pivot['point'], np.cross(away, [.3, .5, -.8]), .22 * broken ** .7)
         out.append((name, m))
-    return out
+    placed = dict(out)
+    for name in carried if broken else ():
+        if name in placed:
+            home = library.manifest['pivots'][carried[name]]['point']
+            placed[name] = placed[carried[name]] @ shift(np.array(library.manifest['pivots'][name]['point']) - home)
+    return list(placed.items())
 
 
 class Studio:
