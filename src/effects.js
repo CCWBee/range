@@ -285,7 +285,9 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     const ground=groundHeight(position.x,position.z),water=ground<JERSEY.seaLevel;
     const near=position.y-Math.max(ground,JERSEY.seaLevel)<12,surface=near&&!water;
     this.blasts.push({position:position.clone(),age:0,strength,velocity:inherited.clone()});
-    this.rocketGlow.spawn({position:position.clone(),velocity:inherited.clone(),size:24*strength,alpha:1,life:.09});
+    // Near the ground the flash stands on it, or the ground would cut it off along a line.
+    const flash=position.clone();if(surface)flash.y=Math.max(flash.y,ground+24*strength*.42);
+    this.rocketGlow.spawn({position:flash,velocity:inherited.clone(),size:24*strength,alpha:1,life:.09});
     if(near&&water)this.splash(position,strength);
     this.hitFlash = 0.18;
     if (this.audio) this.audio.burst();
@@ -491,6 +493,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
   // it turns over, flames torn off behind them, and the smoke. Something fast lays its smoke closer in time, so that the trail stays whole.
   burningTrail(source, velocity, dt, how = null) {
     const every = velocity.lengthSq() > 3600 ? .025 : .04, flame = how?.flame || 1;
+    const floor = this.fireFloor(source.position);
     source.burnTimer = (source.burnTimer || 0) + dt;
     while (source.burnTimer >= every) {
       source.burnTimer -= every;
@@ -500,21 +503,33 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
         source.burnTurn = ((source.burnTurn || 0) + 1) % how.fires.length;
         const lick = position.clone().add(V3(...how.fires[source.burnTurn]).applyQuaternion(source.mesh.quaternion));
         position.add(V3(...how.fires[0]).applyQuaternion(source.mesh.quaternion));
-        this.fire.spawn({position:lick,velocity:velocity.clone().multiplyScalar(.95).add(V3(Math.random()-.5,2.5,Math.random()-.5)),size:(2+Math.random()*2.2)*flame,alpha:1,life:.35+Math.random()*.3,cool:2.4});
+        this.fire.spawn({position:lick,velocity:velocity.clone().multiplyScalar(.95).add(V3(Math.random()-.5,2.5,Math.random()-.5)),size:(2+Math.random()*2.2)*flame,alpha:1,life:.35+Math.random()*.3,cool:2.4,floor});
       }
       this.smoke.spawn({position:position.clone(),velocity:velocity.clone().multiplyScalar(.18).add(V3(1+Math.random()*2,4+Math.random()*2,Math.random()*2)),size:(4+Math.random()*3)*Math.max(1,flame)*(every<.04?1.35:1),alpha:.9,life:18,rise:how?.05:0});
-      this.fire.spawn({position,velocity:velocity.clone().multiplyScalar(how?.72:.55).add(V3(0,2,0)),size:(3+Math.random()*4)*flame,alpha:1,life:how?(every<.04?.3:.45):.6});
+      this.fire.spawn({position,velocity:velocity.clone().multiplyScalar(how?.72:.55).add(V3(0,2,0)),size:(3+Math.random()*4)*flame,alpha:1,life:how?(every<.04?.3*Math.min(1,flame):.45):.6,floor});
     }
   }
 
-  // Thin smoke from an aircraft that has been hit hard and flies on.
+  // The ground under a fire close to it, for its flames to stand on; nothing in the air or over water.
+  fireFloor(position) {
+    if (position.y > MAX_GROUND + 12) return undefined;
+    const ground = groundHeight(position.x, position.z);
+    return ground >= JERSEY.seaLevel && position.y - ground < 12 ? ground : undefined;
+  }
+
+  // Smoke and a lick of flame from an aircraft that has been hit hard and flies on. The puffs are drawn out along the path and
+  // laid by the distance flown, half a puff apart, so that they close up into one trail at any speed.
   damageTrail(target, dt) {
+    const death = target.route.death, large = Math.max(1, (death?.flame || 1) * .85), every = 3 * large / Math.max(40, target.velocity.length());
     target.smokeTimer = (target.smokeTimer || 0) + dt;
-    while (target.smokeTimer >= .06) {
-      target.smokeTimer -= .06;
-      const position = target.position.clone().addScaledVector(target.velocity, -target.smokeTimer), fires = target.route.death?.fires;
-      if (fires) position.add(V3(...fires[0]).applyQuaternion(target.mesh.quaternion));
-      this.smoke.spawn({ position, velocity: target.velocity.clone().multiplyScalar(.2), size: 2.4 + Math.random() * 1.6, alpha: .5, life: 4 });
+    while (target.smokeTimer >= every) {
+      target.smokeTimer -= every;
+      const position = target.position.clone().addScaledVector(target.velocity, -target.smokeTimer);
+      // From the last of its fires, the one nearest the middle, which shows from either side.
+      if (death) position.add(V3(...death.fires.at(-1)).applyQuaternion(target.mesh.quaternion));
+      this.fire.spawn({ position: position.clone(), velocity: target.velocity.clone().multiplyScalar(.96), size: (1 + Math.random() * .9) * large, alpha: .95, life: .22 });
+      position.y += (Math.random() - .5) * .9 * large;
+      this.smoke.spawn({ position, velocity: target.velocity.clone().multiplyScalar(.2), size: (5.4 + Math.random() * 2.4) * large, width: .45 + Math.random() * .15, streak: true, alpha: .7, life: 2.6 });
     }
   }
 
@@ -655,9 +670,9 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     }
     for(let i=this.debris.length-1;i>=0;i--){const p=this.debris[i];p.life-=dt;p.velocity.y-=9.81*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=p.spin.x*dt;p.mesh.rotation.y+=p.spin.y*dt;
       if(p.burn>0){
-        p.burn-=dt;p.trail=(p.trail||0)+dt;
+        p.burn-=dt;p.trail=(p.trail||0)+dt;const floor=this.fireFloor(p.mesh.position);
         while(p.trail>=.05){p.trail-=.05;const at=p.mesh.position.clone().addScaledVector(p.velocity,-p.trail);
-          this.fire.spawn({position:at,velocity:p.velocity.clone().multiplyScalar(.94),size:.8+Math.random()*.9,alpha:.9,life:.25});
+          this.fire.spawn({position:at,velocity:p.velocity.clone().multiplyScalar(.94),size:.8+Math.random()*.9,alpha:.9,life:.25,floor});
           this.smoke.spawn({position:at.clone(),velocity:p.velocity.clone().multiplyScalar(.2),size:1+Math.random(),alpha:.5,life:2.5});}
       }
       const ground=groundHeight(p.mesh.position.x,p.mesh.position.z);
@@ -713,7 +728,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
           position: target.position.clone().add(V3(0, 3, 0)),
           velocity: V3(1.4, 5.5, 0.7), size: 7, alpha: 0.45, life: 9,
         });
-        this.fire.spawn({position:target.position.clone().add(V3((Math.random()-.5)*4,1,0)),velocity:V3(0,3,0),size:3,alpha:.65,life:.6});
+        this.fire.spawn({position:target.position.clone().add(V3((Math.random()-.5)*4,1,0)),velocity:V3(0,3,0),size:3,alpha:.65,life:.6,floor:this.fireFloor(target.position)});
         this.sparksAt(target.position,V3(),2);
       }
     }
