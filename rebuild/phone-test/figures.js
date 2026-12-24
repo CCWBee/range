@@ -17,13 +17,23 @@ export function figures(intervals) {
   };
 }
 
+// How often the screen is refreshed, from the times of its refreshes. Some browsers give those times to the whole
+// millisecond, so the middle gap alone would read 60 as 59 and 120 as 125: the ordinary gaps are averaged instead.
+export function rate(times) {
+  const gaps = sorted(times.slice(1).map((v, i) => v - times[i])), middle = gaps[gaps.length >> 1];
+  const usual = gaps.filter((v) => v > middle * .6 && v < middle * 1.5);
+  return Math.round(1000 * usual.length / usual.reduce((n, v) => n + v, 0));
+}
+
 // The second lap against the first, over the legs that both laps have counted frames for. A leg that only one
-// lap has would weigh that lap alone, so it is left out of both.
+// lap has would weigh that lap alone, so it is left out of both. The slowest frames of each lap are left out too:
+// the first lap has waits for loading that the second has not, and they would hide a slowing.
 export const SLOWER = .05;
 export function heat(first, second) {
   const both = first.map((_, i) => i).filter((i) => first[i]?.length && second[i]?.length);
   if (!both.length) return null;
-  const a = figures(both.flatMap((i) => first[i])), b = figures(both.flatMap((i) => second[i]));
+  const steady = (lap) => { const all = sorted(both.flatMap((i) => lap[i])); return figures(all.slice(0, Math.ceil(all.length * .95))); };
+  const a = steady(first), b = steady(second);
   const change = b.average / a.average - 1;
   return { first: a.average, second: b.average, change, slowed: change < -SLOWER };
 }

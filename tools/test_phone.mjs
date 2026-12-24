@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { buildRoute, stateAt, place, lapSeconds } from '../rebuild/phone-test/route.js';
-import { figures, heat } from '../rebuild/phone-test/figures.js';
+import { figures, heat, rate } from '../rebuild/phone-test/figures.js';
 import { serve, find, options, homeAddresses, ROOT, LIFE } from './phone_serve.mjs';
 import { groundHeight, onPavement, restPose } from '../physics.js';
 import { SPECS } from '../src/airframes.js';
@@ -74,6 +74,11 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}
   const one = heat([Array(10).fill(16), Array(10).fill(50)], [Array(10).fill(16)]);
   near(one.change, 0, 1e-9, 'a leg only one lap has is left out of both');
   assert.equal(heat([], []), null);
+  const loading = heat([[...Array(98).fill(16), 900, 900]], [Array(100).fill(20)]);
+  assert.equal(loading.slowed, true, 'waits for loading on the first lap do not hide a slowing');
+  // Refreshes as a browser gives them that rounds its clock down to the millisecond.
+  for (const hz of [30, 60, 80, 120]) assert.equal(rate(Array.from({ length: 61 }, (_, i) => Math.floor(7.3 + i * 1000 / hz))), hz, `a screen at ${hz}`);
+  assert.equal(rate([0, 16, 33, 50, 300, 316, 333, 350, 366, 383]), 60, 'one long wait is not the screen');
   pass('the figures follow from the intervals');
 }
 
@@ -128,15 +133,26 @@ function loaded() {
 
 // A link inside an allowed folder that leads out of it is refused.
 {
-  const base = mkdtempSync(path.join(tmpdir(), 'phone-')), root = path.join(base, 'root'), outside = path.join(base, 'outside'), link = path.join(root, 'src', 'out');
+  const base = mkdtempSync(path.join(tmpdir(), 'phone-')), root = path.join(base, 'root'), outside = path.join(base, 'outside'), link = path.join(root, 'src', 'out'), open = path.join(root, 'src', 'open');
   mkdirSync(path.join(root, 'src'), { recursive: true }); mkdirSync(outside); writeFileSync(path.join(outside, 'kept.js'), 'kept'); writeFileSync(path.join(root, 'src', 'ours.js'), 'ours');
   symlinkSync(outside, link, 'junction');
   try {
     assert.ok(find(root, '/src/ours.js'));
     assert.ok(existsSync(path.join(link, 'kept.js')));
     assert.equal(find(root, '/src/out/kept.js'), null);
-    pass('a link out of the folders is not followed');
-  } finally { if (process.platform === 'win32') rmdirSync(link); else rmSync(link); rmSync(base, { recursive: true }); }
+    // Links that stay inside, to a hidden folder and to a kind of file that is not sent.
+    mkdirSync(path.join(root, 'src', '.hidden')); writeFileSync(path.join(root, 'src', '.hidden', 'kept.js'), 'kept');
+    symlinkSync(path.join(root, 'src', '.hidden'), open, 'junction'); assert.ok(existsSync(path.join(open, 'kept.js')));
+    assert.equal(find(root, '/src/open/kept.js'), null, 'a link to a hidden folder');
+    writeFileSync(path.join(root, 'src', 'NOTES.md'), 'kept'); let linked = true;
+    try { symlinkSync(path.join(root, 'src', 'NOTES.md'), path.join(root, 'src', 'page.js')); } catch { linked = false; }
+    if (linked) assert.equal(find(root, '/src/page.js'), null, 'a link to notes');
+    // Windows may give a long name a short one too, with its ending cut to three letters.
+    writeFileSync(path.join(root, 'src', 'private-notes.binary'), 'kept');
+    const short = existsSync(path.join(root, 'src', 'PRIVAT~1.bin'));
+    if (short) assert.equal(find(root, '/src/PRIVAT~1.bin'), null, 'a short name for a kind of file that is not sent');
+    pass('a link or a short name is judged by the file it leads to', { linked, short });
+  } finally { for (const l of [link, open]) if (existsSync(l)) { if (process.platform === 'win32') rmdirSync(l); else rmSync(l); } rmSync(base, { recursive: true }); }
 }
 
 {
@@ -280,12 +296,15 @@ if (process.argv.includes('--browser')) {
     console.log('layout', JSON.stringify({ side, upright, copy: copied.button }));
 
     assert.equal(counts.length, 2);
-    for (const [i, lap] of counts.entries()) { assert.equal(lap.length, 6, `lap ${i + 1} has ${lap.length} legs`); for (const [k, n] of lap.entries()) assert.ok(n > 60, `lap ${i + 1}, leg ${k + 1}: ${n} frames`); }
+    for (const [i, lap] of counts.entries()) { assert.equal(lap.length, 6, `lap ${i + 1} has ${lap.length} legs`); for (const [k, n] of lap.entries()) assert.ok(n > (i === 1 && k === 0 ? 0 : 60), `lap ${i + 1}, leg ${k + 1}: ${n} frames`); }
+    // The leg with the planted loss keeps only what was drawn before and after it, however long the card takes to come back.
+    const gap = await run('({longest:Math.max(...window.phoneTest.laps[1].legs[0]),lost:window.phoneTest.notes.lost[0].back})');
+    assert.ok(gap.lost >= 1000 && gap.longest < gap.lost, `the time without a graphics context was counted as a frame: ${JSON.stringify(gap)}`);
     assert.match(report, /Drawn at 1398 x 645 on a 932 x 430 point, 3x screen\./);
     assert.match(report, /The screen (refreshes \d+|refreshed only \d+) times a second/);
     assert.match(report, /planted fault \(second lap, ramp\)/);
     assert.match(report, /Graphics context lost \(second lap, ramp\), back after \d+\.\d s\./);
-    assert.match(report, /Average: \d+ on the first lap, \d+ on the second\./);
+    assert.match(report, /Average: \d+ on the first lap, \d+ on the second, without the slowest 1 in 20\./);
     assert.match(report, /Longest frame: \d+ ms, (first|second) lap, /);
     assert.deepEqual(refused.filter((r) => !r.includes('favicon.ico')), [], 'the pages asked for something the server will not give');
     assert.equal(await run("document.querySelector('iframe')"), null, 'the picture is let go once the run is over');

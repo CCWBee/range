@@ -1,7 +1,7 @@
 // The phone test: opens the picture at its phone level in a frame, flies the fixed route twice through the
 // picture's own loop, and shows what the frames came to. Nothing is sent anywhere.
 import { buildRoute, stateAt, place } from './route.js';
-import { figures, heat, SLOWER } from './figures.js';
+import { figures, heat, rate, SLOWER } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const PICTURE = '../picture/index.html?tier=phone', MARK = 'range-phone-test', LAPS = ['First lap', 'Second lap'], LOADING_LIMIT = 180000;
@@ -59,7 +59,7 @@ async function load() {
 // How often the screen is refreshed, counted while the picture is held still. A phone saving power halves it.
 function refresh(inside) {
   return new Promise((resolve) => {
-    const times = [], next = (t) => { times.push(t); if (times.length < 61) inside.requestAnimationFrame(next); else { const gaps = times.slice(1).map((v, i) => v - times[i]).sort((a, b) => a - b); resolve(Math.round(1000 / gaps[gaps.length >> 1])); } };
+    const times = [], next = (t) => { times.push(t); if (times.length < 61) inside.requestAnimationFrame(next); else resolve(rate(times)); };
     inside.requestAnimationFrame(next);
   });
 }
@@ -147,7 +147,7 @@ function show(facts, failure) {
   results.forEach((lap, l) => lap.forEach((r, i) => { if (r && (!longest || r.longest > longest.ms)) longest = { ms: r.longest, where: `${LAPS[l].toLowerCase()}, ${route[i].name.toLowerCase()}` }; }));
   if (longest) lines.push(`Longest frame: ${whole(longest.ms)} ms, ${longest.where}.`);
   const warm = route && !failure ? heat(laps[0].legs, laps[1].legs) : null;
-  if (warm) lines.push(`Average: ${whole(warm.first)} on the first lap, ${whole(warm.second)} on the second. ${warm.slowed ? `It slowed by ${whole(-warm.change * 100)} per cent, which points to heat.` : `No slowing of more than ${SLOWER * 100} per cent.`}`);
+  if (warm) lines.push(`Average: ${whole(warm.first)} on the first lap, ${whole(warm.second)} on the second, without the slowest 1 in 20. ${warm.slowed ? `It slowed by ${whole(-warm.change * 100)} per cent, which points to heat.` : `No slowing of more than ${SLOWER * 100} per cent.`}`);
   if (facts.drawn) lines.push(`Drawn at ${facts.drawn} on a ${facts.screen} screen.`);
   if (notes.sizes.length > 1) lines.push(`The drawing size changed during the run: ${notes.sizes.join(', then ')}.`);
   if (facts.rate) lines.push(facts.rate < 45 ? `The screen refreshed only ${facts.rate} times a second, so no figure can be higher. Turn off Low Power Mode and run it again.` : `The screen refreshes ${facts.rate} times a second.`);
@@ -233,7 +233,7 @@ function advise() {
   if (started) return;
   const first = [innerHeight > innerWidth && 'turn the phone on its side', !navigator.wakeLock && 'set Auto-Lock to Never'].filter(Boolean);
   const words = [
-    left && `The last run did not finish. It stopped during: ${left}. If the page reloaded by itself, the browser ran out of memory.`,
+    left && `The last run did not finish. It stopped during: ${left}. If the page reloaded by itself, the browser most likely ran out of memory.`,
     first.length && `Before starting, ${first.join(' and ')}. It runs for about four minutes.`,
   ].filter(Boolean);
   $('before').textContent = words.join(' '); $('before').hidden = !words.length;
