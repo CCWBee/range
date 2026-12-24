@@ -321,7 +321,7 @@ export class Flight {
     // a taxi turn command 0.9 g, which lifts the inner main wheel and rolls the aircraft over: the
     // roll moment acts 1.87 m above the contact and its restoring arm shrinks as the bank grows.
     // The real aircraft limits steering angle with speed for the same reason.
-    const steering = yawIn * clamp(19 / (Math.max(speed, 5.6) ** 2), 0.02, 0.6);
+    const steering = yawIn * spec.gear.steer * clamp(19 / (Math.max(speed, 5.6) ** 2), 0.02, 0.6);
     const de = this.elevon, da = this.aileron, dr = this.rudderAngle;
 
     // Aerodynamic coefficients (spec 2.4).

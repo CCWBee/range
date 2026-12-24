@@ -443,7 +443,10 @@ Open to a better reason.
   show under the wing as they do in the concept.
 - The flight model's nose contact is under the drawn wheel (z -3.24, was -4.35). Weight on the nose goes from .216 to .27, and the
   springs were set again so that it stands level at the same height. It leaves the ground at the same speed and place. Braked mains
-  hold .505 where they held .45, or the run would be 11 per cent longer. It turns about a fifth quicker for the same pedal while rolling.
+  hold .505 where they held .45, or the run would be 11 per cent longer. The nose wheel turns through .8 of the angle it had, for
+  the shorter distance between the wheels, so a taxi turn is as quick as before.
+- `made.*` and `kit.*` had the old aircraft cut out of the files as they stood. A fresh run of `tools/picture_models.py` gives the same
+  models except the terminal, which had already moved away from what is shipped.
 - Pinned take-off figures in `tools/test_airframes.mjs` were measured again for that: 0.45 m higher, 0.8 m shorter, 0.27 m/s slower after the same time.
 - Measured in one job on the GTX 1660, held poses, 300 frames, 95th percentile, before and after: ramp 13.9 and 13.1 ms, take-off 16.6 and 15.0,
   cloud 14.1 and 13.6, bomb 10.4 and 10.3, landing 12.7 and 12.8. About 60,000 more triangles, 30 to 46 fewer draw calls, 1.4 MB more to fetch.
