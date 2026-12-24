@@ -153,7 +153,7 @@ no pill labels, no decorative dots, no emoji icons.
   `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
   shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
   `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight`, `qa_black_frames`, `qa_fleet`, `qa_east_coast`,
-  `qa_pause_menu`, `qa_refinement`, `qa_play`, `qa_models` and `qa_wyvern` all read the design library's `cdp.mjs` from
+  `qa_pause_menu`, `qa_stop_screens`, `qa_refinement`, `qa_play`, `qa_models` and `qa_wyvern` all read the design library's `cdp.mjs` from
   `$JFD_DESIGN_QA`, which the runner sets.
 - Play QA: `node tools/qa_play.mjs [dist-dir] [out-dir]` parks both aircraft on both tiers, drives the
   same take-off roll at 30 and 60 frames, and checks the map camera, rocket damage and the target bar.
@@ -183,6 +183,8 @@ no pill labels, no decorative dots, no emoji icons.
 - Hit camera: `node tools/qa_hit_camera.mjs --out DIR [--tier desktop|mobile] [--scenes mig,bear,...]` stages a hit on each kind of
   target in both built pages and photographs eight frames of the hold; through the oracle only. It fails on a hold that is not
   4 seconds, a console error or a shader built late. The hold's framing is judged from the pictures.
+- Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
+  keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge
   stage with its time, the long tasks, the longest main-thread gap before ENTER and
   `range.bootTimes` (textures, compile, first frame, the world's stages). The headless GPU is
