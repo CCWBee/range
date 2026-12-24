@@ -464,7 +464,16 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       guided: !torpedo, torpedo, age: 0,
     });
     this.lastMunition = this.bombs[this.bombs.length-1];
-    this.engagement?.message(torpedo?store.away:`PAVEWAY AWAY · ${this.engagement.followHint()} · L FOR THE LASER`);
+    const e = this.engagement;
+    if (e && torpedo) e.message(store.away);
+    else if (e) {
+      // L is a switch, so it is only asked for while the laser is off; the follow tip is told once a flight.
+      const said = ['PAVEWAY AWAY'];
+      if (!e.touch && !e.laser.active) said.push('PRESS L FOR THE LASER');
+      if (!this.followTold) said.push(e.followHint());
+      this.followTold = true;
+      e.message(said.join(' · '));
+    }
     return true;
   }
 
@@ -560,7 +569,6 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
         if (this.reload[kind] >= seconds) {
           flight[kind] = capacity; this.reload[kind] = 0;
           if (kind === 'bombs') this.engagement?.aircraft.resetStores();
-          this.engagement?.message(kind === 'bombs' ? flight.spec.store.reloaded : 'GUN RELOADED');
         }
       } else this.reload[kind] = 0;
     }
@@ -822,6 +830,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.craterMesh.count = 0;
     this.rangeHit = 0;
     this.bombsSpent = false;
+    this.followTold = false;
     this.hitFlash = 0;
     this.killEvents.length = 0;
     for (const target of this.targets) {

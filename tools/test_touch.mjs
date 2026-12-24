@@ -198,8 +198,8 @@ globalThis.document ||= new EventTarget();
   // The seeker cap's two lines: the legend carries the state and the numeral line is always a
   // number. Every row of the table in spec section 3.10.
   const s = { enabled: false, warm: 0, locked: false, target: null };
-  assert.deepEqual(seekerParts(s, 0, 5), { legend: 'SEEKER', value: '15', state: 'dim' },
-    'reloading keeps the SEEKER legend and puts a bare number on the value line');
+  assert.deepEqual(seekerParts(s, 0, 5), { legend: 'SEEKER', value: '15 s', state: 'dim' },
+    'reloading keeps the SEEKER legend and puts seconds on the value line');
   assert.deepEqual(seekerParts(s, 2), { legend: 'SEEKER', value: '2', state: 'resting' });
   s.enabled = true;
   assert.deepEqual(seekerParts(s, 2), { legend: 'WARMING', value: '2', state: 'warming' });
@@ -221,7 +221,7 @@ globalThis.document ||= new EventTarget();
 
 {
   // The vocabulary is a ceiling, so a future state word cannot be added that will not fit: eight
-  // glyphs on a cap legend, five on a gate legend, three on any numeral the render can produce.
+  // glyphs on a cap legend, five on a gate legend, three on a count and four on a countdown ("25 s").
   for (const legend of CAP_LEGENDS) assert(legend.length <= 8, `cap legend ${legend} is over 8 glyphs`);
   for (const gate of Object.values(GATE_LEGENDS)) assert(gate.length <= 5, `gate legend ${gate} is over 5 glyphs`);
   // The legends seekerParts can emit are the same list, so render() cannot mint one quietly.
@@ -234,7 +234,7 @@ globalThis.document ||= new EventTarget();
           for (const remaining of [0, 1, 2]) {
             const parts = seekerParts(seeker, remaining, 0);
             assert(CAP_LEGENDS.includes(parts.legend), `${parts.legend} is not in CAP_LEGENDS`);
-            assert(parts.value.length <= 3, `seeker numeral ${parts.value} is over 3 glyphs`);
+            assert(parts.value.length <= 4, `seeker numeral ${parts.value} is over 4 glyphs`);
           }
         }
       }
@@ -243,7 +243,7 @@ globalThis.document ||= new EventTarget();
   // The three countdowns, over their whole run, and the fullest magazine.
   for (let elapsed = 0; elapsed <= 25; elapsed += 0.25) {
     for (const seconds of [12, 25, 20]) {
-      assert(countdown(seconds, elapsed).length <= 3, `countdown ${seconds} at ${elapsed} is over 3 glyphs`);
+      assert(`${countdown(seconds, elapsed)} s`.length <= 4, `countdown ${seconds} at ${elapsed} is over 4 glyphs`);
     }
   }
   for (const numeral of [150, 4, 2, 0, 112]) {

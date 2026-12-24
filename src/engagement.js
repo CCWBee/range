@@ -111,6 +111,8 @@ export function predictBombImpact(position, velocity, laser) {
   return null;
 }
 
+const LASER_ON='LASER ON · KEEP THE TARGET IN SIGHT';
+
 export class Engagement {
   constructor(library,scene,effects,aircraft,audio) {
     this.library=library;this.scene=scene;this.effects=effects;this.aircraft=aircraft;this.audio=audio;
@@ -131,7 +133,7 @@ export class Engagement {
       this.airTargets.push({route,rotors,span:route.span,kind:'air',name:route.name,mesh,position:mesh.position,velocity:V3(),engine:route.heat,throttle:.9,afterburner:false,hp:route.hp,maxHp:route.hp,destroyed:false,age:0,fall:V3()});
     }
     effects.engagement=this;
-    for(const [i,t] of effects.targets.entries())Object.assign(t,{kind:'ground',name:t.name||`RANGE ${i+1}`,maxHp:t.maxHp||3});
+    for(const [i,t] of effects.targets.entries())Object.assign(t,{kind:'ground',name:t.name||`TARGET ${i+1}`,maxHp:t.maxHp||3});
     this.reset();
   }
 
@@ -139,7 +141,9 @@ export class Engagement {
   // How to follow a munition on this tier: hold U on a keyboard, keep holding the cap on the phone.
   // main.js sets touch when the phone layer exists; notices are upper case on both tiers.
   followHint(){return this.touch?'HOLD THE CAP TO FOLLOW':'HOLD U TO FOLLOW';}
-  toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;this.message(s.enabled?'SEEKER WARMING':'SEEKER OFF');}
+  toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;}
+  // Off says nothing of its own; a notice still saying it is on goes with it.
+  laserOff(){this.laser.active=false;if(this.notice===LASER_ON)this.noticeTime=0;}
   select(flight,aim){
     const axis=aim?.direction||flight.basis().forward;
     const choices=[...this.airTargets,...this.effects.targets].filter(t=>!t.destroyed&&clearSight(flight.position,t.position));
@@ -148,20 +152,22 @@ export class Engagement {
   }
   designate(flight,aim){
     if(!flight.spec.designator){this.laser.active=false;this.message(flight.spec.text.noDesignator);return;}
-    if(this.laser.active){this.laser.active=false;this.message('LASER OFF');return;}
+    if(this.laser.active){this.laserOff();return;}
     const axis=aim?.direction||flight.basis().forward;
     let target=this.selected?.kind==='ground'&&!this.selected.destroyed?this.selected:null;
     if(!target)target=this.effects.targets.filter(t=>!t.destroyed).sort((a,b)=>axis.dot(b.position.clone().sub(flight.position).normalize())-axis.dot(a.position.clone().sub(flight.position).normalize()))[0];
-    if(!target||target.position.distanceTo(flight.position)>6500||!clearSight(flight.position,target.position)) {this.message('DESIGNATOR HAS NO LINE OF SIGHT');return;}
+    const refused=!target?'NO TARGET':target.position.distanceTo(flight.position)>6500?'OUT OF LASER RANGE':
+      !clearSight(flight.position,target.position)?'TARGET HIDDEN':null;
+    if(refused){this.message(refused);return;}
     this.selected=target;this.laser.target=target;this.laser.point.copy(target.position).add(V3(0,1,0));this.laser.active=true;
-    this.message('LASER ON · MAINTAIN LINE OF SIGHT');
+    this.message(LASER_ON);
   }
   launch(flight){
     if(flight.spec.rockets)return this.launchRocket(flight);
     const s=this.seeker;
     if(flight.onGround||flight.crashed||flight.velocity.length()<45){this.message('LAUNCH INHIBITED');return false;}
-    if(this.remaining<=0){this.message('MISSILES EXPENDED');return false;}
-    if(!s.locked||!s.target){this.message('NO HEAT LOCK');return false;}
+    if(this.remaining<=0){this.message('MISSILES RELOADING');return false;}
+    if(!s.locked||!s.target){this.message('NO LOCK');return false;}
     const mesh=this.library.asset('asraam');
     const position=this.aircraft.releaseMissile(2-this.remaining);mesh.position.copy(position);mesh.quaternion.copy(flight.attitude);this.scene.add(mesh);
     this.missiles.push({mesh,position:mesh.position,velocity:flight.velocity.clone().addScaledVector(flight.basis().forward,30),target:s.target,age:0,trail:0});
@@ -181,11 +187,11 @@ export class Engagement {
   update(dt,flight,aim){
     if(flight.spec.rockets&&this.rocketsRemaining===0&&!flight.crashed){
       this.rocketReload=(this.rocketReload||0)+dt;
-      if(this.rocketReload>=20){this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets();this.message('ROCKETS RELOADED');}
+      if(this.rocketReload>=20){this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets();}
     }
     if (this.remaining === 0 && !flight.crashed) {
       this.reloadTime = (this.reloadTime || 0) + dt;
-      if (this.reloadTime >= 20) { this.remaining=2; this.reloadTime=0; this.aircraft.resetMissiles(); this.message('MISSILES RELOADED'); }
+      if (this.reloadTime >= 20) { this.remaining=2; this.reloadTime=0; this.aircraft.resetMissiles(); }
     }
     this.elapsed+=dt;this.noticeTime=Math.max(0,this.noticeTime-dt);
     for(const target of this.airTargets) {
@@ -250,13 +256,18 @@ export class Engagement {
       }
       if(target!==s.target)s.dwell=0;
       s.target=target;s.dwell=target&&s.warm===1?Math.min(1,s.dwell+dt/.65):0;s.locked=s.dwell===1;
-      s.status=s.warm<1?'SEEKER WARMING':s.locked?'HEAT LOCK':target?'ACQUIRING':
-        visible?'IR TOO WEAK · CLOSE OR CHANGE ASPECT':inCone?'TARGET MASKED':'NO SEEKER CONTACT';
+      // The key is named only where there is one and pressing it would fire.
+      const fires=!this.touch&&!flight.onGround&&this.remaining>0&&flight.velocity.length()>=45;
+      s.status=s.warm<1?'SEEKER WARMING':s.locked?(fires?'LOCKED. PRESS 5 TO FIRE.':'LOCKED'):target?'LOCKING':
+        visible?'WEAK HEAT SIGNAL. GET CLOSER OR FLY BEHIND THE TARGET.':inCone?'TARGET HIDDEN':'NO TARGET';
       if(target)s.direction.copy(target.position).sub(flight.position).normalize();
     }
-    // A destroyed target frees the designator for the next one. The phone's cap works the laser itself, so it is not told.
-    if(this.laser.active&&this.laser.target?.destroyed){this.laser.active=false;if(!this.touch)this.message('LASER OFF');}
-    if(this.laser.active && (!clearSight(flight.position,this.laser.point)||flight.position.distanceTo(this.laser.point)>7000)) {this.laser.active=false;this.message('LASER MASKED');}
+    // A destroyed target frees the designator for the next one.
+    if(this.laser.active&&this.laser.target?.destroyed)this.laserOff();
+    if(this.laser.active){
+      const lost=flight.position.distanceTo(this.laser.point)>7000?'OUT OF RANGE':clearSight(flight.position,this.laser.point)?null:'TARGET HIDDEN';
+      if(lost){this.laser.active=false;this.message(`LASER LOST: ${lost}`);}
+    }
     for(let i=this.missiles.length-1;i>=0;i--){
       const m=this.missiles[i],before=_before.copy(m.position);
       (m.previousPosition ||= V3()).copy(before);

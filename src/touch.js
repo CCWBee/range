@@ -85,7 +85,7 @@ export function aimFromTilt(flight, azimuth, elevation) {
 
 // The one label of the seeker button, from the engagement state.
 export function seekerLabel(seeker, remaining, reloadTime = 0) {
-  if (remaining <= 0) return `RELOAD ${Math.max(1, Math.ceil(20 - reloadTime))}`;
+  if (remaining <= 0) return `RELOAD ${countdown(20, reloadTime)}`;
   if (!seeker.enabled) return 'SEEKER';
   if (seeker.warm < 1) return 'WARMING';
   if (seeker.locked) return 'FIRE';
@@ -97,7 +97,7 @@ export function seekerLabel(seeker, remaining, reloadTime = 0) {
 // each part goes on and which class the cap takes, so the numeral line is always a number.
 export function seekerParts(seeker, remaining, reloadTime = 0) {
   const label = seekerLabel(seeker, remaining, reloadTime);
-  if (label.startsWith('RELOAD')) return { legend: 'SEEKER', value: label.slice(7), state: 'dim' };
+  if (label.startsWith('RELOAD')) return { legend: 'SEEKER', value: `${label.slice(7)} s`, state: 'dim' };
   if (label === 'FIRE') return { legend: 'FIRE', value: String(remaining), state: 'locked' };
   if (label === 'SEEKER') return { legend: 'SEEKER', value: String(remaining), state: 'resting' };
   return { legend: label, value: String(remaining), state: label === 'WARMING' ? 'warming' : 'lit' };
@@ -108,7 +108,7 @@ export function autoGear(flight) {
   if (flight.onGround || flight.crashed) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z);
   if (flight.gear && flight.airborneTime > 3 && agl > 50 && flight.verticalSpeed > 0) flight.gear = false;
-  else if (!flight.gear && agl < 200 && flight.ias < 110 && flight.verticalSpeed < 0) flight.gear = true;
+  else if (!flight.gear && agl < 200 && flight.ias < flight.spec.gearSpeed / 3.6 && flight.verticalSpeed < 0) flight.gear = true;
   return flight.gear;
 }
 
@@ -355,7 +355,7 @@ export class Touch {
     if (this.input.paused) this.endSlide();
     if (!this.sensors && this.armed && !this.fallbackNoted && performance.now() - this.armed > SENSOR_WAIT) {
       this.fallbackNoted = true;
-      this.fire('notice', 'NO SENSORS · DRAG TO AIM');
+      this.fire('notice', 'TILT UNAVAILABLE. DRAG TO AIM.');
     }
     if (flight.crashed || (flight.landed && flight.onGround)) this.markFlown();
   }
@@ -385,13 +385,27 @@ export class Touch {
   // carries a number. Only changed strings touch the DOM.
   render(flight, effects, engagement) {
     const set = (key, element, text) => { if (this.labels[key] !== text) { this.labels[key] = text; element.textContent = text; } };
-    set('gun', this.el.gunValue, flight.rounds > 0 ? String(flight.rounds) : countdown(12, effects.reload?.rounds));
-    set('bomb', this.el.bombValue, flight.bombs > 0 ? String(flight.bombs) : countdown(25, effects.reload?.bombs));
+    // A spent store's cap counts its seconds, with a unit so that they do not read as rounds.
+    const left = (total, elapsed) => `${countdown(total, elapsed)} s`;
+    set('gun', this.el.gunValue, flight.rounds > 0 ? String(flight.rounds) : left(12, effects.reload?.rounds));
+    set('bomb', this.el.bombValue, flight.bombs > 0 ? String(flight.bombs) : left(25, effects.reload?.bombs));
     // The rocket cap reloads like every other store: dimmed, with the amber countdown.
-    const seeker = flight.spec.rockets ? {legend:'ROCKET',value:engagement.rocketsRemaining>0?String(engagement.rocketsRemaining):countdown(20,engagement.rocketReload),state:engagement.rocketsRemaining>0?'resting':'dim'} : seekerParts(engagement.seeker, engagement.remaining, engagement.reloadTime || 0);
+    const seeker = flight.spec.rockets ? {legend:'ROCKET',value:engagement.rocketsRemaining>0?String(engagement.rocketsRemaining):left(20,engagement.rocketReload),state:engagement.rocketsRemaining>0?'resting':'dim'} : seekerParts(engagement.seeker, engagement.remaining, engagement.reloadTime || 0);
     this.el.bomb.querySelector('.name').textContent=flight.spec.store.name;
     set('seekerName', this.el.seekerName, seeker.legend);
     set('seekerValue', this.el.seekerValue, seeker.value);
+    // Spoken, a reloading cap says which weapon it is and that the figure is time.
+    const spoken = (key, element, name, value) => {
+      const seconds = value.endsWith(' s') ? Number(value.slice(0, -2)) : 0;
+      const text = seconds ? `${name}, reloading, ${seconds} second${seconds === 1 ? '' : 's'}.` : '';
+      if ((this.labels[key] || '') === text) return;
+      this.labels[key] = text;
+      if (text) element.setAttribute('aria-label', text); else element.removeAttribute('aria-label');
+    };
+    const store = flight.spec.store.name;
+    spoken('gunSpoken', this.el.gun, 'Gun', flight.rounds > 0 ? '' : left(12, effects.reload?.rounds));
+    spoken('bombSpoken', this.el.bomb, store[0] + store.slice(1).toLowerCase(), flight.bombs > 0 ? '' : left(25, effects.reload?.bombs));
+    spoken('seekerSpoken', this.el.seeker, flight.spec.rockets ? 'Rocket' : 'Missile', seeker.value);
     const locked = seeker.state === 'locked';
     if (locked && !this.wasLocked) navigator.vibrate?.(8);
     this.wasLocked = locked;
@@ -445,7 +459,8 @@ export class Touch {
     if (paused || flight.crashed) return silent;
     const speed = flight.velocity.length(), knots = flight.ias * 1.94384;
     if (flight.landed && flight.onGround) {
-      return speed > 4 ? say('Throttle to idle for the brakes.') : say('Tap to fly again.');
+      // Stopped, the screen in the middle says so.
+      return speed > 4 ? say('Throttle to idle for the brakes.') : silent;
     }
     if (flight.onGround) {
       if (speed < 3) return coach('Slide the throttle up.');
@@ -453,10 +468,11 @@ export class Touch {
       if (flight.ias < 1.12 * flight.stallSpeed * 0.93) return coach('Tilt to keep it straight.');
       return coach('Pull the phone towards you.');
     }
-    if (!this.sensors && this.fallbackNoted && flight.airborneTime < 8) return say('NO SENSORS · DRAG TO AIM', 'notice');
+    // The stall comes before everything else said in the air. Without a tilt there is no phone to tilt.
+    if (stallWarning(flight, instructor)) return say(this.sensors ? 'STALL. TILT THE PHONE FORWARDS.' : 'STALL. LOWER THE NOSE.', 'warning');
+    if (!this.sensors && this.fallbackNoted && flight.airborneTime < 8) return say('TILT UNAVAILABLE. DRAG TO AIM.', 'notice');
     // The gear comes up by itself and the retraction asked for nothing, so this branch is silent.
     if (flight.gear && flight.airborneTime < 6) return silent;
-    if (stallWarning(flight, instructor) || flight.alpha > 0.28 + flight.alphaShift) return say('HIGH ALPHA · PUSH THE PHONE AWAY', 'warning');
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
     if (watching) return silent;
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
@@ -465,7 +481,7 @@ export class Touch {
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (returnLeg(flight, effects)) {
       const height = flight.position.y;
-      if (!flight.gear && height < 700) return say('Slow to 400 km/h for the gear.');
+      if (!flight.gear && height < 700) return say(`Slow to ${flight.spec.gearSpeed} km/h for the gear.`);
       if (flight.gear && height < 60) return say('Level the phone and let it settle.');
       return say('Throttle back to descend.');
     }

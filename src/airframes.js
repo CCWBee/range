@@ -41,14 +41,18 @@
 //                 them 400 m ahead, otherwise one shot leaves the nose along the line of flight.
 //                 `ports` are the ends of the modelled barrels, where a wing gun's shots are drawn from
 //   store         the heavy store on keys 2 and 3: its cap's `name`, its mesh `asset`, whether it
-//                 is a `torpedo` (unguided, called by its own name) or a laser-guided Paveway, and
-//                 the `reloaded` notice
+//                 is a `torpedo` (unguided, called by its own name, with its own `away` notice) or a
+//                 laser-guided Paveway
 //   designator    carries a laser designator, so L and the PAVEWAY cap designate
 //   rockets       fires RP-3 rockets in place of the heat-seeking missile
 //   separateModel its mesh is a group of its own, not the Typhoon's parts (src/aircraft.js)
 //   keepInPicture the chase camera tilts in a hard turn to hold the aircraft inside the picture
 //   skins         the intro's grey and heritage skin switch applies
-//   help          the desktop help sheet's wording for the weapon keys
+//   gearSpeed     km/h: the speed both tiers give for lowering the gear, and below which the phone's
+//                 gear comes down by itself. The model sets no gear limit, so this is advice, kept above
+//                 the airframe's approach speed
+//   help          the desktop help sheet's wording for the weapon keys; `seeker` is null where Alt + X
+//                 does what the missile key does, and the two share one row
 //   text          the notices that name the aircraft
 
 const TYPHOON_MASS = { base: 14200, perBomb: 250 };
@@ -61,6 +65,7 @@ export const SPECS = {
     bombs: 4,
     rounds: 150,
     mass: TYPHOON_MASS,
+    gearSpeed: 335,
     cd0: 0.021,
     aero: {
       area: 51.2, span: 10.95, chord: 4.7,
@@ -92,7 +97,7 @@ export const SPECS = {
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
     },
     gun: { period: 0.065, speed: 1020, muzzles: [0], wing: false },
-    store: { name: 'PAVEWAY', asset: 'bomb', torpedo: false, reloaded: 'PAVEWAYS RELOADED', away: null },
+    store: { name: 'PAVEWAY', asset: 'bomb', torpedo: false, away: null },
     designator: true,
     rockets: false,
     separateModel: false,
@@ -101,8 +106,8 @@ export const SPECS = {
     help: {
       gun: '27 mm cannon',
       bomb: 'Release Paveway',
-      seeker: 'Heat-seeking missile sensor on / off',
-      missile: 'Launch locked heat-seeking missile',
+      seeker: 'Switch the missile seeker on or off',
+      missile: 'Fire a locked missile',
     },
     text: { noDesignator: null },
   },
@@ -120,6 +125,7 @@ export const SPECS = {
     // coefficients assume stalls at 21,200 lb of about 115 kt clean (not a confirmed figure), 105 kt with the
     // flaps and wheels down. The lift slope is the lifting-line value for the wing's aspect ratio of
     // 5.45, and the derivatives are ordinary ones for a straight-winged, tailed propeller aircraft.
+    gearSpeed: 290,
     cd0: 0.0275,
     aero: {
       area: 33.0, span: 13.41, chord: 2.46,
@@ -154,7 +160,7 @@ export const SPECS = {
     },
     gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true,
       ports: [[-2.89, -0.539, -1.355], [-2.33, -0.567, -1.424], [2.33, -0.567, -1.424], [2.89, -0.539, -1.355]] },
-    store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, reloaded: 'TORPEDO RELOADED', away: 'TORPEDO AWAY' },
+    store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, away: 'TORPEDO AWAY' },
     designator: false,
     rockets: true,
     separateModel: true,
@@ -163,10 +169,10 @@ export const SPECS = {
     help: {
       gun: 'Four wing-mounted Hispano cannons',
       bomb: 'Release torpedo, low and level over water',
-      seeker: 'Fire RP-3 rocket',
-      missile: 'Fire RP-3 rocket, no lock needed',
+      seeker: null,
+      missile: 'Fire a rocket',
     },
-    text: { noDesignator: 'NO DESIGNATOR ON THE WYVERN' },
+    text: { noDesignator: 'NO LASER ON THE WYVERN' },
   },
 };
 

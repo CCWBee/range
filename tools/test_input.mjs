@@ -26,51 +26,44 @@ function stage() {
   };
   return { canvas, send, listeners, input: new Input(canvas) };
 }
-const button = (text) => {
-  const attributes = {};
-  return { textContent: text, attributes, setAttribute(name, value) { attributes[name] = value; }, onclick: null };
-};
+const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the sound button carries no pressed state'); }, onclick: null });
 
 {
   const { input, send } = stage();
-  const audio = new Audio(), desktop = button('SOUND ON'), phone = button('SOUND ON');
+  const audio = new Audio(), desktop = button('MUTE'), phone = button('MUTE');
   bindSound(audio, input, [desktop, phone]);
   input.running = true;
   assert.equal(audio.muted, false);
+  const both = (text, why) => { for (const b of [desktop, phone]) assert.equal(b.textContent, text, why); };
 
   send('keydown', { code: 'KeyM' });
   assert.equal(audio.muted, true, 'M mutes');
-  for (const b of [desktop, phone]) {
-    assert.equal(b.attributes['aria-pressed'], 'false', 'aria-pressed follows the sound, false when muted');
-    assert.equal(b.textContent, 'SOUND OFF', 'both buttons carry the state in words');
-  }
+  both('UNMUTE', 'muted, both buttons offer to unmute');
   send('keydown', { code: 'KeyM' });
   assert.equal(audio.muted, false, 'M again unmutes');
-  assert.equal(desktop.attributes['aria-pressed'], 'true');
-  assert.equal(phone.attributes['aria-pressed'], 'true');
-  assert.equal(phone.textContent, 'SOUND ON');
+  both('MUTE');
 
   // The buttons drive the same state, and the key sees what a click did.
   phone.onclick();
   assert.equal(audio.muted, true, 'the phone cap mutes');
-  assert.equal(desktop.attributes['aria-pressed'], 'false', 'and the desktop button follows');
+  both('UNMUTE', 'and the desktop button follows');
   send('keydown', { code: 'KeyM' });
   assert.equal(audio.muted, false, 'M undoes a click');
   desktop.onclick();
   assert.equal(audio.muted, true, 'the desktop button mutes');
-  assert.equal(phone.textContent, 'SOUND OFF', 'and the phone cap follows');
+  both('UNMUTE', 'and the phone cap follows');
 
   // A held key repeating must not flicker the state.
   send('keydown', { code: 'KeyM', repeat: true });
   assert.equal(audio.muted, true, 'a repeat event does nothing');
-  pass('the M key and both buttons share one sound state, with aria-pressed', {});
+  pass('the M key and both buttons share one sound state, each saying what a press does', {});
 }
 
 {
   // The key is the sortie's: on the intro it does nothing, as every other action key.
   const { input, send } = stage();
   const audio = new Audio();
-  bindSound(audio, input, [button('SOUND ON')]);
+  bindSound(audio, input, [button('MUTE')]);
   send('keydown', { code: 'KeyM' });
   assert.equal(audio.muted, false, 'M on the intro does not mute');
   pass('M is ignored before the sortie runs', {});
@@ -177,4 +170,39 @@ const button = (text) => {
   send('mousemove', { movementX: 50, movementY: 20 });
   assert.equal(input.pendingMouse.lengthSq(), 0);
   pass('a mouse over the touch layer steers only by dragging', {});
+}
+
+{
+  // A stop screen takes the cursor without pausing, and a click on the view leaves it alone.
+  const { canvas, input, send } = stage();
+  const edges = [];
+  input.on('pause', (value) => edges.push(value));
+  input.running = true;
+  let asked = 0;
+  canvas.requestPointerLock = () => { asked++; document.pointerLockElement = canvas; send('pointerlockchange'); };
+  document.exitPointerLock = () => { document.pointerLockElement = null; send('pointerlockchange'); };
+  input.requestLock(); asked = 0;
+  input.gunHeld = true;
+  input.release();
+  assert.equal(input.locked, false, 'the cursor is back');
+  assert.equal(input.paused, false, 'and the sortie runs on');
+  assert.equal(input.gunHeld, false, 'with the trigger let go');
+  send('mousedown', { button: 0 });
+  assert.equal(asked, 0, 'a click that misses a button takes no lock');
+  // Space and Tab are the buttons' while the screen has the cursor.
+  assert.equal(send('keydown', { code: 'Tab' }).defaultPrevented, false);
+  assert.equal(send('keydown', { code: 'Space' }).defaultPrevented, false);
+  // The answer: a new sortie, then the controls.
+  input.restore(); input.requestLock();
+  assert(input.locked && !input.released && !input.stopScreen && !input.paused);
+  assert.deepEqual(edges, [], 'no pause was seen or heard');
+  // With the lock ordinary again, losing it pauses.
+  document.exitPointerLock();
+  assert.equal(input.paused, true);
+  // A refused lock after FLY AGAIN lands on the pause screen, which has RESUME.
+  input.setPaused(false); input.release(); input.restore();
+  canvas.requestPointerLock = () => Promise.reject(new Error('refused'));
+  input.requestLock(); await Promise.resolve(); await Promise.resolve();
+  assert.equal(input.paused, true, 'refused, it pauses');
+  pass('a stop screen gives the cursor back and takes the controls again when answered', {});
 }

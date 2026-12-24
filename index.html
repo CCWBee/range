@@ -2,10 +2,10 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#141b20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>RANGE</title><meta name="description" content="Fly around Jersey, see the sights and blow up practice targets. A self-contained flight demo.">
+<title>RANGE</title><meta name="description" content="Fly around Jersey, see the sights and blow up practice targets.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="RANGE">
-<meta property="og:description" content="Fly around Jersey, see the sights and blow up practice targets. A self-contained flight demo.">
+<meta property="og:description" content="Fly around Jersey, see the sights and blow up practice targets.">
 <meta property="og:url" content="https://range.charlesbee.org/">
 <meta property="og:site_name" content="RANGE">
 <meta property="og:locale" content="en_GB">
@@ -21,7 +21,7 @@
 <meta property="og:video:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RANGE">
-<meta name="twitter:description" content="Fly around Jersey, see the sights and blow up practice targets. A self-contained flight demo.">
+<meta name="twitter:description" content="Fly around Jersey, see the sights and blow up practice targets.">
 <meta name="twitter:image" content="https://range.charlesbee.org/social/og-range-card-2026-11-02.jpg">
 <meta name="twitter:image:alt" content="Silhouette of a Eurofighter Typhoon flying low over a calm sea at dusk; RANGE in spaced capitals, top left.">
 <link rel="icon" type="image/svg+xml" href="assets/icon/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png">
@@ -65,15 +65,15 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
 #flightstate{position:absolute;bottom:116px;left:34px;display:flex;gap:26px;font-size:12px;letter-spacing:.1em;color:var(--ink)}
 #flightstate i{font-style:normal;font-weight:500;color:var(--ink-3);margin-right:7px}
 #systems{position:absolute;bottom:36px;right:34px;font-size:12px;line-height:1.9;text-align:right;letter-spacing:.05em;color:var(--ink)}
-#instructor{color:var(--advisory)}
-#instructor.stall-warning{color:var(--lock);animation:stall-flash .7s steps(2,end) infinite}
 @keyframes stall-flash{50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){#instructor.stall-warning{animation:none}}
 /* Never wider than the room left of #systems (380 px at the right inset, plus a 20 px gap). */
 #hint{position:absolute;bottom:157px;left:34px;font-size:15px;color:var(--ink);max-width:min(620px,calc(100vw - 468px));line-height:1.6}
 /* The aircraft's voice on the desktop too: notices in capitals and the advisory amber, the
    instructor in sentence-case ink (DESIGN.md: capitals are the aircraft). */
 #hint.notice{font-size:12px;font-weight:500;letter-spacing:.13em;color:var(--advisory)}
+#hint.warning{font-size:15px;font-weight:500;letter-spacing:.13em;color:var(--lock);animation:stall-flash .7s steps(2,end) infinite}
+@media(prefers-reduced-motion:reduce){#hint.warning{animation:none}}
+#weapons{white-space:pre-line}
 #markers{position:absolute;inset:0;pointer-events:none}
 #help{position:absolute;top:100px;right:30px;width:320px;padding:22px;font-size:14px;line-height:1.8}
 #help p{margin:0 0 14px;color:var(--ink-2)}
@@ -94,7 +94,15 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
    stop veil was the one control on either tier outside the material. */
 #status .key{display:inline-flex;align-items:center;justify-content:center;margin:22px 0 0;padding:0 18px;
  min-height:44px;font-size:13px;font-weight:500;letter-spacing:.16em;line-height:1;pointer-events:auto}
+/* Two buttons side by side, the screen's own action the larger. */
+#status{width:max-content;max-width:100%}
+#status .actions{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:22px}
+#status .actions .key{flex-direction:row;gap:12px;margin:0;white-space:nowrap}
+#status .actions .main{min-width:180px;min-height:52px;font-size:16px}
+#status kbd{font:inherit;color:var(--advisory)}
 body:has(#returnMenu) #markers,body:has(#returnMenu) #hint{display:none}
+/* Stopped, there is nothing to pause; the row keeps its place. */
+body:has(#returnMenu) #pauseButton,body:has(#returnMenu) #pauseTouch{visibility:hidden}
 /* Paused, the whole screen dims to the stop veil, as it does on the touch build: the veil is #hud's
    own background so the render dims while the HUD text and the status line stay lit. */
 body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
@@ -113,7 +121,8 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 #error{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(420px,calc(100vw - 36px));
  padding:24px;line-height:1.5;font-size:15px;color:var(--ink);border-radius:15px;background:var(--light-panel),var(--panel-tint-opaque);
  box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 18px 44px var(--panel-drop)}
-#error p{margin:0 0 10px}#error .detail{color:var(--ink-2);font-size:13px}
+#error p{margin:0 0 10px}#error .detail{color:var(--ink-2);font-size:13px;margin:8px 0 0;overflow-wrap:anywhere}
+#error details{margin-top:14px}#error summary{cursor:pointer;font-size:13px;color:var(--ink-2)}
 #error .key{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;margin-top:6px;font-size:13px;font-weight:500;letter-spacing:.16em}
 #fps{color:var(--ink-3)}
 .target-mark{fill:#ec8874;stroke:#ec8874;stroke-width:2}
@@ -129,7 +138,7 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 #systems{max-width:380px;font-size:12px;line-height:2}
 /* The controls sheet is a glass panel, the same material as the touch cockpit's, sized wider on the
    desktop it lives on. */
-#help{width:min(390px,calc(100vw - 36px));max-height:calc(100vh - 250px);overflow:auto;border-radius:15px;
+#help{width:min(390px,calc(100vw - 36px));max-height:calc(100vh - 285px);overflow:auto;border-radius:15px;
  background:var(--light-panel),var(--panel-tint);
  box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 18px 44px var(--panel-drop);
  font-size:13px;line-height:1.4;padding:20px;scrollbar-width:thin;color:var(--ink)}
@@ -630,7 +639,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <video id="cover" src="assets/loading/loop.mp4" poster="assets/loading/poster.jpg" muted loop playsinline autoplay aria-hidden="true"></video>
 <script>/* reduced motion: the loop's first frame, held */if(matchMedia('(prefers-reduced-motion: reduce)').matches){const v=document.getElementById('cover');v.removeAttribute('autoplay');v.pause();}</script>
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">FLY TOWARDS THE MOUSE · HEADPHONES</small><small id="introTouch">TILT TO FLY · HEADPHONES</small></div>
+<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">MOVE THE MOUSE TO STEER</small><small id="introTouch">TILT TO FLY</small></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>
@@ -676,24 +685,23 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
  <div id="weaponState">WEAPONS READY</div>
  <div id="gear">GEAR DOWN</div>
  <div id="weapons"></div>
- <div id="instructor"></div>
  <div id="laserState" hidden></div>
  <div id="fps"></div>
 </div>
 <div id="hint">Click to take the controls. The aircraft flies towards the circle.</div>
 </div>
-<div id="buttons" class="hidden"><button id="sound" aria-pressed="true">SOUND ON</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
+<div id="buttons" class="hidden"><button id="sound">MUTE</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
 <div id="touch" class="hidden">
 <div id="quadrant" class="panel" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0" tabindex="0"><div id="throttleSlot"><div id="throttleTicks"></div><div id="throttleReheat"></div><div id="throttleFill"></div><div id="throttleTick"></div><div id="throttleLever"></div></div><span class="gate mil">MIL</span><span id="throttleLabel" class="gate idle">IDLE</span><span id="throttleValue">0</span></div>
 <div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button id="bombButton" class="key"><span class="name">PAVEWAY</span><span class="value">4</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
-<div id="touchTop"><button id="soundTouch" class="text" aria-pressed="true">SOUND ON</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
+<div id="touchTop"><button id="soundTouch" class="text">MUTE</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
 <div id="help" class="hidden">
-<p>Fly towards the circle. The aircraft turns its flight path to it, and the instructor keeps you off the stall.</p>
 <dl>
-<dt>Mouse</dt><dd>Aim through 360 degrees</dd>
+<dt>Mouse</dt><dd>Move the circle to steer</dd>
 <dt>Left mouse, Space</dt><dd id="gunHelp">27 mm cannon</dd>
 <dt>2 / 3</dt><dd id="bombHelp">Release Paveway</dd>
+<dt id="diamondKeys">Diamond</dt><dd id="diamondHelp">Where a bomb will land</dd>
 <dt>W / S</dt><dd>Pitch down / pull up</dd>
 <dt>Shift / Ctrl</dt><dd>Throttle up / down</dd>
 <dt>Ctrl at idle</dt><dd>Wheel brakes with gear down</dd>
@@ -704,13 +712,13 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <dt>B</dt><dd>Airbrake, wheel brakes</dd>
 <dt>End / 6 / T</dt><dd>Select target near aim</dd>
 <dt id="laserKeys">L / Num Lock / Delete</dt><dd id="laserHelp">Laser on / off</dd>
-<dt>Alt + X</dt><dd id="seekerHelp">Heat-seeking missile sensor on / off</dd>
-<dt>5 or /</dt><dd id="missileHelp">Launch locked heat-seeking missile</dd>
-<dt>Hold U</dt><dd>Follow last released munition</dd>
+<dt id="seekerKeys">Alt + X</dt><dd id="seekerHelp">Switch the missile seeker on or off</dd>
+<dt id="missileKeys">5 or /</dt><dd id="missileHelp">Fire a locked missile</dd>
+<dt>Hold U</dt><dd>Follow the last weapon you fired or dropped</dd>
 <dt>Hold Z / right mouse</dt><dd>Zoom</dd>
-<dt>`</dt><dd>Developer map camera: WASD move, Q/E down/up, Shift faster</dd>
+<dt>`</dt><dd>Map camera. Move with WASD, descend with Q, climb with E and hold Shift to move faster. Press ` to return.</dd>
 <dt>Hold C</dt><dd>Free look</dd>
-<dt>V</dt><dd>Chase distance</dd>
+<dt>V</dt><dd>Camera distance</dd>
 <dt>R</dt><dd>Restart sortie</dd>
 <dt>I / H</dt><dd>Show / hide controls</dd>
 <dt>P, Esc</dt><dd>Pause</dd>
@@ -729,7 +737,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
     last = Math.min(1, Math.max(last, fraction || 0));
     document.getElementById('loadingFill').style.width = (last * 100).toFixed(1) + '%';
     box.setAttribute('aria-valuenow', String(Math.round(last * 100)));
-    if (text) { document.getElementById('loadingStage').textContent = text; box.setAttribute('aria-valuetext', text); }
+    if (text && text !== box.getAttribute('data-stage')) { box.setAttribute('data-stage', text); console.info(text); }
   };
   function arrived(characters) { got += characters; window.RANGE_GAUGE(0.5 * got / total, 'LOADING · DATA'); }
   // Each data script is removed once it has run, so the page does not keep a second copy of the text.
@@ -755,13 +763,16 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
    main.js runs, when none of its own listeners exist: a script that did not load, or one the browser
    cannot read. main.js takes the watch over in its first lines. */
 (function () {
-  window.RANGE_FAILURE = function (message) {
+  // What the player can do, with the raw message folded away. No button where a reload cannot help.
+  window.RANGE_FAILURE = function (message, advice, reload) {
     document.getElementById('loading').classList.add('hidden');
     var box = document.getElementById('error');
     box.classList.remove('hidden');
-    box.innerHTML = '<p>RANGE could not start.</p><p class="detail"></p><button type="button" class="key" id="reloadPage">RELOAD</button>';
+    box.innerHTML = '<p></p>' + (reload === false ? '' : '<button type="button" class="key" id="reloadPage">RELOAD</button>')
+      + '<details><summary>Details</summary><p class="detail"></p></details>';
+    box.querySelector('p').textContent = advice || 'RANGE could not start. Reload the page.';
     box.querySelector('.detail').textContent = message;
-    document.getElementById('reloadPage').onclick = function () { location.reload(); };
+    if (reload !== false) document.getElementById('reloadPage').onclick = function () { location.reload(); };
   };
   window.RANGE_LOAD_ERROR = function (event) {
     // Captured, since a load error does not bubble. The loading film failing stops nothing.

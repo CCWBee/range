@@ -39,11 +39,20 @@ export const RANGE_LEG_RADIUS = 2600;
 // else to attack it with: a torpedo away still leaves the rockets. A reload on the way does not turn it back.
 export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || ((flight.bombs === 0 || !!effects.bombsSpent) && !flight.spec.rockets));
 
-// The stall warning both tiers give: stalled, or slow enough that the instructor is holding the nose
-// down. The height and sideways limits of the flying area are shared for the same reason.
+// The stall warning both tiers give: stalled, near the airframe's stalling angle, or slow enough that
+// the instructor is holding the nose down. The limits of the flying area are shared for the same reason.
 export const stallWarning = (flight, instructor) => !flight.onGround && !flight.crashed
-  && (flight.stall || (instructor?.state.stallGuard || 0) > .3);
+  && (flight.stall || flight.alpha > 0.28 + flight.alphaShift || (instructor?.state.stallGuard || 0) > .3);
 export const leavingBox = (flight) => Math.abs(flight.position.x) > 11000 || Math.abs(flight.position.z) > 12000;
+
+// The screen that stops the game in the middle: paused, lost or landed. `actions` are its buttons;
+// `main` marks the one the screen is for and `key` the keyboard key that does the same.
+export function stopScreen(title, detail, actions) {
+  const button = ({ id, label, key, main }) =>
+    `<button type="button" class="key${main ? ' main' : ''}" id="${id}">${label}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+  return `${title}${detail ? `<small>${detail}</small>` : ''}<div class="actions">${actions.map(button).join('')}</div>`;
+}
+export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
 
 // Label order: the selected target first, then the nearest.
 const byLabelRank = (a, b) => (b.selected - a.selected) || (a.distance - b.distance);
@@ -53,7 +62,7 @@ export class Hud {
     this.el = {
       hud: $('hud'), speed: $('speed'), alt: $('alt'), throttle: $('throttle'), heading: $('heading'),
       load: $('load'), aoa: $('aoa'), vs: $('vs'), mach: $('mach'),
-      gear: $('gear'), weapons: $('weapons'), instructor: $('instructor'), fps: $('fps'),
+      gear: $('gear'), weapons: $('weapons'), fps: $('fps'),
       hint: $('hint'), status: $('status'), help: $('help'),
       markers: $('markers'), reticle: $('reticle'), nose: $('nose'), fpm: $('fpm'),
       pipper: $('pipper'), bombAim: $('bombAim'),
@@ -62,7 +71,10 @@ export class Hud {
       weaponState: $('weaponState'), laserState: $('laserState'),
     };
     this.el.envelopeCircle = this.el.seekerEnvelope?.querySelector('circle');
-    this.crashShown = false;
+    // The sortie's end screen: 'lost', 'landed' or null.
+    this.end = null;
+    this.landingShown = false;
+    this.statusHtml = '';
     this.scratch = V3();
     // Per-frame scratch: world points, and one projected point for each guide that is placed
     // before the next projection. Target marks keep their own (see updateEngagement).
@@ -89,9 +101,9 @@ export class Hud {
     this.el.helpToggle.setAttribute('aria-expanded', String(!hidden));
   }
 
-  setStatus(html) { this.el.status.innerHTML = html || ''; }
+  setStatus(html) { this.statusHtml = html || ''; this.el.status.innerHTML = this.statusHtml; }
 
-  reset() { this.crashShown = false; this.setStatus(''); this.killTime = 0; this.killQueue = []; setHidden(this.el.killConfirmation, true); }
+  reset() { this.end = null; this.landingShown = false; this.setStatus(''); this.killTime = 0; this.killQueue = []; setHidden(this.el.killConfirmation, true); }
 
   updateKillConfirmation(dt, effects) {
     this.killQueue ||= [];
@@ -201,25 +213,41 @@ export class Hud {
     setText(el.gear, flight.gearPosition > 0.01 && flight.gearPosition < 0.99
       ? 'GEAR IN TRANSIT' : flight.gear ? 'GEAR DOWN' : 'GEAR UP');
     const engagement=effects.engagement;
-    // A spent store shows its reload in place of its count, under its own name, so the line never
-    // grows or wraps: "PAVEWAY RELOAD 23 S", not a "BOMBS 23s" suffix at the end.
+    // One row a store. A spent one shows its reload in place of its count: "PAVEWAY RELOAD 23 S".
     const count = (n, reload, total) => n > 0 ? n : `RELOAD ${Math.max(0, Math.ceil(total - (reload || 0)))} S`;
     const reload = effects.reload || {};
-    setText(el.weapons, flight.spec.rockets
-      ? `20 MM ${count(flight.rounds, reload.rounds, 12)} · TORPEDO ${count(flight.bombs, reload.bombs, 25)} · RP-3 ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`
-      : `27 MM ${count(flight.rounds, reload.rounds, 12)} · PAVEWAY ${count(flight.bombs, reload.bombs, 25)} · IR MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`);
-    const stalling = stallWarning(flight, instructor);
-    setText(el.instructor, stalling ? 'STALL · LOWER NOSE' : '');
-    el.instructor.classList.toggle('stall-warning',stalling);
+    setText(el.weapons, (flight.spec.rockets
+      ? [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `TORPEDO ${count(flight.bombs, reload.bombs, 25)}`, `ROCKETS ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`]
+      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `PAVEWAY ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`]
+    ).join('\n'));
 
-    this.updateHint(flight, input, effects, options);
+    this.updateHint(flight, input, effects, { ...options, instructor });
+    this.updateEnd(flight, options);
+  }
 
-    if (flight.crashed && !this.crashShown) {
-      this.crashShown = true;
-      const reason = CRASH_REASONS[flight.crashReason] || 'Aircraft lost';
-      this.setStatus(`AIRCRAFT LOST<small>${reason}. ${options.touch ? 'Tap to fly again.' : 'Press R to fly the sortie again.'}</small>`);
-      if (options.onCrash) options.onCrash();
-    }
+  // A lost aircraft and a finished landing stop in the middle of the screen with the same two buttons.
+  // The landing screen goes when the aircraft moves off again and waits for another flight to return.
+  updateEnd(flight, options) {
+    const speed = flight.velocity.length();
+    const landed = !!(flight.landed && flight.onGround);
+    if (!flight.onGround) this.landingShown = false;
+    let next = this.end;
+    if (flight.crashed) next = 'lost';
+    else if (next === 'lost' || (next === 'landed' && (!landed || speed > 4))) next = null;
+    else if (!next && landed && speed <= 4 && !this.landingShown) next = 'landed';
+    if (next !== this.end) {
+      this.end = next;
+      if (next === 'landed') this.landingShown = true;
+      if (next) { this.drawEnd(flight, options); options.onEnd?.(next); }
+      else { this.setStatus(''); options.onEndClear?.(); }
+    } else if (next && !this.statusHtml) this.drawEnd(flight, options);  // cleared by a resume or a restored view
+  }
+
+  drawEnd(flight, options) {
+    const lost = this.end === 'lost';
+    const again = { id: 'flyAgain', label: 'FLY AGAIN', key: options.touch ? '' : 'R', main: true };
+    this.setStatus(stopScreen(lost ? 'AIRCRAFT LOST' : 'LANDED',
+      lost ? `${CRASH_REASONS[flight.crashReason] || 'Cause unknown'}.` : '', [again, CHANGE_AIRCRAFT]));
   }
 
   // The hints walk the sortie: line up, reheat, rotate, gear, climb, coast, range, gun, bombs,
@@ -257,41 +285,35 @@ export class Hud {
       // The status block already says it; one instruction in one place, as on touch.
       hint = '';
     } else if (flight.landed && flight.onGround) {
-      hint = speed > 4
-        ? 'Down. Hold Ctrl to idle, then keep holding it for the wheel brakes.'
-        : 'Sortie complete, aircraft recovered. Press R to fly it again.';
+      // Stopped, the screen in the middle says so.
+      hint = speed > 4 ? 'Down. Hold Ctrl to idle, then keep holding it for the wheel brakes.' : '';
     } else if (flight.onGround && !flight.landed) {
-      if (speed < 3) hint = torpedo ? 'Hold Shift for full power. Use Q and E to keep straight.' : 'Line up on 08. Hold Shift to advance the throttle; reheat lights past 100 per cent.';
-      else if (flight.ias < vr * 0.93) hint = 'Accelerating. Keep straight with Q and E.';
+      if (speed < 3) hint = 'Line up on runway 08. Hold Shift for full power.';
+      else if (flight.ias < vr * 0.93) hint = 'Keep straight with Q and E.';
       else if (flight.ias < vr * 1.04) hint = `Rotate at ${Math.round(vr * 3.6 / 10) * 10} km/h: raise the circle above the centre and hold it there.`;
-      else hint = 'Airborne shortly. Press G once the wheels are clear.';
-    } else if (flight.stall || flight.alpha > 0.28 + flight.alphaShift) {
-      hint = 'High angle of attack. Lower the circle and let the speed build.';
+      else hint = 'Once airborne, press G to raise the gear.';
     } else if (leavingBox(flight)) {
-      hint = 'Leaving the coastal box. Turn back towards the airfield.';
+      hint = 'Turn back towards the airfield.';
     } else if (flight.gear && flight.position.y > 60 && !returnLeg(flight, effects)) {
-      hint = 'Press G to raise the gear, then climb away on the runway heading.';
+      hint = 'Press G to raise the gear, then climb straight ahead.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
-      hint = 'Over the range. Space fires the cannon; 5 or Alt + X fires a rocket.';
+      hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
-      hint = 'Range ahead. End selects a target; L designates it. Press 2 to release a Paveway.';
+      hint = 'Press T to select a target, L to switch on the laser and 2 to drop a Paveway.';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Bombs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (returnLeg(flight, effects)) {
       const height = flight.position.y;
-      if (!flight.gear && height < 700) hint = 'Gear down at 335 km/h with G, then hold the threshold in the circle.';
-      else if (flight.gear && height < 60) hint = 'Flare: bring the circle to the horizon and let the speed decay onto the runway.';
-      else hint = 'Return to runway 08. Descend on the approach bars, B slows you down.';
-    } else if (flight.position.x > 900) {
-      hint = 'Following the coast. Bank with the mouse or hold A and D.';
+      if (!flight.gear && height < 700) hint = `At ${flight.spec.gearSpeed} km/h, press G to lower the gear. Keep the runway threshold in the circle.`;
+      else if (flight.gear && height < 60) hint = 'Just before touchdown, raise the circle to the horizon.';
+      else hint = 'Return to runway 08. Follow the approach bars down. Press B to slow down.';
     } else {
-      hint = torpedo
-        ? `Fly the circle. The range is ${where(RANGE_CENTRE)}; drop the torpedo low and level towards the coaster.`
-        : `Fly the circle. The range is ${where(RANGE_CENTRE)}; the impact diamond shows where a bomb lands.`;
+      hint = `The range is ${where(RANGE_CENTRE)}.`;
+      if (torpedo && flight.bombs > 0) hint += ' Fly low and level towards the ship, then drop the torpedo.';
     }
     // Touch mode supplies its own wording for the same sortie, and its voice with it: the
-    // instructor is sentence case in the ink, the aircraft is upper case in the advisory amber,
-    // the stall flashes. One writer for the class and the string, so they cannot disagree.
+    // instructor is sentence case in the ink, the aircraft is upper case in the advisory amber.
+    // One writer for the class and the string, so they cannot disagree.
     if (options.hint !== undefined) hint = options.hint;
     // One writer for the class and the string on both tiers: the instructor speaks in sentence case
     // in the ink, the aircraft in capitals in the advisory amber (the notice voice).
@@ -299,9 +321,12 @@ export class Hud {
     let voice = options.touch ? options.hintVoice || '' : '';
     const notice = (text) => { hint = text; voice = 'notice'; };
     if(effects.engagement?.noticeTime>0) notice(effects.engagement.notice);
-    else if(input.freeLook&&!options.touch) notice('FREE LOOK · RELEASE C TO RETURN');
-    if(options.weaponView&&input.keys.has('KeyU')) notice('MUNITION VIEW · RELEASE U TO RETURN');
-    if(input.devCamera) notice('MAP CAMERA · WASD MOVE · Q/E DOWN/UP · SHIFT FASTER · ` RETURN');
+    if(input.devCamera) notice('MAP CAMERA');
+    // One stall warning, flashing, which nothing else replaces.
+    if (!options.paused && stallWarning(flight, options.instructor)) {
+      hint = options.hint !== undefined ? options.hint : 'STALL. LOWER THE NOSE.';
+      voice = 'warning';
+    }
     if (this.el.hint.className !== voice) this.el.hint.className = voice;
     setText(this.el.hint, hint);
   }
@@ -423,7 +448,7 @@ export class Hud {
       if(visible){
         const selected=t===e.selected,tick=8*t.hp/t.maxHp;
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
-        setText(g.children[2],`${(distance/1000).toFixed(2)} KM`);setAttr(g,'opacity',selected?'1':'.64');
+        setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
         const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*7+10;
         labelled.push(l);
       }
@@ -461,7 +486,7 @@ export class Hud {
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
     setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*innerHeight/2);
     const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
-    setText(el.weaponState,s.enabled?(s.status || 'NO SEEKER CONTACT'):e.laser.active?'LASER ON':'WEAPONS READY');
+    setText(el.weaponState,s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY');
     el.weaponState.classList.toggle('locked',s.locked);
     setText(el.laserState,'');
   }

@@ -44,6 +44,10 @@ export class Input {
     this.virtualLock = false;
     // While the view is unavailable a click must not take the controls back.
     this.suspended = false;
+    // A stop screen with buttons has the cursor. `released`: the page gave the lock back itself, so
+    // the sortie runs on. `stopScreen`: a click on the view takes no lock while the buttons stand.
+    this.released = false;
+    this.stopScreen = false;
     // While a sortie runs, leaving the page asks first. Ctrl is the throttle-down and brake key and
     // W lowers the nose, so a landing hand holds exactly the chord a browser reads as close tab, and
     // no page can cancel that one with preventDefault. The prompt is the only thing a page can do.
@@ -71,6 +75,18 @@ export class Input {
   }
 
   exitLock() { if (!this.virtualLock && this.locked) document.exitPointerLock(); }
+
+  // Give the cursor back for a screen with buttons, without pausing: the wreck goes on falling.
+  release() {
+    this.released = true;
+    this.stopScreen = true;
+    this.gunHeld = false;
+    this.zoomHeld = false;
+    this.exitLock();
+  }
+
+  // The stop screen is answered: a new sortie, or the menu.
+  restore() { this.released = false; this.stopScreen = false; }
 
   // Idempotent: calling it with the state it is already in does nothing.
   setPaused(value) {
@@ -113,7 +129,7 @@ export class Input {
       if (!this.locked) {
         // The click that takes the lock back is not a gun event, and the pause ends when the lock is
         // granted: a browser that refuses it leaves the pause screen and the silence as they were.
-        this.requestLock();
+        if (!this.stopScreen) this.requestLock();
         return;
       }
       if (event.button === 0) this.gunHeld = true;
@@ -146,8 +162,11 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       // A lock asked for just before the view was lost is handed back: the pause stays until a click.
       if (this.locked && this.suspended) this.exitLock();
-      else if (this.locked) this.setPaused(false);
-      else if (this.running) { this.gunHeld = false; this.zoomHeld = false; this.setPaused(true); }
+      else if (this.locked) { this.released = false; this.setPaused(false); }
+      else if (this.running) {
+        this.gunHeld = false; this.zoomHeld = false;
+        if (!this.released) this.setPaused(true);
+      }
     });
     document.addEventListener('pointerlockerror', () => { this.setPaused(true); });
 

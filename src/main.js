@@ -11,7 +11,7 @@ import { Effects } from './effects.js';
 import { ChaseCamera, MunitionCamera, WeaponCap, openSurface } from './camera.js';
 import { Rooftops } from './rooftops.js';
 import { Input } from './input.js';
-import { Hud } from './hud.js';
+import { Hud, stopScreen, CHANGE_AIRCRAFT } from './hud.js';
 import { Audio } from './audio.js';
 import { Post } from './post.js';
 import { Engagement } from './engagement.js';
@@ -51,9 +51,7 @@ try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
 } catch (error) {
   webglMissing = true;
-  $('loading')?.classList.add('hidden');
-  $('error').classList.remove('hidden');
-  $('error').textContent = 'RANGE needs WebGL 2. Open it in a browser with hardware acceleration enabled. ' + error.message;
+  window.RANGE_FAILURE(error.message, 'This browser cannot run RANGE. Turn on hardware acceleration in its settings, or try another browser.', false);
   throw error;
 }
 // The render tier: mobile in touch mode or when asked for (spec 2026-09-10 section 8).
@@ -258,6 +256,7 @@ function reset() {
   input.devCamera = false;
   input.devPosition = null;
   input.zoomHeld = false;
+  input.restore();
   weaponCap.release();
   munitionCamera.drop();
   touch?.reset();
@@ -270,16 +269,29 @@ function reset() {
 function setPauseUi(paused) {
   staged = false;
   shadowDirty = true;
-  $('pauseButton').textContent = paused ? 'RESUME · CLICK' : 'PAUSE · P';
   if (!running) return;
   audio.update(flight,paused);
   if(paused)audio.seeker(false,false,false);
   if (contextLost) return; // the graphics message stays until the view is back
-  const resume = touch?.active ? 'Tap to continue.' : 'Click the view to take the controls back.';
-  hud.setStatus(paused && !flight.crashed ? `PAUSED<small>${resume}</small><button id="returnMenu" type="button" class="key">CHANGE AIRCRAFT</button>` : '');
-  if ($('returnMenu')) $('returnMenu').onclick = returnToMenu;
-  if (flight.crashed) hud.crashShown = false;
+  if (hud.end) return; // the sortie's end screen stands, paused or not
+  if (!paused || flight.crashed) { hud.setStatus(''); return; }
+  const touching = !!touch?.active;
+  hud.setStatus(stopScreen('PAUSED', touching ? 'Tap to continue.' : '',
+    touching ? [CHANGE_AIRCRAFT] : [{ id: 'resume', label: 'RESUME', main: true }, CHANGE_AIRCRAFT]));
+  $('resume')?.focus();
 }
+
+// A new sortie from a stop screen or the R key, with the controls taken back if the screen had them.
+function flyAgain() {
+  reset();
+  input.requestLock();
+}
+
+// The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
+const STOP_ACTIONS = { resume: () => input.requestLock(), flyAgain, returnMenu: returnToMenu };
+$('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
+// A key still held when a button takes the focus must not press it.
+$('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
 
 function returnToMenu() {
   running = false;
@@ -314,9 +326,9 @@ input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(fl
 input.on('missile',()=>{if(armed())engagement.launch(flight);});
 input.on('target',()=>{if(armed())engagement.select(flight,input.aimState);});
 input.on('laser',()=>{if(armed())engagement.designate(flight,input.aimState);});
-input.on('restart', () => { if (!contextLost) reset(); });
+input.on('restart', () => { if (contextLost) return; if (input.released) flyAgain(); else reset(); });
 input.on('help', () => hud.toggleHelp());
-input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); engagement.message(input.devCamera ? 'MAP CAMERA · WASD move · Q/E down/up · Shift faster · ` return' : 'FLIGHT CAMERA'); });
+input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); });
 
 // One writer for the skin, so the select, the switch and the aircraft cannot disagree. The choice
 // lives in aircraft.skinName for the life of the page: no localStorage, so it is the session and
@@ -343,9 +355,12 @@ function setAircraft(type) {
   $('skinSwitch').style.display = spec.skins ? '' : 'none';
   $('gunHelp').textContent = spec.help.gun;
   $('bombHelp').textContent = spec.help.bomb;
-  $('seekerHelp').textContent = spec.help.seeker;
+  $('seekerHelp').textContent = spec.help.seeker || '';
   $('missileHelp').textContent = spec.help.missile;
-  for (const id of ['laserKeys', 'laserHelp']) $(id).hidden = !spec.designator;
+  for (const id of ['seekerKeys', 'seekerHelp']) $(id).hidden = !spec.help.seeker;
+  $('missileKeys').textContent = spec.help.seeker ? '5 or /' : 'Alt + X, 5 or /';
+  // The laser and the bomb's predicted impact come with the Paveway.
+  for (const id of ['laserKeys', 'laserHelp', 'diamondKeys', 'diamondHelp']) $(id).hidden = !spec.designator;
   return true;
 }
 
@@ -441,10 +456,8 @@ if (touch) {
   });
 }
 $('helpToggle').onclick = () => hud.toggleHelp();
-$('pauseButton').onclick = () => {
-  if (input.paused) input.requestLock();
-  else { input.setPaused(true); input.exitLock(); }
-};
+// Hidden while the game is stopped (index.html), so it only ever pauses.
+$('pauseButton').onclick = () => { input.setPaused(true); input.exitLock(); };
 bindSound(audio, input, [$('sound'), $('soundTouch')]);
 $('skinChoice').onchange = (event) => setSkin(event.target.value);
 
@@ -473,7 +486,7 @@ function frame(dt, stepSim) {
       flight, instructor, engagement, effects, aim,
       steer: touch?.active ? steer : null,
       commands: () => input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight),
-      firing: () => !input.devCamera && input.gunFiring(),
+      firing: () => !input.devCamera && !input.released && input.gunFiring(),
       after: touch?.active ? () => autoGear(flight) : null,
     });
     audio.update(flight, false);
@@ -507,7 +520,7 @@ function drawFrame(dt, stepSim, aim) {
   } else input.devPosition = null;
   camera.updateMatrixWorld(true);
   input.projectAim(camera);
-  audio.setGun(stepSim && !input.devCamera && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
+  audio.setGun(stepSim && !input.devCamera && !input.released && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
   aircraft.update(dt, flight, camera, elapsed);
   world.update(dt, flight, camera, elapsed);
 
@@ -538,7 +551,8 @@ function drawFrame(dt, stepSim, aim) {
 // presentation still: the sim is stopped so the pose holds, but the HUD is written as if it were
 // flying, or the loop would overwrite the staged hint with the paused one a tenth of a second later.
 function hudOptions(paused = staged ? false : input.paused) {
-  if (!touch?.active) return { paused, weaponView: !!munitionCamera.target };
+  // The end screens take the cursor on the desktop; a finger needs nothing handed back.
+  if (!touch?.active) return { paused, onEnd: () => input.release(), onEndClear: () => { input.stopScreen = false; } };
   const hint = touch.hint(flight, effects, paused, instructor, !!munitionCamera.target);
   return { paused, touch: true, hint: hint.text, hintVoice: hint.voice };
 }
@@ -558,8 +572,8 @@ function tick(now) {
   if (frameTimes.length > 900) frameTimes.shift();
   const dt = Math.min(raw, 0.06);
   // The simulation runs only while the pointer is locked to the canvas, which is what makes the
-  // pause state and the lock state impossible to disagree.
-  const stepSim = running && !input.paused && input.locked && !contextLost;
+  // pause state and the lock state impossible to disagree, or while an end screen has the cursor.
+  const stepSim = running && !input.paused && (input.locked || input.released) && !contextLost;
   // Resize before drawing, never after. Resizing a WebGL canvas clears its drawing buffer, so the
   // old order (draw, then adapt the ratio) handed the compositor a cleared buffer for that frame:
   // one black frame every time the ratio stepped, which is what the random black flashes were.

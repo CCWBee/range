@@ -39,7 +39,9 @@ class Stub {
       add: (c) => { const set = own(); if (!set.has(c)) { set.add(c); this.className = [...set].join(' '); } },
     };
   }
+  get innerHTML() { return this.html; }
   set innerHTML(html) {
+    this.html = String(html);
     // The target mark's three children: the hp tick, the name and the distance.
     let n = 0;
     this.children = (html.match(/<(path|text)/g) || []).map((m) => new Stub(`${this.id}/${m.slice(1)}${n++}`));
@@ -149,7 +151,7 @@ try {
   }
   });
 
-  check('the mark stays on a target whose hit is being watched, and the view says so', () => {
+  check('the mark stays on a target whose hit is being watched', () => {
   const weapon = { target: airTargets[0] }, watched = { target: airTargets[0], point: airTargets[1].position.clone() };
   const head = elements.get('seekerHead'), at = () => head.getAttribute('transform');
   airTargets[0].destroyed = true;
@@ -164,11 +166,48 @@ try {
   assert.equal(at(), `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, 'and not where the target went when it came back');
   airTargets[0].destroyed = false;
   input.keys.add('KeyU');
-  const says = (weaponView) => { hud.update(flight, camera, input, instructor, effects, { weaponView });
-    return [...elements.values()].some((e) => /MUNITION VIEW/.test(e.text)); };
-  assert(says(true), 'the notice shows while the view is on a weapon or its hit');
-  assert(!says(false), 'and goes when the view has come back with the key still down');
+  hud.update(flight, camera, input, instructor, effects, {});
+  assert(![...elements.values()].some((e) => /MUNITION VIEW|RELEASE/.test(e.text)), 'a held key is not announced to the hand holding it');
   input.keys.delete('KeyU');
+  });
+  check('a lost aircraft and a finished landing stop on a screen with two buttons', () => {
+  const screen = () => elements.get('status').html || '';
+  const hud = new Hud(); hud.reset();
+  const ended = [], cleared = [];
+  const options = { onEnd: (kind) => ended.push(kind), onEndClear: () => cleared.push(true) };
+  const own = new Flight();
+  const update = (set, extra = {}) => { Object.assign(own, set); hud.update(own, camera, input, instructor, effects, { ...options, ...extra }); };
+  update({ crashed: true, crashReason: 'gear', onGround: false });
+  assert.match(screen(), /^AIRCRAFT LOST<small>Gear was up\.<\/small>/);
+  assert.match(screen(), /id="flyAgain">FLY AGAIN<kbd>R<\/kbd>.*id="returnMenu">CHANGE AIRCRAFT</);
+  update({});
+  assert.deepEqual(ended, ['lost'], 'said once');
+  hud.setStatus(''); update({});
+  assert.match(screen(), /AIRCRAFT LOST/, 'drawn again when a resume or a restored view clears it');
+  hud.setStatus('GRAPHICS LOST'); update({});
+  assert.equal(screen(), 'GRAPHICS LOST', 'but never over another screen');
+  hud.reset(); ended.length = 0;
+  own.reset(); own.velocity.set(0, 0, -40);
+  update({ landed: true, onGround: true });
+  assert.equal(screen(), '', 'still rolling');
+  own.velocity.set(0, 0, -1); update({}, { touch: true });
+  assert.match(screen(), /^LANDED<div/);
+  assert.doesNotMatch(screen(), /<kbd>/, 'the phone has no R key');
+  own.velocity.set(0, 0, -12); update({});
+  assert.equal(screen(), '', 'it goes when the aircraft moves off');
+  assert.equal(cleared.length, 1);
+  own.velocity.set(0, 0, 0); update({});
+  assert.equal(screen(), '', 'and does not come back before another flight');
+  update({ onGround: false }); update({ onGround: true });
+  assert.match(screen(), /^LANDED/);
+  assert.deepEqual(ended, ['landed', 'landed']);
+  });
+  check('the weapons stand one to a row', () => {
+  const hud = new Hud(), own = new Flight();
+  const rows = (airframe, set) => { own.airframe = airframe; own.reset(); Object.assign(own, set); hud.update(own, camera, input, instructor, effects, {}); return elements.get('weapons').text.split('\n'); };
+  assert.deepEqual(rows('typhoon', {}), ['GUN 150', 'PAVEWAY 4', 'MISSILE 2']);
+  assert.deepEqual(rows('wyvern', {}), ['GUN 400', 'TORPEDO 1', 'ROCKETS 16']);
+  assert.deepEqual(rows('typhoon', { bombs: 0 }), ['GUN 150', 'PAVEWAY RELOAD 25 S', 'MISSILE 2']);
   });
   if (failures.length) throw failures[0];
 } finally {

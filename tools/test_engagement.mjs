@@ -150,9 +150,7 @@ delete globalThis.window;delete globalThis.document;
   assert(e.laser.active&&e.laser.target===dead);
   effects.detonate('paveway',dead.position,dead);e.update(dt,overhead,null);
   assert(!e.laser.active,'A destroyed target must not hold the laser');
-  assert.equal(e.notice,'LASER OFF','the desktop, which has a laser key, is told');
-  Object.assign(e.laser,{active:true,target:dead});e.touch=true;e.message('');e.update(dt,overhead,null);
-  assert(!e.laser.active&&e.notice==='','the phone, which has none, is not');e.touch=false;
+  assert.equal(e.noticeTime,0,'and the notice that said it was on goes with it');
   e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
   assert(e.laser.active&&e.laser.target===next,'and one press designates the next target');
   // A lost aircraft's seeker goes quiet and cannot be switched on again.
@@ -409,18 +407,59 @@ delete globalThis.window;delete globalThis.document;
   const hotter=post('hotter',0,1000,-1500,1);hotter.throttle=1;
   const cooler=post('cooler',0,1000,-1500,.8);
   assert.equal(settle([cooler,hotter]).target,hotter,'a hotter target later in the list beats a cooler one before it');
-  assert.equal(engagement.seeker.status,'ACQUIRING');
+  assert.equal(engagement.seeker.status,'LOCKING');
   const far=post('far',0,1000,-13000);
-  assert.equal(settle([far]).status,'IR TOO WEAK · CLOSE OR CHANGE ASPECT','in the cone, in sight and beyond acquisition range reads too weak');
+  const WEAK='WEAK HEAT SIGNAL. GET CLOSER OR FLY BEHIND THE TARGET.';
+  assert.equal(settle([far]).status,WEAK,'in the cone, in sight and beyond acquisition range reads too weak');
   assert.equal(engagement.seeker.target,null);
   const buried=post('buried',0,-500,-4000);
-  assert.equal(settle([buried]).status,'TARGET MASKED','in the cone and behind the ground reads masked');
+  assert.equal(settle([buried]).status,'TARGET HIDDEN','in the cone and behind the ground reads masked');
   const behind=post('behind',0,1000,1500);
-  assert.equal(settle([behind]).status,'NO SEEKER CONTACT','a target behind the seeker is no contact');
+  assert.equal(settle([behind]).status,'NO TARGET','a target behind the seeker is no contact');
   const cold=post('cold',0,1000,-1500,0);
-  assert.equal(settle([cold]).status,'IR TOO WEAK · CLOSE OR CHANGE ASPECT','a target with no engine heat is too weak');
+  assert.equal(settle([cold]).status,WEAK,'a target with no engine heat is too weak');
   assert.equal(settle([left,right]).target,left,'and the seeker takes the next pair again after the change');
   pass('the one-pass seeker keeps the first of equal heats and reports each stage that stops a target');
+}
+{
+  // The notices say which of the reasons it was, and name a key only where it would work.
+  const scene=new THREE.Scene(),library={has:()=>true,asset:()=>new THREE.Group()};
+  const fx=new Effects(library,scene,new THREE.PlaneGeometry(1,1),null);
+  const e=new Engagement(library,scene,fx,{resetMissiles(){}},null);
+  assert.deepEqual(fx.targets.filter((t)=>!t.ship).map((t)=>t.name).slice(0,3),['TARGET 1','TARGET 2','TARGET 3']);
+  const target=fx.targets[0],f=airborne(V3(0,0,-1));
+  const above=(dy,dz)=>f.position.copy(target.position).add(V3(0,dy,dz));
+  const designate=()=>{e.message('');e.selected=target;e.designate(f,null);return e.notice;};
+  above(900,7000);assert.equal(designate(),'OUT OF LASER RANGE');
+  above(-600,600);assert.equal(designate(),'TARGET HIDDEN');
+  above(900,600);assert.equal(designate(),'LASER ON · KEEP THE TARGET IN SIGHT');
+  e.designate(f,null);assert(!e.laser.active&&e.noticeTime===0,'switched off, it says nothing and the old notice goes');
+  designate();above(900,7600);e.update(dt,f,null);assert.equal(e.notice,'LASER LOST: OUT OF RANGE');
+  above(900,600);designate();above(-600,600);e.update(dt,f,null);assert.equal(e.notice,'LASER LOST: TARGET HIDDEN');
+  for(const t of fx.targets)t.destroyed=true;
+  above(900,600);assert.equal(designate(),'NO TARGET');
+  for(const t of fx.targets)t.destroyed=false;
+  // The lock names the fire key only on a keyboard, airborne, fast enough and with a missile to fire.
+  const bandit={name:'post',mesh:new THREE.Group(),rotors:[],position:V3(0,1000,-900),velocity:V3(),engine:1,throttle:1,destroyed:false,hp:1,maxHp:1,
+    route:{rate:0,phase:0,radius:0,centre:[0,1000,-900],heat:1,bank:0}};
+  e.airTargets=[bandit];
+  const lock=(set={})=>{
+    const own=airborne(V3(0,0,-1));own.position.set(0,1000,0);Object.assign(own,set);
+    e.seeker.enabled=true;e.seeker.warm=1;e.seeker.dwell=1;e.seeker.target=bandit;
+    e.update(dt,own,null);
+    return e.seeker.status;
+  };
+  assert.equal(lock(),'LOCKED. PRESS 5 TO FIRE.');
+  e.touch=true;assert.equal(lock(),'LOCKED');e.touch=false;
+  assert.equal(lock({onGround:true}),'LOCKED');
+  assert.equal(lock({velocity:V3(0,0,-20)}),'LOCKED');
+  e.remaining=0;e.reloadTime=0;assert.equal(lock(),'LOCKED');
+  e.launch(airborne(V3(0,0,-1)));assert.equal(e.notice,'MISSILES RELOADING');
+  // Back again, the weapons say nothing: the counts show it.
+  e.message('');e.noticeTime=0;e.reloadTime=19.999;e.update(dt,f,null);
+  assert(e.remaining===2&&e.notice==='','a reload is silent');
+  e.toggleSeeker(f);e.toggleSeeker(f);assert.equal(e.notice,'','and so is the seeker switch');
+  pass('laser and lock notices name their reason, and keys only where they work');
 }
 await import('./test_hit_camera.mjs');
 console.log('ALL ENGAGEMENT CHECKS PASS');
