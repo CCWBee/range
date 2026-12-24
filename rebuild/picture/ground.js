@@ -28,7 +28,7 @@ const float FIRE=3.2;
 ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
- float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*vec2(.62,.47)+9.,5,fz*.6);
+ float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*(k>.5&&abs(wp.x-11.)<44.?vec2(.62,.15):vec2(.62,.47))+9.,5,fz*.6);
  // Slopes are taken before anything branches: inside a branch they are undefined along its edge.
  vec3 ax=dFdx(wp),ay=dFdy(wp),t=vec3(0.),m=vec3(0.);bool slabs=k<.5;if(slabs)paving(wp.xz,ax.xz,ay.xz,fx,fz,t,m);
  float h=m.r*.08;vec2 e=vec2(dFdx(h),dFdy(h));
@@ -45,19 +45,28 @@ void main(){
   // How much of the ground one pixel takes, across the field and along it.
   vec2 span_=vec2(length(vec2(ax.x,ay.x)),length(vec2(ax.z,ay.z)));float level,thread=0.,speckle=0.,lane=.35;
   if(abs(on_.x)<23.5&&on_.y>-125.&&on_.y<1560.){
-   // On the runway wheels have worn two shallow tracks and the water stands in those, in sheets with a clear edge that the camber
-   // draws across the track, and in thin threads that run on for a hundred metres. Between them the concrete is only damp, and so is the ground between the threshold's bars.
-   float u=on_.x+1.1*noise(vec2(on_.y*.017,3.5))+.45*noise(vec2(on_.y*.071,on_.x*.05)),a=abs(u);
-   lane=exp(-pow((a-8.6)/4.2,2.))+.38*exp(-pow((a-20.5)/2.2,2.));
-   vec2 p=vec2(u*.12+31.,on_.y*.085),q=vec2(u*.78+31.,on_.y*.019);
-   float sheet=fbmOver(p,5,max(span_.x*.12,span_.y*.085)),run=fbmOver(q,4,max(span_.x*.78,span_.y*.019));
-   thread=1.-smoothstep(0.,.05+span_.x*.35,abs(run+.12));thread*=sat(1.3-span_.x*1.2);
-   // Close to, the sheets are torn at the edge by the grain of the concrete and are not drawn out.
-   float torn=fbmOver(on_*vec2(.95,.42)+31.,4,max(span_.x*.95,span_.y*.42));
-   float stand=.80*lane-.06+.46*sheet+.95*run+.42*torn+.5*(m.b-.42)+far*(.34*h0+.16*group)+.12*thread*lane-.16*smoothstep(560.,760.,on_.y)-.42*smoothstep(38.,48.,on_.y)*(1.-smoothstep(82.,98.,on_.y));
-   water=.26*smoothstep(-.35,.30,stand)+.40*smoothstep(.12,.64,stand)+.34*smoothstep(.60,.78,stand);core=smoothstep(.62,.80,stand);speckle=.6*sheet+.6*torn;
-   // Even standing water is not one flat sheet: it is ruffled and thin in places, so the bright of it comes and goes.
-   core*=.42+.58*smoothstep(-.32,.38,.8*run+.9*torn);
+   // On the runway the wheels have worn a shallow track either side of the middle, and water stands there. It keeps to the
+   // concrete: long pools combed into fibres by wheels and wind, thin bright threads along the joints that run up the runway,
+   // and a bank of it held against a joint that runs across, which cuts it off straight. Nothing here bends, or the far end wriggles.
+   float a=abs(on_.x),side=step(0.,on_.x),bank=on_.y>260.&&on_.y<929.?34.:25.5,row=on_.y/bank,ir=floor(row),past=(row-ir)*bank;
+   bool pad=on_.y<45.9;float worn_=pad?0.:1.,close_=smoothstep(20.,85.,d);lane=(exp(-pow((a-9.7)/3.8,2.))+(.36+.18*side)*exp(-pow((a-16.6)/2.6,2.)))*worn_+(1.-worn_)*.70*(1.-smoothstep(20.,23.5,a));
+   vec3 block=vec3(hash(vec2(ir+.5,floor(on_.x/6.375)+3.1)),hash(vec2(ir+17.3,floor(on_.x/6.375)+8.7)),hash(vec2(ir+41.9,side*3.+1.3)));float seen=sat(1.5-span_.y/bank*2.);
+   float dam=smoothstep(.30,1.,block.x)*(.55+.45*noise(vec2(on_.x*.9,ir*3.7)))*exp(-past/(1.+6.*block.y))*smoothstep(0.,.05+span_.y*.6,past)*smoothstep(4.6,7.,a)*(1.-smoothstep(19.,21.5,a));
+   float slit=.18+span_.y*.6,cut=(1.-smoothstep(slit*.4,slit,min(past,bank-past)))*min(1.,.4/slit)*(.4+.6*block.z);
+   // On the pad before the threshold nothing has run up and down: there it lies slab by slab, in bands across.
+   vec2 s0=pad?vec2(.10,.17):vec2(.17,.043),s1=pad?vec2(.24,.80):vec2(.66,.15),s2=pad?vec2(.11,1.9):vec2(1.9,.036);
+   float sheet=fbmOver(on_*s0+31.,4,max(span_.x*s0.x,span_.y*s0.y)),torn=fbmOver(on_*s1+7.,4,max(span_.x*s1.x,span_.y*s1.y)),comb=fbmOver(on_*s2+51.,3,max(span_.x*s2.x,span_.y*s2.y));
+   // The threads. They lie on the joints, or half way between two, and each is broken by its own noise.
+   float q=on_.x/3.1875+.05*noise(vec2(on_.y*.021,5.5)),line=floor(q+.5),off=abs(q-line)*3.1875,rank=abs(line),share=(rank<1.5?0.:rank<2.5?.55:rank<4.5?.9:rank<5.5?.6:rank<6.5?.55:0.)*(.75+.5*hash(vec2(line,3.7)))*worn_;
+   float carry=noise(vec2(on_.y*.034,line*7.7+2.)),bead=noise(vec2(on_.y*.17,line*3.3+9.))+.5*noise(vec2(on_.y*.61,line*5.1+2.)),wide=.09+.20*sat(.5+carry+.5*bead),w_=wide+span_.x*.6;
+   thread=share*(1.-smoothstep(w_*.35,w_,off))*min(1.,wide*1.7/w_)*smoothstep(-.25,.65,carry+.7*bead+.7*(share-.7))*mix(.45,1.,close_);
+   float dry_=.38*smoothstep(560.,820.,on_.y)+(pad?0.:.42*(1.-smoothstep(82.,98.,on_.y)));
+   float stand=.86*lane-.10+.74*sheet+mix(.62,.42,close_)*torn+(.30+.72*lane)*(pad?.65:mix(.42,1.,close_))*comb+1.05*dam-.55*cut+.34*(block.z-.5)*seen*smoothstep(3.,7.,a)+(pad?.55*h1*far:0.)+.30*(m.b-.42)+far*.14*h0-dry_;
+   // Close to, a pool has an edge, frayed by the grain of the concrete; from a distance it goes over by degrees.
+   if(close_<1.)stand+=(1.-close_)*.10*(noise(on_*vec2(2.7,.9))+.35*noise(on_*vec2(8.3,2.9)))*sat(1.4-span_.y*2.);
+   float soft=mix(.42,1.,close_);
+   water=(.30-.42*min(dry_,.4))*smoothstep(-.40,.25,stand)+.40*smoothstep(.49-.31*soft,.49+.31*soft,stand)+.30*smoothstep(.62,1.1,stand);core=smoothstep(.72-.12*soft,.72+.58*soft,stand);speckle=.6*torn+.5*comb;
+   thread*=1.-dry_*1.6;water=max(water-.12*cut,.80*thread);core=max(core,.72*thread);
    level=.20+.10*smoothstep(-.5,.1,stand)+.34*water;
   }else{
   // Water is dragged down the field by wheels and wind, in torn threads a few metres long, never in one long band.
@@ -82,7 +91,7 @@ void main(){
   edge=textureLod(verge,(wp.xz-yard.xy)/yard.z,0.).r*40.;float n0=fbmOver(wp.xz*.017+4.,3,fz*.017);
   grit=noise(wp.xz*9.)*sat(1.5-fz*5.)+.7*noise(wp.xz*21.)*fine;vec2 bay=abs(fract(wp.xz/vec2(3.9,7.5)+.5)-.5)*vec2(3.9,7.5);vec2 wide_=.035+vec2(length(vec2(ax.x,ay.x)),length(vec2(ax.z,ay.z)))*.7,at_=floor(wp.xz/vec2(3.9,7.5)+.5),crack=(1.-smoothstep(wide_*.3,wide_,bay+.02*n2))*min(vec2(1.),.07/wide_)*vec2(hash(vec2(at_.x,floor(wp.z/7.5))+3.7),hash(vec2(floor(wp.x/3.9),at_.y)+51.3));float open_=max(crack.x,crack.y)*sat(1.5-fz*3.),worn=smoothstep(2.6,6.2,edge+1.8*n2+1.6*n1),slab=hash(floor(wp.xz/vec2(3.9,7.5)+.5));
   c=mix(vec3(.074,.073,.071)*(.78+.44*slab),vec3(.070,.058,.036),worn)*(1.+.42*n2+.36*grit);c=mix(c,vec3(.020,.024,.012),open_*(1.-worn*.6)*.85);seam=open_;
-  film=sat(.62+.5*n0+.5*n1+.3*n2-.05*edge);pool=smoothstep(.40,.46+fz*.02,.55*n1+.55*n0+.35*n2-.02*edge);c*=mix(1.,.55,film);rough=mix(.45,.16,film);shine=smoothstep(.45,1.,film+.35*n2)*(1.-.7*worn)*.8;mirror_=clamp(.6+.6*n2+.4*n1,.15,1.1);
+  film=sat(.62+.5*n0+.5*n1+.3*n2-.05*edge);pool=smoothstep(.40,.46+fz*.02,.55*n1+.55*n0+.35*n2-.02*edge);c*=mix(1.,.55,film);rough=mix(.45,.16,film);shine=smoothstep(.45,1.,film+.35*n2+.45*(slab-.5))*(1.-.7*worn)*1.05;mirror_=clamp(.6+.6*n2+.4*n1,.15,1.1);
  }
  // Grass and mud close over the outer margin in tongues.
  float keep=k>.5?sat((7.2-edge+2.6*n1+2.4*n2+.5*grit)/max(.35,fz*1.2)):1.;if(keep<.02)discard;
@@ -119,8 +128,8 @@ void main(){
  s=mix(s,max(s,band),.55*(1.-parked)*(1.-smoothstep(.06,.55,cosine)));
  // Where water stands, or lies in the lanes the wheels keep smooth, it gives back the low sky at its full range, and those few
  // places are far brighter than the damp concrete round them.
- float bright_=water>=0.?(.34*water+.50*core)*(1.+.7*speckle_)*(1.-.6*paint)*mix(1.,.16,smoothstep(.07,.42,cosine)):(1.-parked)*(1.-paint*.6)*smoothstep(.84,1.16,mirror_*mix(.72,1.12,max(shine*.8,pool))+.16*speckle_)*max(shine*.75,pool)*mix(.30,1.,smoothstep(35.,170.,d));
- s*=1.+1.9*bright_*vec3(1.03,1.,.95);
+ float bright_=water>=0.?(.34*water+.50*core)*(1.+.7*speckle_)*(1.-.6*paint)*mix(.22,1.,smoothstep(22.,120.,d))*mix(1.,.16,smoothstep(.07,.42,cosine)):(1.-parked)*(1.-paint*.6)*smoothstep(.84,1.16,mirror_*mix(.72,1.12,max(shine*.8,pool))+.16*speckle_)*max(shine*.75,pool)*mix(.30,1.,smoothstep(35.,170.,d));
+ s*=1.+1.9*bright_*vec3(1.09,1.,.88);
  c=(dry.diffuse*lift+dry.specular*.35*(1.-film))*(1.-F)+s*laid_;c*=covered/max(1e-3,own_.occ);
  c*=1.-.24*seam*(1.-paint);
  vec3 lamp=vec3(0.);float wet=max(film*.8,pool);
