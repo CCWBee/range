@@ -30,7 +30,7 @@ float fbmOver(vec2 p,int n,float w){float s=0.,a=.5;for(int i=0;i<n;i++){float k
 // The further the eye looks down, the wider the piece of sky that lights the air it looks through: read as narrowly as at the
 // horizon, one short gap in the cloud laid a bright upright band over the land below it.
 vec3 airColour(vec3 d){
- vec3 low=skyAt(normalize(vec3(d.x,.010+.03*sat(-d.y*4.),d.z)),mix(5.2,8.,smoothstep(.01,.20,-d.y))),high=skyAt(normalize(vec3(d.x,.16,d.z)),6.5);
+ vec3 low=skyAt(normalize(vec3(d.x,.010+.03*sat(-d.y*4.),d.z)),mix(5.2,8.,smoothstep(-.01,.06,-d.y))),high=skyAt(normalize(vec3(d.x,.16,d.z)),6.5);
  low=mix(vec3(dot(low,vec3(.25,.6,.15)))*vec3(.92,1.,1.12),low,.45);
  return mix(low,high,.42)*vec3(.82,.87,.93);}
 vec3 airThrough(vec3 a,vec3 b){
