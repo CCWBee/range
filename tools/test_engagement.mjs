@@ -150,6 +150,9 @@ delete globalThis.window;delete globalThis.document;
   assert(e.laser.active&&e.laser.target===dead);
   effects.detonate('paveway',dead.position,dead);e.update(dt,overhead,null);
   assert(!e.laser.active,'A destroyed target must not hold the laser');
+  assert.equal(e.notice,'LASER OFF','the desktop, which has a laser key, is told');
+  Object.assign(e.laser,{active:true,target:dead});e.touch=true;e.message('');e.update(dt,overhead,null);
+  assert(!e.laser.active&&e.notice==='','the phone, which has none, is not');e.touch=false;
   e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
   assert(e.laser.active&&e.laser.target===next,'and one press designates the next target');
   // A lost aircraft's seeker goes quiet and cannot be switched on again.
