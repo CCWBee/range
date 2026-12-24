@@ -2,6 +2,14 @@
 
 ## Where it stands
 
+24 December 2026, branch `text/ui` (worktree `.worktrees/ui`, on top of `feat/hit-camera`), not merged or pushed: the approved
+interface text list (`project-management/2026-12-24-polish-review/approved-range.json`). Pause, lost and landed screens have
+buttons; a finished sortie on the desktop hands the cursor back while the sim runs on (`Input.release`); one stall warning;
+reload, seeker and laser notices that repeated the readouts are gone; the desktop weapons block is three rows; `gearSpeed` in
+`src/airframes.js` is the gear speed both tiers print and the phone's auto gear follows (Typhoon 335 km/h, Wyvern 290, the
+latter the agent's choice: the flight model enforces no gear limit). Open: pointer lock on the end screens has only been run
+headless, so try them once with a real mouse (click beside the buttons, FLY AGAIN, R, Esc, P).
+
 24 December 2026, branch `feat/hit-camera` (spec `docs/specs/2026-12-24-hit-camera.md`), not merged or pushed: the weapon camera
 stays on a hit for up to 4 seconds, goes with a falling target, stays on its impact and then comes back; a kill now has a flash, a fireball
 that turns to smoke, pieces, fire and a trail that stay on, a tumble for each type and its own burst on land and water.

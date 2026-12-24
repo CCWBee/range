@@ -43,6 +43,10 @@ thesis, tokens and the primitive registry.
   `userData.breakaway` in a target's mesh is thrown off at a kill by `effects.shed` and put back by `effects.mend` at respawn.
   The first of a `death`'s `fires` carries the kill's smoke; the last carries the trail of one that is hurt and flies on, so it sits where
   both sides show it. A flame near the ground needs a `floor` (`effects.fireFloor`), or the ground cuts it off along a line.
+- Stop screens: `stopScreen` in `src/hud.js` writes paused, lost and landed with their buttons into `#status`. On the desktop a
+  lost or landed screen calls `Input.release`, which gives the pointer lock back while the sim runs on (`released`), and a click on
+  the view takes no lock until the screen is answered. `tools/test_input.mjs` and `tools/test_hud.mjs` hold this on stand-ins;
+  only a real mouse shows what a browser does with the lock.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
   differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
   coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
