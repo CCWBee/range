@@ -69,8 +69,8 @@ const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assig
 const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
 // Towards the middle of the bright quarter beyond the runway.
 shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
-// Without that shade the aircraft would seem to float, so its picture on the ground is used instead.
-const baked = shade.level === 'off' ? await picture(new URL('./data/shade.png', import.meta.url).href) : null;
+// The picture of its shade on the ground. It stands in for that shade where there is none, and close to the ground it deepens it.
+const baked = await picture(new URL('./data/shade.png', import.meta.url).href), alone = shade.level === 'off';
 const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
 land.squeeze = phone ? Squeeze.on(renderer) : null;
 const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
@@ -80,7 +80,7 @@ const [kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Pr
   fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
 ]);
 buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
-const pavement = buildPavement(scene, place, verge, paving, baked), jet = new Jet(scene, aloft, craft, { volume, phone });
+const pavement = buildPavement(scene, place, verge, paving, baked, alone), jet = new Jet(scene, aloft, craft, { volume, phone });
 buildAirfield(scene, kit, made, groundHeight);
 renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
 const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;

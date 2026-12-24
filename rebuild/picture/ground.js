@@ -6,7 +6,7 @@ import { SURFACE } from '../shared/finish/frame/frame.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function buildPavement(scene, place, verge, paving, baked = null) {
+export function buildPavement(scene, place, verge, paving, baked = null, alone = true) {
   const p = [], kind = [];
   const lay = (polygons, y, k, index = []) => {
     for (const [outer, ...holes] of polygons) {
@@ -117,9 +117,10 @@ void main(){
 #endif
  float covered=own_.occ;
 #ifdef BAKED
- // Where the card cannot measure what stands near, the shade under the aircraft is a picture of it, softer as it climbs.
+ // The shade under the aircraft is a picture of it, softer as it climbs. Where the card measures what stands near as well, its
+ // measure is too thin under a high belly, and the picture is laid over it while the wheels are on the ground or nearly so.
  {vec2 q=wp.xz-jet.xz;float cs=cos(jet.w),sn=sin(jet.w);q=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs)/22.+.5;
-  vec3 u=textureLod(under,q,log2(max(1.,fz*float(textureSize(under,0).x)/22.))).rgb;if(jet.y<30.&&min(min(q.x,q.y),min(1.-q.x,1.-q.y))>0.)covered*=1.-mix(u.g*.86,u.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.);}
+  if(jet.y<30.&&min(min(q.x,q.y),min(1.-q.x,1.-q.y))>0.){vec3 u=textureLod(under,q,log2(max(1.,fz*float(textureSize(under,0).x)/22.))).rgb;covered*=1.-mix(u.g*.86,u.b*.82,sat((jet.y-1.6)/5.))*exp(-max(0.,jet.y-1.6)/7.)*SHADED;}}
 #endif
  DayLight dry=dayLight(own_.base,up,up,-V,matRough(own_),0.,own_.occ),over=dayLight(vec3(0.),N,up,-V,sleek,0.,1.);
  vec3 s=over.specular/max(1e-4,.04*split_.x+split_.y);
@@ -168,7 +169,7 @@ void main(){
   // The margin uses alpha for how much of it is there; the slabs use it for how much of their light is the sky's.
   const group = new THREE.Group(), mirrors = [], make = (index, defines, order, more) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('kind', kinds); g.setIndex(index);
-    const mesh = new THREE.Mesh(g, material({ ...options, defines: { ...defines, ...(baked && { BAKED: 1 }) }, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
+    const mesh = new THREE.Mesh(g, material({ ...options, defines: { ...defines, ...(baked && { BAKED: 1, SHADED: alone ? '1.' : '(.80*(1.-smoothstep(1.8,4.5,jet.y)))' }) }, ...more })); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh);
     // Only the slabs hold water still enough for the picture to be seen in it.
     // Only the aprons have anything tall beside them, so the frame is told of a ball round those and draws no reflections elsewhere.
     if (defines.MARGIN) return; g.boundingSphere = new THREE.Sphere(V3(280, 0, -1010), 270); const mirror = material({ ...options, defines: { ...defines, MIRROR: 1 } }); mirror.fragmentShader = SURFACE + mirror.fragmentShader; mirrors.push([mesh, mirror]);
