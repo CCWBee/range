@@ -89,6 +89,15 @@ def relief(x, z, step):
     return quiet * a / (1 + abs(a))
 
 @njit(cache=True)
+def heaps(x, z, step):
+    """The deck from below as heads packed side by side: nothing in the creases between them, about a half in the thick."""
+    x += 420 * n2(x / 1900, z / 1900, 151) + 60 * n2(x / 520, z / 520, 153); z += 420 * n2(x / 1900, z / 1900, 152) + 60 * n2(x / 520, z / 520, 154)
+    h = 0.0; a = 0.62; s = 1500.0; k = 0
+    while k < 5 and s > 3 * step:
+        q = 1.7 * n2(x / s + 3.7 * k, z / (0.72 * s) - 5.3 * k, 160 + k); h += a * min(1.0, np.sqrt(q * q + 0.03) - 0.10); a *= 0.46; s *= 0.47; k += 1
+    return h
+
+@njit(cache=True)
 def shelves(e, az, x, z, step, glow):
     """How light the deck is there, about 1, and how much of the light in the openings its underside catches."""
     x, z = 0.80 * x - 0.60 * z + SHIFT[0], 0.60 * x + 0.80 * z + SHIFT[1]
@@ -185,9 +194,18 @@ def render(W, H, img, j0, j1, i0, i1):
             t = BASE / max(se, 0.004)
             g0, lit = shelves(e, az, t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W), glow)
             form = relief(t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W))
+            # Up here one looks at the underside and not along it: the shelves give way to heaped cloud, pale where it is thin.
+            over = sst(7.5, 14, e); face = max(bump(az, 24, 50), bump(az, -110, 48))
+            g0 = 1 + (g0 - 1) * (1 - 0.62 * over)
+            thin_ = 0.0
+            if over > 0:
+                heap = heaps(t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W))
+                wide = n2(t * ce * sa / 3900 + 8.3, -t * ce * ca / 2900 - 3.9, 141)
+                g0 += over * (0.14 + 0.03 * face - 0.46 * heap) * (0.55 + 0.45 * sst(-0.3, 0.3, wide))
+                thin_ = over * (0.45 * (1 - sst(0.10, 0.60, heap)) + 0.50 * (1 - sst(0.10, 0.36, heap))) * sst(-0.25, 0.35, wide + 0.55 * n2(t * ce * sa / 900 + 1.3, -t * ce * ca / 700, 142))
             # Paler above the two openings, more so in the east, and darker away from them.
             g0 += (0.10 * (glow - 0.25) * (1 - sst(8, 30, e)) if glow > 0.25 else 0.0) + 0.07 * bump(az, 40, 60) + 0.04 * bump(az, -20, 22) - 0.08 * bump(az, -78, 48)
-            g0 += (0.09 + 0.09 * sst(4, 13, e)) * form
+            g0 += (0.09 + 0.09 * sst(4, 13, e) + 0.03 * over) * form + 0.05 * over * face
             g0 = 1 + (g0 - 1) * plain
             # Light from the opening on the underside that faces it, uneven, gone within a few degrees.
             up = max(0.0, e - line)
@@ -198,6 +216,9 @@ def render(W, H, img, j0, j1, i0, i1):
             bg = behind(e, az, glow, line, 360 / W)
             t0 = BASE / se; t1 = min(TOP / se, 150000.0)
             r = 76 * g0 * lid + 84 * catch + 66 * spill; g = 93 * g0 * lid + 66 * catch + 60 * spill; b = 113 * g0 * lid + 48 * catch + 56 * spill
+            # Thin places are bright where an opening lights the deck, and only paler elsewhere.
+            thin_ *= 0.30 + 0.70 * face; over *= 0.25 + 0.75 * face
+            r += 7 * over + 54 * thin_ * plain; g += 5 * over + 52 * thin_ * plain; b += 1 * over + 49 * thin_ * plain
             for q in range(3): bg[q] += ((r, g, b)[q] * 0.80 + bg[q] * 0.22 - bg[q]) * veil
             T = 1.0; cr = 0.0; cg = 0.0; cb = 0.0
             if t0 < 150000.0:
@@ -220,7 +241,7 @@ def render(W, H, img, j0, j1, i0, i1):
 
 if __name__ == '__main__':
     out = sys.argv[1]; W = int(sys.argv[2]) if len(sys.argv) > 2 else 8192; H = W // 4
-    set_num_threads(8)
+    set_num_threads(5)
     img = np.zeros((H, W, 3), np.float32)
     t = time.time()
     render(W, H, img, 0, H, 0, W)

@@ -19,7 +19,9 @@ export function buildSky(scene, volume = null) {
   float h=lumps(p,l),torn=smoothstep(-.30,.35,noise(p*.8+vec2(19.,71.))),fine=textureLod(volume,vec3(p*3.1,.40),max(0.,l+1.6)).r-.5;
   float q=dot(p,vec2(.86,1.12))+.75*noise(p*.8+vec2(37.,91.))+.13*noise(p*2.3+vec2(83.,12.))+.15*h+fine*(.03+.15*torn)*(1.+close);
   float f=fract(q),w=mix(.50,.15,torn),there=mix(.35,1.,smoothstep(-.30,.30,noise(p*.7+vec2(5.,33.))));
-  return there*.38*(smoothstep(0.,.8,f)-smoothstep(1.-w,1.,f)-.35)+.10*noise(p*.7+vec2(61.,8.))+.05*fine+.46*clamp(h-lumps(p+vec2(.035,-.025),l),-.26,.26);}
+  // Heads packed side by side, dark in the thick and pale in the creases between them.
+  vec2 b=p*1.15+.35*vec2(noise(p*1.9+4.),noise(p*1.9+44.));float heap=sqrt(pow(noise(b),2.)+.012)+.45*sqrt(pow(noise(b*2.3+17.),2.)+.012);
+  return .75*(.36-heap)*smoothstep(-.35,.35,noise(p*.5+90.))+there*.38*(smoothstep(0.,.8,f)-smoothstep(1.-w,1.,f)-.35)+.10*noise(p*.7+vec2(61.,8.))+.05*fine+.62*clamp(h-lumps(p+vec2(.035,-.025),l),-.26,.26);}
  void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
  // Overhead the panorama is plain, and the forms are laid in the plane the deck hangs in, so that they keep their shape right
