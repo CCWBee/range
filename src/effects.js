@@ -6,7 +6,7 @@
 // so a busy frame still costs one draw call per effect class.
 import * as THREE from '../vendor/three.module.js';
 import { terrainHeight, groundHeight, MAX_GROUND } from '../physics.js';
-import { NOISE_GLSL } from './world.js';
+import { NOISE_GLSL } from './noise.js';
 import { JERSEY } from './jersey.js';
 import { inject } from './loader.js';
 import { guidedBombStep, proximityPass } from './engagement.js';

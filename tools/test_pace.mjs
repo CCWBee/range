@@ -1,0 +1,74 @@
+// The phone's pace and drawing size (src/pace.js), driven by a pretended clock and a pretended amount of work.
+// Run: node tools/test_pace.mjs (chained from test_flight.mjs).
+import assert from 'node:assert/strict';
+import { Pace, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
+
+const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
+
+// A screen and a phone: refreshes come at `rate`, and after a picture that takes `cost(size)` ms the next frame can start no
+// sooner than the refresh after it is done. `whole` reports times in whole milliseconds, as one browser does.
+function phone({ rate, cost = () => 5, seconds = 60, whole = false, pace = new Pace(), sizes = new Sizes(), change = null, read = true }) {
+  let tick = 0, period = 1000 / rate, now = 0; const draws = [], steps = [];
+  while (now < seconds * 1000) {
+    if (change && now > change.at * 1000 && period !== 1000 / change.rate) period = 1000 / change.rate;
+    now += period; const dt = pace.next(whole ? Math.floor(now) : now);
+    if (!dt) continue;
+    const ms = cost(sizes.size, now / 1000); draws.push({ at: now, dt, size: sizes.size, missed: pace.missed });
+    if (read && ++tick % 15 === 0) sizes.work(ms);
+    const before = sizes.size; if (sizes.next(pace.missed > 0, dt)) steps.push({ at: +(now / 1000).toFixed(1), from: before, to: sizes.size });
+    // The refreshes that pass while the picture is still being made bring no frame.
+    now += Math.floor(ms / period * .9999) * period;
+  }
+  return { draws, steps, pace, sizes };
+}
+
+// Every rate gives even draws, each standing for the time it was up.
+for (const [rate, every] of [[30, 1], [60, 2], [80, 3], [90, 3], [120, 4], [144, 5]]) for (const whole of [false, true]) {
+  const { draws, pace } = phone({ rate, whole, seconds: 20 }), gaps = new Set(draws.slice(1).map((d, i) => Math.round((d.at - draws[i].at) * rate / 1000)));
+  assert.deepEqual([...gaps], [every], `${rate} a second is drawn every ${every}, not ${[...gaps]}`); assert.equal(pace.every, every);
+  const flown = draws.reduce((s, d) => s + d.dt, 0), real = (draws.at(-1).at - draws[0].at) / 1000 + every / rate;
+  assert(Math.abs(flown - real) / real < .005, `${rate}: ${flown} s flown in ${real}`);
+  assert(new Set(draws.map((d) => d.dt.toFixed(4))).size <= 2, 'each picture stands for the same time'); assert(draws.every((d) => !d.missed));
+}
+pass('30, 60, 80, 90, 120 and 144 refreshes a second each give even draws', { eighty: 80 / 3 });
+
+{ // Two frames lost: the picture after them stands for all the time that went by, and is counted late once.
+  const pace = new Pace(); let now = 0, dt = 0; for (let i = 0; i < 40; i++) pace.next(now += 1000 / 60);
+  while (!(dt = pace.next(now += 1000 / 60))); pace.next(now += 1000 / 60); dt = pace.next(now += 3000 / 60);
+  assert(Math.abs(dt - 4 / 60) < 1e-3, `${dt}`); assert.equal(pace.missed, 2); pass('missed refreshes are added to the picture that follows', { dt });
+}
+{ const { draws } = phone({ rate: 60, seconds: 10, pace: new Pace({ cap: false }) }); assert(Math.abs(draws.at(-1).dt - 1 / 60) < 1e-4); pass('without the cap every refresh is drawn'); }
+for (const [from, to] of [[60, 30], [30, 60], [60, 120], [120, 60]]) { // A phone that saves power, or stops saving it, in the middle of a flight.
+  const { draws } = phone({ rate: from, change: { at: 10, rate: to }, seconds: 30 }), late = draws.filter((d) => d.at > 13000);
+  const flown = late.slice(1).reduce((s, d) => s + d.dt, 0), real = (late.at(-1).at - late[0].at) / 1000; assert(Math.abs(flown - real) / real < .02, `${from} to ${to}: ${flown} of ${real}`);
+}
+pass('a screen that changes its rate is noticed, and time stays true');
+assert(Math.abs(1 / refreshOf(Array.from({ length: 60 }, (_, i) => Math.floor((i + 1) * 1000 / 60) - Math.floor(i * 1000 / 60))) - 60) < .3); pass('whole milliseconds average out');
+
+// ---- the drawing size
+{ const { steps, sizes } = phone({ rate: 60, cost: () => 12, seconds: 120 }); assert.deepEqual(steps, []); assert.equal(sizes.size, 1.5); pass('light work keeps the largest size'); }
+{ // 30 ms at the largest size, falling with the pixels.
+  const { steps, sizes, draws } = phone({ rate: 60, cost: (s) => 30 * (s / 1.5) ** 2, seconds: 600 });
+  assert(steps[0].from === 1.5 && steps[0].to === 1.3 && steps[0].at < 12, JSON.stringify(steps)); assert(steps.length <= 4, `it swings: ${JSON.stringify(steps)}`);
+  assert.notEqual(sizes.size, 1.5); assert(new Set(draws.slice(-3000).map((d) => d.size)).size === 1); pass('heavy work goes down and does not swing', { steps });
+}
+{ // Heavy for half a minute, as in cloud, then light again.
+  const { steps, sizes } = phone({ rate: 60, cost: (s, t) => (t > 10 && t < 40 ? 38 : 14) * (s / 1.5) ** 2, seconds: 200 });
+  assert(Math.min(...steps.map((s) => s.to)) < 1.5); assert.equal(sizes.size, 1.5, JSON.stringify(steps)); pass('it comes back when the work does', { steps });
+}
+{ // No readings to be had: the late draws alone decide.
+  const { steps } = phone({ rate: 60, cost: (s) => (s > 1.2 ? 40 : 15), seconds: 60, read: false }); assert.equal(steps[1].to, 1.15, JSON.stringify(steps)); pass('late draws alone are enough to go down', { steps }); }
+for (const rate of [30, 60, 80, 120]) for (let ms = 10; ms <= 60; ms += 2.5) { // Whatever the work, it settles.
+  const { steps } = phone({ rate, cost: (s) => ms * (s / 1.5) ** 2, seconds: 900 }); for (let i = 1; i < steps.length; i++) assert(steps[i].at - steps[i - 1].at >= 3.9, 'at least four seconds apart');
+  assert(steps.every((s) => s.at < 500), `${rate} at ${ms} ms still moves: ${JSON.stringify(steps.slice(-3))}`); assert(steps.length <= 12);
+}
+pass('no amount of work leaves it swinging between two sizes');
+assert.deepEqual(new Sizes({ most: 1 }).list, [1]); assert.deepEqual(new Sizes({ hold: 1.5 }).list, [1.5]); assert.deepEqual(new Sizes({ most: 3 }).list, SIZES); pass('a size can be held, and none is larger than the screen');
+
+{ // The fence: pretended, signalled 18 ms after it is laid.
+  let laid = 0, freed = 0, at = 0; const seen = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };
+  const work = new WorkClock(gl, (ms) => seen.push(ms)); for (let i = 0; i < 31; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, i % 15 ? 0 : 40)); }
+  assert.equal(laid, 2); assert.equal(freed, 2); assert(seen.every((ms) => ms >= 18 && ms < 60), String(seen));
+  gl.clientWaitSync = () => 4; const count = seen.length; for (let i = 0; i < 90; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, 0)); }
+  assert.equal(seen.length, count); assert.equal(laid, 5); work.bell.port1.close(); pass('one draw in fifteen is timed, and a fence that cannot be read is given up', { ms: seen.map(Math.round) });
+}

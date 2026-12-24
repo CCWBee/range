@@ -108,7 +108,7 @@ export class Jet {
     };
     const assemble = (name, choose = pick) => { const g = new THREE.Group(); g.name = name; for (const p of kit.parts[name] || []) { const m = new THREE.Mesh(p.geometry, choose(p.material)); m.renderOrder = 1; m.name = p.material; m.userData.shut = p.shut; g.add(m); } return g; };
     this.stores = MOUNTS.bombs.map((p) => { const g = new THREE.Group(); g.position.set(...p); this.root.add(g); return g; });
-    const rails = MOUNTS.missiles.map((p) => { const g = new THREE.Group(); g.position.set(...p); this.root.add(g); return g; });
+    const rails = this.rails = MOUNTS.missiles.map((p) => { const g = new THREE.Group(); g.position.set(...p); this.root.add(g); return g; });
     for (const level of LEVELS) {
       const pre = PREFIX[level]; if (!kit.parts[pre + 'bomb']) continue;
       const body = new THREE.Group(), hinges = {}, morphs = [], legs = [], drawn = [body]; body.name = level; this.root.add(body);

@@ -1,22 +1,20 @@
-// RANGE bootstrap: builds the renderer, loads the library, wires the modules together, runs the
-// fixed-step loop and exposes window.range for staging, metrics and benchmarking.
+// RANGE bootstrap: opens the view, wires the modules together, runs the fixed-step loop and exposes
+// window.range for staging, metrics and benchmarking. What draws is behind View (view.js).
 // Spec: docs/specs/2026-09-06-range-v2.md sections 5.1 and 5.8.
 import * as THREE from '../vendor/three.module.js';
 import { Flight, bombStep } from '../physics.js';
 import { Instructor, aimFromAngles } from '../control.js';
-import { loadLibrary } from './loader.js';
-import { World } from './world.js';
-import { Aircraft } from './aircraft.js';
+import { View } from './view.js';
 import { Effects } from './effects.js';
 import { ChaseCamera, MunitionCamera, WeaponCap, openSurface } from './camera.js';
 import { Rooftops } from './rooftops.js';
 import { Input } from './input.js';
 import { Hud, stopScreen, CHANGE_AIRCRAFT } from './hud.js';
 import { Audio } from './audio.js';
-import { Post } from './post.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
+import { Pace, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
@@ -44,35 +42,26 @@ function showStartFailure(message) {
 window.removeEventListener('error', window.RANGE_LOAD_ERROR, true);
 addEventListener('error', (event) => showStartFailure(event.message || 'A script error stopped the loader.'));
 addEventListener('unhandledrejection', (event) => showStartFailure(event.reason?.message || String(event.reason)));
-let renderer;
+// The render tier: the phone's in touch mode or when asked for (spec 2026-09-10 section 8), the desktop's when that is asked for.
+const query = new URLSearchParams(location.search), touchWanted = Touch.wanted();
+const MOBILE = query.get('tier') === 'desktop' ? false : touchWanted || ['mobile', 'phone'].includes(query.get('tier'));
+let view;
 try {
-  // No depth or stencil on the canvas: every 3D pass renders into the post scene target, which
-  // has its own, and the final quad does not depth-test. About 5 to 6 MB of GPU memory on a phone.
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
+  view = new View(canvas, { mobile: MOBILE });
 } catch (error) {
   webglMissing = true;
   window.RANGE_FAILURE(error.message, 'This browser cannot run RANGE. Turn on hardware acceleration in its settings, or try another browser.', false);
   throw error;
 }
-// The render tier: mobile in touch mode or when asked for (spec 2026-09-10 section 8).
-const touchWanted = Touch.wanted();
-const MOBILE = touchWanted || new URLSearchParams(location.search).get('tier') === 'mobile';
-// Base 2 on a phone and 1.5 on a desktop looks inverted until the pixels are counted: 844 x 390 at
-// ratio 2 is 1.32 Mpx, a desktop at 2560 x 1080 and ratio 1.5 is 6.22 Mpx. The phone draws a fifth
-// of the pixels on a screen whose physical pixels are a quarter the size.
-const basePixelRatio = () => Math.min(devicePixelRatio, MOBILE ? 2 : 1.5);
-renderer.setPixelRatio(basePixelRatio());
-// updateStyle false throughout: the stylesheet sizes the canvas at 100%, and the inline pixel size
-// setSize would otherwise write goes stale on the next resize and uncovers a band of the page.
-renderer.setSize(innerWidth, innerHeight, false);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.86;
-renderer.info.autoReset = false;
-renderer.shadowMap.enabled = true;
-// PCF rather than PCFSoft: r160's soft filter ignores shadow.radius, and the radius is what gives
-// the low sun's shadows their soft edge.
-renderer.shadowMap.type = THREE.PCFShadowMap;
+const { renderer } = view;
+const basePixelRatio = () => Math.min(devicePixelRatio, view.mostRatio);
+// A phone whose view asks for it draws at an even thirty, at a size that follows the work (pace.js).
+const pace = view.paced ? new Pace({ cap: query.get('pace') !== 'off' }) : null;
+const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get('size')) || null }) : null;
+const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
+let pixelRatio = sizes ? sizes.size : basePixelRatio();
+const fit = () => view.resize(innerWidth, innerHeight, pixelRatio);
+fit();
 
 const flight = new Flight();
 const instructor = new Instructor();
@@ -80,86 +69,53 @@ const audio = new Audio();
 const input = new Input(canvas);
 const hud = new Hud();
 
-// The load gauge (index.html, load-gauge), and a frame between build stages so it repaints and the
-// page takes taps while the island is assembled. A hidden tab (opened in the background) paints
-// nothing and throttles its timers to about one a second, so there the boot runs straight through, as
-// it did before it had stages; the timer covers a tab hidden mid-wait.
+// The load gauge (index.html, load-gauge). The view reports its own stages, and gives the page a frame between them.
 const gauge = (fraction, text) => window.RANGE_GAUGE?.(fraction, text);
-const nextFrame = () => document.hidden ? Promise.resolve() : new Promise((resolve) => {
-  const timer = setTimeout(resolve, 100);
-  requestAnimationFrame(() => { clearTimeout(timer); setTimeout(resolve, 0); });
-});
-// For a loop of small steps: a frame only once 100 ms of work has gone by, since each frame waited
-// for is about 16 ms the loop is not working.
-function frameEvery100ms() {
-  let since = performance.now();
-  return async (fraction, text) => {
-    if (performance.now() - since < 100) return;
-    gauge(fraction, text);
-    await nextFrame();
-    since = performance.now();
-  };
-}
-gauge(.5, 'LOADING · TEXTURES');
-await nextFrame();
-const library = await loadLibrary(renderer);
-const world = new World(renderer, library, { tier: MOBILE ? 'mobile' : 'desktop' });
-await world.build(async (fraction, text) => { gauge(.55 + .3 * fraction, text); await nextFrame(); });
-gauge(.86, 'BUILDING · AIRCRAFT');
-await nextFrame();
 const chase = new ChaseCamera(innerWidth / innerHeight);
-const aircraft = new Aircraft(library, world.scene, world.quadGeometry);
-const effects = new Effects(library, world.scene, world.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
-const engagement = new Engagement(library,world.scene,effects,aircraft,audio);
-effects.world=world;
-// The mobile tier carries two samples, not none. Observed: with no MSAA on the half-float post
-// target the aircraft's normal-blended contact shadow renders as a hard black square instead of a
-// soft falloff (starkest under headless software GL; treat it as a risk on GPUs without half-float
-// blend too). Every shader-level fix tried on the shadow itself failed (texture map, premultiplied
-// alpha, polygon offset, a multiply-blended texture); the only variable that resolved it was the
-// sample count, so the mechanism is not isolated, but two samples fix it and also clean up the
-// alpha-tested clutter the phone tier was otherwise drawing aliased. Two rather than the desktop's
-// four keeps the phone cost modest; it is cheap on the tile-based mobile GPUs the touch build
-// targets. Confirm phone fps on-device; if a device struggles this can drop back to 0 (the square
-// is a software-GL artefact there anyway).
-const post = new Post(renderer, world.quadGeometry, { samples: MOBILE ? 2 : 4, bloomDivisor: MOBILE ? 4 : 3 });
+const camera = chase.camera;
+await view.load({ camera, report: (fraction, text) => gauge(.5 + .36 * fraction, text) });
+const { library, scene, aircraft } = view;
+const effects = new Effects(library, scene, view.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
+const engagement = new Engagement(library,scene,effects,aircraft,audio);
+view.begin({ effects, engagement, flight });
 // The touch layer exists only on a coarse-pointer device or under ?touch=1; the class on body
 // switches the intro copy and the HUD layout before the sortie starts.
 const touch = touchWanted ? new Touch(input, canvas) : null;
 engagement.touch = !!touch;
 if (touch) document.body.classList.add('touch');
 
-const scene = world.scene;
-const camera = chase.camera;
 const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
 const munitionCamera = new MunitionCamera((x, z) => Math.max(openSurface(x, z), rooftops.height(x, z)));
 
 // A lost WebGL context (a phone backgrounded under memory pressure, a driver reset) leaves three.js
 // skipping every render: before this the canvas went black under a live HUD while the sortie flew
-// on unseen. Pause, say so, and on restore rebuild the one GPU resource three cannot re-upload by
-// itself, the sky's environment capture, then resize the post targets.
-let contextLost = false, contextTimer = 0;
+// on unseen. Pause, say so, and once the browser gives a context back wait for the view to fill it again,
+// which can take seconds. A second loss while it does leaves the work to its own restore.
+let contextLost = false, contextTimer = 0, losses = 0;
+function viewGone() {
+  hud.setStatus('GRAPHICS LOST<small>The browser did not restore the view.</small><button type="button" class="key" id="reloadView">RELOAD</button>');
+  $('reloadView').onclick = () => { input.allowLeave(); location.reload(); };
+}
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
   contextLost = true;
+  losses++;
+  view.lost(); work?.forget();
   input.suspended = true;
   // Out of the lock as well, or the click that resumes after the restore would be a gun event.
   if (running) { input.setPaused(true); input.exitLock(); }
   hud.setStatus('GRAPHICS RESET<small>Restoring the view.</small>');
   clearTimeout(contextTimer);
-  contextTimer = setTimeout(() => {
-    if (!contextLost) return;
-    hud.setStatus('GRAPHICS LOST<small>The browser did not restore the view.</small><button type="button" class="key" id="reloadView">RELOAD</button>');
-    $('reloadView').onclick = () => { input.allowLeave(); location.reload(); };
-  }, 5000);
+  contextTimer = setTimeout(() => { if (contextLost) viewGone(); }, 5000);
 }, false);
-canvas.addEventListener('webglcontextrestored', () => {
+canvas.addEventListener('webglcontextrestored', async () => {
+  clearTimeout(contextTimer);
+  const loss = losses;
+  try { if (!await view.restore() || loss !== losses) return; } catch (error) { console.error(error); if (loss === losses) viewGone(); return; }
   contextLost = false;
   input.suspended = false;
-  shadowDirty = true;
-  clearTimeout(contextTimer);
-  world.captureEnvironment();
-  post.resize();
+  fit();
+  pace?.measure();
   // setPauseUi returns early on the intro, so the reset line is cleared here first; mid-sortie it
   // then puts the paused screen back, since the loss paused the sortie.
   hud.setStatus('');
@@ -179,44 +135,25 @@ let staged = false;
 let frameErrors = 0;
 const frameTimes = [];
 
-// The two shadow maps are re-rendered only when something that casts or receives can have changed:
-// the sim stepped, or the camera moved (the far light follows it). A paused sortie with the camera
-// still skips both passes and the draws inside them, and the tab runs frame() as before, so the
-// pause veil, the HUD and a click to resume stay live. `shadowDirty` asks for one more update on the
-// edges a step or a camera move does not signal: the first frame, a pause or resume, a reset or an
-// aircraft change (the intro's skin and airframe switches), and a restored WebGL context, whose
-// shadow targets come back empty.
-let shadowDirty = true;
-const shadowSeen = { position: new THREE.Vector3(1e9, 0, 0), quaternion: new THREE.Quaternion() };
-function shadowsStale(stepSim) {
-  // Sub-millimetre and sub-microradian drift (a camera easing in to rest) moves no shadow texel.
-  const moved = camera.position.distanceToSquared(shadowSeen.position) > 1e-6 ||
-    camera.quaternion.angleTo(shadowSeen.quaternion) > 2e-5;
-  if (moved) { shadowSeen.position.copy(camera.position); shadowSeen.quaternion.copy(camera.quaternion); }
-  return stepSim || moved;
-}
-
 // Adaptive resolution: every two seconds of play the pixel ratio steps by 0.1 towards whatever
 // src/quality.js decides from the last 120 frames, with a per-tier floor of 1.0 on a phone and 0.6
 // on a desktop. Off while stressed, since that mode fixes the ratio to measure headroom, and idle
 // while paused. The thresholds are measured against the window's own median, not against absolute
 // milliseconds: a 60 Hz phone can never report a p95 under 9 ms, so the old recovery branch was
 // unreachable and the first rough patch took the phone to 0.6 for the rest of the sortie.
-let pixelRatio = basePixelRatio(), ratioTimer = 0, ratioLean = 0;
+let ratioTimer = 0, ratioLean = 0;
 function adaptResolution(dt) {
   ratioTimer += dt;
   if (stressed || ratioTimer < 2 || frameTimes.length < 60) return;
   ratioTimer = 0;
-  const next = nextPixelRatio(frameTimes.slice(-120), pixelRatio, basePixelRatio(), MOBILE ? 1 : 0.6);
+  const next = nextPixelRatio(frameTimes.slice(-120), pixelRatio, basePixelRatio(), view.leastRatio);
   const lean = Math.sign(next - pixelRatio);
   // Two decisions in a row the same way before a step, so a window sitting on a threshold does not
   // ping-pong the ratio: every step reallocates the MSAA scene target and both bloom targets.
   if (!lean || lean !== ratioLean) { ratioLean = lean; return; }
   ratioLean = 0;
   pixelRatio = next;
-  renderer.setPixelRatio(pixelRatio);
-  renderer.setSize(innerWidth, innerHeight, false);
-  post.resize();
+  fit();
 }
 
 // ------------------------------------------------------------------------------- actions
@@ -245,7 +182,7 @@ function launch() {
 }
 
 function reset() {
-  shadowDirty = true;
+  view.changed();
   flight.reset();
   instructor.mode = 'assist';
   instructor.stallLatched = false;
@@ -268,7 +205,7 @@ function reset() {
 
 function setPauseUi(paused) {
   staged = false;
-  shadowDirty = true;
+  view.changed();
   if (!running) return;
   audio.update(flight,paused);
   if(paused)audio.seeker(false,false,false);
@@ -345,14 +282,14 @@ function setSkin(name) {
 
 // One writer for the airframe, on the same terms. It is an intro decision: the switch is inert
 // once the sortie runs, and the skin switch hides for the Wyvern, whose paint is its own.
-const AIRFRAMES = Object.keys(SPECS);
+const AIRFRAMES = Object.keys(SPECS).filter((type) => view.airframes.includes(type));
 const AIRFRAME_LEGENDS = [['aircraftTyphoon', 'typhoon'], ['aircraftWyvern', 'wyvern']];
 function setAircraft(type) {
   if (running || !AIRFRAMES.includes(type) || type === (aircraft.type || 'typhoon') || !aircraft.setType(type)) return false;
   flight.airframe = type; reset();
   setSwitch('aircraftSwitch', AIRFRAME_LEGENDS, type);
   const spec = SPECS[type];
-  $('skinSwitch').style.display = spec.skins ? '' : 'none';
+  $('skinSwitch').style.display = spec.skins && view.skins ? '' : 'none';
   $('gunHelp').textContent = spec.help.gun;
   $('bombHelp').textContent = spec.help.bomb;
   $('seekerHelp').textContent = spec.help.seeker || '';
@@ -430,6 +367,9 @@ function bindSwitch(id, trackId, legends, set) {
 }
 bindSwitch('skinSwitch', 'skinTrack', SKIN_LEGENDS, setSkin);
 bindSwitch('aircraftSwitch', 'aircraftTrack', AIRFRAME_LEGENDS, setAircraft);
+// A switch with one place to stand is not offered.
+if (AIRFRAMES.length < 2) $('aircraftSwitch').style.display = 'none';
+if (!view.skins) $('skinSwitch').style.display = 'none';
 
 $('start').onclick = launch;
 if (touch) {
@@ -465,10 +405,9 @@ window.addEventListener('resize', () => {
   // A collapsed or mid-rotation viewport can report zero: an aspect of Infinity or NaN would blank
   // every frame until the next good resize, and a 0 x 0 scene target is an incomplete framebuffer.
   if (!(innerWidth > 0 && innerHeight > 0)) return;
-  renderer.setSize(innerWidth, innerHeight, false);
+  fit();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  post.resize();
   input.clampCursor();
 });
 
@@ -521,8 +460,7 @@ function drawFrame(dt, stepSim, aim) {
   camera.updateMatrixWorld(true);
   input.projectAim(camera);
   audio.setGun(stepSim && !input.devCamera && !input.released && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
-  aircraft.update(dt, flight, camera, elapsed);
-  world.update(dt, flight, camera, elapsed);
+  view.place({ dt, elapsed, flight, camera });
 
   if (running) {
     const detachedView = !!munitionCamera.target || input.devCamera;
@@ -540,10 +478,7 @@ function drawFrame(dt, stepSim, aim) {
     hud.update(flight, camera, input, instructor, effects, hudOptions());
   }
 
-  renderer.info.reset();
-  renderer.shadowMap.autoUpdate = shadowsStale(stepSim);
-  if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
-  post.render(scene, camera, elapsed, effects.hitFlash);
+  view.draw({ dt, elapsed, flight, camera, stepped: stepSim, lag: (1 - sim.blend) * STEP, hitFlash: effects.hitFlash });
 }
 
 // The HUD's options: in touch mode the layer supplies the hint wording, its voice and the crash
@@ -559,18 +494,24 @@ function hudOptions(paused = staged ? false : input.paused) {
 
 function loop(now) {
   requestAnimationFrame(loop);
-  tick(now);
+  if (!pace) { tick(now); return; }
+  const dt = pace.next(now);
+  if (dt) tick(now, dt);
 }
+// Coming back into view, a phone may have changed how often it refreshes its screen.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pace?.measure(); });
 
 // One animation frame's work, apart from scheduling the next. Separate so tools/qa_black_frames.mjs
 // can drive the real per-frame order with synthetic timestamps: headless Chrome throttles
 // requestAnimationFrame to about once a second, too slow for the adaptive ratio ever to decide.
-function tick(now) {
+// `given` is the time the pace says this picture stands for; without it the clock does.
+function tick(now, given = 0) {
+  work?.begin();
   const raw = (now - lastFrame) / 1000;
   lastFrame = now;
   frameTimes.push(raw * 1000);
   if (frameTimes.length > 900) frameTimes.shift();
-  const dt = Math.min(raw, 0.06);
+  const dt = given ? Math.min(given, 0.1) : Math.min(raw, 0.06);
   // The simulation runs only while the pointer is locked to the canvas, which is what makes the
   // pause state and the lock state impossible to disagree, or while an end screen has the cursor.
   const stepSim = running && !input.paused && (input.locked || input.released) && !contextLost;
@@ -578,13 +519,15 @@ function tick(now) {
   // old order (draw, then adapt the ratio) handed the compositor a cleared buffer for that frame:
   // one black frame every time the ratio stepped, which is what the random black flashes were.
   // The decision reads the previous frames' times, so the order changes nothing else.
-  if (stepSim) adaptResolution(dt);
+  if (stepSim && sizes) { if (given && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
+  else if (stepSim) adaptResolution(dt);
   try { frame(dt, stepSim); frameErrors = 0; }
   catch (error) {
     // Logged once, not sixty times a second; a run of failures says so on screen.
     if (frameErrors++ === 0) console.error(error);
     if (frameErrors === 120) hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>');
   }
+  if (stepSim) work?.end();
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
   if (hudWritten && frameTimes.length > 8) {
     if (SHOW_FPS || input.devCamera) {
@@ -658,17 +601,17 @@ function stage(name) {
   }
   if (name === 'bomb') {
     // A bomb already released and falling ahead of the aircraft.
-    aircraft.update(0.016, flight, camera, elapsed);
+    view.place({ dt: 0.016, elapsed, flight, camera });
     aircraft.root.updateMatrixWorld(true);
     effects.dropBomb(flight, aircraft);
     const bomb = effects.bombs[effects.bombs.length - 1];
     if (bomb) for (let i = 0; i < 110; i++) bombStep(bomb, 1 / 60);
   }
 
-  aircraft.update(0.016, flight, camera, elapsed);
+  view.place({ dt: 0.016, elapsed, flight, camera });
   effects.update(0.001, flight, camera, elapsed);
   chase.update(0.016, flight, null, true, true);
-  world.update(0.016, flight, camera, elapsed);
+  view.place({ dt: 0.016, elapsed, flight, camera });
   hud.update(flight, camera, input, instructor, effects, { paused: true });
   // A staged frame is a presentation still, so clear the pause overlay that the interactive pause
   // would show. The normal pause text returns as soon as the viewer clicks to take the controls.
@@ -751,9 +694,7 @@ function benchmark(frames = 240, dt = 1 / 60) {
 function stress(on = true) {
   stressed = !!on;
   pixelRatio = stressed ? 2 : basePixelRatio();
-  renderer.setPixelRatio(pixelRatio);
-  renderer.setSize(innerWidth, innerHeight, false);
-  post.resize();
+  fit();
   return renderer.getPixelRatio();
 }
 
@@ -815,70 +756,22 @@ function setAim(azimuth, elevation) {
 
 // ------------------------------------------------------------------------------- go
 
-// Upload the textures and compile every shader before ENTER lights, not on the first frames after
-// it: that was a block of 3.5 to 4.6 seconds with an enabled ENTER already showing (measured with
-// tools/qa_boot.mjs). Where the browser has KHR_parallel_shader_compile the programs build off the
-// main thread and are polled here, so the gauge counts them. compile() walks hidden objects too, so
-// the idle sprite pools are included and the first explosion does not stop to build its smoke.
-// bootTimes keeps each phase's milliseconds for tools/qa_boot.mjs and a phone's own console.
-const bootTimes = { parallelCompile: renderer.extensions.has('KHR_parallel_shader_compile') };
-async function warmUp() {
-  let t0 = performance.now();
-  const textures = [...new Set(Object.values(library.textures))];
-  const textureFrame = frameEvery100ms();
-  for (let i = 0; i < textures.length; i++) {
-    renderer.initTexture(textures[i]);
-    await textureFrame(.88 + .04 * (i + 1) / textures.length, 'LOADING · TEXTURES');
-  }
-  bootTimes.textures = Math.round(performance.now() - t0);
-  gauge(.92, 'COMPILING · SHADERS');
-  await nextFrame();
-  t0 = performance.now();
-  // Object by object, so a browser without the extension (where each compile blocks) still moves
-  // the gauge; with it, the loop below waits for the last program.
-  // A program belongs to the kind of target it draws into. Compiled for the canvas, every one of them would be built
-  // again on the first frame that shows it, because the scene is drawn into the post pass's target.
-  renderer.setRenderTarget(post.sceneTarget);
-  const objects = [], materials = new Set(), compileFrame = frameEvery100ms();
-  scene.traverse((object) => { if (object.material) objects.push(object); });
-  for (let i = 0; i < objects.length; i++) {
-    for (const material of renderer.compile(objects[i], camera, scene)) materials.add(material);
-    await compileFrame(.92 + .04 * (i + 1) / objects.length, 'COMPILING · SHADERS');
-  }
-  renderer.setRenderTarget(null);
-  bootTimes.compile = Math.round(performance.now() - t0);
-  bootTimes.programs = materials.size;
-  t0 = performance.now();
-  const pending = [...materials];
-  const ready = (material) => renderer.properties.get(material).currentProgram?.isReady() ?? true;
-  for (let waited = 0; waited < 30000; waited += 30) {
-    const count = pending.filter(ready).length;
-    gauge(.96 + .03 * count / Math.max(1, pending.length), 'COMPILING · SHADERS');
-    if (count === pending.length || document.hidden) break;
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  }
-  bootTimes.compileWait = Math.round(performance.now() - t0);
-}
-
 // The window may have been resized or turned while the island was built, before the listener existed.
 window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
-aircraft.update(0.016, flight, camera, 0);
-world.update(0.016, flight, camera, 0);
-for (const type of AIRFRAMES) aircraft.prepare(type);
-await warmUp();
+// The view gets everything ready to draw before ENTER lights. bootTimes keeps each phase's milliseconds.
+const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(.88 + .11 * fraction, text) });
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.
 gauge(.99, 'PREPARING · FIRST FRAME');
-await nextFrame();
+await new Promise((resolve) => setTimeout(resolve, 20));
 {
   const t0 = performance.now();
   frame(0, false);
   bootTimes.firstFrame = Math.round(performance.now() - t0);
 }
-bootTimes.world = world.buildTimes;
 gauge(1);
-await nextFrame();
+await new Promise((resolve) => setTimeout(resolve, 20));
 $('loading').classList.add('hidden');
 $('start').disabled = false;
 // The loading cover fades to the live scene (index.html, #cover); once it has, it goes, so its
@@ -894,7 +787,7 @@ requestAnimationFrame(loop);
 // Assigned last, once every await has settled, so a headless --eval that runs the moment the page
 // loads either finds the whole object or none of it.
 window.range = {
-  flight, instructor, renderer, scene, camera, world, aircraft, effects, input, hud, engagement, touch, post,
+  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes,
   targets: effects.targets, bombs: effects.bombs,
   start, reset, stage, metrics, renderOnce, benchmark, stress, setAim, touchDemo, setSkin, setAircraft, tick, bootTimes, returnToMenu,
   dropBomb: () => effects.dropBomb(flight, aircraft),
@@ -903,6 +796,9 @@ window.range = {
   detonate: (store, position) => effects.detonate(store, position),
   setPaused: (value) => input.setPaused(value),
   resume: () => input.setPaused(false),
+  // The level is built in as the page loads, so another one is another load.
+  setLevel(tier) { const to = new URL(location.href); to.searchParams.set('tier', tier); input.allowLeave(); location.assign(to); },
+  get contextLost() { return contextLost; },
   get paused() { return input.paused; },
   get followingMunition() { return munitionCamera.target; },
 };

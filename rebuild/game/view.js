@@ -1,0 +1,66 @@
+// The rebuilt picture as the game's view. It has the members of src/view.js, whose place it takes through the page's import map,
+// so the shell flies, pauses and restarts the same way over either.
+import * as THREE from '../../vendor/three.module.js';
+import { openPicture, openRenderer, TIERS, NEAR, FAR } from '../picture/picture.js';
+import { openLibrary } from './library.js';
+import { Airframe } from './airframe.js';
+import { loadFight } from './fight.js';
+
+export class View {
+  // Throws where the browser has no WebGL 2 to give.
+  constructor(canvas, { mobile = false } = {}) {
+    this.mobile = mobile; this.renderer = openRenderer(canvas);
+    this.mostRatio = TIERS[mobile ? 'phone' : 'normal'].ratio; this.leastRatio = .75;
+    // A phone draws at an even thirty, at a size that follows the work (src/pace.js).
+    this.paced = mobile;
+    this.airframes = ['typhoon']; this.skins = false;
+    // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
+    this.scene = new THREE.Scene(); this.quadGeometry = new THREE.PlaneGeometry(1, 1);
+    // What the old world took from an explosion.
+    this.world = { blastImpulse: { value: new THREE.Vector4() } };
+    this.post = null; this.hidden = false; this.size = null;
+  }
+
+  async load({ camera, report }) {
+    this.camera = camera; camera.near = NEAR; camera.far = FAR; camera.updateProjectionMatrix();
+    await report(0, 'LOADING · PICTURE');
+    const [library, picture] = await Promise.all([openLibrary(), openPicture(this.renderer, { camera, phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
+    this.library = library; this.picture = picture; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
+    await report(.4, 'LOADING · FIGHT');
+    this.fight = picture.join(await loadFight(picture, { phone: this.mobile }));
+    await report(.5, 'BUILDING · ISLAND');
+    await picture.rest();
+    await report(1, 'BUILDING · AIRCRAFT');
+  }
+
+  begin(game) { this.fight.begin({ ...game, aircraft: this.aircraft }); }
+
+  // Always before a draw: a canvas that changes size is wiped.
+  resize(width, height, ratio) { this.size = [width, height, ratio]; this.picture?.resize(width, height, ratio); }
+
+  // A pause, a new sortie or a staged view: the frame that follows owes nothing to the one before.
+  changed() { this.picture.cut(); }
+
+  // Puts the aircraft where this moment has it, before the HUD reads where it is.
+  place({ flight }) { this.aircraft.update(0, flight); }
+
+  draw({ dt, elapsed, flight, stepped, lag, hitFlash }) {
+    this.fight.frame({ stepped, lag, hitFlash });
+    this.scene.updateMatrixWorld();
+    if (this.picture.draw({ flight, dt, clock: elapsed }) && this.hidden) { this.hidden = false; this.picture.show(); }
+  }
+
+  // Everything in view arrives, every part is sent to the graphics card and every shader is built, before ENTER lights.
+  async warm({ flight, report }) {
+    const times = {}; let t0 = performance.now();
+    const say = setInterval(() => report(.8 * Math.min(1, (performance.now() - t0) / 20000), 'COMPILING · SHADERS'), 100);
+    try { times.settled = await this.picture.settle(); } finally { clearInterval(say); }
+    times.settle = Math.round(performance.now() - t0); t0 = performance.now();
+    for (let i = 0; i < 3; i++) { this.picture.draw({ flight, dt: 1 / 60, clock: 0 }); await new Promise((r) => setTimeout(r, 0)); }
+    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
+  }
+
+  lost() { this.hidden = true; this.picture?.lost(); }
+  // True once the picture can be drawn, false when another loss got in first. The canvas shows again with the first frame.
+  async restore() { return this.picture ? this.picture.restore() : false; }
+}

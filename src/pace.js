@@ -1,0 +1,101 @@
+// How often a phone draws, and how large. A screen of any refresh rate is drawn to on every nth refresh, as near thirty a
+// second as whole refreshes allow, so every picture stays up for the same time; the drawing size follows how long the work
+// takes. The decisions are here, away from the page, so that a pretended clock can drive them (tools/test_pace.mjs).
+
+const median = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
+
+// Seconds between refreshes, from the gaps between a run of animation frames in milliseconds. An average, because one browser's
+// clock only counts whole milliseconds, and a gap that spans several refreshes counts as several.
+export function refreshOf(gaps) {
+  const usual = median(gaps); if (!usual) return 1 / 60;
+  let time = 0, count = 0;
+  for (const gap of gaps) { const n = Math.max(1, Math.round(gap / usual)); if (n > 4) continue; time += gap; count += n; }
+  return Math.min(.05, Math.max(1 / 360, time / count / 1000));
+}
+
+const LEAST = 24, LONG_ENOUGH = 400, TOO_LONG = 1500;
+export class Pace {
+  // `rate` is what to come nearest to; `cap: false` draws on every refresh.
+  constructor({ rate = 30, cap = true } = {}) { this.rate = rate; this.cap = cap; this.refresh = 1 / 60; this.every = 2; this.missed = 0; this.recent = []; this.measure(); }
+
+  // Counts the refreshes again, for which the picture is held still: at the start, and when the page comes back into view.
+  measure() { this.gaps = []; this.count = 0; this.drift = 0; this.last = null; }
+
+  settle(gaps) { this.refresh = refreshOf(gaps); this.every = this.cap ? Math.max(1, Math.round(1 / this.refresh / this.rate)) : 1; this.drift = 0; }
+
+  // Called on every animation frame with its time in milliseconds. Returns 0, or the seconds the picture drawn now stands for:
+  // whole refreshes, never the clock's own jitter. `missed` is then how many refreshes late it is.
+  next(now) {
+    const gap = this.last === null ? null : now - this.last; this.last = now;
+    if (gap === null) return 0;
+    if (this.gaps) {
+      this.gaps.push(gap); const time = this.gaps.reduce((a, b) => a + b, 0);
+      if ((this.gaps.length < LEAST || time < LONG_ENOUGH) && time < TOO_LONG) return 0;
+      this.settle(this.gaps); this.gaps = null; this.count = 0; return 0;
+    }
+    const passed = Math.max(1, Math.round(gap / 1000 / this.refresh));
+    this.recent.push(gap); if (this.recent.length > 45) this.recent.shift();
+    // A screen that has changed its rate, as one does to save power, shows as a count that runs away from the clock.
+    this.drift = this.drift * .98 + gap / 1000 - passed * this.refresh;
+    if (Math.abs(this.drift) > 2.5 * this.refresh && this.recent.length === 45) { this.settle(this.recent); this.recent = []; }
+    this.count += passed;
+    if (this.count < this.every) return 0;
+    const time = this.count * this.refresh; this.missed = this.count - this.every; this.count = 0;
+    return time;
+  }
+}
+
+export const SIZES = [1.5, 1.3, 1.15, 1];
+const SLOW = 27, EASY = 20, REST = 4, GOOD = 20, MISSES = 4, DRAWS = 60, READINGS = 8, SETTLING = 6;
+export class Sizes {
+  // Pixels drawn to a point of the page. `most` is what the screen has; `hold` fixes one size for good.
+  constructor({ most = 1.5, hold = null } = {}) {
+    const fit = SIZES.filter((s) => s <= most + .001);
+    this.list = hold ? [hold] : fit.length ? fit : [most]; this.failed = this.list.map(() => 0); this.at = 0; this.clear();
+  }
+  get size() { return this.list[this.at]; }
+  clear() { this.since = 0; this.good = 0; this.drawn = 0; this.draws = []; this.works = []; }
+
+  // One reading, in milliseconds, from the start of a frame until the graphics chip had finished it.
+  work(ms) { if (this.drawn >= SETTLING) { this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); } }
+
+  // After each draw: whether it was late, and the seconds it stands for. Returns the new size, or null to stay.
+  next(late, dt) {
+    // The first draws at a new size pay for making its pictures.
+    this.since += dt; if (++this.drawn <= SETTLING) return null;
+    this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
+    const work = median(this.works);
+    this.good = late || (work !== null && work >= EASY) ? 0 : this.good + dt;
+    if (this.since < REST) return null;
+    const slow = this.draws.filter(Boolean).length >= MISSES || (this.works.length === READINGS && work > SLOW);
+    if (slow && this.at < this.list.length - 1) { this.failed[this.at++]++; this.clear(); return this.size; }
+    // A size that has failed twice is not tried again.
+    if (this.good >= GOOD && this.at > 0 && this.failed[this.at - 1] < 2) { this.at--; this.clear(); return this.size; }
+    return null;
+  }
+}
+
+// Times one draw in fifteen, from its start until the graphics chip has finished it. The fence is looked at from messages, not
+// from the next frame, which would round the answer up to a refresh. Where it cannot be read nothing is reported.
+export class WorkClock {
+  constructor(gl, seen, { every = 15 } = {}) {
+    this.gl = gl; this.seen = seen; this.every = every; this.count = 0; this.from = 0; this.fence = null; this.broken = 0;
+    this.bell = new MessageChannel(); this.bell.port1.onmessage = () => this.look();
+  }
+  begin() { this.from = performance.now(); }
+  end() {
+    if (this.fence || this.broken > 2 || ++this.count % this.every) return;
+    const { gl } = this; if (gl.isContextLost()) return;
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!this.fence) { this.broken++; return; }
+    gl.flush(); this.start = this.from; this.bell.port2.postMessage(0);
+  }
+  look() {
+    const { gl, fence } = this; if (!fence) return;
+    const state = gl.clientWaitSync(fence, 0, 0), took = performance.now() - this.start;
+    if (state === gl.TIMEOUT_EXPIRED && took < 250) { this.bell.port2.postMessage(0); return; }
+    gl.deleteSync(fence); this.fence = null;
+    if (state === gl.ALREADY_SIGNALED || state === gl.CONDITION_SATISFIED) { this.broken = 0; this.seen(took); } else this.broken++;
+  }
+  // A lost context takes its fence with it.
+  forget() { this.fence = null; }
+}
