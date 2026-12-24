@@ -36,9 +36,13 @@ thesis, tokens and the primitive registry.
 - The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
   the weapons and a `surface(x, z)` height, and holds on whatever a weapon's `strike` record says it hit (`{target, position}`,
   target null for a miss), up to `HOLD_HIT` seconds. Any new store must set `strike` when it goes off or its hit is not held.
+  `held` is only the key or cap; whatever else takes the view (the map camera, a crash) goes in `taken`, so that a key still down
+  afterwards does not jump to another weapon. The phone's hint is told the camera has the view (`watching`) and stops coaching.
   `src/rooftops.js` gives it a grid of roof heights, built on the first hold. `watched` is what the HUD marks.
   `src/traffic.js` holds each type's `span` (how far off the camera stands) and `death` (its tumble and fires). A part marked
   `userData.breakaway` in a target's mesh is thrown off at a kill by `effects.shed` and put back by `effects.mend` at respawn.
+  The first of a `death`'s `fires` carries the kill's smoke; the last carries the trail of one that is hurt and flies on, so it sits where
+  both sides show it. A flame near the ground needs a `floor` (`effects.fireFloor`), or the ground cuts it off along a line.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
   differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
   coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
