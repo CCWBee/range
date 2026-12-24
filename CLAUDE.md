@@ -33,6 +33,12 @@ thesis, tokens and the primitive registry.
   `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
+- The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
+  the weapons and a `surface(x, z)` height, and holds on whatever a weapon's `strike` record says it hit (`{target, position}`,
+  target null for a miss), up to `HOLD_HIT` seconds. Any new store must set `strike` when it goes off or its hit is not held.
+  `src/rooftops.js` gives it a grid of roof heights, built on the first hold. `watched` is what the HUD marks.
+  `src/traffic.js` holds each type's `span` (how far off the camera stands) and `death` (its tumble and fires). A part marked
+  `userData.breakaway` in a target's mesh is thrown off at a kill by `effects.shed` and put back by `effects.mend` at respawn.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
   differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
   coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
@@ -102,7 +108,8 @@ no pill labels, no decorative dots, no emoji icons.
   Also chained: `test_typhoon.mjs` (its rudder and wheels turn the right way as drawn, and its elevons settle near the stall),
   `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
   its wheels, a hard turn and a held stall), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
-  `test_damage.mjs` (every store on every kind of target) and `test_tiers.mjs` (the desktop's and the
+  `test_hit_camera.mjs` (the hold on a hit, from `test_engagement.mjs`),
+  `test_damage.mjs` (every store on every kind of target, and what a kill throws off) and `test_tiers.mjs` (the desktop's and the
   phone's hints speak, fall silent and turn for home on the same conditions).
   `tools/test_hud.mjs` (chained, on a stand-in DOM) holds the HUD to no writes when nothing changed and
   to target labels that give way to the player's jet.
@@ -165,6 +172,9 @@ no pill labels, no decorative dots, no emoji icons.
   `node tools/qa_black_frames.mjs` (reads the real framebuffer: nine poses, an explosion over the
   canopy, a WebGL context loss and restore, and on the phone a deterministic `range.tick` drive
   that asserts the canvas is never resized after a draw).
+- Hit camera: `node tools/qa_hit_camera.mjs --out DIR [--tier desktop|mobile] [--scenes mig,bear,...]` stages a hit on each kind of
+  target in both built pages and photographs eight frames of the hold; through the oracle only. It fails on a hold that is not
+  4 seconds, a console error or a shader built late. The hold's framing is judged from the pictures.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge
   stage with its time, the long tasks, the longest main-thread gap before ENTER and
   `range.bootTimes` (textures, compile, first frame, the world's stages). The headless GPU is

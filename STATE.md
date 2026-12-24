@@ -2,6 +2,19 @@
 
 ## Where it stands
 
+24 December 2026, branch `feat/hit-camera` (spec `docs/specs/2026-12-24-hit-camera.md`), not merged or pushed: the weapon camera
+stays on a hit for up to 4 seconds, goes with a falling target, stays on its impact and then comes back; a kill now has a flash, a fireball
+that turns to smoke, pieces, fire and a trail that stay on, a tumble for each type and its own burst on land and water.
+The last test chain and the browser harnesses `qa_hit_camera` (both tiers), `qa_hud_feedback`, `qa_refinement`, `qa_black_frames` (desktop),
+`qa_play` and `qa_shell --check` pass (oracle jobs `1224-100907-e941`, `1224-101348-dddd`, `1224-101517-2ddd`); `test_build.py` passes on this PC.
+Working choices, the agent's and open to change: a miss holds 1 second; while the key is down the view stays with the first
+weapon it followed; it watches from the side, about 30 m from a small target and 55 m from a Tu-95; a crash ends it; a target under half
+its hit points trails smoke; the sprite pools are larger (`src/effects.js`).
+Not measured: frame time on a GPU or a real phone with the larger pools. Seen and left: for the first instant of a bomb strike the
+ground cuts the white glow in a straight line, and so it does the foot of a burning piece on the ground. The Tu-95 takes two missiles, so its
+kill in the capture starts from 10 hit points. Only propellers and rotors are marked to come off: the models on `feat/enemies` need `userData.breakaway` on theirs.
+That branch probably touches `src/traffic.js` and `src/engagement.js` too, so expect conflicts there.
+
 22 December 2026, branch `feat/wyvern` (spec `docs/specs/2026-12-22-wyvern-rebuild.md`), not merged or pushed: the
 Wyvern is rebuilt from measured sources with its own painted skin, working undercarriage, control surfaces, flaps, contra-rotating
 propellers that blur, and stores on rails and crutches. `src/wyvern.js` holds its hinges and mounts as plain figures, for
