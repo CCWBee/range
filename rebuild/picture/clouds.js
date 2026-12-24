@@ -29,10 +29,13 @@ export function volumeTexture(data, n) {
 export function layBanks() {
   const r = seeded(9), list = [
     [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1950, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
-    [640, 610, 9020, 520, 120, 480, .8], [2250, 930, 7250, 760, 150, 480, .9],
+    [640, 620, 9020, 620, 170, 460, .72], [2250, 930, 7250, 760, 150, 480, .9],
     [1560, 1240, 7850, 640, 360, 820, 1.25], [2500, 1290, 6500, 900, 340, 900, 1.25], [3500, 1290, 5300, 1200, 320, 1200, 1.2], [2000, 1300, 5500, 1150, 170, 520, 1.25],
     [1330, 960, 8150, 360, 150, 330, .95], [2050, 1030, 6900, 520, 140, 330, .95], [2900, 1010, 5900, 620, 130, 360, .9],
     [900, 1290, 4900, 900, 130, 260, .95], [-250, 1330, 4500, 760, 120, 250, .9],
+    // Thin sheets under the deck that join the two and run out to the sides, and loose scraps below and between them.
+    [-3900, 1330, 8900, 1500, 120, 900, .8], [3900, 1330, 7900, 1500, 110, 1000, .78], [200, 1360, 6900, 1300, 90, 800, .72], [-1300, 1350, 10300, 1200, 100, 520, .74], [1500, 1350, 9900, 900, 90, 520, .7],
+    [2350, 700, 6300, 620, 110, 380, .68], [-1500, 560, 7700, 620, 130, 480, .7], [2300, 540, 8900, 460, 120, 420, .68], [-2500, 700, 9400, 640, 110, 420, .76], [3300, 800, 6900, 700, 90, 340, .72], [350, 1130, 6300, 560, 70, 240, .72],
   ];
   // Then three large systems hanging out of the deck well to the sides, each a chain of pieces that run into one another.
   // All keep clear of the sky ahead of the runway.
@@ -103,7 +106,7 @@ float unclouded(float t){vec2 q=gl_FragCoord.xy/resolution,r=textureLod(cloudRea
 
 const WALK = (steps) => `precision highp sampler3D;
 layout(location=0) out highp vec4 sheet;layout(location=1) out highp vec4 far_;
-varying vec3 ray;uniform sampler3D grid,volume;uniform vec2 rough;uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
+varying vec3 ray;uniform sampler3D grid,volume;uniform vec3 rough;uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
 const vec3 LO=vec3(${ORIGIN.map((v) => v.toFixed(1)).join()}),SIZE=vec3(${[NX * CELL, NY * RISE, NZ * CELL].map((v) => v.toFixed(1)).join()});
 const mat3 T1=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60),T2=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
 float shape(vec3 p,float lod){float k=textureLod(grid,(p-LO)/SIZE,0.).r*1.25;return k<.03?0.:sat((k*1.34-(1.-textureLod(volume,T1*p/1310.+vec3(time*.0006),lod).r)*.95-(1.-textureLod(volume,T2*p/610.,lod+1.).r)*.62)*1.7);}
@@ -123,73 +126,76 @@ void main(){
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  // Deep in a bank its rooms reach further off and stand wider open; from outside the same bank stays closed.
  float deep=smoothstep(.25,.9,textureLod(grid,(e-LO)/SIZE,0.).r*1.25);
- // Cloud goes up into the deck, which is drawn behind it and has no edge, so it thins out upwards into whatever is there. The
- // two masses of the climb are whole only for an eye on the climb's own line between them; from anywhere else, where their far
- // ends would show, they thin like the rest. What hangs is gone before the eye is level with it and could see round it.
- float level=smoothstep(560.,800.,e.y)*smoothstep(6900.,8300.,e.z)*(1.-smoothstep(9600.,11000.,e.z))*(1.-smoothstep(900.,1900.,abs(e.x+300.)));
- float whole=level*(1.-smoothstep(1150.,1500.,e.y)),under_=1.-smoothstep(650.,950.,e.y);if(max(whole,under_)<=0.)return;
+ // What hangs from the deck to the sides is gone before the eye is level with it and could see round it.
+ float under_=1.-smoothstep(900.,1500.,e.y);
+ // In the thick of it the sky is a few hundred metres of cloud away on every side, and what reaches the eye is slate.
+ float slate=mix(.86,.74,deep);
  float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
-  if(u>=t1||T<.02)break;
+  if(u>=t1||T<.03)break;
   // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
-  float s=max(rough.x*mix(1.,.7,deep),u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
+  float s=max(rough.x*mix(1.,.8,deep),u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
   if(k<.03){u+=s*2.4;continue;}
-  float foot=t*pixel*2.,big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).r;
-  float q=k*1.34-(1.-big)*.95;
-  // Torn, not level, so that no height can be read off it.
-  vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off)),y_=p.y+500.*(big-.5),hang=sat((1450.-y_)/560.);
-  float firm=whole*ours*(1.-smoothstep(4600.,7000.,t)),veil=mix(under_*.95*hang*sqrt(hang)*mix(1.,smoothstep(820.,1120.,p.y),ours),1.-smoothstep(1210.,1540.,y_),smoothstep(0.,.45,firm));
-  // A mass on its way in or out is eaten from below and from its edges, so it draws up into the deck and never turns to glass.
-  q-=ours*(1.-firm)*smoothstep(0.,.2,firm)*mix(2.6,.35,smoothstep(760.,1300.,y_));
-  if(veil<.01){u+=s;continue;}
-  if(q>0.)q-=(1.-textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).r)*.62;
+  // Long steps find only what is large enough to be met twice, or each ray would tell its own story and the cloud would be grain.
+  float foot=max(t*pixel*2.,s*rough.z);vec2 big=textureLod(volume,T1*p/1310.+vec3(time*.0006),log2(max(1.,foot/10.2))).rg;
+  float q=k*1.42+.10-(1.-big.r)*1.05;
+  // Cloud goes up into the deck, which is drawn behind it and has no edge, so it thins out upwards into whatever is there,
+  // by a torn line and not a level one, so that no height can be read off it.
+  vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off)),y_=p.y+500.*(big.r-.5),hang=sat((1450.-y_)/560.);
+  float veil=mix(under_*.95*hang*sqrt(hang),1.-smoothstep(1210.,1540.,y_),ours);
+  if(veil<.01||q<=0.){u+=s;continue;}
+  vec2 mid=textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).rg;q-=(1.-mid.r)*.58;
   if(q>0.){
-   float fine=textureLod(volume,T2*p/297.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.3))).g;
-   if(t<1200.)fine=mix(textureLod(volume,T1*p/71.,log2(max(1.,foot/.55))).g*.85+fine*.50,fine,smoothstep(450.,1200.,t));
-   // The finer structure eats in from outside, so a lobe keeps its round middle and its rim runs out in threads.
-   q-=fine*(1.05+.75*(1.-m.g))*(1.-.86*sat(q*1.6));
+   // The finer structure is read at a place pushed about by the larger, by more than its own size: that winds its lumps up
+   // and draws them out into strands, and it lies along the wind.
+   vec3 pull=(vec3(big.g,mid.g,mid.r)-.5)*vec3(210.,120.,210.),w_=(p+pull)*vec3(.62,1.15,.80);
+   float fine=textureLod(volume,T2*w_/330.-vec3(0.,time*.0011,0.),log2(max(1.,foot/2.6))).g;
+   if(t<1400.)fine=mix(textureLod(volume,T1*(w_+pull*.35)/120.,log2(max(1.,foot/.94))).g*.62+fine*.50,fine,smoothstep(500.,1400.,t));
+   // It eats in from outside: nothing is left of the rim but threads, and the thick is not touched.
+   float in_=sat(q*1.05);q-=fine*(.95+.45*(1.-m.g))*(1.-in_)*(1.-in_*.4);
    if(q>0.){
-    float body=sat(q*1.9);body*=mix(body,1.,.30);
+    // There is no skin: cloud gathers from nothing to its full weight over some hundreds of metres.
+    // What there is of it lies in the strands first, and fills the space between them further in.
+    float full=sat(q*1.35),thread=smoothstep(.60,.16,fine),body=full*full*(1.6-.6*full)*mix(.05+2.0*thread,1.,smoothstep(.15,.95,full)*mix(.45,1.,smoothstep(700.,2600.,t)));
     // What stands between here and the light: the grid knows the bank as a whole, these its own lobes.
-    // Near the eye the steps are short and this changes little between them, so there it is asked for at every third.
-    if(t>900.||stale<=0){stale=3;roof=shape(p+vec3(12.,45.,-16.),1.)*38.+shape(p+vec3(30.,120.,-42.),1.5)*80.+shape(p+vec3(68.,270.,-94.),2.)*120.;wall=shape(p+aim*130.,1.5)*230.;
-    roof=exp(-roof*.0145);wall=exp(-wall*.0105);}stale--;
+    // Near the eye the steps are short and this changes little between them, so there it is asked for at every third, and
+    // in the thinnest of the fringe not at all.
+    if(full>.12&&(t>900.||stale<=0)){stale=3;roof=shape(p+vec3(18.,70.,-24.),1.5)*70.+shape(p+vec3(60.,235.,-82.),2.5)*150.;wall=shape(p+aim*150.,2.)*230.;
+    roof=exp(-roof*.0105);wall=exp(-wall*.0085);}else if(full<=.12){roof=mix(roof,1.,.25);wall=mix(wall,1.,.25);}stale--;
     // Close to, torn structure streams past even in the thick of it.
-    float torn=1.;if(t<900.)torn=mix(.10+2.1*textureLod(volume,T1*p/97.,log2(max(1.,foot/.75))).g,1.,smoothstep(250.,900.,t));body*=torn;
+    float torn=1.;if(t<900.)torn=mix(.35+1.45*textureLod(volume,T1*(p+pull*.5)/140.,log2(max(1.,foot/1.1))).g,1.,smoothstep(250.,900.,t));body*=torn;
     // Round the eye the bank opens into rooms with walls of cloud between them, so there is something to pass and somewhere to go.
-    float by=1.-smoothstep(mix(250.,160.,deep),mix(900.,620.,deep),t),room=1.;if(by>0.){room=smoothstep(mix(.36,.44,deep),mix(.66,.74,deep),textureLod(volume,T2*p/520.,log2(max(1.,foot/4.))).r);body*=mix(1.,mix(.07,.03,deep)+1.25*room,by);}
-    float A=1.-exp(-body*run*.021),thin=exp(-body*2.);
-    // The small lumps catch the light on the side it comes from.
-    float lump=fine;if(t<4000.)lump=textureLod(volume,T2*(p+vec3(8.,24.,-20.))/297.-vec3(0.,time*.0011,0.),log2(max(1.4,foot/2.3))).g;float lit=clamp((lump-fine)*.8,-.22,.3)*(1.-.6*smoothstep(800.,4000.,t));
-    vec3 l=over*vec3(1.30,1.15,1.06)*(.46+.62*m.g)*(.44+1.30*roof)*(1.+2.2*lit)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.32+1.35*thin*thin)+under*.26+over*1.1*m.b*m.b*wall*(1.-.7*sat(cw));
+    float by=1.-smoothstep(mix(250.,160.,deep),mix(900.,620.,deep),t),room=1.;if(by>0.){room=smoothstep(mix(.30,.38,deep),mix(.74,.80,deep),textureLod(volume,T2*p/520.,log2(max(1.,foot/4.))).r);body*=mix(1.,mix(.07,.03,deep)+1.25*room,by);}
+    float A=1.-exp(-body*run*.017),thin=exp(-body*3.5);
+    vec3 l=over*vec3(1.22,1.15,1.10)*(.40+.66*m.g)*(.40+1.25*roof)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.30+.80*thin)+under*.24+over*1.0*m.b*m.b*wall*(1.-.7*sat(cw));
     // Low down, under the masses, less of the sky is open.
     l*=mix(.62,1.18,smoothstep(620.,1000.,p.y));
     // Inside, the light comes from all round and most from where the sky is open.
-    l*=(1.12-.30*fine)*mix((.75+.45*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
-    l*=mix(1.,(.45+.62*torn)*(1.+.50*max(cw,ce)),deep*by);l+=by*(1.-.75*room)*(over*(.30-.12*deep+.22*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.08)*(.6+.6*torn)*(1.-.25*deep);
-    if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
+    l*=(1.12-.34*fine)*mix((.80+.35*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
+    l*=mix(1.,(.55+.50*torn)*(1.+.50*max(cw,ce)),deep*by);l+=by*(1.-.75*room)*(over*(.30-.12*deep+.22*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.08)*(.6+.6*torn)*(1.-.25*deep);
+    l*=mix(1.,slate,by);if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
    }
   }
   u+=s;
  }
- if(sum<.004)return;
- // The light in the openings is many times brighter than any cloud, so what is nearly closed is closed, or it shows as a line.
- float shut=smoothstep(.78,.96,sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
+ if(sum<.002)return;
+ // The light in the openings is many times brighter than any cloud, so what is all but closed is closed.
+ float shut=smoothstep(.90,.985,sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
- c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.34*(1.-smoothstep(.1,.5,abs(d.y)));
+ c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.16*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  c=c*thru+airColour(d)*(1.-thru)*sum;
- sheet=vec4(c,sum)*smoothstep(0.,.10,sum);far_=vec4(front,reach/sum,z,0.);
+ sheet=vec4(c,sum)*smoothstep(0.,.02,sum);far_=vec4(front,reach/sum,z,0.);
 }`;
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
 export class Clouds {
-  constructor(volume, { part = .5, steps = 128, near = 16, growth = .019 } = {}) {
+  constructor(volume, { part = .5, steps = 128, near = 16, growth = .019, soft = .03 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
-    this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector2(near, growth) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
+    this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector3(near, growth, soft) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
     this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
     this.sheet = new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
     [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture;
