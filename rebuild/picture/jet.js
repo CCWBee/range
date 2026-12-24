@@ -42,6 +42,9 @@ void main(){
  const vec3 EAST=vec3(.386,.309,-.869),WEST=vec3(-.904,.309,.294);
  float e=sat(dot(N,EAST)*.8+.2),w=sat(dot(N,WEST)*.8+.2);
  vec3 falls=fill(N)*.80+.72*(skyAt(normalize(vec3(EAST.x,.045,EAST.z)),6.2)*e*e*1.05+skyAt(normalize(vec3(WEST.x,.045,WEST.z)),6.2)*w*w*.70);
+ // Sea and land send a little of the sky back up, so a belly is grey and never black, less so in its own shade close to the
+ // ground; and an upright face, such as the fin, is not a different paint from the body it stands on.
+ falls+=fill(vec3(0.,1.,0.))*(.30*sat(.25-N.y)*mix(.45,1.,smoothstep(2.,25.,wp.y))+.20*(1.-smoothstep(.1,.6,abs(N.y))));
  falls*=mix(.16,1.,open_)*(1.+1.05*sat(.35+.75*N.y));falls=mix(vec3(dot(falls,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),falls,.26);
  // A bomb let go is small and dark, and is told from the ground by its lit top, black belly and pale nose. The aircraft itself
  // takes less of the day up among the cloud than low down in front of the openings.
