@@ -449,3 +449,45 @@ Also open to a better reason. Shape, placement and pattern only; light and colou
 - The town has one finer level of tiles than before. The paint is plainer than it was, so the whole folder is still smaller.
 - Run in order: `picture_land.py`, `picture_harbour.py`, `picture_kit.py`, `picture_town.py`. The town script now also clears
   plants from hard ground, so it goes last.
+
+## Working choices of the fifth pass, the runway's water and concrete
+
+Open to a better reason. Where these differ from the fourth pass's runway section, these are the ones in the code.
+
+- The water runs dead straight. Nothing bends the line it is read across; that bend was the wriggle.
+- Threads lie on every 3.19 m along the slabs and are broken into beads. Two wet lanes, at 9.7 and 16.6 m from the middle, hold most of the water, with a dry strip between.
+- Blocks of 25.5 or 34 m each have their own wetness. Water is held against the joint at the end of a block for a few metres and stops there with a dark line.
+- Pools are combed: fine fibres along the runway, so a wide pool still reads as many narrow ones. Near the eye standing water loses most of its brightness,
+  or it reads as spilt paint.
+- Before the threshold water lies slab by slab in bands across, as on the concept's ramp. No threads there.
+- From 560 to 820 m along, and under the threshold bars, the ground is drier. This and a thinner film brought the take-off runway down.
+- The shoulder's wet marks are stretched along the runway, and more of it shines, which lifted the ground left of the nose at landing.
+- The coarse noises that only stir the water's face lost two octaves each on the runway; nothing changed that could be seen, and the pattern costs no more than the old one.
+
+| Mean brightness of 255 | Concept | Before | Now |
+| --- | --- | --- | --- |
+| Landing, middle of the runway | 107 | 102 | 99 |
+| Landing, threshold bars | 107 | 101 | 96 |
+| Landing, concrete left of the nose | 100 | 85 | 93 |
+| Take-off, runway on the right | 83 | 106 | 77 |
+| Take-off, far on the left | 80 | 104 | 93 |
+| Take-off, near on the right | 46 | 55 | 49 |
+| Ramp, runway beyond | 89 | 82 | 85 |
+| Ramp, apron on the left | 51 | 49 | 46 |
+
+Still weak: the shoulder's water is soft where the concept's is torn; wide pools between threads still show at rolling height; the edge
+lines have a saw tooth close to; the two aiming blocks are grey and flat.
+
+## The long frames at take-off
+
+GTX 1660, 1920 x 1080, 300 frames a row, two rounds in one job. `node tools/picture_shots.mjs --pace takeoff,landing` runs it again.
+
+- The frame is close to its limit, and the tail comes with that and not with anything take-off alone draws. Take-off's median is 14.2 to 14.4 ms. Landing is
+  12.5 ms and has no tail; with idle work added to the card until its median was 14.8 and 15.0 it had the same tail, 16.5 and 18.6 ms at the 95th percentile,
+  and at 16.2 ms it was 21. Take-off with the shade or the history switched off falls to 13.2 ms and the tail goes: 13.8 to 13.9 at the 95th percentile, two to three frames over 16 instead of thirteen.
+- In a long frame the card takes its usual 12 ms. What grows is the time the page needs to hand the frame over, from 2 to between 4 and 9 ms.
+  Up to two frames in 300 are the browser clearing 32 MB of memory instead, 8 to 11 ms each; at 180 KB a frame that comes about every 180 frames.
+- Not the cause: tiles or models loading (none did in the long frames), blur (it stays without it), or showing the frame (it stays when the frame is drawn but never put on the page). Asking for a
+  frame less often did not cure it reliably either.
+- Not known: what holds the page up while it hands over. The likely answer is the browser's own graphics process falling behind when the card is nearly full, but nothing here proves it.
+- So the cure is time, about 1 ms off take-off, not a repair. Runs differ: the same build gave 15.6 to 17.6 at the 95th percentile, so one run of 300 frames cannot show a gain under 2 ms there.
