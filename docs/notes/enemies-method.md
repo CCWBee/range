@@ -50,7 +50,7 @@ roughness carry the lines, colour only a little. `heat(c)` says where it burned,
 | `MATERIALS`, `SCORCHED` | as `buildMaterials` reads them, plus `emissive`, `emissiveMap`, `emissiveIntensity`; the changes when burnt, one entry for each material |
 | `build(level)`, `PAINT`, `heat(c)` | above |
 | `DENSITY`, `INNER` | texels for a chart against the skin's 1; finishes seen only in a break |
-| `ATTACH` | points for effects: nozzles, lights, muzzles, `fires` |
+| `ATTACH` | points for effects: nozzles, lights, muzzles, `fires`; `carried`, full part name to full part name, for a part such as a propeller that goes wherever another goes |
 | `CHECK` | below |
 | `MIDDLE`, `CLOSE`, `BREAKS`, `OLD` | where the sheets look; every asset of the present model with its place, for the sheet beside it and for the test that none of its corners is in the new one |
 
