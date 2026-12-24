@@ -619,3 +619,92 @@ So the change of sky recovers most of what the heaped cloud had taken away and i
 Still weak: the ramp and cloud skies are darker and bluer than their concepts, and were not taken further because take-off's now stands at its own;
 the runway at rolling speed has less shine than it had, left alone because the runway was accepted; one patch of water still ends on a ruled line across it; the two aiming blocks are
 flat; from inland the two cloud masses still hang as separate dark shapes; the fields to the east are dark; the wheels show less at landing than in the concept.
+
+## The game in this picture
+
+The contract is `docs/specs/2026-12-24-game-into-the-picture.md`. The page is `rebuild/game/index.html`. Everything here is an agent's working choice unless it is quoted from the spec.
+
+### The seam list: what the shell asks of whatever draws
+
+Read off `src/main.js` and the modules it holds before anything was built.
+
+| Asked of | What was called | Now |
+|---|---|---|
+| Renderer | made in `main.js` with the first picture's settings (sRGB output, ACES, two shadow maps) | made by the view, each with its own settings |
+| `World` | `build(progress)`, `scene`, `quadGeometry`, `update(dt, flight, camera, elapsed)`, `captureEnvironment()`, `buildTimes`; from `Effects`, only `blastImpulse` | `view.load`, `scene`, `quadGeometry`, `place`, `restore`, `warm`, `world` |
+| `Aircraft` | `root` (the HUD keeps labels off its outline), `type`, `skinName`, `setType`, `setSkin`, `prepare`, `update`; from `Effects` and `Engagement`: `releaseStore`, `releaseMissile`, `releaseRocket` (each returns where it hung), `resetStores`, `resetMissiles`, `resetRockets` | `view.aircraft`, the same members |
+| `Effects.draw` | `(dt, flight, camera, lag)`: ages and lays out the particle pools, tracers and blast lights | still called; what it paints is in a scene the new page never draws, and `Fight` takes its place |
+| `Post` | `resize()`, `render(scene, camera, elapsed, hitFlash)`, `sceneTarget` for the warm-up | `view.resize`, `draw`, `warm` |
+| Cameras | `ChaseCamera` makes its own camera; `MunitionCamera` borrows it and asks for heights; `Rooftops` reads the packed town | unchanged; the view sets the camera's near and far |
+| Shadows | `main.js` decided when the shadow maps were stale | inside the first view; the shell only says `changed()` |
+
+**Do `Engagement` and `Effects.step` run without a scene?** Without a renderer, yes: the node tests have always run them so. Without a scene object and a library, no. Where a target is, is its mesh's own
+`position`; turns, visibility and parents are read by the weapon camera and by what a kill throws off; and `step` starts particles as it goes. So the new view gives them a plain scene that nothing draws, and the packed library
+unpacked one model at a time without its textures (`library.js`). The spec's default shape holds: the shell drives the picture, and nothing of the game was ported.
+
+### The interface
+
+`src/main.js` imports `./view.js`. The new page's import map puts `rebuild/game/view.js` in its place, as `rebuild/picture/index.html` already does for the smaller three.js. Neither `src/` nor `tools/build.py` knows of `rebuild/`.
+`tools/test_game_view.mjs` (chained) holds both views to the same calls.
+
+| Member of a view | What it does |
+|---|---|
+| `new View(canvas, { mobile })` | opens the renderer; throws where there is no WebGL 2 |
+| `renderer`, `scene`, `quadGeometry`, `library`, `aircraft`, `world`, `post` | what the simulation, the HUD and the QA tools hold; `scene` is the simulation's |
+| `mostRatio`, `leastRatio`, `paced`, `airframes`, `skins` | the drawing sizes it allows, whether it wants the phone's pace, and which intro switches it can answer |
+| `await load({ camera, report })` | fetches and builds; `report(fraction, text)` moves the gauge |
+| `begin({ effects, engagement, flight })` | once the simulation exists |
+| `resize(width, height, ratio)` | always before a draw |
+| `changed()` | a pause, a new sortie, a staged view |
+| `place({ dt, elapsed, flight, camera })` | the aircraft stands where it is before the HUD reads it |
+| `draw({ dt, elapsed, flight, camera, stepped, lag, hitFlash })` | the frame |
+| `await warm({ flight, camera, report })` | everything on the card and compiled before ENTER lights |
+| `lost()`, `await restore()` | a lost context; `restore` is true once it can draw, false when another loss got in first |
+
+| File | Owner from here | What it is |
+|---|---|---|
+| `src/main.js`, `src/view.js`, `src/pace.js`, `src/sim.js` | the frame loop: whoever joins the two branches | the shell, the first view, pace and drawing size, the clock |
+| `rebuild/picture/picture.js` | the same | the picture with no page in it: `openPicture`, `rest`, `draw`, `settle`, `restore`, `join(part)` |
+| `rebuild/game/view.js` | the same | the new view |
+| `rebuild/game/fight.js`, `airframe.js`, `library.js`, `src/effects.js`, `src/engagement.js`, `src/traffic.js`, `src/camera.js` | `rebuild/game-fight` | a stub that draws nothing, with the calls it will get; what the simulation holds of the aircraft; the models it reads |
+| `rebuild/game/index.html`, `src/hud.js`, `src/touch.js`, `src/input.js`, `src/sound.js` | `rebuild/game-panel` | the first page's markup and styles, moved as they were with a new head |
+| `rebuild/picture/index.html`, `main.js` | nobody | the fixed poses and measuring tools, now over `picture.js` |
+
+`fight.js` in one breath: `begin(game)` once; then in every frame `frame({ stepped, lag, hitFlash })`, `update({ flight, camera, dt, clock })` before the solid scene, `behind(depth, camera)` before what hangs in the air; `lost()` and an awaited
+`restore()`. It puts solid things in `picture.scene`, smoke and flame in `picture.aloft`, lamps in `picture.points`, and anything it adds before `picture.rest()` is warmed with the rest. A new part may also join by itself with `picture.join(part)`.
+
+### Working choices of the seam
+
+- **The game's own chase camera, not this page's.** The mouse aim, the weapon view and the HUD are built round it. It gets the picture's near and far. The picture's `chase` serves only its own page.
+- **Everything is loaded before ENTER lights.** The poses page shows its first frame early and brings the town in after it. In a game that would be hitches in the first take-off.
+- **Level.** `?tier=desktop` or `?tier=phone`, else by the pointer. The level is built in as the page loads (sizes of textures, tiles, cloud), so changing it is another load: `range.setLevel('phone')`. It is not a switch in mid-flight.
+- **The Wyvern is left out of the new page.** Its model wears the first picture's materials and lamps and has nothing for this light. `src/` still flies it. A switch with one place to stand is hidden, so the aircraft and skin switches are gone here too: the
+  new Typhoon has one paint.
+- **Desktop size.** The first game's ladder, between 0.75 and 1.5 of page points. The first game goes down to 0.6; here the history softens a picture sooner.
+- **A restore can take seconds.** The shell keeps the sortie paused under GRAPHICS RESET until the view says it can draw, and offers RELOAD if the browser gives no context within five seconds or the restore fails.
+
+### The phone's pace and size (`src/pace.js`)
+
+Built to step 1 of `docs/specs/2026-12-24-phone-version.md`; `tools/test_pace.mjs` (chained) drives it with a pretended clock. Settled in building it:
+
+- The picture is held still while the refreshes are counted, for 24 gaps or 0.4 s, whichever is longer. Work done in between would hide every other refresh and read a 60 Hz screen as 30.
+- A phone that changes its rate in flight is noticed by the count running away from the clock, and counted again from the last 45 gaps without a stop.
+- The first six draws at a new size are not judged, since they pay for making its pictures.
+- `?pace=off` still counts refreshes and only drops the cap. The staging and measuring calls (`range.tick`, `renderOnce`) draw on every call.
+- None of it has run on a phone.
+
+### Take-off, measured again after the merges
+
+`text/ui` moved the control law and `rebuild/whole` moved the nose wheel's contact from 4.35 to 3.24 m ahead, under the drawn one. Each parent and the merge were flown with one probe.
+
+| | `text/ui` | `rebuild/whole` | Merged |
+|---|---|---|---|
+| Pinned run, bare flight model: height after 12 s | 17.9639 m | 18.4176 m | 18.4176 m |
+| the same, distance along the runway (z) | -839.3415 | -838.5728 | -838.5728 |
+| the same, speed | 79.5821 m/s | 79.3169 m/s | 79.3169 m/s |
+| the same, leaves the ground | 9.750 s, 204 m, 61.8 m/s | 9.642 s, 198 m, 60.5 m/s | as `rebuild/whole` |
+| With the instructor: leaves the ground | 12.367 s, 407.0 m, 92.0 m/s | 12.350 s, 405.4 m, 91.8 m/s | as `rebuild/whole` |
+| the same, height after 20 s | 432.458 m | 433.071 m | 433.042 m |
+
+The pins stand at the merged figures, which are to the last digit those of `rebuild/whole`. The nose wheel is nearer the main wheels, so the same pull lifts it sooner and the aircraft leaves the ground 7 m earlier. The merged control law does not reach
+the pinned run: that flies the bare model, and the Typhoon's elevator gain is the old number under a new name with its rudder feet at 0. It shows only with the instructor, where the limit on how fast a pull may build near the greatest angle of attack takes 3 cm off the height after 20 s.

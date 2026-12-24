@@ -1,0 +1,195 @@
+// The picture itself, with nothing of a page in it: it opens the renderer, loads the baked parts, streams the island in and
+// draws one frame of a flight from a camera it is given. The staged views and the game both draw through it.
+//   const picture = await openPicture(openRenderer(canvas), { camera, phone }); picture.resize(w, h, ratio); await picture.rest(); picture.draw({ flight, dt, clock });
+import * as THREE from '../../vendor/three.module.js';
+import { Flight, groundHeight } from '../../physics.js';
+import { shared, sets, SEA } from './glsl.js';
+import { GLSL as LIGHT, loadLight } from '../shared/finish/light/light.js';
+import { Materials } from '../shared/finish/materials/materials.js';
+import { Shade } from '../shared/finish/shade/shade.js';
+import { Frame } from '../shared/finish/frame/frame.js';
+import { Land } from './land.js';
+import { wetWork } from './stage.js';
+import { buildSky, buildSea } from './sea.js';
+import { Jet, loadJet } from './jet.js';
+import { loadKit, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
+import { buildPavement, buildGrass } from './ground.js';
+import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks, buildHarbour } from './town.js';
+import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats, buildMasts } from './lights.js';
+import { Squeeze } from './squeeze.js';
+import { Paving } from './paving.js';
+import { Frame as PlainFrame } from './frame.js';
+import { Clouds, loadVolume, buildSpray } from './clouds.js';
+import { loadBlasts } from './blast.js';
+
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = THREE.MathUtils.degToRad;
+export const NEAR = 1.2, FAR = 95000;
+export const TIERS = {
+  phone: { level: 'phone', sets: 512, ratio: 1.5, most: 1024, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05, soft: .16 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 },
+  normal: { level: 'normal', sets: 512, ratio: 1.5, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .48, steps: 112 }, grass: 48000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 },
+};
+
+// The page's own WebGL 2, or an error marked `missing` where the browser has none to give.
+export function openRenderer(canvas) {
+  const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  if (!context) throw Object.assign(new Error('WebGL 2 is not available'), { missing: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.sortObjects = true; renderer.info.autoReset = false;
+  return renderer;
+}
+
+// `camera` is the caller's own and is only read. `finish` names how much of the finish is drawn, or `off` for the plain grade.
+// What comes back can draw everything near the aircraft; `rest()` brings the town, the plants, the rocks and the traffic.
+export async function openPicture(renderer, { camera, phone = false, finish: asked = null }) {
+  const TIER = TIERS[phone ? 'phone' : 'normal'], canvas = renderer.domElement;
+  const scene = new THREE.Scene(), aloft = new THREE.Scene(), points = new THREE.Scene();
+  scene.matrixWorldAutoUpdate = true;
+
+  // Before a draw and never after one: a canvas that changes size is wiped.
+  function resize(width, height, ratio) {
+    renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); renderer.getDrawingBufferSize(shared.resolution.value);
+  }
+
+  // ---- loading ---------------------------------------------------------------------------------------
+  const data = new URL('./data/', import.meta.url).href, textures = [];
+  async function picture(url, { repeat = false, mip = true, flip = false, most = 8192, two = false } = {}) {
+    let image = await new THREE.ImageLoader().loadAsync(url);
+    // A phone holds the larger maps at half their width.
+    if (image.width > most) image = await createImageBitmap(image, { resizeWidth: most, resizeHeight: Math.round(image.height * most / image.width), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const t = new THREE.Texture(image);
+    t.flipY = flip; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; renderer.initTexture(t);
+    textures.push([url.split('/').pop(), image.width * image.height * (two ? 2 : 4) * (mip ? 4 / 3 : 1)]); return t;
+  }
+
+  // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
+  const level = asked || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly || !renderer.extensions.has('EXT_color_buffer_float') ? 'off' : level });
+  Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
+  const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
+  const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
+  // Towards the middle of the bright quarter beyond the runway.
+  shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
+  // The picture of its shade on the ground. It stands in for that shade where there is none, and close to the ground it deepens it.
+  const baked = await picture(new URL('./data/shade.png', import.meta.url).href), alone = shade.level === 'off';
+  const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
+  land.squeeze = phone ? Squeeze.on(renderer) : null;
+  const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
+  const [kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+    loadKit(data), loadKit(data, 'made'), loadJet(data, picture, { phone }),
+    picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
+    fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
+  ]);
+  buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
+  const pavement = buildPavement(scene, place, verge, paving, baked, alone), jet = new Jet(scene, aloft, craft, { volume, phone });
+  buildAirfield(scene, kit, made, groundHeight);
+  renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
+  const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
+  if (!plainly) {
+    // Its shade is taken from its shape as it stands, with its weight on the wheels.
+    const parked = new Flight(); parked.reset(); jet.show('mid'); jet.update(parked); shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
+    // The pavement is drawn a little towards the eye, so its stand-in is drawn a little nearer still.
+    for (const [mesh, surface] of pavement.mirrors) { finish.add(mesh, { surface, reach: 200 }); surface.polygonOffsetFactor = -4.5; surface.polygonOffsetUnits = -60; }
+  }
+  const lit = plainly ? scene : points; buildFieldLamps(scene, fieldLamps, lit);
+  let plants = null, rocks = null, blasts = null; const moving = [];
+  // What others put into the scenes and have to keep up with the frame. Every call is optional: `update({ flight, camera, dt, clock })`
+  // before the solid scene is drawn, `behind(depth, camera)` with its distance in metres once it is, `lost()` and an awaited `restore()`.
+  const joined = [], join = (part) => { joined.push(part); return part; };
+
+  // ---- one frame -------------------------------------------------------------------------------------
+  const forward = V3(), tail = V3();
+  let uploads = 1, waiting = false, complete = false, turn = 0;
+  // `clock` is the caller's, in seconds, and moves the sea, the cloud and the smoke. Nothing is drawn while the card's memory is being filled again.
+  function draw({ flight, dt = 0, clock = 0 }) {
+    if (waiting) return false;
+    shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
+    camera.updateMatrixWorld(); camera.getWorldDirection(forward);
+    jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock); for (const p of joined) p.update?.({ flight, camera, dt, clock });
+    let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
+    renderer.info.reset();
+    was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was; return true;
+  }
+  // Sparing the light that is not the sky's is the frame's to do, so the shade is not told of it.
+  // It goes out between 150 and 250 m above the ground: past that all it finds is the joint of wing and body, for the price of the rest.
+  const full = { ...shade.strength };
+  const shaded = (view) => {
+    const { x, y, z } = view.camera.getWorldPosition(high), k = 1 - THREE.MathUtils.smoothstep(y - Math.max(SEA, groundHeight(x, z)), 150, 250);
+    for (const n in full) shade.strength[n] = full[n] * k; return shade.render(renderer, { depth: view.solid, camera: view.camera });
+  }, high = V3();
+  // What hangs in the air, once the solid world is drawn: cloud, then spray and flame over and behind it.
+  function air(view) { clouds.render(view); spray.material.uniforms.solid.value = view.depth; blasts?.behind(view.depth); for (const p of joined) p.behind?.(view.depth, view.camera); jet.engines.behind(view.depth, view.camera); view.camera.getWorldDirection(spray.material.uniforms.ahead.value); renderer.render(aloft, view.camera); }
+  // Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
+  const cost = { land: 0, scene: 0 }, queue = [], corner = new THREE.WebGLRenderTarget(1, 1);
+  function ready(n) {
+    for (; n > 0 && queue.length; n--) {
+      const m = queue.pop(), was = [m.visible, m.frustumCulled]; m.visible = true; m.frustumCulled = false;
+      renderer.setRenderTarget(corner); renderer.render(m, camera); renderer.setRenderTarget(null); [m.visible, m.frustumCulled] = was;
+    }
+  }
+  const enlist = () => { for (const s of [scene, aloft, points]) s.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group) queue.push(o); }); };
+  async function settle(limit = 90000) {
+    const stop = performance.now() + limit; camera.updateMatrixWorld();
+    while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(8); if (land.settled && paving.settled && complete && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
+    return false;
+  }
+
+  // What the first frame needs: every tile in view, if only coarsely.
+  async function opening(limit = 60000) {
+    const stop = performance.now() + limit; camera.updateMatrixWorld();
+    while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); }
+  }
+  async function rest() {
+    const [built, plantData, rockData, wallData, harbourData, atlas] = await Promise.all([loadTown(data, town, TIER.town), ...['plants', 'rocks', 'walls', 'harbour'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
+    const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight }), lamplight = lightMap(built.light);
+    land.lit(lamplight, built.light.meta); textures.push(['light on the ground', lamplight.bytes], ['rooms', built.rooms.byteLength]);
+    buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight);
+    if (!phone) land.roads(await picture(data + 'lanes.webp', { mip: false }), [-2700, -2700, 4096 * 1.6, 3840 * 1.6]);
+    buildMasts(scene, built); const boats = buildBoats(scene, built.berths); moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }, lit), buildStreaks(scene, built.streaks), boats);
+    plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
+    rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
+    blasts = await loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }); textures.push(['smoke', blasts.bytes]);
+    const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
+    // These move inside their own shaders, so while the camera stands still the frame has to be told.
+    if (!plainly) for (const mesh of [boats.mesh, cars.body, sea]) finish.add(mesh, { stirs: true });
+    enlist(); complete = true;
+  }
+
+  // ---- a lost graphics card --------------------------------------------------------------------------
+  // three.js sends its own pictures again once the context is back, and these make theirs again. Until the sky and the surfaces
+  // are back the picture would be black, so nothing is drawn and the canvas is hidden. True when it can draw again; false when
+  // another loss came in the meantime, whose own restore will finish the work.
+  function lost() { turn++; waiting = true; for (const p of joined) p.lost?.(); canvas.style.visibility = 'hidden'; }
+  async function restore() {
+    const mine = ++turn, stale = () => mine !== turn;
+    try {
+      land.squeeze = phone ? Squeeze.on(renderer) : null; land.lost(); paving.lost(renderer);
+      for (const step of [() => light.restore(), () => ground.fill(), ...joined.map((p) => () => p.restore?.())]) { await step(); if (stale()) return false; }
+      const stop = performance.now() + 15000; camera.updateMatrixWorld();
+      while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); if (land.settled && paving.settled) break; await new Promise((r) => setTimeout(r, 4)); if (stale()) return false; }
+    } catch (error) { if (stale()) return false; throw error; }
+    finish.cut?.(); waiting = false; return true;
+  }
+  const show = () => { canvas.style.visibility = ''; };
+
+  // Each effect by name, on or off.
+  function set({ light: mirrors, materials, ...rest } = {}) {
+    if (mirrors !== undefined) light.reflect = mirrors; if (materials !== undefined) shared.laid.value = materials ? 1 : 0; finish.set?.(rest);
+  }
+  function measure() {
+    const tile = 512 * 512 * (land.squeeze ? 1 : 4) * 4 / 3, tiles = [...land.tiles.values()].filter((t) => t.mesh).length;
+    return {
+      size: [renderer.domElement.width, renderer.domElement.height], triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, tiles, drawn: land.drawn?.length,
+      textureMB: +((textures.reduce((n, t) => n + t[1], 0) + (land.made || 0) * tile + (land.squeeze ? 1.6e6 : 0) + clouds.sheet.width * clouds.sheet.height * 16 + weight()) / 1048576).toFixed(1),
+    };
+  }
+
+  // What the finished frame holds on the graphics card, worked out from its targets.
+  function weight() {
+    if (plainly) return finish.bytes || 0;
+    const { x: w, y: h } = finish.size, all = [...(finish.made?.all || []), ...Object.values(shade.targets || {})], each = (t) => { const c = t.texture; return t.width * t.height * ((c.format === THREE.RedFormat ? 1 : 4) * (c.type === THREE.FloatType ? 4 : c.type === THREE.HalfFloatType ? 2 : 1) + (t.samples || 0) * 12); };
+    return all.reduce((n, t) => n + each(t), 0) + w * h * 4;
+  }
+
+  return { renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
+    resize, draw, join, settle, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut?.(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; } };
+}
