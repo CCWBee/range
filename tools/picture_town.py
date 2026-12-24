@@ -1,11 +1,13 @@
 """The lit town for the page, packed from the shared town data: every building with its outline, walls, roof and rooms, and
 every lamp standing on the ground this page draws.
-Run after picture_land.py: python tools/picture_town.py BAKE OUT"""
+It also puts right what the kit script lays out by lot on the town's hard ground: trees and bushes are cleared from works and
+quays, the rest are set on the ground as drawn, and the shore map no longer calls the made ground rock.
+Run after picture_land.py and picture_kit.py: python tools/picture_town.py BAKE OUT"""
 import sys, os, json, gzip, zlib
 import numpy as np
 from shapely.geometry import Polygon
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from picture_land import World
+from picture_land import World, X0, Z0, SPAN, N, STEP
 from shared_town_light import read_table
 from shared_town_common import read_extract
 BAKE, OUT = sys.argv[1], sys.argv[2]
@@ -17,7 +19,7 @@ def put(name, a, note=''): parts[name] = a; order.append(name)
 B = read_table('buildings'); outline = {}
 for f in read_extract()['buildings']: outline.setdefault(f['id'], []).append(f)
 terminal = [Polygon(f['points']).buffer(4) for f in json.load(open('assets/map_refinement.json')) if f.get('closed') and f['tags'].get('aeroway') == 'terminal']
-rows, bits, flat, points = [], [], [], []; missing = 0
+rows, bits, flat, points = [], [], [], []; missing = raised = 0
 for i in range(len(B['id'])):
     cx, cz = float(B['x'][i]), float(B['z'][i]); fl = int(B['flags'][i])
     if fl & 8 or np.hypot(cx - 2224, cz - 2592) < 12: continue
@@ -33,9 +35,13 @@ for i in range(len(B['id'])):
     L, W = np.hypot(*a), np.hypot(*b); m = e.mean(0); ring = np.vstack([r, e]); g = drawn(ring[:, 0], ring[:, 1])
     boxy = p.area / q.area > .8 or len(r) <= 4; n, first = (0, 0) if boxy else (len(r), len(flat))
     if n: flat += [tuple(v) for v in r]
-    tall = float(np.clip(B['height'][i], 2.4, 62)); lights = not fl & 16
+    tall = float(np.clip(B['height'][i], 2.4, 62)); lights = not fl & 16; storeys = int(B['storeys'][i])
+    # The page stands walls on the low side of a slope, so a long building on a hill needs more of them, or the hill comes
+    # through its roof. A small one has only a poor height under it and is raised by one floor at most.
+    more = g.max() - g.min() - 1.5 + min(tall, 2.8) - tall
+    if more > 0: more = min(more, 24 if L > 40 else 3.0); storeys = min(255, max(1, round(storeys * (tall + more) / tall))); tall += more; raised += 1
     rows.append([m[0], m[1], np.arctan2(a[1], a[0]), L, W, tall, g.min(), g.max() - g.min(), n, first])
-    bits.append([int(B['seed'][i]) & 0xffff | int(B['storeys'][i]) << 16 | int(B['use'][i]) << 24,
+    bits.append([int(B['seed'][i]) & 0xffff | storeys << 16 | int(B['use'][i]) << 24,
                  (int(B['lit'][i]) | int(B['level'][i]) << 8 | int(B['lit0'][i]) << 16 | int(B['level0'][i]) << 24) if lights else 0,
                  int(B['colour'][i]) | int(B['roof'][i]) << 8 | int(round(float(B['warmth'][i]) * 255)) << 16 | int(round(float(B['spread'][i]) * 255)) << 24,
                  int(B['glow'][i]) if lights else 0])
@@ -78,4 +84,23 @@ for name, keep in (('town', order[:-1]), ('roads', order[-1:])):
     for k in keep: head[k]['at'] -= lo
     data = gzip.compress(bytes(body[lo:hi]), 9, mtime=0); open(f'{OUT}/{name}.bin.gz', 'wb').write(data); print(name, len(data))
 json.dump(head, open(f'{OUT}/town.json', 'w'), separators=(',', ':'))
-print(len(rows), 'buildings', missing, 'without an outline', len(flat), 'corners', len(x), 'lamps', len(bulbs), 'bulbs')
+print(len(rows), 'buildings', missing, 'without an outline', raised, 'raised clear of a slope', len(flat), 'corners', len(x), 'lamps', len(bulbs), 'bulbs')
+
+# --- what grows on hard ground, and how rocky the shore map says it is
+import cv2
+from PIL import Image
+place = json.load(open(f'{OUT}/place.json')); grown = np.frombuffer(open(f'{OUT}/plants.bin', 'rb').read(), '<u2').reshape(-1, 4); out = []; at = 0; cleared = 0
+hard = np.zeros((N, N), 'u1')
+for p, k in w.uses:
+    if k in (1, 2): cv2.fillPoly(hard, [np.round((p - [X0, Z0]) / STEP * 16).astype('i4')], int(k == 1), shift=4)
+for c in place['plants']:
+    a = grown[c[2]:c[2] + c[3]].copy(); x, z = X0 + (c[0] + a[:, 0] / 65535) * 1250, Z0 + (c[1] + a[:, 1] / 65535) * 1250
+    h = hard[np.clip(((z - Z0) / STEP).round().astype(int), 0, N - 1), np.clip(((x - X0) / STEP).round().astype(int), 0, N - 1)] > 0
+    if h.any():
+        # A few bushes are left in odd corners, chosen by where they stand, so that a second run leaves the same ones.
+        keep = ~h | ((a[:, 0].astype(int) * 7919 + a[:, 1].astype(int) * 104729) % 100 < 6); cleared += int((~keep).sum()); y = drawn(x, z); a[h, 2] = np.clip((y[h] + 100) * 256, 0, 65535); a = a[keep]
+    c[2], c[3] = at, len(a); at += len(a); out.append(a)
+open(f'{OUT}/plants.bin', 'wb').write(np.vstack(out).tobytes()); json.dump(place, open(f'{OUT}/place.json', 'w'), separators=(',', ':'))
+im = np.array(Image.open(f'{OUT}/shore_far.webp').convert('RGB')); n = im.shape[0]; g = X0 + (np.arange(n) + .5) * SPAN / n, Z0 + (np.arange(n) + .5) * SPAN / n
+made = cv2.remap(w.made, *np.meshgrid(((g[0] - X0) / STEP).astype('f4'), ((g[1] - Z0) / STEP).astype('f4')), cv2.INTER_LINEAR); im[..., 1] = np.where(made > .02, np.minimum(im[..., 1], np.round((1 - made) * 255)), im[..., 1])
+Image.fromarray(im).save(f'{OUT}/shore_far.webp', lossless=True, method=6); print(cleared, 'plants cleared from hard ground,', at, 'left')
