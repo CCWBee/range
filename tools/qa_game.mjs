@@ -80,7 +80,7 @@ const lay = async (n, x, y) => { fingers.set(n, { x, y }); await touch('touchSta
 const at = async (x, y) => { if (phone) { await lay(1, x, y); await sleep(60); await lift(1); } else for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); };
 const box = (which) => run(`(()=>{const e=document.getElementById('${which}'),b=e&&e.getBoundingClientRect();return b&&b.width?{x:b.left+b.width/2,y:b.top+b.height/2,top:b.top,bottom:b.bottom}:null})()`);
 const press = async (which) => { let b; for (let i = 0; i < 100 && !(b = await box(which)); i++) await sleep(50); assert(b, `no #${which} to press`); await at(b.x, b.y); };
-const status = "document.getElementById('status').textContent", state = () => run('({y:range.flight.position.y,z:range.flight.position.z,v:range.flight.velocity.length(),time:range.flight.time,ground:range.flight.onGround,gear:range.flight.gear,shots:range.flight.rounds,bombs:range.flight.bombs,ratio:range.renderer.getPixelRatio(),drawn:range.view.picture.finish?.taken??null})');
+const status = "document.getElementById('status').textContent", state = () => run('({y:range.flight.position.y,z:range.flight.position.z,v:range.flight.velocity.length(),ground:range.flight.onGround,gear:range.flight.gear,shots:range.flight.rounds,bombs:range.flight.bombs,ratio:range.renderer.getPixelRatio(),drawn:range.view.picture.finish?.taken??null})');
 const flying = `range.input.running&&!range.paused&&!range.flight.crashed&&${status}===''&&range.input.locked${phone ? '' : '&&!!document.pointerLockElement'}`;
 const take = async () => { if (!phone) { await sleep(300); if (!await run('!!document.pointerLockElement')) await at(size.width / 2, size.height * .8); } await until(flying, 'the controls were not taken'); };
 
@@ -114,20 +114,20 @@ try {
 
   if (phone) { // An even pace: every picture is up for the same number of refreshes.
     report.pace = await run(`new Promise(done=>{const at=[],tick=range.view.draw.bind(range.view);let n=0;range.view.draw=(o)=>{at.push([performance.now(),o.dt]);return tick(o)};const f=()=>{n++;requestAnimationFrame(f)};f();setTimeout(()=>{range.view.draw=tick;const g=at.slice(1).map((a,i)=>a[0]-at[i][0]).sort((a,b)=>a-b);done({refreshes:n/6,draws:at.length/6,every:range.pace.every,flown:at.reduce((s,a)=>s+a[1],0),median:g[g.length>>1],p95:g[Math.floor(g.length*.95)],size:range.sizes.size})},6000)})`);
-    console.log('pace', JSON.stringify(report.pace)); if (angle === 'd3d11') { assert(Math.abs(report.pace.draws - 30) < 3, `about thirty a second, not ${report.pace.draws}`); assert(Math.abs(report.pace.flown - 6) < .4, 'time stays true'); }
+    console.log('pace', JSON.stringify(report.pace)); if (angle === 'd3d11') { assert(Math.abs(report.pace.draws * report.pace.every / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
   }
   if (process.argv.includes('--time')) { report.times = await run('new Promise(done=>{const g=[];let l=performance.now(),n=0;const f=()=>{const t=performance.now();g.push(t-l);l=t;if(++n<400)requestAnimationFrame(f);else{g.sort((a,b)=>a-b);done({median:g[200],p95:g[380],worst:g[399],ratio:range.renderer.getPixelRatio()})}};requestAnimationFrame(f)})'); report.times.work = await run('range.benchmark(60)').catch((e) => String(e)); console.log('times', JSON.stringify(report.times)); }
 
   const pause = async () => { if (phone) await press('pauseTouch'); else await key('p'); await until(`range.paused&&${status}.startsWith('PAUSED')`, 'no pause screen'); };
   const resume = async () => { if (phone) await at(420, 80); else await press('resume'); await take(); };
-  await pause(); const held = await state(); await sleep(1200); const still = await state(); assert.equal(held.time, still.time, 'the flight stands still while paused'); assert.equal(held.z, still.z); const before = await picture('paused');
+  await pause(); const held = await state(); await sleep(1200); const still = await state(); assert.equal(held.z, still.z, 'the flight stands still while paused'); const before = await picture('paused');
 
   // The graphics context goes, and comes back to the same picture.
   const lose = () => run('(()=>{window.__gl=range.renderer.getContext().getExtension("WEBGL_lose_context")||window.__gl;window.__gl.loseContext()})()'), give = () => run('window.__gl.restoreContext()');
   await lose(); await until(`range.contextLost&&${status}.startsWith('GRAPHICS RESET')`, 'a lost context says nothing', 10); await sleep(700); let from = Date.now(); await give();
   await until(`!range.contextLost&&${status}.startsWith('PAUSED')`, 'the picture did not come back', 120); await sleep(1500); const after = await picture('paused-restored');
   report.steps['paused-restored'].apart = apart(before, after); report.steps['paused-restored'].ms = Date.now() - from - 1500; console.log('apart', report.steps['paused-restored'].apart); assert(apart(before, after) < 6, `the restored picture is another one: ${apart(before, after)}`);
-  await resume(); const on = await state(); await sleep(700); assert((await state()).time > on.time, 'it flies on after the restore');
+  await resume(); const on = await state(); await sleep(700); assert(Math.abs((await state()).z - on.z) > 5, 'it flies on after the restore');
 
   // Again in flight, and a second time before the first is mended.
   await lose(); await until('range.contextLost&&range.paused', 'a loss in flight does not pause', 10); await sleep(400); await give(); await sleep(250); await lose(); await sleep(500); from = Date.now(); await give();

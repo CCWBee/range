@@ -16,10 +16,10 @@ export function refreshOf(gaps) {
 const LEAST = 24, LONG_ENOUGH = 400, TOO_LONG = 1500;
 export class Pace {
   // `rate` is what to come nearest to; `cap: false` draws on every refresh.
-  constructor({ rate = 30, cap = true } = {}) { this.rate = rate; this.cap = cap; this.refresh = 1 / 60; this.every = 2; this.missed = 0; this.recent = []; this.measure(); }
+  constructor({ rate = 30, cap = true } = {}) { this.rate = rate; this.cap = cap; this.refresh = 1 / 60; this.every = 2; this.missed = 0; this.owed = 0; this.recent = []; this.measure(); }
 
   // Counts the refreshes again, for which the picture is held still: at the start, and when the page comes back into view.
-  measure() { this.gaps = []; this.count = 0; this.drift = 0; this.last = null; }
+  measure() { this.gaps = []; this.count = 0; this.drift = 0; this.owed = 0; this.last = null; }
 
   settle(gaps) { this.refresh = refreshOf(gaps); this.every = this.cap ? Math.max(1, Math.round(1 / this.refresh / this.rate)) : 1; this.drift = 0; }
 
@@ -34,13 +34,16 @@ export class Pace {
       this.settle(this.gaps); this.gaps = null; this.count = 0; return 0;
     }
     const passed = Math.max(1, Math.round(gap / 1000 / this.refresh));
+    this.owed += gap / 1000 - passed * this.refresh;
     this.recent.push(gap); if (this.recent.length > 45) this.recent.shift();
     // A screen that has changed its rate, as one does to save power, shows as a count that runs away from the clock.
     this.drift = this.drift * .98 + gap / 1000 - passed * this.refresh;
     if (Math.abs(this.drift) > 2.5 * this.refresh && this.recent.length === 45) { this.settle(this.recent); this.recent = []; }
     this.count += passed;
     if (this.count < this.every) return 0;
-    const time = this.count * this.refresh; this.missed = this.count - this.every; this.count = 0;
+    // What rounding to whole refreshes leaves over on an uneven screen is paid back a little at a time, so that a second stays a second.
+    const back = this.owed * .05; this.owed -= back;
+    const time = Math.max(.001, this.count * this.refresh + back); this.missed = this.count - this.every; this.count = 0;
     return time;
   }
 }

@@ -28,7 +28,7 @@ for (const [rate, every] of [[30, 1], [60, 2], [80, 3], [90, 3], [120, 4], [144,
   assert.deepEqual([...gaps], [every], `${rate} a second is drawn every ${every}, not ${[...gaps]}`); assert.equal(pace.every, every);
   const flown = draws.reduce((s, d) => s + d.dt, 0), real = (draws.at(-1).at - draws[0].at) / 1000 + every / rate;
   assert(Math.abs(flown - real) / real < .005, `${rate}: ${flown} s flown in ${real}`);
-  assert(new Set(draws.map((d) => d.dt.toFixed(4))).size <= 2, 'each picture stands for the same time'); assert(draws.every((d) => !d.missed));
+  assert(Math.max(...draws.map((d) => d.dt)) - Math.min(...draws.map((d) => d.dt)) < 2e-4, 'each picture stands for the same time'); assert(draws.every((d) => !d.missed));
 }
 pass('30, 60, 80, 90, 120 and 144 refreshes a second each give even draws', { eighty: 80 / 3 });
 
@@ -36,6 +36,10 @@ pass('30, 60, 80, 90, 120 and 144 refreshes a second each give even draws', { ei
   const pace = new Pace(); let now = 0, dt = 0; for (let i = 0; i < 40; i++) pace.next(now += 1000 / 60);
   while (!(dt = pace.next(now += 1000 / 60))); pace.next(now += 1000 / 60); dt = pace.next(now += 3000 / 60);
   assert(Math.abs(dt - 4 / 60) < 1e-3, `${dt}`); assert.equal(pace.missed, 2); pass('missed refreshes are added to the picture that follows', { dt });
+}
+{ // A busy machine, whose refreshes come at anything from one to one and a half of the usual: a second is still a second.
+  const pace = new Pace(); let now = 0, from = 0, flown = 0, k = 1; for (let i = 0; i < 3000; i++) { now += 1000 / 60 * (1 + .45 * ((k = k * 16807 % 2147483647) / 2147483647) ** 2); const dt = pace.next(now); if (dt) { if (from) flown += dt; else from = now; } }
+  const real = (now - from) / 1000; assert(Math.abs(flown - real) / real < .01, `${flown} of ${real}`); pass('an uneven screen keeps the time', { flown, real });
 }
 { const { draws } = phone({ rate: 60, seconds: 10, pace: new Pace({ cap: false }) }); assert(Math.abs(draws.at(-1).dt - 1 / 60) < 1e-4); pass('without the cap every refresh is drawn'); }
 for (const [from, to] of [[60, 30], [30, 60], [60, 120], [120, 60]]) { // A phone that saves power, or stops saving it, in the middle of a flight.
