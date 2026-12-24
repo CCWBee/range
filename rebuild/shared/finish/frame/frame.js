@@ -136,7 +136,7 @@ export class Frame {
         h.forEach((to, i) => { this.pass(i ? 'halve' : 'first', to, { from: from.texture, px: [1 / from.width, 1 / from.height], bright: [look.from, look.knee] }, S.HALVE, i ? {} : { FIRST: 1 }); from = to; });
         for (let i = h.length - 2; i >= 0; i--) this.pass('grow', h[i], { from: h[i + 1].texture, px: [1 / h[i + 1].width, 1 / h[i + 1].height], spread: look.spread }, S.GROW, {}, {}, true);
       }
-      this.pass(on.bloom ? 'finishb' : 'finish', target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, edge: [look.corners, look.grain], clock }, S.FINISH, on.bloom ? { BLOOM: 1 } : {});
+      const own = on.bloom && made.motion; this.pass(own ? 'finishp' : on.bloom ? 'finishb' : 'finish', target, { from: picture, glow: made.halves[0]?.texture ?? null, strength: look.strength, edge: [look.corners, look.grain], clock }, S.FINISH, on.bloom ? { BLOOM: 1, ...(own && { PLAYER: 1 }) } : {});
     } finally {
       camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plainBack);
       r.autoClear = held.clear; r.setClearColor(held.colour, held.alpha); r.setRenderTarget(held.target);

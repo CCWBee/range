@@ -24,7 +24,7 @@ export function buildPavement(scene, place, verge, paving, baked = null) {
     },
     vertexShader: 'attribute float kind;varying vec3 wp;varying float k;void main(){wp=position;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 wp;varying float k;uniform sampler2D verge;uniform vec3 fires[2],yard,aft;uniform float power;uniform vec4 yardside,jet;uniform sampler2D under;
-const float FIRE=3.2;
+const float FIRE=4.0;
 ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
@@ -92,7 +92,7 @@ void main(){
  // The level is made up on the light and not on the colour, where bright paint would run into white and lose its wear.
  vec3 lift=mix(vec3(2.05),mix(2.3,5.6,away)*vec3(1.30,1.,.90),paint);
  // Close behind the fires paint shines no more than the wet it lies in, or a white line stands between their two streaks.
- float heat=0.;if(power>.01){vec3 q=.5*(fires[0]+fires[1])+aft*9.-wp;heat=power*exp(-dot(q,q)/220.);lift*=1.-.78*heat*paint;}
+ float heat=0.;if(power>.01){vec3 q=.5*(fires[0]+fires[1])+aft*9.-wp;heat=power*exp(-dot(q,q)/220.);lift*=mix(1.,min(1.,.10/max(.01,dot(own_.base,vec3(.25,.6,.15)))),.95*heat);}
  vec3 up=vec3(0.,1.,0.);
  // What the water gives back: the sky, drawn out by the roughness of the film and gathering to a mirror where water stands.
  rough=mix(rough,.02,pool);
@@ -138,7 +138,7 @@ void main(){
    vec2 tight=vec2(.016+bulb,.060+bulb),loose=vec2(.048+bulb,.21+bulb);vec2 a_=v/tight,b_=v/loose;
    float sharp=1./pow(1.+dot(a_,a_),2.),broad=1./pow(1.+dot(b_,b_),2.),facing=.12+.88*pow(1.-sat(dot(E,H)),2.);
    float give=j==0?1.:j==1?.30:.12;
-   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-mix(.55,0.,min(1.,heat*2.5))*paint)*mix(vec3(1.,.215,.055),vec3(1.,.38,.14),sat(sharp*pool*1.6-.6));
+   own+=give*facing*(mix(.62*lie,1.6,pool)*sharp+.46*lie*broad)*(.45+.55*mirror_)*(1.-.8*seam)*(1.-mix(.55,0.,min(1.,heat*2.5))*paint)*mix(vec3(1.,.245,.080),vec3(1.,.42,.19),sat(sharp*pool*1.6-.6));
    if(j<2){
     // On the dry the light of the fire itself, which goes no wider than the tail. Paint takes little more of it than the
     // concrete beside it, whatever its colour, or a white or yellow line becomes a third streak.

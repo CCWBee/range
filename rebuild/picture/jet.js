@@ -54,7 +54,7 @@ void main(){
  o+=wide*(.05+.50*pow(1.-facing,2.4))*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3)*.65*ro*hollow*(1.-bare);
 #endif
 #ifdef BURNER
- own=inside(wp,texture2D(glow,uvp).rgb);
+ own=inside(wp,lp,texture2D(glow,uvp).rgb);
 #else
  // The reheat on the faces that look at it, and on no other.
  if(open_to>.002&&shines>.01)own=min(c,vec3(.8))*firelight(wp,N)*open_to;
