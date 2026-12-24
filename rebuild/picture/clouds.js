@@ -28,7 +28,7 @@ export function volumeTexture(data, n) {
 // left-hand mass the climb comes out of. The right-hand one is made of the same lobes and reaches towards it over the gap.
 export function layBanks() {
   const r = seeded(9), list = [
-    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-620, 660, 9120, 520, 210, 480, 1.1], [-1950, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
+    [-1250, 960, 8250, 1000, 430, 1250, 1.25], [-700, 690, 9080, 460, 300, 520, .74], [-1950, 1290, 6300, 1500, 260, 900, 1.25], [-3300, 1100, 6600, 1500, 380, 1700, 1.25],
     [640, 620, 9020, 620, 170, 460, .72], [2250, 930, 7250, 760, 150, 480, .9],
     [1560, 1240, 7850, 640, 360, 820, 1.25], [2500, 1290, 6500, 900, 340, 900, 1.25], [3500, 1290, 5300, 1200, 320, 1200, 1.2], [2000, 1300, 5500, 1150, 170, 520, 1.25],
     [1330, 960, 8150, 360, 150, 330, .95], [2050, 1030, 6900, 520, 140, 330, .95], [2900, 1010, 5900, 620, 130, 360, .9],
@@ -130,13 +130,13 @@ void main(){
  float under_=1.-smoothstep(900.,1500.,e.y);
  // In the thick of it the sky is a few hundred metres of cloud away on every side, and what reaches the eye is slate.
  vec3 slate=mix(.76,.70,deep)*vec3(1.05,1.,.93);
- float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.;int stale=0;vec3 c=vec3(0.);
+ float u=t0,T=1.,reach=0.,sum=0.,front=0.,roof=1.,wall=1.,care=1.,past=0.;int stale=0;vec3 c=vec3(0.);
  for(int i=0;i<${steps};i++){
   if(u>=t1||T<.06)break;
   // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
-  float s=max(rough.x*mix(1.,.8,deep),u*rough.y),t=min(u+s*jitter,t1),run=min(s,t1-u);
+  float s=max(rough.x*mix(1.,.8,deep),u*rough.y)*care,t=min(u+s*jitter,t1),run=min(s,t1-u);
   vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
-  if(k<.03){u+=s*2.4;continue;}
+  if(k<.03){care=1.;past=s*2.4;u+=past;continue;}
   // Out to the sides there is nothing for an eye that is up beside the deck.
   vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off));
   if(under_*(1.-ours)+ours<.01){u+=s*2.4;continue;}
@@ -147,7 +147,7 @@ void main(){
   // by a torn line and not a level one, so that no height can be read off it.
   float y_=p.y+500.*(big.r-.5),hang=sat((1450.-y_)/560.);
   float veil=mix(under_*.95*hang*sqrt(hang),1.-smoothstep(1210.,1540.,y_),ours);
-  if(veil<.01||q<=0.){u+=s*(1.+sat(-2.*q));continue;}
+  if(veil<.01||q<=0.){past=s*(1.+sat(-2.*q));u+=past;continue;}
   vec2 mid=textureLod(volume,T2*p/610.,log2(max(1.,foot/4.8))).rg;q-=(1.-mid.r)*.58;
   if(q>0.){
    // The finer structure is read at a place pushed about by the larger, by more than its own size: that winds its lumps up
@@ -158,6 +158,9 @@ void main(){
    // It eats in from outside: nothing is left of the rim but threads, and the thick is not touched.
    float in_=sat(q*1.05);q-=fine*(.95+.45*(1.-m.g))*(1.-in_)*(1.-in_*.4);
    if(q>0.){
+    // Far off one step is as long as a lobe is wide and all but closes the cloud, so rays side by side would each show a different
+    // part of it, in rows. The first cloud a far ray meets is gone back to and entered in short steps, which lengthen again.
+    if(care==1.&&s>90.){care=.36;u=max(t0,u-past*.8);past=0.;continue;}
     // There is no skin: cloud gathers from nothing to its full weight over some hundreds of metres.
     // What there is of it lies in the strands first, and fills the space between them further in.
     float full=sat(q*1.35),thread=1.-smoothstep(.16,.60,fine),body=full*full*(1.6-.6*full)*mix(.05+2.0*thread,1.,smoothstep(.15,.95,full)*mix(.45,1.,smoothstep(700.,2600.,t)));
@@ -173,23 +176,24 @@ void main(){
     float A=1.-exp(-body*run*.017),thin=exp(-body*3.5);
     vec3 l=over*vec3(1.22,1.15,1.10)*(.40+.66*m.g)*(.40+1.25*roof)+(warm*m.b*pw+west*m.a*pe)*(.10+.90*wall)*(.30+.80*thin)+under*.24+over*1.0*m.b*m.b*wall*(1.-.7*sat(cw));
     // Low down, under the masses, less of the sky is open.
-    l*=mix(.62,1.18,smoothstep(620.,1000.,p.y));
+    l*=mix(.84,1.18,smoothstep(620.,1000.,p.y));
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.34*fine)*mix((.80+.35*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
     l*=mix(1.,(.55+.50*torn)*(1.+.50*max(cw,ce)),deep*by);l+=by*(1.-.75*room)*(over*(.30-.12*deep+.22*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.08)*(.6+.6*torn)*(1.-.25*deep);
     l*=mix(vec3(1.),slate,by);if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
    }
   }
-  u+=s;
+  past=s;u+=s;if(care<1.)care=min(.99,care*1.2);
  }
  if(sum<.002)return;
  // The light in the openings is many times brighter than any cloud, so what is all but closed is closed.
- float shut=smoothstep(.88,.94,sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
+ // Before the gold itself that begins sooner, or the last tenth of it stains the cloud orange.
+ float gold=(1.-smoothstep(.02,.09,abs(d.y)))*smoothstep(.55,.85,max(cw,ce)),shut=smoothstep(mix(.88,.62,gold),mix(.94,.90,gold),sum);c*=mix(1.,1./sum,shut);sum=mix(sum,1.,shut);T*=1.-shut;
  // A ray that comes out of the far side brings the light behind the cloud with it: the bright rim.
  c+=sum*T*(warm*pow(sat(cw),5.)+west*pow(sat(ce),5.))*.16*(1.-smoothstep(.1,.5,abs(d.y)));
  vec3 P=e+d*(reach/sum);vec3 thru=airThrough(e,P);
  // A bank seen across the island from its dark side is one shade of grey on another: it takes on the sky it hangs before.
- float off_=smoothstep(3500.,8500.,reach/sum)*(1.-sat(1.6*max(cw,ce)));if(off_>0.)c=mix(c,skyAt(normalize(vec3(d.x,max(d.y,.03),d.z)),5.5)*sum,.55*off_);
+ float off_=smoothstep(2600.,7000.,reach/sum)*(1.-sat(1.6*max(cw,ce)));if(off_>0.)c=mix(c,skyAt(normalize(vec3(d.x,max(d.y,.03),d.z)),5.5)*sum,.68*off_);
  c=c*thru+airColour(d)*(1.-thru)*sum;
  sheet=vec4(c,sum)*smoothstep(0.,.02,sum);far_=vec4(front,reach/sum,z,0.);
 }`;
