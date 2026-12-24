@@ -282,3 +282,22 @@ median / 95th percentile. The landing, ramp and bomb views were framed anew, so 
 | town-far | 9.2 / 9.8 | 9.2 / 9.6 |
 | plain flight | 10.9 / 14.2 | 10.9 / 14.3 |
 | hard flight | 10.3 / 22.8 | 10.3 / 22.6 |
+
+After the fourth pass on the land, the sky and the light in the cloud, against the runway pass before it (a52c374), one job on the GTX 1660, 300 frames held,
+median / 95th percentile. The last column is the phone level on the same card, not a phone.
+
+| View | Before | After | Phone level |
+| --- | --- | --- | --- |
+| ramp | 12.6 / 13.2 | 12.6 / 13.2 | 9.3 / 10.2 |
+| takeoff | 14.2 / 15.0 | 14.4 / 16.9 | 10.7 / 11.4 |
+| cloud | 13.0 / 13.5 | 13.1 / 13.7 | 8.3 / 8.8 |
+| bomb | 9.5 / 10.1 | 9.8 / 10.4 | 7.8 / 8.6 |
+| landing | 12.0 / 12.6 | 12.2 / 12.7 | 8.9 / 9.5 |
+| apron | 12.3 / 13.1 | 12.6 / 13.2 | 9.0 / 9.6 |
+| coast-low | 13.0 / 13.6 | 13.4 / 14.0 | 9.1 / 9.7 |
+| town-far | 9.2 / 9.7 | 9.3 / 9.9 | 7.7 / 8.4 |
+| plain flight | 10.9 / 14.3 | 11.2 / 14.5 | not run |
+| hard flight | 10.3 / 22.7 | 10.4 / 22.7 | not run |
+
+Take-off is over 16 ms at the 95th percentile: 18 frames of 300 against 8. An earlier job that day gave 16.5 against 14.8, so it is not chance. Its median hardly
+moved, and what makes the long frames has not been found. The hard flight is as it was.
