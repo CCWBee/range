@@ -45,21 +45,22 @@ The page's script measured 2.1 ms median and 4.2 at the 95th percentile on the t
 
 ### The picture's 16 ms
 
-The gate is 4.0 ms median on the GTX 1660 at 1398 x 645 in every pose.
+The 16 ms is 4.0 on the GTX 1660 by the assumed factor. Of that, 0.45 is set aside for tile traffic which that card does not show. So **the gate is 3.55 ms median on the GTX 1660 at 1398 x 645, in every pose**.
 
 | Part, GTX 1660 ms and (phone ms, E) | Now, outside cloud (M) | Budget outside | Now, in cloud (M) | Budget in cloud |
 |---|---|---|---|---|
-| Solid world, aircraft included | 2.4 to 2.8 | 2.20 (8.8) | about 1.2 | 0.50 (2.0) |
+| Solid world, aircraft included | about 1.9 to 2.8 | 2.20 (8.8) | about 1.2 | 0.50 (2.0) |
 | Edge smoothing, or joining samples | 0.14 to 0.18 | 0.10 (0.4) | about 0.2 | 0.10 (0.4) |
-| Distance and shade | 0.19 to 0.36 | 0.30 (1.2) | 0.04 | 0.05 (0.2) |
+| Distance and shade | 0.22 to 0.36 | 0.30 (1.2) | 0.04 | 0.05 (0.2) |
 | Cloud, walked and laid over | 0.33 to 0.34 | 0.45 (1.8) | 4.43 | 2.60 (10.4) |
 | Flame and its light in mist | 0.03, the old flame | 0.10 (0.4) | 0.03, the old flame | 0.15 (0.6) |
 | Spray and smoke | 0 to 0.27 | 0.25 (1.0) | 0 | 0 |
 | Glow and grade | 0.15 | 0.15 (0.6) | 0.15 | 0.15 (0.6) |
 | Storing and loading tiles, unseen on this card | not known | 0.45 (1.8) | not known | 0.45 (1.8) |
 | **Whole** | **2.90 to 3.69** | **4.00 (16.0)** | **5.98** | **4.00 (16.0)** |
+| **Whole, as this card can show it: the gate** | **2.90 to 3.69** | **3.55** | **5.98** | **3.55** |
 
-The solid world is what is left of the frame after the other rows. Outside cloud the frame already passes the gate; the steps there buy room for a wrong factor. In cloud it does not pass.
+The solid world is what is left of the frame after the other rows. Outside cloud the frame is at the gate: landing passes, and take-off, the turn and coast-low miss it by 0.01 to 0.14 ms. In cloud it misses by 2.4.
 
 Outside cloud the cloud's row is larger than today's cost on purpose. The wispy edge may cost more there.
 
@@ -134,7 +135,7 @@ There are 21 passes a frame, 16 in cloud (**M**). Each is a store, and often a l
 3. Clear each target that is wholly drawn over, before drawing, so its old contents are not loaded. Let go of depth and samples that nothing reads later, with `invalidateFramebuffer`. This probably saves little while four samples are kept (**E**): Safari's join has to write them out first (**D**).
 4. Take the glow from five halvings to four. Its widest part shrinks a little: compare around the reheat and the runway lamps, and leave it at five if it shows.
 
-Done when at most 18 passes are left outside cloud and the picture is within one level of 255 of the one before, apart from item 4. Report `phone-costs` before and after, and the same comparison on the phone.
+Done when at most 18 passes are left outside cloud, or 20 if the glow keeps five halvings, and the picture is within one level of 255 of the one before, apart from item 4. Report `phone-costs` before and after, and the same comparison on the phone.
 
 ### Step 4. A smaller cloud picture inside a bank
 
@@ -149,7 +150,7 @@ The in-cloud picture already showed a fine weave (before the new clouds), and fe
 
 Use this only inside cloud. Outside it adds a pass and memory to save under 0.1 ms.
 
-Done when the in-cloud pose is at most 4.0 ms with cloud at most 2.6, the pose 200 m short of the bank is at most 4.0, and both cloud tests above pass while going in and coming out.
+Done when the in-cloud pose is at most 3.55 ms with cloud at most 2.6, the pose 200 m short of the bank is at most 3.55, and both cloud tests above pass while going in and coming out.
 
 ### Step 5. Coarser distant rocks
 
@@ -171,7 +172,7 @@ Done when the owner has seen both side by side, moving, on the phone. This one c
 
 The owner has accepted the runway, so it must look the same at phone size. Near the eye change nothing. Beyond about 120 m, where a slab is a few pixels long, leave out the noises that no longer show and take their average. Use a real branch, so that the cost goes too.
 
-Done when ramp, take-off and landing are within two levels of 255 on average over the pavement, with no line where the change happens, and take-off is at most 4.0 ms with spray.
+Done when ramp, take-off and landing are within two levels of 255 on average over the pavement, with no line where the change happens, and take-off is at most 3.55 ms with spray.
 
 ### Step 8. Files, memory and shaders
 
@@ -270,5 +271,5 @@ For step 4 the desktop goes straight to spreading the rays, because its picture 
 
 - Anything about the phone's speed, heat, memory limit or loading time.
 - What the new clouds, land, aircraft and flames cost at the phone level by GPU timer.
-- Whether the factor of four is near. If the phone's own figure is above about 5, the outside budget is missed at size 1.5 too, and the size will settle lower.
+- Whether the factor of four is near. At a higher factor a frame at the gate takes more than its 16 ms, first out of the room kept for heat and then out of the drawing size.
 - Whether Safari's fence answers finely enough for step 1.
