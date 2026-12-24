@@ -340,8 +340,8 @@ def library_parts(name, level, model, charts, layout, shade, atlas):
     return assets
 
 
-def digest(folder, name):
-    return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(Path(folder).glob(f'{name}*')) if f.name != f'{name}.json'}
+def digest(files):
+    return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(files)}
 
 
 def write(aircraft, out, textures=True, draft=False):
@@ -366,11 +366,12 @@ def write(aircraft, out, textures=True, draft=False):
     manifest.update(name=name, levels={'near': title(0), 'middle': title(1), 'far': title(2)}, parts=parts, attachments=aircraft.ATTACH, scorched=aircraft.SCORCHED,
                     check=aircraft.CHECK, atlas={'size': atlas, 'texelsPerMetre': round(layout[0], 2)})
     (out / f'{name}.bin').write_bytes(data)
+    written = [out / f'{name}.bin']
     if textures:
         from enemy_surface import paint
-        paint(aircraft, out, models[0], charts, layout, draft)
+        written += paint(aircraft, out, models[0], charts, layout, draft)
     # What this build wrote, so that a test without Python can tell whether a file was changed by hand or left behind.
-    manifest['files'] = digest(out, name)
+    manifest['files'] = digest(written)
     (out / f'{name}.json').write_text(json.dumps(manifest, sort_keys=True, separators=(',', ':')), encoding='utf-8', newline='\n')
     count = lambda n: sum(p['indexCount'] for p in manifest['assets'][n]) // 3
     return {'texelsPerMetre': round(layout[0], 1), 'bytes': len(data), 'textures': sum(f.stat().st_size for f in out.glob(f'{name}_*.webp')),

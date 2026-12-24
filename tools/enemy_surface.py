@@ -273,7 +273,7 @@ def burnt(c, heat):
 # ---------------------------------------------------------------- the sheets
 
 def paint(aircraft, out, near, charts, layout, draft=False):
-    scale, places = layout
+    written, (scale, places) = [], layout
     size = aircraft.ATLAS
     buffer, owner, part_of, names = pack.geometry_buffer(near, charts, layout, size)
     three = lambda: np.zeros((size, size, 3), np.float32)
@@ -322,7 +322,8 @@ def paint(aircraft, out, near, charts, layout, draft=False):
         at = torn & (piece == k)
         if at.any():
             lit[at] = pack.occlusion(points[at][:, :3], points[at][:, 3:6], pack.drawn(near, aircraft.MATERIALS, part), *rays)
-    seen = own > 0
+    # A flat finish holds full light here, as its shading is in the corners; it must not take its neighbour's.
+    seen = known[half]
     weight = ndimage.gaussian_filter(seen.astype(np.float32), 1.)
     lit = np.where(seen, ndimage.gaussian_filter(lit * seen, 1.) / np.maximum(weight, 1e-6), 1)
     spread = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
@@ -337,25 +338,26 @@ def paint(aircraft, out, near, charts, layout, draft=False):
     pack8 = lambda *a: np.round(np.stack(a, -1) * 255).clip(0, 255).astype(np.uint8)
     name = aircraft.NAME
     dim = np.where(flat, 1, .82 + .18 * np.clip(big * 1.25, 0, 1))[..., None]
-    save(out / f'{name}_colour', coded(sheets['colour'] * dim), 90)
-    save(out / f'{name}_scorched', coded(mean(sheets['colour2'])), 84, half=False)
+    written += save(out / f'{name}_colour', coded(sheets['colour'] * dim), 90)
+    written += save(out / f'{name}_scorched', coded(mean(sheets['colour2'])), 84, half=False)
     gy, gx = np.gradient(sheets['height'] * scale)
     n = np.stack([-gx, gy, np.ones_like(gx)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    save(out / f'{name}_normal', np.round(n * 127 + 128).astype(np.uint8), 90)
-    save(out / f'{name}_orm', pack8(lit, mean(sheets['rough']).clip(.05, 1), mean(sheets['metal']).clip(0, 1)), 86)
+    written += save(out / f'{name}_normal', np.round(n * 127 + 128).astype(np.uint8), 90)
+    written += save(out / f'{name}_orm', pack8(lit, mean(sheets['rough']).clip(.05, 1), mean(sheets['metal']).clip(0, 1)), 86)
     # The same surface in rain: a film of water on what faces up, beads elsewhere. Only the roughness differs.
     up = np.clip(buffer[..., 4][spread[0], spread[1]], 0, 1)
     beads = .10 * np.clip(np.random.RandomState(9).normal(size=(size // 2, size // 2)).astype(np.float32) - 1.2, 0, 1)
     rough = mean(sheets['rough'])
     wet = np.clip(rough * (.42 - .16 * mean(up)) + .02 + beads, .06, 1)
-    save(out / f'{name}_orm_wet', pack8(lit, wet, mean(sheets['metal']).clip(0, 1)), 80)
+    written += save(out / f'{name}_orm_wet', pack8(lit, wet, mean(sheets['metal']).clip(0, 1)), 80)
     small = lambda a: mean(mean(a))
-    save(out / f'{name}_scorched_orm', pack8(mean(lit), small(sheets['rough2']).clip(.05, 1), small(sheets['metal2']).clip(0, 1)), 84, half=False)
+    written += save(out / f'{name}_scorched_orm', pack8(mean(lit), small(sheets['rough2']).clip(.05, 1), small(sheets['metal2']).clip(0, 1)), 84, half=False)
     for key, file in (('glow', 'glow'), ('glow2', 'scorched_glow')):
-        save(out / f'{name}_{file}', np.round(np.clip(small(sheets[key]), 0, 1) ** (1 / 2.2) * 255).astype(np.uint8), 88, half=False)
+        written += save(out / f'{name}_{file}', np.round(np.clip(small(sheets[key]), 0, 1) ** (1 / 2.2) * 255).astype(np.uint8), 88, half=False)
     for file, pixels in getattr(aircraft, 'pictures', dict)().items():
-        save(out / f'{name}_{file}', pixels, 88, half=False)
+        written += save(out / f'{name}_{file}', pixels, 88, half=False)
+    return written
 
 
 def mean(a):
@@ -365,6 +367,9 @@ def mean(a):
 def save(path, pixels, quality=88, half=True):
     image = Image.fromarray(pixels)
     keep = {'exact': True} if image.mode == 'RGBA' else {}
-    image.save(path.with_suffix('.webp'), quality=quality, method=4, **keep)
+    files = [path.with_suffix('.webp')]
+    image.save(files[0], quality=quality, method=4, **keep)
     if half:          # the light set for phones: half the size each way
-        image.resize((image.width // 2, image.height // 2), Image.BOX).save(path.with_name(path.name + '_half.webp'), quality=quality, method=4, **keep)
+        files.append(path.with_name(path.name + '_half.webp'))
+        image.resize((image.width // 2, image.height // 2), Image.BOX).save(files[1], quality=quality, method=4, **keep)
+    return files

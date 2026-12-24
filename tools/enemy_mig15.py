@@ -15,7 +15,7 @@ from enemy_shape import FLAT, body, box, common, corners, curve, even, join, lof
 from enemy_surface import RED, SOOT, STAIN, YELLOW, lettering, red_star, step, within
 
 NAME, ATLAS = 'mig15', 2048
-NOSE, LENGTH, SPAN = -5.05, 10.10, 10.08
+NOSE, LENGTH, SPAN = -5.05, 10.11, 10.08
 
 # ---------------------------------------------------------------- finishes and materials
 
@@ -63,7 +63,7 @@ FENCES = (1.95, 3.30)
 fin_le = lambda y: .51 + 1.466 * y
 fin_te = lambda y: 2.75 + 1.205 * (y - .45)
 FIN_TOP = 2.30
-PLANE_Y, PLANE_LE, PLANE_SWEEP, PLANE_HALF = 1.72, 2.95, .923, 1.54
+PLANE_Y, PLANE_LE, PLANE_SWEEP, PLANE_HALF = 1.72, 3.005, .923, 1.54
 plane_chord = lambda x: 1.25 - .57 * x / PLANE_HALF
 
 TAIL_CUT, WING_CUT = .58, 2.62
@@ -175,7 +175,7 @@ def build(level):
         fin_rows.append((y, fin_te(y) - c * share - .01, c * share, c * .092 * share ** 1.6, 0))
     fin = wing(fin_rows if level < 2 else fin_rows[:3] + fin_rows[-1:], ('fin', '_R'), skin, n(22, 10, 5), upright, True, caps=(FLAT + 'skin',) * 2)
     rows = [(x, PLANE_LE + PLANE_SWEEP * x, plane_chord(x), plane_chord(x) * (.085 + .05 * max(0, 1 - x / .16)), PLANE_Y) for x in n((.012, .05, .09, .16, .5, 1.0, 1.42), (.012, .09, .2, 1.42), (.012, 1.42))]
-    rows += [(x, PLANE_LE + PLANE_SWEEP * x + plane_chord(x) * (1 - s) * .5, plane_chord(x) * (1 - (1 - s) * .5) - plane_chord(x) * (1 - s) * .5, plane_chord(x) * .085 * s ** 1.5, PLANE_Y) for x, s in ((1.50, .93), (1.53, .78), (PLANE_HALF, .55))[n(0, 0, 2):]]
+    rows += [(x, PLANE_LE + PLANE_SWEEP * x + plane_chord(x) * (1 - s) * .5, plane_chord(x) * (1 - (1 - s) * .5) - plane_chord(x) * (1 - s) * .5, plane_chord(x) * .085 * s ** 1.5, PLANE_Y) for x, s in ((1.50, .93), (1.53, .78), (PLANE_HALF, n(.55, .55, .88)))[n(0, 0, 2):]]
     plane = wing(rows, ('plane', '_R'), skin, n(18, 8, 4), caps=(FLAT + 'skin',) * 2)
     whole = join(hull, wing_r, fin, plane)
     # The intake: a lip that turns in, a duct going back into the dark, and the wall that parts it.
