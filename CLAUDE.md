@@ -53,6 +53,11 @@ thesis, tokens and the primitive registry.
   estimate. `tools/model_coast.py` puts them into the blend and exports, in one Blender run of about
   two minutes; it can be run again. `assets/bunkers.json` (from `tools/prepare_bunkers.py`) lists the
   mapped buildings that are not houses, which the settlement leaves out.
+- `assets/typhoon/`: a new Typhoon in the packed library's format, in three levels with its own webp
+  textures, written by `python tools/typhoon_model.py` (numpy, scipy, numba and Pillow, no Blender; `--draft` for shapes only) from
+  `typhoon_model.py`, `typhoon_pack.py` and `typhoon_surface.py`. The game does not load it yet.
+  `typhoon_markings` holds the roundel and fin flash apart from the paint, `typhoon_glow` the light of the lit nozzles.
+  `docs/notes/typhoon-sources.md` has its sources, its rules of origin, what wiring it in needs and its faults.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
 - `concepts/`: the five concept frames the demo is matched against. `screenshots/`: the matching
@@ -101,6 +106,11 @@ no pill labels, no decorative dots, no emoji icons.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
   budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
   asserts); CI runs both.
+- The new Typhoon: `node tools/test_typhoon.mjs` (last in the chain) loads `assets/typhoon` into the game's own
+  `Library` and `Aircraft`. `python tools/test_typhoon.py --prove` (needs numpy; not in the chain) checks the shape and
+  shows each check failing on a spoiled copy; `--rebuild` checks that a build repeats byte for byte.
+  `python tools/typhoon_sheet.py --set all --out out/typhoon` draws the preview sheets offscreen; `--before DIR` adds a
+  sheet against an earlier build, `--plain` leaves the national markings off.
 - Render cost and before/after pixels: `node tools/qa_render_counts.mjs --out DIR [--tier desktop|mobile]
   [--poses coast,landing,...] [--stress]`, then `--compare DIRA DIRB`. It reports whole-frame triangles and
   draw calls (`renderer.info`, both shadow passes included) and stores the framebuffer, so `--compare` counts
@@ -270,6 +280,13 @@ no pill labels, no decorative dots, no emoji icons.
 - A part that should wear the airframe's paint names itself in `PAINTED` in `tools/fleet_models.py`: its uv
   are read off the skin's plan of the underside. In Blender, update the view layer after moving a part and
   before reading its world matrix, or the uv come from where it used to be.
+- A dark patch on the new Typhoon's upper wing beside the body: something under the skin stands too near it. A
+  main well's roof laid as one sheet cut through the hollow where wing and body meet, and a leg part a few
+  millimetres below the skin darkened the shading baked into the paint, so moving one of the two was not enough.
+  The roof is laid in strips that follow the skin, and `gear_hidden` in `tools/test_typhoon.py` holds the roofs
+  12 mm and the stowed legs 20 mm below it.
+- Light showing between the outer flaps of the new Typhoon's lit nozzle: the jet pipe reached into the petals and stood
+  wider than they are there. It stops where they begin, and `nozzle_light` in `tools/test_typhoon.py` holds it to that.
 - The exporter must read UVs per loop, not per vertex, or the baked atlas maps to nonsense.
 - The Claude-in-Chrome automation tab blocks `file://` (serve over HTTP instead) and force-darkens
   pages, so use the headless tool for images. It also freezes `requestAnimationFrame`, so

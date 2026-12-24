@@ -2,6 +2,22 @@
 
 ## Where it stands
 
+22 December 2026, branch `feat/typhoon` (specs `docs/specs/2026-12-22-typhoon-from-scratch.md` and
+`2026-12-22-typhoon-round-two.md`, both built), not merged or pushed: a new Typhoon built by script from published
+figures and photographs is in `assets/typhoon`, with tests and `docs/notes/typhoon-sources.md`. The game still draws
+the old one. Open:
+
+- Wiring it in: the steps, the table of fixed points and the bundle cost are in the note. The desktop page does not
+  fit under 25 MiB until the old aircraft's parts and textures come out. The stores have moved up, and the loader
+  does not read the manifest's emissive keys yet, so the reheat stays dark until it does. Two
+  new panels beside the main wheels hang on the legs' hinges (`parent` in their pivots).
+- National markings: decided, they go on (22 December 2026). Load `typhoon_markings` when wiring the model in.
+- Origin: somebody other than the builder should read the geometry scripts, the gear, doors, side panels, wells and fillets included.
+- The nose wheel stands at z -3.24 where the real one is; `gear.legs` has -4.35. Move the contact, which changes the
+  ground handling, or move the wheel.
+- Somebody who has not been told what it is should name the aircraft from `out/typhoon/chase-turn.jpg`.
+- Its look and frame cost under the game's own light, on a real GPU and on a phone.
+
 21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
 pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome
 in fixed steps and draws between them; `src/damage.js` puts every store on hit points; the two tiers' hints
