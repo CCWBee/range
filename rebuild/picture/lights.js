@@ -12,10 +12,10 @@ const inst = (g, name, array, size, normal = false) => { const a = new THREE.Ins
 // a little with its strength. `bulb` is its own size in metres, for when the eye is close enough to see it.
 const SEEN = `
 varying vec2 q;varying vec3 c;uniform float pixel;uniform vec2 resolution;
-const float DARK=1500.;float lying=0.;
+const float DARK=1500.;float lying=0.,small=1.;
 vec4 seen(vec3 o,vec3 tone,float candela,float bulb){
  float d=distance(o,cameraPosition),s=candela*exp(-d/11000.)/max(d*d,60.)*DARK,strength=pow(s,.39);
- float px=d*pixel*max(1.,resolution.y/1080.),r=max(bulb,px*(1.5+min(5.5,.85*log2(1.+s))));
+ float px=d*pixel*max(1.,resolution.y/1080.),r=max(bulb,px*small*(1.5+min(5.5,.85*log2(1.+s))));
  c=tone*min(1.9,strength);q=position.xy*2.6;
  // The lower half of a lamp set in open ground stands in front of ground that is nearer than the lamp, and far more so when it is
  // seen along the ground, and so does every lamp a long way off: it is brought forward by what its own size takes up there.
@@ -31,7 +31,7 @@ const add = (scene, g, m, order) => { const mesh = new THREE.Mesh(g, m); mesh.fr
 // ---- the airfield ----------------------------------------------------------------------------------
 // Each kind is turned down from its full strength, as a tower does at dusk: at full they are meant for fog. A filament
 // turned down goes yellow.
-const TURNED = { edge: .10, centre: .006, threshold: .035, wingbar: .035, end: .10, extremity: .5, 'west area': 1, approach: .012, slope: .02, identifier: .01, 'taxi centre': .5, 'taxi edge': 5, 'stop bar': .5 };
+const TURNED = { edge: .065, centre: .004, threshold: .008, wingbar: .008, end: .10, extremity: .5, 'west area': 1, approach: .012, slope: .02, identifier: .01, 'taxi centre': .28, 'taxi edge': 3, 'stop bar': .5 };
 export function buildFieldLamps(scene, table, points = scene) {
   const list = lampsOf(table), n = list.length, at = new Float32Array(n * 4), beam = new Float32Array(n * 4), way = new Float32Array(n * 4), front = new Float32Array(n * 3), back = new Float32Array(n * 4);
   list.forEach((l, i) => {
@@ -48,7 +48,7 @@ float towards(vec3 eye,out vec3 tone){
  bool to=ahead>=0.||way.z<.5;if(!to)tone=back.rgb;
  return at.w+(ahead>=0.||way.z>.5?beam.x*exp(-.693*(side*side/(beam.y*beam.y)+(up-beam.w)*(up-beam.w)/(beam.z*beam.z))):0.);}`;
   const all = list.map((_, i) => i), wet = all.filter((i) => !/approach|slope|identifier|centre/.test(list[i].kind.name));
-  add(points, geometry(all), bulbs(scene, points, { vertexShader: `${TOWARDS}\nvoid main(){lying=1.;vec3 tone;float k=towards(cameraPosition,tone);gl_Position=seen(at.xyz,tone,k,back.w);}` }), 10);
+  add(points, geometry(all), bulbs(scene, points, { vertexShader: `${TOWARDS}\nvoid main(){lying=1.;small=.77;vec3 tone;float k=towards(cameraPosition,tone);gl_Position=seen(at.xyz,tone,k,back.w);}` }), 10);
   // The same lamps in the wet: drawn out below the mirrored lamp by the roughness of the ground.
   add(scene, geometry(wet), lamps({
     vertexShader: `${TOWARDS}

@@ -159,7 +159,7 @@ async function pose(name) {
   held = true; clock = 40; putAt(p); look(p); jet.root.visible = true; jet.loose.visible = !!p.loose;
   if (p.loose) { jet.loose.position.set(...p.loose).applyQuaternion(flight.attitude).add(flight.position); jet.loose.quaternion.setFromEuler(new THREE.Euler(rad(-7), -rad(p.heading), 0, 'YXZ')); }
   // The one that has just gone is no longer on its rack.
-  jet.stores.forEach((s, i) => { s.visible = !(p.loose && i === 0); });
+  jet.stores.forEach((s, i) => { s.visible = !(p.loose && i === 1); });
   $('read').hidden = true; say(''); const settled = await settle(); photograph();
   return { name, settled, ...measure() };
 }

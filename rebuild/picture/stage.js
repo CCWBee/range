@@ -8,11 +8,11 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Ma
 // Aircraft: place, heading, pitch and bank in degrees, speed. Camera: distance, how far above the tail line,
 // its own tilt, swing round the aircraft, field of view, step to the right.
 export const POSES = {
-  ramp: { at: [11.3, 0, -476.3], heading: 0, speed: 0, gear: 1, power: 0, cam: [20.5, 21, -9.8, 0, 50] },
+  ramp: { at: [11.3, 0, -403], heading: 0, speed: 0, gear: 1, power: 0, cam: [23, 18.3, -9.2, 0, 50] },
   takeoff: { at: [11.3, 2.35, -1450], heading: 1, pitch: 5, bank: 0, speed: 92, gear: 1, power: 1.12, cam: [25, 9.5, -5.2, -6, 50] },
   cloud: { at: [130, 880, 9500], heading: -1, pitch: 5, bank: 0, speed: 200, gear: 0, power: 1.12, cam: [23.5, 16.5, -6, 0, 50] },
-  bomb: { at: [900, 270, 250], heading: -96, pitch: 1, bank: -8, speed: 155, gear: 0, power: .96, cam: [31, 13.5, -13.5, -5, 50], loose: [-1.4, -5.6, 10.5] },
-  landing: { at: [11.3, 13, -362], heading: 0, pitch: 5, speed: 84, gear: 1, power: .5, cam: [22, 16, -11.4, 0, 50] },
+  bomb: { at: [880, 180, 235], heading: -95, pitch: 1, bank: 7, speed: 155, gear: 0, power: .96, cam: [35, 17, -13.5, -6, 50, .7], loose: [2.4, -3.5, 7] },
+  landing: { at: [11.3, 11.5, -382], heading: 0, pitch: 5, speed: 84, gear: 1, power: .5, cam: [25, 15, -9.6, 0, 41] },
   apron: { at: [336, 0, -905], heading: 0, speed: 0, gear: 1, power: 0, cam: [23, 5.5, -3.5, -9, 50] },
   'landing-old': { at: [11.3, 18, -315], heading: 0, pitch: 3.5, speed: 84, gear: 1, power: .5, cam: [21, 9, -6.2, 0, 50] },
   'coast-low': { at: [2375, SEA + 60, 2960], heading: -46, pitch: 2, bank: -7, speed: 150, gear: 0, power: .9, cam: [30, 9, -4.5, 4, 52, 10] },
