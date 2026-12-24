@@ -109,6 +109,8 @@ no pill labels, no decorative dots, no emoji icons.
   asserts); CI runs both.
 - The aircraft in the picture: `node tools/test_picture_jet.mjs` (chained) reads surfaces, wheels, wells and levels back from
   the drawn corners.
+- The engines in the picture: `python tools/picture_fire.py --out out/fire` (offscreen, not in the chain) checks what the reheat may light,
+  counts the diamonds and must fail with `--leak`. After a change to the model's shape, `tools/picture_jet.py` bakes the light again.
 - The new Typhoon: `node tools/test_typhoon.mjs` (chained) loads `assets/typhoon` into the game's own
   `Library` and `Aircraft`. `python tools/test_typhoon.py --prove` (needs numpy; not in the chain) checks the shape and
   shows each check failing on a spoiled copy; `--rebuild` checks that a build repeats byte for byte.

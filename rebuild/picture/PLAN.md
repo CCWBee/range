@@ -450,3 +450,28 @@ Open to a better reason.
 - Pinned take-off figures in `tools/test_airframes.mjs` were measured again for that: 0.45 m higher, 0.8 m shorter, 0.27 m/s slower after the same time.
 - Measured in one job on the GTX 1660, held poses, 300 frames, 95th percentile, before and after: ramp 13.9 and 13.1 ms, take-off 16.6 and 15.0,
   cloud 14.1 and 13.6, bomb 10.4 and 10.3, landing 12.7 and 12.8. About 60,000 more triangles, 30 to 46 fewer draw calls, 1.4 MB more to fetch.
+
+## Working choices for the engines
+
+Open to a better reason.
+
+- `engines.js` holds the flames, the light inside the pipes and the light the flames throw on the metal. `jet.js` only asks it.
+- The flame is added up along each ray in closed form: clear gas and a torn sheath in eight pieces (three on a phone), and up to nine
+  diamonds that shrink, dim and redden. It starts 1.25 m inside the mouth and stops at the first solid thing. Seen along its length the
+  gas is thinned, or it hides the holder and the diamonds.
+- Where the pipe is hidden, from the side and from ahead, the flame is held below the level at which bloom begins to matter.
+- The bloom is kept off the player's own aircraft (`PLAYER` in the finish), by the picture of what moved. A phone has no such picture, so a
+  little glare still lies on the outside of the petals there: about 2 of 255.
+- Metal takes the light only where a baked share of the flame can be seen from it (`tools/picture_firelight.py`, one byte a corner). The
+  nozzles, gear, doors, canards, slats, airbrake and stores have no share and stay dark. The tails of the stores are over 4 m from the flame.
+- The holder lights in .07 s and the pipe round it in .45 s; they cool in .5 s and 1.6 s. At half reheat the flame is 5.0 m long, at full 8.6 m.
+- In cloud the flames light the mist round them, very faintly: the cloud close to the eye is drawn thinner than its own figures say, and
+  a stronger glow looked like fire in clear air.
+- The streaks on wet ground fade from 9 m up and are gone by 21 m. Paint under the glow no longer shows as a pale outline.
+- `python tools/picture_fire.py --out out/fire` measures all this offscreen: no light on the spine, the wing's top, the fin's forward part or the petals'
+  outsides; light on the foot of the fin and the housing between the pipes; six diamonds or more from the side; what is behind shows
+  through. The build before fails it, and so does `--leak`, which lets the light through metal.
+- Cost in one job on the GTX 1660, held poses, 300 frames, 95th percentile, two runs each, before then after: take-off 16.2 and 15.4 ms, then 16.0
+  and 16.8; cloud 13.7 and 13.9, then 13.8 and 13.7; landing 12.5 and 12.9, then 12.9 and 12.6. The take-off median went from 14.1 to 14.2 and
+  14.3. So the engines cost 0.1 to 0.2 ms there, and the 95th percentile moves more than that by itself. One run each: ramp 13.4 and 13.3, bomb 10.4 and
+  10.7. Phone level on the same card, take-off median 8.1 and 7.9.
