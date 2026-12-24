@@ -14,7 +14,9 @@ const FOLDERS = ['rebuild/phone-test', 'rebuild/picture', 'rebuild/shared', 'ven
 // What may be sent, and as what. Notes, scripts and anything else lying in those folders are not on the list.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.bin': 'application/octet-stream', '.tile': 'application/octet-stream', '.gz': 'application/octet-stream' };
 const SQUEEZED = new Set(['.html', '.js', '.mjs', '.json', '.svg', '.bin']);
-const allowed = (name) => FILES.includes(name) || FOLDERS.some((folder) => name.startsWith(folder + '/'));
+// No empty, hidden or upward parts, and none ending in a dot or a space, which some file systems quietly drop.
+const allowed = (name) => !name.split('/').some((part) => !part || part.startsWith('.') || /[. ]$/.test(part))
+  && !!TYPES[path.extname(name)] && (FILES.includes(name) || FOLDERS.some((folder) => name.startsWith(folder + '/')));
 
 // The file a request is for, or null if it may not have one.
 export function find(root, url) {
@@ -22,12 +24,10 @@ export function find(root, url) {
   try { asked = decodeURIComponent(url.split(/[?#]/)[0]); } catch { return null; }
   if (!asked.startsWith('/') || /[\\:\0]/.test(asked)) return null;
   const name = asked.slice(1) + (asked.endsWith('/') ? 'index.html' : '');
-  // No empty, hidden or upward parts, and none ending in a dot or a space, which some file systems quietly drop.
-  if (name.split('/').some((part) => !part || part.startsWith('.') || /[. ]$/.test(part))) return null;
-  if (!allowed(name) || !TYPES[path.extname(name)]) return null;
+  if (!allowed(name)) return null;
   try {
-    // A link that leads out of the allowed folders is judged by where it leads.
-    const file = realpathSync(path.join(root, name)), inside = path.relative(realpathSync(root), file).split(path.sep).join('/');
+    // What is judged in the end is the file's own full name: a link by where it leads, a short name by the long one.
+    const file = realpathSync.native(path.join(root, name)), inside = path.relative(realpathSync.native(root), file).split(path.sep).join('/');
     return allowed(inside) && statSync(file).isFile() ? file : null;
   } catch { return null; }
 }
