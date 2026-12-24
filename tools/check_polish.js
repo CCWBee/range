@@ -64,7 +64,7 @@
   if (r.wyvern) {
     range.engagement.designate(range.flight, {});
     r.designate = { notice: range.engagement.notice, laser: range.engagement.laser.active, helpHidden: $('laserHelp').hidden };
-    check('no designator on the Wyvern', r.designate.notice === 'NO DESIGNATOR ON THE WYVERN' && !r.designate.laser && r.designate.helpHidden, r.designate);
+    check('no designator on the Wyvern', r.designate.notice === 'NO LASER ON THE WYVERN' && !r.designate.laser && r.designate.helpHidden, r.designate);
     if (mobile) {
       range.touchDemo('ramp'); range.renderOnce(0);
       r.rocketCap = $('touchWeapons').querySelector('.key').className;

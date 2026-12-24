@@ -25,7 +25,7 @@ const PROBE = `(() => {
   const watch = () => {
     const el = document.getElementById('loading'), start = document.getElementById('start');
     if (!el || !start) return setTimeout(watch, 20);
-    const note = () => { const s = el.classList.contains('hidden') ? '(hidden)' : el.textContent.trim(); if (boot.loading.at(-1)?.[1] !== s) boot.loading.push([now(), s]); };
+    const note = () => { const s = el.classList.contains('hidden') ? '(hidden)' : el.dataset.stage || el.textContent.trim(); if (boot.loading.at(-1)?.[1] !== s) boot.loading.push([now(), s]); };
     note(); new MutationObserver(note).observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
     new MutationObserver(() => { if (!start.disabled && boot.enter === null) boot.enter = now(); }).observe(start, { attributes: true });
   };
