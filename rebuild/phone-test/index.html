@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RANGE · phone test</title>
+<link rel="icon" href="../../assets/icon/favicon.svg">
+<style>
+:root{color-scheme:dark;--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#20262e;color:#e3e7eb;font:400 16px/1.45 system-ui,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+#shield{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none}
+#now{position:fixed;left:0;right:0;top:calc(14px + var(--sat));padding:0 16px;margin:0;text-align:center;font-weight:600;text-shadow:0 1px 5px #0b0f14,0 0 12px #0b0f14}
+.sheet{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#20262e;box-sizing:border-box;padding:calc(20px + var(--sat)) calc(16px + var(--sar)) calc(20px + var(--sab)) calc(16px + var(--sal))}
+#start{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+#start p,#result p{margin:0;max-width:30em}
+button{font:600 17px/1.2 system-ui,"Segoe UI",sans-serif;min-height:48px;min-width:220px;padding:12px 24px;border:0;border-radius:8px;background:#e3e7eb;color:#161b21;touch-action:manipulation}
+button:disabled{background:#4a535e;color:#e3e7eb}
+#result{display:flex;flex-wrap:wrap;align-content:flex-start;gap:16px 28px}
+h1{flex:1 0 100%;margin:0;font-size:20px;line-height:1.3}
+table{flex:1 1 360px;max-width:520px;border-collapse:collapse;font-variant-numeric:tabular-nums;align-self:flex-start}
+th,td{padding:4px 0 4px 8px;text-align:right;vertical-align:bottom}
+th{font-weight:600;font-size:14px;line-height:1.25}
+thead th{color:#b9c3cd}
+th:first-child{text-align:left;padding-left:0}
+tbody th{font-weight:400;font-size:16px;vertical-align:baseline}
+td{width:54px;vertical-align:baseline}
+th[colspan]{text-align:right}
+#notes{flex:1 1 280px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;-webkit-user-select:text;user-select:text}
+#notes p{overflow-wrap:anywhere}
+textarea{width:100%;height:180px;box-sizing:border-box;font:400 16px/1.4 ui-monospace,Consolas,monospace;background:#161b21;color:#e3e7eb;border:1px solid #66717d;border-radius:8px;padding:8px;-webkit-user-select:text;user-select:text}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="flight"></div>
+<div id="shield" hidden></div>
+<p id="now" role="status" hidden></p>
+<main id="start" class="sheet">
+  <p id="before" hidden></p>
+  <button id="go" type="button">Start the test</button>
+</main>
+<main id="result" class="sheet" hidden>
+  <h1 id="head">Frames a second</h1>
+  <table id="table"></table>
+  <div id="notes"></div>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module" src="./run.js"></script>
+</body>
+</html>
