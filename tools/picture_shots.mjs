@@ -1,6 +1,6 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
-//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--pace takeoff,landing] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha, which --check brings with it] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+//     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--parts takeoff [--pairs 2]] [--pace takeoff,landing] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha, which --check brings with it] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -190,6 +190,15 @@ try {
       }
     }
     if (arg('--trial')) { report.trial = []; for (const name of arg('--trial').split(',')) { report.trial.push(await run(`slice.trial('${name}',{pairs:${+arg('--pairs', 2)},frames:${+arg('--length', 120)}})`)); console.log('trial', JSON.stringify(report.trial.at(-1))); save(); } }
+    // One held view over and over, whole and without each of the things that only a burning jet near the ground draws, turn and turn about.
+    if (arg('--parts')) {
+      const name = arg('--parts'); report.parts = [];
+      const off = { all: '', spray: "const m=[];slice.aloft.traverse((o)=>{if(o.renderOrder===13&&o.material?.uniforms?.aft)m.push(o)});return stop(m,'visible',false)", flames: "return stop(slice.jet.plumes,'visible',false)", haze: "return stop([slice.jet.engines.haze],'visible',false)", fire: "const m=new Set();slice.scene.traverse((o)=>{if(o.material?.uniforms?.yardside)m.add(o.material.uniforms.power)});return stop([...m],'value',0)" };
+      for (let k = 0; k < +arg('--pairs', 2); k++) for (const [label, js] of Object.entries(off)) {
+        const h = await run(`(async()=>{const stop=(l,k,v)=>{if(!l.length)throw new Error('nothing to leave out');for(const o of l){const was=o[k];o['was_'+k]=was;Object.defineProperty(o,k,{get:()=>v,set(){},configurable:true,enumerable:true});}return ()=>{for(const o of l){delete o[k];o[k]=o['was_'+k];}};};await slice.pose('${name}');const back=(()=>{${js}})();try{return await slice.hold('${name}',${+arg('--hold', 300)})}finally{back?.()}})()`);
+        report.parts.push({ without: label, median: h.median, p95: h.p95, over16: h.over16, cpuMedian: h.cpuMedian }); console.log('parts', JSON.stringify(report.parts.at(-1))); save();
+      }
+    }
     // The same page with nothing to draw: gaps here are the machine holding the browser back, not the page.
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }

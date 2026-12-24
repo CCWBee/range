@@ -107,7 +107,7 @@ export class Engines {
     this.plumes = MOUNTS.pipes.map((at) => {
       const u = { ...inCloud, ...this.behind_, volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, long_: { value: 1 }, step_: { value: 1 }, mouth: { value: .37 } };
       const m = new THREE.Mesh(tube, material({
-        transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, ...GLOWING, defines: { PIECES: phone ? 3 : 8, HELD: phone ? '.26' : '.40' }, uniforms: u, fragmentShader: PLUME,
+        transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, ...GLOWING, defines: { PIECES: phone ? 3 : 8, HELD: phone ? '.20' : '.40' }, uniforms: u, fragmentShader: PLUME,
         vertexShader: 'uniform float long_;varying vec3 lp,wp;void main(){lp=vec3(position.xy,mix(-1.25,long_,position.z));wp=(modelMatrix*vec4(lp,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(lp,1.);}',
       }));
       m.position.set(...at); m.renderOrder = 22; m.frustumCulled = false; m.visible = false; this.group.add(m);
