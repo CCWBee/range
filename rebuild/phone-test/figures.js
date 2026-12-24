@@ -3,15 +3,19 @@ const sorted = (list) => [...list].sort((a, b) => a - b);
 // The value that the given share of a sorted list does not exceed (nearest rank).
 const rank = (list, share) => list[Math.max(0, Math.ceil(list.length * share) - 1)];
 
+// Some browsers give times to the whole millisecond, so a steady 30 comes as gaps of 33 and 34 and a steady 60 as 16 and
+// 17. The gaps within a millisecond of the one picked are averaged, which gives the true gap back and leaves a late frame late.
+const unrounded = (list, gap) => { const near = list.filter((v) => Math.abs(v - gap) <= 1); return near.length ? near.reduce((n, v) => n + v, 0) / near.length : gap; };
+
 export function figures(intervals) {
   if (!intervals.length) return null;
   const list = sorted(intervals), middle = list.length >> 1, sum = list.reduce((n, v) => n + v, 0);
   const median = list.length % 2 ? list[middle] : (list[middle - 1] + list[middle]) / 2;
   return {
     frames: list.length, seconds: sum / 1000,
-    usual: 1000 / median,
+    usual: 1000 / unrounded(list, median),
     // One frame in twenty is slower than this.
-    slow: 1000 / rank(list, .95),
+    slow: 1000 / unrounded(list, rank(list, .95)),
     average: 1000 * list.length / sum,
     longest: list.at(-1),
   };

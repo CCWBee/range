@@ -78,6 +78,9 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}
   assert.equal(loading.slowed, true, 'waits for loading on the first lap do not hide a slowing');
   // Refreshes as a browser gives them that rounds its clock down to the millisecond.
   for (const hz of [30, 60, 80, 120]) assert.equal(rate(Array.from({ length: 61 }, (_, i) => Math.floor(7.3 + i * 1000 / hz))), hz, `a screen at ${hz}`);
+  const rounded = (hz, late = 0) => { let t = 7.3, was = 7; return figures(Array.from({ length: 600 }, (_, i) => { t += 1000 / hz * (late && i % late === 0 ? 2 : 1); const gap = Math.floor(t) - was; was += gap; return gap; })); };
+  for (const hz of [30, 60, 120]) { const f = rounded(hz); assert.deepEqual([Math.round(f.usual), Math.round(f.slow)], [hz, hz], `a steady ${hz} reads as ${f.usual} and ${f.slow}`); }
+  const late = rounded(30, 15); assert.deepEqual([Math.round(late.usual), Math.round(late.slow)], [30, 15], 'one frame in fifteen late still shows');
   assert.equal(rate([0, 16, 33, 50, 300, 316, 333, 350, 366, 383]), 60, 'one long wait is not the screen');
   pass('the figures follow from the intervals');
 }
