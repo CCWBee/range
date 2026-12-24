@@ -130,10 +130,12 @@ def pool(x, z, line, flow, flat, low, fin, more):
     if flat <= 0: return 0.0, 0.0
     d = line + 5 * n2(x / 26, z / 26, 501) + 2.4 * n2(x / 9, z / 9, 502) + .9 * fin
     bead = n2(x / 120, z / 120, 503) + .55 * n2(x / 43, z / 43, 504) + more
-    big = 1.5 + 5.5 * max(0.0, flow)
-    e = big * (3.0 * sst(.10, .75, bead) - .25) * flat - max(0.0, d)
-    t = sst(-.2, .9, e) if bead > .10 else 0.0
-    a = fbm2(x / 92 + 9, z / 128, 262, 4.0, .56) + .34 * low + .05 * fin + more
+    big = 1.1 + 2.6 * max(0.0, flow)
+    e = big * (3.0 * sst(.16, .80, bead) - .25) * flat - max(0.0, d)
+    t = sst(-.2, .9, e) if bead > .16 else 0.0
+    # Off the drains water lies in thin broken strips, all drawn out much the same way.
+    u = .91 * x + .42 * z; v = -.42 * x + .91 * z
+    a = fbm2(u / 150 + 9, v / 34, 262, 5.0, .58) + .22 * low + .07 * fin + more - .05
     # Water is there or it is not: a faint one would only be a dark stain.
     t = sst(.45, .80, max(t, sst(.66, .72, a) * flat))
     return t, max(.9 * sst(-4, 0, e) * flat, sst(.60, .69, a) * flat)
@@ -150,21 +152,21 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
             m = 0.0; w = 0.0; low = min(1.0, max(-1.0, hol[j, i] / 5)); few = .10 * n2(x / 900, z / 900, 258)
             flat = 1 - sst(.030, .052, max(tilt[j, i], .7 * slope[j, i]) + .009 * n2(x / 11, z / 11, 507)); wide = line[j, i]; much = flow[j, i]
             if k == 1 or k == 0:
-                r, g, b = 44 + 15 * q0, 46 + 11 * q0, 29 + 9 * q1
+                r, g, b = 47 + 9 * q0, 47 + 7 * q0, 29 + 5 * q1
                 t = sst(-.25, .55, mid + .5 * big); r += 13 * t; g += 9 * t; b += 3 * t
-                s = 1 + .20 * fin + .07 * np.sin(v * (.9 + q2)) * (1 if q2 > .55 else 0) + .10 * mid
+                s = 1 + .13 * fin + .04 * np.sin(v * (.9 + q2)) * (1 if q2 > .55 else 0) + .08 * mid
                 r *= s; g *= s; b *= s; m = .2 * fin
                 f, t = pool(x, z, wide, much, flat, low, fin, -.16); t *= .7; r += (43 - r) * t; g += (41 - g) * t; b += (28 - b) * t
                 r += (30 - r) * f; g += (32 - g) * f; b += (31 - b) * f; w = max(w, .2 * t, .97 * f); m *= 1 - f
             elif k == 2:
                 row = np.sin(v * 6.283 / (1.9 + 1.2 * q2))
                 if px > 1.0: row *= .35
-                if q0 < .34: r, g, b = 61.0, 49.0, 38.0; m = .16 * row
-                elif q0 < .60: r, g, b = 42.0, 47.0, 30.0; m = .24 * row
-                elif q0 < .84: r, g, b = 74.0, 64.0, 45.0; m = .08 * row
-                elif q0 < .965: r, g, b = 38.0, 44.0, 32.0; m = .2 * row
-                else: r, g, b = 80.0, 84.0, 87.0; m = .12 * row; w = .35
-                s = 1 + .10 * row + .13 * fin + .18 * mid + .12 * big + .09 * np.sin(v * 6.283 / 21)
+                if q0 < .30: r, g, b = 54.0, 46.0, 34.0; m = .10 * row
+                elif q0 < .60: r, g, b = 45.0, 47.0, 29.0; m = .14 * row
+                elif q0 < .84: r, g, b = 60.0, 55.0, 36.0; m = .06 * row
+                elif q0 < .985: r, g, b = 42.0, 45.0, 30.0; m = .12 * row
+                else: r, g, b = 60.0, 62.0, 60.0; m = .08 * row; w = .35
+                s = 1 + .06 * row + .10 * fin + .12 * mid + .12 * big + .04 * np.sin(v * 6.283 / 21)
                 r *= s; g *= s; b *= s
                 wl = sst(.34, .5, mid + .3 * fin); r -= 12 * wl; g -= 11 * wl; b -= 7 * wl; w = max(w, .35 * wl)
             elif k == 3:
@@ -173,30 +175,33 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 r, g, b = 22 + 20 * who + 24 * c, 26 + 18 * who + 24 * c, 17 + 9 * who + 12 * c
                 s = 1 + .25 * fin + .2 * big; r *= s; g *= s; b *= s; m = 5.2 * c + .5 * fin
             elif k == 4 or k == 7:
-                a = fbm2(x / 74 + .35 * mid, z / 74, 231, 5.0 + lo * .5) + .35 * big
-                e = fbm2(x / 17, z / 17, 241, 4.0 + lo)
-                r, g, b = 56.0, 49.0, 29.0
-                t = sst(-.30, .34, a + .5 * e + .35 * fin); r += (44 - r) * t; g += (36 - g) * t; b += (24 - b) * t
-                t = sst(.02, .55, -a + .55 * e + .3 * fin) * .85; r += (76 - r) * t; g += (59 - g) * t; b += (41 - b) * t
-                # Some hillsides are olive grass and some dead bracken.
-                t = sst(-.10, .30, fbm2(x / 260, z / 260, 232, 4.0) + .3 * e); r += (56 - r) * t * .7; g += (55 - g) * t * .7; b += (30 - b) * t * .7
-                t = sst(.24, .55, e + .3 * a + .25 * fin) * .8; r += (30 - r) * t; g += (31 - g) * t; b += (20 - b) * t; m = .75 * t
-                s = 1 + .38 * fin + .22 * big; r *= s; g *= s; b *= s; m += .3 * fin + .25 * e
+                # Broad ground first: whole hillsides of olive grass, of brown bracken and of nearly black heather, each hundreds of
+                # metres across with a torn edge, and little going on inside any of them.
+                e = fbm2(x / 17, z / 17, 241, 4.0 + lo); a = fbm2(x / 74 + .35 * mid, z / 74, 231, 4.0 + lo * .5); far = fbm2(x / 640 + .22 * a, z / 430 + .16 * a, 232, 3.5, .5)
+                r, g, b = 51.0, 48.0, 27.0
+                t = sst(-.12, .20, fbm2(x / 520 + 7.3, z / 380 + .20 * a, 233, 3.5, .5) + .16 * a + .07 * e); r += (57 - r) * t; g += (48 - g) * t; b += (30 - b) * t
+                t = sst(.06, .24, far + .20 * a + .09 * e + .04 * fin); r += (36 - r) * t; g += (31 - g) * t; b += (22 - b) * t; m = .35 * t
+                t = sst(.24, .60, -a + .45 * e + .3 * fin) * .40; r += (70 - r) * t; g += (59 - g) * t; b += (36 - b) * t
+                t = sst(.26, .58, e + .3 * a + .25 * fin) * .45; r += (30 - r) * t; g += (29 - g) * t; b += (19 - b) * t; m += .5 * t
+                s = 1 + .24 * fin + .14 * big + .10 * a; r *= s; g *= s; b *= s; m += .22 * fin + .15 * e
+                # Bare wet gravel lies in long braided strips on the level ground, with the paths and the water running through it.
+                t = sst(.20, .38, fbm2((.91 * x + .42 * z) / 330 + 3, (-.42 * x + .91 * z) / 74 + .25 * a, 234, 5.0, .55) + .06 * fin) * (1 - sst(.05, .12, tilt[j, i])) * .85
+                q = 1 + .20 * e + .22 * fin; r += (57 * q - r) * t; g += (54 * q - g) * t; b += (50 * q - b) * t; w = max(w, .30 * t); m *= 1 - .6 * t
                 if k == 7:
                     n = fbm2(x / 130, z / 130, 251, 5.0)
                     t = sst(.36, .66, n + .35 * e + .2 * fin) * .8; r += (80 - r) * t; g += (71 - g) * t; b += (57 - b) * t; m -= .3 * t
                 # Granite comes through where the soil is thin, and water stands in the hollows beside it.
-                t = sst(.46, .60, fbm2(x / 61, z / 61, 253, 5.0 + lo, .58) + .22 * n2(x / 300, z / 300, 254) - .16 * low - .05 + few)
+                t = sst(.52, .70, fbm2(x / 61, z / 61, 253, 5.0 + lo, .58) + .22 * n2(x / 300, z / 300, 254) - .16 * low - .05 + few) * .8
                 if t > 0:
-                    f = .75 + .5 * fbm2(x / 6, z / 6, 255, 3.0 + lo) - .4 * max(0.0, 1 - abs(n2((x + .6 * z) / 3.6, (z - .6 * x) / 8, 256)) * 6)
-                    r += (92 * f - r) * t; g += (88 * f - g) * t; b += (84 * f - b) * t; m += 1.6 * t * f
+                    f = .80 + .28 * fbm2(x / 6, z / 6, 255, 3.0 + lo) - .25 * max(0.0, 1 - abs(n2((x + .6 * z) / 3.6, (z - .6 * x) / 8, 256)) * 6)
+                    r += (72 * f - r) * t; g += (69 * f - g) * t; b += (65 * f - b) * t; m += .9 * t * f
                 # Rushes and black peat follow the drains, and water stands along them where they run level.
                 t = .55 * sst(16, 3, wide + 6 * n2(x / 31, z / 31, 505) + 2 * e) * (1 - sst(.12, .25, slope[j, i])); r += (37 - r) * t; g += (39 - g) * t; b += (21 - b) * t; m += .35 * t * fin
                 f, t = pool(x, z, wide, much, flat, low, fin, -.07 if k == 7 else -.05); t *= .8; r += (36 - r) * t; g += (34 - g) * t; b += (22 - b) * t
                 r += (31 - r) * f; g += (32 - g) * f; b += (30 - b) * f; w = max(w, .24 * t, .97 * f); m *= 1 - f
                 if slope[j, i] > .5 or rocky[j, i] > .3:
                     t = sst(.32, .75, slope[j, i] + .35 * e) * max(rocky[j, i], .4)
-                    r += (80 + 30 * e - r) * t; g += (69 + 28 * e - g) * t; b += (61 + 26 * e - b) * t; m += .8 * e * t
+                    r += (62 + 20 * e - r) * t; g += (57 + 19 * e - g) * t; b += (51 + 18 * e - b) * t; m += .7 * e * t
             elif k == 5: r, g, b = 112.0, 97.0, 77.0
             elif k == 6:
                 a = fbm2(x / 8.5, z / 8.5, 271, 4.0 + lo * .6) + .5 * mid
@@ -209,9 +214,9 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 e = fbm2(x / 15, z / 15, 241, 4.0 + lo)
                 t = sst(-.1, .5, mid + .4 * big); r += 15 * t; g += 9 * t; b += 2 * t
                 t = sst(.14, .5, e - .25 * mid) * .6; r += (40 - r) * t; g += (40 - g) * t; b += (24 - b) * t
-                # The wind has laid it one way: long pale streaks of dead grass over the green.
-                t = sst(.05, .6, fbm2((x * .8 + z * .6) / 21, (-x * .6 + z * .8) / 4.6, 242, 3.0 + lo) + .3 * mid) * .55; r += (86 - r) * t; g += (76 - g) * t; b += (52 - b) * t
-                s = 1 + .26 * fin + .05 * np.sin(x * .42) * (1 - sst(40, 90, dp[j, i])); r *= s; g *= s; b *= s; m = .2 * fin + .12 * e
+                # Dead grass lies over the green in pale drifts.
+                t = sst(.05, .6, fbm2((x * .8 + z * .6) / 13, (-x * .6 + z * .8) / 7.5, 242, 3.0 + lo) + .4 * mid) * .32; r += (74 - r) * t; g += (66 - g) * t; b += (42 - b) * t
+                s = 1 + .18 * fin + .05 * np.sin(x * .42) * (1 - sst(40, 90, dp[j, i])); r *= s; g *= s; b *= s; m = .2 * fin + .12 * e
                 t = sst(.34, .74, fbm2(x / 30, z / 41, 281, 6.0 + lo) + .2 * fin) * (1 - sst(20, 70, dp[j, i])); r += (33 - r) * t * .8; g += (31 - g) * t * .8; b += (22 - b) * t * .8; w = max(w, .5 * t)
                 f, t = pool(x, z, wide, much, flat, low, fin, -.02); q = sst(11, 18, dp[j, i]); f *= q; t *= q; w = max(w, .97 * f, .24 * t); r += (31 - r) * f; g += (32 - g) * f; b += (29 - b) * f; m *= 1 - f
             if pond[j, i] > 0: f = sst(.46, .56, pond[j, i] + .22 * fbm2(x / 24, z / 24, 506, 4.0)) * (1 - sst(.05, .09, tilt[j, i])); r += (30 - r) * f; g += (32 - g) * f; b += (32 - b) * f; w += (.97 - w) * f; m *= 1 - f
@@ -286,10 +291,10 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 pl = sst(.34, .48, -c + .6 * e) * q * sst(.4, 1.4, y); w = max(w * (1 - t), t * (.18 + .3 * q + .5 * pl)); m *= 1 - pl * t
             # Hedges and banks.
             if hd[j, i] > 0 and k != 3 and town < .4 and green < .5:
-                e = n2(x / 3.1, z / 3.1, 321); f = sst(1.9 + .9 * e, .7, dh[j, i]) * hd[j, i] * sst(-.75, -.35, n2(x / 23, z / 23, 322) * 1.2 + (hd[j, i] - .6))
+                e = n2(x / 3.1, z / 3.1, 321); f = sst(1.9 + .9 * e, .7, dh[j, i]) * hd[j, i] * sst(-.75, -.35, n2(x / 23, z / 23, 322) * 1.2 + (hd[j, i] - .6)) * (.35 if k == 4 else 1.0)
                 s = .8 + .5 * e + .3 * fin
-                r += (30 * s - r) * f; g += (33 * s - g) * f; b += (20 * s - b) * f; m = m * (1 - f) + f * (2.3 + .9 * e); w *= 1 - f
-                f = .30 * (1 - sst(1.5, 6.0, dh[j, i])) * hd[j, i]; r *= 1 - f; g *= 1 - f; b *= 1 - f
+                r += (35 * s - r) * f; g += (37 * s - g) * f; b += (22 * s - b) * f; m = m * (1 - f) + f * (1.7 + .9 * e); w *= 1 - f
+                f = .12 * (1 - sst(1.5, 5.0, dh[j, i])) * hd[j, i]; r *= 1 - f; g *= 1 - f; b *= 1 - f
             # Roads: a trodden shoulder, a ragged edge, then the surface: darker and wetter down the wheel lines, patched
             # and cracked, dry on the crown. Its width wanders and mud comes in over the edges.
             hw = wr[j, i] * .5
@@ -397,6 +402,8 @@ class World:
         def field(q, kind, a):
             x, z = q[0][:, 0], q[0][:, 1]; off = np.hypot(max(-60 - x.mean(), 0, x.mean() - 620), max(-2250 - z.mean(), 0, z.mean() + 60))
             if kind in (1, 2) and CORE[0] < x.mean() < CORE[2] and CORE[1] < z.mean() < CORE[3]: return (q, 6, a)
+            # The level ground behind the bay, where the range lies, is open moor and not farmed.
+            if kind in (0, 1, 2) and -2600 < x.mean() < 640 and -430 < z.mean() < 1100: return (q, 4, a)
             return (q, 4 if kind == 3 and off < 620 or kind in (1, 2) and x.mean() < 0 and off < 95 else 1 if kind == 2 and off < 420 else kind, a)
         v['parcels'] = [field(*p) for p in v['parcels']]
         s.tilt = s.drains(bake); s.towns(v)

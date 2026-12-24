@@ -21,11 +21,15 @@ const FRAGMENT = GRANITE + SHORE + LAMPLIGHT + `
 varying vec3 wp;varying vec2 uvp;uniform sampler2D map,lanes;uniform vec4 lanesBox;uniform vec3 place;
 // The paint carries its own light, warm from the gaps in the cloud and cool from the rest. This is how bright the evening is.
 const float DAY=.62;
+// How high the tussocks stand here, 0 to 1.
+float tuft(vec2 p){return sat(.46+.34*noise(p*1.35)+.30*noise(p*3.7+9.)+.13*noise(p*11.+31.));}
 void main(){
- vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
+ float d=distance(wp,cameraPosition),tall=cameraPosition.y-wp.y;
+ // Far off the paint is read a little softly, so that walls and furrows give way to the ground they divide.
+ vec4 t=texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),1.3*smoothstep(500.,1800.,d));vec3 c=lin(t.rgb)*DAY;float wet=t.a;
  // The slope is taken here, before anything branches: taken inside a branch it is undefined along the branch's own edge.
  vec3 qx=dFdx(wp),qy=dFdy(wp),slope=cross(qx,qy);slope=dot(slope,slope)>0.?normalize(slope):vec3(0.,1.,0.);if(slope.y<0.)slope=-slope;
- vec3 V=wp-cameraPosition;float d=length(V);V/=d;float foot=d*pixel/sqrt(max(.02,-V.y));
+ vec3 V=(wp-cameraPosition)/d;float foot=d*pixel/sqrt(max(.02,-V.y));
  // The ground ends in a torn line at the water, not along the straight sides of its own triangles.
  if(wp.y<SEA+1.6&&foot<.45){vec3 sh=shoreAt(wp.xz);if(sh.y>.3&&sh.z>.02&&wp.y-SEA<.55+.75*noise(wp.xz*.21)+.45*noise(wp.xz*.73+5.)+.25*noise(wp.xz*2.3))discard;}
  float texel=place.z/512.;vec3 n=vec3(0,1,0);
@@ -36,17 +40,21 @@ void main(){
   vec3 m=normalize(slope+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
   // The paint still says how much light gets into each hollow.
   float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,1.-smoothstep(2.,6.5,wp.y-SEA)),.5),.45,1.25);
-  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.6*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.5));
+  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.6*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.75));
  }
- // Grass lies in tussocks, combed over one way by the wind: pale along the top of each and dark where one ends.
+ // Paving is painted grey or a little blue; everything that grows, and soil and sand, is warmer.
+ float made=smoothstep(.80,.93,c.b/max(.0001,c.r))*(1.-rock)*(1.-smoothstep(.75,.95,wet));
+ // Grass stands in tussocks. The eye's ray is followed down through them, so that each hides the foot of the one behind it: pale at
+ // the tips, dark in the gaps. Lying flat on the ground the same pattern is drawn out into smears.
  if(grown>0.&&foot<.55){
-  // The wind combs it, but no two tussocks lean quite the same way.
-  vec2 q=mat2(.76,-.65,.65,.76)*wp.xz;q+=vec2(noise(q*.33+3.),noise(q*.33+40.))*.55+vec2(noise(q*1.3),noise(q*1.3+20.))*.16;
-  float mound=noise(q*vec2(.95,.62)),s=.62*mound*(1.-smoothstep(.25,.6,foot));
-  s+=.62*noise(q*vec2(2.3,1.7)+mound*.4)*sat(1.5-foot*4.);
-  s+=.55*noise(q*vec2(7.,4.4)+mound*.5)*sat(1.5-foot*11.);
-  s+=.50*noise(q*vec2(21.,12.)+mound*.6)*sat(1.5-foot*31.);
-  s*=grown;s=min(s,s*.55+.10);c*=max(.30,1.+.85*s);c=mix(c,c*vec3(1.16,1.10,1.04)+vec3(.004,.004,.003),sat(s*1.2));
+  float s=0.,close=sat(1.6-foot*14.);
+  if(close>0.){
+   vec2 run=V.xz/max(.10,-V.y)*.34;float h=0.,at=1.;
+   for(int i=0;i<6;i++){at=1.-(float(i)+.5)/6.;h=tuft(wp.xz-run*at);if(h>at)break;}
+   s=(h-.42)*1.6*close;
+  }
+  s+=.42*noise(wp.xz*.62+3.)*sat(1.5-foot*3.)*(1.-.5*close)+.30*noise(wp.xz*2.1)*sat(1.5-foot*5.)*(1.-close);
+  s*=grown;c*=max(.32,1.+.80*min(s,s*.6+.08));c=mix(c,c*vec3(1.13,1.08,1.02)+vec3(.003,.003,.002),sat(s*1.1));
  }
  // Under the size of a painted pixel the ground goes on in noise, down to the size of a screen pixel.
  if(d<1400.){
@@ -56,7 +64,7 @@ void main(){
    vec3 wide=textureLod(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),max(0.,log2(1.6/texel))).rgb;float lead=max(wide.r,max(wide.g,wide.b)),green=(wide.g-wide.r)/lead,dull=1.-min(wide.r,min(wide.g,wide.b))/lead;
    // On a steep face the set is laid from the side it looks to.
    vec3 w=abs(slope);bool ax=w.x>w.y&&w.x>w.z,az=!ax&&w.z>w.y;vec2 at=ax?wp.zy:az?wp.xy:wp.xz,ux=ax?qx.zy:az?qx.xy:qx.xz,uy=ax?qy.zy:az?qy.xy:qy.xz;
-   int what=dull<.16?MAT_ASPHALT:wp.y<SEA+9.&&lead>.36&&green<.0?MAT_SAND:MAT_GRASS;
+   int what=made>.5?MAT_ASPHALT:wp.y<SEA+9.&&lead>.36&&green<.0?MAT_SAND:MAT_GRASS;
    bool stone=wp.y<SEA+45.&&(w.y<.72||dull<.30&&w.y<.97);Surface s=matMean(what);
    if(stone);else if(what==MAT_GRASS){float k=1.-smoothstep(-.03,.05,green+.03*noise(wp.xz*.21));if(k<1.)s=matAt(MAT_GRASS,at,ux,uy,vec3(1,0,0),vec3(0,0,1));if(k>0.){Surface b=matAt(MAT_HEATH,at,ux,uy,vec3(1,0,0),vec3(0,0,1));b.base*=MAT_MEAN[MAT_GRASS].rgb/MAT_MEAN[MAT_HEATH].rgb;s=matBlend(s,b,k);}}
    else s=matAt(what,at,ux,uy,vec3(1,0,0),vec3(0,0,1));
@@ -66,7 +74,9 @@ void main(){
   if(foot<texel*1.3){
   vec2 p=wp.xz;float s=0.,a=.60,w=texel*2.2;
   for(int i=0;i<6;i++){float k=sat(1.6-2.2*foot/w);if(k<=0.||laid>.5&&w<.06)break;s+=a*k*noise(p/w+float(i)*9.7);w*=.47;a*=.88;}
-  s*=mix(1.,.4,max(grown*(1.-smoothstep(.2,.55,foot)),rock));c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
+  s*=mix(1.,.4,max(grown*(1.-smoothstep(.2,.55,foot)),rock))*(1.-.88*made);c*=max(.25,1.+s*(1.-.75*wet));c*=mix(vec3(1),vec3(1.06,1.,.90),sat(s));
+  // Reeds and mud break the edge of standing water.
+  wet=sat(wet+(.34*noise(p*.55+3.)*sat(1.5-foot*1.3)+.20*noise(p*2.1)*sat(1.5-foot*5.))*(1.-abs(2.*wet-1.))*(1.-made)*(1.-rock));
   n.xz+=vec2(noise(p*1.7+time*.6),noise(p*1.7+31.-time*.5))*.010*wet;n=normalize(n);}
  }
  // Roads close to: the map says how far across the nearest one a point lies, and everything else is drawn at the pixel's size.
@@ -91,27 +101,38 @@ void main(){
     vec2 slab_=vec2(wp.x*.8+wp.z*.6,wp.z*.8-wp.x*.6)/vec2(5.3,2.6);vec2 cell=floor(slab_),f_=abs(fract(slab_)-.5);float patch_=step(.86,hash(cell+3.7)),line=patch_*smoothstep(.47-foot*.2,.495,max(f_.x,f_.y));
     float crack=foot<.06?(1.-smoothstep(.0,.035+foot*.3,abs(noise(wp.xz*.8+vec2(e1,e0)*.35))))*step(.05,noise(wp.xz*.13+3.))*sat(1.5-foot*22.):0.;
     r=mix(vec3(.070,.070,.072),vec3(.094,.091,.087),.5+.5*noise(wp.xz*.045))*(1.+.34*grit+.10*e1)*(1.-.20*run*(.7+.3*e0))*(1.-.30*patch_)*(1.-.5*line)*(1.-.62*crack)*(1.+.12*(1.-smoothstep(0.,hw,a)));
-    w2=.34+.10*run+.55*smoothstep(hw-1.05,hw-.25,a+.35*e0)*smoothstep(-.35,.25,noise(wp.xz*.16+11.)+.3*e1);
+    // Water lies along one side only, and only where a long dip lets it.
+    w2=.34+.10*run+.55*smoothstep(hw-1.05,hw-.25,a+.35*e0)*step(0.,(t2.r*255.-128.)*(noise(wp.xz*.004+5.)))*smoothstep(.30,.52,noise(wp.xz*.021+11.)+.10*e1)*(1.-smoothstep(25.,60.,tall));
     r=mix(vec3(.046,.038,.027)*(1.+.4*e2+.3*grit),r,in_);w2=mix(.45+.4*e0,w2,in_);
    }
    on*=near;c=mix(c,r*fill(vec3(0.,1.,0.))*1.55,on);wet=mix(wet,sat(w2),on);n=normalize(mix(n,vec3((e1+.5*grit)*.02,1.,(e0-.5*grit)*.02),on));
   }
  }
  // A pool lies in a dark margin of soaked ground before it mirrors anything.
- c*=1.-.42*smoothstep(.12,.45,wet)*(1.-smoothstep(.70,.95,wet));
+ c*=1.-.42*smoothstep(.12,.45,wet)*(1.-smoothstep(.70,.95,wet))*(1.-.85*made);
  if(wet>.03){
   vec3 R=reflect(V,n);R.y=abs(R.y)+.02;float F=.03+.97*pow(1.-sat(-dot(V,n)),5.);
   float gloss=smoothstep(.62,1.,wet);F=min(1.,F*(1.+1.5*gloss)+.03*gloss);
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
+  // Wind roughens a pool in one place and leaves it still in the next.
+  s*=1.+gloss*(.30*noise(wp.xz*.045+7.)+.22*noise(wp.xz*vec2(.35,.16)));
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
  vec3 lamp=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
  if(wp.y<SEA+.6)c*=mix(.55,1.,sat(wp.y-SEA+.4));
  // The cover lets more of the day through in one place than in the next, over kilometres.
- c*=1.+.42*fbm(wp.xz*.00031+2.,3);
+ c*=mix(mix(.96,.70,smoothstep(90.,500.,d)),1.38,smoothstep(-.26,.26,fbm(wp.xz*.00038+2.,3)));
+ // A hillside that looks to either opening is lighter than one that looks away; the paint shows it close to, and this from a distance.
+ c*=mix(1.,clamp(1.+1.7*dot(slope.xz,vec2(-.35,-.67)),.55,1.5),smoothstep(300.,1500.,d)*(1.-made));
  // Wet heath and turf soak up what light there is near the eye; far off the damp air between has lifted them.
- c*=mix(1.,mix(.76,1.10,smoothstep(300.,2600.,d)),smoothstep(.30,.52,chroma)*(1.-smoothstep(.45,.8,wet)));
- c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.66);lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.66);
+ c*=mix(1.,mix(mix(.76,.60,smoothstep(60.,220.,tall)),1.22,smoothstep(300.,2600.,d)),smoothstep(.30,.52,chroma)*(1.-smoothstep(.45,.8,wet)));
+ // From the air dark heather and pale grass stand further apart than the paint has them, or a hillside is one even tone.
+ c*=mix(1.,clamp(pow(dot(c,vec3(.25,.6,.15))/.017,.45),.45,1.6),smoothstep(40.,180.,tall)*(1.-smoothstep(1500.,4000.,d))*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet)));
+ // Close to, the eye is used to the dark of heather and peat and finds the growth in it.
+ c*=mix(clamp(pow(.0135/max(.001,dot(c,vec3(.25,.6,.15))),.45),1.,1.9),1.,max(smoothstep(60.,180.,tall),max(made,max(rock,smoothstep(.12,.45,wet)))));
+ // Wet paving takes the blue of the sky over it, which soil and grass do not.
+ c*=mix(vec3(1.),mix(vec3(1.16,1.29,1.46),vec3(.80,.88,.98),smoothstep(250.,1300.,d)),made);
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80);lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.66);
  gl_FragColor=sent(c,lamp,wp);
 }`;
 
