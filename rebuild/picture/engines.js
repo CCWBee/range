@@ -48,25 +48,27 @@ void main(){
  float stop=texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/max(1e-3,dot(normalize(wp-cameraPosition),ahead));
  float t0=max(max(0.,(-B-q)/A),min(za,zb)),t1=min(min((-B+q)/A,stop),max(za,zb));if(t1<=t0)discard;
  float root=sqrt(A),off=C-B*B/A,mid=B/A;vec3 sum=vec3(0.);
- // Seen well along the flame there is more of the clear gas in the way, and it is held back so that the diamonds stand out of it.
- float slant=smoothstep(.02,.40,A),thin=mix(.40,1.,slant);
+ // Seen well along the flame a ray runs through several steps of it at once, and the light of them all would make one smooth bar.
+ // There the gas is held to what it gives from the side and dims between one diamond and the next, by where the ray passes the middle.
+ float slant=smoothstep(.12,.8,A),cross_=eye.z-d.z*mid,beat=(cross_-mouth*.95)/step_,gap=.5-.5*cos(6.28318*beat);
+ float thin=mix(min(1.,root*2.4)*(1.-.58*gap*smoothstep(-.1,.35,beat)),1.,slant),sleeve=mix(1.08,1.27,slant);
  float run=(t1-t0)/float(PIECES);
  for(int i=0;i<PIECES;i++){
   float a=t0+run*float(i),b=a+run;vec3 p=eye+d*(.5*(a+b));float z=p.z,k=max(z,0.)/long_;
   // The gas goes aft fast; the noise is stretched along it and drawn finer near the mouth.
   vec3 w=vec3(p.xy*.55,z*.16-time*2.3);float n=textureLod(volume,w,1.).r,torn=textureLod(volume,w*1.35+.37,1.5).g;
-  float wide=mouth*(z<0.?.80:.86+.30*smoothstep(0.,.35,k)-.25*smoothstep(.45,1.,k))*(1.+(n-.5)*mix(.12,.8,sat(k*2.))),rim=wide*1.27*(1.+(torn-.5)*.5);
+  float wide=mouth*(z<0.?.80:.86+.30*smoothstep(0.,.35,k)-.25*smoothstep(.45,1.,k))*(1.+(n-.5)*mix(.12,.8,sat(k*2.))),rim=wide*sleeve*(1.+(torn-.5)*.5);
   float core=exp(-off/(wide*wide*.42))*wide*.648*(area((b+mid)*root/(wide*.648))-area((a+mid)*root/(wide*.648)));
   float hull_=exp(-off/(rim*rim))*rim*(area((b+mid)*root/rim)-area((a+mid)*root/rim))-exp(-off/(wide*wide))*wide*(area((b+mid)*root/wide)-area((a+mid)*root/wide))*.92;
   float fade=pow(max(0.,1.-max(z,0.)/long_),.95),begin=smoothstep(FROM,-.7,z)*mix(.12,1.,smoothstep(-.35,.12,z));
   float young=exp(-max(z,0.)/(mouth*1.5));
   sum+=thin*(core/root)*.886*begin*fade*(.65+.7*n)*(vec3(.92,.49,.18)*young+vec3(.64,.205,.137)*(1.-young)*mix(1.,.55,k));
-  sum+=thin*max(0.,hull_/root)*.886*fade*smoothstep(-.05,.5,z)*(1.-.5*k)*vec3(.33,.070,.026)*smoothstep(.30,.72,torn*.6+n*.5);
+  sum+=thin*mix(.7,1.,slant)*max(0.,hull_/root)*.886*fade*smoothstep(-.05,.5,z)*(1.-.5*k)*vec3(.33,.070,.026)*smoothstep(.30,.72,torn*.6+n*.5);
  }
  // The diamonds: two cones base to base, brightest in the middle, each smaller, dimmer and redder than the one before.
  for(int i=0;i<9;i++){
   float k=float(i),at=mouth*.95+step_*k*(1.-.012*k),left=sat((long_*.93-at)/step_);if(left<=0.)break;
-  float shake=sin(time*(31.+k*3.7)+k*2.1),r=mouth*(1.10-.045*k),h=step_*(.56-.016*k);
+  float shake=sin(time*(31.+k*3.7)+k*2.1),r=mouth*(1.10-.045*k)*mix(.74,1.,slant),h=step_*(.56-.016*k)*mix(.66,1.,slant);
   vec3 c=vec3(vec2(shake,sin(time*(27.+k*5.1)+k))*.006*k,at+.012*k*shake),size=vec3(r,r,h),u=(eye-c)/size,v=d/size;
   float vv=dot(v,v),t=-dot(u,v)/vv;if(t<=0.)continue;vec3 p=u+v*t;
   // Seen well along the flame its outline is round, not pointed.
