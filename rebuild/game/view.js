@@ -18,7 +18,7 @@ export class View {
     this.scene = new THREE.Scene(); this.quadGeometry = new THREE.PlaneGeometry(1, 1);
     // What the old world took from an explosion.
     this.world = { blastImpulse: { value: new THREE.Vector4() } };
-    this.post = null; this.hidden = false; this.size = null;
+    this.post = null; this.hidden = false; this.size = null; this.seen = null;
   }
 
   async load({ camera, report }) {
@@ -46,8 +46,16 @@ export class View {
 
   draw({ dt, elapsed, flight, stepped, lag, hitFlash }) {
     this.fight.frame({ stepped, lag, hitFlash });
-    this.scene.updateMatrixWorld();
+    this.scene.updateMatrixWorld(); this.follow(dt, flight);
     if (this.picture.draw({ flight, dt, clock: elapsed }) && this.hidden) { this.hidden = false; this.picture.show(); }
+  }
+
+  // A view that changes over, to a weapon, the map or the start screen, may land close by. What the last one saw must not show
+  // through it, so whatever is further than the aircraft flew and the view swings in a frame starts the picture afresh.
+  follow(dt, flight) {
+    const { camera, seen } = this, along = new THREE.Vector3().copy(flight.velocity).multiplyScalar(dt), to = { at: camera.position.clone(), turn: camera.quaternion.clone() };
+    if (seen && (Math.min(to.at.distanceTo(seen.at), along.add(seen.at).distanceTo(to.at)) > 6 + 60 * dt || to.turn.angleTo(seen.turn) > .25)) this.picture.cut();
+    this.seen = to;
   }
 
   // Everything in view arrives, every part is sent to the graphics card and every shader is built, before ENTER lights.
@@ -57,7 +65,7 @@ export class View {
     try { times.settled = await this.picture.settle(); } finally { clearInterval(say); }
     times.settle = Math.round(performance.now() - t0); t0 = performance.now();
     for (let i = 0; i < 3; i++) { this.picture.draw({ flight, dt: 1 / 60, clock: 0 }); await new Promise((r) => setTimeout(r, 0)); }
-    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
+    this.picture.cut(); times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
   }
 
   lost() { this.hidden = true; this.picture?.lost(); }

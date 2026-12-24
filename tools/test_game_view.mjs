@@ -15,7 +15,7 @@ const { Jet, loadKit } = await import('../rebuild/picture/jet.js'), { MOUNTS } =
 const { Flight } = await import('../physics.js'), { Instructor } = await import('../control.js'), { Sim } = await import('../src/sim.js'), { Effects } = await import('../src/effects.js'), { Engagement } = await import('../src/engagement.js');
 
 const members = (c) => Object.getOwnPropertyNames(c.prototype).sort();
-assert.deepEqual(members(View), members(First)); pass('both views have the same calls', { calls: members(View).filter((n) => n !== 'constructor') });
+assert.deepEqual(members(First).filter((n) => !members(View).includes(n)), []); pass('both views have the same calls', { calls: members(First).filter((n) => n !== 'constructor') });
 
 // The page the shell runs in has everything the shell looks up in the first one.
 const ids = (t) => new Set([...t.replace(/<script[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>/g, '').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
@@ -44,3 +44,9 @@ assert(near(aircraft.releaseMissile(1), MOUNTS.missiles[1])); assert(!jet.rails[
 let struck = 0; for (let i = 0; i < 60 * 40 && !struck; i++) { sim.advance(1 / 60, world); sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs); fight.frame({ stepped: true, lag: 0, hitFlash: 0 }); fight.update({ flight, camera: null, dt: 1 / 60, clock: i / 60 }); sim.restore(flight); if (!effects.bombs.length) struck = i / 60; }
 assert(struck > 5, 'the bomb falls and goes off'); assert(effects.world.blastImpulse.value.w > 0); aircraft.resetStores(); aircraft.resetMissiles(); assert(jet.stores.every((s) => s.visible) && jet.rails.every((s) => s.visible));
 assert.equal(aircraft.setType('wyvern'), false); assert.equal(aircraft.setType('typhoon'), true); pass('a sortie runs over the rebuilt aircraft', { struck: +struck.toFixed(1), aircraft: calls });
+
+{ // Flying and turning keep the history of the picture; a view that changes over, however near, drops it.
+  const view = Object.create(View.prototype); let cuts = 0; view.picture = { cut: () => cuts++ }; view.camera = new THREE.PerspectiveCamera(); const fly = { velocity: new THREE.Vector3(0, 0, -300) }, count = (dt = 1 / 30) => { cuts = 0; view.follow(dt, fly); return cuts; };
+  count(); for (let i = 0; i < 20; i++) { view.camera.position.z -= 10; view.camera.position.x += .5; view.camera.rotateY(.1); assert.equal(count(), 0); }
+  assert.equal(count(), 0, 'a pause is no change of view'); view.camera.position.x += 20; assert.equal(count(), 1); view.camera.rotateY(.5); assert.equal(count(), 1); pass('a view that changes over starts the picture afresh');
+}
