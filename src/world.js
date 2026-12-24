@@ -100,12 +100,21 @@ export function placements() {
   const hescos = [];
   const hulks = [];
   for (const [px, pz] of RANGE_PADS) {
-    hulks.push([px + 8, pz - 6, random() * 360]);
+    const hulkYaw = random() * 360, near = [];
     for (let i = 0; i < 20; i++) {
       const angle = random() * Math.PI * 2;
       const radius = 22 + random() * 38;
       const spot = [px + Math.cos(angle) * radius, pz + Math.sin(angle) * radius, random() * 360];
       (i % 2 ? hescos : containers).push(spot);
+      near.push(spot);
+    }
+    // An old wreck, off the hardstand and in the first gap between the others: beside the vehicle it looked like a
+    // second one that had come through the strike.
+    for (let angle = 0; angle < Math.PI * 2; angle += .1) {
+      const x = px + Math.cos(angle) * 36, z = pz + Math.sin(angle) * 36;
+      if (near.some((spot) => Math.hypot(spot[0] - x, spot[1] - z) < 8)) continue;
+      hulks.push([x, z, hulkYaw]);
+      break;
     }
   }
   add('container', containers);
@@ -986,8 +995,11 @@ void main(){
         // re-export arrives orange and this swap becomes a no-op.
         const material = entry.asset === 'windsock' && part.material.name === 'marking'
           ? (this.windsockMaterial ||= Object.assign(part.material.clone(), { name: 'windsock_orange', roughness: .85, metalness: 0 }))
+          : entry.asset === 'target_hulk' && part.material.name === 'target'
+          ? (this.hulkMaterial ||= Object.assign(part.material.clone(), { name: 'hulk_burnt', roughness: 1 }))
           : part.material;
-        if (material !== part.material) material.color.set(0xf2651d);
+        if (material === this.windsockMaterial) material.color.set(0xf2651d);
+        else if (material !== part.material) material.color.copy(part.material.color).multiplyScalar(.22);
         const mesh = new THREE.InstancedMesh(part.geometry, material, entry.places.length);
         const matrix = new THREE.Matrix4();
         const quaternion = new THREE.Quaternion();
