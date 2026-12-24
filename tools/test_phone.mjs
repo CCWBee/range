@@ -197,10 +197,11 @@ if (process.argv.includes('--browser')) {
   try {
     let address; for (const stop = Date.now() + 90000; Date.now() < stop && !address;) { try { const l = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); if (l[1]) address = `ws://127.0.0.1:${l[0].trim()}${l[1].trim()}`; } catch { /* not written yet */ } await sleep(100); }
     ws = new WebSocket(address); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-    let id = 0; const pending = new Map(), logs = [];
+    let id = 0, served = ''; const pending = new Map(), logs = [];
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(m.error.message)) : res(m.result); return; }
+      if (m.method === 'Fetch.requestPaused') send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript; charset=utf-8' }], body: Buffer.from(served).toString('base64') }, m.sessionId).catch((e) => logs.push('fetch: ' + e.message));
       if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 600));
       if (m.method === 'Runtime.consoleAPICalled' && /error|warn/.test(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 600));
     };
@@ -228,6 +229,32 @@ if (process.argv.includes('--browser')) {
     assert.match(await before(), /turn the phone on its side and set Auto-Lock to Never/);
     await size(932, 430); await insets(0, 59, 21, 59); await shot('start-side'); fits(await layout(), 'start, on its side');
     assert.match(await before(), /^Before starting, set Auto-Lock to Never\./);
+    // Hidden part way, the run says it is not a whole one. A fault raised while the picture is still loading is heard too.
+    served = "console.warn('early fault');\n" + readFileSync(path.join(ROOT, 'rebuild/picture/main.js'), 'utf8');
+    await send('Fetch.enable', { patterns: [{ urlPattern: '*/rebuild/picture/main.js' }] }, sessionId);
+    await size(932, 430); await open(); await run("document.getElementById('go').click()");
+    await until("window.phoneTest.where==='first lap, take-off'", 240000, 'the first visit'); await sleep(2000);
+    await run("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"); await sleep(500);
+    assert.match(await run("document.getElementById('head').textContent"), /^Not complete: the page was hidden during the first lap, take-off\./); await shot('hidden');
+    assert.doesNotMatch(await run('window.phoneTest.report'), /Average:/, 'a part run says nothing about heat');
+    assert.match(await run('window.phoneTest.report'), /warning: early fault/);
+    await send('Fetch.disable', {}, sessionId);
+    pass('a hidden page ends the run and says so, and a fault while loading is kept');
+
+    // Gone part way with no word to the page, as when a browser runs out of memory, the next visit says where it got to.
+    await size(932, 430); await open(); await run("document.getElementById('go').click()"); await until("window.phoneTest.where==='first lap, ramp'", 240000, 'the second visit');
+    await run("addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true)");
+    await open(); assert.match(await before(), /did not finish\. It stopped during: first lap, ramp\./); await shot('after-reload');
+    pass('a reload part way is reported on the next visit');
+    // A picture that cannot load says so on the result, in place of figures.
+    await send('Network.enable', {}, sessionId); await send('Network.setBlockedURLs', { urls: ['*/rebuild/picture/main.js'] }, sessionId);
+    await run("document.getElementById('go').click()"); await until('window.phoneTest.over', 60000, 'the failed load');
+    assert.match(await run("document.getElementById('head').textContent"), /^The test did not run to the end\. The flight could not be loaded\./);
+    assert.equal(await run("document.getElementById('table').hidden"), true); await shot('not-loaded');
+    await send('Network.setBlockedURLs', { urls: [] }, sessionId);
+    pass('a picture that will not load is reported');
+
+    await open();
     sent = 0; const began = Date.now();
     await run("document.getElementById('go').click()");
     await until("window.phoneTest.where.startsWith('first lap')", 240000, 'the flight to start');
@@ -263,27 +290,6 @@ if (process.argv.includes('--browser')) {
     assert.deepEqual(refused.filter((r) => !r.includes('favicon.ico')), [], 'the pages asked for something the server will not give');
     assert.equal(await run("document.querySelector('iframe')"), null, 'the picture is let go once the run is over');
     pass('the whole test flies and reports', { counts });
-
-    // Hidden part way, the run says it is not a whole one. A fault raised while the picture is still loading is heard too.
-    const early = await send('Page.addScriptToEvaluateOnNewDocument', { source: "if(location.pathname.endsWith('/picture/index.html'))Object.defineProperty(window,'slice',{configurable:true,set(v){Object.defineProperty(window,'slice',{value:v,writable:true,configurable:true});console.warn('early fault')}})" }, sessionId);
-    await size(932, 430); await open(); await run("document.getElementById('go').click()");
-    await until("window.phoneTest.where==='first lap, take-off'", 240000, 'the second visit'); await sleep(2000);
-    await run("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"); await sleep(500);
-    assert.match(await run("document.getElementById('head').textContent"), /^Not complete: the page was hidden during the first lap, take-off\./); await shot('hidden');
-    assert.doesNotMatch(await run('window.phoneTest.report'), /Average:/, 'a part run says nothing about heat');
-    assert.match(await run('window.phoneTest.report'), /warning: early fault/);
-    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: early.identifier }, sessionId);
-    pass('a hidden page ends the run and says so, and a fault while loading is kept');
-    // Reloaded part way, as a browser does when it runs out of memory, the next visit says where it got to.
-    await open(); await run("document.getElementById('go').click()"); await until("window.phoneTest.where==='first lap, ramp'", 240000, 'the third visit');
-    await open(); assert.match(await run("document.getElementById('before').textContent"), /did not finish\. It stopped during: first lap, ramp\./); await shot('after-reload');
-    pass('a reload part way is reported on the next visit');
-    // A picture that cannot load says so on the result, in place of figures.
-    await send('Network.enable', {}, sessionId); await send('Network.setBlockedURLs', { urls: ['*/rebuild/picture/main.js'] }, sessionId);
-    await open(); await run("document.getElementById('go').click()"); await until('window.phoneTest.over', 60000, 'the failed load');
-    assert.match(await run("document.getElementById('head').textContent"), /^The test did not run to the end\. The flight could not be loaded\./);
-    assert.equal(await run("document.getElementById('table').hidden"), true); await shot('not-loaded');
-    pass('a picture that will not load is reported');
   } finally {
     if (refused.length) console.log('refused', JSON.stringify(refused));
     ws?.close(); child.kill(); await running.close();
