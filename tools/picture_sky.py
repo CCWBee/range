@@ -36,7 +36,7 @@ def slot(az):
 # Where the deck's lower edge stands on each heading, in degrees above the horizon: low over the end of the runway, a
 # little higher to its right and again out to the west, and down in the murk everywhere else.
 BROW = np.array([[-180, .5], [-160, .5], [-144, 1.6], [-131, 2.9], [-119, 3.4], [-106, 3.1], [-93, 2.3], [-79, 1.4], [-62, .5], [-32, .5], [-22, 1.6],
-                 [-12, 1.8], [-3, 1.5], [7, 3.2], [16, 3.7], [29, 3.5], [45, 2.6], [58, 1.8], [78, .5], [180, .5]], np.float64)
+                 [-12, 1.8], [-3, 1.9], [7, 3.2], [16, 3.7], [29, 3.5], [45, 2.6], [58, 1.8], [78, .5], [180, .5]], np.float64)
 
 @njit(cache=True)
 def brow(az):
@@ -70,6 +70,25 @@ def ring(az, wide, seed):
 FEET = np.array([4.6, 7.4, 11.2, 16.5, 24.0, 34.0])
 
 @njit(cache=True)
+def lumps(x, z, octs):
+    """How far the underside hangs down at a place on it: heaped cloud, drawn out one way, with torn finer pieces."""
+    x += 600 * n2(x / 3100, z / 3100, 121); z += 600 * n2(x / 3100, z / 3100, 122)
+    return fbm2(x / 2300, z / 1500, 123, octs, 0.50)
+
+@njit(cache=True)
+def relief(x, z, step):
+    """The lumps as the light finds them, about nothing: paler where they face the two openings and thin between them, darker
+    in the lee and in the thick. Some of the deck is left quiet."""
+    octs = min(5.2, max(0.0, np.log2(1500 / (2.4 * step))))
+    if octs <= 0: return 0.0
+    h = lumps(x, z, octs); s = 170.0
+    # Towards the east opening, and less towards the west one.
+    lee = lumps(x + 0.41 * s, z - 0.91 * s, octs) - h; back = lumps(x - 0.94 * s, z + 0.34 * s, octs) - h
+    quiet = 0.30 + 0.70 * sst(-0.28, 0.30, n2(x / 5600, z / 5600, 131) + 0.3 * n2(x / 2100, z / 2100, 132))
+    a = -1.5 * lee - 0.6 * back - 0.55 * h
+    return quiet * a / (1 + abs(a))
+
+@njit(cache=True)
 def shelves(e, az, x, z, step, glow):
     """How light the deck is there, about 1, and how much of the light in the openings its underside catches."""
     x, z = 0.80 * x - 0.60 * z + SHIFT[0], 0.60 * x + 0.80 * z + SHIFT[1]
@@ -80,7 +99,11 @@ def shelves(e, az, x, z, step, glow):
     g = 0.98 + 0.12 * soft; lit = 0.5
     for k in range(len(FEET)):
         foot = FEET[k] * 2 ** (0.42 * ring(az, 48.0, SEED + k) + 0.10 * ring(az, 13.0, SEED + 20 + k))
-        there = sst(-0.40, 0.14, ring(az + (3 * k - 7) * e / foot, 30.0, SEED + 40 + k) + 0.45 * soft + 0.25 * fray)
+        # A shelf runs out along its length: low down by the heading, higher up by the place on the deck, or it would hang in
+        # upright folds.
+        high = sst(9, 19, FEET[k]); run = ring(az + (3 * k - 7) * e / foot, 30.0, SEED + 40 + k) * (1 - high)
+        if high > 0: run += high * 1.15 * n2(x / 3300 + 3.1 * k, z / 3300 - 1.7 * k, 95)
+        there = sst(-0.40, 0.14, run + 0.45 * soft + 0.25 * fray)
         d = (e - foot) / foot + 0.30 * (fray if k % 2 else soft) + 0.16 * (soft if k % 2 else fray)
         if d < -0.6 or there <= 0: continue
         # The far cloud is palest just under the foot of the near one, where it is thin.
@@ -98,9 +121,9 @@ DULL = np.array([[-0.5, 90, 101, 119], [0.30, 92, 104, 122], [0.8, 95, 108, 128]
 
 # The bank of cloud that stands in each opening, head by head from the far ones to the near: heading, crown and half width in
 # degrees, and how pale it is. No two heads are of one size, and the bank thins away at both ends.
-HEADS = np.array([[25.0, 1.40, 4.2, .62], [20.5, 1.75, 3.2, .46], [16.0, 1.95, 3.6, .36], [10.6, 2.30, 4.4, .34], [4.0, 2.60, 3.9, .26], [-0.5, 1.80, 3.4, .52],
+HEADS = np.array([[25.0, 1.40, 4.2, .62], [20.5, 1.85, 3.4, .42], [16.4, 2.35, 4.0, .32], [10.6, 2.90, 5.0, .28], [3.6, 3.00, 4.6, .26], [-0.5, 1.80, 3.4, .52],
                   [18.4, 1.50, 2.1, .36], [13.6, 1.65, 2.6, .28], [7.6, 2.05, 2.3, .18], [2.8, 1.60, 2.4, .36],
-                  [-105, 1.35, 4.4, .66], [-110.5, 1.60, 3.4, .52], [-118.5, 2.20, 4.2, .34], [-126, 2.45, 4.0, .30], [-132, 2.35, 3.8, .36], [-138, 1.75, 3.8, .52],
+                  [-105, 1.35, 4.4, .66], [-110.5, 1.60, 3.4, .52], [-118.5, 2.20, 4.2, .34], [-126, 2.75, 4.4, .30], [-132, 2.35, 3.8, .36], [-138, 1.75, 3.8, .52],
                   [-114.5, 1.45, 2.6, .40], [-122.0, 1.75, 2.8, .28], [-129, 1.65, 2.3, .28]], np.float64)
 FOOT = 0.80
 
@@ -127,10 +150,10 @@ def behind(e, az, glow, line, fine):
         ry = min(0.62 * rx, 0.8 * (crown - FOOT)); dx = (a - mid) / rx; dy = max(0.0, (e - crown + ry) / ry)
         edge = 1 - np.sqrt(dx * dx + dy * dy) + 0.34 * fray
         bottom = FOOT + 0.22 * n2(a / 4.0, 0.5, 5) + 0.10 * fray + 0.35 * dx * dx
-        m = sst(0.0, 0.16 + 0.20 * pale, edge) * sst(-0.22, 0.20, e - bottom) * (1 - 0.55 * pale * thin)
+        m = sst(0.0, 0.16 + 0.20 * pale, edge) * sst(-0.22, 0.20, e - bottom) * (1 - 0.35 * pale * thin)
         if m <= 0: continue
         up = sst(-0.1, 1.0, dy); inside = max(0.0, edge)
-        shade = 82 + 46 * pale + 30 * up * np.exp(-inside / 0.40) + 7 * fray - 6 * sst(0.0, 1.2, e - FOOT) * (1 - up)
+        shade = 72 + 50 * pale + 40 * up * np.exp(-inside / 0.40) + 7 * fray - 6 * sst(0.0, 1.2, e - FOOT) * (1 - up)
         for q in range(3):
             v = shade + (2, 11, 27)[q] + (30, 17, 4)[q] * w * (1 - sst(FOOT, 2.4, e)) + (70, 60, 44)[q] * w * up * np.exp(-inside / 0.10)
             out[q] += (v - out[q]) * m
@@ -161,15 +184,20 @@ def render(W, H, img, j0, j1, i0, i1):
             far = BASE / np.tan(np.radians(line)) * (1 + 0.14 * torn)
             t = BASE / max(se, 0.004)
             g0, lit = shelves(e, az, t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W), glow)
-            # Paler above the two openings and darker away from them.
-            g0 += (0.10 * (glow - 0.25) * (1 - sst(8, 30, e)) if glow > 0.25 else 0.0) + 0.02 * bump(az, 40, 60) + 0.04 * bump(az, -20, 22)
+            form = relief(t * ce * sa, -t * ce * ca, max(t * de / max(se, 0.05), t * 6.283 / W))
+            # Paler above the two openings, more so in the east, and darker away from them.
+            g0 += (0.10 * (glow - 0.25) * (1 - sst(8, 30, e)) if glow > 0.25 else 0.0) + 0.07 * bump(az, 40, 60) + 0.04 * bump(az, -20, 22) - 0.08 * bump(az, -78, 48)
+            g0 += (0.09 + 0.09 * sst(4, 13, e)) * form
             g0 = 1 + (g0 - 1) * plain
             # Light from the opening on the underside that faces it, uneven, gone within a few degrees.
-            catch = glow * lit * np.exp(-max(0.0, e - line) / 1.9) * (0.75 + 0.5 * ring(az, 9.0, 55))
+            up = max(0.0, e - line)
+            catch = glow * lit * np.exp(-up / 1.9) * (0.75 + 0.5 * ring(az, 9.0, 55))
+            # Further up only the sides that face it, and the thin places, still take some: cooler, and gone by about fifteen.
+            spill = glow * sst(-0.10, 0.50, form) * np.exp(-up / 4.5) * sst(0.0, 1.0, up)
             glow *= low
             bg = behind(e, az, glow, line, 360 / W)
             t0 = BASE / se; t1 = min(TOP / se, 150000.0)
-            r = 76 * g0 * lid + 84 * catch; g = 93 * g0 * lid + 66 * catch; b = 113 * g0 * lid + 48 * catch
+            r = 76 * g0 * lid + 84 * catch + 66 * spill; g = 93 * g0 * lid + 66 * catch + 60 * spill; b = 113 * g0 * lid + 48 * catch + 56 * spill
             for q in range(3): bg[q] += ((r, g, b)[q] * 0.80 + bg[q] * 0.22 - bg[q]) * veil
             T = 1.0; cr = 0.0; cg = 0.0; cb = 0.0
             if t0 < 150000.0:
@@ -200,5 +228,5 @@ if __name__ == '__main__':
     np.save(out + '.npy', img)
     # Two levels of grain and a high quality, or the plain deck comes back from the file in squares.
     rng = np.random.default_rng(1)
-    for to, a, quality in ((out, img, 95), (out.replace('.webp', '_phone.webp'), img.reshape(H // 2, 2, W // 2, 2, 3).mean((1, 3)), 96)):
+    for to, a, quality in ((out, img, 95), (out.replace('.webp', '_phone.webp'), img.reshape(H // 2, 2, W // 2, 2, 3).mean((1, 3)), 94)):
         Image.fromarray(np.clip(a + 2 * rng.random(a.shape) - 1, 0, 255).astype(np.uint8)).save(to, quality=quality, method=6)

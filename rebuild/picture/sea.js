@@ -19,7 +19,7 @@ export function buildSky(scene, volume = null) {
   float h=lumps(p,l),torn=smoothstep(-.30,.35,noise(p*.8+vec2(19.,71.))),fine=textureLod(volume,vec3(p*3.1,.40),max(0.,l+1.6)).r-.5;
   float q=dot(p,vec2(.86,1.12))+.75*noise(p*.8+vec2(37.,91.))+.13*noise(p*2.3+vec2(83.,12.))+.15*h+fine*(.03+.15*torn)*(1.+close);
   float f=fract(q),w=mix(.50,.15,torn),there=mix(.35,1.,smoothstep(-.30,.30,noise(p*.7+vec2(5.,33.))));
-  return there*.38*(smoothstep(0.,.8,f)-smoothstep(1.-w,1.,f)-.35)+.10*noise(p*.7+vec2(61.,8.))+.30*clamp(h-lumps(p+vec2(.035,-.025),l),-.3,.3);}
+  return there*.38*(smoothstep(0.,.8,f)-smoothstep(1.-w,1.,f)-.35)+.10*noise(p*.7+vec2(61.,8.))+.05*fine+.46*clamp(h-lumps(p+vec2(.035,-.025),l),-.26,.26);}
  void main(){vec3 d=normalize(ray);
  vec3 c=skyAt(d,0.);
  // Overhead the panorama is plain, and the forms are laid in the plane the deck hangs in, so that they keep their shape right
@@ -100,9 +100,9 @@ void main(){
  // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
  // under it. How much of the band reaches a piece of water depends on the cloud between, so the sheet comes in patches.
  float up_=asin(clamp(R.y,0.,1.)),tilt=tan(max(0.,up_-.035)*.5),half_=sin((up_+.035)*.5);
- vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),5.2);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
+ vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),6.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
  float gap=smoothstep(-.42,.62,noise(p*.00031+vec2(4.7,1.3))+.45*noise(p*.0011+9.));
- c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.25+1.05*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
+ c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.29+1.21*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.
  float white=0.;
  if(off<230.&&off>-30.){
