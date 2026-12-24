@@ -29,6 +29,18 @@ def noise(shape, cells, seed):
     return np.asarray(Image.fromarray(g).resize((shape[1], shape[0]), Image.BICUBIC))
 
 
+_grids = {}
+
+
+def field(points, cells, seed):
+    """Smooth noise about zero through space, `cells` to the metre on each axis: marks laid on with it keep one size on
+    every chart, run on from one to the next and do not stretch where a chart does."""
+    if seed not in _grids:
+        _grids[seed] = np.random.RandomState(seed).normal(size=(64, 64, 64)).astype(np.float32)
+    at = points.astype(np.float64) * cells + np.random.RandomState(seed + 1).uniform(0, 64, 3)
+    return (ndimage.map_coordinates(_grids[seed], at.T, order=3, prefilter=False, mode='grid-wrap', output=np.float32) / .40).astype(np.float32)
+
+
 class Canvas:
     """One chart, turned so that its first coordinate, usually the station along the body, runs along the columns."""
 
@@ -52,6 +64,12 @@ class Canvas:
     def noise(self, across, along, k=0):
         """Smooth noise with so many cells to the metre, across the air and along it."""
         return noise(self.mask.shape, (self.size[0] * across, self.size[1] * along), self.seed + k)
+
+    def burn(self, across, along, k):
+        """Noise by place on the aircraft, with so many cells to the metre across the air and along it."""
+        out = np.zeros(self.mask.shape, np.float32)
+        out[self.mask] = field(self.P[self.mask], (across, across, along), k)
+        return out
 
     def slope(self, f):
         """How fast a field changes for each metre of surface."""
@@ -204,7 +222,7 @@ class Canvas:
 
     def torn(self, ribs=True):
         """The inside of a break: soot, bare torn metal at the edges of the sheet, stringers and embers."""
-        a, b = self.noise(9, 9, 71), self.noise(26, 26, 72)
+        a, b = self.burn(9, 9, 71), self.burn(26, 26, 72)
         self.coat([.030, .025, .021], np.ones(self.mask.shape), .92, .05)
         rim = 1 - step(ndimage.distance_transform_edt(self.mask) / self.scale, .008, .035)
         bright = np.clip(rim * .75 + np.clip(b - 1.0, 0, 1) * .5, 0, 1) * np.clip(.75 + .35 * a, .2, 1)
@@ -215,7 +233,7 @@ class Canvas:
                 self.height += np.exp(-np.minimum(np.abs((f / .14) % 1 - .5) * .14 / .010, 9) ** 2) * .5 / self.scale
         self.height += b * .22 / self.scale + a * .5 / self.scale
         # Embers: thin glowing cracks in the char, in patches.
-        crack = np.exp(-(self.noise(11, 11, 73) / .10) ** 2) * np.clip(self.noise(3, 3, 74) + .15, 0, 1)
+        crack = np.exp(-(self.burn(11, 11, 73) / .10) ** 2) * np.clip(self.burn(3, 3, 74) + .15, 0, 1)
         self.glow = np.maximum(self.glow, (crack * .8)[..., None] * np.array([.95, .19, .02]))
         self.char[:] = 1
 
@@ -252,23 +270,47 @@ def red_star(c, centre, up, normal, size, reach=.4):
 # ---------------------------------------------------------------- burning
 
 def burnt(c, heat):
-    """The scorched version of a finished chart: soot in clouds and streaks, paint and metal gone to grey ash where it
-    burned longest. `heat` is 0 to 1 over the chart, from the aircraft's module."""
-    cloud = c.noise(2.2, 1.1, 81) * .5 + c.noise(7, 2.6, 82) * .28 + c.noise(26, 9, 83) * .14
-    # Smoke has filmed over even what did not burn, evenly; the clouds only part where the fire was.
-    a = np.clip(.50 + .62 * heat + (.16 + .26 * heat) * cloud, 0, 1)
-    a = np.maximum(.55 + .45 * step(a, .34, .86), c.char)
-    ash = np.clip(step(heat + .35 * cloud, .72, 1.1) * np.clip(.4 + .6 * c.noise(18, 14, 84), 0, 1), 0, 1) * (1 - c.char)
-    bare = np.clip(c.noise(20, 12, 85) - 1.35, 0, 1) * (1 - c.char)
-    colour = c.colour * (1 - a[..., None] * .94) + SOOT * a[..., None] * .94
-    colour = colour * (1 - ash[..., None] * .5) + np.array([.17, .155, .14]) * ash[..., None] * .5
-    colour = colour * (1 - bare[..., None] * .5) + np.array([.30, .28, .25]) * bare[..., None] * .5
-    rough = np.clip(c.rough * (1 - a) + (.90 + .06 * cloud) * a - bare * .25, .05, 1)
-    metal = np.clip(c.metal * (1 - a) + bare * .4, 0, 1)
-    glow = c.glow * c.char[..., None]
-    crack = np.exp(-(c.noise(9, 7, 86) / .07) ** 2) * np.clip(c.noise(2.5, 2, 88) - .55, 0, 1) * step(heat, .5, .95)
-    glow = np.maximum(glow, (crack * .7)[..., None] * np.array([.9, .16, .015]))
+    """The scorched version of a finished chart: smoked all over, blacker toward the fire in streaks that run aft, with paint
+    and metal gone to grey ash where it burned longest. `heat` is 0 to 1 over the chart, from the aircraft's module. All
+    of it is by place on the aircraft, so that it is one burn and not one for each chart."""
+    streak = c.burn(3.2, .42, 81) * .6 + c.burn(9, 1.1, 82) * .4
+    grain = c.burn(24, 8, 83)
+    a = np.clip(.865 + .22 * heat + (.05 + .05 * heat) * streak + .008 * grain, .74, .985)
+    a = np.maximum(a, c.char)
+    ash = np.clip(step(heat + .16 * streak, .66, 1.05) * np.clip(.35 + .55 * c.burn(4, 1.6, 84), 0, 1), 0, 1) * (1 - c.char)
+    bare = np.clip(c.burn(16, 7, 85) - 1.9, 0, 1) * step(heat, .3, .7) * (1 - c.char)
+    colour = c.colour * (1 - a[..., None]) + SOOT * a[..., None]
+    colour = colour * (1 - ash[..., None] * .35) + np.array([.10, .092, .085]) * ash[..., None] * .35
+    colour = colour * (1 - bare[..., None] * .4) + np.array([.22, .20, .18]) * bare[..., None] * .4
+    rough = np.clip(c.rough * (1 - a) + (.88 + .05 * streak) * a - bare * .2, .05, 1)
+    metal = np.clip(c.metal * (1 - a) + bare * .3, 0, 1)
+    # A few small embers where it is hottest; the torn faces hold the rest.
+    ember = np.clip(c.burn(30, 24, 86) - 1.55, 0, 1) * np.clip(c.burn(2.6, 1.8, 88) - .2, 0, 1) * step(heat, .80, 1.)
+    glow = np.maximum(c.glow * c.char[..., None], np.clip(ember * .45, 0, .3)[..., None] * np.array([.9, .13, .012]))
     return np.where(c.char[..., None] > .5, c.colour, colour), np.where(c.char > .5, c.rough, rough), np.where(c.char > .5, c.metal, metal), glow
+
+
+def whirl(blades, veil, streak, width, colour, hub=.12, trail=1., tip=None, size=512):
+    """Blades too fast to see, as a picture with its alpha: a thin veil over the whole circle, and a soft streak where each
+    blade was while the picture was taken. `width` is a streak's half width in radians, `trail` how much longer it is behind
+    than ahead, `tip` a colour for the last of the blade. It thins toward the rim, where a blade moves fastest."""
+    x, y = np.meshgrid((np.arange(size) + .5) / size * 2 - 1, (np.arange(size) + .5) / size * 2 - 1)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    slot = math.tau / blades
+    d = (a / slot % 1 - .5) * slot
+    number = np.floor(a / slot).astype(int) % blades
+    one = np.random.RandomState(3).uniform(.75, 1.1, blades)[number]
+    # Nearer the hub a blade is as wide as ever but the circle is smaller, so it takes up more of it.
+    reach = np.minimum(width * (.7 + .3 / np.maximum(r, .15)), slot * .42)
+    s = one * np.exp(-(np.abs(d) / np.where(d > 0, reach, reach * trail)) ** 1.7)
+    ring = 1 + .035 * np.sin(r * 41 + 1.) * np.sin(r * 17)
+    alpha = (veil * (1.25 - .75 * r) + streak * s * (1.15 - .65 * r)) * ring * step(r, hub * .6, hub) * (1 - step(r, .93, 1.))
+    ink = np.broadcast_to(np.array(colour, np.float32), (size, size, 3)).copy()
+    if tip is not None:
+        ink += (np.array(tip) - ink) * (step(r, .91, .94) * .55)[..., None]
+    grain = np.random.RandomState(4).uniform(-.5, .5, (size, size))
+    rgb = np.clip(ink, 0, 1) ** (1 / 2.2) * 255
+    return np.concatenate([rgb + .5, (np.clip(alpha, 0, 1) * 255 + grain * (alpha > .002))[..., None] + .5], -1).clip(0, 255).astype(np.uint8)
 
 
 # ---------------------------------------------------------------- the sheets

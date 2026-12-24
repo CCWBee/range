@@ -15,7 +15,7 @@ import numba
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from enemy_shape import FLAT  # noqa: E402
+from enemy_shape import FLAT, PICTURE  # noqa: E402
 from pack_library import quantise, write_v3  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +34,8 @@ def chart_table(models, densities):
         for part in m.parts.values():
             s = part['solid']
             for name in dict.fromkeys(s.C):
+                if name.startswith(PICTURE):
+                    continue
                 p = s.S[s.C == name].reshape(-1, 2)
                 lo, hi = p.min(0), p.max(0)
                 if name.startswith(FLAT):
@@ -84,7 +86,7 @@ def chart_masks(models, charts, scale):
         for part in m.parts.values():
             s = part['solid']
             for name in dict.fromkeys(s.C):
-                if not name.startswith(FLAT):
+                if not name.startswith((FLAT, PICTURE)):
                     c = charts[name]
                     _cover(masks[name], (s.S[s.C == name] - c['lo']) * per_metre(c, scale) + MARGIN, float(MARGIN), float(CELL))
     return masks
@@ -296,7 +298,7 @@ def geometry_buffer(model, charts, layout, atlas):
     owner, part_of = np.zeros((atlas, atlas), np.int16), np.zeros((atlas, atlas), np.int16)
     for k, part in enumerate(model.parts.values()):
         s = part['solid']
-        ink = np.array([not c.startswith(FLAT) for c in s.C])
+        ink = np.array([not c.startswith((FLAT, PICTURE)) for c in s.C])
         if not ink.any():
             continue
         s = s.pick(ink)
@@ -320,7 +322,7 @@ def library_parts(name, level, model, charts, layout, shade, atlas):
         T = np.zeros(s.S.shape)
         for chart in dict.fromkeys(s.C):
             at = s.C == chart
-            T[at] = texels(s.S[at], charts[chart], places[chart], scale) / atlas
+            T[at] = s.S[at] if chart.startswith(PICTURE) else texels(s.S[at], charts[chart], places[chart], scale) / atlas
         T[..., 1] = 1 - T[..., 1]
         origin = np.array(a['pivot']['point'], float) if a['pivot'] else np.zeros(3)
         rows = []

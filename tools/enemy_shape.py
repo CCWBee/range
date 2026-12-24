@@ -22,6 +22,7 @@ from shapes import Pieces, clockwise, fan, triangulate  # noqa: E402,F401
 
 HALF = 'half'                 # the flat face of a half solid, dropped when it is mirrored
 FLAT = 'sw:'                  # a chart of one flat finish; the rest of the name is the finish
+PICTURE = 'pic:'              # a chart with a picture of its own, off the atlas: S runs from 0 to 1 over it
 
 
 def curve(rows):
@@ -365,10 +366,12 @@ def wing(rows, chart, material, chordwise=26, place=None, half=False, inset=0., 
             up, low = np.stack([mean + t, z]), np.stack([mean - t, z])[:, ::-1]
             if inset:            # an open edge front and back, so the hollow has walls
                 a, zz = np.concatenate([up, low, up[:, :1]], 1)
+                # Its chart is the wall unrolled, one length for every station, or the upright ends would have no texels.
+                run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(a), np.diff(zz)))])
             else:
                 a, zz = np.concatenate([up, low[:, 1:]], 1)
             rings.append(place(np.full(len(a), s), a, zz))
-            S.append(np.column_stack([zz, np.full(len(a), s)]))
+            S.append(np.column_stack([run if inset else zz, np.full(len(a), s)]))
     S = np.array(S)
     if half:
         bands = [(stem + side, 0, n - 1, S)]
@@ -443,13 +446,16 @@ def pieces(shapes, material, flat=None):
     return out
 
 
-def disc(centre, r0, r1, sides, chart, material, axis=2):
-    """A flat ring facing both ways, for blades too fast to see. It is open: list its part under `open` in CHECK.
-    Its chart is the disc seen from ahead, in metres from the hub."""
+def disc(centre, reach, sides, material, axis=2, rise=None):
+    """The circle blades sweep, facing both ways, for blades too fast to see. It wears a picture of its own with the blur in
+    its alpha, so its edge needs no corners and its material is `transparent`. rise(r) lifts it along the axis, for blades
+    that cone. It is open: list its part under `open` in CHECK."""
     a = np.linspace(0, math.tau, sides + 1)
-    g = np.zeros((2, sides + 1, 3))
+    g, S = np.zeros((2, sides + 1, 3)), np.zeros((2, sides + 1, 2))
     u, v = [k for k in range(3) if k != axis]
-    for i, r in enumerate((r0, r1)):
+    for i, r in enumerate((0, reach)):
         g[i, :, u], g[i, :, v] = r * np.cos(a), r * np.sin(a)
-    P, S, C, M = sheet(g + np.array(centre, float), g[..., (u, v)], chart, material)
+        g[i, :, axis] = rise(r) if rise else 0
+        S[i] = .5 + .5 * r / reach * np.column_stack([np.cos(a), np.sin(a)])
+    P, S, C, M = sheet(g + np.array(centre, float), S, PICTURE + 'disc', material)
     return Solid(np.concatenate([P, P[:, ::-1]]), np.concatenate([S, S[:, ::-1]]), np.concatenate([C, C]), np.concatenate([M, M]), crease=1)

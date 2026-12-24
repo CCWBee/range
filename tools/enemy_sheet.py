@@ -325,13 +325,14 @@ def main():
     ap.add_argument('--still', action='store_true', help='blades standing, not the blurred disc')
     ap.add_argument('--broken', type=float, default=0., help='metres the parts have moved apart')
     ap.add_argument('--scorched', action='store_true')
+    ap.add_argument('--sun', default='', help='x,y,z: where the light comes from')
     ap.add_argument('--close', default='', help='comma separated numbers from the list of close views in the module')
     o = ap.parse_args()
     craft = importlib.import_module('enemy_' + o.name)
     studio, folder, out = Studio(), Path(o.folder), Path(o.out)
     new = Library(folder, o.name)
     char = new.scorched()
-    look = dict(clay=o.clay, backs=o.backs)
+    look = dict(clay=o.clay, backs=o.backs, **({'sun': tuple(map(float, o.sun.split(',')))} if o.sun else {}))
     size = tuple(map(int, o.size.split('x')))
     long, span = max(craft.CHECK['length'], craft.CHECK['span']), craft.CHECK['span']
     middle = tuple(craft.MIDDLE)
@@ -363,7 +364,8 @@ def main():
             tiles += [(n + ', the whole screen', im.resize((960, 540), Image.LANCZOS).crop((0, -30, 960, 570))), (f'its middle, {tile[0] / (2 * w):.1f} times larger', part)]
         sheet(tiles, 2, out / f'{name}-player-300m.jpg')
     if on('hit'):
-        save(shot(28, 12, 30, middle, 51, (1920, 1080)), out / f'{name}-hit-30m.jpg')
+        away = new.manifest['attachments']['viewing']['hit']
+        save(shot(28, 12, away, middle, 51, (1920, 1080)), out / f'{name}-hit-{away}m.jpg')
     if on('broken'):
         b = craft.CHECK.get('apart', 1.2)
         views = [('parts away', 40, 24, new, b), ('scorched, whole', 40, 24, char, 0), ('scorched, parts away', 40, 24, char, b), ('scorched, from ahead and below', 210, -18, char, b)]
