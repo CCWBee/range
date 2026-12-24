@@ -78,8 +78,8 @@ vec4 granite(vec3 p,inout vec3 n,float foot){
  vec3 c=mix(vec3(.120,.112,.108),vec3(.200,.176,.160),sat(.5+big*1.2))*(1.+.40*grain)*(1.+(b0.z-.5)*.55*k0+(b1.z-.5)*.35*k1);
  c=mix(c,vec3(.150,.135,.078),smoothstep(.05,.40,grain+.5*big)*smoothstep(6.,10.,high)*sat(n.y)*.55);
  float wet=1.-smoothstep(3.2,6.2,high);float near_=1.-smoothstep(.18,1.0,foot);c=mix(c,mix(vec3(.046,.044,.043),vec3(.100,.098,.097),near_)*(1.+.6*grain),wet*.90);c=mix(c,mix(vec3(.036,.032,.016),vec3(.076,.070,.046),near_)*(1.+.8*grain),(1.-smoothstep(1.0,2.6,high))*.85);
- c*=mix(.55,1.,crack)*1.75;
- vec2 t=(b0.xy-.5)*.85*k0+(b1.xy-.5)*.50*k1+vec2(grain,-grain)*.30*sat(1.4-foot*3.);n=normalize(n+across*t.x+along*t.y);
+ c*=mix(.42,1.,crack)*(1.+wet*((b0.z-.5)*.7*k0+(b1.z-.5)*.45*k1))*1.75;
+ vec2 t=(b0.xy-.5)*1.15*k0+(b1.xy-.5)*.75*k1+vec2(grain,-grain)*.30*sat(1.4-foot*3.);n=normalize(n+across*t.x+along*t.y);
  return vec4(c,wet*(.6+.4*grain));}
 `;
 

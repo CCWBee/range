@@ -40,7 +40,9 @@ void main(){
   vec3 m=normalize(slope+vec3(0.,.25,0.));vec4 r=granite(wp,m,foot);
   // The paint still says how much light gets into each hollow.
   float open_=clamp(pow(dot(c,vec3(.3,.6,.1))/mix(.050,.0045,1.-smoothstep(2.,6.5,wp.y-SEA)),.5),.45,1.25);
-  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,r.rgb*fill(m)*1.6*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.75));
+  // The wet top of a block takes a cool sheen of the sky, and its sides do not, which is what parts it from the next one.
+  float sheen=pow(sat(m.y),6.)*(.25+.75*r.a)*(1.-smoothstep(.12,.9,foot));
+  float k=rock*(1.-smoothstep(1.2,2.4,foot));c=mix(c,(r.rgb*1.6+vec3(.050,.058,.070)*sheen)*fill(m)*open_,k);wet=mix(wet,max(wet*.6,r.a*.85),k);n=normalize(mix(n,m,k*.75));
  }
  // Paving is painted grey or a little blue; everything that grows, and soil and sand, is warmer.
  float made=smoothstep(.80,.93,c.b/max(.0001,c.r))*(1.-rock)*(1.-smoothstep(.75,.95,wet));
@@ -106,12 +108,14 @@ void main(){
     float crack=foot<.06?(1.-smoothstep(.0,.035+foot*.3,abs(noise(wp.xz*.8+vec2(e1,e0)*.35))))*step(.05,noise(wp.xz*.13+3.))*sat(1.5-foot*22.):0.;
     r=mix(vec3(.070,.070,.072),vec3(.094,.091,.087),.5+.5*noise(wp.xz*.045))*(1.+.34*grit+.10*e1)*(1.-.20*run*(.7+.3*e0))*(1.-.30*patch_)*(1.-.5*line)*(1.-.62*crack)*(1.+.12*(1.-smoothstep(0.,hw,a)));
     // Water lies along one side only, and only where a long dip lets it.
-    w2=.34+.10*run+.55*smoothstep(hw-1.05,hw-.25,a+.35*e0)*step(0.,(t2.r*255.-128.)*(noise(wp.xz*.004+5.)))*smoothstep(.30,.52,noise(wp.xz*.021+11.)+.10*e1)*(1.-smoothstep(25.,60.,tall));
+    w2=.34+.10*run+.55*smoothstep(hw-1.05,hw-.25,a+.35*e0)*step(0.,(t2.r*255.-128.)*(noise(wp.xz*.004+5.)))*smoothstep(.30,.52,noise(wp.xz*.021+11.)+.10*e1)*(1.-smoothstep(25.,60.,tall))*mix(.40,1.,smoothstep(15.,60.,d));
     r=mix(vec3(.046,.038,.027)*(1.+.4*e2+.3*grit),r,in_);w2=mix(.45+.4*e0,w2,in_);
    }
    on*=near;c=mix(c,r*fill(vec3(0.,1.,0.))*1.55,on);wet=mix(wet,sat(w2),on);n=normalize(mix(n,vec3((e1+.5*grit)*.02,1.,(e0-.5*grit)*.02),on));
   }
  }
+ // Close to, the edge of a pool runs in and out between the tufts.
+ if(wet>.3&&foot<.5)wet=sat(wet+(.22*noise(wp.xz*.85+3.)+.16*noise(wp.xz*2.7))*(1.-made)*(1.-rock)*(1.-smoothstep(.2,.5,foot))*(1.-smoothstep(.985,1.,wet)));
  // A pool lies in a dark margin of soaked ground before it mirrors anything.
  c*=1.-.42*smoothstep(.12,.45,wet)*(1.-smoothstep(.70,.95,wet))*(1.-.85*made);
  if(wet>.03){
@@ -119,7 +123,8 @@ void main(){
   float gloss=smoothstep(.62,1.,wet);F=min(1.,F*(1.+1.5*gloss)+.03*gloss);
   vec3 s=skyAt(normalize(R+vec3(0,.22*(1.-gloss),0)),mix(6.4,2.4,gloss));
   // Wind roughens a pool in one place and leaves it still in the next.
-  if(gloss>0.)s*=1.+gloss*(.30*noise(wp.xz*.045+7.)+.22*noise(wp.xz*vec2(.35,.16)));
+  // It is dark where it is shallow, from the bed that shows there, and pale only out in the middle.
+  if(gloss>0.)s*=(1.+gloss*(.42*noise(wp.xz*.045+7.)+.28*noise(wp.xz*vec2(.35,.16))))*mix(mix(.52,1.,smoothstep(.80,.985,wet)),1.,made);
   c=mix(c,s,F*mix(wet*.55,1.,gloss)*smoothstep(.03,.2,wet));
  }
  vec3 lamp=(c*.55+.006)*lamplight(wp.xz)*luxBox.w*(1.-smoothstep(5000.,12000.,d));
