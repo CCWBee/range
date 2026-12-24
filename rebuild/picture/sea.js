@@ -102,7 +102,7 @@ void main(){
  // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
  // under it. How much of the band reaches a piece of water depends on the cloud between, so the sheet comes in patches.
  float up_=asin(clamp(R.y,0.,1.)),tilt=tan(max(0.,up_-.035)*.5),half_=sin((up_+.035)*.5);
- vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),6.4);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(.97,1.,1.06),band,.42);
+ vec3 band=skyAt(normalize(vec3(R.x,length(R.xz)*.045,R.z)),7.3);band=mix(vec3(dot(band,vec3(.25,.6,.15)))*vec3(1.02,1.,.98),band,.66)*1.08;
  float gap=smoothstep(-.42,.62,noise(p*.00031+vec2(4.7,1.3))+.45*noise(p*.0011+9.));
  c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.29+1.21*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.

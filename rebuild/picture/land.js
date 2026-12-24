@@ -44,6 +44,10 @@ void main(){
  }
  // Paving is painted grey or a little blue; everything that grows, and soil and sand, is warmer.
  float made=smoothstep(.80,.93,c.b/max(.0001,c.r))*(1.-rock)*(1.-smoothstep(.75,.95,wet));
+ // Farmed ground is painted a duller olive than heath, nearer grey: read over a few metres, so that a field is one thing.
+ vec3 wide_=lin(texture2D(map,mix(vec2(.5/512.),vec2(511.5/512.),uvp),3.).rgb);float share=wide_.b/max(.0001,wide_.r),field=smoothstep(.35,.43,share)*(1.-smoothstep(.57,.68,share))*smoothstep(.77,.84,wide_.g/max(.0001,wide_.r))*(1.-made)*(1.-rock);
+ // Seen from far off the banks round the fields sink into the ground they divide.
+ c=mix(c,wide_*DAY,.65*field*smoothstep(350.,1400.,d));grown=max(grown,field*(1.-smoothstep(.2,.6,wet)));
  // Grass stands in tussocks. The eye's ray is followed down through them, so that each hides the foot of the one behind it: pale at
  // the tips, dark in the gaps. Lying flat on the ground the same pattern is drawn out into smears.
  if(grown>0.&&foot<.55){
@@ -127,14 +131,16 @@ void main(){
  // Wet heath and turf soak up what light there is near the eye; far off the damp air between has lifted them.
  c*=mix(1.,mix(mix(.76,.60,smoothstep(60.,220.,tall)),1.22,smoothstep(300.,2600.,d)),smoothstep(.30,.52,chroma)*(1.-smoothstep(.45,.8,wet)));
  // From the air dark heather and pale grass stand further apart than the paint has them, or a hillside is one even tone.
- c*=mix(1.,clamp(pow(dot(c,vec3(.25,.6,.15))/.0165,.68),.36,1.32),smoothstep(40.,180.,tall)*(1.-smoothstep(1500.,4000.,d))*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet)));
+ // Fields differ from one to the next by their crop alone, none of them black.
+ float tone=dot(c,vec3(.25,.6,.15));
+ c*=mix(1.,mix(clamp(pow(tone/.0165,.68),.36,1.32),1.22*clamp(pow(tone/.0165,.22),.78,1.30),field),smoothstep(40.,180.,tall)*(1.-smoothstep(1500.,4000.,d))*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet)));
  // Close to, the eye is used to the dark of heather and peat and finds the growth in it.
  c*=mix(clamp(pow(.0135/max(.001,dot(c,vec3(.25,.6,.15))),.45),1.,1.9),1.,max(smoothstep(60.,180.,tall),max(made,max(rock,smoothstep(.12,.45,wet)))));
  // Wet paving takes the blue of the sky over it, which soil and grass do not.
  c*=mix(vec3(1.),mix(vec3(1.16,1.29,1.46),vec3(.80,.88,.98),smoothstep(250.,1300.,d)),made);
  // Dead bracken and winter grass are brown from the air, under any sky.
- float up=smoothstep(40.,180.,tall)*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet));c*=mix(vec3(1.),vec3(1.10,.98,.84),up);
- c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80+.16*up);lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.66);
+ float up=smoothstep(40.,180.,tall)*(1.-made)*(1.-rock)*(1.-smoothstep(.45,.8,wet));c*=mix(vec3(1.),mix(vec3(1.10,.98,.84),vec3(1.02,1.,1.),field),up);
+ c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.80+up*mix(.16,-.04,field));lamp=mix(vec3(dot(lamp,vec3(.25,.6,.15))),lamp,.66);
  gl_FragColor=sent(c,lamp,wp);
 }`;
 

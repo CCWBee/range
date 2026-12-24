@@ -177,7 +177,7 @@ void main(){
     // Inside, the light comes from all round and most from where the sky is open.
     l*=(1.12-.34*fine)*mix((.80+.35*torn)*(1.35+.75*max(cw,ce)*max(m.b,m.a)+.25*d.y),1.,smoothstep(150.,900.,t));
     l*=mix(1.,(.55+.50*torn)*(1.+.50*max(cw,ce)),deep*by);l+=by*(1.-.75*room)*(over*(.30-.12*deep+.22*sat(d.y+.35))+(warm*pow(sat(cw),3.)+west*pow(sat(ce),3.))*.08)*(.6+.6*torn)*(1.-.25*deep);
-    l*=mix(1.,slate,by);if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
+    l*=mix(vec3(1.),slate,by);if(sum<=0.)front=u;float B=T*A*veil;c+=B*l;reach+=B*t;sum+=B;T*=1.-A;
    }
   }
   u+=s;

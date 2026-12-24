@@ -152,23 +152,24 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
             m = 0.0; w = 0.0; low = min(1.0, max(-1.0, hol[j, i] / 5)); few = .10 * n2(x / 900, z / 900, 258)
             flat = 1 - sst(.030, .052, max(tilt[j, i], .7 * slope[j, i]) + .009 * n2(x / 11, z / 11, 507)); wide = line[j, i]; much = flow[j, i]
             if k == 1 or k == 0:
-                r, g, b = 47 + 9 * q0, 47 + 7 * q0, 29 + 5 * q1
-                t = sst(-.25, .55, mid + .5 * big); r += 13 * t; g += 9 * t; b += 3 * t
+                # Grey olive: winter pasture is dull, and lies nearer to the grey of the sky than the moor does.
+                r, g, b = 46 + 8 * q0, 48 + 7 * q0, 34 + 5 * q0 + 3 * q1
+                t = sst(-.25, .55, mid + .5 * big); r += 9 * t; g += 8 * t; b += 6 * t
                 s = 1 + .13 * fin + .04 * np.sin(v * (.9 + q2)) * (1 if q2 > .55 else 0) + .08 * mid
                 r *= s; g *= s; b *= s; m = .2 * fin
-                f, t = pool(x, z, wide, much, flat, low, fin, -.16); t *= .7; r += (43 - r) * t; g += (41 - g) * t; b += (28 - b) * t
+                f, t = pool(x, z, wide, much, flat, low, fin, -.16); t *= .7; r += (42 - r) * t; g += (42 - g) * t; b += (31 - b) * t
                 r += (30 - r) * f; g += (32 - g) * f; b += (31 - b) * f; w = max(w, .2 * t, .97 * f); m *= 1 - f
             elif k == 2:
                 row = np.sin(v * 6.283 / (1.9 + 1.2 * q2))
                 if px > 1.0: row *= .35
-                if q0 < .30: r, g, b = 54.0, 46.0, 34.0; m = .10 * row
-                elif q0 < .60: r, g, b = 45.0, 47.0, 29.0; m = .14 * row
-                elif q0 < .84: r, g, b = 60.0, 55.0, 36.0; m = .06 * row
-                elif q0 < .985: r, g, b = 42.0, 45.0, 30.0; m = .12 * row
+                if q0 < .30: r, g, b = 55.0, 51.0, 39.5; m = .10 * row
+                elif q0 < .60: r, g, b = 47.0, 49.0, 35.0; m = .14 * row
+                elif q0 < .84: r, g, b = 58.0, 56.0, 42.0; m = .06 * row
+                elif q0 < .985: r, g, b = 46.0, 49.0, 36.0; m = .12 * row
                 else: r, g, b = 60.0, 62.0, 60.0; m = .08 * row; w = .35
                 s = 1 + .06 * row + .10 * fin + .12 * mid + .12 * big + .04 * np.sin(v * 6.283 / 21)
                 r *= s; g *= s; b *= s
-                wl = sst(.34, .5, mid + .3 * fin); r -= 12 * wl; g -= 11 * wl; b -= 7 * wl; w = max(w, .35 * wl)
+                wl = sst(.34, .5, mid + .3 * fin); r -= 8 * wl; g -= 7 * wl; b -= 5 * wl; w = max(w, .35 * wl)
             elif k == 3:
                 c, who = crown(x, z, 8.2, 31); c2, who2 = crown(x + 3, z - 2, 4.6, 41)
                 c = max(c, c2 * .6)
