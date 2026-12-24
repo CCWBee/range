@@ -613,6 +613,9 @@ The last fixing agent's, open to a better reason. Where these differ from the se
 Mean of 255, before and after the sky (offscreen, same patches): take-off sky 94 and 101 (concept 99), ramp sky 96 and 102 (136), cloud view's sky 96 and 105 (136),
 landing sky 101 and 102 (102), take-off concrete on the right 58 and 62 (62), landing concrete left of the nose 82 and 86 (93), ramp slabs near the eye 47 and 50 (59).
 
+Against b8ece5d in the browser (one job): ramp sky 103 and 102, cloud view's sky 111 and 105, landing concrete left of the nose 66 and 86, take-off concrete on the right 70 and 62.
+So the change of sky recovers most of what the heaped cloud had taken away and is no gain on the older sky's level.
+
 Still weak: the ramp and cloud skies are darker and bluer than their concepts, and were not taken further because take-off's now stands at its own;
 the runway at rolling speed has less shine than it had, left alone because the runway was accepted; one patch of water still ends on a ruled line across it; the two aiming blocks are
 flat; from inland the two cloud masses still hang as separate dark shapes; the fields to the east are dark; the wheels show less at landing than in the concept.

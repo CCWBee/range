@@ -22,7 +22,8 @@ Open, for the owner's eye first:
   brighter thin streaks, not wider ones, with staggered ends.
 - **The reheat from behind**, `out/whole2/engines.jpg`: is that the flame he asked for? The diamonds stand apart in the air and at take-off. Rolling straight ahead, the
   far ones still run into the glow on the wet ground.
-- Ramp and cloud skies are still darker and bluer than their concepts. Raising them further takes take-off's past its own.
+- Ramp and cloud skies are still darker and bluer than their concepts (102 and 105 of 255 against 136), and no lighter than they were in b8ece5d (103 and 111): only what the new
+  sky had lost was won back, and not all of it in the cloud view. Raising them further takes take-off's past its own.
 - Take-off runs from 15.6 to 17.3 ms at the 95th percentile on the GTX 1660, the same as before this round (15.9 to 17.5). Without the spray it is 13.5, without the fire on the ground 14.1:
   the frame sits just under 16 ms and those two are what push it over. The cloud view got slower, about 13.8 to 15.0. The hard flight through the bank is at 20.1.
 - Less of the wheels shows at landing than in the concept; pitch and camera do not cure it.
