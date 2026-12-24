@@ -57,7 +57,6 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
 #hud{position:absolute;inset:0;pointer-events:none;text-shadow:var(--halo);font-variant-numeric:tabular-nums;color:var(--ink)}
 #brand{position:absolute;top:28px;left:34px;font-size:18px;letter-spacing:.3em;color:var(--ink)}
 #location{position:absolute;top:32px;right:32px;font-size:12px;letter-spacing:.13em;color:var(--ink-2)}
-#objective{position:absolute;top:77px;left:34px;font-size:12px;letter-spacing:.06em;color:var(--ink-2)}
 #telemetry{position:absolute;bottom:34px;left:34px;display:flex;gap:32px}
 #telemetry div{min-width:70px}
 #telemetry label{display:block;font-size:11px;font-weight:500;letter-spacing:.18em;margin-bottom:8px;color:var(--ink-3)}
@@ -139,7 +138,7 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 #help dl{grid-template-columns:140px 1fr;gap:5px}
 @media(max-width:700px){
 #telemetry{gap:12px;left:18px;bottom:22px}#telemetry b{font-size:21px}#telemetry div{min-width:52px}
-#systems{right:18px;bottom:22px;font-size:10px}#brand,#objective{left:18px}
+#systems{right:18px;bottom:22px;font-size:10px}#brand{left:18px}
 #flightstate{left:18px;bottom:96px;gap:14px;font-size:10px}
 #hint{left:18px;bottom:132px;width:80%;max-width:80%;font-size:12px}
 #location{font-size:10px;right:18px}#help{right:18px}#buttons{right:18px}}
@@ -322,7 +321,6 @@ body.touch #buttons,body.touch #help,body.touch #skinControl,body.touch #locatio
    the QA probe measures by keeping the shadow when it blanks the ink. */
 body.touch #hud{background-image:none;text-shadow:var(--halo)}
 body.touch #brand{top:calc(14px + var(--sat));left:var(--inset-left);font-size:14px;font-weight:500;letter-spacing:.26em;color:var(--ink)}
-body.touch #objective{display:none}
 /* The readouts sit immediately right of the throttle panel: its own left edge plus its 70 px width
    plus 18 px, so the two cannot drift apart on a notch. */
 body.touch #telemetry{left:calc(var(--inset-left) + 88px);bottom:calc(16px + var(--sab));transform:none;display:flex;align-items:baseline;gap:20px}
@@ -636,7 +634,6 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>
-<div id="objective" hidden></div>
 <div id="killConfirmation" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <svg id="markers" aria-hidden="true">
  <g id="fpm" fill="none" stroke="#e6ecee" stroke-width="1" opacity="0.9">
@@ -754,5 +751,25 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
      box, so nothing paints over the one surface allowed to go nearly opaque. -->
 <div id="rotate"><p>TURN THE PHONE SIDEWAYS</p><p class="detail">Portrait lock on? Switch it off, then turn the phone.</p></div>
 <div id="error" class="hidden"></div>
+<script>/* start-failure: the one writer of the start-up failure box, and the watch for a failure before
+   main.js runs, when none of its own listeners exist: a script that did not load, or one the browser
+   cannot read. main.js takes the watch over in its first lines. */
+(function () {
+  window.RANGE_FAILURE = function (message) {
+    document.getElementById('loading').classList.add('hidden');
+    var box = document.getElementById('error');
+    box.classList.remove('hidden');
+    box.innerHTML = '<p>RANGE could not start.</p><p class="detail"></p><button type="button" class="key" id="reloadPage">RELOAD</button>';
+    box.querySelector('.detail').textContent = message;
+    document.getElementById('reloadPage').onclick = function () { location.reload(); };
+  };
+  window.RANGE_LOAD_ERROR = function (event) {
+    // Captured, since a load error does not bubble. The loading film failing stops nothing.
+    if (event.target !== window && event.target.tagName !== 'SCRIPT') return;
+    window.RANGE_FAILURE(event.message || 'A script did not load.');
+  };
+  window.addEventListener('error', window.RANGE_LOAD_ERROR, true);
+})();
+</script>
 <script type="module" src="src/main.js"></script>
 </body></html>

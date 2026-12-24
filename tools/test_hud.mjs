@@ -136,6 +136,19 @@ try {
   assert(shown(over, 1) && shown(over, 2), 'a detached view does not reserve the jet');
   });
 
+  check('the gun pipper follows the rounds of the gun it belongs to', () => {
+  const side = new Flight(); side.position.copy(flight.position); side.velocity.copy(flight.velocity); side.onGround = false;
+  side.attitude.setFromAxisAngle(V3(0, 1, 0), .12);
+  for (const airframe of ['typhoon', 'wyvern']) {
+    side.airframe = airframe;
+    hud.updateMarkers(side, camera, input, effects, false);
+    const round = side.position.clone().addScaledVector(side.basis().forward, side.spec.gun.speed * 2)
+      .addScaledVector(side.velocity, 2).add(V3(0, -19.62, 0));
+    const p = hud.project(round, camera);
+    assert.equal(elements.get('pipper').getAttribute('transform'), `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, airframe);
+  }
+  });
+
   check('the mark stays on a target whose hit is being watched, and the view says so', () => {
   const weapon = { target: airTargets[0] }, watched = { target: airTargets[0], point: airTargets[1].position.clone() };
   const head = elements.get('seekerHead'), at = () => head.getAttribute('transform');

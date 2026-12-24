@@ -123,10 +123,10 @@ transparency to .88 and .80, with the blur off and the grain kept.
   gauge at the bottom left until ENTER lights (on touch too).
 - Touch intro: title, one line, ENTER, the aircraft switch, the skin switch, one placard line. The
   skin switch is absent while the Wyvern is chosen: its paint is its own.
-- Play: markers; then brand and objective (top left), location (top right), telemetry (bottom
+- Play: markers; then brand (top left), location (top right), telemetry (bottom
   left), systems (bottom right), the hint above the telemetry.
 - Touch: markers; the slider (left); the weapons column (right, vertically centred against the
-  slider); brand alone (top left; the objective line is desktop only); PAUSE and RECENTRE (top
+  slider); brand alone (top left); PAUSE and RECENTRE (top
   right); airspeed, altitude and heading (bottom left); weapon state and the hint.
 
 ## Registry

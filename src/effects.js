@@ -449,6 +449,8 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     const index = flight.spec.bombs - flight.bombs;
     const origin = aircraft.releaseStore(index);
     flight.bombs--;
+    // Remembered past the reload, so the way home does not turn back to the range half way.
+    if (flight.bombs === 0) this.bombsSpent = true;
     const mesh = this.library.has(store.asset)
       ? this.library.asset(store.asset)
       : new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2, 8), new THREE.MeshStandardMaterial({ color: 0x2c2f2c }));
@@ -819,6 +821,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.craterCount = 0;
     this.craterMesh.count = 0;
     this.rangeHit = 0;
+    this.bombsSpent = false;
     this.hitFlash = 0;
     this.killEvents.length = 0;
     for (const target of this.targets) {

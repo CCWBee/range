@@ -98,3 +98,15 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   assert(/Paveway/.test(desktop(flying('typhoon', { position: over.clone() }), effects())) && /PAVEWAY/.test(phone(flying('typhoon', { position: over.clone() }), effects()).text));
   pass('over the range both tiers name the weapon the aircraft carries', {});
 }
+{
+  // The gear hint belongs to the climb out: on the leg home the wheels are down because the same
+  // instructor asked for them.
+  const down = { gear: true, gearPosition: 1, position: V3(0, 150, 2500) };
+  assert(/raise the gear/.test(desktop(flying('typhoon', down), effects())), 'climbing out, it says to raise the gear');
+  assert(/Return to runway/.test(desktop(flying('typhoon', down), effects(1))), `on the leg home: ${desktop(flying('typhoon', down), effects(1))}`);
+  // Sent home with every bomb gone and nothing hit, a reload on the way does not turn it back.
+  const spent = { ...effects(), bombsSpent: true };
+  assert(returnLeg(flying('typhoon', { bombs: 4 }), spent), 'still going home');
+  assert(!returnLeg(flying('wyvern', { bombs: 1 }), spent), 'the Wyvern still has its rockets');
+  pass('the leg home keeps its instructions with the wheels down and after a reload', {});
+}

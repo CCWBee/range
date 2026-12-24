@@ -31,13 +31,13 @@ const CRASH_REASONS = {
 export const RANGE_CENTRE = V3(-1000, 0, -4200);
 const AIRFIELD_CENTRE = V3(0, 0, -900);
 
-// The two leg boundaries, exported so the objective and the touch hint read the same numbers. They
+// The two leg boundaries, exported so the desktop and the touch hint read the same numbers. They
 // disagreed at the boundary otherwise, which is worse than either line being wrong on its own.
 // Spec: docs/specs/2026-09-10-range-touch-cockpit.md section 3.3.
 export const RANGE_LEG_RADIUS = 2600;
 // Home when something on the range has been destroyed, or when the bombs are gone and there is nothing
-// else to attack it with: a torpedo away still leaves the rockets.
-export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || (flight.bombs === 0 && !flight.spec.rockets));
+// else to attack it with: a torpedo away still leaves the rockets. A reload on the way does not turn it back.
+export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || ((flight.bombs === 0 || !!effects.bombsSpent) && !flight.spec.rockets));
 
 // The stall warning both tiers give: stalled, or slow enough that the instructor is holding the nose
 // down. The height and sideways limits of the flying area are shared for the same reason.
@@ -54,7 +54,7 @@ export class Hud {
       hud: $('hud'), speed: $('speed'), alt: $('alt'), throttle: $('throttle'), heading: $('heading'),
       load: $('load'), aoa: $('aoa'), vs: $('vs'), mach: $('mach'),
       gear: $('gear'), weapons: $('weapons'), instructor: $('instructor'), fps: $('fps'),
-      hint: $('hint'), objective: $('objective'), status: $('status'), help: $('help'),
+      hint: $('hint'), status: $('status'), help: $('help'),
       markers: $('markers'), reticle: $('reticle'), nose: $('nose'), fpm: $('fpm'),
       pipper: $('pipper'), bombAim: $('bombAim'),
       helpToggle: $('helpToggle'), killConfirmation: $('killConfirmation'),
@@ -212,7 +212,6 @@ export class Hud {
     setText(el.instructor, stalling ? 'STALL · LOWER NOSE' : '');
     el.instructor.classList.toggle('stall-warning',stalling);
 
-    setText(el.objective, '');
     this.updateHint(flight, input, effects, options);
 
     if (flight.crashed && !this.crashShown) {
@@ -221,32 +220,6 @@ export class Hud {
       this.setStatus(`AIRCRAFT LOST<small>${reason}. ${options.touch ? 'Tap to fly again.' : 'Press R to fly the sortie again.'}</small>`);
       if (options.onCrash) options.onCrash();
     }
-  }
-
-  updateObjective(flight, effects, options = {}) {
-    const bearing = (point) => ((Math.atan2(point.x - flight.position.x, flight.position.z - point.z)
-      * 180 / Math.PI + 360) % 360).toFixed(0).padStart(3, '0');
-    const airfield = flight.position.distanceTo(
-      this.scratch.copy(AIRFIELD_CENTRE).setY(flight.position.y)) / 1000;
-    const range = flight.position.distanceTo(
-      this.scratch.copy(RANGE_CENTRE).setY(flight.position.y)) / 1000;
-    const targets = effects ? effects.targets.length : 0;
-    const hits = effects ? effects.rangeHit : 0;
-    const ramp = flight.grounded && !flight.landed;
-    // Touch names one leg at a time: the second destination is a place that is not the task, and
-    // the score only appears where it can still change or in the landed summary.
-    if (options.touch) {
-      this.el.objective.textContent = ramp ? 'RUNWAY 08 · DEPARTURE'
-        : flight.landed && flight.onGround ? `SORTIE COMPLETE · ${hits} / ${targets}`
-          : range * 1000 < RANGE_LEG_RADIUS ? `TARGETS · HITS ${hits} / ${targets}`
-            : returnLeg(flight, effects) ? `AIRFIELD · ${airfield.toFixed(1)} KM · ${bearing(AIRFIELD_CENTRE)}°`
-              : `TARGETS · ${range.toFixed(1)} KM · ${bearing(RANGE_CENTRE)}°`;
-      return;
-    }
-    this.el.objective.textContent = ramp
-      ? 'RUNWAY 08 · DEPARTURE'
-      : `AIRFIELD ${airfield.toFixed(1)} KM / ${bearing(AIRFIELD_CENTRE)}° · `
-        + `RANGE ${range.toFixed(1)} KM / ${bearing(RANGE_CENTRE)}° · ${hits} / ${targets}`;
   }
 
   // The hints walk the sortie: line up, reheat, rotate, gear, climb, coast, range, gun, bombs,
@@ -296,7 +269,7 @@ export class Hud {
       hint = 'High angle of attack. Lower the circle and let the speed build.';
     } else if (leavingBox(flight)) {
       hint = 'Leaving the coastal box. Turn back towards the airfield.';
-    } else if (flight.gear && flight.position.y > 60) {
+    } else if (flight.gear && flight.position.y > 60 && !returnLeg(flight, effects)) {
       hint = 'Press G to raise the gear, then climb away on the runway heading.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Over the range. Space fires the cannon; 5 or Alt + X fires a rocket.';
@@ -371,7 +344,7 @@ export class Hud {
     this.place(el.fpm, path, !!path);
 
     // The gun pipper: where the rounds go, gravity and time of flight included.
-    point.copy(flight.position).addScaledVector(forward, 2040).addScaledVector(flight.velocity, 2);
+    point.copy(flight.position).addScaledVector(forward, flight.spec.gun.speed * 2).addScaledVector(flight.velocity, 2);
     point.y -= 19.62;
     const pipper = this.project(point, camera, projected.pipper);
     this.place(el.pipper, pipper, !!pipper && !flight.onGround);
