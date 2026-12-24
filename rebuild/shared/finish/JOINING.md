@@ -265,3 +265,19 @@ The finish keeps to 4 ms in every pose, and the build to 16 ms at the 95th perce
 frames are short and follow a change of parts, and the hard flight at the normal and high levels.
 The hard flight's first sixth runs inside the cloud bank, where the walk through the cloud alone takes the frame past 16 with the finish off as well
 (medians of the six legs: off 19.8, 8.8, 9.6, 8.5, 8.9, 9.7; normal 21.8, 9.8, 11.7, 9.8, 10.2, 11.3). The finish adds 2 to 3 ms to that. It has to be put right in `clouds.js`, or the limit restated for thick cloud.
+
+After the fourth pass on the runway, views and aircraft, against the merge before it (641656b), one job on the GTX 1660, 300 frames held,
+median / 95th percentile. The landing, ramp and bomb views were framed anew, so those three do not compare like for like.
+
+| View | Before | After |
+| --- | --- | --- |
+| ramp | 12.2 / 12.8 | 12.4 / 13.0 |
+| takeoff | 14.0 / 14.6 | 14.2 / 15.5 |
+| cloud | 12.9 / 13.5 | 12.9 / 13.5 |
+| bomb | 9.3 / 9.9 | 9.4 / 10.0 |
+| landing | 11.5 / 12.1 | 11.9 / 12.5 |
+| apron | 12.3 / 12.9 | 12.4 / 12.9 |
+| coast-low | 13.1 / 13.7 | 13.0 / 13.6 |
+| town-far | 9.2 / 9.8 | 9.2 / 9.6 |
+| plain flight | 10.9 / 14.2 | 10.9 / 14.3 |
+| hard flight | 10.3 / 22.8 | 10.3 / 22.6 |
