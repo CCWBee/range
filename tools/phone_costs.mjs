@@ -1,6 +1,6 @@
 // Where the phone level's time and memory go. Opens the picture in headless Chrome at a phone's size and writes report.json.
 //   node tools/phone_costs.mjs --out out/NAME [--card "GTX 1660"] [--do counts,times,bytes,blocks] [--angle d3d11|swiftshader]
-//     [--poses takeoff,landing] [--count 60] [--rounds 3] [--only "clouds off;glow off"] [--query "&x=1"] [--width 932 --height 430 --dsf 3]
+//     [--poses takeoff,landing] [--count 60] [--rounds 3] [--pause 4] [--only "clouds off;glow off"] [--query "&x=1"] [--width 932 --height 430 --dsf 3]
 // counts: calls, triangles, passes, programs, memory, bytes and stalls, with every drawing call watched, so no times are taken there.
 // times: the whole frame, each part off or halved, the frame cut into its stretches, and the page's own script.
 // bytes: what the full level fetches, for comparison. blocks: packs the ground into blocks and compares it with the plain picture;
@@ -139,7 +139,7 @@ if (jobs.includes('times')) await attempt('times', async () => {
     const from = Date.now(), shots = ['takeoff', 'coast-low'].includes(n), only = arg('--only');
     await attempt('times ' + n, async () => {
       await run('window.shots={}');
-      const r = await run(`costs.costs('${n}',{count:${+arg('--count', 60)},rounds:${+arg('--rounds', 3)},only:${JSON.stringify(only ? only.split(';') : null)},seen:${shots ? "(k)=>{shots[k]=slice.grab('image/jpeg',.8)}" : 'null'}})`);
+      const r = await run(`costs.costs('${n}',{count:${+arg('--count', 60)},rounds:${+arg('--rounds', 3)},pause:${+arg('--pause', 4)},only:${JSON.stringify(only ? only.split(';') : null)},seen:${shots ? "(k)=>{shots[k]=slice.grab('image/jpeg',.8)}" : 'null'}})`);
       r.card = clocked(from); report.times.push(r); console.log('times', n, JSON.stringify({ whole: r.whole, drift: r.drift, card: r.card, same: r.sameCounts }));
       for (const k in r.rows) console.log('  ', k, JSON.stringify([r.rows[k].saves, r.rows[k].between, r.rows[k].gpu]));
       if (shots) for (const k of await run('Object.keys(shots)')) jpg(`${n}--${k}`, await run(`shots[${JSON.stringify(k)}]`));

@@ -97,11 +97,12 @@ export async function setup(slice) {
   const at = (l, k) => +[...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))].toFixed(3), of = (l) => l.length ? [at(l, .5), at(l, .95)] : null;
   const answers = async (list) => { for (let k = 0; k < 400; k++) { if (list.every(({ q }) => gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE))) break; await new Promise((r) => setTimeout(r, 1)); } const broken = gl.getParameter(clock.GPU_DISJOINT_EXT); return list.map((e) => { const ms = !broken && gl.getQueryParameter(e.q, gl.QUERY_RESULT_AVAILABLE) ? gl.getQueryParameter(e.q, gl.QUERY_RESULT) / 1e6 : null; gl.deleteQuery(e.q); return { ...e, ms }; }); };
   // Frames as fast as they will go, each waited for, so that the card has no time to slow its clock.
+  let rest = 4; // frames between two pauses for the browser: the frame after a pause is slower
   async function frames(n, warm = 12) {
     const asked = [], ms = [], cpu = []; let calls = 0, triangles = 0;
     for (let i = -warm; i < n; i++) {
       const q = clock && i >= 0 ? gl.createQuery() : null, start = performance.now(); if (q) gl.beginQuery(clock.TIME_ELAPSED_EXT, q); slice.draw(1 / 60); if (q) { gl.endQuery(clock.TIME_ELAPSED_EXT); asked.push({ q }); }
-      const sent = performance.now(); wait(); const end = performance.now(); if (i >= 0) { ms.push(end - start); cpu.push(sent - start); } calls = renderer.info.render.calls; triangles = renderer.info.render.triangles; if (i % 4 === 0) await breathe();
+      const sent = performance.now(); wait(); const end = performance.now(); if (i >= 0) { ms.push(end - start); cpu.push(sent - start); } calls = renderer.info.render.calls; triangles = renderer.info.render.triangles; if (i % rest === 0) await breathe();
     }
     const gpu = clock ? (await answers(asked)).map((e) => e.ms).filter((v) => v != null) : []; return { gpu, ms, cpu, calls, triangles };
   }
@@ -110,7 +111,8 @@ export async function setup(slice) {
   async function hold(name) { const p = POSES[name], said = typeof p === 'string' ? await slice.pose(p) : await slice.follow(p); return { ...said, inside: +clouds.thickness(slice.camera.position).toFixed(4), height: Math.round(slice.camera.position.y + 82.6) }; }
 
   // Each switch between two runs of the whole picture, several times over. `drift` is how far those two runs lay apart.
-  async function costs(name, { count = 60, rounds = 3, only = null, seen = null } = {}) {
+  async function costs(name, { count = 60, rounds = 3, only = null, seen = null, pause = 4 } = {}) {
+    rest = pause;
     const held = await hold(name), rows = {}, all = [], drifts = [], names = Object.keys(switches).filter((k) => !only || only.includes(k)), empty = []; let before = await frames(count, 60); all.push(before);
     for (let k = 0; k < rounds; k++) for (const n of names) {
       const undo = switches[n](), r = await frames(count, 16); if (!k && seen) await seen(n); undo(); const later = await frames(count, 16), mid = (l) => at(l, .5), row = rows[n] ||= { runs: [], less: [], lessFrame: [], less95: [] };

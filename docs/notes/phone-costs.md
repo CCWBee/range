@@ -1,6 +1,7 @@
 # What the phone level costs
 
-Measured on 24 December 2026 at `ce9d054`, before the new clouds, land, sky, aircraft and flames were merged, so the
+Measured on 24 December 2026 at `ce9d054` (counts, memory, bytes) and `9a78dc2` (times); `rebuild/picture` and
+`rebuild/shared` are the same in both. That is before the new clouds, land, sky, aircraft and flames were merged, so the
 order of the parts has to be measured again after that merge. Nothing in the picture was changed.
 
 **A GTX 1660 is not a phone.** Every time below compares one part with another on that card. None of them is
@@ -36,7 +37,9 @@ GTX 1660 over Direct3D 11. The page is untouched: the tool reaches into its runn
 - Each switch ran 60 frames, three times over, between runs of the whole picture. A saving is the middle of the three. Two runs of the
   whole picture lay 0.004 ms apart at most by the median and 0.012 by the 95th percentile, so a saving under 0.02 ms is nothing.
 - Savings do not add up. Take the land away and the sea behind it is drawn instead, which is why a plain land saves as much as none.
-- The 95th percentile sits 0.8 to 1.3 ms above the median for the whole picture, and still 0.3 to 2.1 above it whichever single part is off: it is not one part's doing.
+- **Read the medians. The 95th percentile here is the tool's own rhythm, not a tail in the picture.** The tool pauses for the browser after every fourth frame,
+  and frames after a pause can take about 1 ms more. With no pauses take-off was 3.66 median and 3.68 at the 95th, in cloud 5.94 and 5.98. With a pause after every
+  frame, as a real page has, they were 3.72 and 4.92, and 5.97 and 6.79: the median hardly moves. Savings for the clouds, pavement, aircraft and one sample came out within 0.06 ms in all three ways. `--pause` sets it.
 - The hard turn is a held picture (about 130 m over the water, 65 degrees of bank, full reheat), not a turn being flown. In-cloud is a
   camera with cloud at the eye. The stock `cloud` view is beside the bank, not in it, and costs 2.97 ms.
 
@@ -135,8 +138,8 @@ The same runs as medians and 95th percentiles of what was left:
 
 ### The finishing passes one at a time
 
-One frame cut into about 50 timed stretches, medians in ms. So many timers make the frame 1 to 2 ms longer, and the first objects
-drawn also carry the start of the frame, so use this for the passes and the tables above for the drawn parts.
+One frame cut into about 50 timed stretches, medians in ms. So many timers and pauses make the frame 1 to 2 ms longer, and the first objects
+drawn (the aircraft) carry the start of the frame, so use this for the passes and the tables above for the drawn parts.
 
 | Pass | Take-off | Coast low |
 |---|---|---|
@@ -170,7 +173,7 @@ also shows a fine weave over the whole picture. That belongs to the cloud work, 
 | Triangles of the plants | 27,594 | 45,702 | 13,616 | 13,256 | 0 |
 | Draw calls of the aircraft | 58 | 56 | 51 | 49 | 51 |
 
-42 shader programs live in every pose, by three's own count.
+42 shader programs live in every pose, counted as made less those deleted. When the page is ready it is 40, and 42 from the first pose on.
 
 ## Memory
 
@@ -242,7 +245,7 @@ what makes the litter was not traced. In the picture's own code the largest are 
 | Drawing into R32F, RGBA16F, R11F_G11F_B10F, and pairs of RGBA16F | Needs `EXT_color_buffer_float`, [there since iOS 16.4](https://bugs.webkit.org/show_bug.cgi?id=247240). The [Metal tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) allow all three on this chip | Read |
 | Smooth filtering of 32-bit float | iOS chips of 2023 could not, and early iOS 16 [said they could](https://bugs.webkit.org/show_bug.cgi?id=247240). It does not matter: every R32F picture here is read without filtering, and the filtered ones are half float or R11F_G11F_B10F | Read, and checked in the code |
 | Blending into 32-bit float (`EXT_float_blend`) | [Missing on iOS devices in 2023](https://bugs.webkit.org/show_bug.cgi?id=247240). Nothing here blends into one | Read, and checked in the code |
-| 24-bit depth | Not among the depth formats of Apple's chips: ANGLE [gives 32-bit float](https://raw.githubusercontent.com/google/angle/main/src/libANGLE/renderer/metal/mtl_format_table_autogen.mm). Same size, slightly different rounding far away | Read |
+| 24-bit depth | Not among the depth formats of Apple's chips: ANGLE [gives 32-bit float](https://raw.githubusercontent.com/google/angle/main/src/libANGLE/renderer/metal/mtl_format_table_autogen.mm). Same size, slightly different rounding far away | Read in the general part of that table; the rest of the file was not read |
 | Samplers with no precision given: the cloud sheet and its distance (to 17,000 m in half float), the lamplight, the surface sets. GLSL ES makes a plain `sampler2D` `lowp`, three makes arrays `mediump` | Safe today: the file in which ANGLE writes its Metal shaders [emits full floats and never half](https://raw.githubusercontent.com/google/angle/main/src/compiler/translator/msl/EmitMetal.cpp). That is how it is built, not a promise, and another phone's driver may round them. `highp` on those that carry distances is the safe form | Read in one file of ANGLE; the picture on the phone not confirmed |
 | `mediump` as a way to speed | For the same reason it should buy nothing in Safari today, though [Apple advises 16-bit where it fits](https://developer.apple.com/documentation/xcode/reducing-shader-bottlenecks) | Read, same limit |
 | Loose texture sizes: 256 x 32 x 256 and 128 cubed | The limit is [2048 a side](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) for 3D and 16,384 for flat pictures; WebGL 2 needs no power of two | Read |
@@ -266,14 +269,15 @@ A working plan, to be measured again once the picture is settled.
    Skip the sea and the town when the cloud hides them (up to about 0.8 more). Whatever the new clouds are, hold the in-cloud pose to the same limit.
 4. **Try the picture without four samples**, with edges smoothed in the last pass. It saves 0.46 to 0.83 ms outside cloud less whatever the smoothing costs, and 41 MB, and it removes the samples written out and read back,
    which is likely to weigh more on a phone than on this card. It changes the look, so judge it by eye.
+   Two notes in `CLAUDE.md` speak against fewer samples, both from the old renderer. One found 0.1 to 0.2 ms from two samples, inside its noise; here two give 0.16 to 0.30 and one 0.46 to 0.83, against noise of about 0.01.
+   The other had a hard black square under the aircraft with none; the take-off and coast-low captures with one sample here show no such square.
 5. **Runway surface and rocks:** a cheaper pavement shader beyond the near pages, and coarser blocks beyond a few hundred metres (1.1 million triangles at the reef).
 6. **Fewer passes:** lay the cloud, spray and flames in the pass that joins the shade where they allow it, and clear or let go what is not kept.
 7. **Bytes and loading:** phone versions of the plant, cloud, shore and paint files (5.0 MB now), fewer tiles before the first picture, and programs compiled without blocking.
 8. **Leave plants, cars, lamps and airfield buildings alone** for speed.
 
-An estimate, and a weak one: suppose the A17 Pro has between a half and a quarter of this card's speed, a guess from unofficial figures that were not checked. The medians
-outside cloud would then be 6 to 15 ms and in cloud 12 to 24, against 33 ms for 30 frames a second, before heat, Safari's own work or the cost of writing tiles out. It suggests the target is within reach
-and that in-cloud is where it would be missed. It is not a measurement and should not be repeated as one.
+An estimate, and only arithmetic: if the A17 Pro had between a half and a quarter of this card's speed, a ratio that was guessed and not checked, the medians outside cloud
+would be 6 to 15 ms and in cloud 12 to 24, before heat, Safari's own work and the cost of writing tiles out. 30 frames a second allows 33 ms. Whether the phone meets that is not known.
 
 ## Not measured
 
