@@ -95,7 +95,7 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
 #status .key{display:inline-flex;align-items:center;justify-content:center;margin:22px 0 0;padding:0 18px;
  min-height:44px;font-size:13px;font-weight:500;letter-spacing:.16em;line-height:1;pointer-events:auto}
 /* Two buttons side by side, the screen's own action the larger. */
-#status{width:max-content;max-width:100%}
+body:not(.touch) #status{width:max-content;max-width:100%}
 #status .actions{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:22px}
 #status .actions .key{flex-direction:row;gap:12px;margin:0;white-space:nowrap}
 #status .actions .main{min-width:180px;min-height:52px;font-size:16px}
