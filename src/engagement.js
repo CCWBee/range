@@ -254,8 +254,8 @@ export class Engagement {
         visible?'IR TOO WEAK · CLOSE OR CHANGE ASPECT':inCone?'TARGET MASKED':'NO SEEKER CONTACT';
       if(target)s.direction.copy(target.position).sub(flight.position).normalize();
     }
-    // A destroyed target frees the designator for the next one.
-    if(this.laser.active&&this.laser.target?.destroyed){this.laser.active=false;this.message('LASER OFF');}
+    // A destroyed target frees the designator for the next one. The phone's cap works the laser itself, so it is not told.
+    if(this.laser.active&&this.laser.target?.destroyed){this.laser.active=false;if(!this.touch)this.message('LASER OFF');}
     if(this.laser.active && (!clearSight(flight.position,this.laser.point)||flight.position.distanceTo(this.laser.point)>7000)) {this.laser.active=false;this.message('LASER MASKED');}
     for(let i=this.missiles.length-1;i>=0;i--){
       const m=this.missiles[i],before=_before.copy(m.position);
