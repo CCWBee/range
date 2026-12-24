@@ -279,6 +279,8 @@ def render(W, H, img, j0, j1, i0, i1, plans):
             g0 = 1 + (g0 - 1) * plain
             # No head is so dark that the picture's own scale for light runs out under it: there the blue would go before the red.
             g0 += over * (0.66 + 0.07 * np.log(1 + np.exp((g0 - 0.66) / 0.07)) - g0)
+            # The hollows between the heads are thin cloud with the day behind it: well paler than the heads, not a shade paler.
+            g0 += over * plain * (0.03 + 0.24 * sst(0.86, 1.22, g0))
             # Light from the opening on the underside that faces it, uneven, gone within a few degrees.
             up = max(0.0, e - line)
             catch = glow * lit * np.exp(-up / 1.9) * (0.75 + 0.5 * ring(az, 9.0, 55))
@@ -290,7 +292,7 @@ def render(W, H, img, j0, j1, i0, i1, plans):
             r = 76 * g0 * lid + 84 * catch + 66 * spill; g = 93 * g0 * lid + 66 * catch + 60 * spill; b = 113 * g0 * lid + 48 * catch + 56 * spill
             # Thin places are bright where an opening lights the deck, and only paler elsewhere.
             thin_ *= 0.30 + 0.70 * face; over *= 0.55 + 0.45 * face
-            r += 12 * over * g0 + 60 * thin_ * plain; g += 5 * over * g0 + 53 * thin_ * plain; b += 44 * thin_ * plain - 2 * over * g0
+            r += 17 * over * g0 + 60 * thin_ * plain; g += 8 * over * g0 + 53 * thin_ * plain; b += 44 * thin_ * plain - 1 * over * g0
             for q in range(3): bg[q] += ((r, g, b)[q] * 0.80 + bg[q] * 0.22 - bg[q]) * veil
             T = 1.0; cr = 0.0; cg = 0.0; cb = 0.0
             if t0 < 150000.0:
