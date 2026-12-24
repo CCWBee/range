@@ -131,7 +131,7 @@ export class Engines {
     // The steps between the diamonds lengthen with speed and thrust; the flame holds fewer of them at less.
     const speed = flight.velocity.length(), step = (.80 + .16 * clamp(speed / 250, 0, 1)) * mix(.80, 1, lit), long = Math.max(.05, step * 9.4 * mix(.28, 1, lit) * clamp(lit * 5, 0, 1)), wide = mix(.27, .37, flight.surfaces.nozzle);
     for (const m of this.plumes) { const u = m.material.uniforms; m.visible = lit > .02; u.power.value = Math.min(1, lit * 2.2) * mix(.75, 1, lit); u.long_.value = long; u.step_.value = step; u.mouth.value = wide; }
-    this.haze.visible = lit > .02 && mist > .0005; this.haze.material.uniforms.mist.value = Math.min(mist * 12, .25) * lit;
+    this.haze.visible = lit > .02 && mist > .0005; this.haze.material.uniforms.mist.value = Math.min(mist * 2.5, .045) * lit;
     if (this.haze.visible) this.points.forEach((p, i) => p.copy(fire.pipes.value[i & 1]).addScaledVector(fire.aftward.value, i < 2 ? .7 : 2.8));
   }
 
