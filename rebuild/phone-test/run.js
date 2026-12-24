@@ -13,7 +13,6 @@ const laps = LAPS.map(() => ({ legs: [], cloud: [] }));
 // What the last visit was doing, if it never finished: a browser that runs out of memory reloads the page.
 const mark = (value) => { try { if (value) localStorage.setItem(MARK, value); else localStorage.removeItem(MARK); } catch { /* storage is switched off */ } };
 const left = (() => { try { return localStorage.getItem(MARK); } catch { return null; } })();
-if (left) { $('before').textContent = `The last run did not finish. It stopped during: ${left}. If the page reloaded by itself, the browser ran out of memory.`; $('before').hidden = false; }
 mark(null);
 
 const note = (kind, value) => {
@@ -153,7 +152,7 @@ function show(facts, failure) {
   if (notes.sizes.length > 1) lines.push(`The drawing size changed during the run: ${notes.sizes.join(', then ')}.`);
   if (facts.rate) lines.push(facts.rate < 45 ? `The screen refreshed only ${facts.rate} times a second, so no figure can be higher. Turn off Low Power Mode and run it again.` : `The screen refreshes ${facts.rate} times a second.`);
   lines.push(notes.lost.length ? notes.lost.map((l) => `Graphics context lost (${l.where}), ${l.back === null ? 'and it did not come back' : `back after ${(l.back / 1000).toFixed(1)} s`}.`).join(' ') : 'The graphics context was not lost.');
-  lines.push(errors.length ? `${errors.length} errors or warnings:` : 'No errors.');
+  lines.push(errors.length ? `${errors.length === 1 ? 'One error or warning' : `${errors.length} errors or warnings`}:` : 'No errors.');
   lines.push(...errors);
 
   const text = ['RANGE phone test', ...(failure ? [failure] : [])];
@@ -171,7 +170,8 @@ function show(facts, failure) {
   $('head').textContent = failure || 'Frames a second';
   const copy = cell('button', 'Copy the result', { type: 'button', id: 'copy' });
   copy.addEventListener('click', () => give(copy));
-  $('notes').replaceChildren(...lines.map((line) => cell('p', line)), copy);
+  // On the page a number stays on the same line as its unit.
+  $('notes').replaceChildren(...lines.map((line) => cell('p', line.replace(/(\d) (ms|s)\b/g, '$1\u00a0$2'))), copy);
   $('start').hidden = true; $('now').hidden = true; $('shield').hidden = true; $('result').hidden = false;
 }
 
@@ -199,7 +199,7 @@ function finish(failure) {
 }
 
 async function start() {
-  const button = $('go'); button.disabled = true; button.textContent = 'Loading'; $('before').hidden = true;
+  const button = $('go'); button.disabled = true; button.textContent = 'Loading'; started = true; $('before').hidden = true;
   lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null;
   const began = performance.now(); mark('loading');
   try {
@@ -226,7 +226,18 @@ async function start() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && running) finish(`Not complete: the page was hidden during the ${where}. Set Auto-Lock to Never, then reload and run it again.`);
 });
-// A screen that cannot be held awake from the page has to be told to stay on.
-if (!navigator.wakeLock) { const line = $('before'); line.textContent = [line.textContent, 'Set Auto-Lock to Never first: the test takes about four minutes.'].filter(Boolean).join(' '); line.hidden = false; }
+// What has to be known before starting: how the last visit ended, and what only the person holding the phone can do.
+// Play is on the phone's side, and a screen that cannot be held awake from the page has to be told to stay on.
+let started = false;
+function advise() {
+  if (started) return;
+  const first = [innerHeight > innerWidth && 'turn the phone on its side', !navigator.wakeLock && 'set Auto-Lock to Never'].filter(Boolean);
+  const words = [
+    left && `The last run did not finish. It stopped during: ${left}. If the page reloaded by itself, the browser ran out of memory.`,
+    first.length && `Before starting, ${first.join(' and ')}. It runs for about four minutes.`,
+  ].filter(Boolean);
+  $('before').textContent = words.join(' '); $('before').hidden = !words.length;
+}
+addEventListener('resize', advise); advise();
 $('go').addEventListener('click', start, { once: true });
 window.phoneTest = { get over() { return over; }, get where() { return where; }, get report() { return report; }, laps, errors, notes };

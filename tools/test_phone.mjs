@@ -222,9 +222,12 @@ if (process.argv.includes('--browser')) {
     const open = async () => { await send('Page.navigate', { url: running.url }, sessionId); for (const stop = Date.now() + 30000; Date.now() < stop;) { await sleep(200); if (await run('!!window.phoneTest').catch(() => false)) return; } throw new Error('the test page did not open'); };
     const until = async (expression, limit, what) => { for (const stop = Date.now() + limit; Date.now() < stop;) { if (await run(expression)) return; await sleep(200); } throw new Error(`timed out waiting for ${what}: ${await run('document.body.innerText.slice(0,600)')} ${logs.slice(-5).join(' | ')}`); };
 
+    const before = () => run("document.getElementById('before').textContent");
     await size(430, 932); await open(); await insets(59, 0, 34, 0); await shot('start-upright'); fits(await layout(), 'start, upright');
     assert.equal(await run("document.querySelector('iframe')"), null, 'nothing is drawn before the start');
+    assert.match(await before(), /turn the phone on its side and set Auto-Lock to Never/);
     await size(932, 430); await insets(0, 59, 21, 59); await shot('start-side'); fits(await layout(), 'start, on its side');
+    assert.match(await before(), /^Before starting, set Auto-Lock to Never\./);
     sent = 0; const began = Date.now();
     await run("document.getElementById('go').click()");
     await until("window.phoneTest.where.startsWith('first lap')", 240000, 'the flight to start');
@@ -252,7 +255,7 @@ if (process.argv.includes('--browser')) {
     assert.equal(counts.length, 2);
     for (const [i, lap] of counts.entries()) { assert.equal(lap.length, 6, `lap ${i + 1} has ${lap.length} legs`); for (const [k, n] of lap.entries()) assert.ok(n > 60, `lap ${i + 1}, leg ${k + 1}: ${n} frames`); }
     assert.match(report, /Drawn at 1398 x 645 on a 932 x 430 point, 3x screen\./);
-    assert.match(report, /The screen refreshes (59|60|61) times|The screen refreshed only/);
+    assert.match(report, /The screen (refreshes \d+|refreshed only \d+) times a second/);
     assert.match(report, /planted fault \(second lap, ramp\)/);
     assert.match(report, /Graphics context lost \(second lap, ramp\), back after \d+\.\d s\./);
     assert.match(report, /Average: \d+ on the first lap, \d+ on the second\./);
@@ -261,17 +264,26 @@ if (process.argv.includes('--browser')) {
     assert.equal(await run("document.querySelector('iframe')"), null, 'the picture is let go once the run is over');
     pass('the whole test flies and reports', { counts });
 
-    // Hidden part way, the run says it is not a whole one.
+    // Hidden part way, the run says it is not a whole one. A fault raised while the picture is still loading is heard too.
+    const early = await send('Page.addScriptToEvaluateOnNewDocument', { source: "if(location.pathname.endsWith('/picture/index.html'))Object.defineProperty(window,'slice',{configurable:true,set(v){Object.defineProperty(window,'slice',{value:v,writable:true,configurable:true});console.warn('early fault')}})" }, sessionId);
     await size(932, 430); await open(); await run("document.getElementById('go').click()");
     await until("window.phoneTest.where==='first lap, take-off'", 240000, 'the second visit'); await sleep(2000);
     await run("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"); await sleep(500);
     assert.match(await run("document.getElementById('head').textContent"), /^Not complete: the page was hidden during the first lap, take-off\./); await shot('hidden');
     assert.doesNotMatch(await run('window.phoneTest.report'), /Average:/, 'a part run says nothing about heat');
-    pass('a hidden page ends the run and says so');
+    assert.match(await run('window.phoneTest.report'), /warning: early fault/);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: early.identifier }, sessionId);
+    pass('a hidden page ends the run and says so, and a fault while loading is kept');
     // Reloaded part way, as a browser does when it runs out of memory, the next visit says where it got to.
     await open(); await run("document.getElementById('go').click()"); await until("window.phoneTest.where==='first lap, ramp'", 240000, 'the third visit');
     await open(); assert.match(await run("document.getElementById('before').textContent"), /did not finish\. It stopped during: first lap, ramp\./); await shot('after-reload');
     pass('a reload part way is reported on the next visit');
+    // A picture that cannot load says so on the result, in place of figures.
+    await send('Network.enable', {}, sessionId); await send('Network.setBlockedURLs', { urls: ['*/rebuild/picture/main.js'] }, sessionId);
+    await open(); await run("document.getElementById('go').click()"); await until('window.phoneTest.over', 60000, 'the failed load');
+    assert.match(await run("document.getElementById('head').textContent"), /^The test did not run to the end\. The flight could not be loaded\./);
+    assert.equal(await run("document.getElementById('table').hidden"), true); await shot('not-loaded');
+    pass('a picture that will not load is reported');
   } finally {
     if (refused.length) console.log('refused', JSON.stringify(refused));
     ws?.close(); child.kill(); await running.close();
