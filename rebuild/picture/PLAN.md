@@ -590,3 +590,29 @@ The joining agent's, open to a better reason.
   frame; `tools/picture_check.mjs` holds it to less than a sixteenth.
 - Left alone, and weak: water that ends dead along a joint across the runway, which shows as a ruled line at rolling speed.
 - Kept as they came: the landing view with its wheels showing, the glow's strength in cloud, the colour of the paint under the new sky.
+
+## Working choices after the check of the whole
+
+The last fixing agent's, open to a better reason. Where these differ from the sections above, these are the ones in the code.
+
+- **Reheat from behind.** Along the flame a ray passes through several steps of it at once, and their light added up to one smooth bar. There the gas is now
+  held to what it gives from the side, and dims between one diamond and the next by where the ray passes the middle of the flame; the diamonds are smaller and the
+  sheath narrower and fainter. From the side nothing changed. Diamonds with hardly any gas between them were tried and looked like a string of lamps.
+- `tools/picture_fire.py` now asks for a dip of a fifth between shapes from the chase camera (five of them) and in the cloud view (three, which is all the foot
+  of the picture leaves). The build before gives two and one. `--only chase,cloud` runs those alone.
+- On a phone the flame seen from the side is held lower, so that half as much glare lies on the petals. One of the two rows still fails there; lower still, the diamonds go flat.
+- **Belly and fin.** Faces that look down take a share of the sky back from sea and land, less in the aircraft's own shade near the ground, and upright faces a little too.
+- **Parked shade.** The desktop now lays the baked picture of the aircraft's shade over the measured one while the wheels are on the ground or nearly so.
+- **Clouds.** The capsule on the climb was the second bank of the left-hand mass; it is thinner and taller now, and comes apart. The lower half of the masses gets more light.
+  Before the gold itself, cloud closes sooner, which leaves less of the orange stain. Far off, one step of the walk was as long as a lobe is wide, and showed as rows of
+  dots: a far ray now goes back to the first cloud it meets and enters it in short steps.
+- **Sky above eight degrees.** The hollows between the heads are well paler than the heads, and there is a little less blue. The light was baked again.
+- Tried and undone: the nose up by 1 and 2.5 degrees and a lower camera at landing, which show no more of the wheels.
+- `tools/picture_shots.mjs --parts takeoff` times the view whole and without the spray, the flames, their haze and the fire on the ground.
+
+Mean of 255, before and after the sky (offscreen, same patches): take-off sky 94 and 101 (concept 99), ramp sky 96 and 102 (136), cloud view's sky 96 and 105 (136),
+landing sky 101 and 102 (102), take-off concrete on the right 58 and 62 (62), landing concrete left of the nose 82 and 86 (93), ramp slabs near the eye 47 and 50 (59).
+
+Still weak: the ramp and cloud skies are darker and bluer than their concepts, and were not taken further because take-off's now stands at its own;
+the runway at rolling speed has less shine than it had, left alone because the runway was accepted; one patch of water still ends on a ruled line across it; the two aiming blocks are
+flat; from inland the two cloud masses still hang as separate dark shapes; the fields to the east are dark; the wheels show less at landing than in the concept.
