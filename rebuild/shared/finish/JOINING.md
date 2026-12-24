@@ -225,7 +225,7 @@ GTX 1660, one job with the joined picture before them (55c9e0a), 400 frames held
 | hard | 10.4 / 22.9 / 26.5, 416 over 16 | 11.4 / 24.2 / 27.9, 579 over 16 | 8.2 / 11.6 / 15.3, 33 over 16 |
 
 Every pose held still is inside 16 ms at the 95th percentile, take-off included. The hard flight is not: its first sixth, inside the bank, has a median of 19 ms.
-The page's own count of the first frame was 12.6 MB in one run and 6.7 in the next, so the count depends on what has arrived by then; the server had sent 17.5 MB in the first of them.
+The page's own count of the first frame was 12.6 MB in one run and 6.7 in the next, and why is not known; the server had sent 17.5 MB in the first of them.
 
 ### On the finish's own branch, before the join
 
