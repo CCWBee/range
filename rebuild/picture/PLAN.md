@@ -315,6 +315,25 @@ were then set by eye against the concepts, with the old joined picture beside th
 - Grass and heath within a few hundred metres are darker, and land beyond about 2.5 km a little lighter. At .62 near the eye the fields away from the runway went almost black; it is .76.
 - Haze seen looking down takes its colour from a wider piece of sky. Read as narrowly as at the horizon, a short gap in the cloud laid an upright bright band over the land.
 
+## Working choices of the fourth pass, runway, views and aircraft
+
+Also open to a better reason. Where these differ from the section above, these are the ones in the code.
+
+- Between the runway's edges, water has its own pattern. It lies in the two tracks the wheels wear, about 8.6 m either side of the middle, with a fainter
+  one near each edge. Sheets with torn edges come from three scales of noise, the longest about 50 m along the runway and a metre or so across. The concrete between
+  is damp and matt. The older pattern still serves the aprons and taxiways, where the reflections were built on it.
+- Standing water is uneven in brightness. As one flat level it read as spilt paint. How much of the bright low sky it takes depends on the angle it
+  is seen at and no longer on distance.
+- The noise must run straight across the centre line. A separate offset for each side put a jump there, and that jump was the hard edge in the fire's reflection.
+- Under the threshold's bars the ground is held drier, so that the bars show. Paint beyond 45 to 130 m gets 5.6 times the light, neutral in colour,
+  and keeps its cover at a distance.
+- Joints vary in strength one by one, the ones across are weaker than the ones along, and water hides most of what lies under it. The shoulder's joints
+  are drawn no wider than they are.
+- The landing, ramp and bomb views are framed nearer their concepts. Only the staged views moved, not the camera that follows a flight.
+- Field lamps are smaller and dimmer, the green threshold bar most of all. Town lamps are unchanged.
+- The aircraft takes a third less light above 450 to 850 m. Height stands in for the cloud round it. The falling bomb has a pale nose and a brighter top.
+- Lit rooms run from dim to bright, and the lowest storey of a building is darker.
+
 ## Working choices of the fourth pass, clouds
 
 Also open to a better reason. Shape and placement only; the light in the cloud was not touched.
