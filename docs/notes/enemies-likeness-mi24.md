@@ -2,7 +2,8 @@
 
 Ten photographs on Wikimedia Commons were looked at on their pages, 24 December 2026. None was saved to disk, put in the repository or traced. A metre grid was laid
 over three of the side views on the page, set to the published 17.51 m between nose and fin tip and turned until the belly was level, and places and depths were read off it.
-The body's section shapes and everything between the places read are still by eye.
+About a dozen places along the top, the belly and the canopies were read this way, more than the table lists.
+The body's sections, its width along its length and everything between those places are still by eye. The figures for ours come from the module's own numbers, not from pictures of it.
 
 The scale holds: at 17.51 m from nose to fin tip, gun and air data boom left out, the first photograph puts the wheels 4.4 m apart fore and aft, which is
 the wheelbase usually given (that figure is from memory, not from a page). So the published length is the body's, without the gun or the boom.
@@ -14,7 +15,7 @@ Photograph figures are from the first photograph; the second, in flight, is give
 | Ratio | Photograph | Before | After |
 |---|---|---|---|
 | Nose to rotor shaft | .336 | .343 | .331 |
-| Rotor shaft to tail rotor shaft | .588, .618 | .614 | .605 |
+| Rotor shaft to tail rotor shaft | .588, .618 | .614 | .614, published |
 | Rotor plane above the belly | .199 | .190 | .200 |
 | Body depth at the mast | .170, .175 | .147 | .173 |
 | Boom's top above the belly, 6 m behind the shaft | .130 | .106 | .130 |
@@ -39,7 +40,7 @@ Photograph figures are from the first photograph; the second, in flight, is give
 
 | Ratio | Photograph | Before | After |
 |---|---|---|---|
-| Body width to span over the tip plates | .24 to .26 | .26 | .24 |
+| Body width to span over the tip plates | .24 to .26 | .27 | .25 |
 | Pilot's canopy width to body width | .66, about .59 allowing for its being nearer | .66 | .59 |
 | Filter dome to body width | .33, about .31 allowing the same | .27 | .30 |
 | Filter centres apart, to body width | .37, about .35 allowing the same | .51 | .38 |
@@ -60,8 +61,8 @@ Photograph figures are from the first photograph; the second, in flight, is give
 ## What a page and the tests need to know
 
 - `CHECK['length']` is now 18.43 m, boom tip to fin tip; `also` holds the published 17.51 m without the gun and boom. The far level has the gun but no boom, 18.16 m, checked to 0.4 per cent.
-- The hub is at z -0.20 and y 2.50, the tail rotor at y 2.50 and z 10.40. `main_rotor`, `tail_rotor`, `nozzle_exit`, `muzzles`, `beacons` and `fires` moved with the shape.
-- The shafts are 10.60 m apart. The published 21.35 m over both rotors gives 10.75, and the two photographs give 10.3 and 10.8. The model is 21.2 m over both, 0.7 per cent short.
+- The hub is at z -0.20 and y 2.50, the tail rotor at y 2.50 and z 10.55. `main_rotor`, `tail_rotor`, `nozzle_exit`, `muzzles`, `beacons` and `fires` moved with the shape.
+- The shafts stay 10.75 m apart, which the published 21.35 m over both rotors gives. The two photographs give 10.3 and 10.8.
 
 ## Still off
 

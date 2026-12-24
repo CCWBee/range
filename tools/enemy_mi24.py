@@ -88,7 +88,7 @@ HUB = np.array([.0, 2.50, -.20])                  # the main rotor: hub, shaft a
 SHAFT = np.array([math.sin(math.radians(2.5)), 1, -math.sin(math.radians(4.5))])
 SHAFT /= np.linalg.norm(SHAFT)
 RADIUS, BLADES, CHORD, FIRST = 8.65, 5, .58, 17.
-TAIL_HUB, TAIL_RADIUS = np.array([-.40, 2.50, 10.40]), 1.954
+TAIL_HUB, TAIL_RADIUS = np.array([-.40, 2.50, 10.55]), 1.954
 BREAK_BLADE = 2.75
 
 
@@ -431,7 +431,7 @@ def build(level):
     # The tip falls away aft to a point at the trailing edge.
     for y, lead, end, share in ((2.77, .04, 0., .80), (2.83, .10, .20, .55), (FIN_TOP, .26, .62, .25)):
         fin_rows.append((y, fin_le(y) + lead, END - end - fin_le(y) - lead, .09 * share + .015, 0))
-    fin = wing(fin_rows if level < 2 else fin_rows[:2] + fin_rows[-1:], ('fin', '_R'), skin, n(20, 8, 4), upright, True, caps=(FLAT + 'green',) * 2)
+    fin = wing(fin_rows if level < 2 else fin_rows[:3] + fin_rows[-1:], ('fin', '_R'), skin, n(20, 8, 4), upright, True, caps=(FLAT + 'green',) * 2)
     rows = [(x, plane_le(x), plane_chord(x), plane_chord(x) * .12, PLANE_Y) for x in n((.04, .22, .6, 1.1, 1.5), (.04, .3, 1.5), (.04, 1.55))]
     rows += [(x, plane_le(x) + .5 * plane_chord(x) * (1 - s), plane_chord(x) * s, plane_chord(x) * .12 * s ** 2, PLANE_Y) for x, s in ((1.60, .95), (PLANE_HALF, .72))[n(0, 0, 1):]]
     plane = wing(rows, ('plane', '_R'), skin, n(14, 6, 3), caps=(FLAT + 'green',) * 2)
