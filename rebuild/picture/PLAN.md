@@ -462,7 +462,9 @@ Open to a better reason. Where these differ from the fourth pass's runway sectio
 - Before the threshold water lies slab by slab in torn patches, each slab a step paler or darker, as on the concept's ramp. No threads there. Thin bands across were tried first and read as sideways motion.
 - From 560 to 820 m along, and under the threshold bars, the ground is drier. This and a thinner film brought the take-off runway down.
 - The shoulder's wet marks are stretched along the runway, and more of it shines, which lifted the ground left of the nose at landing.
-- The coarse noises that only stir the water's face lost two octaves each on the runway; nothing changed that could be seen, and the pattern costs no more than the old one.
+- The coarse noises that only stir the water's face lost two octaves each on the runway; nothing changed that could be seen.
+- Cost on a GTX 1660, median / 95th percentile, 300 frames, old and new in one job: landing 12.1 / 12.6 and 12.4 / 13.0 ms, ramp 12.6 / 14.2 and 13.0 / 13.8,
+  take-off 14.2 / 16.9 and 14.1 / 16.2. So up to 0.4 ms more at landing and on the ramp.
 
 | Mean brightness of 255 | Concept | Before | Now |
 | --- | --- | --- | --- |
@@ -472,10 +474,11 @@ Open to a better reason. Where these differ from the fourth pass's runway sectio
 | Take-off, runway on the right | 83 | 106 | 78 |
 | Take-off, far on the left | 80 | 104 | 93 |
 | Take-off, near on the right | 46 | 55 | 50 |
-| Ramp, runway beyond | 89 | 82 | 85 |
+| Ramp, runway beyond | 89 | 82 | 89 |
 | Ramp, apron on the left | 51 | 49 | 45 |
 
-Still weak: the shoulder's water is soft where the concept's is torn; the edge
+Still weak: at landing the pools are wider and paler than the concept's fine threads, and the ground left of the nose is still darker than it;
+take-off has none of its concept's gold beyond 60 m; the shoulder's water is soft where the concept's is torn; the edge
 lines have a saw tooth close to; the two aiming blocks are grey and flat.
 
 ## The long frames at take-off
