@@ -3,9 +3,10 @@
     python tools/enemy_tu95.py [--draft] [--out assets/enemies]
 
 Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
-them and which are by eye. Nothing here reads another model, a drawing or a picture. The tip of the refuelling probe is
-at z -24.565, the gun muzzles at 24.565, and the wheels are up. Both sides share one chart wherever nothing on it reads
-as writing, which doubles the texels on the wing.
+them and which are by eye; docs/notes/enemies-likeness-tu95.md gives the ratios taken by eye from photographs. Nothing
+here reads another model, a drawing or a picture. The tip of the refuelling probe is at z -24.565, the pod on top of the
+fin ends at 24.565, and the wheels are up. Both sides share one chart wherever nothing on it reads as writing, which
+doubles the texels on the wing.
 """
 import math
 
@@ -16,9 +17,10 @@ from enemy_shape import FLAT, body, box, common, curve, disc, even, join, loft, 
 from enemy_surface import RED, SOOT, STAIN, YELLOW, lettering, red_star, step, whirl, within
 
 NAME, ATLAS = 'tu95', 2048
-LENGTH, BARE, SPAN = 49.13, 47.70, 50.04          # with the refuelling probe, and without it
+LENGTH, BARE, SPAN = 49.13, 47.09, 50.04          # from the probe to the pod on the fin, and from the nose to it
 FRONT, BACK = -LENGTH / 2, LENGTH / 2
 NOSE = BACK - BARE
+GUNS = 23.30                                      # the muzzles stop short of the fin's pod
 
 # ---------------------------------------------------------------- finishes and materials
 
@@ -27,7 +29,7 @@ BASE = SKIN
 FINISHES = {  # flat finishes for small parts: linear colour, roughness, metalness
     'skin': SKIN, 'dark': ((.020, .021, .022), .7, .1), 'black': ((.004, .004, .005), .95, 0), 'steel': ((.10, .10, .105), .42, .8),
     'spinner': ((.36, .37, .38), .36, .7), 'hub': ((.09, .09, .095), .5, .6), 'pipe': ((.12, .095, .080), .62, .6), 'ember': ((.05, .035, .028), .8, .2),
-    'plastic': ((.30, .31, .30), .62, 0), 'red': ((.5, .02, .015), .3, 0), 'green': ((.01, .32, .06), .3, 0), 'white': ((.7, .7, .66), .25, 0),
+    'plastic': ((.30, .31, .30), .62, 0), 'pale': ((.60, .61, .58), .5, .02), 'red': ((.5, .02, .015), .3, 0), 'green': ((.01, .32, .06), .3, 0), 'white': ((.7, .7, .66), .25, 0),
     'casing': ((.20, .165, .13), .55, .6), 'hot': ((.075, .060, .050), .6, .5), 'primer': ((.17, .19, .075), .75, .1), 'farglass': ((.020, .027, .031), .12, .1),
 }
 GLOW = {'red': (1, .035, .02), 'green': (.02, 1, .16), 'white': (1, .93, .78), 'ember': (.115, .022, .005)}
@@ -43,56 +45,55 @@ SCORCHED = {'tu95': BURNT, 'tu95_lamp': {**BURNT, 'emissiveIntensity': 0}, 'tu95
 
 # ---------------------------------------------------------------- the body
 
-# Everything from the flight deck forward is set out from the nose, and stands this much further ahead of the wing.
-PLUG = -22.35 - NOSE
-ahead = lambda rows: [(r[0] - PLUG, *r[1:]) for r in rows]
+# The front is set out in metres behind the nose: top, foot, half width, the height of the widest place, and how square
+# the section is, 1 for an oval. The nose proper starts a little behind the radome under it, which is the foremost thing.
+aft = lambda rows: [(NOSE + r[0], *r[1:]) for r in rows]
+HULL = curve([*aft([(.24, -.10, -.25, .10, -.16, .9), (.27, .06, -.42, .34, -.18, .88), (.34, .22, -.66, .54, -.20, .85), (.50, .42, -.90, .76, -.24, .78), (.80, .62, -1.03, .95, -.27, .74), (1.2, .73, -1.14, 1.09, -.28, .72),
+                    (1.7, .80, -1.24, 1.21, -.27, .73), (2.1, .84, -1.32, 1.29, -.25, .76), (2.6, .87, -1.37, 1.35, -.21, .82), (3.3, .92, -1.41, 1.41, -.15, .93), (4.2, 1.12, -1.44, 1.44, -.08, .97), (5.1, 1.36, -1.45, 1.45, -.02, 1),
+                    (6.0, 1.45, -1.45, 1.45, 0, 1)]),
+              (6.5, 1.45, -1.45, 1.45, 0, 1), (10, 1.43, -1.36, 1.39, .035, 1), (13, 1.39, -1.13, 1.22, .13, 1), (15.5, 1.33, -.90, 1.02, .215, 1), (18, 1.22, -.66, .78, .28, .98), (20, 1.08, -.48, .67, .30, .94),
+              (21.4, .98, -.40, .61, .29, .92), (21.7, .92, -.36, .57, .28, .92), (21.95, .74, -.20, .44, .27, .92)])
+TAIL_CUT, WING_CUT, ENGINE_CUT = 11.6, 9.75, -10.08
+RADIUS = lambda z: (HULL(z)[..., 0] - HULL(z)[..., 1]) / 2
+CENTRE = lambda z: (HULL(z)[..., 0] + HULL(z)[..., 1]) / 2
 
-RADIUS = curve([*ahead([(-22.35, .03), (-22.32, .16), (-22.22, .32), (-22.0, .50), (-21.6, .71), (-20.9, .95), (-20.0, 1.155), (-19.0, 1.305), (-17.8, 1.41), (-16.4, 1.45)]), (8.5, 1.45),
-                (11.5, 1.39), (14.5, 1.25), (17.5, 1.06), (20.0, .895), (21.8, .79), (22.4, .70), (22.75, .52), (22.85, .38)])
-CENTRE = curve([*ahead([(-22.35, -.10), (-21.0, -.07), (-18.5, 0)]), (8.5, 0), (11.5, .055), (14.5, .185), (17.5, .345), (20.0, .47), (22.85, .52)])
-TAIL_CUT, WING_CUT, ENGINE_CUT = 11.6, 9.75, -6.02
+
+def rounded(v, top, foot, w, mid, p):
+    """Half a section with its widest place at `mid`, the parts above and below of their own depth."""
+    a = v * math.pi
+    s, c = np.maximum(np.sin(a), 0), np.cos(a)
+    return np.column_stack([w * s ** p, mid + np.where(c > 0, top - mid, mid - foot) * np.sign(c) * np.abs(c) ** p])
 
 
 def fuselage(z, v, grow=0.):
-    a = v * math.pi
-    r, cy = float(RADIUS(z)) + grow, float(CENTRE(z))
-    return np.column_stack([r * np.sin(a), cy + r * np.cos(a)])
+    top, foot, w, mid, p = HULL(z)
+    return rounded(v, top + grow, foot - grow, w + grow, mid, p)
 
 
-ROOF = curve(ahead([(-19.98, 1.06), (-19.75, 1.27), (-19.35, 1.62), (-19.0, 1.875), (-18.7, 1.985), (-18.2, 2.04), (-16.6, 2.03), (-15.2, 1.90), (-13.8, 1.69), (-12.4, 1.47), (-11.6, 1.36)]))
-CAB = curve(ahead([(-19.98, .42), (-19.75, .62), (-19.35, .83), (-19.0, .935), (-18.7, .99), (-18.2, 1.035), (-16.6, 1.04), (-15.2, .96), (-13.8, .78), (-12.4, .52), (-11.6, .34)]))
+# The flight deck: only the glass and its roof stand out of the body, which has the same height behind them.
+CAB_FROM, CAB_TO = NOSE + 3.25, NOSE + 5.95
+ROOF = curve(aft([(3.25, .84), (3.35, .93), (3.75, 1.23), (4.05, 1.43), (4.25, 1.51), (4.7, 1.56), (5.3, 1.53), (5.95, 1.38)]))
+CAB = curve(aft([(3.25, .62), (3.35, .72), (3.75, .90), (4.05, 1.0), (4.25, 1.05), (4.7, 1.12), (5.3, 1.13), (5.95, 1.02)]))
 
 
 def cabin(z, v):
-    """The flight deck standing up out of the body: nearly upright sides, a flat crown, a foot under the skin."""
-    top, w, sill = float(ROOF(z)), float(CAB(z)), .80
+    """Leaning sides, a rounded crown, and a foot under the skin."""
+    top, w, sill = float(ROOF(z)), float(CAB(z)), .62
     a = np.minimum(v / .85, 1) * math.pi / 2
-    x, y = w * np.sin(a) ** .62, sill + (top - sill) * np.cos(a) ** .55
+    x, y = w * np.sin(a) ** .80, sill + (top - sill) * np.cos(a) ** .72
     under = np.clip((v - .85) / .15, 0, 1)
-    return np.column_stack([x * (1 - under), np.where(under > 0, .72, y)])
+    return np.column_stack([x * (1 - under), np.where(under > 0, .55, y)])
 
 
-# The radome under the nose: half width and depth. It swells out of the body, so that the two meet in a shallow hollow.
-CHIN = curve(ahead([(-22.12, .10, -.30), (-22.0, .25, -.52), (-21.85, .42, -.80), (-21.6, .62, -1.10), (-21.2, .84, -1.42), (-20.4, 1.06, -1.77), (-19.4, 1.15, -1.92), (-18.3, 1.12, -1.87),
-                    (-17.2, .98, -1.66), (-16.3, .72, -1.46), (-15.6, .40, -1.30)]))
+# The radome: as wide as the body, blunt, flat across the bottom, and gone two metres back.
+CHIN_TO = 2.12
+CHIN = curve(aft([(0, -.43, -.50, .05, -.46, .70), (.03, -.36, -.63, .27, -.47, .70), (.10, -.28, -.76, .48, -.47, .70), (.25, -.19, -.89, .70, -.46, .70), (.50, -.03, -1.0, .90, -.44, .70), (.90, .10, -1.12, 1.08, -.41, .70),
+                  (1.4, .18, -1.23, 1.21, -.37, .71), (CHIN_TO, .24, -1.345, 1.315, -.28, .74)]))
+chin = lambda z, v: rounded(v, *CHIN(z))
 
 
-def chin(z, v):
-    a = v * math.pi
-    w, low = CHIN(z)
-    r, cy = float(RADIUS(z)), float(CENTRE(z))
-    # Rays from the body's own middle: out to the body, and out to an ellipse that holds that middle.
-    top = cy + min(.12, .5 * r)
-    h, mid = (top - low) / 2, (top + low) / 2 - cy
-    s, c = np.sin(a) / w, np.cos(a) / h
-    q, b, k = s * s + c * c, -c * mid / h, (mid / h) ** 2 - 1
-    far = (-b + np.sqrt(np.maximum(b * b - q * k, 0))) / q
-    soft = min(.10, .2 * r)
-    both = soft * np.logaddexp(far / soft, r / soft) - .036
-    return np.column_stack([both * np.sin(a), cy + both * np.cos(a)])
-
-
-GUNNER = curve([(20.7, .20, 1.33), (21.1, .40, 1.50), (21.6, .52, 1.62), (22.2, .55, 1.64), (22.7, .53, 1.52), (23.0, .48, 1.30), (23.1, .42, 1.10)])
+# The gunner's place and the root of the tailplane: one narrow deck on top of the tapering body.
+GUNNER = curve([(14.4, .10, 1.25), (15.2, .34, 1.52), (16.4, .50, 1.72), (18.0, .55, 1.80), (20.6, .55, 1.80), (21.2, .53, 1.76), (21.45, .50, 1.66), (21.8, .45, 1.32), (22.05, .40, 1.02)])
 
 
 def gunner(z, v):
@@ -103,14 +104,14 @@ def gunner(z, v):
 
 # ---------------------------------------------------------------- the wing: the published area and span fix its mean chord
 
-INNER_X, OUTER_X = 6.275, 12.80
-KINK, ROOT, MID, TIP = INNER_X, 9.0, 7.30, 2.63
-LEAD = math.tan(math.radians(35)) + .25 * (MID - TIP) / (SPAN / 2 - KINK)
-APEX = -8.60
+INNER_X, OUTER_X = 6.275, 12.30
+KINK, ROOT, MID, TIP = INNER_X, 9.0, 7.35, 2.50
+LEAD = .74
+APEX = -12.50
 wing_le = lambda x: APEX + LEAD * np.asarray(x, float)
 wing_chord = lambda x: np.interp(x, [0, KINK, SPAN / 2], [ROOT, MID, TIP])
 wing_te = lambda x: wing_le(x) + wing_chord(x)
-wing_y = lambda x: .34 - .036 * x + .0011 * x * x
+wing_y = lambda x: .42 - .040 * x + .0009 * x * x
 wing_thick = lambda x: wing_chord(x) * (.128 - .0016 * x)
 FENCES = (8.35, 15.6, 20.2)
 
@@ -119,7 +120,7 @@ def wing_rows(xs):
     rows = []
     for x in xs:
         k = max(0., 1 - max(0., x - 1.42) / 1.0) ** 2
-        rows.append((x, float(wing_le(x)) - .35 * k, float(wing_chord(x)) + .75 * k, float(wing_thick(x)) + .14 * k, wing_y(x)))
+        rows.append((x, float(wing_le(x)) - .35 * k, float(wing_chord(x)) + .55 * k, float(wing_thick(x)) + .14 * k, wing_y(x)))
     for x, share in ((24.80, .965), (24.93, .89), (25.0, .76), (SPAN / 2, .55)):
         c = float(wing_chord(x))
         rows.append((x, float(wing_le(x)) + c * (1 - share) * .55, c * share, float(wing_thick(x)) * share ** 1.5, wing_y(x)))
@@ -138,17 +139,17 @@ def fence(x, material, coarse=False):
 
 # ---------------------------------------------------------------- the nacelles: run back from the lip, half width, up, down, rise
 
-AXIS_Y = -.16
-LIPS = {'in': -7.66, 'out': -2.56}
-PLANES = {'in': (-8.85, -8.15), 'out': (-3.75, -3.05)}          # the two propellers of each engine
+AXIS = {'in': -.48, 'out': -.36}
+LIPS = {'in': -11.72, 'out': -7.98}
+PLANES = {k: (round(v - 1.19, 3), round(v - .49, 3)) for k, v in LIPS.items()}          # the two propellers of each engine
 CENTRES = {'in': INNER_X, 'out': OUTER_X}
-SWELL = {
-    'in': curve([(0, .765, .765, 1.07, 0), (.03, .80, .80, 1.105, 0), (.12, .835, .83, 1.14, 0), (.6, .90, .87, 1.19, 0), (1.6, .955, .895, 1.23, 0), (3.6, .985, .88, 1.25, 0), (6.2, 1.0, .78, 1.25, 0),
-                 (9.0, .99, .70, 1.17, .02), (11.2, .88, .60, .93, .07), (13.0, .65, .45, .62, .13), (14.6, .34, .25, .30, .18), (15.4, .10, .08, .08, .20)]),
-    'out': curve([(0, .765, .765, 1.07, 0), (.03, .80, .80, 1.105, 0), (.12, .835, .83, 1.14, 0), (.6, .895, .865, 1.18, 0), (1.6, .93, .88, 1.20, 0), (3.4, .92, .82, 1.18, 0), (5.0, .82, .60, 1.05, 0),
-                  (6.6, .58, .32, .72, 0), (7.9, .26, .12, .33, 0), (8.6, .03, .02, .06, 0)]),
+SWELL = {  # the inner one ends in a blunt bullet that holds the wheels
+    'in': curve([(0, .655, .665, .80, 0), (.03, .69, .70, .83, 0), (.12, .72, .73, .86, 0), (.6, .76, .77, .91, 0), (1.6, .785, .80, .94, 0), (3.6, .80, .80, .97, 0), (6.2, .86, .76, 1.02, 0),
+                 (9.0, .91, .72, 1.01, -.02), (11.2, .89, .70, .94, -.06), (12.8, .80, .62, .80, -.10), (13.9, .64, .50, .62, -.13), (14.6, .45, .36, .43, -.15), (14.95, .28, .23, .26, -.15), (15.09, .14, .12, .13, -.15), (15.13, .05, .04, .05, -.15)]),
+    'out': curve([(0, .655, .665, .80, 0), (.03, .69, .70, .83, 0), (.12, .72, .73, .86, 0), (.6, .755, .765, .91, 0), (1.6, .775, .79, .94, 0), (4.2, .78, .76, .95, 0), (5.9, .70, .58, .86, 0),
+                  (7.4, .50, .32, .60, 0), (8.7, .23, .12, .28, 0), (9.4, .03, .02, .06, 0)]),
 }
-RUN = {'in': 15.4, 'out': 8.6}
+RUN = {'in': 15.13, 'out': 9.4}
 
 
 def nacelle(which, grow=0.):
@@ -158,7 +159,7 @@ def nacelle(which, grow=0.):
         w, up, down, rise = SWELL[which](z - lip)
         a = v * math.tau
         c = np.cos(a)
-        out = np.column_stack([x + (w + grow) * np.sin(a), AXIS_Y + rise + np.where(c > 0, up + grow, down + grow) * c])
+        out = np.column_stack([x + (w + grow) * np.sin(a), AXIS[which] + rise + np.where(c > 0, up + grow, down + grow) * c])
         out[v == 1] = out[0]
         return out
     return section
@@ -173,18 +174,18 @@ def exhausts(which, sides):
     x, z = CENTRES[which], LIPS[which] + 2.30
     out, holes = [], []
     for s in (-1, 1):
-        f = shear(x, z, s * .30)
-        out.append(tube([(z, .10, .14), (z + .25, .17, .24), (z + .7, .215, .315), (z + 1.35, .225, .33), (z + 1.62, .215, .315)][::1 if sides > 8 else 2], FLAT + 'pipe', NAME, x + s * .76, AXIS_Y - .37, sides, caps=(FLAT + 'pipe',) * 2).moved(f))
-        holes.append(tube([(z + 1.02, .165, .265), (z + 1.70, .185, .285)], FLAT + 'pipe', NAME, x + s * .76, AXIS_Y - .37, sides, caps=(FLAT + 'ember', FLAT + 'pipe')).moved(f))
+        f = shear(x, z, s * .12)
+        out.append(tube([(z, .10, .14), (z + .25, .17, .24), (z + .7, .215, .315), (z + 1.35, .225, .33), (z + 1.62, .215, .315)][::1 if sides > 8 else 2], FLAT + 'pipe', NAME, x + s * .58, AXIS[which] - .35, sides, caps=(FLAT + 'pipe',) * 2).moved(f))
+        holes.append(tube([(z + 1.02, .165, .265), (z + 1.70, .185, .285)], FLAT + 'pipe', NAME, x + s * .58, AXIS[which] - .35, sides, caps=(FLAT + 'ember', FLAT + 'pipe')).moved(f))
     return out, holes
 
 
 def spinner(which, level):
     """The nose of the propeller: it is the same all the way round, so it stays with the engine and need not turn."""
     a, b = PLANES[which]
-    rows = [(a - 1.02, .035), (a - .98, .11), (a - .85, .22), (a - .62, .335), (a - .34, .425), (a - .02, .485), (a + .33, .525), (a + .35, .505), (a + .37, .505), (a + .39, .530), (b + .28, .555), (b + .40, .55), (LIPS[which] + 1.28, .50)]
+    rows = [(a - 1.02, .035), (a - .98, .11), (a - .85, .22), (a - .62, .335), (a - .34, .425), (a - .02, .465), (a + .33, .49), (a + .35, .47), (a + .37, .47), (a + .39, .495), (b + .28, .505), (b + .40, .50), (LIPS[which] + 1.28, .46)]
     rows = rows if level == 0 else [rows[k] for k in (0, 2, 4, 5, 9, 12)] if level == 1 else [rows[k] for k in (0, 5, 12)]
-    return tube(rows, FLAT + 'spinner', NAME, CENTRES[which], AXIS_Y, (18, 8, 4)[level], caps=(FLAT + 'spinner', FLAT + 'black'), crease=40)
+    return tube(rows, FLAT + 'spinner', NAME, CENTRES[which], AXIS[which], (18, 8, 4)[level], caps=(FLAT + 'spinner', FLAT + 'black'), crease=40)
 
 
 BLADE = 2.80
@@ -207,7 +208,7 @@ def blades(which, level, side):
                 t = math.radians(float(turn(s[0])))
                 # Along the chord and across it: round the circle, and aft along the shaft.
                 u, w = hand * z * math.cos(t) - across * math.sin(t), z * math.sin(t) + hand * across * math.cos(t)
-                return np.stack([side * CENTRES[which] + s * math.cos(a) - u * math.sin(a), AXIS_Y + s * math.sin(a) + u * math.cos(a), plane + w], -1)
+                return np.stack([side * CENTRES[which] + s * math.cos(a) - u * math.sin(a), AXIS[which] + s * math.sin(a) + u * math.cos(a), plane + w], -1)
             one = wing(rows, ('blade', ''), NAME, (7, 3)[level], place, caps=(FLAT + 'hub',) * 2)
             out = one if out is None else out + one
     return out
@@ -216,7 +217,7 @@ def blades(which, level, side):
 def blur(which, level, side):
     out = None
     for plane in PLANES[which] if level < 2 else [sum(PLANES[which]) / 2]:
-        one = disc((side * CENTRES[which], AXIS_Y, plane), BLADE, (40, 14, 8)[level], 'tu95_disc')
+        one = disc((side * CENTRES[which], AXIS[which], plane), BLADE, (40, 14, 8)[level], 'tu95_disc')
         out = one if out is None else out + one
     return out
 
@@ -224,19 +225,18 @@ def blur(which, level, side):
 # ---------------------------------------------------------------- the tail
 
 FIN_TOP, FIN_FOOT = 8.30, 1.20
-fin_chord = lambda y: 8.30 + (3.0 - 8.30) * (y - FIN_FOOT) / (FIN_TOP - FIN_FOOT)
-fin_le = lambda y: 14.35 + math.tan(math.radians(40)) * (y - FIN_FOOT) - .25 * fin_chord(y)
+fin_chord = lambda y: 7.70 + (3.0 - 7.70) * (y - FIN_FOOT) / (FIN_TOP - FIN_FOOT)
+fin_le = lambda y: 16.05 + math.tan(math.radians(40)) * (y - FIN_FOOT) - .25 * fin_chord(y)
 fin_te = lambda y: fin_le(y) + fin_chord(y)
-DORSAL = 3.0
-PLANE_HALF, PLANE_Y = 7.39, .98
-plane_chord = lambda x: 4.95 + (2.15 - 4.95) * x / PLANE_HALF
-plane_le = lambda x: 15.85 + math.tan(math.radians(40)) * x - .25 * plane_chord(x)
-
-
-def fin_front(y):
-    """The leading edge with the long low fillet that runs into the spine."""
-    k = np.clip((DORSAL - y) / (DORSAL - 1.40), 0, 1.3)
-    return fin_le(y) - 3.9 * k ** 1.25
+# The fillet: a blunt mouth on the spine, a long gentle rise, and a short bend into the leading edge.
+FILLET = curve([(1.30, 10.50), (1.62, 10.54), (1.74, 10.75), (2.05, 12.35), (2.35, 13.95), (2.58, 14.95), (2.85, 15.72), (3.20, float(fin_le(3.20)))])
+fin_front = lambda y: float(FILLET(y)) if y < 3.20 else float(fin_le(y))
+PLANE_HALF = 7.39
+plane_y = lambda x: 1.60 + .052 * x
+plane_chord = lambda x: 5.0 + (2.10 - 5.0) * x / PLANE_HALF
+plane_le = lambda x: 16.36 + math.tan(math.radians(40)) * x - .25 * plane_chord(x)
+FIN_POD = [(21.9, .05, .05), (22.25, .14, .16), (22.9, .19, .23), (24.0, .19, .23), (24.40, .15, .19), (24.53, .08, .10), (BACK, .03, .04)]
+RADAR = [(20.2, .12, .10), (20.7, .28, .24), (21.3, .34, .30), (22.15, .35, .31), (22.36, .31, .27), (22.42, .20, .17)]
 
 
 def lamp(centre, radii, finish, sides=10):
@@ -250,10 +250,10 @@ def build(level):
     n = lambda *counts: counts[level]
     skin = NAME
     # The body and all that grows from it, starboard half.
-    stations = even(NOSE, 22.85, n(80, 22, 6), [(NOSE, .5, 9), (NOSE + 1.8, 1.8, 2.), (22.6, .5, 6), (16, 6, .5)])
-    hull = body(fuselage, stations, 'body_R', skin, n(22, 8, 4), caps=(FLAT + 'plastic', FLAT + 'dark'), straight=True)
-    cab = body(cabin, even(-19.98 - PLUG, -11.6 - PLUG, n(34, 9, 4), [(-19.3 - PLUG, .7, 3.)]), 'cabin', skin, np.concatenate([np.linspace(0, .85, n(17, 8, 4)), [1]]), caps=(FLAT + 'skin',) * 2)
-    beard = body(chin, even(-22.12 - PLUG, -15.6 - PLUG, n(34, 7, 3), [(-22.0 - PLUG, .5, 3)]), 'radome', skin, n(26, 7, 3), caps=(FLAT + 'plastic',) * 2)
+    stations = even(NOSE + .24, 21.95, n(76, 20, 6), [(NOSE + .24, .35, 9), (NOSE + 2.4, 2.2, 2.), (21.8, .5, 5), (16, 6, .5)])
+    hull = body(fuselage, stations, 'body_R', skin, n(22, 8, 4), caps=(FLAT + 'pale', FLAT + 'dark'), straight=True)
+    cab = body(cabin, even(CAB_FROM, CAB_TO, n(22, 8, 4), [(CAB_FROM + .5, .5, 1.5)]), 'cabin', skin, np.concatenate([np.linspace(0, .85, n(17, 8, 4)), [1]]), caps=(FLAT + 'skin',) * 2)
+    beard = body(chin, even(NOSE, NOSE + CHIN_TO, n(22, 7, 3), [(NOSE, .25, 5)]), 'radome', skin, n(26, 8, 4), caps=(FLAT + 'pale',) * 2)
     xs = n((.9, 1.42, 1.6, 1.85, 2.1, 2.42, 3.4, 4.6, 5.6, 6.275, 7.2, 8.35, 9.4, 10.6, 12.0, 13.6, 15.6, 17.8, 20.2, 22.4, 24.0, 24.55), (.9, 1.5, 2.42, 6.275, 9.4, 12.8, 18, 24.5), (.9, 6.275, 24.5))
     rows = wing_rows(xs)
     if level:
@@ -261,18 +261,18 @@ def build(level):
     lift = wing(rows, ('wing', ''), skin, n(26, 8, 3), caps=(FLAT + 'skin',) * 2)
     upright = lambda s, a, z: np.stack([a, s, z], -1)
     fin_rows = []
-    for y in n((.75, 1.25, 1.5, 1.8, 2.1, 2.45, 2.8, 3.2, 4.0, 5.0, 6.0, 7.0, 7.85, 8.08), (.75, 1.4, 1.9, 2.5, 3.1, 5.4, 8.05), (.75, 1.4, 3.0, 8.2)):
+    for y in n((.75, 1.30, 1.62, 1.74, 2.05, 2.35, 2.6, 2.85, 3.2, 4.0, 5.5, 7.0, 7.85, 8.08), (.75, 1.62, 1.74, 2.35, 2.75, 3.2, 8.05), (.75, 1.62, 2.6, 8.2)):
         le = float(fin_front(y))
-        fin_rows.append((y, le, fin_te(y) - le, fin_chord(y) * .10 + .10 * max(0, 1 - (y - .75) / 1.0) ** 2, 0))
+        fin_rows.append((y, le, fin_te(y) - le, fin_chord(y) * .095 + .10 * max(0, 1 - (y - .75) / 1.0) ** 2, 0))
     for y, share in ((8.20, .95), (8.27, .84), (FIN_TOP, .64)):
         c = fin_chord(y)
         fin_rows.append((y, fin_te(y) - c * share - .02, c * share, c * .10 * share ** 1.6, 0))
     fin = wing(fin_rows if level == 0 else fin_rows[:-3] + fin_rows[-1:], ('fin', ''), skin, n(24, 9, 4), upright, True, caps=(FLAT + 'skin',) * 2)
-    tail_rows = [(x, plane_le(x) - .25 * max(0, 1 - (x - .9) / .9) ** 2, plane_chord(x) + .30 * max(0, 1 - (x - .9) / .9) ** 2, plane_chord(x) * .105 + .07 * max(0, 1 - (x - .9) / .9) ** 2, PLANE_Y)
-                 for x in n((.45, .9, 1.15, 1.4, 1.8, 2.8, 4.2, 5.6, 6.8, 7.12), (.45, 1.1, 1.8, 7.05), (.45, 7.1))]
-    tail_rows += [(x, plane_le(x) + plane_chord(x) * (1 - s) * .5, plane_chord(x) * s, plane_chord(x) * .105 * s ** 1.5, PLANE_Y) for x, s in ((7.26, .94), (7.35, .80), (PLANE_HALF, .58))[n(0, 1, 2):]]
+    tail_rows = [(x, plane_le(x) - .25 * max(0, 1 - (x - .9) / .9) ** 2, plane_chord(x) + .30 * max(0, 1 - (x - .9) / .9) ** 2, plane_chord(x) * .105 + .07 * max(0, 1 - (x - .9) / .9) ** 2, plane_y(x))
+                 for x in n((.12, .9, 1.15, 1.4, 1.8, 2.8, 4.2, 5.6, 6.8, 7.12), (.12, 1.1, 1.8, 7.05), (.12, 7.1))]
+    tail_rows += [(x, plane_le(x) + plane_chord(x) * (1 - s) * .5, plane_chord(x) * s, plane_chord(x) * .105 * s ** 1.5, plane_y(x)) for x, s in ((7.26, .94), (7.35, .80), (PLANE_HALF, .58))[n(0, 1, 2):]]
     plane = wing(tail_rows, ('plane', ''), skin, n(20, 7, 3), caps=(FLAT + 'skin',) * 2)
-    aft = body(gunner, n((20.7, 20.9, 21.1, 21.35, 21.6, 21.9, 22.2, 22.45, 22.7, 22.87, 23.0, 23.1), (20.7, 21.1, 21.6, 22.3, 22.75, 23.1), (20.7, 21.6, 23.1)), 'gunner', skin, n(18, 7, 3), caps=(FLAT + 'skin', FLAT + 'dark'))
+    aft = body(gunner, n((14.4, 14.8, 15.2, 15.8, 16.4, 17.6, 19.2, 20.6, 21.2, 21.45, 21.6, 21.8, 22.05), (14.4, 15.2, 16.4, 20.6, 21.45, 22.05), (14.4, 16.4, 21.3, 22.05)), 'gunner', skin, n(18, 7, 3), caps=(FLAT + 'skin', FLAT + 'dark'))
     whole = join(hull, cab, lift, fin, plane, aft) if level == 2 else join(hull, cab, beard, lift, fin, plane, aft)
     # The engines. Each nacelle is one skin with the wing; air goes in round the spinner and through the slot under it.
     for which in ('in', 'out'):
@@ -281,18 +281,20 @@ def build(level):
         whole = join(whole, body(nacelle(which), zs, 'nacelle_' + which, skin, n(28, 8, 4), half=False, caps=(FLAT + 'skin',) * 2))
         if level == 2:
             continue
-        ring = tube([(lip - .1, .735), (lip + .02, .705), (lip + .12, .68), (lip + .5, .69), (lip + 1.2, .72)][::n(1, 2)], FLAT + 'dark', skin, x, AXIS_Y, n(28, 10), caps=(FLAT + 'black',) * 2)
-        slot = tube([(lip - .1, .47, .125), (lip + .04, .45, .11), (lip + .75, .45, .12)][::n(1, 2)], FLAT + 'dark', skin, x, AXIS_Y - .905, n(20, 6), caps=(FLAT + 'black',) * 2)
+        whole = join(whole, tube([(lip + 1.15, .14, .10), (lip + 1.2, .22, .16), (lip + 1.7, .25, .19), (lip + 2.6, .20, .15), (lip + 3.1, .06, .05)][::n(1, 2)], FLAT + 'skin', skin, x, AXIS[which] - .97, n(14, 6), caps=(FLAT + 'black', FLAT + 'skin')))
+        ring = tube([(lip - .1, .635), (lip + .02, .605), (lip + .12, .585), (lip + .5, .595), (lip + 1.2, .62)][::n(1, 2)], FLAT + 'dark', skin, x, AXIS[which], n(28, 10), caps=(FLAT + 'black',) * 2)
+        slot = tube([(lip - .1, .36, .095), (lip + .04, .34, .08), (lip + .75, .34, .09)][::n(1, 2)], FLAT + 'dark', skin, x, AXIS[which] - .70, n(20, 6), caps=(FLAT + 'black',) * 2)
         pipes, bores = exhausts(which, n(14, 6))
         whole = minus(join(minus(whole, ring, slot), *pipes), *bores)
     small = shape.Pieces()
-    probe = lambda p: (p.rod('probe', 'skin', (0, .60, NOSE + 1.35), (0, .86, -24.12), .10, n(14, 8, 4), end=.078),
-                       p.rod('probe tip', 'steel', (0, .855, -24.08), (0, .872, FRONT), .105, n(14, 8, 4), end=.05))
+    probe = lambda p: (p.rod('probe', 'dark', (0, .80, NOSE + 3.3), (0, .87, -24.12), .15, n(14, 8, 4), end=.085),
+                       p.rod('probe tip', 'steel', (0, .869, -24.08), (0, .872, FRONT), .11, n(14, 8, 4), end=.05))
+    pod = tube(FIN_POD[::n(1, 2, 3)], FLAT + 'pale', skin, 0, 8.09, n(16, 8, 4), caps=(FLAT + 'pale',) * 2)
     if level == 2:
         probe(small)
-        small.rod('gun', 'steel', (0, .42, 22.6), (0, .42, BACK), .16, 4, end=.08)
+        small.rod('gun', 'steel', (0, .32, 21.7), (0, .32, GUNS), .40, 4, end=.06)
         lids = pieces(small, skin)
-        whole = whole.whole() + beard.whole() + lids
+        whole = whole.whole() + beard.whole() + lids + pod
         for which in ('in', 'out'):
             one = spinner(which, 2)
             whole = whole + one + one.mirrored()
@@ -310,7 +312,7 @@ def build(level):
     cells = lambda a, b: (a, b) if level == 0 else (max(2, a // 6), max(3, b // 8))
     outer = tear(0, WING_CUT, (-4, -14), (3.5, 16), 28, 'torn_wing', skin, 21, .34, cells(12, 78))
     aft = join(tear(2, TAIL_CUT, (-1.6, -2.6), (2.0, 4.2), 27, 'torn_tail', skin, 22, .40, cells(16, 30)), box((-1.6, -3, 14.0), (9, 10, 26.5), FLAT + 'dark', skin))
-    engine = tear(2, ENGINE_CUT, (INNER_X - 1.5, -2.2), (INNER_X + 1.5, 1.6), -13, 'torn_engine', skin, 23, .13, cells(16, 20))
+    engine = tear(2, ENGINE_CUT, (INNER_X - 1.5, -2.2), (INNER_X + 1.5, 1.6), -14.5, 'torn_engine', skin, 23, .13, cells(16, 20))
     wing_part, rest = common(whole, outer), minus(whole, outer)
     tail_part, rest = common(rest, aft), minus(rest, aft)
     engine_part, body_part = common(rest, engine), minus(rest, engine)
@@ -323,10 +325,10 @@ def build(level):
     hollow = lambda a, b: body(lambda z, v: fuselage(z, v, -.075), [a, (a + b) / 2, b], 'torn_shell', skin, np.linspace(0, 1, n(17, 7)), caps=('torn_deck',) * 2)
     tail_part = minus(tail_part, hollow(TAIL_CUT - .5, TAIL_CUT + 1.8))
     body_part = minus(body_part, hollow(TAIL_CUT - 1.9, TAIL_CUT + .5))
-    pod = lambda a, b: body(nacelle('in', -.05), [a, (a + b) / 2, b], 'torn_pod', skin, n(24, 9), half=False, caps=('torn_wall',) * 2)
-    engine_part = minus(engine_part, pod(ENGINE_CUT - .30, ENGINE_CUT + .30))
-    body_part = minus(body_part, pod(ENGINE_CUT - .30, ENGINE_CUT + .42))
-    core = lambda rows, finish: tube(rows, FLAT + finish, skin, INNER_X, AXIS_Y, n(20, 8), caps=(FLAT + 'hot', FLAT + 'casing'), crease=30)
+    bay = lambda a, b: body(nacelle('in', -.05), [a, (a + b) / 2, b], 'torn_pod', skin, n(24, 9), half=False, caps=('torn_wall',) * 2)
+    engine_part = minus(engine_part, bay(ENGINE_CUT - .30, ENGINE_CUT + .30))
+    body_part = minus(body_part, bay(ENGINE_CUT - .30, ENGINE_CUT + .42))
+    core = lambda rows, finish: tube(rows, FLAT + finish, skin, INNER_X, AXIS['in'], n(20, 8), caps=(FLAT + 'hot', FLAT + 'casing'), crease=30)
     # The turbine's casing stands out of the wing; the gearbox behind the propellers has gone with them.
     body_part = body_part + core([(ENGINE_CUT - .22, .40), (ENGINE_CUT - .02, .43), (ENGINE_CUT, .52), (ENGINE_CUT + .12, .52), (ENGINE_CUT + .14, .46), (ENGINE_CUT + .55, .47)], 'casing')
     engine_part = engine_part + core([(ENGINE_CUT - .5, .50), (ENGINE_CUT - .10, .47), (ENGINE_CUT - .06, .36), (ENGINE_CUT + .10, .30)], 'casing')
@@ -357,25 +359,35 @@ def build(level):
     probe(p)
     if level == 0:
         for s in (-1, 1):
-            p.rod('pitot mast', 'skin', (s * 1.14, .10, -19.6 - PLUG), (s * 1.42, .06, -19.75 - PLUG), .035, 8)
-            p.rod('pitot', 'steel', (s * 1.42, .06, -19.62 - PLUG), (s * 1.42, .06, -20.35 - PLUG), .024, 8, end=.014)
-            p.ellipsoid('blister', 'plastic', (s * 1.36, .42, -12.6 - PLUG), (.24, .30, .95), 14, 8)
-            p.ellipsoid('blister', 'plastic', (s * 1.16, .62, 9.4), (.36, .30, 1.0), 14, 8)
-        for z, h in ((-10.4, .42), (-3.2, .34), (3.4, .46)):
+            p.rod('pitot mast', 'skin', (s * 1.25, .30, NOSE + 5.0), (s * 1.60, .28, NOSE + 4.85), .035, 8)
+            p.rod('pitot', 'steel', (s * 1.60, .28, NOSE + 4.98), (s * 1.60, .28, NOSE + 4.25), .024, 8, end=.014)
+            p.ellipsoid('blister', 'plastic', (s * 1.34, .55, NOSE + 10.9), (.12, .10, .42), 12, 6)
+            p.ellipsoid('blister', 'plastic', (s * 1.40, -.05, NOSE + 11.0), (.13, .11, .34), 12, 6)
+            p.ellipsoid('blister', 'plastic', (s * 1.36, .30, 8.5), (.22, .22, .42), 12, 6)
+            p.rod('conduit', 'skin', (s * 1.345, -.44, NOSE + 3.5), (s * 1.375, -.44, NOSE + 10.9), .075, 8)
+            p.rod('conduit', 'skin', (s * 1.345, -.52, 1.5), (s * 1.335, -.48, 8.6), .06, 8)
+        # A narrow raised box along the spine ahead of the wing.
+        p.loft('spine box', 'skin', [[(-w, 1.36, z), (w, 1.36, z), (w * .8, top, z), (-w * .8, top, z)] for z, w, top in ((-13.4, .34, 1.66), (-8.9, .34, 1.60), (-8.7, .32, 1.52))], smooth=False)
+        for z, h in ((-16.55, .42), (-5.2, .34), (3.0, .46)):
             p.loft('blade aerial', 'plastic', [[(-.018, 1.40, z - .24), (.018, 1.40, z - .24), (.018, 1.40, z + .26), (-.018, 1.40, z + .26)], [(-.010, 1.44 + h, z + .10), (.010, 1.44 + h, z + .10), (.010, 1.44 + h, z + .30), (-.010, 1.44 + h, z + .30)]], smooth=False)
-        for z, h in ((-14.2 - PLUG, .36), (-9.0, .30), (6.8, .40)):
-            p.loft('blade aerial', 'plastic', [[(-.018, -1.40, z - .22), (.018, -1.40, z - .22), (.018, -1.40, z + .24), (-.018, -1.40, z + .24)], [(-.010, -1.44 - h, z + .10), (.010, -1.44 - h, z + .10), (.010, -1.44 - h, z + .28), (-.010, -1.44 - h, z + .28)]], smooth=False)
-        p.ellipsoid('sextant', 'farglass', (0, 1.42, -9.1), (.24, .17, .26), 14, 8)
-        p.ellipsoid('belly fairing', 'plastic', (0, -1.38, -11.6), (.42, .30, 1.1), 16, 8)
+        for z, h in ((NOSE + 2.9, .34), (-10.0, .30), (5.2, .40)):
+            p.loft('blade aerial', 'plastic', [[(-.018, -1.34, z - .22), (.018, -1.34, z - .22), (.018, -1.34, z + .24), (-.018, -1.34, z + .24)], [(-.010, -1.42 - h, z + .10), (.010, -1.42 - h, z + .10), (.010, -1.42 - h, z + .28), (-.010, -1.42 - h, z + .28)]], smooth=False)
+        p.ellipsoid('sextant', 'farglass', (0, 1.44, -14.0), (.20, .16, .22), 14, 8)
+        p.ellipsoid('belly fairing', 'plastic', (0, -1.38, -12.6), (.42, .20, .9), 16, 8)
     front = front + pieces(p, skin) + lamp((0, 1.47, -6.4), (.09, .10, .13), 'red', n(12, 6)) + lamp((0, -1.47, -1.6), (.09, .10, .13), 'red', n(12, 6))
     p = shape.Pieces()
-    p.ellipsoid('turret', 'dark', (0, .42, 22.86), (.44, .40, .52), n(20, 8), n(12, 5))
-    p.ellipsoid('tail radar', 'plastic', (0, 1.72, 21.55), (.30, .24, .95), n(16, 8), n(10, 5))
+    if level == 0:
+        p.ellipsoid('belly radar', 'plastic', (0, -.47, 21.1), (.26, .20, .55), 14, 7)
+        p.loft('belly aerial', 'plastic', [[(-.03, -.66, 16.7), (.03, -.66, 16.7), (.03, -.66, 17.3), (-.03, -.66, 17.3)], [(-.02, -1.12, 17.0), (.02, -1.12, 17.0), (.02, -1.12, 17.3), (-.02, -1.12, 17.3)]], smooth=False)
+        for s in (-1, 1):
+            p.ellipsoid('tail pod', 'pale', (s * .66, -.12, 21.2), (.15, .15, .50), 12, 7)
     for s in (-1, 1):
-        p.rod('gun sleeve', 'dark', (s * .155, .42, 23.1), (s * .155, .42, 23.78), .085, n(12, 6), end=.07)
-        for y in (.385, .455):
-            p.rod('barrel', 'steel', (s * .155, y, 23.7), (s * .155, y, BACK), .028, n(8, 4))
-    tail = tail + pieces(p, skin) + lamp((0, 8.02, float(fin_te(8.02)) + .01), (.03, .07, .06), 'white', n(10, 6))
+        p.rod('gun sleeve', 'dark', (s * .155, .32, 22.3), (s * .155, .32, 22.78), .085, n(12, 6), end=.07)
+        for y in (.285, .355):
+            p.rod('barrel', 'steel', (s * .155, y, 22.7), (s * .155, y, GUNS), .028, n(8, 4))
+    radar = tube(RADAR[::n(1, 2)], FLAT + 'pale', skin, 0, 1.98, n(18, 8), caps=(FLAT + 'pale',) * 2)
+    turret = tube([(21.5, .50, .58), (21.8, .545, .625), (22.2, .54, .62), (22.42, .47, .54), (22.56, .33, .38), (22.63, .14, .16)][::n(1, 2)], FLAT + 'skin', skin, 0, .30, n(22, 8), caps=(FLAT + 'skin', FLAT + 'dark'))
+    tail = tail + pieces(p, skin) + turret + radar + pod + lamp((0, 7.60, float(fin_te(7.60)) + .01), (.03, .07, .06), 'white', n(10, 6))
     at = lambda x, t: (x, wing_y(x), float(wing_le(x)) + t * float(wing_chord(x)))
     tip = at(24.97, .30)
     right = wing_part + lamp(tip, (.045, .040, .16), 'green', n(12, 6))
@@ -388,10 +400,10 @@ def build(level):
     m.add('wing_l', left, still((-hinge[0],) + hinge[1:]), {'away': [-.82, .46, .34]})
     m.add('tail', tail, {'point': (0, 1.0, TAIL_CUT + .2), 'axis': [1, 0, 0], 'range': [0, 0]}, {'away': [0, .10, 1]})
     for s, side in ((1, 'r'), (-1, 'l')):
-        m.add('engine_' + side, engine_part if s > 0 else engine_part.mirrored(), still((s * INNER_X, AXIS_Y + .5, ENGINE_CUT - .1)), {'away': [s * .12, -.93, -.35]})
+        m.add('engine_' + side, engine_part if s > 0 else engine_part.mirrored(), still((s * INNER_X, AXIS['in'] + .5, ENGINE_CUT - .1)), {'away': [s * .12, -.93, -.35]})
     for s, side in ((1, 'r'), (-1, 'l')):
         for which, tag in (('in', 'i'), ('out', 'o')):
-            hub = {'point': (s * CENTRES[which], AXIS_Y, sum(PLANES[which]) / 2), 'axis': [0, 0, 1], 'range': [0, 0]}
+            hub = {'point': (s * CENTRES[which], AXIS[which], sum(PLANES[which]) / 2), 'axis': [0, 0, 1], 'range': [0, 0]}
             m.add(f'prop_{side}{tag}', blades(which, level, s), hub, show='still')
             m.add(f'blur_{side}{tag}', blur(which, level, s), hub, show='spin')
     return m
@@ -400,6 +412,7 @@ def build(level):
 # ---------------------------------------------------------------- paint
 
 GLASS = [.013, .018, .021]
+PALE = [.60, .61, .58]
 
 
 def pane(c, a, a0, a1, b, b0, b1, where=True, r=.05, bar=.035):
@@ -416,7 +429,7 @@ def pane(c, a, a0, a1, b, b0, b1, where=True, r=.05, bar=.035):
     c.height -= glass * .006
 
 
-FRAMES = (*(v - PLUG for v in (-20.9, -19.4, -17.9, -16.1, -14.3, -12.6)), -12.0, -10.7, -8.9, -6.6, -4.2, -1.7, .8, 3.2, 5.6, 7.9, 10.1, TAIL_CUT, 13.2, 14.9, 16.7, 18.5, 20.2, 21.6)
+FRAMES = (-20.35, -19.0, -17.4, -15.7, -14.2, -12.8, -11.3, -9.5, -7.4, -5.2, -2.9, -.6, 1.7, 4.0, 6.3, 8.4, 10.1, TAIL_CUT, 13.2, 14.9, 16.7, 18.5, 20.0, 21.2)
 
 
 def number(c, s, text, centre, height):
@@ -425,7 +438,7 @@ def number(c, s, text, centre, height):
 
 def skin_body(c, s):
     z, y, g = c.z, c.y, c.across
-    f = z + PLUG
+    d = z - NOSE
     rise = np.asarray(CENTRE(z.ravel()), np.float32).reshape(z.shape)
     h = (y - rise) / np.asarray(RADIUS(z.ravel()), np.float32).reshape(z.shape)            # -1 at the keel, 1 at the spine
     c.patches(z, np.array(FRAMES), h, np.array([-.80, -.32, .22, .72]), .11, .9)
@@ -435,76 +448,71 @@ def skin_body(c, s):
         for k in (1 / 3, 2 / 3):
             c.rivets(c.away(z, a + (b - a) * k), g)
     for v in (-.80, -.32, .22, .72):
-        c.joint(h, v, f > -20.9, along=z, depth=.8, both=False)
+        c.joint(h, v, d > 2.1, along=z, depth=.8, both=False)
     for v in (-.58, -.05, .48, .92):
-        c.rivets(c.away(h, v), z, f > -19.4)
+        c.rivets(c.away(h, v), z, d > 3)
     c.joint(z, TAIL_CUT, depth=1.5)
-    c.cut(c.away(f, -21.47), depth=1.5)
+    c.cut(c.away(d, .86), y > -.1, depth=1.3)
     # Nose wheel doors, the long weapon bay, hatches and access panels.
-    c.door(f, -15.6, -12.9, c.across, 4.02, 9, r=.08, tone=-.05, depth=1.8)
-    c.cut(c.away(f, -14.5), h < -.93, depth=1.4)
-    c.door(z, -4.6, 3.4, c.across, 3.62, 9, r=.10, tone=-.045, depth=2.0)
-    for v in (-2.0, .7):
+    c.door(d, 5.7, 8.9, c.across, 4.02, 9, r=.08, tone=-.05, depth=1.8)
+    c.cut(c.away(d, 7.0), h < -.93, depth=1.4)
+    c.door(z, -2.4, 5.6, c.across, 3.62, 9, r=.10, tone=-.045, depth=2.0)
+    for v in (.2, 2.9):
         c.cut(c.away(z, v), h < -.80, depth=1.2)
-    c.door(z, -11.9, -11.0, h, -.62, -.10, r=.08, tone=.06, depth=1.3)
-    c.door(z, -8.3, -7.6, h, -.55, -.18, r=.06, tone=-.07)
+    c.door(z, -14.0, -13.1, h, -.62, -.10, r=.08, tone=.06, depth=1.3)
+    c.door(z, -12.6, -11.9, h, -.55, -.18, r=.06, tone=-.07)
     c.door(z, 4.4, 5.2, h, -.58, -.12, r=.06, tone=.05)
-    c.door(z, 8.6, 9.3, h, -.66, -.38, r=.05, tone=-.08)
+    c.door(z, 9.0, 9.7, h, -.66, -.38, r=.05, tone=-.08)
     c.door(z, 14.0, 15.0, h, -.90, -.45, r=.08, tone=.05)
     c.door(z, 17.3, 17.9, h, -.35, .05, r=.05, tone=-.06)
     c.vent(z, 12.6, 13.1, h, .28, .46, 5)
     c.vent(z, 6.2, 6.7, h, .02, .20, 5)
-    for v in (-9.7, -5.4, 5.9):
+    for v in (-10.7, -5.4, 5.9):
         c.hole(np.hypot(z - v, y + .92), .035)
         c.source = np.maximum(c.source, 1.6 * (np.hypot(z - v, y + .92) < .05))
     # The gunner's side windows and the escape hatch under him.
-    pane(c, z, 20.85, 21.35, y, .62, .98, r=.12)
-    c.door(z, 19.0, 19.9, h, -.80, -.30, r=.10, tone=-.05, depth=1.4)
+    pane(c, z, 18.95, 19.35, y, .16, .62, r=.14)
+    c.door(z, 17.4, 18.3, h, -.80, -.30, r=.10, tone=-.05, depth=1.4)
     # Two small windows behind the flight deck.
-    for v in (-16.9, -11.45):
-        pane(c, f, v - .15, v + .15, y, .52, .84, r=.13, bar=.03)
+    for v in (6.15, 8.55):
+        pane(c, d, v - .16, v + .16, y, .66, 1.0, r=.06, bar=.03)
     # The engines' soot washes the flanks behind the wing, and oil and dirt the belly.
-    c.coat(SOOT, step(z, .5, 5) * np.exp(-((h + .45) / .55) ** 2) * np.clip(.13 + .13 * c.noise(6, .5, 50), 0, .5), .8, .15)
-    c.coat(STAIN, step(-h, .55, .95) * step(z, -14, -8) * np.clip(.20 + .18 * c.noise(9, .6, 52), 0, .55), .8, .2)
+    c.coat(SOOT, step(z, -3.5, 1) * np.exp(-((h + .45) / .55) ** 2) * np.clip(.13 + .13 * c.noise(6, .5, 50), 0, .5), .8, .15)
+    c.coat(STAIN, step(-h, .55, .95) * step(z, -16, -11) * np.clip(.20 + .18 * c.noise(9, .6, 52), 0, .55), .8, .2)
     # Boots on the spine.
     c.rough += .10 * step(h, .93, .99) * np.clip(.6 + .6 * c.noise(4, 3, 53), 0, 1.4)
     red = [.40, .035, .03]
     for v in (PLANES['in'][0], PLANES['in'][1]):               # keep clear of the propellers
         c.coat(red, (np.abs(z - v) < .055) * within(h, -.72, .30) * .85, .55, .0)
-    number(c, s, '204', (s * 1.4, -.10, -17.15 - PLUG), .92)
+    number(c, s, '204', (s * 1.4, .02, NOSE + 7.35), .78)
     c.wear(1.25)
-    # Nose cap: plastic over an aerial, painted, so the streaks of the metal stop at it.
-    c.coat([.27, .28, .27], step(-f, 21.45, 21.49) * .88, .58, .02)
+    # Dull black ahead of the glass and under the probe; then the pale plastic cap over the aerial in the nose.
+    c.coat([.016, .018, .019], step(.34 + .16 * d - np.abs(c.x), 0, .03) * within(d, .88, 4.4) * step(y, .45, .5) * .93, .7, .05)
+    c.coat(PALE, step(.86 - d, 0, .03) * .95, .5, .02)
 
 
 def skin_cabin(c, s):
-    z, y, x = c.z + PLUG, c.y, np.abs(c.x)
-    c.rivets(c.away(z, -15.7), c.across)
-    for v in (-16.55, -15.0, -13.4):
-        c.joint(z, v, along=c.across, depth=.8, both=False)
-    c.door(z, -17.9, -17.1, x, -.3, .33, r=.08, tone=-.05, depth=1.4)
-    # A black panel ahead of the glass, then two front panes a side, and three along the flank.
-    c.coat([.016, .018, .019], step(-z, 19.60, 19.64) * .9, .7, .05)
-    front = step(-z, 18.93, 18.94) > .5
-    up = z
-    pane(c, x, .035, .40, up, -19.52, -19.02, x < .55, r=.035)
-    pane(c, x, .47, .76, up, -19.46, -18.98, (y > 1.30) & front, r=.035)
-    for a, b in ((-18.86, -18.30), (-18.20, -17.62), (-17.52, -17.05)):
-        pane(c, z, a, b, y, 1.46, 1.84, x > .6, r=.05)
-    for a in (-18.72, -18.18):
-        pane(c, z, a, a + .40, x, .28, .62, y > 1.9, r=.05, bar=.028)
+    d, y, x = c.z - NOSE, c.y, np.abs(c.x)
+    c.joint(d, 5.35, along=c.across, depth=.8, both=False)
+    c.coat([.016, .018, .019], step(3.44 - d, 0, .03) * .9, .7, .05)
+    # Two panes across the front, one at each corner, two down the side, and a row of small ones over them.
+    pane(c, x, .035, .50, d, 3.47, 3.88, (y > .95) & (x < .60), r=.035)
+    pane(c, d, 3.66, 4.12, y, 1.0, 1.27, x > .56, r=.05)
+    pane(c, d, 4.24, 4.60, y, .96, 1.30, x > .56, r=.05)
+    pane(c, d, 4.74, 5.10, y, .94, 1.27, x > .56, r=.05)
+    pane(c, x, .06, .32, d, 4.0, 4.26, (y > 1.30) & (x < .40), r=.05, bar=.028)
+    pane(c, x, .42, .68, d, 4.06, 4.34, (y > 1.30) & (x > .36), r=.05, bar=.028)
     c.wear(1.)
 
 
 def radome(c, s):
     c.noise = c.burn                      # by place: the chart is squeezed where the nose turns under
-    c.coat([.27, .28, .27], np.ones(c.mask.shape), .55, .02)
-    f = c.z + PLUG
-    c.joint(f, -16.75, depth=1.5)
-    c.cut(c.away(f, -19.3), depth=.9)
-    c.colour *= 1 - .20 * (step(-f, 20.6, 21.6) * np.clip(.6 + .5 * c.noise(12, 12, 51), 0, 1.3))[..., None]    # worn by rain
-    c.rough += .12 * step(-f, 20.6, 21.6)
-    c.coat(STAIN, np.clip(.05 + .07 * c.noise(1.4, .5, 59), 0, .3), .7, .02)
+    c.coat(PALE, np.ones(c.mask.shape), .5, .02)
+    d = c.z - NOSE
+    c.cut(c.away(d, CHIN_TO - .06), depth=1.3)
+    c.colour *= 1 - .08 * (step(1.5 - d, 0, 1.2) * np.clip(.6 + .5 * c.noise(12, 12, 51), 0, 1.3))[..., None]    # worn by rain
+    c.rough += .12 * step(1.5 - d, 0, 1.2)
+    c.coat(STAIN, np.clip(.02 + .03 * c.noise(1.4, .5, 59), 0, .12), .6, .02)
     # Moulded, not riveted to frames, so it takes the grime and none of the ripple.
     smooth = c.height.copy()
     c.wear(flow=False)
@@ -513,11 +521,11 @@ def radome(c, s):
 
 def skin_gunner(c, s):
     z, y, x = c.z, c.y, np.abs(c.x)
-    c.joint(z, 21.2, along=c.across, depth=.9, both=False)
-    pane(c, z, 21.45, 22.0, y, 1.16, 1.46, x > .3, r=.06)
-    pane(c, z, 22.12, 22.62, y, 1.10, 1.42, x > .3, r=.06)
-    pane(c, z, 22.72, 23.04, x, .04, .36, y > 1.0, r=.04)
-    c.coat(SOOT, step(z, 22.2, 23.1) * .35, .8, .2)
+    c.joint(z, 20.0, along=c.across, depth=.9, both=False)
+    pane(c, z, 20.30, 20.85, y, 1.30, 1.58, x > .3, r=.06)
+    pane(c, z, 21.02, 21.38, y, 1.22, 1.58, x > .3, r=.06)
+    pane(c, z, 21.50, 21.86, x, .04, .36, y > 1.1, r=.04)
+    c.coat(SOOT, step(z, 21.3, 22.2) * .35, .8, .2)
     c.wear(1.)
 
 
@@ -563,7 +571,7 @@ def skin_wing(c, s, upper):
     # Kerosene smoke: a black band behind each jet pipe, worst underneath.
     for which in ('in', 'out'):
         for side in (-1, 1):
-            at, start = CENTRES[which] + side * 1.21, LIPS[which] + 3.9
+            at, start = CENTRES[which] + side * .86, LIPS[which] + 3.9
             if upper:                          # only a thin grey film finds its way over the top
                 c.coat(SOOT, np.exp(-((x - at) / .5) ** 2) * step(share, .25, .75) * np.clip(.20 + .05 * c.noise(5, .6, 57), 0, .4), .75, .2)
             else:
@@ -576,7 +584,7 @@ def skin_nacelle(which):
     lip, x0 = LIPS[which], CENTRES[which]
 
     def f(c, s):
-        z, y, g = c.z, c.y - AXIS_Y, c.across
+        z, y, g = c.z, c.y - AXIS[which], c.across
         d = z - lip
         side = c.x - x0
         lines = (.62, 1.64, 2.7, 3.9, 5.4) + ((7.0, 8.6, 10.3, 12.0, 13.6) if which == 'in' else (6.8,))
@@ -622,14 +630,14 @@ def skin_fin(c, s):
         c.joint(y, v, share < .66, along=z, depth=.8, both=False)
     for v in np.arange(1.6, 8.0, .42):
         c.rivets(c.away(y, v), z, share < .66)
-    c.cut(c.away(share, .675), within(y, 1.75, 8.0), width=.020, depth=2.3, dirt=1.2)
-    for v in (1.75, 4.9, 8.0):
+    c.cut(c.away(share, .675), within(y, 2.05, 7.70), width=.020, depth=2.3, dirt=1.2)
+    for v in (2.05, 4.9, 7.70):
         c.cut(c.away(y, v), share > .675, width=.016, depth=2., dirt=.4)
     c.cut(c.away(share, .90), within(y, 2.3, 4.4), width=.012, depth=1.2)
-    c.coat([.27, .28, .27], step(y, 7.98, 8.0) * .95, .6, .02)
+    c.coat(PALE, step(y, 7.72, 7.74) * .95, .6, .02)
     # The small engine that starts the big ones breathes through the fillet.
-    c.door(z, 13.3, 14.4, y, 1.75, 2.25, r=.08, tone=-.06, depth=1.3)
-    c.vent(z, 13.45, 14.0, y, 1.85, 2.12, 6)
+    c.door(z, 14.1, 15.2, y, 1.72, 2.22, r=.08, tone=-.06, depth=1.3)
+    c.vent(z, 14.25, 14.8, y, 1.82, 2.09, 6)
     edge = step(.028 - share, 0, .02)
     c.rough += .14 * edge
     c.colour *= 1 - .09 * edge[..., None]
@@ -687,10 +695,10 @@ DENSITY = {'cabin': 2.2, 'gunner': 2., 'radome': 1.2, 'nacelle_in': 1.4, 'nacell
 def heat(c):
     """Where it burned: the inner engines and the wing behind them, then the breaks, least at the nose."""
     x = np.abs(c.x)
-    engine = np.exp(-((x - INNER_X) / 2.3) ** 2) * step(c.z, -7.2, -5.2)
-    outer = np.exp(-((x - OUTER_X) / 1.6) ** 2) * step(c.z, -1.6, 1.)
+    engine = np.exp(-((x - INNER_X) / 2.3) ** 2) * step(c.z, -11.3, -9.3)
+    outer = np.exp(-((x - OUTER_X) / 1.6) ** 2) * step(c.z, -7., -4.4)
     return (.34 + .95 * engine + .55 * outer + .62 * np.exp(-((x - WING_CUT) / 1.1) ** 2) + .70 * np.exp(-((c.z - TAIL_CUT) / 1.7) ** 2) * (x < 3)
-            + .35 * np.exp(-((c.z - 0) / 5.) ** 2) * (x < 2.5) + .12 * np.clip(c.burn(.45, .25, 87), -1, 1))
+            + .35 * np.exp(-((c.z + 3.5) / 5.) ** 2) * (x < 2.5) + .12 * np.clip(c.burn(.45, .25, 87), -1, 1))
 
 
 # ---------------------------------------------------------------- what a page and the tests need
@@ -701,33 +709,33 @@ _carried = {f'prop_{s}{t}': (f'engine_{s}' if t == 'i' else f'wing_{s}') for s i
 _carried.update({k.replace('prop', 'blur'): v for k, v in list(_carried.items())})
 ATTACH = {
     'units': 'metres in the body frame: +X right wing, +Y up, -Z nose',
-    'propellers': [{'part': f'{s}{t}', 'centre': [round(d * CENTRES[w], 3), AXIS_Y, round(sum(PLANES[w]) / 2, 3)], 'planes': list(PLANES[w]), 'radius': BLADE, 'rpm': 736} for s, d in (('r', 1), ('l', -1)) for t, w in (('i', 'in'), ('o', 'out'))],
+    'propellers': [{'part': f'{s}{t}', 'centre': [round(d * CENTRES[w], 3), AXIS[w], round(sum(PLANES[w]) / 2, 3)], 'planes': list(PLANES[w]), 'radius': BLADE, 'rpm': 736} for s, d in (('r', 1), ('l', -1)) for t, w in (('i', 'in'), ('o', 'out'))],
     'viewing': {'hit': 80, 'far': 1400},
     # A propeller goes wherever the part its engine is on goes.
     'carried': {before + NAME + '_' + k: before + NAME + '_' + v for before in ('', 'mid_') for k, v in _carried.items()},
-    'exhausts': [p for w in ('in', 'out') for k in (-1, 1) for p in _both([round(CENTRES[w] + k * 1.24, 3), round(AXIS_Y - .37, 3), round(LIPS[w] + 3.95, 3)])],
-    'wingtip_lights': _both(_wing(25.0, .30)), 'tail_light': [0, 8.02, round(float(fin_te(8.02)) + .05, 3)], 'beacons': [[0, 1.55, -6.4], [0, -1.55, -1.6]],
-    'muzzles': [[.155, .42, round(BACK, 3)], [-.155, .42, round(BACK, 3)]], 'probe': [0, .872, round(FRONT, 3)],
-    'fires': [*_both([INNER_X, AXIS_Y, round(ENGINE_CUT, 3)]), *_both(_wing(WING_CUT, .40)), [0, .1, TAIL_CUT]],
+    'exhausts': [p for w in ('in', 'out') for k in (-1, 1) for p in _both([round(CENTRES[w] + k * .80, 3), round(AXIS[w] - .35, 3), round(LIPS[w] + 3.95, 3)])],
+    'wingtip_lights': _both(_wing(25.0, .30)), 'tail_light': [0, 7.6, round(float(fin_te(7.6)) + .05, 3)], 'beacons': [[0, 1.55, -6.4], [0, -1.55, -1.6]],
+    'muzzles': [[.155, .32, GUNS], [-.155, .32, GUNS]], 'probe': [0, .872, round(FRONT, 3)],
+    'fires': [*_both([INNER_X, AXIS['in'], round(ENGINE_CUT, 3)]), *_both(_wing(WING_CUT, .40)), [0, .1, TAIL_CUT]],
 }
-_discs = [[[sign * CENTRES[w] - 2.85 if sign > 0 else -CENTRES[w] - 2.85, AXIS_Y - 2.85, PLANES[w][0] - .30], [sign * CENTRES[w] + 2.85, AXIS_Y + 2.85, PLANES[w][1] + .30]] for w in ('in', 'out') for sign in (1, -1)]
+_discs = [[[sign * CENTRES[w] - 2.85 if sign > 0 else -CENTRES[w] - 2.85, AXIS[w] - 2.85, PLANES[w][0] - .30], [sign * CENTRES[w] + 2.85, AXIS[w] + 2.85, PLANES[w][1] + .30]] for w in ('in', 'out') for sign in (1, -1)]
 CHECK = {
     'length': LENGTH, 'span': SPAN, 'tolerance': .03, 'apart': 3.6,
     'budget': {'near': 60000, 'middle': 13000, 'far': 1500}, 'draws': {'near': 20, 'middle': 20, 'far': 2},
     'memory': {'desktop': 54, 'phone': 16, 'burnt': 10},
     # The published length leaves out the probe: the size again without what lies in this box.
-    'also': [{'what': 'length without the probe', 'axis': 2, 'size': BARE, 'without': [[[-.2, .5, -26], [.2, 1.1, -21]]]}],
+    'also': [{'what': 'length without the probe', 'axis': 2, 'size': BARE, 'without': [[[-.2, .5, -26], [.2, 1.1, -22.6]]]}],
     'open': ['blur', 'blur_ri', 'blur_ro', 'blur_li', 'blur_lo'], 'away': ['wing_r', 'wing_l', 'tail', 'engine_r', 'engine_l'],
     'oneSided': _discs,          # the blades turn the same way on both wings, so the two sides are not mirror images there
 }
 MIDDLE = (0, .9, .5)
 OLD = [('tu95', (0, 0, 0))] + [('bear_prop', (s * x, .2, z + k * .35)) for x, z in ((7, -8.5), (14, -4)) for s in (1, -1) for k in (1, -1)]
 CLOSE = [  # label, (azimuth, elevation, distance, target, field of view)
-    ('nose', (140, 8, 12, (0, .2, -20.4), 34)), ('nose from ahead', (180, 2, 10, (0, .2, -20.8), 30)), ('flight deck', (125, 20, 7, (0, 1.4, -19.0), 32)), ('engine from ahead', (160, 4, 11, (6.3, -.2, -7.6), 36)),
-    ('jet pipe', (62, -14, 4.6, (7.2, -.4, -4.2), 44)), ('wing, upper', (30, 42, 24, (12, 0, 2), 42)), ('wing, lower', (150, -40, 24, (12, -.1, 2), 42)), ('fin and tailplane', (55, 14, 21, (0, 3.6, 18), 40)),
-    ('guns', (30, 10, 7, (0, .9, 22.4), 34)), ('body and number', (90, 2, 15, (0, .1, -16), 40)), ('propellers', (215, 6, 13, (-6.3, -.2, -8.4), 38)), ('gear fairing', (35, -14, 14, (6.3, -.3, 4.0), 40)),
+    ('nose', (140, 8, 12, (0, 0, -20.2), 34)), ('nose from ahead', (180, 2, 10, (0, 0, -20.4), 30)), ('flight deck', (125, 20, 7, (0, 1.0, -18.6), 32)), ('engine from ahead', (160, 4, 11, (6.3, -.4, -11.6), 36)),
+    ('jet pipe', (62, -14, 4.6, (7.1, -.7, -8.2), 44)), ('wing, upper', (30, 42, 24, (12, 0, -2.2), 42)), ('wing, lower', (150, -40, 24, (12, -.1, -2.2), 42)), ('fin and tailplane', (55, 14, 21, (0, 3.6, 18.5), 40)),
+    ('guns', (30, 10, 7, (0, .9, 21.4), 34)), ('body and number', (90, 2, 15, (0, .1, -16), 40)), ('propellers', (215, 6, 13, (-6.3, -.5, -12.4), 38)), ('gear fairing', (35, -14, 14, (6.3, -.5, 0), 40)),
 ]
-BREAKS = [('the wing and engine, from ahead', (150, 10, 17, (7.5, 0, -4.5), 46)), ('the body, from behind', (24, 14, 9, (0, 0, 10.8), 46))]
+BREAKS = [('the wing and engine, from ahead', (150, 10, 17, (7.5, 0, -8.5), 46)), ('the body, from behind', (24, 14, 9, (0, 0, 10.8), 46))]
 
 if __name__ == '__main__':
     import sys
