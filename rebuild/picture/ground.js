@@ -28,7 +28,8 @@ const float FIRE=3.2;
 ${PAVING}
 void main(){
  vec3 V=wp-cameraPosition;float d=length(V);V/=d;float fx=d*pixel,fz=fx/max(.02,-V.y),detail=sat(1.6-fz*1.2),fine=sat(1.5-fz*14.);
- float n1=fbmOver(wp.xz*.075,4,fz*.075),n2=fbmOver(wp.xz*(k>.5&&abs(wp.x-11.)<44.?vec2(.62,.15):vec2(.62,.47))+9.,5,fz*.6);
+ // On the slabs these two only stir the water's face, so the coarse of them is enough.
+ float n1=fbmOver(wp.xz*.075,k>.5?4:2,fz*.075),n2=fbmOver(wp.xz*(k>.5&&abs(wp.x-11.)<44.?vec2(.62,.15):vec2(.62,.47))+9.,k>.5?5:3,fz*.6);
  // Slopes are taken before anything branches: inside a branch they are undefined along its edge.
  vec3 ax=dFdx(wp),ay=dFdy(wp),t=vec3(0.),m=vec3(0.);bool slabs=k<.5;if(slabs)paving(wp.xz,ax.xz,ay.xz,fx,fz,t,m);
  float h=m.r*.08;vec2 e=vec2(dFdx(h),dFdy(h));
@@ -61,7 +62,7 @@ void main(){
    float carry=noise(vec2(on_.y*.034,line*7.7+2.)),bead=noise(vec2(on_.y*.17,line*3.3+9.))+.5*noise(vec2(on_.y*.61,line*5.1+2.)),wide=.09+.20*sat(.5+carry+.5*bead),w_=wide+span_.x*.6;
    thread=share*(1.-smoothstep(w_*.35,w_,off))*min(1.,wide*1.7/w_)*smoothstep(-.25,.65,carry+.7*bead+.7*(share-.7))*mix(.45,1.,close_);
    float dry_=.38*smoothstep(560.,820.,on_.y)+(pad?0.:.42*(1.-smoothstep(82.,98.,on_.y)));
-   float stand=.86*lane-.10+.74*sheet+mix(.62,.42,close_)*torn+(.30+.72*lane)*(pad?.65:mix(.42,1.,close_))*comb+1.05*dam-.55*cut+.34*(block.z-.5)*seen*smoothstep(3.,7.,a)+(pad?.55*h1*far:0.)+.30*(m.b-.42)+far*.14*h0-dry_;
+   float stand=.86*lane-.10+.74*sheet+mix(.62,.42,close_)*torn+(.30+.72*lane)*(pad?.65:mix(.42,1.,close_))*comb+1.05*dam-.55*cut+.34*(block.z-.5)*seen*smoothstep(3.,7.,a)+(pad?.40*h1*far:0.)+.30*(m.b-.42)+far*.14*h0-dry_;
    // Close to, a pool has an edge, frayed by the grain of the concrete; from a distance it goes over by degrees.
    if(close_<1.)stand+=(1.-close_)*.10*(noise(on_*vec2(2.7,.9))+.35*noise(on_*vec2(8.3,2.9)))*sat(1.4-span_.y*2.);
    float soft=mix(.42,1.,close_);
