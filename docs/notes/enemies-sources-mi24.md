@@ -43,7 +43,10 @@ Left out: the exhaust shrouds that many wore; the fin's set of 6° to port, as f
   pivot: the main rotor by a negative angle (clockwise from above) at 240 a minute, the tail rotor by a positive one at 1,112. Both speeds are by eye.
 - `disc` is five blurred arcs and not a full circle, so it should turn. `tail_disc` is a full circle.
 - On a hit, swap to the standing blades first: those are the parts that come away. The head goes with its mast, two blades snap off it, and the stump stays on the body.
+- `attachments.carried` names the tail as the part the tail rotor and its disc go with: hang them on it.
 - The rear canopy comes away; the gunner's stays.
+- Hubs, axes, directions and speeds are under `main_rotor` and `tail_rotor` in `attachments`.
+- `mi24_blur`, `mi24_blur_edge` and `mi24_glass` carry an `opacity`. Until the page's loader reads it, the blur would draw as solid dark fans.
 
 ## What it weighs
 

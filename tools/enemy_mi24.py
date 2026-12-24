@@ -520,7 +520,7 @@ def build(level):
         out = c - HUB
         out = out / np.linalg.norm(out)
         m.add('blade_' + name, solid, {'point': tuple(c), 'axis': turning['axis'], 'range': [0, 0]}, {'away': [round(float(out[0]), 3), .35, round(float(out[2]), 3)]}, 'still')
-    m.add('tail_rotor', r['tail'], small, {'away': [-1, .25, .45]}, 'still')
+    m.add('tail_rotor', r['tail'], small, show='still')
     m.add('disc', r['spin'], turning, show='spin')
     m.add('tail_disc', r['tail_spin'], small, show='spin')
     return m
@@ -936,6 +936,7 @@ ATTACH = {
     'nozzle_exit': [_nozzle, [-_nozzle[0], *_nozzle[1:]]],
     'wingtip_lights': [[s * (WING_TIP + .035), round(wing_y(WING_TIP) - .05, 3), round(wing_le(WING_TIP) + .06, 3)] for s in (1, -1)],
     'tail_light': [0, 2.93, round(END - .03, 3)],
+    'carried': {before + NAME + '_' + part: before + NAME + '_tail' for before in ('', 'mid_') for part in ('tail_rotor', 'tail_disc')},
     'beacons': [[0, .95, 3.62], [0, -1.05, 1.15]],
     'muzzles': [[0, -.905, -5.99]],
     'fires': [[0, 1.2, -.1], [WING_CUT, round(wing_y(WING_CUT), 3), .45], [-WING_CUT, round(wing_y(WING_CUT), 3), .45], [0, .45, TAIL_CUT]],
@@ -943,7 +944,7 @@ ATTACH = {
 CHECK = {
     'length': LENGTH, 'span': SPAN, 'tolerance': .015, 'apart': 1.5, 'measure': ['body', 'wing_r', 'wing_l', 'tail'],
     'budget': {'near': 41000, 'middle': 14000, 'far': 1500}, 'draws': {'near': 24, 'middle': 24, 'far': 4},
-    'open': ['disc', 'tail_disc'], 'away': ['wing_r', 'wing_l', 'tail', 'canopy', 'rotor', 'blade_a', 'blade_b', 'tail_rotor'],
+    'open': ['disc', 'tail_disc'], 'away': ['wing_r', 'wing_l', 'tail', 'canopy', 'rotor', 'blade_a', 'blade_b'],
     # Boxes, low corner then high, where the two sides differ on purpose: the rotor over the body, its drooping blades out to the sides and ahead, its mast, the tail rotor, what is under the nose, the air data boom.
     'oneSided': [[[-9, 1.62, -9], [9, 4.2, 8.7]], [[4, .3, -9], [9, 2, 9]], [[-1, .3, -9], [1, 2, -6.02]], [[-1, 1, -6.1], [1, 2, -5]], [[-.5, 1.3, -.7], [.5, 1.7, .7]], [[-1, .4, 8.7], [-.13, 4.6, 12.8]], [[-.35, 2.2, 10.4], [.35, 2.85, 11.1]],
                  [[.18, -1.05, -5.6], [.55, -.4, -4.4]], [[-.55, -1.05, -5.6], [-.18, -.4, -4.4]], [[.3, .28, -6], [.5, .5, -4.9]], [[-.45, .6, -4], [.45, 1.0, -1.7]]],
