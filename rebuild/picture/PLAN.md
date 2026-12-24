@@ -462,9 +462,10 @@ Open to a better reason. Where these differ from the fourth pass's runway sectio
 - Before the threshold water lies slab by slab in torn patches, each slab a step paler or darker, as on the concept's ramp. No threads there. Thin bands across were tried first and read as sideways motion.
 - From 560 to 820 m along, and under the threshold bars, the ground is drier. This and a thinner film brought the take-off runway down.
 - The shoulder's wet marks are stretched along the runway, and more of it shines, which lifted the ground left of the nose at landing.
-- The coarse noises that only stir the water's face lost two octaves each on the runway; nothing changed that could be seen.
+- The coarse noises that only stir the water's face lost two octaves each on all concrete; the apron and taxiway look the same with and without.
 - Cost on a GTX 1660, median / 95th percentile, 300 frames, old and new in one job: landing 12.1 / 12.6 and 12.4 / 13.0 ms, ramp 12.6 / 14.2 and 13.0 / 13.8,
-  take-off 14.2 / 16.9 and 14.1 / 16.2. So up to 0.4 ms more at landing and on the ramp.
+  take-off 14.2 / 16.9 and 14.1 / 16.2. Two earlier pairs, before the last change to
+  the pattern, had landing 0.2 ms cheaper than the old one, so the difference is about as large as the spread between runs.
 
 | Mean brightness of 255 | Concept | Before | Now |
 | --- | --- | --- | --- |
@@ -478,6 +479,7 @@ Open to a better reason. Where these differ from the fourth pass's runway sectio
 | Ramp, apron on the left | 51 | 49 | 45 |
 
 Still weak: at landing the pools are wider and paler than the concept's fine threads, and the ground left of the nose is still darker than it;
+the far left at take-off is still lighter, 93 against 80;
 take-off has none of its concept's gold beyond 60 m; the shoulder's water is soft where the concept's is torn; the edge
 lines have a saw tooth close to; the two aiming blocks are grey and flat.
 
@@ -493,4 +495,5 @@ GTX 1660, 1920 x 1080, 300 frames a row, two rounds in one job. `node tools/pict
 - Not the cause: tiles or models loading (none did in the long frames), blur (it stays without it), or showing the frame (it stays when the frame is drawn but never put on the page). Asking for a
   frame less often did not cure it reliably either.
 - Not known: what holds the page up while it hands over. The likely answer is the browser's own graphics process falling behind when the card is nearly full, but nothing here proves it.
+  Two more things to rule out: with 33 ms between frames the median itself rises to 16.2 ms, so something slows down when left idle; and the timings ran under a limit on the processor's share, which may itself delay the page.
 - So the cure is time, about 1 ms off take-off, not a repair. Runs differ: the same build gave 15.6 to 17.6 at the 95th percentile, so one run of 300 frames cannot show a gain under 2 ms there.
