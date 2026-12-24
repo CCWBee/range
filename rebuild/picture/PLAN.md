@@ -325,8 +325,9 @@ Also open to a better reason. Where these differ from the section above, these a
 - Standing water is uneven in brightness. As one flat level it read as spilt paint. How much of the bright low sky it takes depends on the angle it
   is seen at and no longer on distance.
 - The noise must run straight across the centre line. A separate offset for each side put a jump there, and that jump was the hard edge in the fire's reflection.
-- Under the threshold's bars the ground is held drier, so that the bars show. Paint beyond 45 to 130 m gets 5.6 times the light, neutral in colour,
-  and keeps its cover at a distance.
+- Under the threshold's bars the ground is held drier, so that the bars show. Paint beyond 45 to 130 m gets 5.6 times the light, leant warm by
+  1.30 1 .90, and keeps its cover at a distance. The bars at landing are still a little blue and dull: 109 against 132 in the concept.
+- Water thins out beyond about 650 m along the runway, where the take-off view stands: its concept is mostly plain dark concrete.
 - Joints vary in strength one by one, the ones across are weaker than the ones along, and water hides most of what lies under it. The shoulder's joints
   are drawn no wider than they are.
 - The landing, ramp and bomb views are framed nearer their concepts. Only the staged views moved, not the camera that follows a flight.

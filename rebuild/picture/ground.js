@@ -54,7 +54,7 @@ void main(){
    thread=1.-smoothstep(0.,.05+span_.x*.35,abs(run+.12));thread*=sat(1.3-span_.x*1.2);
    // Close to, the sheets are torn at the edge by the grain of the concrete and are not drawn out.
    float torn=fbmOver(on_*vec2(.95,.42)+31.,4,max(span_.x*.95,span_.y*.42));
-   float stand=.80*lane-.06+.46*sheet+.95*run+.42*torn+.5*(m.b-.42)+far*(.34*h0+.16*group)+.12*thread*lane-.42*smoothstep(38.,48.,on_.y)*(1.-smoothstep(82.,98.,on_.y));
+   float stand=.80*lane-.06+.46*sheet+.95*run+.42*torn+.5*(m.b-.42)+far*(.34*h0+.16*group)+.12*thread*lane-.16*smoothstep(560.,760.,on_.y)-.42*smoothstep(38.,48.,on_.y)*(1.-smoothstep(82.,98.,on_.y));
    water=.26*smoothstep(-.35,.30,stand)+.40*smoothstep(.12,.64,stand)+.34*smoothstep(.60,.78,stand);core=smoothstep(.62,.80,stand);speckle=.6*sheet+.6*torn;
    // Even standing water is not one flat sheet: it is ruffled and thin in places, so the bright of it comes and goes.
    core*=.42+.58*smoothstep(-.32,.38,.8*run+.9*torn);

@@ -40,7 +40,7 @@ The decisions here are the joining agents' own and open to change by anyone with
 The ground colours were tuned under the old, stronger light. These factors keep their level and are open to change:
 | What | Gain | Where |
 | --- | --- | --- |
-| Concrete, and paint on it | 2.05, and 2.3 near the eye to 5.6 beyond 130 m, on the light and not the colour, and less close behind lit fires; the brightest water up to 2.9 times the sky it mirrors; the sky in the film 1.5, the same for the reflections | `ground.js` |
+| Concrete, and paint on it | 2.05, and 2.3 near the eye to 5.6 beyond 130 m, on the light and not the colour, and less close behind lit fires; the brightest water about 2.6 times the sky it mirrors, and up to 3.7 in its few lightest specks; the sky in the film 1.5, the same for the reflections | `ground.js` |
 | Granite in the land, near roads | 1.6, 1.55 | `land.js` |
 | Boulders | 2.1 | `models.js` |
 | Field walls | 1.8 | `models.js` |
