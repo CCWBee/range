@@ -288,7 +288,7 @@ up; three figures, so that it is no real aircraft's two, and larger than the one
 | Level | Triangles | Draws listed | Draws at once |
 |---|---|---|---|
 | near | 59,026 | 18 | 14 |
-| middle | 12,430 | 18 | 14 |
+| middle | 12,362 | 18 | 14 |
 | far | 1,426 | 2 | 2 |
 
 `tu95.bin` is 1.55 MB and the textures 0.72 MB for all sets, 0.44 MB of that the dry desktop set. The sheet is 2048 square at

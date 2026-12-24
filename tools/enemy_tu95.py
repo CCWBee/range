@@ -95,8 +95,9 @@ SEAM = curve(aft([(0, -.43), (.10, -.27), (.25, -.15), (.40, -.105), (.90, -.05)
 LID = .1
 
 
-def chin(z, v):
+def chin(z, v, grow=0.):
     top, foot, w, mid, p = CHIN(z)
+    foot, w = foot - grow, w + grow
     seam = min(float(SEAM(z)), top - .004)
     start = math.acos(((seam - mid) / (top - mid)) ** (1 / p))
     a = start + (math.pi - start) * np.clip((v - LID) / (1 - LID), 0, 1)
@@ -267,7 +268,8 @@ def build(level):
     stations = even(NOSE + .24, 21.95, n(76, 20, 6), [(NOSE + .24, .35, 9), (NOSE + 2.4, 2.2, 2.), (21.8, .5, 5), (16, 6, .5)])
     hull = body(fuselage, stations, 'body_R', skin, n(22, 8, 4), caps=(FLAT + 'pale', FLAT + 'dark'), straight=True)
     cab = body(cabin, even(CAB_FROM, CAB_TO, n(22, 8, 4), [(CAB_FROM + .5, .5, 1.5)]), 'cabin', skin, np.concatenate([np.linspace(0, .85, n(17, 8, 4)), [1]]), caps=(FLAT + 'skin',) * 2)
-    beard = body(chin, even(NOSE, NOSE + CHIN_TO, n(22, 7, 3), [(NOSE, .25, 5)]), 'radome', skin, np.concatenate([[0], np.linspace(LID, 1, n(25, 8, 4))]), caps=(FLAT + 'pale',) * 2)
+    beard = body(lambda z, v: chin(z, v, n(0, .035, .035) * min(1, (z - NOSE) / .5)),       # clear of the body where both have few faces
+                  even(NOSE, NOSE + CHIN_TO, n(22, 7, 3), [(NOSE, .25, 5)]), 'radome', skin, np.concatenate([[0], np.linspace(LID, 1, n(25, 8, 4))]), caps=(FLAT + 'pale',) * 2)
     xs = n((.9, 1.42, 1.6, 1.85, 2.1, 2.42, 3.4, 4.6, 5.6, 6.275, 7.2, 8.35, 9.4, 10.6, 12.0, 13.6, 15.6, 17.8, 20.2, 22.4, 24.0, 24.55), (.9, 1.5, 2.42, 6.275, 9.4, 12.8, 18, 24.5), (.9, 6.275, 24.5))
     rows = wing_rows(xs)
     if level:
