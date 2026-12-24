@@ -36,10 +36,12 @@ function fly(airframe) {
   return { start, maxThrottle, minThrottle, run, climb };
 }
 
+// `run` was measured again when the nose wheel moved back under the drawn one: 0.45 m higher and 0.8 m shorter after the
+// same time. Everything else is as it was.
 const PINNED = {
   typhoon: {
     start: { bombs: 4, rounds: 150, mass: 15200, stall: 64.58264757151831 }, maxThrottle: 1.12, minThrottle: 0,
-    run: { x: 11.3, y: 17.9639, z: -839.3415, v: 79.5821, mass: 15200, spool: 1.11783, reheat: 0.97119, throttle: 1.12 },
+    run: { x: 11.3, y: 18.4176, z: -838.5728, v: 79.3169, mass: 15200, spool: 1.11783, reheat: 0.97119, throttle: 1.12 },
     climb: { x: 391.2565, y: 1634.7124, z: -6304.1002, v: 297.147, mass: 14200, mach: 0.89056, reheat: 0.83333, alpha: -0.00735 },
   },
 };

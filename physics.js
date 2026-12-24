@@ -409,7 +409,7 @@ export class Flight {
         const dirLat = dirLong.clone().cross(WORLD_UP); // right of the wheel
         const vLong = c.vPoint.dot(dirLong) + predicted.dot(dirLong) * dt;
         const vLat = c.vPoint.dot(dirLat) + predicted.dot(dirLat) * dt;
-        const muLong = (c.pavement ? 0.02 : 0.08) + (this.brake && c.i > 0 ? 0.45 : 0);
+        const muLong = (c.pavement ? 0.02 : 0.08) + (this.brake && c.i > 0 ? spec.gear.brake : 0);
         const cap = c.share / dt; // force that would null the velocity in one step
         const fLong = -Math.sign(vLong) * Math.min(muLong * c.fz, cap * Math.abs(vLong));
         const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 2));

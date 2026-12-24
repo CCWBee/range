@@ -1,7 +1,7 @@
 // What the shade is proved on: tyres, boxes, thin posts, grass cards and the aircraft on a plane, in linear light with
 // the share of sky light in alpha, and the places it is looked at from.
 import * as THREE from '../../../../vendor/three.module.js';
-import { loadKit, Jet } from '../../../picture/models.js';
+import { loadKit, Jet } from '../../../picture/jet.js';
 import { Flight } from '../../../../physics.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = THREE.MathUtils.degToRad;
@@ -53,9 +53,9 @@ for (let i = 0; i < 9; i++) add(box(40, 9 + i % 3 * 3, 24), grey, -260 + i * 70,
 const sky = new THREE.Mesh(new THREE.SphereGeometry(80000, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: shared, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}', fragmentShader: `${SKY}varying vec3 d;void main(){gl_FragColor=vec4(dome(normalize(d)),0.);}` }));
 sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
 
-const data = new URL('../../../picture/data/', import.meta.url).href, [kit, made] = await Promise.all([loadKit(data), loadKit(data, 'made')]);
-const flight = new Flight(), jet = new Jet(scene, kit, made, null); flight.reset(); flight.gearPosition = 1; flight.reheat = 0; flight.position.set(0, 0, 0); jet.loose.visible = false; jet.update(flight);
-{ const skin = paint([.42, .44, .46], { rough: .6 }), black = paint([.02, .02, .022]); jet.root.traverse((o) => { if (o.isMesh && o.material.depthWrite) o.material = /rubber|throat|black/.test(o.name) ? black : skin; }); }
+const data = new URL('../../../picture/data/', import.meta.url).href, kit = await loadKit(data, 'jet');
+const flight = new Flight(), jet = new Jet(scene, scene, { kit, skin: {} }); flight.reset(); flight.gearPosition = 1; flight.reheat = 0; flight.position.set(0, 0, 0); jet.loose.visible = false; jet.update(flight);
+{ const skin = paint([.42, .44, .46], { rough: .6 }), black = paint([.02, .02, .022]); jet.root.traverse((o) => { if (o.isMesh && o.material.depthWrite) o.material = /rubber|tyre|burner|dark/.test(o.name) ? black : skin; }); }
 
 // ---- views -----------------------------------------------------------------------------------------
 const stands = { wheels: 2 }, heading = rad(30); // the way to the opening

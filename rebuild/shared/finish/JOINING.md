@@ -46,8 +46,8 @@ The ground colours were tuned under the old, stronger light. These factors keep 
 | Field walls | 1.8 | `models.js` |
 | Houses and landmarks | 1.1 | `town.js` |
 | Harbour, flat and upright | about 2.1 and 2.8, a little warm | `town.js` |
-| Aircraft | its own sum: `fill` at .80 and the two openings in the cloud at .72, times `1 + 1.05 (.35 + .75 up)`, three quarters greyed, and a broad sheen where painted; .66 of it above 850 m | `models.js` |
-| A falling bomb | .26 below to 2.9 above, on top of the aircraft's | `models.js` |
+| Aircraft | its own sum: `fill` at .80 and the two openings in the cloud at .72, times `1 + 1.05 (.35 + .75 up)`, three quarters greyed, and a broad sheen where painted; .66 of it above 850 m | `jet.js` |
+| A falling bomb | .26 below to 2.9 above, on top of the aircraft's | `jet.js` |
 | Airfield buildings and the lighthouse | up to 1.12 on upright faces, with the low sky mirrored at a glancing angle | `models.js` |
 | Fire on the ground | 1.75 on a grey held softly under .033, whatever the colour of the paint | `ground.js` |
 | Land with something growing on it | .76 near the eye, .60 there from 220 m up, to 1.22 beyond 2.6 km; .70 to 1.38 over broad patches | `land.js` |
@@ -80,7 +80,7 @@ The rule throughout: **the picture branch owns colour, pattern and shape; this b
 4. `ground.js`, grass: their count and shape, our last line and colour gain.
 5. `land.js`. Take their colour, `GRANITE`, `SHORE` and near roads. Keep our block that starts `if(laid>.5&&d*pixel<.07)`, but leave out its granite case, since their
    shared granite now covers mounds and blocks alike. Lamps go into `lamp`, and the last line is `sent(c,lamp,wp)`. Keep `land.lost()`.
-6. `models.js`. Take their paint and shapes for the aircraft and the bomb (its lit top and dark belly) and put their base colour, roughness and pipe pattern through our `matOver`, `dayLight` and `sent`.
+6. `models.js` and `jet.js`. Take their paint and shapes for the aircraft and the bomb (its lit top and dark belly) and put their base colour, roughness and pipe pattern through our `matOver`, `dayLight` and `sent`.
    Check the skin gain again at once: it was set for the old paint. For rocks take their `granite(...)` with `dayLight(colour, normal, ..., mix(.8,.3,wet), 0., 1.)`, and drop our
    joints and the granite set. Field walls stay as here.
 7. `town.js`. Keep our `matAt`, `dayLight`, `sent` in both fragments. Add their street light (`lamplight(...)*luxBox.w*...`) to `glow`, not to `c`. Their `buildHarbour` is new and

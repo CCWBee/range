@@ -502,3 +502,4 @@ await import('./test_damage.mjs');
 await import('./test_sim.mjs');
 await import('./test_tiers.mjs');
 await import('./test_typhoon.mjs');
+await import('./test_picture_jet.mjs');

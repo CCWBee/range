@@ -82,10 +82,10 @@ for (const [i, name] of ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r'].
   const f = foot(name), want = at(legs[i]);
   assert(Math.abs(f[0] - want.x) < .012 && Math.abs(f[1] - want.y) < .012, `${name} foot ${f} against ${want.x}, ${want.y}`);
   // The nose wheel stands where the real one does, behind the point the flight model rolls it on.
-  if (i) assert(Math.abs(f[2] - want.z) < .012, `${name} foot ${f} against ${want.z}`);
+  assert(Math.abs(f[2] - want.z) < .012, `${name} foot ${f} against ${want.z}`);
   report[name] = { foreAndAftFromContact: Number((f[2] - want.z).toFixed(3)) };
 }
-pass('the main tyres stand on their contact points; the nose tyre matches its own in height and across only', report);
+pass('all three tyres stand on their contact points', report);
 
 const extent = (name) => { aircraft.root.updateMatrixWorld(true); return new THREE.Box3().setFromObject(aircraft.pivoted[name].hinge, true); };
 const down = extent('jet_gear_main_r').min.y;

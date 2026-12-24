@@ -13,8 +13,6 @@ the old one. Open:
   new panels beside the main wheels hang on the legs' hinges (`parent` in their pivots).
 - National markings: decided, they go on (22 December 2026). Load `typhoon_markings` when wiring the model in.
 - Origin: somebody other than the builder should read the geometry scripts, the gear, doors, side panels, wells and fillets included.
-- The nose wheel stands at z -3.24 where the real one is; `gear.legs` has -4.35. Move the contact, which changes the
-  ground handling, or move the wheel.
 - Somebody who has not been told what it is should name the aircraft from `out/typhoon/chase-turn.jpg`.
 - Its look and frame cost under the game's own light, on a real GPU and on a phone.
 
@@ -144,10 +142,6 @@ The history of every earlier pass, with its numbers and run ids, is in `docs/not
   canopy, is `docs/notes/models-survey.md`), worst first: the Wyvern's undercarriage stands on bare tubes; the town's flat roofs have no parapets (about
   66,000 triangles as geometry, too many); the Typhoon's airbrake and dorsal aerial wear the older panel
   tile; the Land Rover is in the library but nothing places it.
-- **Typhoon nose wheel**: the drawn wheel is now at z -3.15, behind the intake lip, and the physics contact
-  stays at -4.35 (the Typhoon's `gear.legs` in `src/airframes.js`). On the flat the two agree. Pitched on its
-  wheels the drawn tyre stands off or into the ground by 1.2 m times the sine of the pitch, 4 cm at two
-  degrees. Moving the contact is a flight model change, for that branch or after it.
 - **og:video link preview, held on branch `og-video`** (`f43274b`, 31 October 2026): the museum
   Typhoon's loop and poster in `social/`, the og and twitter tags early in both bundles, byte ranges
   for `/social/*.mp4` in the proxy. Kept off `master` because Pages publishes `master` on every push

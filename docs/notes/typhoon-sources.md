@@ -122,8 +122,8 @@ no script in `tools/` opens them or any other picture of an aircraft. That folde
 
 ## Where the game's fixed points and the real aircraft disagree
 
-- **Nose wheel.** The real wheel stands 1.11 m behind the flight model's nose contact: z -3.24 against -4.35 in
-  `gear.legs`. The model puts it where the aircraft has it. Height and the main wheels match the contacts.
+- **Nose wheel.** Settled: the flight model's nose contact was 1.11 m ahead of the real wheel and now stands under it, at
+  z -3.24. Height and the main wheels matched already.
 - **Stores.** The game's bomb and missile positions hang about half a metre too low for this wing. This model has its
   own, in the table below, with pylons 0.30 to 0.32 m deep where round one had 0.86 m. The missile also hangs half a metre
   further forward, so that its nose stands ahead of the leading edge and its rail stays clear of the flaperon. A store clears the gear by
@@ -245,9 +245,8 @@ not draw calls read from a running page.
 
 ## What still looks wrong, worst first
 
-1. The nose wheel stands 1.11 m behind the flight model's contact, so the nose rides on a point ahead of the tyre.
-2. Nothing here has been seen under the game's own light. The previews use a stand-in, and with the present loader the
-   reheat does not light at all.
+1. The bundled game does not load it. The rebuilt picture does (`rebuild/picture/jet.js`).
+2. In the picture's light the paint had to be lifted and cooled in the shader to stand as pale as the concept does.
 3. The pilot, seat and display are simple shapes, good from the chase view and bare from a metre away.
 4. The main body doors keep a bend towards their lower end, 95 mm out of flat, because they are cut from the skin they
    close flush with. The photographs of the real doors show one there too. The panel at the end of each leg's own panel

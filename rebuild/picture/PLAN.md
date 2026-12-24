@@ -427,3 +427,21 @@ Also open to a better reason. Shape, placement and pattern only; light and colou
 - The town has one finer level of tiles than before. The paint is plainer than it was, so the whole folder is still smaller.
 - Run in order: `picture_land.py`, `picture_harbour.py`, `picture_kit.py`, `picture_town.py`. The town script now also clears
   plants from hard ground, so it goes last.
+
+## Working choices for the new aircraft
+
+Open to a better reason.
+
+- `jet.js` draws it, from files `tools/picture_jet.py` packs. The nearest level is a file of its own, which a phone never asks for.
+- Levels change by how wide a pixel is at the aircraft (.032 m and .11 m, with a twelfth to spare either way). The furthest is used only
+  with the wheels up and the pipes cold, since it has neither wheels nor fire in it.
+- The paint is lifted by 1.6, 1.8 and 2.0 in red, green and blue and its colour more than halved, in the shader. As painted it came
+  out a third darker than the concept's aircraft and greener. Roundels and lettering are held back by the same line.
+- The struts and the closing petals move the corners of the shape itself, so the shade, the blur and the picture all see the same one.
+- The slats come half out with the wheels down, and further when the wing works hard.
+- The landing view flies half a degree nose down from half a metre higher, with a slightly lower camera, so that the main wheels
+  show under the wing as they do in the concept.
+- The flight model's nose contact is under the drawn wheel (z -3.24, was -4.35). Weight on the nose goes from .216 to .27, and the
+  springs were set again so that it stands level at the same height. It leaves the ground at the same speed and place. Braked mains
+  hold .505 where they held .45, or the run would be 11 per cent longer. It turns about a fifth quicker for the same pedal while rolling.
+- Pinned take-off figures in `tools/test_airframes.mjs` were measured again for that: 0.45 m higher, 0.8 m shorter, 0.27 m/s slower after the same time.
