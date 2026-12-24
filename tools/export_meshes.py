@@ -25,6 +25,8 @@ def material(m):
     if m.name == 'raf_airframe':
         d.update(colour=[1,1,1], metallic=.22, roughness=.48, map='raf_typhoon_skin', bumpMap='raf_typhoon_bump', bumpScale=.018, uvScale=1)
     if m.name == 'hangar': d.update(colour=[.65,.72,.72], map='corrugated', uvScale=1)
+    # A material can carry its own texture sheets as a JSON property.
+    if 'maps' in m: d.update(json.loads(m['maps']))
     manifest['materials'][m.name] = d
     return m.name
 
@@ -63,7 +65,7 @@ for coll in scene.collection.children:
                     uv = [(world.z,world.y),(world.x,world.z),(world.x,world.y)][axis]
                     if not coll.name.startswith('jet'): uv = (uv[0]*.25,uv[1]*.25)
                 # Gentle grounding in the vertex colour; geometric contact shadows remain dynamic.
-                ao = 1 if coll.name.startswith('jet') or coll.name in ('sky','quad','flame','blast','bomb') else .78 + .22*min(1,max(0,world.y)/3)
+                ao = 1 if coll.name.startswith(('jet','wyvern')) or coll.name in ('sky','quad','flame','blast','bomb','rp3','torpedo17') else .78 + .22*min(1,max(0,world.y)/3)
                 colour = tuple(round(max(0,min(1,v*ao))*255) for v in tint)
                 key = (*[round(v,4) for v in pos], *[round(v,3) for v in norm], *[round(v,5) for v in uv], *colour)
                 if key not in g['w']:

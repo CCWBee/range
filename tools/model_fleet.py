@@ -1,6 +1,8 @@
 """Blender-authored practice aircraft and Wyvern; simplified silhouettes, metre scale.
 Torpedo reference: RAF Historical Society Journal 45, pp. 130-131, Mk XVII / MAT V.
 All existing Typhoon and scenery collections are preserved.
+The Wyvern, its rockets and its torpedo are built by wyvern_models.py now: running this file again would put the
+simplified ones back.
 """
 import bpy, math, shutil, datetime
 from pathlib import Path

@@ -136,7 +136,7 @@ const RUN = `window.__run=(f,n)=>{const gl=range.renderer.getContext();const ts=
 
 try {
   // ---- the desktop bundle -----------------------------------------------------------------
-  let page = await open('index.html', { width: 1440, height: 810 });
+  let page = await open('index.html?touch=0', { width: 1440, height: 810 });
   if (!await ready(page)) throw new Error('the desktop page did not start: ' + page.logs.join(' | '));
   await page.eval(READ); await page.eval(RUN);
   report.notes.glRenderer = await page.eval(`(()=>{const gl=range.renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()`);
@@ -175,15 +175,15 @@ try {
   await page.resize(1440, 810);
   await page.eval('range.hud.toggleHelp(false)');
 
-  const read = `(()=>{const g=(id)=>{const e=document.getElementById(id);return e?{text:e.textContent,pressed:e.getAttribute('aria-pressed')}:null;};return {sound:g('sound'),touch:g('soundTouch')};})()`;
+  const read = `(()=>{const g=(id)=>{const e=document.getElementById(id);return e?{text:e.textContent}:null;};return {sound:g('sound'),touch:g('soundTouch')};})()`;
   const press = `window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));`;
   report.soundKey = { before: await page.eval(read) };
   await page.eval(press); report.soundKey.muted = await page.eval(read);
   await page.eval(press); report.soundKey.again = await page.eval(read);
   const s = report.soundKey;
-  ok('the M key toggles the sound state and aria-pressed on both buttons',
-    s.before.sound.pressed === 'true' && s.muted.sound.pressed === 'false' && s.muted.touch?.pressed === 'false' && s.muted.sound.text === 'SOUND OFF'
-    && s.again.sound.pressed === 'true' && s.again.sound.text === 'SOUND ON', s);
+  ok('the M key toggles the sound and both buttons say what a press does',
+    s.before.sound.text === 'MUTE' && s.muted.sound.text === 'UNMUTE' && s.muted.touch?.text === 'UNMUTE'
+    && s.again.sound.text === 'MUTE', s);
   report.leave = await page.eval(`(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return {prevented:e.defaultPrevented,running:range.input.running};})()`);
   ok('a running sortie asks before the page is left', report.leave.running && report.leave.prevented, report.leave);
 
@@ -207,7 +207,7 @@ try {
     page = await open('mobile.html?touch=1', { width: 932, height: 430, dsf: 2, mobile: true });
     if (!await ready(page)) throw new Error('the mobile page did not start: ' + page.logs.join(' | '));
     await page.eval('range.touchDemo("cloud")');
-    const probe = `(()=>{const q=(id)=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return {text:e.textContent,pressed:e.getAttribute('aria-pressed'),left:Math.round(b.left),right:Math.round(b.right),top:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height),cx:b.left+b.width/2,cy:b.top+b.height/2};};
+    const probe = `(()=>{const q=(id)=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return {text:e.textContent,left:Math.round(b.left),right:Math.round(b.right),top:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height),cx:b.left+b.width/2,cy:b.top+b.height/2};};
       return {sound:q('soundTouch'),desktop:q('sound'),recentre:q('recentre'),pause:q('pauseTouch'),paused:range.paused,vw:innerWidth};})()`;
     await page.eval('range.resume()');
     report.touch = { before: await page.eval(probe) };
@@ -220,8 +220,8 @@ try {
     report.touch.afterPausedTap = await page.eval(probe);
     const t = report.touch;
     ok('the SOUND cap sits left of RECENTRE and is at least a 44 px target', t.before.sound.right <= t.before.recentre.left + 1 && t.before.sound.h >= 44, t.before);
-    ok('a real tap on the SOUND cap mutes both buttons', t.afterTap.sound.pressed === 'false' && t.afterTap.sound.text === 'SOUND OFF' && t.afterTap.desktop.pressed === 'false', t.afterTap);
-    ok('a tap on the cap while paused toggles the sound and does not resume', t.afterPausedTap.sound.pressed === 'true' && t.afterPausedTap.paused === true, t.afterPausedTap);
+    ok('a real tap on the SOUND cap mutes both buttons', t.afterTap.sound.text === 'UNMUTE' && t.afterTap.desktop.text === 'UNMUTE', t.afterTap);
+    ok('a tap on the cap while paused toggles the sound and does not resume', t.afterPausedTap.sound.text === 'MUTE' && t.afterPausedTap.paused === true, t.afterPausedTap);
     await page.shot('touch-932x430');
     ok('no console errors on the phone page', errorsOf(page).length === 0, errorsOf(page).slice(0, 3));
     await page.close();
@@ -229,12 +229,12 @@ try {
 
   // ---- no WebGL 2 -------------------------------------------------------------------------------
   await section('the no WebGL 2 page', async () => {
-    page = await open('index.html', { width: 1440, height: 810, init: 'HTMLCanvasElement.prototype.getContext=function(){return null;};' });
+    page = await open('index.html?touch=0', { width: 1440, height: 810, init: 'HTMLCanvasElement.prototype.getContext=function(){return null;};' });
     await sleep(2500);
     report.webgl = await page.eval(`(()=>{const e=document.getElementById('error');return {hidden:e.classList.contains('hidden'),text:e.textContent,buttons:e.querySelectorAll('button').length,loadingHidden:document.getElementById('loading').classList.contains('hidden')};})()`);
     await page.shot('no-webgl');
     ok('with no WebGL 2 the page says so, with no RELOAD button',
-      !report.webgl.hidden && /needs WebGL 2/.test(report.webgl.text) && report.webgl.buttons === 0 && !/could not start/.test(report.webgl.text), report.webgl);
+      !report.webgl.hidden && /This browser cannot run RANGE/.test(report.webgl.text) && report.webgl.buttons === 0 && !/could not start/.test(report.webgl.text), report.webgl);
     await page.close();
   });
 } finally {

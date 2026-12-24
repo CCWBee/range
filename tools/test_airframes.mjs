@@ -89,7 +89,7 @@ for (const spool of [0, 0.3, 0.9, 1, 1.12]) for (const reheat of [0, 0.5, 1]) fo
 pass("the Typhoon's thrust matches the pre-table expression over a grid", {});
 
 // Every entry has every field, so a third airframe cannot be added half-described.
-const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'skins', 'help', 'text'];
+const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'keepInPicture', 'skins', 'gearSpeed', 'help', 'text'];
 for (const [name, spec] of Object.entries(SPECS)) {
   for (const key of SHAPE) assert(key in spec, `${name} lacks ${key}`);
   assert.deepEqual(Object.keys(spec).sort(), [...SHAPE].sort(), `${name} carries only the documented fields`);
@@ -99,7 +99,11 @@ for (const [name, spec] of Object.entries(SPECS)) {
   assert(Math.abs(spec.gear.legs.reduce((s, l) => s + l.share, 0) - 1) < 1e-9, `${name}'s legs share the whole weight`);
   assert(spec.gun.muzzles.length > 0 && spec.gun.period > 0 && spec.gun.speed > 0, `${name}'s gun`);
   assert.equal(typeof spec.thrust(1, 0, 100, 0.3, 1), 'number');
-  for (const key of ['gun', 'bomb', 'seeker', 'missile']) assert.equal(typeof spec.help[key], 'string', `${name} help.${key}`);
+  for (const key of ['gun', 'bomb', 'missile']) assert.equal(typeof spec.help[key], 'string', `${name} help.${key}`);
+  assert(spec.help.seeker === null || typeof spec.help.seeker === 'string', `${name} help.seeker`);
+  // Above 1.3 times the clean-weight stalling speed with the wheels down.
+  const stall = Math.sqrt(2 * massWith(spec, spec.bombs) * 9.81 / (1.225 * spec.aero.area * (spec.aero.clMax + spec.aero.flapLift)));
+  assert(spec.gearSpeed > 1.3 * stall * 3.6, `${name}'s gear speed leaves a margin over the stall`);
   assert(spec.designator || typeof spec.text.noDesignator === 'string', `${name} says why it has no designator`);
   assert(!spec.store.torpedo || typeof spec.store.away === 'string', `${name}'s torpedo has a release notice`);
 }
@@ -132,7 +136,15 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   released.length = 0;
   assert(fx.dropBomb(t, aircraft));
   assert.equal(released[0], 0); assert.equal(t.bombs, 3);
-  assert(engagement.notice.startsWith('PAVEWAY AWAY'), engagement.notice);
+  assert.equal(engagement.notice, 'PAVEWAY AWAY · PRESS L FOR THE LASER · HOLD U TO FOLLOW');
+  // L is asked for only while the laser is off; the follow tip is for the first drop of a flight.
+  engagement.laser.active = true; fx.dropBomb(t, aircraft);
+  assert.equal(engagement.notice, 'PAVEWAY AWAY');
+  engagement.laser.active = false; engagement.touch = true; fx.dropBomb(t, aircraft);
+  assert.equal(engagement.notice, 'PAVEWAY AWAY', 'the phone has no L');
+  engagement.touch = false; fx.reset(); fx.dropBomb(inAir('typhoon'), aircraft);
+  assert.match(engagement.notice, /HOLD U TO FOLLOW$/, 'a new flight is told again');
+  t.bombs = 3;
   assert.equal(fx.lastMunition.guided, true);
   const w = inAir('wyvern');
   released.length = 0;
@@ -142,21 +154,22 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   assert.equal(fx.lastMunition.torpedo, true); assert.equal(fx.lastMunition.guided, false);
   pass('dropBomb takes the store, its index and its notice from the table', {});
 
-  // Reload: capacity and notice come from the table.
-  for (const [name, notice] of [['typhoon', 'PAVEWAYS RELOADED'], ['wyvern', 'TORPEDO RELOADED']]) {
+  // Reload: the capacity comes from the table, and the counts are all that say so.
+  for (const name of ['typhoon', 'wyvern']) {
     const f = inAir(name); f.bombs = 0; f.rounds = SPECS[name].rounds; fx.reload = { bombs: 0, rounds: 0 };
+    engagement.message('');
     fx.update(26, f, null, 0);
-    assert.equal(f.bombs, SPECS[name].bombs); assert.equal(engagement.notice, notice);
+    assert.equal(f.bombs, SPECS[name].bombs); assert.equal(engagement.notice, '');
     f.rounds = 0; fx.update(13, f, null, 0);
-    assert.equal(f.rounds, SPECS[name].rounds); assert.equal(engagement.notice, 'GUN RELOADED');
+    assert.equal(f.rounds, SPECS[name].rounds); assert.equal(engagement.notice, '');
   }
-  pass("reload refills the airframe's own capacity and names its own store", {});
+  pass("reload refills the airframe's own capacity without a notice", {});
 
   // The designator: only the Typhoon has one.
   { const f = inAir('wyvern'); engagement.laser.active = true; engagement.designate(f, null);
     assert.equal(engagement.laser.active, false); assert.equal(engagement.notice, SPECS.wyvern.text.noDesignator); }
   { const f = inAir('typhoon'); engagement.laser.active = true; engagement.designate(f, null);
-    assert.equal(engagement.laser.active, false); assert.equal(engagement.notice, 'LASER OFF'); }
+    assert.equal(engagement.laser.active, false, 'L again switches it off'); }
   // The missile key: a rocket on the Wyvern, the heat-seeking missile on the Typhoon.
   { const f = inAir('wyvern'); engagement.rocketsRemaining = 16; assert(engagement.launch(f)); assert.equal(engagement.rocketsRemaining, 15); }
   { const f = inAir('typhoon'); engagement.rocketsRemaining = 16; assert(!engagement.launch(f)); assert.equal(engagement.rocketsRemaining, 16, 'no rocket on the Typhoon'); }

@@ -31,7 +31,7 @@ root = Path(__file__).resolve().parent.parent
 WEIGHTS = ('Regular', 'Medium')
 DIGITS = range(0x30, 0x3A)
 # The printable ASCII the intro, the hints and the status lines use, plus the degree sign and the
-# middle dot from the objective, the ellipsis from 'Preparing aircraft and airfield…' and the
+# middle dot from the notices, the ellipsis from 'Preparing aircraft and airfield…' and the
 # copyright sign from the credits.
 UNICODES = [*range(0x20, 0x7F), 0x00A9, 0x00B0, 0x00B7, 0x2026]
 BUDGET = 16 * 1024

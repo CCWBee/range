@@ -801,6 +801,7 @@ def build_rudder():
     skin('Rudder', airfoil_rings(stations, 8), mat('airframe'), True, 'convex')
     root = Vector((0, 0.55, HZ(0.55)))
     top = Vector((0, 3.3, HZ(3.3)))
+    # The packed rudder is the imported one, whose hinge is the other way up; src/aircraft.js turns its sign for that.
     pivot('jet_rudder', tuple(root), tuple(top - root), [-0.52, 0.52], (0, 2.0, TE(2.0)), (-1, 0, 0))
 
 

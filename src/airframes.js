@@ -19,7 +19,13 @@
 //                 per radian up to `alphaStall`, `clMax` there, `flapLift` added with the gear down;
 //                 `cdGear`, `cdBomb` each, `induced` (drag per lift squared); then side force, roll,
 //                 pitch and yaw per radian of sideslip, of half-span or half-chord rate, and of
-//                 control surface. Signs as in physics.js.
+//                 control surface. Signs as in physics.js. `coordination` is the rudder, in radians per
+//                 rad/s, that answers a yaw rate the bank and the roll do not call for; 0 leaves it out.
+//                 `elevatorGain` is the elevator, in radians per rad/s of pitch rate still wanted at
+//                 15 kPa: too high for the wing's size and the elevators slam from stop to stop near the stall.
+//                 `pullArrest` is the share of the elevators' power the instructor counts on to stop a
+//                 pull at its greatest angle of attack, below twice the stalling speed: too high and they
+//                 slam there in the same way (the Typhoon fails its swing count at 0.3); 0 leaves the limit out
 //   inertia       kg m2 at full mass, about the pitch, yaw and roll axes
 //   limits        what the controls ask for at most: `pull` and `push` as g and rad/s, `roll` as
 //                 rad/s reached at `speed` m/s and cut by full stores and by the gear; `breaks` is
@@ -34,15 +40,21 @@
 //   thrust(...)   newtons from the engine's spool and reheat state, speed, mach and density
 //   gun           `period` seconds between shots, `speed` muzzle velocity in m/s, `muzzles` the
 //                 lateral offsets of each barrel; `wing` mounts them in the wings and converges
-//                 them 400 m ahead, otherwise one shot leaves the nose along the line of flight
+//                 them 400 m ahead, otherwise one shot leaves the nose along the line of flight.
+//                 `ports` are the ends of the modelled barrels, where a wing gun's shots are drawn from
 //   store         the heavy store on keys 2 and 3: its cap's `name`, its mesh `asset`, whether it
-//                 is a `torpedo` (unguided, called by its own name) or a laser-guided Paveway, and
-//                 the `reloaded` notice
+//                 is a `torpedo` (unguided, called by its own name, with its own `away` notice) or a
+//                 laser-guided Paveway
 //   designator    carries a laser designator, so L and the PAVEWAY cap designate
 //   rockets       fires RP-3 rockets in place of the heat-seeking missile
 //   separateModel its mesh is a group of its own, not the Typhoon's parts (src/aircraft.js)
+//   keepInPicture the chase camera tilts in a hard turn to hold the aircraft inside the picture
 //   skins         the intro's grey and heritage skin switch applies
-//   help          the desktop help sheet's wording for the weapon keys
+//   gearSpeed     km/h: the speed both tiers give for lowering the gear, and below which the phone's
+//                 gear comes down by itself. The model sets no gear limit, so this is advice, kept above
+//                 the airframe's approach speed
+//   help          the desktop help sheet's wording for the weapon keys; `seeker` is null where Alt + X
+//                 does what the missile key does, and the two share one row
 //   text          the notices that name the aircraft
 
 const TYPHOON_MASS = { base: 14200, perBomb: 250 };
@@ -55,6 +67,7 @@ export const SPECS = {
     bombs: 4,
     rounds: 150,
     mass: TYPHOON_MASS,
+    gearSpeed: 335,
     cd0: 0.021,
     aero: {
       area: 51.2, span: 10.95, chord: 4.7,
@@ -64,6 +77,7 @@ export const SPECS = {
       rollBeta: -0.06, rollP: -0.32, rollR: 0.10, rollAileron: 0.11,
       pitch0: -0.02, pitchAlpha: -0.30, pitchQ: -7.5, pitchElevator: -1.2,
       yawBeta: 0.10, yawR: -0.28, yawP: -0.02, yawRudder: -0.09, yawAileron: 0.012,
+      coordination: 0, elevatorGain: 0.9, pullArrest: 0.2,
     },
     inertia: { pitch: 105000, yaw: 120000, roll: 24000 },
     limits: {
@@ -85,16 +99,17 @@ export const SPECS = {
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
     },
     gun: { period: 0.065, speed: 1020, muzzles: [0], wing: false },
-    store: { name: 'PAVEWAY', asset: 'bomb', torpedo: false, reloaded: 'PAVEWAYS RELOADED', away: null },
+    store: { name: 'PAVEWAY', asset: 'bomb', torpedo: false, away: null },
     designator: true,
     rockets: false,
     separateModel: false,
+    keepInPicture: false,
     skins: true,
     help: {
       gun: '27 mm cannon',
       bomb: 'Release Paveway',
-      seeker: 'Heat-seeking missile sensor on / off',
-      missile: 'Launch locked heat-seeking missile',
+      seeker: 'Switch the missile seeker on or off',
+      missile: 'Fire a locked missile',
     },
     text: { noDesignator: null },
   },
@@ -112,6 +127,7 @@ export const SPECS = {
     // coefficients assume stalls at 21,200 lb of about 115 kt clean (not a confirmed figure), 105 kt with the
     // flaps and wheels down. The lift slope is the lifting-line value for the wing's aspect ratio of
     // 5.45, and the derivatives are ordinary ones for a straight-winged, tailed propeller aircraft.
+    gearSpeed: 290,
     cd0: 0.0275,
     aero: {
       area: 33.0, span: 13.41, chord: 2.46,
@@ -121,6 +137,7 @@ export const SPECS = {
       rollBeta: -0.05, rollP: -0.45, rollR: 0.10, rollAileron: 0.11,
       pitch0: -0.02, pitchAlpha: -0.55, pitchQ: -11, pitchElevator: -1.2,
       yawBeta: 0.10, yawR: -0.18, yawP: -0.03, yawRudder: -0.08, yawAileron: 0.006,
+      coordination: 1, elevatorGain: 0.5, pullArrest: 0,
     },
     inertia: { pitch: 56000, yaw: 82000, roll: 32000 },
     limits: {
@@ -137,25 +154,27 @@ export const SPECS = {
         { x: 2.2, y: -2.4, z: -1.3, belly: -1.15, k: 340000, share: 0.38 },
       ],
     },
-    tips: [[0, 0, -7], [0, -2, -6.4], [-6.7, 0, 1.4], [6.7, 0, 1.4]],
+    tips: [[0, 0, -5.5], [0, -1.98, -4.92], [-6.7, -0.17, 0.05], [6.7, -0.17, 0.05]],
     // The propeller turns 3,560 shp into thrust at 80 per cent, up to what its disc can pull standing
     // still; the jet pipe adds 1,100 lbf.
     thrust(spool, reheat, speed, mach, thrustScale) {
       return (Math.min(42000, 2124000 / Math.max(40, speed)) + 4893) * (0.015 + 0.985 * Math.min(1, spool)) * thrustScale;
     },
-    gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true },
-    store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, reloaded: 'TORPEDO RELOADED', away: 'TORPEDO AWAY' },
+    gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true,
+      ports: [[-2.89, -0.539, -1.355], [-2.33, -0.567, -1.424], [2.33, -0.567, -1.424], [2.89, -0.539, -1.355]] },
+    store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, away: 'TORPEDO AWAY' },
     designator: false,
     rockets: true,
     separateModel: true,
+    keepInPicture: true,
     skins: false,
     help: {
       gun: 'Four wing-mounted Hispano cannons',
       bomb: 'Release torpedo, low and level over water',
-      seeker: 'Fire RP-3 rocket',
-      missile: 'Fire RP-3 rocket, no lock needed',
+      seeker: null,
+      missile: 'Fire a rocket',
     },
-    text: { noDesignator: 'NO DESIGNATOR ON THE WYVERN' },
+    text: { noDesignator: 'NO LASER ON THE WYVERN' },
   },
 };
 

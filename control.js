@@ -2,7 +2,7 @@
 // handles the ground roll, and passes the keyboard through. Spec: docs/specs/2026-09-06-range-v2.md
 // section 3. Output is the cmd object for Flight.step: {pitch, roll, yaw, throttle, brake, airbrake}.
 import * as THREE from './vendor/three.module.js';
-import { qMax, pMax, restPose, G0, groundHeight } from './physics.js';
+import { qMax, pMax, pitchPower, restPose, G0, groundHeight } from './physics.js';
 
 const clamp = THREE.MathUtils.clamp;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -171,7 +171,16 @@ export class Instructor {
     if (Math.abs(k.pitch) > .05) qDem = k.pitch * (k.pitch > 0 ? pull : push);
     if (qDem > 0) qDem *= 1 - guard;
     if (latched) qDem = Math.min(qDem, -0.15);
-    const alphaCap = 12 * (cap - alpha), gCap = pull, negCap = -push;
+    // `pullArrest` keeps the pull to a rate the elevators can stop before the cap, with that share of their power.
+    // Slow, they cannot stop what the slope alone allows: the nose goes past the cap, is thrown back, and it repeats.
+    // From twice the stalling speed they can, and the slope is the whole law.
+    let alphaCap = 12 * (cap - alpha);
+    const slow = 1 - smoothstep(ias / vs, 1.7, 2);
+    if (aero.pullArrest && slow > 0 && alpha < cap) {
+      const arrest = Math.sqrt(2 * aero.pullArrest * pitchPower(flight) * (cap - alpha));
+      alphaCap += Math.min(0, arrest - alphaCap) * slow;
+    }
+    const gCap = pull, negCap = -push;
     state.alphaLimited = qDem > alphaCap;
     state.gLimited = qDem > gCap;
     qDem = Math.max(Math.min(qDem, alphaCap, gCap), negCap);

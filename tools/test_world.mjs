@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { JERSEY } from '../src/jersey.js';
-import { terrainGeometry, woodlandPositions, bucketByCell, World } from '../src/world.js';
+import { terrainGeometry, woodlandPositions, bucketByCell, placements, World } from '../src/world.js';
+import { RANGE_PADS } from '../src/effects.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 
@@ -87,4 +88,15 @@ for (const tier of ['desktop', 'mobile']) {
   const cells = bucketByCell([{ x: 10, z: 10 }, { x: 1990, z: 5 }, { x: 2010, z: 5 }, { x: -1, z: 5 }], 2000);
   assert.deepEqual([...cells.values()].map((c) => c.length), [2, 1, 1]);
   pass('bucketByCell groups by square', { cells: cells.size });
+}
+{
+  // The old wrecks: one for each pad, out of the close view of its vehicle and not inside a container.
+  const places = (name) => placements().find((p) => p.asset === name).places;
+  const hulks = places('target_hulk'), others = [...places('container'), ...places('hesco')];
+  assert.equal(hulks.length, RANGE_PADS.length);
+  const from = (list, x, z) => Math.min(...list.map((p) => Math.hypot(p[0] - x, p[1] - z)));
+  const vehicle = Math.min(...hulks.map(([x, z]) => from(RANGE_PADS, x, z))), clear = Math.min(...hulks.map(([x, z]) => from(others, x, z)));
+  assert(vehicle > 30, `a wreck stands ${vehicle.toFixed(1)} m from a vehicle`);
+  assert(clear > 6, `a wreck stands ${clear.toFixed(1)} m from a container or a wall`);
+  pass('the old wrecks stand clear of the range vehicles', { vehicle: +vehicle.toFixed(1), clear: +clear.toFixed(1) });
 }

@@ -25,6 +25,7 @@ const _invAtt = new THREE.Quaternion();
 
 export const G0 = 9.81;
 export const RHO0 = 1.225;
+const ELEVATOR_STOP = 0.44; // radians, either way
 // The Typhoon's mass with all four bombs, from the airframe table.
 export const MASS_FULL = massWith(SPECS.typhoon, SPECS.typhoon.bombs);
 
@@ -119,6 +120,13 @@ export function speedOfSound(h) {
 export function qMax(V, spec = SPECS.typhoon) {
   const v = Math.max(V, 5), { pull, push } = spec.limits;
   return { pull: Math.min(pull.g * G0 / v, pull.rate), push: Math.min(push.g * G0 / v, push.rate) };
+}
+
+// The pitch acceleration (rad/s2) of the elevators hard over at the present airspeed and weight.
+export function pitchPower(flight) {
+  const { aero: a, inertia } = flight.spec;
+  return flight.qbar * a.area * a.chord * Math.abs(a.pitchElevator) * ELEVATOR_STOP
+    / (inertia.pitch * flight.mass / massWith(flight.spec, flight.spec.bombs));
 }
 
 // Roll rate limit (rad/s), reduced by stores and by the gear.
@@ -308,14 +316,18 @@ export class Flight {
     // The integrator leaks while the third wheel carries load: the loop cannot close with the
     // nose or the tail held, and a wound-up integrator would otherwise hold full nose-up after release.
     if (this.legs[0].contact) this._pitchIntegral *= Math.exp(-dt / 0.3);
-    const elevonRaw = -(0.9 * qErr + 1.2 * this._pitchIntegral) / qn;
-    const windingUp = (elevonRaw <= -0.44 && qErr > 0) || (elevonRaw >= 0.44 && qErr < 0);
+    const gain = a.elevatorGain, hold = gain * 4 / 3;
+    const elevonRaw = -(gain * qErr + hold * this._pitchIntegral) / qn;
+    const windingUp = (elevonRaw <= -ELEVATOR_STOP && qErr > 0) || (elevonRaw >= ELEVATOR_STOP && qErr < 0);
     if (!windingUp) this._pitchIntegral = clamp(this._pitchIntegral + qErr * dt, -0.3, 0.3);
-    const elevonTarget = clamp(-(0.9 * qErr + 1.2 * this._pitchIntegral) / qn, -0.44, 0.44);
+    const elevonTarget = clamp(-(gain * qErr + hold * this._pitchIntegral) / qn, -ELEVATOR_STOP, ELEVATOR_STOP);
     this.elevon += clamp(elevonTarget - this.elevon, -3.5 * dt, 3.5 * dt);
     const aileronTarget = clamp(0.8 * (rollIn * pMax(speed, this.bombs, gp, spec) - p) / qn, -0.35, 0.35);
     this.aileron += clamp(aileronTarget - this.aileron, -5 * dt, 5 * dt);
-    this.rudderAngle = clamp(-yawIn * 0.52 * clamp(1 - speed / 600, 0.4, 1) - 1.5 * beta + 0.15 * r, -0.52, 0.52);
+    // The rudder feet: an airframe with `coordination` answers any yaw rate beyond what its roll and its bank call for,
+    // so the nose does not swing from side to side after a hard roll.
+    const slack = a.coordination && speed >= 40 ? r - p * Math.tan(clamp(alpha, -0.4, 0.4)) + G0 * right.y / speed : 0;
+    this.rudderAngle = clamp(-yawIn * 0.52 * clamp(1 - speed / 600, 0.4, 1) - 1.5 * beta + 0.15 * r + (a.coordination || 0) * slack, -0.52, 0.52);
     // Nose wheel steering authority falls with the square of speed, so that full deflection asks
     // for about a third of a g of lateral acceleration whatever the speed. A gentler schedule lets
     // a taxi turn command 0.9 g, which lifts the inner main wheel and rolls the aircraft over: the

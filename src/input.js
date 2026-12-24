@@ -42,6 +42,12 @@ export class Input {
     this.aimState = { direction: null, active: false };
     // Touch mode: the sim runs under a virtual lock, since phones have no pointer lock.
     this.virtualLock = false;
+    // While the view is unavailable a click must not take the controls back.
+    this.suspended = false;
+    // A stop screen with buttons has the cursor. `released`: the page gave the lock back itself, so
+    // the sortie runs on. `stopScreen`: a click on the view takes no lock while the buttons stand.
+    this.released = false;
+    this.stopScreen = false;
     // While a sortie runs, leaving the page asks first. Ctrl is the throttle-down and brake key and
     // W lowers the nose, so a landing hand holds exactly the chord a browser reads as close tab, and
     // no page can cancel that one with preventDefault. The prompt is the only thing a page can do.
@@ -60,15 +66,27 @@ export class Input {
 
   // Only ever called from a user gesture on the canvas, never from start() or stage().
   requestLock() {
-    if (this.virtualLock) return;
+    if (this.virtualLock || this.suspended) return;
     let result;
-    try { result = this.canvas.requestPointerLock(); } catch { result = null; }
+    try { result = this.canvas.requestPointerLock(); } catch { this.setPaused(true); }
     if (result && typeof result.catch === 'function') {
       result.catch(() => { this.setPaused(true); });
     }
   }
 
   exitLock() { if (!this.virtualLock && this.locked) document.exitPointerLock(); }
+
+  // Give the cursor back for a screen with buttons, without pausing: the wreck goes on falling.
+  release() {
+    this.released = true;
+    this.stopScreen = true;
+    this.gunHeld = false;
+    this.zoomHeld = false;
+    this.exitLock();
+  }
+
+  // The stop screen is answered: a new sortie, or the menu.
+  restore() { this.released = false; this.stopScreen = false; }
 
   // Idempotent: calling it with the state it is already in does nothing.
   setPaused(value) {
@@ -109,9 +127,9 @@ export class Input {
       // Under the virtual lock the touch layer owns the view, and a tap is never a gun event.
       if (!this.running || this.virtualLock) return;
       if (!this.locked) {
-        // The click that takes the lock back is not a gun event.
-        this.setPaused(false);
-        this.requestLock();
+        // The click that takes the lock back is not a gun event, and the pause ends when the lock is
+        // granted: a browser that refuses it leaves the pause screen and the silence as they were.
+        if (!this.stopScreen) this.requestLock();
         return;
       }
       if (event.button === 0) this.gunHeld = true;
@@ -127,8 +145,10 @@ export class Input {
         this.devLook.y = THREE.MathUtils.clamp(this.devLook.y - (event.movementY || 0) * .003, -1.5, 1.5);
         return;
       }
+      // The touch layer reads the pointer itself, a mouse included.
+      if (this.virtualLock) return;
       // Weapon view must not redirect the aircraft using the munition camera's axes.
-      if (this.keys.has('KeyU')) return;
+      if (this.keys.has('KeyU') && !this.weaponViewOver) return;
       if (this.freeLook) {
         this.look.x = THREE.MathUtils.clamp(this.look.x + (event.movementX || 0) * .004, -2.9, 2.9);
         this.look.y = THREE.MathUtils.clamp(this.look.y - (event.movementY || 0) * .004, -1.1, 1.1);
@@ -140,8 +160,13 @@ export class Input {
       this.pendingMouse.y += (event.movementY || 0) * this.sensitivity;
     });
     document.addEventListener('pointerlockchange', () => {
-      if (this.locked) this.setPaused(false);
-      else if (this.running) { this.gunHeld = false; this.zoomHeld = false; this.setPaused(true); }
+      // A lock asked for just before the view was lost is handed back: the pause stays until a click.
+      if (this.locked && this.suspended) this.exitLock();
+      else if (this.locked) { this.released = false; this.setPaused(false); }
+      else if (this.running) {
+        this.gunHeld = false; this.zoomHeld = false;
+        if (!this.released) this.setPaused(true);
+      }
     });
     document.addEventListener('pointerlockerror', () => { this.setPaused(true); });
 
@@ -150,6 +175,8 @@ export class Input {
       // focus and Space must press the focused control.
       const flying = this.running && !this.paused && this.locked;
       if (flying && (HELD.has(event.code) || ACTIONS[event.code] || event.code === 'Tab' || event.altKey)) event.preventDefault();
+      // Under a stop screen they still are, but for the buttons' own: with Ctrl held for the brakes, R is not a reload.
+      else if (this.running && this.released && !this.paused && event.code !== 'Space' && (HELD.has(event.code) || ACTIONS[event.code])) event.preventDefault();
       if (HELD.has(event.code)) this.keys.add(event.code);
       if (event.repeat) return;
       if (!this.running) { if (event.code === 'Enter') this.fire('start'); return; }
@@ -188,7 +215,8 @@ export class Input {
       pitch: (down('KeyS', 'ArrowDown') ? 1 : 0) - (down('KeyW', 'ArrowUp') ? 1 : 0),
       roll: Math.max(-1, Math.min(1, (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0) + manualRoll)),
       yaw: (down('KeyE') ? 1 : 0) - (down('KeyQ') ? 1 : 0),
-      brake: down('KeyB') || (down('ControlLeft', 'ControlRight') && !!flight && flight.throttle <= .001 && flight.gearPosition > .95),
+      // Stopped under the landed screen the hand is on the mouse: the brake holds until the throttle opens.
+      brake: down('KeyB') || (this.stopScreen && !!flight && flight.onGround && flight.throttle <= .001) || (down('ControlLeft', 'ControlRight') && !!flight && flight.throttle <= .001 && flight.gearPosition > .95),
       airbrake: down('KeyB'),
     };
   }
@@ -196,11 +224,12 @@ export class Input {
   gunFiring() { return this.gunHeld || this.keys.has('Space'); }
 
   // The world direction of the camera ray through the cursor. Inactive without the lock, which is
-  // the instructor's signal to take its hands off.
+  // the instructor's signal to take its hands off. The saved direction outlives a pause, so a turn
+  // goes on as it was; centreCursor clears it.
   aim(camera) {
     if (!this.locked) {
       this.aimState.direction = null; this.aimState.active = false;
-      this.worldAim = null; this.pendingMouse.set(0, 0);
+      this.pendingMouse.set(0, 0);
       return this.aimState;
     }
     camera.updateMatrixWorld();

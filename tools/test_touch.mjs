@@ -113,6 +113,8 @@ globalThis.document ||= new EventTarget();
   assert.equal(seekerPress(engagement, {}), 'off'); assert(!engagement.seeker.enabled);
   engagement.remaining = 0;
   assert.equal(seekerPress(engagement, {}), 'reloading');
+  engagement.remaining = 2;
+  assert.equal(seekerPress(engagement, { crashed: true }), 'inhibited', 'a lost aircraft has no seeker');
   assert.deepEqual(log, ['toggle', 'launch', 'toggle']);
   pass('seeker labels and the one-button state machine');
 }
@@ -122,16 +124,20 @@ globalThis.document ||= new EventTarget();
   const engagement = {
     laser: { active: true },
     designate() { this.laser.active = !this.laser.active; calls.push('designate'); },
-    message(text) { calls.push(text); },
+    message(text) { this.notice = text; calls.push(text); },
   };
-  const effects = { dropBomb() { calls.push('drop'); return true; } };
+  const effects = { dropBomb() { calls.push('drop'); engagement.message('PAVEWAY AWAY'); return true; } };
   const f = airborne(); f.bombs = 4;
   assert(releaseBomb(engagement, effects, f, {}, null));
   assert(engagement.laser.active && !calls.includes('designate'), 'an active laser stays on');
   engagement.laser.active = false; calls.length = 0;
   assert(releaseBomb(engagement, effects, f, {}, null));
-  assert.deepEqual(calls.slice(0, 2), ['designate', 'drop']);
-  assert(engagement.laser.active && calls[2] === 'PAVEWAY AWAY · LASER ON');
+  assert(engagement.laser.active);
+  assert.deepEqual(calls, ['designate', 'drop', 'PAVEWAY AWAY'], 'the notice of the drop stands');
+  engagement.laser.active = false; calls.length = 0;
+  engagement.designate = function () { this.message('OUT OF LASER RANGE'); };
+  assert(releaseBomb(engagement, effects, f, {}, null));
+  assert.equal(engagement.notice, 'PAVEWAY AWAY · OUT OF LASER RANGE', 'a laser that stays off says why');
   f.bombs = 0; assert(!releaseBomb(engagement, effects, f, {}, null), 'nothing to release');
   const parked = new Flight(); parked.bombs = 4;
   assert(!releaseBomb(engagement, effects, parked, {}, null), 'no release on the ground');
@@ -196,8 +202,8 @@ globalThis.document ||= new EventTarget();
   // The seeker cap's two lines: the legend carries the state and the numeral line is always a
   // number. Every row of the table in spec section 3.10.
   const s = { enabled: false, warm: 0, locked: false, target: null };
-  assert.deepEqual(seekerParts(s, 0, 5), { legend: 'SEEKER', value: '15', state: 'dim' },
-    'reloading keeps the SEEKER legend and puts a bare number on the value line');
+  assert.deepEqual(seekerParts(s, 0, 5), { legend: 'SEEKER', value: '15 s', state: 'dim' },
+    'reloading keeps the SEEKER legend and puts seconds on the value line');
   assert.deepEqual(seekerParts(s, 2), { legend: 'SEEKER', value: '2', state: 'resting' });
   s.enabled = true;
   assert.deepEqual(seekerParts(s, 2), { legend: 'WARMING', value: '2', state: 'warming' });
@@ -219,7 +225,7 @@ globalThis.document ||= new EventTarget();
 
 {
   // The vocabulary is a ceiling, so a future state word cannot be added that will not fit: eight
-  // glyphs on a cap legend, five on a gate legend, three on any numeral the render can produce.
+  // glyphs on a cap legend, five on a gate legend, three on a count and four on a countdown ("25 s").
   for (const legend of CAP_LEGENDS) assert(legend.length <= 8, `cap legend ${legend} is over 8 glyphs`);
   for (const gate of Object.values(GATE_LEGENDS)) assert(gate.length <= 5, `gate legend ${gate} is over 5 glyphs`);
   // The legends seekerParts can emit are the same list, so render() cannot mint one quietly.
@@ -232,7 +238,7 @@ globalThis.document ||= new EventTarget();
           for (const remaining of [0, 1, 2]) {
             const parts = seekerParts(seeker, remaining, 0);
             assert(CAP_LEGENDS.includes(parts.legend), `${parts.legend} is not in CAP_LEGENDS`);
-            assert(parts.value.length <= 3, `seeker numeral ${parts.value} is over 3 glyphs`);
+            assert(parts.value.length <= 4, `seeker numeral ${parts.value} is over 4 glyphs`);
           }
         }
       }
@@ -241,7 +247,7 @@ globalThis.document ||= new EventTarget();
   // The three countdowns, over their whole run, and the fullest magazine.
   for (let elapsed = 0; elapsed <= 25; elapsed += 0.25) {
     for (const seconds of [12, 25, 20]) {
-      assert(countdown(seconds, elapsed).length <= 3, `countdown ${seconds} at ${elapsed} is over 3 glyphs`);
+      assert(`${countdown(seconds, elapsed)} s`.length <= 4, `countdown ${seconds} at ${elapsed} is over 4 glyphs`);
     }
   }
   for (const numeral of [150, 4, 2, 0, 112]) {
@@ -315,6 +321,40 @@ globalThis.document ||= new EventTarget();
       assert(t.frame, 'turning to portrait keeps the frame');
       portrait.matches = false; portrait.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
       recentred(t, 'the return from portrait');
+      // The lever: dead behind the pause screen, let go of by a pause, and at idle for a new sortie.
+      {
+        const input = t.input, press = (type, target, id, clientX, clientY) => target.dispatchEvent(
+          Object.assign(new Event(type), { pointerId: id, clientX, clientY }));
+        t.maxThrottle = 1.12; input.paused = false;
+        press('pointerdown', t.el.track, 5, 0, 50);
+        assert(near(t.throttle, .56), `half way up the slot is half the lever: ${t.throttle}`);
+        input.paused = true;
+        press('pointermove', window, 5, 0, 0);
+        assert(near(t.throttle, .56), 'a slide does not move the lever while paused');
+        t.update(0, { spec: { throttleMax: 1.12 } }); input.paused = false;
+        press('pointermove', window, 5, 0, 0);
+        assert(near(t.throttle, .56), 'nor after the pause has let go of it');
+        input.paused = true;
+        press('pointerdown', t.el.track, 6, 0, 0);
+        assert(near(t.throttle, .56), 'a press does not move it while paused');
+        input.paused = false;
+        press('pointerdown', t.el.track, 7, 0, 0);
+        assert(near(t.throttle, 1.12), 'full power');
+        t.reset();
+        press('pointermove', window, 7, 0, 0);
+        assert.equal(t.throttle, 0, 'a new sortie starts at idle, with the old finger still down');
+        // Two fingers on the view: the one that owns the drag keeps it when the other lifts.
+        const canvas = t.canvas;
+        press('pointerdown', canvas, 1, 10, 10); press('pointerdown', canvas, 2, 100, 100);
+        assert(input.touchLook, 'a drag looks round while the sensors steer');
+        press('pointerup', canvas, 1, 10, 10);
+        assert(input.touchLook, 'lifting the other finger does not end the look');
+        const before = input.look.x;
+        press('pointermove', canvas, 2, 150, 100);
+        assert(input.look.x > before, 'and it goes on following');
+        press('pointerup', canvas, 2, 150, 100);
+        assert(!input.touchLook, 'lifting its own finger does');
+      }
       // An inactive layer ignores a turn.
       const idle = Object.create(Touch.prototype); idle.active = false; idle.frame = { kept: true };
       idle.onScreenTurn();
@@ -325,6 +365,7 @@ globalThis.document ||= new EventTarget();
     for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
   }
   pass('a turn between landscapes recentres the tilt frame, through both events and the return from portrait');
+  pass('the lever is dead while paused and idle after a restart, and a drag ends with its own finger');
 }
 
 {

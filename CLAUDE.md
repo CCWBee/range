@@ -33,6 +33,20 @@ thesis, tokens and the primitive registry.
   `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
+- The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
+  the weapons and a `surface(x, z)` height, and holds on whatever a weapon's `strike` record says it hit (`{target, position}`,
+  target null for a miss), up to `HOLD_HIT` seconds. Any new store must set `strike` when it goes off or its hit is not held.
+  `held` is only the key or cap; whatever else takes the view (the map camera, a crash) goes in `taken`, so that a key still down
+  afterwards does not jump to another weapon. The phone's hint is told the camera has the view (`watching`) and stops coaching.
+  `src/rooftops.js` gives it a grid of roof heights, built on the first hold. `watched` is what the HUD marks.
+  `src/traffic.js` holds each type's `span` (how far off the camera stands) and `death` (its tumble and fires). A part marked
+  `userData.breakaway` in a target's mesh is thrown off at a kill by `effects.shed` and put back by `effects.mend` at respawn.
+  The first of a `death`'s `fires` carries the kill's smoke; the last carries the trail of one that is hurt and flies on, so it sits where
+  both sides show it. A flame near the ground needs a `floor` (`effects.fireFloor`), or the ground cuts it off along a line.
+- Stop screens: `stopScreen` in `src/hud.js` writes paused, lost and landed with their buttons into `#status`. On the desktop a
+  lost or landed screen calls `Input.release`, which gives the pointer lock back while the sim runs on (`released`), and a click on
+  the view takes no lock until the screen is answered. `tools/test_input.mjs` and `tools/test_hud.mjs` hold this on stand-ins;
+  only a real mouse shows what a browser does with the lock.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
   differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
   coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
@@ -59,6 +73,13 @@ thesis, tokens and the primitive registry.
   `python tools/picture_jet.py rebuild/picture/data` repacks after any change to the model.
   `typhoon_markings` holds the roundel and fin flash apart from the paint, `typhoon_glow` the light of the lit nozzles.
   `docs/notes/typhoon-sources.md` has its sources, its rules of origin, what wiring it in needs and its faults.
+- The Wyvern: `tools/wyvern_models.py` holds every part as plain geometry with its place on the painted skin, its
+  hinge and its mounts (sources and estimates at its head). `python tools/wyvern_skin.py` paints
+  `textures/wyvern_skin.png`, `wyvern_bump.png` and `wyvern_orm.png` from those shapes in about 70 s, so run it again after a
+  shape or a chart moves. `blender -b assets/RANGE.blend -P tools/model_wyvern.py` puts the parts in and
+  exports; `python tools/model_wyvern.py --preview out/preview/library.json` does it without Blender, and `--report`
+  prints the mounts. `src/wyvern.js` assembles it: hinges from the library's `pivots`, mounts in
+  `WYVERN_MOUNTS`, `gearStages` for the order of doors and legs, and a disc in place of the blades once they blur.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
 - `concepts/`: the five concept frames the demo is matched against. `screenshots/`: the matching
@@ -67,7 +88,7 @@ thesis, tokens and the primitive registry.
   `og-range-card-2026-11-04.mp4` (og:video, a 6 s loop whose frame 0 is that card, made by
   `tools/thumb/loop.py` on branch `look`), both 1200 × 630.
   `index.html` names them in its `og:` and `twitter:` tags, directly after the meta description so
-  they sit inside the first 4,096 bytes of the 23.3 MB desktop bundle; `tools/build.py` asserts that
+  they sit inside the first 4,096 bytes of the 25.2 MB desktop bundle; `tools/build.py` asserts that
   for both bundles and copies the folder to `dist/social/`. To replace them, add new files with a new
   dated name (the Worker caches `/social/*` for a year as immutable, so a name is never reused),
   change the URLs and the alt text in `index.html`, and leave the old files until the new ones
@@ -98,9 +119,11 @@ no pill labels, no decorative dots, no emoji icons.
   runs each over three.js's real shader sources and again over sources with a chunk renamed, which
   must throw. `tools/test_airframes.mjs` (chained) flies the Typhoon and asserts the figures
   pinned from before the airframe table, then calls the renderer modules that read the table.
-  Also chained: `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
-  its wheels), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
-  `test_damage.mjs` (every store on every kind of target) and `test_tiers.mjs` (the desktop's and the
+  Also chained: `test_typhoon.mjs` (its rudder and wheels turn the right way as drawn, and its elevons settle near the stall),
+  `test_wyvern.mjs` (top speed, stalls, take-off, landings and the packed model standing on
+  its wheels, a hard turn and a held stall), `test_sim.mjs` (one sortie at 30, 60, 120 and 144 frames and on an uneven clock),
+  `test_hit_camera.mjs` (the hold on a hit, from `test_engagement.mjs`),
+  `test_damage.mjs` (every store on every kind of target, and what a kill throws off) and `test_tiers.mjs` (the desktop's and the
   phone's hints speak, fall silent and turn for home on the same conditions).
   `tools/test_hud.mjs` (chained, on a stand-in DOM) holds the HUD to no writes when nothing changed and
   to target labels that give way to the player's jet.
@@ -145,7 +168,7 @@ no pill labels, no decorative dots, no emoji icons.
   `git add -N -f dist/index.html dist/mobile.html`, then `git reset -- dist` once the runner's log
   shows the tree staged (it stages when the job leaves the queue, not when it is queued). `qa_render_counts`,
   `qa_shell`, `qa_hud_feedback`, `qa_hud_mutations`, `qa_touch`, `qa_ui`, `qa_boot`, `qa_weight`, `qa_black_frames`, `qa_fleet`, `qa_east_coast`,
-  `qa_pause_menu`, `qa_refinement` and `qa_play` all read the design library's `cdp.mjs` from
+  `qa_pause_menu`, `qa_stop_screens`, `qa_refinement`, `qa_play`, `qa_models` and `qa_wyvern` all read the design library's `cdp.mjs` from
   `$JFD_DESIGN_QA`, which the runner sets.
 - Play QA: `node tools/qa_play.mjs [dist-dir] [out-dir]` parks both aircraft on both tiers, drives the
   same take-off roll at 30 and 60 frames, and checks the map camera, rocket damage and the target bar.
@@ -172,6 +195,11 @@ no pill labels, no decorative dots, no emoji icons.
   `node tools/qa_black_frames.mjs` (reads the real framebuffer: nine poses, an explosion over the
   canopy, a WebGL context loss and restore, and on the phone a deterministic `range.tick` drive
   that asserts the canvas is never resized after a draw).
+- Hit camera: `node tools/qa_hit_camera.mjs --out DIR [--tier desktop|mobile] [--scenes mig,bear,...]` stages a hit on each kind of
+  target in both built pages and photographs eight frames of the hold; through the oracle only. It fails on a hold that is not
+  4 seconds, a console error or a shader built late. The hold's framing is judged from the pictures.
+- Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
+  keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge
   stage with its time, the long tasks, the longest main-thread gap before ENTER and
   `range.bootTimes` (textures, compile, first frame, the world's stages). The headless GPU is
@@ -185,6 +213,10 @@ no pill labels, no decorative dots, no emoji icons.
   `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
   whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py
   --strip-uv` applies that to the packed library in place when the export is not in the tree.
+- A sortie with numbers: `node tools/probe_sortie.mjs [typhoon|wyvern] [--hz 60] [--verbose]` flies taxi, take-off, hard
+  turns, stall, dive with rockets, torpedo and landing through the real clock, instructor, camera and model, and
+  prints control reversals, jerk, g and where the aircraft stands in the picture. `node tools/qa_wyvern.mjs --out DIR [--dist DIR]`
+  photographs the Wyvern in the built pages (angles, gear, beside the Typhoon, chase) with its draw calls, through the runner only.
 - Look at a model without a browser or Blender: `python tools/model_sheet.py --out sheet.png --tile
   "label|asset,asset|azimuth,elevation,zoom,x,y,z"` draws the packed library with an offscreen OpenGL
   context (needs moderngl) and paints a face seen from behind magenta. `python tools/preview_models.py
@@ -256,6 +288,18 @@ no pill labels, no decorative dots, no emoji icons.
   true positions back before the next step. Anything new that moves in the step and is looked at closely
   carries a `previousPosition` and joins the lists `frame()` passes to `present`. The check is the spread
   of drawn movement in `tools/test_sim.mjs`.
+- An aircraft whose elevators flap from stop to stop when held back near the stall: the pitch loop's gain is too high for that
+  wing's size, and the rate limit turns it into a cycle. `aero.elevatorGain` in `src/airframes.js` sets it for each airframe; the
+  check is the swing count in `tools/test_wyvern.mjs`. The Typhoon
+  did it for another reason, and lowering its gain moves the pinned figures: below twice its stalling speed the instructor let the nose rise
+  faster than the elevons could stop it before the angle of attack limit. `aero.pullArrest` (used in `control.js`) bounds that rate, and
+  `tools/test_typhoon.mjs` counts the swings. A limit cycle needs a large push to start, so try mouse throws from level flight
+  as well as a held key: 0.3 passes the held key and fails the throws.
+- A Typhoon rudder drawn the wrong way after a re-export: its sign is held in two places. The packed hinge comes from
+  `tools/import_raf_typhoon.py` with its axis up, so a positive angle swings the trailing edge right, and `src/aircraft.js` passes
+  `-s.rudder` to suit. The spec and `build_rudder` in `tools/model_range.py` use the opposite axis (positive is left), so a rudder exported from
+  that script needs the minus taken out. The check is the rudder test in `tools/test_typhoon.mjs`, which reads the drawn edge.
+- `model_wyvern.py` runs in Blender's own Python, which has numpy and no scipy.
 - A tail wheel is leg 0, the steered third wheel, as the nose wheel is; `gear.tailwheel` turns its steering
   round and changes the instructor's roll-out, which holds the tail up until the wing is done flying.
 - Shader chunk injections go through `inject()` in `src/loader.js`, never a bare
@@ -369,7 +413,10 @@ no pill labels, no decorative dots, no emoji icons.
   ENTER was enabled (4.6 s on the desktop run, 3.5 s on the throttled phone). The boot now yields a
   frame between stages under the load gauge, uploads the textures and compiles every shader before
   ENTER lights, and draws the first frame behind the full gauge. The check is `tools/qa_boot.mjs`:
-  no long task after ENTER, and the gauge's stages in order.
+  no long task after ENTER on the desktop, and the gauge's stages in order. The phone run, at a quarter of the CPU's speed in
+  software, still shows tasks of 60 to 130 ms just after ENTER (108 ms was once taken for a fault). They are the first ordinary
+  frames, about 371 draw calls each, with no program, texture or geometry added; a real freeze is half a second or more, and
+  the script fails on one.
 - A boot that crawls in a background tab: a hidden page gets no animation frames and its timers
   are throttled to about one a second, so a boot that waits for a frame between stages takes minutes
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in

@@ -100,12 +100,21 @@ export function placements() {
   const hescos = [];
   const hulks = [];
   for (const [px, pz] of RANGE_PADS) {
-    hulks.push([px + 8, pz - 6, random() * 360]);
+    const hulkYaw = random() * 360, near = [];
     for (let i = 0; i < 20; i++) {
       const angle = random() * Math.PI * 2;
       const radius = 22 + random() * 38;
       const spot = [px + Math.cos(angle) * radius, pz + Math.sin(angle) * radius, random() * 360];
       (i % 2 ? hescos : containers).push(spot);
+      near.push(spot);
+    }
+    // An old wreck, off the hardstand and in the first gap between the others: beside the vehicle it looked like a
+    // second one that had come through the strike.
+    for (let angle = 0; angle < Math.PI * 2; angle += .1) {
+      const x = px + Math.cos(angle) * 36, z = pz + Math.sin(angle) * 36;
+      if (near.some((spot) => Math.hypot(spot[0] - x, spot[1] - z) < 8)) continue;
+      hulks.push([x, z, hulkYaw]);
+      break;
     }
   }
   add('container', containers);
@@ -986,8 +995,11 @@ void main(){
         // re-export arrives orange and this swap becomes a no-op.
         const material = entry.asset === 'windsock' && part.material.name === 'marking'
           ? (this.windsockMaterial ||= Object.assign(part.material.clone(), { name: 'windsock_orange', roughness: .85, metalness: 0 }))
+          : entry.asset === 'target_hulk' && part.material.name === 'target'
+          ? (this.hulkMaterial ||= Object.assign(part.material.clone(), { name: 'hulk_burnt', roughness: 1 }))
           : part.material;
-        if (material !== part.material) material.color.set(0xf2651d);
+        if (material === this.windsockMaterial) material.color.set(0xf2651d);
+        else if (material !== part.material) material.color.copy(part.material.color).multiplyScalar(.22);
         const mesh = new THREE.InstancedMesh(part.geometry, material, entry.places.length);
         const matrix = new THREE.Matrix4();
         const quaternion = new THREE.Quaternion();
@@ -1062,19 +1074,20 @@ void main(){
   buildLamps() {
     const lamps = lampPlacements();
     const glowVertex = `
-attribute float glowSize;
-varying vec2 uvp;
+varying vec2 uvp;varying float above;
 void main(){
  uvp=position.xy+.5;
  vec4 centre=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
  float size=instanceMatrix[0].x;
+ above=dot(position.xy*size,viewMatrix[1].xy);
  gl_Position=projectionMatrix*(centre+vec4(position.xy*size,0.,0.));
 }`;
+    // The ground cuts a glow off in a straight line 0.37 m under a runway lamp, so it fades out before that.
     const glowFragment = `
-varying vec2 uvp;uniform vec3 colour;
+varying vec2 uvp;varying float above;uniform vec3 colour;
 void main(){
  float d=length(uvp-.5)*2.;
- gl_FragColor=vec4(colour,pow(max(0.,1.-d),3.)*.85);
+ gl_FragColor=vec4(colour,pow(max(0.,1.-d),3.)*.85*smoothstep(-.34,.05,above));
 }`;
     const bodyGeometry = this.geometryOf('edge_light') || this.geometryOf('lamp')
       || new THREE.CylinderGeometry(0.16, 0.18, 0.26, 8);

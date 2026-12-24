@@ -58,6 +58,56 @@ the old one. Open:
 - Somebody who has not been told what it is should name the aircraft from `out/typhoon/chase-turn.jpg`.
 - Its look and frame cost under the game's own light, on a real GPU and on a phone.
 
+24 December 2026, branch `text/ui` (worktree `.worktrees/ui`, on top of `feat/hit-camera`), not merged or pushed: the approved
+interface text list (`project-management/2026-12-24-polish-review/approved-range.json`). Pause, lost and landed screens have
+buttons; a finished sortie on the desktop hands the cursor back while the sim runs on (`Input.release`); one stall warning;
+reload, seeker and laser notices that repeated the readouts are gone; the desktop weapons block is three rows; `gearSpeed` in
+`src/airframes.js` is the gear speed both tiers print and the phone's auto gear follows (Typhoon 335 km/h, Wyvern 290, the
+latter the agent's choice: the flight model enforces no gear limit). Open: pointer lock on the end screens has only been run
+headless, so try them once with a real mouse (click beside the buttons, FLY AGAIN, R, Esc, P).
+Review the same day: under the landed screen the wheel brake holds until the throttle opens (the Typhoon creeps at idle and
+the screen used to vanish), the screen is back at the next stop, and R with Ctrl still down no longer reloads the page.
+
+24 December 2026, branch `feat/hit-camera` (spec `docs/specs/2026-12-24-hit-camera.md`), not merged or pushed: the weapon camera
+stays on a hit for up to 4 seconds, goes with a falling target, stays on its impact and then comes back; a kill now has a flash, a fireball
+that turns to smoke, pieces, fire and a trail that stay on, a tumble for each type and its own burst on land and water.
+The last test chain and the browser harnesses `qa_hit_camera` (both tiers), `qa_hud_feedback`, `qa_refinement`, `qa_black_frames` (desktop),
+`qa_play` and `qa_shell --check` pass (oracle jobs `1224-100907-e941`, `1224-101348-dddd`, `1224-101517-2ddd`); `test_build.py` passes on this PC.
+Working choices, the agent's and open to change: a miss holds 1 second; while the key is down the view stays with the first
+weapon it followed; it watches from the side, about 30 m from a small target and 55 m from a Tu-95; a crash ends it; a target under half
+its hit points trails smoke; the sprite pools are larger (`src/effects.js`).
+Not measured: frame time on a GPU or a real phone with the larger pools. Seen and left: for the first instant of a bomb strike the
+ground cuts the white glow in a straight line, and so it does the foot of a burning piece on the ground. The Tu-95 takes two missiles, so its
+kill in the capture starts from 10 hit points. Only propellers and rotors are marked to come off: the models on `feat/enemies` need `userData.breakaway` on theirs.
+That branch probably touches `src/traffic.js` and `src/engagement.js` too, so expect conflicts there.
+
+22 December 2026, branch `feat/wyvern` (spec `docs/specs/2026-12-22-wyvern-rebuild.md`), not merged or pushed: the
+Wyvern is rebuilt from measured sources with its own painted skin, working undercarriage, control surfaces, flaps, contra-rotating
+propellers that blur, and stores on rails and crutches. `src/wyvern.js` holds its hinges and mounts as plain figures, for
+a renderer that takes the aircraft over. Working choices, the agent's and open to change: the scheme and the serial WP350 (a number the
+type was never given), flaps that run out with the wheels because there is no flap control, `coordination` and `elevatorGain` in the
+Wyvern's figures, and a camera tilt that keeps it inside the top and bottom of the picture in a fast turn
+(`keepInPicture` in the airframe table, off for the Typhoon).
+Three old faults of the Typhoon are fixed: its rudder and its wheels are drawn turning the right way, and its elevons no longer
+slam from side to side when held back near the stall (`aero.pullArrest`; above twice the stalling speed its flight is the same to
+the last digit). A pull held right round a loop slows to that range over the top, so a loop entered below about 220 m/s leaves the top on a
+slightly different path: metres apart at 10 s, up to about 500 m after 20 s of holding it. Held back in the stall it sinks faster at its worst
+(37 m/s, 24 before) and loses about the same height (233 m, 226 before). Left alone: its tyres are drawn 0.26 m and 0.36 m in radius and turn at the rate of a 0.31 m one.
+`feat/look-merge` also changes `src/aircraft.js`, `src/effects.js`, `CLAUDE.md` and this file, so expect conflicts there: in `aircraft.js` the
+Wyvern's code has moved out to `src/wyvern.js` and `lamp` is now a method. The binary `assets/library.*` and the blend belong to this branch.
+The main legs (`wyvern_leg_l`, `wyvern_leg_r`) carry the doors that close the wells, so a renderer that takes the
+aircraft over must draw them with the gear up. The boot now builds the Wyvern hidden and compiles for the post pass's target.
+The glow of a runway lamp now fades out before the ground cuts it (`buildLamps` in `src/world.js`).
+Checked on the final build at `b6482c6` (desktop 25,248,787 bytes, phone 11,676,551; oracle jobs `1222-213950-72f6`, `1222-213950-f7e1`,
+`1222-213951-df6d`, `1222-213951-5a10`): the test chain, `qa_wyvern`, `qa_play`, `qa_fleet`, `qa_black_frames` on both tiers, `qa_ui`,
+`qa_shell --check`, `qa_hud_feedback`, `qa_east_coast` and `qa_boot` on both tiers pass. The pictures are in `out/wyvern/final.jpg`.
+Left alone (the sky shader is unchanged from `master`): a faint upright line, two pixels wide, in the sky behind an aircraft seen from its left or right
+on the runway. It looks like the join of the sky picture (`atan` in the sky shader in `src/world.js`), which is not proved.
+Not measured: frame time on a real phone, and whether compiling for the post pass's target shortens the boot (`qa_boot` was not run on
+an older build in the same job). To run the browser checks again: build, `git add -N -f dist/index.html dist/mobile.html`, submit, then `git reset -- dist`:
+`node tools/qa_wyvern.mjs --out out/jobwy/after --dist dist & node tools/qa_play.mjs dist out/jobwy/play & node tools/qa_fleet.mjs & node tools/qa_black_frames.mjs & node tools/qa_black_frames.mjs --tier mobile & node tools/qa_boot.mjs`
+(`&` hides all but the last exit code, so read each one's PASS and FAIL lines).
+
 21 December 2026, branch `feat/play-quality` (spec `docs/specs/2026-12-21-play-quality.md`), not merged or
 pushed: the Wyvern flies on its own wing, coefficients and tail-dragger gear; `src/sim.js` runs every outcome
 in fixed steps and draws between them; `src/damage.js` puts every store on hit points; the two tiers' hints

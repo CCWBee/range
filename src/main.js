@@ -8,9 +8,10 @@ import { loadLibrary } from './loader.js';
 import { World } from './world.js';
 import { Aircraft } from './aircraft.js';
 import { Effects } from './effects.js';
-import { ChaseCamera, MunitionCamera } from './camera.js';
+import { ChaseCamera, MunitionCamera, WeaponCap, openSurface } from './camera.js';
+import { Rooftops } from './rooftops.js';
 import { Input } from './input.js';
-import { Hud } from './hud.js';
+import { Hud, stopScreen, CHANGE_AIRCRAFT } from './hud.js';
 import { Audio } from './audio.js';
 import { Post } from './post.js';
 import { Engagement } from './engagement.js';
@@ -24,8 +25,7 @@ import { AIRPORT } from './airport.js';
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SHOW_FPS = new URLSearchParams(location.search).has('fps');
-const munitionCamera = new MunitionCamera();
-let touchFollow = null;
+const weaponCap = new WeaponCap();
 
 const canvas = $('view');
 // A failure while loading or building the world must say so, rather than leave the intro up with a
@@ -38,13 +38,10 @@ let started = false;
 let webglMissing = false;
 function showStartFailure(message) {
   if (started || webglMissing) return;
-  $('loading')?.classList.add('hidden');
-  const box = $('error');
-  box.classList.remove('hidden');
-  box.innerHTML = '<p>RANGE could not start.</p><p class="detail"></p><button type="button" class="key" id="reloadPage">RELOAD</button>';
-  box.querySelector('.detail').textContent = message;
-  $('reloadPage').onclick = () => location.reload();
+  window.RANGE_FAILURE(message);
 }
+// The page watches for a failure until this module runs (index.html, start-failure).
+window.removeEventListener('error', window.RANGE_LOAD_ERROR, true);
 addEventListener('error', (event) => showStartFailure(event.message || 'A script error stopped the loader.'));
 addEventListener('unhandledrejection', (event) => showStartFailure(event.reason?.message || String(event.reason)));
 let renderer;
@@ -54,9 +51,7 @@ try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false });
 } catch (error) {
   webglMissing = true;
-  $('loading')?.classList.add('hidden');
-  $('error').classList.remove('hidden');
-  $('error').textContent = 'RANGE needs WebGL 2. Open it in a browser with hardware acceleration enabled. ' + error.message;
+  window.RANGE_FAILURE(error.message, 'This browser cannot run RANGE. Turn on hardware acceleration in its settings, or try another browser.', false);
   throw error;
 }
 // The render tier: mobile in touch mode or when asked for (spec 2026-09-10 section 8).
@@ -136,6 +131,8 @@ if (touch) document.body.classList.add('touch');
 
 const scene = world.scene;
 const camera = chase.camera;
+const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
+const munitionCamera = new MunitionCamera((x, z) => Math.max(openSurface(x, z), rooftops.height(x, z)));
 
 // A lost WebGL context (a phone backgrounded under memory pressure, a driver reset) leaves three.js
 // skipping every render: before this the canvas went black under a live HUD while the sortie flew
@@ -145,7 +142,9 @@ let contextLost = false, contextTimer = 0;
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
   contextLost = true;
-  if (running) input.setPaused(true);
+  input.suspended = true;
+  // Out of the lock as well, or the click that resumes after the restore would be a gun event.
+  if (running) { input.setPaused(true); input.exitLock(); }
   hud.setStatus('GRAPHICS RESET<small>Restoring the view.</small>');
   clearTimeout(contextTimer);
   contextTimer = setTimeout(() => {
@@ -156,6 +155,7 @@ canvas.addEventListener('webglcontextlost', (event) => {
 }, false);
 canvas.addEventListener('webglcontextrestored', () => {
   contextLost = false;
+  input.suspended = false;
   shadowDirty = true;
   clearTimeout(contextTimer);
   world.captureEnvironment();
@@ -234,6 +234,16 @@ function start() {
   chase.update(1 / 60, flight, null, true, true);
 }
 
+// ENTER, by the button or the key. The portrait check goes after start(), because the touch layer's
+// pause handler needs the sortie running to take it, and a page that loaded in portrait fires no
+// orientation change event.
+function launch() {
+  if (running || $('start').disabled) return;
+  touch?.enter();
+  start();
+  touch?.pauseIfPortrait();
+}
+
 function reset() {
   shadowDirty = true;
   flight.reset();
@@ -246,6 +256,10 @@ function reset() {
   input.devCamera = false;
   input.devPosition = null;
   input.zoomHeld = false;
+  input.restore();
+  weaponCap.release();
+  munitionCamera.drop();
+  touch?.reset();
   input.setPaused(false);
   hud.reset();
   sim.reset();
@@ -255,15 +269,29 @@ function reset() {
 function setPauseUi(paused) {
   staged = false;
   shadowDirty = true;
-  $('pauseButton').textContent = paused ? 'RESUME · CLICK' : 'PAUSE · P';
   if (!running) return;
   audio.update(flight,paused);
   if(paused)audio.seeker(false,false,false);
-  const resume = touch?.active ? 'Tap to continue.' : 'Click the view to take the controls back.';
-  hud.setStatus(paused && !flight.crashed ? `PAUSED<small>${resume}</small><button id="returnMenu" type="button" class="key">CHANGE AIRCRAFT</button>` : '');
-  if ($('returnMenu')) $('returnMenu').onclick = returnToMenu;
-  if (flight.crashed) hud.crashShown = false;
+  if (contextLost) return; // the graphics message stays until the view is back
+  if (hud.end) return; // the sortie's end screen stands, paused or not
+  if (!paused || flight.crashed) { hud.setStatus(''); return; }
+  const touching = !!touch?.active;
+  hud.setStatus(stopScreen('PAUSED', touching ? 'Tap to continue.' : '',
+    touching ? [CHANGE_AIRCRAFT] : [{ id: 'resume', label: 'RESUME', main: true }, CHANGE_AIRCRAFT]));
+  $('resume')?.focus();
 }
+
+// A new sortie from a stop screen or the R key, with the controls taken back if the screen had them.
+function flyAgain() {
+  reset();
+  input.requestLock();
+}
+
+// The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
+const STOP_ACTIONS = { resume: () => input.requestLock(), flyAgain, returnMenu: returnToMenu };
+$('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
+// A key still held when a button takes the focus must not press it.
+$('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
 
 function returnToMenu() {
   running = false;
@@ -273,8 +301,7 @@ function returnToMenu() {
   input.keys.clear();
   input.gunHeld = false;
   input.touchLook = false;
-  touchFollow = null;
-  if (touch) { touch.active = false; touch.throttle = 0; touch.syncWakeLock(true); }
+  if (touch) { touch.active = false; touch.syncWakeLock(true); }
   reset();
   staged = false;
   audio.update(flight, true);
@@ -289,19 +316,19 @@ function returnToMenu() {
 }
 
 input.on('pause', setPauseUi);
-input.on('start', start);
+input.on('start', launch);
 // Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
 const armed = () => input.locked && !input.paused && !input.devCamera;
 input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
-input.on('gear', () => { if (!flight.onGround && !flight.crashed) flight.gear = !flight.gear; });
-input.on('camera', () => chase.toggle());
-input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker();});
+input.on('gear', () => { if (armed() && !flight.onGround && !flight.crashed) flight.gear = !flight.gear; });
+input.on('camera', () => { if (!input.paused) chase.toggle(); });
+input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker(flight);});
 input.on('missile',()=>{if(armed())engagement.launch(flight);});
 input.on('target',()=>{if(armed())engagement.select(flight,input.aimState);});
 input.on('laser',()=>{if(armed())engagement.designate(flight,input.aimState);});
-input.on('restart', reset);
+input.on('restart', () => { if (contextLost) return; if (input.released) flyAgain(); else reset(); });
 input.on('help', () => hud.toggleHelp());
-input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); engagement.message(input.devCamera ? 'MAP CAMERA · WASD move · Q/E down/up · Shift faster · ` return' : 'FLIGHT CAMERA'); });
+input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); });
 
 // One writer for the skin, so the select, the switch and the aircraft cannot disagree. The choice
 // lives in aircraft.skinName for the life of the page: no localStorage, so it is the session and
@@ -328,9 +355,12 @@ function setAircraft(type) {
   $('skinSwitch').style.display = spec.skins ? '' : 'none';
   $('gunHelp').textContent = spec.help.gun;
   $('bombHelp').textContent = spec.help.bomb;
-  $('seekerHelp').textContent = spec.help.seeker;
+  $('seekerHelp').textContent = spec.help.seeker || '';
   $('missileHelp').textContent = spec.help.missile;
-  for (const id of ['laserKeys', 'laserHelp']) $(id).hidden = !spec.designator;
+  for (const id of ['seekerKeys', 'seekerHelp']) $(id).hidden = !spec.help.seeker;
+  $('missileKeys').textContent = spec.help.seeker ? '5 or /' : 'Alt + X, 5 or /';
+  // The laser and the bomb's predicted impact come with the Paveway.
+  for (const id of ['laserKeys', 'laserHelp', 'diamondKeys', 'diamondHelp']) $(id).hidden = !spec.designator;
   return true;
 }
 
@@ -401,36 +431,33 @@ function bindSwitch(id, trackId, legends, set) {
 bindSwitch('skinSwitch', 'skinTrack', SKIN_LEGENDS, setSkin);
 bindSwitch('aircraftSwitch', 'aircraftTrack', AIRFRAME_LEGENDS, setAircraft);
 
-// The portrait check goes after start(), because the layer's pause handler below needs the sortie
-// running to take it, and a page that loaded in portrait fires no orientation change event.
-$('start').onclick = () => { if (touch) touch.enter(); start(); touch?.pauseIfPortrait(); };
+$('start').onclick = launch;
 if (touch) {
   const watchRelease = (action) => {
-    touchFollow=null;
+    weaponCap.release();
     if(input.paused || input.devCamera) return;
     const previous=effects.lastMunition;
     action();
-    if(effects.lastMunition!==previous) touchFollow={target:effects.lastMunition,age:0};
+    if(effects.lastMunition!==previous) weaponCap.press(effects.lastMunition);
   };
   touch.on('bomb', () => watchRelease(()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
   touch.on('seeker', () => watchRelease(()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
-  touch.on('releaseWeapon', () => { touchFollow=null; });
-  window.addEventListener('blur',()=>{touchFollow=null;});
+  touch.on('releaseWeapon', () => weaponCap.release());
+  window.addEventListener('blur', () => weaponCap.release());
   touch.on('pause', () => { if (running) input.setPaused(true); });
   touch.on('resume', () => { input.setPaused(false); audio.start(); });
   touch.on('notice', (text) => engagement.message(text));
   // A tap once the sortie is over restarts it; true tells the layer the tap is spent.
   touch.on('tap', () => {
+    if (contextLost) return true;
     const over = flight.crashed || (flight.landed && flight.onGround && flight.velocity.length() < 4);
     if (over) reset();
     return over;
   });
 }
 $('helpToggle').onclick = () => hud.toggleHelp();
-$('pauseButton').onclick = () => {
-  if (input.paused) input.requestLock();
-  else { input.setPaused(true); input.exitLock(); }
-};
+// Hidden while the game is stopped (index.html), so it only ever pauses.
+$('pauseButton').onclick = () => { input.setPaused(true); input.exitLock(); };
 bindSound(audio, input, [$('sound'), $('soundTouch')]);
 $('skinChoice').onchange = (event) => setSkin(event.target.value);
 
@@ -459,7 +486,7 @@ function frame(dt, stepSim) {
       flight, instructor, engagement, effects, aim,
       steer: touch?.active ? steer : null,
       commands: () => input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight),
-      firing: () => !input.devCamera && input.gunFiring(),
+      firing: () => !input.devCamera && !input.released && input.gunFiring(),
       after: touch?.active ? () => autoGear(flight) : null,
     });
     audio.update(flight, false);
@@ -473,11 +500,14 @@ function frame(dt, stepSim) {
 
 function drawFrame(dt, stepSim, aim) {
   if (stepSim) effects.draw(dt, flight, camera, (1 - sim.blend) * STEP);
-  chase.update(dt, flight, aim, running, false, input);
-  if(touchFollow) touchFollow.age+=dt;
-  const heldTouch=touchFollow && touchFollow.age>=.18 && !input.paused;
-  munitionCamera.update(camera,heldTouch?touchFollow.target:effects.lastMunition,
-    !input.devCamera && (input.keys.has('KeyU') || heldTouch),dt);
+  // A pause or a lost view holds the picture still. Before the first click nothing steps either, but V still answers.
+  chase.update(stepSim || !(input.paused || contextLost) ? dt : 0, flight, aim, running, false, input);
+  // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
+  const heldCap = weaponCap.update(dt) && !input.paused;
+  munitionCamera.update(camera, heldCap ? weaponCap.weapon : effects.lastMunition,
+    input.keys.has('KeyU') || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed);
+  // The view has come back with the key still down: the mouse flies the aircraft again.
+  input.weaponViewOver = munitionCamera.over;
   if (input.devCamera) {
     input.devPosition ||= camera.position.clone();
     input.devLook ||= new THREE.Vector2();
@@ -490,14 +520,14 @@ function drawFrame(dt, stepSim, aim) {
   } else input.devPosition = null;
   camera.updateMatrixWorld(true);
   input.projectAim(camera);
-  audio.setGun(stepSim && !input.devCamera && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
+  audio.setGun(stepSim && !input.devCamera && !input.released && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
   aircraft.update(dt, flight, camera, elapsed);
   world.update(dt, flight, camera, elapsed);
 
   if (running) {
     const detachedView = !!munitionCamera.target || input.devCamera;
     hud.updateMarkers(flight, camera, input, effects, detachedView);
-    hud.updateEngagement(flight, camera, input, engagement, detachedView, munitionCamera.target);
+    hud.updateEngagement(flight, camera, input, engagement, detachedView, munitionCamera.target, munitionCamera.watched);
     hud.updateKillConfirmation(input.paused ? 0 : dt, effects);
     if (touch?.active) touch.render(flight, effects, engagement);
   }
@@ -521,8 +551,9 @@ function drawFrame(dt, stepSim, aim) {
 // presentation still: the sim is stopped so the pose holds, but the HUD is written as if it were
 // flying, or the loop would overwrite the staged hint with the paused one a tenth of a second later.
 function hudOptions(paused = staged ? false : input.paused) {
-  if (!touch?.active) return { paused };
-  const hint = touch.hint(flight, effects, paused, instructor);
+  // The end screens take the cursor on the desktop; a finger needs nothing handed back.
+  if (!touch?.active) return { paused, onEnd: () => input.release(), onEndClear: () => { input.stopScreen = false; } };
+  const hint = touch.hint(flight, effects, paused, instructor, !!munitionCamera.target);
   return { paused, touch: true, hint: hint.text, hintVoice: hint.voice };
 }
 
@@ -541,8 +572,8 @@ function tick(now) {
   if (frameTimes.length > 900) frameTimes.shift();
   const dt = Math.min(raw, 0.06);
   // The simulation runs only while the pointer is locked to the canvas, which is what makes the
-  // pause state and the lock state impossible to disagree.
-  const stepSim = running && !input.paused && input.locked;
+  // pause state and the lock state impossible to disagree, or while an end screen has the cursor.
+  const stepSim = running && !input.paused && (input.locked || input.released) && !contextLost;
   // Resize before drawing, never after. Resizing a WebGL canvas clears its drawing buffer, so the
   // old order (draw, then adapt the ratio) handed the compositor a cleared buffer for that frame:
   // one black frame every time the ratio stepped, which is what the random black flashes were.
@@ -805,12 +836,16 @@ async function warmUp() {
   t0 = performance.now();
   // Object by object, so a browser without the extension (where each compile blocks) still moves
   // the gauge; with it, the loop below waits for the last program.
+  // A program belongs to the kind of target it draws into. Compiled for the canvas, every one of them would be built
+  // again on the first frame that shows it, because the scene is drawn into the post pass's target.
+  renderer.setRenderTarget(post.sceneTarget);
   const objects = [], materials = new Set(), compileFrame = frameEvery100ms();
   scene.traverse((object) => { if (object.material) objects.push(object); });
   for (let i = 0; i < objects.length; i++) {
     for (const material of renderer.compile(objects[i], camera, scene)) materials.add(material);
     await compileFrame(.92 + .04 * (i + 1) / objects.length, 'COMPILING · SHADERS');
   }
+  renderer.setRenderTarget(null);
   bootTimes.compile = Math.round(performance.now() - t0);
   bootTimes.programs = materials.size;
   t0 = performance.now();
@@ -830,6 +865,7 @@ window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
 aircraft.update(0.016, flight, camera, 0);
 world.update(0.016, flight, camera, 0);
+for (const type of AIRFRAMES) aircraft.prepare(type);
 await warmUp();
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.

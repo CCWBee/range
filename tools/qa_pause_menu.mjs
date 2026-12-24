@@ -17,9 +17,9 @@ for (const mobile of [false, true]) {
     await page.eval(`range.${mobile ? "touchDemo('cloud')" : "stage('cloud')"};range.input.setPaused(false);range.input.setPaused(true)`);
     const hud = await page.eval(`(()=>{
       const visible=id=>!!document.getElementById(id).getClientRects().length;
-      return {menu:visible('returnMenu'),heading:visible('heading'),objective:visible('objective'),laser:visible('laserState'),instructor:document.getElementById('instructor').textContent};
+      return {menu:visible('returnMenu'),heading:visible('heading'),laser:visible('laserState'),resume:!!document.getElementById('resume'),pause:getComputedStyle(document.getElementById(document.body.classList.contains('touch')?'pauseTouch':'pauseButton')).visibility};
     })()`);
-    assert.deepEqual(hud, { menu: true, heading: false, objective: false, laser: false, instructor: '' });
+    assert.deepEqual(hud, { menu: true, heading: false, laser: false, resume: !mobile, pause: 'hidden' });
     assert(await page.eval(`getComputedStyle(document.getElementById('markers')).display==='none'`), 'Pause menu hides flight markers');
     writeFileSync(new URL(mobile ? 'mobile-paused.png' : 'desktop-paused.png', out), await page.screenshot());
     const menu = await page.eval(`(()=>{

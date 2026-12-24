@@ -9,6 +9,7 @@ import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
 import { SPECS, specOf } from './airframes.js';
 import { inject } from './loader.js';
+import { WyvernModel } from './wyvern.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -88,64 +89,25 @@ export class Aircraft {
   // The airframe's table entry; the Typhoon until setType says otherwise.
   get spec() { return specOf(this.type); }
 
+  // Builds an airframe's model, hidden until setType shows it, so that the page can compile its shaders as it loads.
+  prepare(type) {
+    this.typhoonChildren||=[...this.root.children];
+    if(!SPECS[type].separateModel||this.wyvern)return;
+    this.wyvern=new WyvernModel(this.library,(...lamp)=>this.lamp(...lamp));
+    this.wyvern.root.visible=false;
+    this.root.add(this.wyvern.root);
+  }
+
   setType(type) {
     if (!Object.hasOwn(SPECS, type)) return false;
     const spec=SPECS[type];
-    if (!this.typhoonChildren) this.typhoonChildren=[...this.root.children];
-    if (spec.separateModel && !this.wyvern) {
-      this.wyvern=new THREE.Group();this.root.add(this.wyvern);
-      this.wyvern.add(this.library.asset('wyvern_body'));
-      // In the order of the airframe's legs: the tail wheel, then the left and right mains.
-      this.wyvernGear=['wyvern_gear','wyvern_gear_l','wyvern_gear_r'].map((name,i)=>{
-        const leg=this.mountLeg(this.library.asset(name),spec.gear.legs[i],i?-.1:0);
-        this.wyvern.add(leg.group);return leg;
-      });
-      this.props=[-1,1].map(sign=>{const p=this.library.asset('wyvern_prop');p.position.z=-6.4+sign*.22;this.wyvern.add(p);return p;});
-      this.rockets=[];
-      for(let j=0;j<8;j++)for(const side of [-1,1]){
-        const r=this.library.asset('rp3');r.position.set(side*(2.3+(j%4)*.86),-.55-Math.floor(j/4)*.32,.1);this.wyvern.add(r);this.rockets.push(r);
-      }
-      this.torpedo=this.library.asset('torpedo17');this.torpedo.position.set(0,-1.35,.2);this.wyvern.add(this.torpedo);
-      this.wyvern.traverse(o=>{if(o.isMesh){o.castShadow=o.material!==this.library.materials.fleet_glass;o.receiveShadow=o.castShadow;}});
-    }
+    this.prepare(type);
     this.type=type;
-    for(const child of this.typhoonChildren)child.visible=!spec.separateModel;
-    if(this.wyvern)this.wyvern.visible=spec.separateModel;
+    // Its lights stay in the scene, dark: every lit shader is built for the number of lights it can see, so hiding one
+    // would build them all again on the next frame.
+    for(const child of this.typhoonChildren)child.visible=!spec.separateModel||!!child.isLight;
+    if(this.wyvern)this.wyvern.root.visible=spec.separateModel;
     return true;
-  }
-
-  // Stand a modelled leg on its contact point: the wheel goes to the point the flight model rolls on,
-  // and the strut above the tyre takes up the difference in length, so the tyre keeps its shape.
-  mountLeg(group, contact, hingeY) {
-    const bounds = new THREE.Box3(), wheel = new THREE.Box3(), part = new THREE.Box3();
-    group.updateMatrixWorld(true);
-    const meshes = [];
-    group.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      mesh.geometry = mesh.geometry.clone();
-      mesh.geometry.computeBoundingBox();
-      part.copy(mesh.geometry.boundingBox);
-      bounds.union(part);
-      if (/rubber|tyre/i.test(mesh.name)) wheel.union(part);
-      meshes.push({ mesh, base: mesh.geometry.attributes.position.array.slice() });
-    });
-    if (wheel.isEmpty()) wheel.copy(bounds);
-    const centre = wheel.isEmpty() ? V3() : wheel.getCenter(V3());
-    group.position.set(contact.x - centre.x, hingeY, contact.z - centre.z);
-    return { group, meshes, hingeY, wheelTop: wheel.isEmpty() ? 0 : wheel.max.y,
-      drop: wheel.isEmpty() ? 0 : hingeY + wheel.min.y - contact.y, applied: 0 };
-  }
-
-  // Lengthen the strut by `by` metres (negative shortens it). Geometry is only touched on a change.
-  extendLeg(leg, by) {
-    if (Math.abs(by - leg.applied) < 0.001) return;
-    leg.applied = by;
-    const top = Math.max(0.05, -leg.wheelTop);
-    for (const { mesh, base } of leg.meshes) {
-      const attribute = mesh.geometry.attributes.position;
-      for (let v = 1; v < base.length; v += 3) attribute.array[v] = base[v] - by * THREE.MathUtils.smoothstep(-base[v], 0, top);
-      attribute.needsUpdate = true;
-    }
   }
 
   addPart(name, parent = this.root) {
@@ -288,20 +250,23 @@ export class Aircraft {
     this.root.add(this.reheatLight);
   }
 
+  // A small additive glow that faces the camera, on `parent`. Returns its material.
+  lamp(colour, position, size, parent = this.root) {
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { colour: { value: new THREE.Color(colour) }, strength: { value: 1 } },
+      vertexShader: 'varying vec2 uvp;void main(){uvp=position.xy+.5;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);gl_Position=projectionMatrix*(c+vec4(position.xy*' + size.toFixed(2) + ',0.,0.));}',
+      fragmentShader: 'varying vec2 uvp;uniform vec3 colour;uniform float strength;void main(){float d=length(uvp-.5)*2.;gl_FragColor=vec4(colour,pow(max(0.,1.-d),2.6)*strength);}',
+    });
+    const mesh = new THREE.Mesh(this.quadGeometry, material);
+    mesh.position.set(...position);
+    mesh.frustumCulled = false;
+    parent.add(mesh);
+    return material;
+  }
+
   buildLights() {
-    const lamp = (colour, position, size) => {
-      const material = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { colour: { value: new THREE.Color(colour) }, strength: { value: 1 } },
-        vertexShader: 'varying vec2 uvp;void main(){uvp=position.xy+.5;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);gl_Position=projectionMatrix*(c+vec4(position.xy*' + size.toFixed(2) + ',0.,0.));}',
-        fragmentShader: 'varying vec2 uvp;uniform vec3 colour;uniform float strength;void main(){float d=length(uvp-.5)*2.;gl_FragColor=vec4(colour,pow(max(0.,1.-d),2.6)*strength);}',
-      });
-      const mesh = new THREE.Mesh(this.quadGeometry, material);
-      mesh.position.set(...position);
-      mesh.frustumCulled = false;
-      this.root.add(mesh);
-      return material;
-    };
+    const lamp = (...glow) => this.lamp(...glow);
     // Navigation lights: red on the left wingtip, green on the right, white at the tail.
     this.navLights = [
       lamp(0xff2a1e, WINGTIPS[0], 0.55),
@@ -384,15 +349,7 @@ export class Aircraft {
     this.root.position.copy(flight.position);
     this.root.quaternion.copy(flight.attitude);
     if(this.spec.separateModel){
-      this.props.forEach((p,i)=>p.rotation.z+=dt*(8+flight.spool*65)*(i?1:-1));
-      const down=flight.gearPosition;
-      this.wyvernGear.forEach((leg,i)=>{
-        leg.group.visible=down>.02;
-        // The mains fold inwards about the wing; the tail wheel draws up into the fuselage.
-        if(i)leg.group.rotation.z=(i===1?1:-1)*(1-down)*Math.PI*.48;
-        else leg.group.position.y=leg.hingeY+(1-down)*1.1;
-        this.extendLeg(leg,(leg.drop-flight.legs[i].compression*.35)*down);
-      });
+      this.wyvern.update(dt,flight);
       this.placeContactShadow(flight);
       if(this.reheatLight)this.reheatLight.intensity=0;
       if(this.landingLight)this.landingLight.intensity=0;
@@ -404,7 +361,9 @@ export class Aircraft {
     this.setHinge('jet_canard_r', s.canardR);
     this.setHinge('jet_elevon_l', s.elevonL);
     this.setHinge('jet_elevon_r', s.elevonR);
-    this.setHinge('jet_rudder', s.rudder);
+    // The packed hinge points up, so a positive angle swings the trailing edge right: negative rudder in the flight
+    // model. A hinge packed the other way needs this sign turned with it.
+    this.setHinge('jet_rudder', -s.rudder);
     this.setHinge('jet_airbrake', s.airbrake * 0.9);
 
     // Nozzles: the petal ring closes radially as the engine spools up.
@@ -427,7 +386,8 @@ export class Aircraft {
     // Lower strut geometry slides into the upper sleeve. Wheels retain their circular shape.
     for (let i = 0; i < 3; i++) {
       const leg = flight.legs[i];
-      if (this.wheels[i]) this.wheels[i].rotation.x += leg.spin * dt;
+      // Rolling forwards, the top of the tyre goes towards the nose.
+      if (this.wheels[i]) this.wheels[i].rotation.x -= leg.spin * dt;
       const name = ['jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r'][i];
       const entry = this.pivoted[name];
       if (entry && entry.legLength) {
@@ -496,16 +456,16 @@ export class Aircraft {
 
   // Drop the store that goes with the next bomb, returning its world position.
   releaseStore(index) {
-    if(this.spec.store.torpedo){this.torpedo.visible=false;return this.torpedo.getWorldPosition(V3());}
+    if(this.spec.store.torpedo)return this.wyvern.releaseTorpedo();
     const store = this.stores[index];
     if (!store) return this.root.localToWorld(V3(0, -0.7, 0.3));
     store.visible = false;
     return store.getWorldPosition(new THREE.Vector3());
   }
 
-  resetStores() { for (const store of this.stores) store.visible = !this.spec.separateModel; if(this.torpedo)this.torpedo.visible=true; }
-  releaseRocket(index){const r=this.rockets[index];r.visible=false;return r.getWorldPosition(V3());}
-  resetRockets(){for(const r of this.rockets||[])r.visible=true;}
+  resetStores() { for (const store of this.stores) store.visible = !this.spec.separateModel; this.wyvern?.resetTorpedo(); }
+  releaseRocket(index){return this.wyvern.releaseRocket(index);}
+  resetRockets(){this.wyvern?.resetRockets();}
   releaseMissile(index){const store=this.missileStores[index];if(!store)return this.root.localToWorld(V3(0,-1,0));store.visible=false;return store.getWorldPosition(V3());}
   resetMissiles(){for(const store of this.missileStores||[])store.visible=!this.spec.separateModel;}
 }
