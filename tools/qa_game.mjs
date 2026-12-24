@@ -103,7 +103,7 @@ try {
   report.load.bytes = Object.values(bytes).reduce((a, b) => a + b, 0); report.load.library = Object.entries(bytes).filter(([n]) => /assets.library/.test(n)).reduce((a, [, b]) => a + b, 0); console.log('load', JSON.stringify(report.load)); assert.equal(report.load.mobile, phone);
   await picture('menu');
 
-  await press('start'); await until('range.input.running', 'the sortie did not start'); await take(); await sleep(800); await picture('runway');
+  await press('start'); await until('range.input.running', 'the sortie did not start'); await take(); await sleep(800); const first = await picture('runway');
   await takeOff(); await sleep(400); await picture('climb'); report.steps.climb.state = await state();
   if (phone) assert.equal((await state()).gear, false, 'the gear comes up by itself'); else { await key('g'); await until('!range.flight.gear', 'G did not raise the gear'); }
 
@@ -139,7 +139,8 @@ try {
 
   // A new sortie: back on the runway with everything hung on it again.
   if (phone) { await pause(); await press('returnMenu'); await until("!document.getElementById('intro').classList.contains('hidden')", 'no menu'); await press('start'); await take(); } else await key('r');
-  await until('range.flight.onGround&&range.flight.velocity.length()<2&&range.flight.bombs===4&&range.view.picture.jet.stores.every(s=>s.visible)', 'no new sortie'); await sleep(900); await picture('restarted'); await takeOff(); await picture('second-climb');
+  await until('range.flight.onGround&&range.flight.velocity.length()<2&&range.flight.bombs===4&&range.view.picture.jet.stores.every(s=>s.visible)', 'no new sortie'); const back = Date.now(); assert(await run('range.view.picture.jet.engines.heat.liner<.05'), 'the engines start cold');
+  await until('range.view.picture.land.settled&&range.view.picture.paving.settled', 'the ground at the runway did not arrive', 20); report.ground = Date.now() - back; await sleep(700); const again = await picture('restarted'); report.steps.restarted.apart = apart(first, again); console.log('ground', report.ground, 'apart', report.steps.restarted.apart); await takeOff(); await picture('second-climb');
   if (!phone) { await pause(); await press('returnMenu'); await until("!range.input.running&&!document.getElementById('intro').classList.contains('hidden')", 'no menu'); await sleep(500); await picture('menu-again'); await press('start'); await take(); }
 
   // The other level, from the middle of a flight.

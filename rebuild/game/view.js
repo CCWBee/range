@@ -38,8 +38,8 @@ export class View {
   // Always before a draw: a canvas that changes size is wiped.
   resize(width, height, ratio) { this.size = [width, height, ratio]; this.picture?.resize(width, height, ratio); }
 
-  // A pause, a new sortie or a staged view: the frame that follows owes nothing to the one before.
-  changed() { this.picture.cut(); }
+  // A pause, or with `anew` a new sortie or a staged view: the frame that follows owes nothing to the one before.
+  changed(anew = false) { if (anew) this.picture.begin(); else this.picture.cut(); }
 
   // Puts the aircraft where this moment has it, before the HUD reads where it is.
   place({ flight }) { this.aircraft.update(0, flight); }

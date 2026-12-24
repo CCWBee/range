@@ -655,7 +655,7 @@ unpacked one model at a time without its textures (`library.js`). The spec's def
 | `await load({ camera, report })` | fetches and builds; `report(fraction, text)` moves the gauge |
 | `begin({ effects, engagement, flight })` | once the simulation exists |
 | `resize(width, height, ratio)` | always before a draw |
-| `changed()` | a pause, a new sortie, a staged view |
+| `changed(anew)` | a pause; `true` for a new sortie or a staged view |
 | `place({ dt, elapsed, flight, camera })` | the aircraft stands where it is before the HUD reads it |
 | `draw({ dt, elapsed, flight, camera, stepped, lag, hitFlash })` | the frame |
 | `await warm({ flight, camera, report })` | everything on the card and compiled before ENTER lights |

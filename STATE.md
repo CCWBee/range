@@ -2,6 +2,19 @@
 
 ## Where it stands
 
+### The game in the rebuilt picture, branch `rebuild/game`
+
+24 December 2026. Contract: `docs/specs/2026-12-24-game-into-the-picture.md`. **Stage 1 is built.** `text/ui`, `feat/enemies` and `rebuild/phone` are merged over
+`rebuild/whole`; `rebuild/game/index.html` runs the game's own shell over the new picture on both levels; a phone draws at an even thirty at a size that follows the work.
+Interface, owners, working choices and the take-off figures measured again: `rebuild/picture/PLAN.md`, "The game in this picture". Nothing is pushed.
+
+Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/game-fight` (what the fight looks like) and `rebuild/game-panel` (HUD, screens, touch, sound). Until the first lands:
+
+- Nothing of the fight is drawn: no tracer, missile, falling bomb, burst, fire, wreck, enemy or target. It all happens, with its sound and its marks. `rebuild/game/fight.js` is the stub.
+- The page still fetches the old packed library (4.2 MB of its transfer) only for the shapes the simulation reads. It goes when the new models are in.
+- The Wyvern is left out of this page, as it has nothing for this light. The pause screen still says CHANGE AIRCRAFT there, which has nothing to change to: for `rebuild/game-panel`.
+- The pace and drawing size have run on desktop cards only, never on a phone.
+
 ### The rebuilt picture, branch `rebuild/whole`
 
 24 December 2026. A new renderer lives in `rebuild/picture` beside the game, judged against `concepts/`. It is not merged into `master`, not pushed and not played by anyone

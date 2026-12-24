@@ -94,7 +94,7 @@ export class View {
     this.post?.resize();
   }
 
-  // A pause, a new sortie or another aircraft: something changed that no step or camera move shows.
+  // A pause, a new sortie (`true`) or another aircraft: something changed that no step or camera move shows.
   changed() { this.stale = true; }
 
   // Puts the aircraft and the world where this moment has them, before the HUD reads where they are.

@@ -33,6 +33,12 @@ thesis, tokens and the primitive registry.
   `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
+- The shell and its view: `src/main.js` owns the clock, controls, screens and lost-context steps, and all drawing goes through `View` (`src/view.js`: the
+  published renderer's `World`, `Aircraft`, `Post`, shadow maps and shader warm-up). `rebuild/game/index.html` runs the same shell over the rebuilt picture: its
+  import map puts `rebuild/game/view.js` in the place of `src/view.js`. The members, and who owns which file, are in `rebuild/picture/PLAN.md`, "The game in this picture".
+  `rebuild/picture/picture.js` is the picture with no page in it; `rebuild/picture/main.js` is the page with the fixed poses.
+- `src/pace.js`: a phone's even thirty draws a second and the drawing size that follows the work. Only a view with `paced` uses it, which is the
+  rebuilt picture's phone level; the published game keeps `src/quality.js`. `?size=1.5` holds a size, `?pace=off` draws on every refresh.
 - The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
   the weapons and a `surface(x, z)` height, and holds on whatever a weapon's `strike` record says it hit (`{target, position}`,
   target null for a miss), up to `HOLD_HIT` seconds. Any new store must set `strike` when it goes off or its hit is not held.
@@ -202,6 +208,9 @@ no pill labels, no decorative dots, no emoji icons.
 - Hit camera: `node tools/qa_hit_camera.mjs --out DIR [--tier desktop|mobile] [--scenes mig,bear,...]` stages a hit on each kind of
   target in both built pages and photographs eight frames of the hold; through the oracle only. It fails on a hold that is not
   4 seconds, a console error or a shader built late. The hold's framing is judged from the pictures.
+- The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
+  `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
+  Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
 - Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
   keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge
@@ -424,13 +433,13 @@ no pill labels, no decorative dots, no emoji icons.
 - A boot that crawls in a background tab: a hidden page gets no animation frames and its timers
   are throttled to about one a second, so a boot that waits for a frame between stages takes minutes
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in
-  `src/main.js` resolves at once while `document.hidden`. The check: load the bundle in the
+  `src/view.js` resolves at once while `document.hidden`. The check: load the bundle in the
   automation tab and read `range.bootTimes` within seconds, not minutes.
 - A `#define` spliced into a shader through a template string must start on a line of its own: the
   phone's `SPRITE_LO` first landed after `uniform vec3 tint;` and the smoke shader failed to compile.
   The boot's warm-up compiles every program, hidden sprite pools included, so this now shows as a
   console error at load rather than as missing smoke at the first explosion; `qa_ui` and
   `qa_black_frames` fail on any console error.
-- A paused frame does not re-render the shadow maps (`shadowsStale` in `src/main.js`): they update when the sim steps, when the camera moves, and when `shadowDirty` is set (a pause or resume, a reset, a restored context). Anything new that changes what casts a shadow while the sim is paused, the intro's switches being the existing case through `reset()`, must set `shadowDirty` or its shadow will stay as it was. Casters animated by `elapsed` or the world's wind time keep their last shadow while paused, since the clock still runs but the shadow pass does not; at the far map's texel size that cannot be seen, but a caster with a large time-driven movement would need `shadowDirty` too. The check: `tools/qa_shell.mjs` compares a paused frame's draw calls with a stepping one's.
-- Dropping the scene target from four MSAA samples to two before the pixel ratio steps down (audit R09: `post.setSamples` and a joint decision in `src/quality.js`) was built and measured on a GTX 1660 on 5 December 2026: 4 against 2 samples was 3.4 against 3.3 ms and 3.0 against 2.8 ms (p50 of 200 frames at 1440x810), 0.1 to 0.2 ms and inside that machine's noise, and the ladder only acts on a loop that is already slow, which a GTX 1660 at that size is not. It was taken out without a measurement on a weak GPU, where it might act. Do not retry it without a number from a GPU that actually falls behind (the HP laptop's integrated one, with `--angle d3d11` through the runner) showing a gain beyond the noise. Never set the target to zero samples: the aircraft's contact shadow then renders as a hard black square (the note above the `Post` construction in `src/main.js`).
+- A paused frame does not re-render the shadow maps (`draw` in `src/view.js`): they update when the sim steps, when the camera moves, and when the shell calls `view.changed()` (a pause or resume, a reset, a restored context). Anything new that changes what casts a shadow while the sim is paused, the intro's switches being the existing case through `reset()`, must call `view.changed()` or its shadow will stay as it was. Casters animated by `elapsed` or the world's wind time keep their last shadow while paused, since the clock still runs but the shadow pass does not; at the far map's texel size that cannot be seen, but a caster with a large time-driven movement would need it too. The check: `tools/qa_shell.mjs` compares a paused frame's draw calls with a stepping one's.
+- Dropping the scene target from four MSAA samples to two before the pixel ratio steps down (audit R09: `post.setSamples` and a joint decision in `src/quality.js`) was built and measured on a GTX 1660 on 5 December 2026: 4 against 2 samples was 3.4 against 3.3 ms and 3.0 against 2.8 ms (p50 of 200 frames at 1440x810), 0.1 to 0.2 ms and inside that machine's noise, and the ladder only acts on a loop that is already slow, which a GTX 1660 at that size is not. It was taken out without a measurement on a weak GPU, where it might act. Do not retry it without a number from a GPU that actually falls behind (the HP laptop's integrated one, with `--angle d3d11` through the runner) showing a gain beyond the noise. Never set the target to zero samples: the aircraft's contact shadow then renders as a hard black square (the note above the `Post` construction in `src/view.js`).
 - Gating three.js r160's point and spot light loops on `directLight.visible` (patching `lights_fragment_begin`, audit R04) was built and measured on a GTX 1660 on 5 December 2026: the median frame was 4.2 to 4.4 ms with it and without it, and the 95th percentile was worse with it (11 to 12 ms against 6 to 8), so it was taken out. Do not retry it without a GPU number that shows a gain. Pixel hashes of a frame differ from run to run on a real GPU (the same page twice), so `qa_shell`'s fixed-frame checks are meaningful under SwiftShader only.

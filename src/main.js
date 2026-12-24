@@ -182,7 +182,7 @@ function launch() {
 }
 
 function reset() {
-  view.changed();
+  view.changed(true);
   flight.reset();
   instructor.mode = 'assist';
   instructor.stallLatched = false;

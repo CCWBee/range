@@ -98,14 +98,14 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
 
   // ---- one frame -------------------------------------------------------------------------------------
   const forward = V3(), tail = V3();
-  let uploads = 1, waiting = false, complete = false, turn = 0;
+  let uploads = 1, hurry = false, waiting = false, complete = false, turn = 0;
   // `clock` is the caller's, in seconds, and moves the sea, the cloud and the smoke. Nothing is drawn while the card's memory is being filled again.
   function draw({ flight, dt = 0, clock = 0 }) {
     if (waiting) return false;
     shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
     camera.updateMatrixWorld(); camera.getWorldDirection(forward);
     jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock); for (const p of joined) p.update?.({ flight, camera, dt, clock });
-    let was = performance.now(); land.update(camera, renderer, uploads); paving.update(camera, renderer, uploads); cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
+    let was = performance.now(); land.update(camera, renderer, hurry ? 6 : uploads); paving.update(camera, renderer, hurry ? 4 : uploads); if (hurry && land.settled && paving.settled) hurry = false; cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
     renderer.info.reset();
     was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was; return true;
   }
@@ -158,6 +158,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   // three.js sends its own pictures again once the context is back, and these make theirs again. Until the sky and the surfaces
   // are back the picture would be black, so nothing is drawn and the canvas is hidden. True when it can draw again; false when
   // another loss came in the meantime, whose own restore will finish the work.
+  // The aircraft is somewhere else, with cold engines: the ground there is brought in quickly, as a small hitch on a standing aircraft shows less than coarse ground.
+  function begin() { hurry = true; jet.engines.heat.holder = jet.engines.heat.liner = 0; finish.cut(); }
   function lost() { turn++; waiting = true; for (const p of joined) p.lost?.(); canvas.style.visibility = 'hidden'; }
   async function restore() {
     const mine = ++turn, stale = () => mine !== turn;
@@ -191,5 +193,5 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
 
   return { renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
-    resize, draw, join, settle, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut?.(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; } };
+    resize, draw, begin, join, settle, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; } };
 }
