@@ -39,6 +39,15 @@ Faults in these pictures not to copy: the stippled patches on the body in `1.png
 
 `3.webp` also shows vapour streaming off the wing and body in a hard pull. That is a separate, later idea for this damp air, not part of this pass.
 
+## Seen in the joined scene, 24 December
+
+The owner: the reheat "looks off", it "doesn't get those diamonds and it's kinda opaque when it should be clearer". These two are the first things the pass is judged on.
+
+- **Clear.** The flame adds light and hides nothing. Fin, runway, horizon and the far nozzle's flame can be made out through it along its whole length, and through all but the first nozzle width at full reheat. It is brightest where the line of sight through it is longest and thins to nothing at its sides; no solid tube, no outline.
+- **Diamonds.** Separate bright shapes inside the clear flame, not stripes painted across a tube. Each is a pair of cones meeting at a waist, pointed fore and aft, brightest at its centre, with a visibly dimmer gap before the next. Even steps close to one nozzle width at first, each shape smaller and dimmer than the last. At least six can be counted from the side at full reheat in the chase view at dusk, and they still read at the usual chase distance.
+- Proof: a side view with something of high contrast behind the flame, showing it through; brightness plotted along the flame's centre line with the peaks counted; and the chase view at normal size, not only a close crop.
+- A phone version from the start: no ray march through the flame there unless its cost is shown to be small.
+
 ## Build
 
 1. **Nozzle.** Use the new Typhoon's: 15 petals, flame holder, `typhoon_glow` as an sRGB emissive map, and its `shut` positions for opening and closing in place of scaling. Heat it over time: the holder first, then the liner; it cools slowly when reheat goes off.
