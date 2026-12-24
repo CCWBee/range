@@ -98,7 +98,7 @@ fewer parts, not a second renderer.
 | Ground mesh | full grid near | half grid near, quarter grid beyond |
 | Trees and hedges | all, to 5.2 km and 1.9 km | 45 per cent, to 2.6 km and 0.9 km |
 | Waves | 24 | 13 |
-| Cloud walk | half size, 112 steps | two fifths size, 44 steps |
+| Cloud walk | 0.48 of the size, 112 steps | two fifths size, 44 steps |
 | Grass by the runway | 48,000 tussocks | none |
 | Surface sets | 512 pixel pages | the same |
 | Finish | the normal level | the phone level: shade and glow, without reflections, history or blur |
