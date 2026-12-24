@@ -163,7 +163,7 @@ function faultsOf(data) {
   for (const m of new Set(levels.near.flatMap((n) => used[n]))) if (!data.scorched[m]) fail('files', `${m} has no scorched version`);
   for (const [f, sum] of Object.entries(data.files)) if (data.found[f] !== sum) fail('files', `${f} is ${data.found[f] ? 'not the one its build wrote' : 'missing'}`);
   for (const f of Object.keys(data.found)) if (!data.files[f]) fail('files', `${f} is left over from another build`);
-  if (old) {
+  if (old.length) {
     const near = new Near(old, .0005), all = levels.near.flatMap((n) => [...soups[n].P]);
     let same = 0;
     for (let i = 0; i < all.length; i += 3) if (!near.around(all[i], all[i + 1], all[i + 2]).next().done) same++;
@@ -181,13 +181,13 @@ function gather(name) {
   return { name, check: m.check, levels: m.levels, parts: m.parts, pivots: m.pivots, materials: m.materials, scorched: m.scorched, files: m.files, found,
     soups: Object.fromEntries(Object.keys(own.geometries).map((a) => [a, soup(own, a)])),
     used: Object.fromEntries(Object.entries(own.geometries).map(([a, p]) => [a, p.map((x) => x.materialName)])),
-    old: library.has(name) ? soup(library, name).P : null };
+    old: Float64Array.from(m.check.replaces.flatMap((n) => { assert(library.has(n), `${name} replaces ${n}, which the page's library does not have`); return [...soup(library, n).P]; })) };
 }
 
 // One way to spoil the aircraft for each kind of fault.
 const spoil = {
   size: (d) => { for (const s of Object.values(d.soups)) for (let i = 2; i < s.P.length; i += 3) s.P[i] *= 1.01; },
-  budget: (d) => { d.check.budget.near = 1000; },
+  budget: (d) => { d.check.budget.near = 0; },
   closed: (d) => { const s = d.soups[d.levels.near[0]]; s.P = s.P.slice(9); s.N = s.N.slice(9); },
   outward: (d) => { const s = d.soups[d.levels.near[0]]; for (const a of [s.P, s.N]) for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) [a[i + k], a[i + 3 + k]] = [a[i + 3 + k], a[i + k]]; },
   symmetry: (d) => { const s = d.soups[d.check.away.length ? `${d.name}_${d.check.away[0]}` : d.levels.near[0]]; for (let i = 1; i < s.P.length; i += 3) s.P[i] += .01; },

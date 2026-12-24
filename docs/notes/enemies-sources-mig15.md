@@ -43,5 +43,5 @@ The tailplane sweeps 42.7° and the fin's leading edge 55.7° as drawn. The numb
 1. No comparison with a photograph, so proportions that are off by eye have not been caught.
 2. Nothing has been seen under the game's own light or fog, only the preview's.
 3. The preview at 300 m is about 30 pixels across: what reads there is the outline and the star, not the surface.
-4. The scorched skin is spots of soot on bright metal toward the nose and wing tips; fire and smoke must cover the change.
+4. The scorched skin is paint only: nothing has buckled or burned through away from the breaks, and the outer wings stay paler and blotched.
 5. The pilot is simple at the distance of the cockpit close view.

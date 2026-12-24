@@ -52,7 +52,7 @@ roughness carry the lines, colour only a little. `heat(c)` says where it burned,
 | `DENSITY`, `INNER` | texels for a chart against the skin's 1; finishes seen only in a break |
 | `ATTACH` | points for effects: nozzles, lights, muzzles, `fires` |
 | `CHECK` | below |
-| `MIDDLE`, `CLOSE`, `BREAKS`, `OLD` | where the sheets look, and the parts of the present model to set beside it |
+| `MIDDLE`, `CLOSE`, `BREAKS`, `OLD` | where the sheets look; every asset of the present model with its place, for the sheet beside it and for the test that none of its corners is in the new one |
 
 `CHECK`: `length`, `span`, `height` (each optional but the sheets need the first two), `tolerance`, `budget` and `draws` for each level, `away` (parts that come off), `open`
 (parts not closed), `apart` (metres the sheet pulls them), `oneSided` (boxes, low corner then high, where the sides differ on purpose). Where blades reach past the

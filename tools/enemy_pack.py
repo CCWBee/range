@@ -364,7 +364,7 @@ def write(aircraft, out, textures=True, draft=False):
     manifest, data = write_v3({n: [quantise(p) for p in rows] for n, rows in assets.items()}, aircraft.MATERIALS, pivots)
     title = lambda level: [n for n in assets if n.startswith(LEVELS[level]) and (level or not n.startswith(LEVELS[1:]))]
     manifest.update(name=name, levels={'near': title(0), 'middle': title(1), 'far': title(2)}, parts=parts, attachments=aircraft.ATTACH, scorched=aircraft.SCORCHED,
-                    check=aircraft.CHECK, atlas={'size': atlas, 'texelsPerMetre': round(layout[0], 2)})
+                    check={**aircraft.CHECK, 'replaces': list(dict.fromkeys(n for n, _ in aircraft.OLD))}, atlas={'size': atlas, 'texelsPerMetre': round(layout[0], 2)})
     (out / f'{name}.bin').write_bytes(data)
     written = [out / f'{name}.bin']
     if textures:

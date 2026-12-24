@@ -255,8 +255,9 @@ def burnt(c, heat):
     """The scorched version of a finished chart: soot in clouds and streaks, paint and metal gone to grey ash where it
     burned longest. `heat` is 0 to 1 over the chart, from the aircraft's module."""
     cloud = c.noise(2.2, 1.1, 81) * .5 + c.noise(7, 2.6, 82) * .28 + c.noise(26, 9, 83) * .14
-    a = np.clip(.44 + .70 * heat + .42 * cloud, 0, 1)
-    a = np.maximum(step(a, .12, .80), c.char)
+    # Smoke has filmed over even what did not burn, evenly; the clouds only part where the fire was.
+    a = np.clip(.50 + .62 * heat + (.16 + .26 * heat) * cloud, 0, 1)
+    a = np.maximum(.55 + .45 * step(a, .34, .86), c.char)
     ash = np.clip(step(heat + .35 * cloud, .72, 1.1) * np.clip(.4 + .6 * c.noise(18, 14, 84), 0, 1), 0, 1) * (1 - c.char)
     bare = np.clip(c.noise(20, 12, 85) - 1.35, 0, 1) * (1 - c.char)
     colour = c.colour * (1 - a[..., None] * .94) + SOOT * a[..., None] * .94
