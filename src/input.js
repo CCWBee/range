@@ -175,6 +175,8 @@ export class Input {
       // focus and Space must press the focused control.
       const flying = this.running && !this.paused && this.locked;
       if (flying && (HELD.has(event.code) || ACTIONS[event.code] || event.code === 'Tab' || event.altKey)) event.preventDefault();
+      // Under a stop screen they still are, but for the buttons' own: with Ctrl held for the brakes, R is not a reload.
+      else if (this.running && this.released && !this.paused && event.code !== 'Space' && (HELD.has(event.code) || ACTIONS[event.code])) event.preventDefault();
       if (HELD.has(event.code)) this.keys.add(event.code);
       if (event.repeat) return;
       if (!this.running) { if (event.code === 'Enter') this.fire('start'); return; }
@@ -213,7 +215,8 @@ export class Input {
       pitch: (down('KeyS', 'ArrowDown') ? 1 : 0) - (down('KeyW', 'ArrowUp') ? 1 : 0),
       roll: Math.max(-1, Math.min(1, (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0) + manualRoll)),
       yaw: (down('KeyE') ? 1 : 0) - (down('KeyQ') ? 1 : 0),
-      brake: down('KeyB') || (down('ControlLeft', 'ControlRight') && !!flight && flight.throttle <= .001 && flight.gearPosition > .95),
+      // Stopped under the landed screen the hand is on the mouse: the brake holds until the throttle opens.
+      brake: down('KeyB') || (this.stopScreen && !!flight && flight.onGround && flight.throttle <= .001) || (down('ControlLeft', 'ControlRight') && !!flight && flight.throttle <= .001 && flight.gearPosition > .95),
       airbrake: down('KeyB'),
     };
   }

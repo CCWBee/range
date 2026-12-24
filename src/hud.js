@@ -49,7 +49,7 @@ export const leavingBox = (flight) => Math.abs(flight.position.x) > 11000 || Mat
 // `main` marks the one the screen is for and `key` the keyboard key that does the same.
 export function stopScreen(title, detail, actions) {
   const button = ({ id, label, key, main }) =>
-    `<button type="button" class="key${main ? ' main' : ''}" id="${id}">${label}${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+    `<button type="button" class="key${main ? ' main' : ''}" id="${id}">${label}${key ? ` <kbd>${key}</kbd>` : ''}</button>`;
   return `${title}${detail ? `<small>${detail}</small>` : ''}<div class="actions">${actions.map(button).join('')}</div>`;
 }
 export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
@@ -73,7 +73,6 @@ export class Hud {
     this.el.envelopeCircle = this.el.seekerEnvelope?.querySelector('circle');
     // The sortie's end screen: 'lost', 'landed' or null.
     this.end = null;
-    this.landingShown = false;
     this.statusHtml = '';
     this.scratch = V3();
     // Per-frame scratch: world points, and one projected point for each guide that is placed
@@ -103,7 +102,7 @@ export class Hud {
 
   setStatus(html) { this.statusHtml = html || ''; this.el.status.innerHTML = this.statusHtml; }
 
-  reset() { this.end = null; this.landingShown = false; this.setStatus(''); this.killTime = 0; this.killQueue = []; setHidden(this.el.killConfirmation, true); }
+  reset() { this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; setHidden(this.el.killConfirmation, true); }
 
   updateKillConfirmation(dt, effects) {
     this.killQueue ||= [];
@@ -226,18 +225,16 @@ export class Hud {
   }
 
   // A lost aircraft and a finished landing stop in the middle of the screen with the same two buttons.
-  // The landing screen goes when the aircraft moves off again and waits for another flight to return.
+  // The landing screen goes when the aircraft moves off again and is back when it stops.
   updateEnd(flight, options) {
     const speed = flight.velocity.length();
     const landed = !!(flight.landed && flight.onGround);
-    if (!flight.onGround) this.landingShown = false;
     let next = this.end;
     if (flight.crashed) next = 'lost';
-    else if (next === 'lost' || (next === 'landed' && (!landed || speed > 4))) next = null;
-    else if (!next && landed && speed <= 4 && !this.landingShown) next = 'landed';
+    else if (next === 'lost' || (next === 'landed' && (!landed || speed > 6))) next = null;
+    else if (!next && landed && speed <= 4) next = 'landed';
     if (next !== this.end) {
       this.end = next;
-      if (next === 'landed') this.landingShown = true;
       if (next) { this.drawEnd(flight, options); options.onEnd?.(next); }
       else { this.setStatus(''); options.onEndClear?.(); }
     } else if (next && !this.statusHtml) this.drawEnd(flight, options);  // cleared by a resume or a restored view

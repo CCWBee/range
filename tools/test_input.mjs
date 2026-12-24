@@ -192,6 +192,12 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   // Space and Tab are the buttons' while the screen has the cursor.
   assert.equal(send('keydown', { code: 'Tab' }).defaultPrevented, false);
   assert.equal(send('keydown', { code: 'Space' }).defaultPrevented, false);
+  // Ctrl is the wheel brake, so a landing hand may still hold it: R must not reach the browser as a reload.
+  assert.equal(send('keydown', { code: 'KeyR', ctrlKey: true }).defaultPrevented, true);
+  // The brake holds with nothing pressed, and an open throttle lets it go.
+  const parked = { onGround: true, throttle: 0, gearPosition: 1 };
+  assert.equal(input.commands(parked).brake, true);
+  assert.equal(input.commands({ ...parked, throttle: .3 }).brake, false);
   // The answer: a new sortie, then the controls.
   input.restore(); input.requestLock();
   assert(input.locked && !input.released && !input.stopScreen && !input.paused);

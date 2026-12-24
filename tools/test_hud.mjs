@@ -179,7 +179,7 @@ try {
   const update = (set, extra = {}) => { Object.assign(own, set); hud.update(own, camera, input, instructor, effects, { ...options, ...extra }); };
   update({ crashed: true, crashReason: 'gear', onGround: false });
   assert.match(screen(), /^AIRCRAFT LOST<small>Gear was up\.<\/small>/);
-  assert.match(screen(), /id="flyAgain">FLY AGAIN<kbd>R<\/kbd>.*id="returnMenu">CHANGE AIRCRAFT</);
+  assert.match(screen(), /id="flyAgain">FLY AGAIN <kbd>R<\/kbd>.*id="returnMenu">CHANGE AIRCRAFT</);
   update({});
   assert.deepEqual(ended, ['lost'], 'said once');
   input.locked = false; input.stopScreen = true; update({});
@@ -201,10 +201,10 @@ try {
   own.velocity.set(0, 0, -12); update({});
   assert.equal(screen(), '', 'it goes when the aircraft moves off');
   assert.equal(cleared.length, 1);
-  own.velocity.set(0, 0, 0); update({});
-  assert.equal(screen(), '', 'and does not come back before another flight');
-  update({ onGround: false }); update({ onGround: true });
-  assert.match(screen(), /^LANDED/);
+  own.velocity.set(0, 0, -1); update({});
+  assert.match(screen(), /^LANDED/, 'and is back when it stops');
+  own.velocity.set(0, 0, -5); update({});
+  assert.match(screen(), /^LANDED/, 'a creep past the stopping speed does not flicker it');
   assert.deepEqual(ended, ['landed', 'landed']);
   });
   check('the weapons stand one to a row', () => {
