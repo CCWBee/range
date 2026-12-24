@@ -60,6 +60,10 @@ thesis, tokens and the primitive registry.
   exports; `python tools/model_wyvern.py --preview out/preview/library.json` does it without Blender, and `--report`
   prints the mounts. `src/wyvern.js` assembles it: hinges from the library's `pivots`, mounts in
   `WYVERN_MOUNTS`, `gearStages` for the order of doors and legs, and a disc in place of the blades once they blur.
+- `assets/enemies/`: new traffic aircraft in the packed library's format, each in three levels with its own webp textures, worn, wet and scorched,
+  and parts that come away. `python tools/enemy_<name>.py` writes one (no Blender); `tools/enemy_shape.py`, `enemy_pack.py`, `enemy_surface.py` and
+  `enemy_sheet.py` are shared. The game does not load them yet. `docs/notes/enemies-method.md` says how to add one,
+  `docs/notes/enemies-sources.md` what wiring them in needs. `tools/test_enemies.mjs` is chained; `python tools/test_enemies.py` rebuilds and compares every byte.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
 - `concepts/`: the five concept frames the demo is matched against. `screenshots/`: the matching

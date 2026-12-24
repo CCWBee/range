@@ -2,7 +2,7 @@
 
     python tools/enemy_mig15.py [--draft] [--out assets/enemies]
 
-Built from published dimensions; docs/notes/enemies-sources.md says which figures are published, which follow from
+Built from published dimensions; docs/notes/enemies-sources-mig15.md says which figures are published, which follow from
 them and which are by eye. Nothing here reads another model, a drawing or a picture. The nose is at z -5.05 and the
 wheels are up.
 """
