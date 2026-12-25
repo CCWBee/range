@@ -1,6 +1,8 @@
 // The rebuilt game's page in a headless browser, for the tools that stage a view of it and photograph what is drawn. The page's own
 // loop is stopped: every frame is asked for. Browser jobs only.
 //   const p = await openGame({ phone, angle }); await p.run('range.renderOnce(1/60)'); await p.shot('out/a.jpg', 'code'); await p.close();
+// With `live` the page is left running for a tool that plays it: `p.send` gives real input, and `rewrite(path, text)` may change a
+// script on its way to the page, to show that a check fails on a broken game.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,11 +13,11 @@ import { gzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-export async function openGame({ phone = false, angle = 'd3d11', query = '' } = {}) {
-  const size = phone ? { width: 844, height: 390, dsf: 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = [];
+export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null } = {}) {
+  const size = phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = [];
   const server = createServer((q, r) => {
     const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
-    const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
+    const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (rewrite && ext === '.js') body = Buffer.from(rewrite(path.relative(root, p).split(path.sep).join('/'), body.toString('utf8'))); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
     r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = `http://127.0.0.1:${server.address().port}/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`;
@@ -33,21 +35,24 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '' } = 
   if (!address) throw new Error('no browser');
   const ws = new WebSocket(address); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; }); let id = 0, session; const pending = new Map();
   ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(m.error.message)) : res(m.result); return; }
+    const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(`${m.error.message}${m.error.data ? `: ${m.error.data}` : ''}`)) : res(m.result); return; }
     if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 1500));
     if (m.method === 'Runtime.exceptionThrown') logs.push('error: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 1500));
+    if (live && m.method === 'Log.entryAdded' && m.params.entry.level === 'error') logs.push('error: ' + m.params.entry.text + ' ' + (m.params.entry.url || ''));
+    if (m.method === 'Page.javascriptDialogOpening') { logs.push('error: the page asked before leaving'); send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); }
   };
   const send = (method, params = {}) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params, sessionId: session })); });
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' }); session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId; for (const d of ['Page', 'Runtime']) await send(`${d}.enable`);
-  await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.dsf, mobile: phone });
+  await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.dsf, mobile: phone, ...(live && phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) });
+  if (live) { await send('Log.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true }); if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
   const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const close = async () => { try { ws.close(); } catch { /* gone */ } spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(1500); server.close(); };
   const until = async (expression, seconds) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression).catch(() => false)) return true; await sleep(250); } return false; };
   let there = false; for (let k = 0; k < 6 && !there; k++) { await Promise.race([send('Page.navigate', { url: k % 2 ? page.replace('127.0.0.1', 'localhost') : page }), sleep(40000)]); there = await until("!!document.getElementById('start')", 25); }
   if (!there || !await until("!!window.range&&!document.getElementById('start').disabled", 420)) { const said = logs.slice(0, 6).join('\n'), text = await run('document.body.innerText.slice(0,300)').catch(() => ''); await close(); throw new Error(`the page did not load\n${text}\n${said}`); }
-  await run('window.requestAnimationFrame=()=>0;true'); await sleep(1200);
+  if (!live) await run('window.requestAnimationFrame=()=>0;true'); await sleep(1200);
   // The frame just drawn, taken before the browser clears it: `code` must end with a drawn frame.
   const shot = async (file, code) => { const [value, data] = await run(`(()=>{const v=(${code});return [v,range.renderer.domElement.toDataURL('image/jpeg',.92)]})()`); writeFileSync(file, Buffer.from(data.split(',')[1], 'base64')); return value; };
   const gpu = await run('(()=>{const g=range.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):""})()');
-  return { run, shot, close, logs, missing, bytes, gpu, root };
+  return { run, shot, close, send, size, logs, missing, bytes, gpu, root };
 }
