@@ -16,10 +16,10 @@ Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/g
 - The pace and drawing size have run on desktop cards only, never on a phone.
 - `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
 
-Checked on `8302124` (only documents changed after it), 24 and 25 December 2026: the flight chain passes. `tools/qa_game.mjs` passes on both levels on the GTX 1660 with no console error: take-off by
-keys and by touch, gun, a bomb off its wing, pause, resume, the context lost while paused and twice over in flight, a new window size, a new sortie, the menu and the other level.
-`tools/picture_shots.mjs --check --rough` passes on both levels for the pages with the poses. The published pages, built from a commit whose `src/` differs only by an argument their view ignores,
-pass `qa_stop_screens` (both), `qa_black_frames` and `qa_boot` (desktop). Not run: `qa_black_frames` and `qa_boot` for the published phone page, `qa_hit_camera`, `qa_shell`.
+Checked on 25 December 2026. `tools/qa_game.mjs` passes on `399c781` on both levels on the GTX 1660 with no console error: take-off by keys and by touch, gun, a bomb off its wing, pause, resume, the
+context lost while paused and twice over in flight, a new window size, a new sortie, the menu and the other level. `tools/test_phone.mjs --browser` passes. `tools/picture_shots.mjs --check --rough`
+passed on both levels on `8302124`. The published pages, built from this branch, pass `qa_stop_screens`, `qa_black_frames` (both), `qa_shell --check` and `qa_boot` (desktop). Not run: `qa_hit_camera`, the finish
+tests after the picture was split from its page, and a before and after timing of the poses.
 
 A straight flight in the shell on that card, other jobs beside it: a frame every 17.5 ms at the median and 23.1 at the 95th percentile at 1600 x 900; the phone level drew one refresh in
 two (28.7 a second of 57.7) and kept its largest size, 1.5. Every shell measurement holds a full page with its HUD, so none compares with the poses' own times in `JOINING.md`.
