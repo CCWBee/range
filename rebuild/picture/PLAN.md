@@ -716,3 +716,45 @@ Built to step 1 of `docs/specs/2026-12-24-phone-version.md`; `tools/test_pace.mj
 
 The pins stand at the merged figures, which are to the last digit those of `rebuild/whole`. The nose wheel is nearer the main wheels, so the same pull lifts it sooner and the aircraft leaves the ground 7 m earlier. The merged control law does not reach
 the pinned run: that flies the bare model, and the Typhoon's elevator gain is the old number under a new name with its rudder feet at 0. It shows only with the instructor, where the limit on how fast a pull may build near the greatest angle of attack takes 3 cm off the height after 20 s.
+
+### The fight in this picture
+
+Built on `rebuild/game-fight`. Everything here is an agent's working choice, open to change.
+
+| File | What it is |
+|---|---|
+| `rebuild/game/fight.js` | reads what the simulation has decided and says what to show: bursts, trails, fires, tracers, motors, sparks, lamps |
+| `rebuild/game/smoke.js` | puffs from the shared sheets, tongues of flame, points and streaks of light: one draw each |
+| `rebuild/game/enemies.js` | the three aircraft: skins whole and burnt, three levels, blades, parts that come off |
+| `rebuild/game/bodies.js` | bombs, missiles, torn sheet, the range's vehicles, their wrecks and the coaster |
+| `rebuild/game/data/` | written by `node tools/game_pack.mjs`; run it again when the packed library or an enemy changes |
+| `tools/qa_fight.mjs`, `tools/game_page.mjs`, `tools/test_fight.mjs` | the pictures and timings, the page they stage, and the chained node test |
+
+- **The page no longer fetches the old packed library.** The simulation needs only sizes and roof heights from it, so those are packed apart (about 0.2 MB). `src/rooftops.js`, which is on nobody's list, takes the packed heights where a library has them: one line.
+- **The Tu-95's and Mi-24's loose propellers stay on the published page** and are left out of the new one, whose models carry their own blades. The spec asked for the eight propellers to go; taking them from `src/engagement.js` outright would have stopped them on the page that is live, and
+  `tools/test_models.mjs` holds the old model to them. The line asks the library now.
+- **Hit camera distances** are in `src/traffic.js` (`view`: 16, 28 and 80 m) and so serve both pages.
+- **The Tu-95 goes sooner**: more roll, a steeper drop, and a second burst within two seconds that throws off more. Its path is still its own; `tools/test_damage.mjs` still holds it to a slower turn than the other two.
+- **Bombs on open ground throw earth and little fire.** Fire belongs to what has fuel: vehicles, the ship, an aircraft that comes down.
+- **Rounder pictures among the tall ones** in the shared earth and water recipes, changed as they are loaded. From the hit camera the tall ones showed as slabs.
+- **The coaster and the vehicle are the old shapes** with weather painted over them by the shader. They are plain close to.
+- A hurt aircraft trails thin smoke below half its strength. Trails grow from the last length laid to where the thing is now, so none starts short of it.
+- `?fight=off` leaves all of it out, and `range.view.fight.off = true` hides it, for timing.
+
+**What it costs.** GTX 1660, Direct3D 11, headless Chrome, one job, the fight shown and hidden by turns in runs of 12 frames, 96 of each, each frame waited for. Milliseconds added at the median.
+
+| | 1600 x 900 | phone level, 1266 x 585 |
+|---|---|---|
+| Take-off, nothing of the fight in view | 0.4 | 0.3 |
+| One enemy filling the view | 0.2 to 0.4 | 0.2 to 0.3 |
+| Gun | 0.3 | 0.2 |
+| Missile, from the aircraft and from its own camera | 0.2 to 0.4 | 0.3 to 0.4 |
+| Hit camera, the three kills | 0.5 to 0.9 | 0.5 to 0.8 |
+| Bomb on a vehicle, ship, sea or land | 0.3 to 1.0 | 0.3 to 0.7 |
+| Standing 22 m from a vehicle one second after it is hit | 2.1 | 0.9 |
+
+Nothing was taken from the take-off's spray or its fire on the ground to pay for this. The simulation's own step is not in these figures. Download before ENTER, compressed: 30.2 MB on the desktop level (26.6 without the fight), 19.0 on the phone's (21.9 before).
+The enemies' textures hold 144 MB on the card on the desktop level and 60 on the phone's.
+
+A fault found on the way: a sheet's cell number that comes to the fragment shader as a varying is a little off a whole number, and `mod` then reads another cell at some pixels, as a dotted pattern. It showed on the GTX 1660 and not on Intel. `smoke.js` rounds it first. `rebuild/picture/blast.js`
+does the same sum without rounding, for the poses page only, and was left alone.

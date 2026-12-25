@@ -88,7 +88,7 @@ thesis, tokens and the primitive registry.
   `WYVERN_MOUNTS`, `gearStages` for the order of doors and legs, and a disc in place of the blades once they blur.
 - `assets/enemies/`: new traffic aircraft in the packed library's format, each in three levels with its own webp textures, worn, wet and scorched,
   and parts that come away. `python tools/enemy_<name>.py` writes one (no Blender); `tools/enemy_shape.py`, `enemy_pack.py`, `enemy_surface.py` and
-  `enemy_sheet.py` are shared. The game does not load them yet. `docs/notes/enemies-method.md` says how to add one,
+  `enemy_sheet.py` are shared. The published game does not load them; the rebuilt page does, through `rebuild/game/enemies.js`. `docs/notes/enemies-method.md` says how to add one,
   `docs/notes/enemies-sources.md` what wiring them in needs. `tools/test_enemies.mjs` is chained; `python tools/test_enemies.py` rebuilds and compares every byte.
 - `textures/`: generated tiles and sprites (`concepts/prompts.json` records the prompts),
   `tools/textures_fallback.py` writes procedural stand-ins for any that are missing.
@@ -211,6 +211,8 @@ no pill labels, no decorative dots, no emoji icons.
 - The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
   `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
+- The fight in that page: `node tools/qa_fight.mjs --out DIR [--tier phone] [--scenes kill-mig,gun] [--time]` stages each enemy, weapon, burst and a whole hit-camera kill and fails on a weapon that is not drawn (prove it with `--off`);
+  through the oracle only. `node tools/test_fight.mjs [glslang]` is chained. `node tools/game_pack.mjs` writes `rebuild/game/data` again after the packed library or an enemy changes.
 - Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
   keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge
