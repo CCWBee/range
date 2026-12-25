@@ -141,6 +141,9 @@ no pill labels, no decorative dots, no emoji icons.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
   budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
   asserts); CI runs both.
+- The three open bays: `node tools/test_bays.mjs [folder]` (chained) and `python tools/test_bays.py [folder]` (needs OpenCV; not in the chain) read the painted ground and shore maps and fail on
+  rock the map does not have. The bays' edges are in `tools/bays.json`; after changing them, delete `reef.npy` from the bake folder and bake again, or the old mask is used. A run of `picture_kit.py` alone writes `plants.bin` without
+  the clearing that `picture_place.py` does, so run both or keep the shipped file.
 - The aircraft in the picture: `node tools/test_picture_jet.mjs` (chained) reads surfaces, wheels, wells and levels back from
   the drawn corners.
 - The engines in the picture: `python tools/picture_fire.py --out out/fire` (offscreen, not in the chain) checks what the reheat may light,

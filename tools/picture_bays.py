@@ -43,7 +43,7 @@ def masks(h, sd, rocky, sea, x0, z0, step):
     keep = np.zeros((n, n), 'f4')
     isle = np.zeros((n, n), 'f4')
     for _, p in outlines().values(): d = near(p, x0, z0, step, n); keep = np.maximum(keep, 1 - sst(12, 34, d)); isle = np.maximum(isle, 1 - sst(130, 200, d))
-    d = np.hypot(c[0][None] - ROCCO[0], c[1][:, None] - ROCCO[1]); isle = np.maximum(isle, 1 - sst(150, 220, d))
+    d = np.hypot(c[0][None] - ROCCO[0], c[1][:, None] - ROCCO[1]); isle = np.maximum(isle, 1 - sst(245, 310, d))
     high = cv2.dilate(np.where(sd > 0, h, sea).astype('f4'), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19)))
     cliff = ((high > sea + 15) & (np.abs(sd) < 60) & (rocky > .72)).astype('f4'); keep = np.maximum(keep, cv2.GaussianBlur(cliff, (0, 0), 2) * (1 - sst(14, 38, -sd)))
     keep = np.maximum(keep, 1 - sst(70, 82, d))

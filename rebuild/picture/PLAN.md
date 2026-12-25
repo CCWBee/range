@@ -279,8 +279,8 @@ Also open to a better reason.
 
 - The land was painted again with the light of the two openings in it, so `DAY` in `land.js` is now a plain darkening and no longer a
   change of colour. Plants and the cloud volume were not run again.
-- Low ledges of rock stand off every shore but the town's (`shoal` in `tools/picture_land.py`), broken by noise. The map has only the
-  larger reefs; where these lie is invented, and the bay's beach keeps its sand.
+- Low ledges of rock stand off the shore (`shoal` in `tools/picture_land.py`), broken by noise. The map has none of them: where they lie is
+  invented. They are kept off the town's front and out of the three open bays ("Working choices for the three open bays").
 - Terrain, blocks and outcrops take one granite from `GRANITE` in `glsl.js`, dark at the waterline and paler above it.
 - Reheat on the wet is worked out for three points along each flame, by which way a facet has to lean to send it to the eye, so the
   streaks run towards the viewer from any side. Painted lines take little of it, or the centre line
@@ -619,6 +619,27 @@ So the change of sky recovers most of what the heaped cloud had taken away and i
 Still weak: the ramp and cloud skies are darker and bluer than their concepts, and were not taken further because take-off's now stands at its own;
 the runway at rolling speed has less shine than it had, left alone because the runway was accepted; one patch of water still ends on a ruled line across it; the two aiming blocks are
 flat; from inland the two cloud masses still hang as separate dark shapes; the fields to the east are dark; the wheels show less at landing than in the concept.
+
+## Working choices for the three open bays
+
+St Ouen's, St Brelade's and St Aubin's bays are sand and have no invented ledges, by the owner's word; the choices below are how, and are open to a better reason.
+
+- `tools/bays.json` holds each bay's edge and `tools/picture_bays.py` turns the edges into masks that the ground, the loose rock and the shore maps all read, so the three cannot
+  disagree. `python tools/picture_bays.py BAKE out/bays.png` draws the edges over the map, to check the ends by eye.
+- St Ouen's runs from the foot of the northern headland to La Pulente; St Brelade's from the headland west of the church to the point beyond Ouaisne, with Ouaisne's beach in it; St Aubin's from the
+  Noirmont side to the made ground of the harbour. How far a mouth bows out to sea is a choice. The rock fades over 250 m outside an edge, broken by the same noise as the ledges, and not along a line.
+- What the map outlines stays, at its mapped size: ways 2957283 (St Aubin's Fort), 2957292 (Elizabeth Castle), and in or beside St Brelade's 614255022, 2957289, 614492449 and 614255015. The map tags no reef
+  in any of the bays, so none is drawn.
+- La Rocco's rock is an estimate. The map has the tower (way 167176935) standing in the bay with no outline under it, and before this the tower's foot was under water. It now stands on a broken rock about 3 m above
+  the water and some 100 m long.
+- The beach runs out at the survey's own slope under the water. Where the survey's own box of sand ends short of the shore, the same slope is drawn on. The flight model's ground is unchanged.
+- The shore map's openness is multiplied for each bay (`swell`): up to the full sea on St Ouen's, .78 on St Brelade's and .72 on St Aubin's. The sea shader lays its lines of breakers out to 240 m where the shore is wholly open, and draws
+  them lower where it is not. Water over sand is a little paler towards the beach. Sand on any other coast gets the same shader.
+- Round an island in a bay the shore map says rock for 130 to 200 m, and 245 to 310 m round La Rocco, or the sand's lines of breakers would ring it.
+- `node tools/test_bays.mjs` (chained) reads the shipped heights at every level and the loose rock, and fails on rock above low water inside a bay that belongs to nothing mapped. It passes over the first 8 m from the mapped
+  waterline, the foot of a cliff, and a sandy slope. `python tools/test_bays.py` reads the shore maps the same way. Both take a folder, and both fail on the data before this change.
+- The loose rock is dealt as before and then sorted, so every block outside the bays is the one that stood there. Three buildings by the shore stand at a new height, La Rocco Tower and two at Petit Port, as their ground moved.
+- `picture_shots.mjs --over DIR` serves a file from there in place of the tree's, and `--stay NAME:x:y:z:heading:tilt,...` times views held still, so two versions are timed in one job.
 
 ## The game in this picture
 

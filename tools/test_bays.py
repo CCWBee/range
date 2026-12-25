@@ -10,7 +10,7 @@ K = 130  # cells looked at beyond a map, for islands just outside it
 at = sys.argv[1] if len(sys.argv) > 1 else 'rebuild/picture'; bad = 0
 for name, x0, z0, span, full in (('shore_far', -7000, -14000, 20000, 600), ('shore_near', -4200, -1000, 8192, 260)):
     a = np.array(Image.open(f'{at}/data/{name}.webp').convert('RGB')).astype('f4'); n = len(a); step = span / n; c = x0 + (np.arange(n) + .5) * step, z0 + (np.arange(n) + .5) * step
-    s = (a[..., 0] - 128) / 127; off = np.sign(s) * s * s * full; spared = np.hypot(c[0][None] - ROCCO[0], c[1][:, None] - ROCCO[1]) < 230
+    s = (a[..., 0] - 128) / 127; off = np.sign(s) * s * s * full; spared = np.hypot(c[0][None] - ROCCO[0], c[1][:, None] - ROCCO[1]) < 320
     for _, p in outlines().values(): spared |= near(p, x0 - K * step, z0 - K * step, step, n + 2 * K)[K:-K, K:-K] < 210
     for bay, edge in BAYS.items():
         m = near(edge, x0, z0, step, n) == 0
