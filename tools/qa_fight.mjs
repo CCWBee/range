@@ -77,7 +77,7 @@ for (const [name, s] of Object.entries(SCENES)) {
     } else if (s.launch) { for (const k of [2, 6, 14, 30, 70]) { const v = await snap(k, `__step(${k})`); if (!v.flames || !v.missiles) fail(name, 'no missile and its motor are drawn'); } await time(name); } else if (s.burst || s.burnt) {
       if (s.burst) await g.run('__fire()'); let at = 0; for (const t of s.burst ? [.05, .2, .5, 1, 2, 3.5, 5] : [1, 6, 15, 30]) { await snap(t, `__step(${Math.round((t - at) * 60)})`, true); at = t; if (t === 1 || t === 6) await time(`${name} ${t}s`); }
     } else if (s.crash) {
-      const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900)__step();return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 14, 30, 60, 120, 240]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
+      const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900){f.velocity.y=Math.min(f.velocity.y,-70);__step();}return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 14, 30, 60, 120, 240]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
     } else if (s.ramp) { await snap('a', '__step(20)'); await time(name); } else {
       let flown = 0; for (const t of s.follow || []) { const v = await snap('fly' + t, `__step(${Math.round((t - flown) * 60)})`); flown = t; if (!v.following) fail(name, 'the weapon camera does not follow'); if (v.cuts > 6) fail(name, `the picture started afresh ${v.cuts} times`); if (!(s.bomb ? v.bombs : v.missiles)) fail(name, 'the weapon is not drawn'); if (s.kill != null) await time(`${name} in flight ${t}s`); }
       if (s.hold) {

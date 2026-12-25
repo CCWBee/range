@@ -226,6 +226,14 @@ function flyAgain() {
 // The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
 const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), flyAgain, returnMenu: returnToMenu };
 $('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
+// A browser makes no click of a tap while another finger is down, and the thumb that follows a weapon stays on its cap. The
+// tap is taken here instead, and no click comes after it to land on whatever the next screen has in that place.
+$('status').addEventListener('touchend', (event) => {
+  const button = event.target.closest('button'), finger = event.changedTouches[0];
+  if (!button || document.elementFromPoint(finger.clientX, finger.clientY)?.closest('button') !== button) return;
+  if (event.cancelable) event.preventDefault();
+  STOP_ACTIONS[button.id]?.();
+});
 // A key still held when a button takes the focus must not press it.
 $('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
 

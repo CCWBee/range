@@ -416,10 +416,10 @@ export class Hud {
   }
 
   // The screen's own print: the readouts, the weapon list and the phone's controls. No target mark is drawn over it.
-  // Read once a second and before the frame's writes, since reading a box between two of them lays the page out again.
+  // Read four times a second and before the frame's writes, since reading a box between two of them lays the page out again.
   printed() {
     const now = performance.now(), size = `${window.innerWidth}x${window.innerHeight}`;
-    if (this.printedSize === size && now - this.printedAt < 1000) return this.print;
+    if (this.printedSize === size && now - this.printedAt < 250) return this.print;
     this.printedSize = size; this.printedAt = now; this.print = [];
     for (const id of PRINT) {
       const r = $(id)?.getBoundingClientRect();
