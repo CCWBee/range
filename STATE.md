@@ -5,16 +5,22 @@
 ### The first flight's notes, all joined, branch `rebuild/notes`
 
 25 December 2026. Brief, with the owner's words: `docs/specs/2026-12-25-first-flight-notes.md`. The hit camera stops where the hit happens and turns after the target; St Ouen's, St Brelade's and St Aubin's bays are open sand; 35 places
-that the new page never drew now stand on it. Joined: `notes/camera` `aa382f3`, `notes/bays` `aee02e4`, `notes/landmarks` `7d59292`, `notes/landmarks-b` `8b2e03a`, `rebuild/game` `b2abed5`. Not pushed.
+that the new page never drew now stand on it. Joined: `notes/camera` `aa382f3`, `notes/bays` `aee02e4`, `notes/landmarks` `7d59292`, `notes/landmarks-b` `8b2e03a`, `rebuild/game` `c2ff188`. Not pushed.
 Choices, times and downloads: `rebuild/picture/PLAN.md`, "The three notes joined" and the sections it follows. Before and after sheets of every kill, bay and landmark are in `out/notes/` of the worktree (not kept by git).
 
-Checked on the joined code: the node chain; the hit camera on both published pages (8 kinds of target); 14 holds a level on the new page, the eye still in every one, against 25 to 730 m of travel with the camera before; the fight on both levels; the awkward handling on the phone level;
-the game check on the desktop level; `tools/test_bays.py`. The sortie, the times and the stop screens: being run; see the last commit of this file.
+Checked through the oracle, on the final code unless a commit is named:
+
+- The node chain, every line PASS, with `test_bays.mjs`, `test_landmarks.mjs` and `test_hit_camera.mjs` in it; `python tools/test_bays.py` here. The stop screens on both published pages.
+- The hit camera at `5e5721d` (its code has not changed since): 14 holds a level on the new page and 8 kinds of target on each published page. The eye moves 0 m after its stop; the camera before moved 25 to 730 m. `qa_fight` on both levels there too, `qa_awkward` and `qa_game` on both levels.
+- The played sortie: all 66 checks on the desktop level. **On the phone level 63 of 64**: a stop of 304 to 874 ms in the first take-off (GTX 1660) fails the 250 ms line. `rebuild/game` without this work does the same, 780 ms, see below.
+- Times against `77ab226` on the GTX 1660: no view is slower.
+- Every bay and landmark was looked at on both levels, before and after.
 
 **Next:** merge into `rebuild/game`, then the two steps under that branch below.
 
 Open:
 
+- **A stop in the first take-off on the phone level** when the page is the first one of a job on the GTX 1660: four of five such runs with this work (304 to 874 ms), and the one run of `rebuild/game` at `c2ff188` without it (780 ms). Of the eight runs that came second or later in a job, three with this work and five without, none was over 221 ms. So it is not from this work, and it may be something the machine keeps after the first page. The cause was not found. `node tools/qa_sortie.mjs --tier phone --parts vehicle` prints when each stop came; `--over` plays an earlier version.
 - The bays' ends, La Rocco's rock (the map has the tower but no rock) and the heights of Mont Orgueil, Elizabeth Castle and Fort Regent are estimates for the owner's eye. First Tower and St Brelade's Tower are the shared shape at the mapped width, as no photograph was found.
 - Merging changes the hit camera on both published pages too.
 - `tools/test_fight.mjs` failed once in 14 runs on `notes/camera`, on the earth thrown up by a Paveway (line 59). The cause was not found; it has passed in every chain since.

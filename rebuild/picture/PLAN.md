@@ -872,7 +872,7 @@ What stands on it, with each builder's choices, sources and estimates: `docs/not
 
 ### The three notes joined
 
-25 December 2026, branch `rebuild/notes`: `notes/camera` at `aa382f3`, `notes/bays` at `aee02e4`, `notes/landmarks` at `7d59292`, `notes/landmarks-b` at `8b2e03a`, and `rebuild/game` at `b2abed5`. The brief is `docs/specs/2026-12-25-first-flight-notes.md`.
+25 December 2026, branch `rebuild/notes`: `notes/camera` at `aa382f3`, `notes/bays` at `aee02e4`, `notes/landmarks` at `7d59292`, `notes/landmarks-b` at `8b2e03a`, and `rebuild/game` at `c2ff188`. The brief is `docs/specs/2026-12-25-first-flight-notes.md`.
 What was chosen here is the joining agent's working choice, open to change.
 
 - **The two forts in St Aubin's Bay have water round them.** With the ledges gone, the beach some 100 m wide that the survey lays round any shore showed from the air as a bare slab several times the size of the rock on the map. `moat()` in `tools/picture_bays.py` takes the ground down
@@ -883,7 +883,22 @@ What was chosen here is the joining agent's working choice, open to change.
 
 Before ENTER, against `77ab226`: the phone level loads 18.02 MB, .34 less than before (18.36), and the desktop level 29.54, .01 less (29.55). The landmarks are .34 and .75 of that; the rock and the tiles that went pay for them.
 
-Times on the GTX 1660: being taken.
+On the GTX 1660 against `77ab226`, in one job each, medians of 200 frames in ms, two runs of each version. The desktop level at 1920 x 1080:
+
+| View | Before | Now |
+|---|---|---|
+| Take-off | 13.9 to 14.1 | 14.0 to 14.2 |
+| Landing | 12.3 to 12.7 | 12.3 to 12.9 |
+| St Ouen's from the air | 8.8, 8.9 | 8.7, 8.8 |
+| St Ouen's low | 9.8, 9.9 | 8.8, 8.8 |
+| St Brelade's | 11.1, 11.1 | 10.1, 10.1 |
+| St Aubin's | 9.7, 9.8 | 9.1, 9.1 |
+| Elizabeth Castle | 9.3, 9.3 | 9.0, 9.0 |
+| Fort Regent, close | 9.8, 9.9 | 9.6, 9.7 |
+| Mont Orgueil | 8.0, 8.1 | 7.9, 8.0 |
+
+- **Landmarks take the sky as matt stone.** Fort Regent close by was 0.7 ms slower at first (10.4). Half a dozen parts of its shader were taken out one at a time and none paid for it alone; the light all solid things share did, as it looks up a mirror's lobe. Weathered stone hardly has one, so `matt()` in `landmarks.js` leaves it out. The pictures differ by 0.3 of 255 on the mean. A pass that lays down depth first won a third of a millisecond without that and nothing with it, so it was left out.
+- The phone level at 1266 x 585 was timed before that change. One version's own runs differ by up to 3 ms there, as the card drops its clock, so the medians (4.4 to 8.3 before and now) show no change either way.
 
 ### After a stranger's play-through
 
