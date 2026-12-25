@@ -24,7 +24,7 @@ void main(){q=position.xy;float c=cos(way.x),s=sin(way.x);vec3 x=side*c+over*s,y
     fragmentShader: `varying vec2 q;varying vec3 wp,sx,sy;varying vec4 col,k,at;${COVER}
 uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler2D a,b;uniform float deep;
 void main(){
- vec2 u=vec2(q.x*sign(dot(sx,sx)>0.?k.w:1.),-q.y)*.5+.5;u=(vec2(mod(k.x,4.),floor(k.x/4.))+clamp(u,.004,.996))/vec2(4.,3.);
+ vec2 u=vec2(q.x*sign(dot(sx,sx)>0.?k.w:1.),-q.y)*.5+.5;float cell=floor(k.x+.5);u=(vec2(mod(cell,4.),floor(cell/4.+.01))+clamp(u,.004,.996))/vec2(4.,3.);
  vec4 A=texture2D(a,u),B=texture2D(b,u);vec3 V=wp-cameraPosition;float d=length(V);
  float cover=1.-exp(-k.y*max(0.,A.a*A.a*deep-k.z*1.6)*1.4),room=texelFetch(solid,ivec2(gl_FragCoord.xy),0).r-dot(V,ahead);
  cover*=smoothstep(0.,1.6+.10*at.w,room+.5)*unclouded(d);if(cover<.003)discard;
