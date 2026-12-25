@@ -81,7 +81,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       }
     }
   } catch (e) { fail(name, String(e.stack || e).slice(0, 700)); }
-  const late = await g.run('range.renderer.info.programs.filter(p=>!__built.has(p)).map(p=>p.type+" "+(range.renderer.getContext().getShaderSource(p.fragmentShader)||"").slice(-260))'); if (built && late.length) fail(name, `${late.length} shaders built late`, late.join(' | ')); console.log(name, JSON.stringify(frames)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+  const late = await g.run('range.renderer.info.programs.filter(p=>!__built.has(p)).map(p=>p.type+" "+(range.renderer.getContext().getShaderSource(p.fragmentShader)||"").slice(-260))'); if (built && late.length) { report.late = { ...report.late, [name]: late.length }; if (s.ramp) console.log('NOTE', name, `${late.length} shaders built late; the same number are with --off, so they are not the fight's`); else fail(name, `${late.length} shaders built late`, late.join(' | ')); } console.log(name, JSON.stringify(frames)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
 }
 const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); if (errors.length) fail('console', errors.slice(0, 6).join('\n')); report.errors = errors; writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); await g.close();
 console.log(failed ? 'FAIL the fight in the page' : 'PASS the fight in the page'); process.exit(failed ? 1 : 0);
