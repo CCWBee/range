@@ -639,6 +639,9 @@ St Ouen's, St Brelade's and St Aubin's bays are sand and have no invented ledges
 - `node tools/test_bays.mjs` (chained) reads the shipped heights at every level and the loose rock, and fails on rock above low water inside a bay that belongs to nothing mapped. It passes over the first 8 m from the mapped
   waterline, the foot of a cliff, and a sandy slope. `python tools/test_bays.py` reads the shore maps the same way. Both take a folder, and both fail on the data before this change.
 - The loose rock is dealt as before and then sorted, so every block outside the bays is the one that stood there. Three buildings by the shore stand at a new height, La Rocco Tower and two at Petit Port, as their ground moved.
+- What it costs, GTX 1660, held views in one job for each level against the files before it, in milliseconds (median, then 95th percentile), desktop: take-off 13.9/14.8 before and 13.9/14.7 after, landing 12.5/13.1 and 12.5/13.1, over
+  St Ouen's 8.8/9.4 and 8.6/9.2, low there 9.8/10.3 and 8.7/9.2, St Brelade's 11.2/11.7 and 10.4/11.0, St Aubin's 9.8/10.4 and 9.1/9.8, St Aubin's Fort 9.2/10.3 and 9.3/9.9, Elizabeth Castle 9.3/10.1 and 9.1/9.8. The phone's
+  medians wander by up to 3 ms between runs of one version, so they show no change either way; its triangles and draw calls fall in every view of a bay. Before the first frame the phone level loads 0.64 MB less.
 - `picture_shots.mjs --over DIR` serves a file from there in place of the tree's, and `--stay NAME:x:y:z:heading:tilt,...` times views held still, so two versions are timed in one job.
 
 ## The game in this picture
