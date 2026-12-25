@@ -763,7 +763,7 @@ Built on `rebuild/game-fight`. Everything here is an agent's working choice, ope
 - **The Tu-95 goes sooner**: more roll, a steeper drop, and a second burst within two seconds that throws off more. Its path is still its own; `tools/test_damage.mjs` still holds it to a slower turn than the other two.
 - **Bombs on open ground throw earth and little fire.** Fire belongs to what has fuel: vehicles, the ship, an aircraft that comes down.
 - **Rounder pictures among the tall ones** in the shared earth and water recipes, changed as they are loaded. From the hit camera the tall ones showed as slabs.
-- **The coaster and the vehicle are the old shapes** with weather painted over them by the shader. They are plain close to.
+- **The vehicle is the old shape** with weather painted over it by the shader. It is plain close to. The coaster is new: see the last section.
 - A hurt aircraft trails thin smoke below half its strength. Trails grow from the last length laid to where the thing is now, so none starts short of it.
 - **A vehicle stands on the ground that is drawn**, by up to 1.5 m, since that is not quite the height the simulation uses; it was sunk to its axles.
 - **One line in `rebuild/game/view.js`**: a view that goes on as fast as it went the frame before has not changed over. Behind a missile the picture started afresh on 55 frames in 60.
@@ -817,3 +817,25 @@ lost and restored in flight, a circuit, a landing that stops on the runway, and 
 - **The take-off spray is walked only where there can be mist.** Three leaning planes and a nearer end hold all of it (the most mist outside them is 3 parts in 100,000), and just under half of the old box. The ray is cut to them, a step with no mist in it stops before the second reading and the light of
   the fires, and 16 steps do where 22 did. Times are in `JOINING.md`.
 - The poses page's burst rounds its sheet's cell number now, as `smoke.js` does.
+
+### After a stranger's play-through
+
+Twelve faults came back from someone else playing both levels. All are fixed here. Each choice below is an agent's working choice, open to change.
+
+- **The one-second stop in the first take-off** was the way wet ground mirrors the sky. Its passes, targets and shader programs were first asked for when wet pavement came into view, at about 54 m/s. `picture.rehearse()` now draws one of every kind of thing there is, and goes every way through
+  the finish, while the canvas is still hidden; a new graphics context does the same in its first frame. The longest gap in that roll on the GTX 1660 went from 1,051 to 1,325 ms to under 200, and that one is at rest. The work has moved to the loading screen, where one step of it takes up to 6 s on that card with the
+  gauge standing still. `tools/qa_sortie.mjs` fails on a gap over 250 ms in the first take-off, and `--break warm` shows it failing.
+- **A stop holds the hit view.** Pause, the reset message and a lost context keep the weapon camera where it stands with its clock stopped. RESUME goes on for the time that was left if the key or cap is still down.
+- **The kill message** is not shown over a stop screen, is cleared when another weapon is followed, and stands near the top edge in the hit view, clear of the middle.
+- **Marks keep off the screen's own print**: the readouts, weapon list, hint, title and the phone's caps are taken before any mark is placed, and the health tick goes with the name. In the hit view only the watched target is marked, and once it is struck it has no name.
+- **Only the buttons answer on a lost or landed screen.** A tap beside them does nothing, and P does nothing. FLY AGAIN does not take the focus: a hand still on Space at the moment of the crash would press it, which is the same trap as the tap.
+- **R from the pause screen takes the mouse**, as FLY AGAIN does, and a key that was down at a restart counts for nothing until it has been let go. P also resumes.
+- **Landing hints follow what the aircraft is doing** (`landingLeg` in `src/hud.js`): gear down, low and pointed at the runway gives the final's words whatever is left aboard, and gear advice is given only near the airfield and slow enough. A bomb pressed on the ground answers LAUNCH INHIBITED.
+- **The player's own wreck.** In `src/effects.js`, so on both pages: the first touch takes three tenths of its speed, it drags to a stop within about 250 m, comes to lie flat, and at sea sinks by the tail with its fire out. The readouts follow the wreck. In this picture only: the skin chars, five parts come off and tumble,
+  a wall of water or a line of earth goes up along its way, and it burns on scorched ground.
+- **The view of a lost aircraft** no longer turns over with it or goes under the sea with it. It draws back 33 m along the way it came, level (`ChaseCamera` in `src/camera.js`, both pages).
+- **Burnt ground** (`rebuild/game/ground.js`): a patch laid on the drawn land where a bomb, a vehicle, an aircraft or the player came down, with soot, thrown earth, a hollow drawn by shading alone, and the light of its fire. Nine at most, five on the phone.
+- **Oil fires** are torn through with holes and are duller and redder than an engine's flame. The aircraft falling in flames keep theirs.
+- **The coaster and what is left of a vehicle** are made in code (`rebuild/game/shapes.js`), so they are not downloaded: `things.bin` went from 71 to 15 kB. The coaster keeps the length, beam and draught the simulation hits. The whole vehicle is still the old plain shape.
+- **No words of ours in what ships.** `tools/test_words.mjs` (chained) holds `src/`, `rebuild/` and both pages to no owner's name, tool, run, path of a document or dated decision.
+- `tools/qa_awkward.mjs` does by real input what the sortie does not: stops in the hit view, restarts with keys down, marks at three window sizes, taps and keys on the lost screen, and a crash on land and at sea.

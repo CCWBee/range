@@ -214,8 +214,10 @@ no pill labels, no decorative dots, no emoji icons.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
 - The fight in that page: `node tools/qa_fight.mjs --out DIR [--tier phone] [--scenes kill-mig,gun] [--time]` stages each enemy, weapon, burst and a whole hit-camera kill and fails on a weapon that is not drawn (prove it with `--off`, and with `--idle`, which never fires);
   through the oracle only. `node tools/test_fight.mjs [glslang]` is chained. `node tools/game_pack.mjs` writes `rebuild/game/data` again after the packed library or an enemy changes.
-- A whole sortie by real input: `node tools/qa_sortie.mjs --out DIR [--tier phone]`, about seven minutes in real time, through the oracle only. `--parts mig` flies one part after take-off; `--break gun|bomb|missile|blunt|view|picture`
+- A whole sortie by real input: `node tools/qa_sortie.mjs --out DIR [--tier phone]`, about seven minutes in real time, through the oracle only. `--parts mig` flies one part after take-off; `--break gun|bomb|missile|blunt|view|picture|warm`
   sends the page a spoiled game and must fail. `tools/test_sortie.mjs` (chained) flies the same pilot (`tools/sortie_pilot.mjs`) on the bare simulation; `--dry --trace` prints where it goes. Change the pilot there first.
+- Handled awkwardly: `node tools/qa_awkward.mjs --out DIR [--tier phone] [--parts pause,crash]` pauses and loses the context while a hit is watched, restarts with keys down, reads every target mark against the readouts at three sizes, and
+  crashes on land and at sea. About five minutes, through the oracle only. `tools/test_words.mjs` (chained) fails on a name, tool, document path or dated decision in anything that ships.
 - The new page's screens: `node tools/qa_panel.mjs --out DIR` photographs every screen at 1920 x 1080, 1440 x 810 and 844 x 390 over the runway, the sky and cloud,
   presses every control and fails on text over text, text off its box, a console error or a missing file; then `python tools/contrast.py DIR` here. `--still` takes the picture
   `rebuild/game/loading.webp` is made from (take it again if the start view changes); `--time` weighs the panel shown against hidden. Through the oracle only.
@@ -438,6 +440,10 @@ no pill labels, no decorative dots, no emoji icons.
   software, still shows tasks of 60 to 130 ms just after ENTER (108 ms was once taken for a fault). They are the first ordinary
   frames, about 371 draw calls each, with no program, texture or geometry added; a real freeze is half a second or more, and
   the script fails on one.
+- The rebuilt page stops for about a second somewhere in the first flight and never again: a pass, target or material was first asked for there. three.js builds
+  a program at its first draw, and `Frame` makes its passes when they are first wanted, so compiling the scene is not enough. `picture.rehearse()` draws one of every kind and goes
+  every way through the finish before ENTER. A new pass that depends on what is in view must be switched on there. The check is the 250 ms line in `tools/qa_sortie.mjs`
+  (`--break warm` must fail); `node tools/probe_takeoff.mjs` names what was new in the slow frame.
 - A boot that crawls in a background tab: a hidden page gets no animation frames and its timers
   are throttled to about one a second, so a boot that waits for a frame between stages takes minutes
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in

@@ -250,7 +250,7 @@ delete globalThis.window;delete globalThis.document;
   { // The view of it: level, over the sea, with the wreck in the picture, however the wreck lies.
     const g=airborne(),chase=new ChaseCamera(16/9),{camera}=chase;g.position.set(-9000,JERSEY.seaLevel+3,3000);g.velocity.set(200,-120,60);g.attitude.setFromEuler(new THREE.Euler(-.4,-1.2,1.9,'YXZ'));chase.update(dt,g,null,true,true);g.crash('impact');
     for(let i=0;i<900;i++){effects.update(dt,g,null,i*dt);chase.update(dt,g,null,true);assert(camera.position.y>JERSEY.seaLevel+2.5,'the eye stays over the water');
-      if(i>240){const p=g.position.clone().project(camera),right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);assert(Math.abs(p.x)<.4&&Math.abs(p.y)<.5&&p.z<1,`the wreck is in the picture: ${p.toArray()}`);assert(Math.abs(right.y)<.02,'and the horizon is level');}}
+      if(i>240){const p=g.position.clone().project(camera),right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);assert(Math.abs(p.x)<.4&&p.y<.5&&p.y>-.95&&p.z<1,`the wreck is in the picture: ${p.toArray()}`);assert(Math.abs(right.y)<.02,'and the horizon is level');}}
     g.reset();chase.update(dt,g,null,true,true);assert.equal(chase.wreckOffset,null);effects.reset();
   }
   pass('player crash momentum, continued burning, debris and reset');
