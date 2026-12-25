@@ -107,7 +107,7 @@ function loaded() {
   const running = await serve({ port: 0 }), { port } = running;
   try {
     assert.equal(running.address, '127.0.0.1');
-    const scripts = loaded(), data = ['vendor/three.module.min.js', 'assets/icon/favicon.svg', 'rebuild/picture/data/place.json', 'rebuild/picture/data/sky.webp', 'rebuild/picture/land/index.json', 'rebuild/shared/town/town.json', 'rebuild/shared/ground/lights.json'];
+    const scripts = loaded(), data = ['vendor/three.module.min.js', 'assets/icon/favicon.svg', 'rebuild/picture/data/place.json', 'rebuild/picture/data/sky.webp', 'rebuild/picture/land/index.json', 'rebuild/shared/town/town.json', 'rebuild/shared/ground/lights.json', 'assets/typhoon/typhoon_normal_half.webp', 'assets/typhoon/typhoon_orm_wet_half.webp', 'assets/typhoon/typhoon_glow.webp'];
     assert.ok(scripts.includes('physics.js') && scripts.includes('src/shore-data.js') && scripts.length > 30, `only ${scripts.length} scripts found`);
     for (const name of [...scripts, ...data]) assert.equal((await ask(port, '/' + name)).status, 200, `${name} is needed and refused`);
     pass('every file the pages import is served', { scripts: scripts.length });
