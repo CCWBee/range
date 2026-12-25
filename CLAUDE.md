@@ -443,7 +443,7 @@ no pill labels, no decorative dots, no emoji icons.
 - The rebuilt page stops for about a second somewhere in the first flight and never again: a pass, target or material was first asked for there. three.js builds
   a program at its first draw, and `Frame` makes its passes when they are first wanted, so compiling the scene is not enough. `picture.rehearse()` draws one of every kind and goes
   every way through the finish before ENTER. A new pass that depends on what is in view must be switched on there. The check is the 250 ms line in `tools/qa_sortie.mjs`
-  (`--break warm` must fail); `node tools/probe_takeoff.mjs` names what was new in the slow frame.
+  (`--break warm` must fail; NOT JUDGED means the machine was too slow to say, so run it again on a quicker one); `node tools/probe_takeoff.mjs` names what was new in the slow frame.
 - A boot that crawls in a background tab: a hidden page gets no animation frames and its timers
   are throttled to about one a second, so a boot that waits for a frame between stages takes minutes
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in

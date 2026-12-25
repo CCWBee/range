@@ -13,10 +13,18 @@ Play it: serve the folder and open `/rebuild/game/index.html` (`?tier=phone` for
 Someone who had not built it then played both levels and sent back twelve faults, all fixed here: a stop of a second in the first take-off, comments that should not ship, pausing in the hit camera, marks over the readouts,
 the player's own crash, restarts, hints and the look of a bomb on the ground. What was chosen for each is in `rebuild/picture/PLAN.md`, "After a stranger's play-through".
 
-Take-off at 1920 x 1080 on the GTX 1660 holds about 14.0 ms and 15 to 16 at the 95th percentile, against 14.5 and 17 on `rebuild/whole` in the same job.
+Take-off at 1920 x 1080 on the GTX 1660 held about 14.0 ms and 15 at the 95th percentile when it was reviewed, against 14.5 and 17 on `rebuild/whole` in the same job. That pose was not timed again after these fixes.
+What the fight adds was (GTX 1660, 1600 x 900): MiG kill 0.6 to 0.8 ms, a Paveway on a vehicle 0.5 to 1.1, standing beside a vehicle just hit 2.3 (2.1 before its new wreck and burnt ground), take-off 0.3. On the phone level 0.4 to 0.7, 0.5 to 0.6, 0.9 and 0.1.
 Played, drawing on every refresh with its readouts, the desktop level shows a frame every 17.5 ms at the median: just short of 60 a second on that card.
 
-Checks on the final code: being run; see the last commit of this file.
+Checked on 25 December 2026, all through the oracle. The last commit that changes the game is `4b7dd08`; those after it touch only checks and notes. Pictures in `out/game/` of the worktree (`out/` is not kept by git).
+
+- The played sortie at `b2abed5` or later: all 66 checks on the desktop level and all 64 on the phone level, RTX 5070 Ti. The longest gap in the first take-off was 19 and 143 ms. The phone level passed again on a laptop's built-in graphics (186 ms).
+- With the rehearsal taken out (`--break warm`) the same card stops for 1,121 ms and only that check fails. On the GTX 1660 a probe gave 192 ms at the worst after the fix, against 1,051 and 1,070 before.
+- The node chain at `d085e6b`: 291 lines, all PASS.
+- `qa_awkward`: all checks on both levels (desktop GTX 1660). `qa_panel`: 85 screens, no contrast failure in 2,245 pieces of text. `qa_fight --time` on both levels for the changed scenes.
+- `qa_game`: desktop passes; **the phone level passes on the RTX 5070 Ti but failed twice on a laptop's built-in graphics**, where the tool's drags did not lift the aircraft off before the runway ended. Not run there on older code, so whether that is new is not known.
+- The published pages built from this code: `qa_stop_screens` (both), `qa_play`, `qa_hit_camera` (MiG, both). Not run again: `qa_black_frames`, `qa_shell`, `qa_ui`, `qa_touch`, `qa_boot`, `qa_pause_menu`, `qa_hud_feedback`.
 
 **Next, in this order:**
 
@@ -27,8 +35,9 @@ Open:
 
 - **Never run on a real phone or in Safari.** Tilt, sound, the notch and the pace of thirty a second need one. `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off
   the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
-- **The phone level is over its plan's download budget**: about 18.3 MB before ENTER (29.5 on the desktop level) against 18 with the sound in as well. Trim it or change the limit openly.
-- **Loading stands still for up to 6 s in one step on the GTX 1660** while every way through the picture is drawn once. The gauge does not move meanwhile. This is what the stop in the take-off was exchanged for.
+- **The phone level is over its plan's download budget**: 18.4 MB before ENTER (29.6 on the desktop level) when last measured; the coaster and wreck have since left the download, under 0.1 MB against 18 with the sound in as well. Trim it or change the limit openly.
+- **Loading stands still while every way through the picture is drawn once**: up to 6 s in one step on the GTX 1660, 24 to 27 s on a laptop's built-in graphics with other jobs beside it (74 to 88 s to load in all). The gauge does not move meanwhile. This is what the stop in the take-off was exchanged for; building programs without waiting for each is the next thing to try, with step 8.
+- FLY AGAIN on the phone still shows the crash and its readouts for a frame or two before the runway.
 - MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL, the phone's RESUME, and LAUNCH INHIBITED for a bomb on the ground are proposals that nobody has approved.
 - Merging also changes the published page:
   - the hit camera stands at new distances, the Tu-95 breaks up sooner, and the laser lets go of a target that is destroyed;
@@ -36,7 +45,7 @@ Open:
   - names and health ticks keep off the readouts, the weapon list and the phone's caps;
   - P resumes; R from the pause screen takes the mouse; keys held at a restart count for nothing until let go; a bomb on the ground answers;
   - on the phone only the buttons answer on the lost and landed screens, the pause screen has RESUME, and the foot of the throttle is truly idle;
-  - a lost aircraft stops within about 250 m, sinks at sea with its fire out, the readouts follow it, and the camera stays level and above the water. The charred skin, the thrown parts and the burnt ground are in the new picture only;
+  - a lost aircraft stops within about 80 m of a shallow crash, sinks at sea with its fire out, the readouts follow it, and the camera stays level and above the water. The charred skin, the thrown parts and the burnt ground are in the new picture only;
   - landing hints follow what the aircraft is doing, whatever is left aboard;
   - a hard push at speed no longer breaks the Typhoon but is gentler (-1.8 g at 320 m/s, not -4.7; `physics.js`).
 - The whole range vehicle is still the old plain shape. Its wreck and the coaster are new.
