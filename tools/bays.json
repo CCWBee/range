@@ -1,0 +1,6 @@
+{"note": "The three open bays, in the page's own metres, x and z. Each edge runs along the land well behind the beach and then across the mouth. The ends are where the mapped coast turns out of the bay; how far a mouth bows out to sea is a choice. swell: what the openness of the shore map is multiplied by, up to 1: over 1 for a bay that faces the ocean, whose breakers reach further out. tower: La Rocco, which the map has standing in the bay with no outline for its rock.",
+ "tower": [615, 1398],
+ "bays": {
+  "ouen": {"swell": 2.0, "edge": [[-3480, 1900], [-3620, 1700], [-3300, 1150], [-2500, 750], [-900, 450], [500, 450], [1300, 850], [1730, 1300], [1660, 1540], [1420, 1800], [900, 2150], [-900, 2100], [-2400, 2350], [-3200, 2500]]},
+  "brelade": {"swell": 0.78, "edge": [[2650, -240], [2480, -200], [2350, -170], [2000, -400], [2000, -900], [2350, -1350], [2800, -1500], [3250, -1300], [3600, -1260], [3690, -1030], [3700, -900], [3560, -640], [3200, -360], [2900, -265]]},
+  "aubin": {"swell": 0.72, "edge": [[4170, -2380], [4050, -2250], [3000, -2200], [1900, -2250], [1200, -2900], [1200, -4300], [1500, -5300], [2300, -5900], [2850, -5800], [3300, -5480], [3480, -5250], [3560, -4980], [3700, -4700], [3900, -4200], [4180, -3300], [4300, -2700]]}}}

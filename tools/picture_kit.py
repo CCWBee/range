@@ -104,7 +104,9 @@ def shore(x0, z0, span, n, scale, name):
     v = np.sign(d) * np.sqrt(np.minimum(np.abs(d) / scale, 1)) * 127 + 128
     # Second channel: how rocky the shore is, third: how much shelter a cove gives.
     # Nothing of the swell gets into the walled harbour.
-    open_ = cv2.GaussianBlur(wet.astype('f4'), (0, 0), 160 / px) * cv2.GaussianBlur(np.where((xs > 2850) & (xs < 4015) & (zs > -6180) & (zs < -5475), 0, 1).astype('f4'), (0, 0), 26 / px)
+    open_ = cv2.GaussianBlur(wet.astype('f4'), (0, 0), 160 / px) * cv2.GaussianBlur(np.where((xs > 2850) & (xs < 4015) & (zs > -6180) & (zs < -5475), 0, 1).astype('f4'), (0, 0), 26 / px) * w.sample(w.swell, xs, zs)
+    # Round an island in a bay the sea breaks as it does on rock, and not in rings as it would on a beach.
+    rk = np.maximum(rk, w.sample(w.isle, xs, zs) * wet)
     Image.fromarray(np.dstack([v, np.clip(rk, 0, 1) * 255, np.clip(open_, 0, 1) * 255]).round().astype('u1')).save(f'{OUT}/{name}.webp', lossless=True, method=6)
 shore(-7000, -14000, 20000, 2048, 600, 'shore_far'); shore(-4200, -1000, 8192, 4096, 260, 'shore_near')
 

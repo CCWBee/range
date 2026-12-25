@@ -97,6 +97,8 @@ void main(){
  float lod=clamp(log2(sigma*820.+1.),0.,7.);
  vec3 mirror=.55*skyAt(R1,lod)+.45*skyAt(R2,lod+.7);
  vec3 body=mix(vec3(.0085,.0165,.0225),vec3(.026,.040,.040),exp(-max(off,0.)/70.)*(1.-.72*rocky));
+ // Over sand the bed shows through the shallows, paler towards the beach.
+ body+=vec3(.040,.045,.036)*exp(-max(off,0.)/95.)*(1.-rocky)*(1.-still);
  body*=.8+2.4*max(0.,crest);
  vec3 c=mix(body,mirror,F);
  // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
@@ -107,13 +109,15 @@ void main(){
  c+=band*band*(.02+.98*pow(1.-half_,5.))*exp(-tilt*tilt/.022)*(.29+1.21*gap)*clamp(1.+.55*lane+1.9*crest,.3,2.)*(1.-.75*still);
  // Surf. Sand gets ordered lines of breakers, rock a torn white edge.
  float white=0.;
- if(off<230.&&off>-30.){
+ if(off<250.&&off>-30.){
+  // A beach that faces the ocean has its lines of breakers far out, and one with some shelter has low ones.
+  float ocean=smoothstep(.90,.985,sh.z)*(1.-rocky),low=1.-smoothstep(.30,.46,sh.z);
   float fp=max(across,along*.35);
   float lace=foamNet(p*.16+vec2(time*.05,-time*.04),fp<.5?5:fp<1.6?4:3),big=noise(p*.017+4.),mid=noise(p*.052-time*.03);
   float o=off+7.*mid+10.*big;
   float beat=o/27.+time*.085+.55*big,run=fract(beat),id=floor(beat);
   float line=smoothstep(.0,.10,run)*(1.-smoothstep(.10,.62,run))*step(.0,noise(p*vec2(.012,.012)+id*7.3)+.42);
-  float surf=line*(1.-smoothstep(45.,120.,o))*(1.-rocky)*(.75+.7*lace);
+  float surf=line*(1.-smoothstep(mix(45.,130.,ocean),mix(120.,240.,ocean),o))*(1.-rocky)*(.75+.7*lace)*(1.-.45*low);
   surf=max(surf,(1.-rocky)*(1.-smoothstep(0.,9.,o-3.+5.*sin(time*.4+big*5.)))*(.55+lace));
   float swell=.5+.5*sin(time*.5+big*6.+off*.10);
   float torn=rocky*(1.-smoothstep(1.,11.+30.*max(0.,big+.4*mid),off-4.*swell))*(.62+.34*swell+.95*lace+.40*mid+.5*big);
