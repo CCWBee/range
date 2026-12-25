@@ -39,7 +39,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 - The west's phone file is within a few kilobytes of its share. If the new ground takes it over, the first thing to thin is the bunkers.
 - `kit.py` changed in one place, for both sides: a `lantern` shape now glows by itself. Before, it was drawn black. The east's breakwater lamps gain by it when that pack is built again.
 - `towers.py` changed in one place, for both sides: the brackets under a round tower's boxes are drawn close to only.
-- Build the pack again after `notes/bays` is in: `python tools/landmarks/build.py west`.
+- Done at the join: both packs were built again on the bays' ground, and the view of every site was looked at there.
 - `kit.bin` and `kit.json` were written by `python tools/picture_kit.py . OUT --models`; `notes/bays` changed that script in another place, and the two changes do not touch.
 - The weapon camera's older grid still holds the control tower's roof, at the same place and height as the new one.
 
@@ -48,5 +48,5 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 - `node tools/test_flight.mjs` passes on the tree submitted at 78d4ddc. `tools/qa_game.mjs` passes on the desktop level at b466f76 and on the phone level at 78d4ddc; between the two only the bunkers changed.
 - The phone's `qa_game` fails on a machine with integrated graphics: the pretended thumb runs the aircraft off the runway. It fails there the same way without the landmarks, on `notes/bays`.
 - GTX 1660, 1920 x 1080, the landing view held for 300 frames, three rounds with the landmarks shown and hidden by turns: median 12.5 and 12.4 ms, 95th percentile 13.1 to 13.2 and 13.0 to 13.1. `node tools/picture_shots.mjs --parts landing --landmarks --pairs 3` runs it again. The phone level at 1266 x 585, the same way: median 7.1 to 7.2 and 7.0 to 7.1 ms, 95th percentile 9.9 and 9.8 to 10.0.
-- Not timed: a view with several landmarks close to, and the whole page against 77ab226.
+- The whole page against 77ab226 is timed in `rebuild/picture/PLAN.md`, "The three notes joined".
 - No photograph was found of First Tower or St Brelade's Tower, so both are the shared shape at the mapped width.

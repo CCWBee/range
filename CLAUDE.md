@@ -216,6 +216,8 @@ no pill labels, no decorative dots, no emoji icons.
   4 seconds, a console error or a shader built late. The hold's framing is judged from the pictures.
 - Whole holds in the rebuilt page: `node tools/qa_holds.mjs --out DIR [--tier phone] [--scenes mig-head-on,ship,...]`, through the oracle only, then `python tools/hold_sheet.py DIR` here for
   a sheet of each, from before the hit to the last frame. It fails on an eye that moves after its stop, a target outside the middle half, a wrong length or a picture started afresh.
+- What the rebuilt page loads before ENTER, by kind: `node tools/qa_download.mjs --out DIR [--over DIR]`. `--over`, here and on `qa_holds.mjs` and `picture_shots.mjs`, serves an earlier version's files from a folder in the tree, so that two versions are compared in one job;
+  the folder must still be there when the job runs, as a job on this machine reads the tree and not a copy.
 - The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
   `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).

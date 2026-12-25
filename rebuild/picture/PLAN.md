@@ -870,6 +870,21 @@ The owner's ruling, 25 December 2026: the camera is to be "stopping where the hi
 
 What stands on it, with each builder's choices, sources and estimates: `docs/notes/landmarks-west.md` (18 sites) and `docs/notes/landmarks-east.md` (17). What the whole of it costs is under "The three notes joined".
 
+### The three notes joined
+
+25 December 2026, branch `rebuild/notes`: `notes/camera` at `aa382f3`, `notes/bays` at `aee02e4`, `notes/landmarks` at `7d59292`, `notes/landmarks-b` at `8b2e03a`, and `rebuild/game` at `b2abed5`. The brief is `docs/specs/2026-12-25-first-flight-notes.md`.
+What was chosen here is the joining agent's working choice, open to change.
+
+- **The two forts in St Aubin's Bay have water round them.** With the ledges gone, the beach some 100 m wide that the survey lays round any shore showed from the air as a bare slab several times the size of the rock on the map. `moat()` in `tools/picture_bays.py` takes the ground down
+  to 5 m under the sea from 40 m off the outline of ways 2957283 and 2957292. 25 tiles and `shore_far.webp` changed; nothing else did. Elizabeth Castle's side towards the harbour is outside the bay's edge and keeps its flat, so the Hermitage still stands on one.
+- **Both landmark packs were built on that ground.** Every landmark by the bays was looked at on the page: none floats and none is buried.
+- **A new sortie forgets that the last hold ran out** (`MunitionCamera.reset`). The two branches met badly here: with the key still down from the last hold, the first weapon of the next sortie was not followed. `tools/test_hit_camera.mjs` fails on that without the reset.
+- `tools/qa_download.mjs --out DIR [--over DIR]` weighs what each level loads before ENTER, by kind. `--over` on it, on `qa_holds.mjs` and on `picture_shots.mjs` serves an earlier version's files in place of these, so that both are measured by one tool in one job.
+
+Before ENTER, against `77ab226`: the phone level loads 18.02 MB, .34 less than before (18.36), and the desktop level 29.54, .01 less (29.55). The landmarks are .34 and .75 of that; the rock and the tiles that went pay for them.
+
+Times on the GTX 1660: being taken.
+
 ### After a stranger's play-through
 
 Twelve faults came back from someone else playing both levels. All are fixed here. Each choice below is an agent's working choice, open to change.

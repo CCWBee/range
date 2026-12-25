@@ -2,26 +2,26 @@
 
 ## Where it stands
 
-### The hit camera stands still, branch `notes/camera`
+### The first flight's notes, all joined, branch `rebuild/notes`
 
-25 December 2026. Part 1 of `docs/specs/2026-12-25-first-flight-notes.md`, built and committed, not merged or pushed. The eye brakes just before the hit, stops at one point and turns after the target, on both pages (`src/camera.js`).
-Choices: `rebuild/picture/PLAN.md`, "The hit camera stands still". Checks: `tools/test_hit_camera.mjs` (chained) and `tools/qa_holds.mjs`; sheets of every hold in `out/h5/` of the worktree (not kept by git).
-The travel check failed on the old camera, which went up to 740 m after the hit, and reads 0 on the new one.
+25 December 2026. Brief, with the owner's words: `docs/specs/2026-12-25-first-flight-notes.md`. The hit camera stops where the hit happens and turns after the target; St Ouen's, St Brelade's and St Aubin's bays are open sand; 35 places
+that the new page never drew now stand on it. Joined: `notes/camera` `aa382f3`, `notes/bays` `aee02e4`, `notes/landmarks` `7d59292`, `notes/landmarks-b` `8b2e03a`, `rebuild/game` `b2abed5`. Not pushed.
+Choices, times and downloads: `rebuild/picture/PLAN.md`, "The three notes joined" and the sections it follows. Before and after sheets of every kill, bay and landmark are in `out/notes/` of the worktree (not kept by git).
 
-- `qa_hit_camera` (both published pages), `qa_fight` (kills, both levels) and `qa_sortie` (65 and 63 checks) passed on `067fc4f`; after it only the lens's far size changed (.34 to .42) and the checks grew.
-- On the final code the node chain passed and all 14 holds passed on both levels, three of them again at 30 frames a second. The published pages were not run again after the lens change.
-- `tools/test_fight.mjs` failed once in 14 runs of the final code, on the earth thrown up by a Paveway at a ground target (line 59). It does not load the camera; the cause was not found.
-- One early run of the MiG coming on at a quarter showed no hold at all. The likely cause is a page that lost focus and dropped the held key; the check now holds the key itself, and it has not come back.
-- No frame times were taken. The part on the GTX 1660 belongs to the join.
-- A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on.
-- A hurt Tu-95 flying straight away is seen from behind through its own smoke for the last second or two.
+Checked on the joined code: the node chain; the hit camera on both published pages (8 kinds of target); 14 holds a level on the new page, the eye still in every one, against 25 to 730 m of travel with the camera before; the fight on both levels; the awkward handling on the phone level;
+the game check on the desktop level; `tools/test_bays.py`. The sortie, the times and the stop screens: being run; see the last commit of this file.
 
-Next: join on `rebuild/notes` with `notes/bays` and `notes/landmarks`, then time all of it there.
+**Next:** merge into `rebuild/game`, then the two steps under that branch below.
 
-### The landmarks, branches `notes/landmarks` (west) and `notes/landmarks-b` (east)
+Open:
 
-25 December 2026. Surveyed (`docs/notes/landmarks-survey.md`): most were never drawn in the rebuilt picture, and stand there as houses or not at all. The shared pieces are in (`tools/landmarks/README.md`; choices in `rebuild/picture/PLAN.md`), with both packs empty.
-Next: two builders, one side each. After `notes/bays` is joined, build both packs again (`python tools/landmarks/build.py west`, then `east`), since landmarks stand on the drawn ground.
+- The bays' ends, La Rocco's rock (the map has the tower but no rock) and the heights of Mont Orgueil, Elizabeth Castle and Fort Regent are estimates for the owner's eye. First Tower and St Brelade's Tower are the shared shape at the mapped width, as no photograph was found.
+- Merging changes the hit camera on both published pages too.
+- `tools/test_fight.mjs` failed once in 14 runs on `notes/camera`, on the earth thrown up by a Paveway (line 59). The cause was not found; it has passed in every chain since.
+- A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on. A hurt Tu-95 flying straight away is seen through its own smoke for the last second or two.
+- The phone's landmark packs are full (165 and 170 KB of 170 a side): anything added needs something taken out. On that level Mont Orgueil has no battlements.
+- The coast beside Archirondel Tower is a straight-edged wedge of grass, and rock the map does not have still crowds St Catherine's Breakwater, the end of Gorey Pier and the harbour side of Elizabeth Castle. They are outside the three bays.
+- To paint the ground again: `out/bake` in this worktree (not kept by git; `notes/bays` has the same in `out/bake_bays`), then both landmark packs.
 
 ### The game in the rebuilt picture, branch `rebuild/game`
 
@@ -48,7 +48,7 @@ Open:
 
 - **Never run on a real phone or in Safari.** Tilt, sound, the notch and the pace of thirty a second need one. `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off
   the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
-- **The phone level is over its plan's download budget**: about 18.3 MB before ENTER (29.5 on the desktop level) against 18 with the sound in as well. Trim it or change the limit openly.
+- **The phone level is over its plan's download budget**: about 18.0 MB before ENTER (29.5 on the desktop level) against 18 with the sound in as well. Trim it or change the limit openly.
 - **Loading stands still for up to 6 s in one step on the GTX 1660** while every way through the picture is drawn once. The gauge does not move meanwhile. This is what the stop in the take-off was exchanged for.
 - MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL, the phone's RESUME, and LAUNCH INHIBITED for a bomb on the ground are proposals that nobody has approved.
 - Merging also changes the published page:
@@ -64,13 +64,6 @@ Open:
 - FLY AGAIN does not take the keyboard's focus on the lost screen, on purpose: a hand still on Space would press it.
 - A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
 - The Wyvern is left out of this page, as it has nothing for this light.
-
-### The three open bays, branch `notes/bays`
-
-25 December 2026. Brief: part 2 of `docs/specs/2026-12-25-first-flight-notes.md`. The invented ledges are out of St Ouen's, St Brelade's and St Aubin's bays on both levels. Choices, costs and how to check: `rebuild/picture/PLAN.md`,
-"Working choices for the three open bays". The bake it was made from is `out/bake_bays` in that worktree (not kept by git); an unchanged bake gives back the tiles shipped before, byte for byte.
-
-Open: La Rocco Tower's rock is an estimate, and `rebuild/picture/data/town.bin.gz` carries the tower at its new height, so a landmark pass that writes that file must start from this one or run `picture_town.py` on `out/bake_bays`.
 
 ### The rebuilt picture, branch `rebuild/whole`
 

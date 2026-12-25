@@ -44,4 +44,4 @@ Gorey Pier and the breakwater, whose feet are in the tide.
 
 `node tools/landmarks/time.mjs` draws fixed views with the landmarks shown and hidden by turns, in one page. One run, on an Intel Iris Xe at 1920 x 1080 (median ms, with and without):
 Elizabeth Castle close by 103.9 and 97.6, Mont Orgueil 73.2 and 70.8, Fort Regent 93.3 and 84.6. The page lost its graphics context after the third view, so the two later rows are void.
-Hiding them does not bring back the houses they replace. No run has reached the GTX 1660, whose figure is the one that counts.
+Hiding them does not bring back the houses they replace. The figures that count, on the GTX 1660 against the page before the landmarks, are in `rebuild/picture/PLAN.md`, "The three notes joined".
