@@ -74,7 +74,7 @@ void main(){
 }`;
 
 export function buildLandmarkSites(scene, { packs, tier }, { lit = {} } = {}) {
-  const sites = [], group = new THREE.Group();
+  const sites = [], group = new THREE.Group(); group.name = 'landmarks';
   for (const { head, data } of packs) {
     if (!head.sites.length) continue;
     const a = planes(head, data, tier), m = material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...lit, flood: { value: head.lux } } });
