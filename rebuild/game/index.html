@@ -81,7 +81,7 @@ body:not(.touch) #status{width:max-content;max-width:100%}
 #status .actions .key{flex-direction:row;gap:12px;margin:0;white-space:nowrap}
 #status .actions .main{min-width:180px;min-height:52px;font-size:16px}
 #status kbd{font:inherit;color:var(--advisory)}
-body:has(#returnMenu) #markers,body:has(#returnMenu) #hint{display:none}
+body:has(#status:not(:empty)) #markers,body:has(#returnMenu) #hint{display:none}
 /* Stopped, there is nothing to pause; the row keeps its place. */
 body:has(#returnMenu) #pauseButton,body:has(#returnMenu) #pauseTouch{visibility:hidden}
 /* Paused, the whole screen dims to the stop veil, as it does on the touch build: the veil is #hud's
@@ -634,6 +634,7 @@ body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
 body.touch #settings{top:calc(29% + 122px)}
 #detailSwitch .switchLegend:first-child{min-width:0;padding-left:0}
 body.touch #detailSwitch{display:none}
+body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 </style></head>
 <body>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
