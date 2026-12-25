@@ -88,6 +88,8 @@ export class Pilot {
     await this.look(); const at = () => this.s.targets.find((t) => t.name.includes(name));
     if (at().destroyed) await this.until(() => !at().destroyed, (s) => up(s.v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -.4), s.p.y < 900 ? 6 : 0), `${name} to come back`, { seconds: 70 });
     if (!this.s.missiles) await this.until((s) => s.missiles > 0, (s) => up(s.v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -.4), s.p.y < 900 ? 6 : 0), 'the missile reload', { seconds: 40 });
+    // Down to near its height first, no steeper than one in three: a dive on to something low at this speed ends in the sea.
+    await this.until((s) => s.p.y - at().p.y < 450, (s) => { const d = flat(s.v); d.y = -.3; return d; }, `coming down to ${name}`, { speed: 230 });
     if (!this.s.seeker.on) { await this.c.press('seeker'); await this.c.tick(); } const chase = (s) => { const t = at(), d = t.p.distanceTo(s.p), w = t.p.clone().addScaledVector(t.v, clamp(d / 700, 0, 5)).sub(s.p); return w; };
     for (let k = 0; ; k++) {
       await this.until((s) => { const d = s.p.distanceTo(at().p); return s.seeker.locked && s.seeker.target.includes(name) && d < 2300 && d > 700 && s.nose.dot(at().p.clone().sub(s.p).normalize()) > .95; }, chase, `a lock on ${name}`, { speed: 300, seconds: 150 });
