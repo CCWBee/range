@@ -112,7 +112,7 @@ const PLACES = { runway: { at: [11.3, null, -760], pitch: 0, heading: 0, speed: 
 async function put(page, name) {
   const p = PLACES[name];
   await page.run(`(()=>{const r=range,f=r.flight,D=Math.PI/180;hold(false);r.input.virtualLock=true;r.reset();r.input.setPaused(false);const p=${JSON.stringify(p)},h=p.heading*D,ground=p.at[1]===null;
-    f.position.set(p.at[0],ground?f.position.y:p.at[1],p.at[2]);if(!ground){f.attitude.setFromEuler(f.attitude.clone().constructor&&new (r.camera.rotation.constructor)(p.pitch*D,-h,0,'YXZ'));f.onGround=f.grounded=false;f.airborneTime=30;f.gear=false;f.gearPosition=0}
+    f.position.set(p.at[0],ground?f.position.y:p.at[1],p.at[2]);if(!ground){f.attitude.setFromEuler(new r.camera.rotation.constructor(p.pitch*D,-h,0,'YXZ'));f.onGround=f.grounded=false;f.airborneTime=30;f.gear=false;f.gearPosition=0}
     const s=p.pitch*D;f.velocity.set(Math.sin(h)*Math.cos(s),Math.sin(s),-Math.cos(h)*Math.cos(s)).multiplyScalar(p.speed);f.setThrottle(ground?.6:1);f.spool=f.throttle;if(r.touch){r.touch.throttle=f.throttle;r.touch.renderThrottle()}
     r.input.worldAim=f.velocity.clone().normalize();r.input.pendingMouse.set(0,0);return true})()`);
   await page.until('range.view.picture.land.settled&&range.view.picture.paving.settled', 'the ground did not arrive', 60).catch((e) => console.log(e.message)); await sleep(name === 'runway' ? 900 : 1600); await page.run('hold(true);painted()');
@@ -152,7 +152,7 @@ async function controls(page) {
   const { phone } = page, state = "document.getElementById('status').textContent"; await page.run('hold(false)'); if (!phone) await page.run('range.input.virtualLock=false');
   report.checks[`${page.width}-buttons`] = await page.run(`[...document.querySelectorAll('#status button')].map(b=>b.textContent)`); console.log('  buttons', JSON.stringify(report.checks[`${page.width}-buttons`]));
   // The context runs, and mute takes the sound down and gives it back.
-  const mute = phone ? 'soundTouch' : 'sound', sound = await page.run('({state:range.audio?.context?.state,gain:range.audio?.master?.gain.value})'); report.checks[`${page.width}-sound`] = sound;
+  const mute = phone ? 'soundTouch' : 'sound', sound = await page.run('({state:range.engagement.audio?.context?.state,gain:range.engagement.audio?.master?.gain.value})'); report.checks[`${page.width}-sound`] = sound;
   await page.press(mute); assert.equal(await page.run(`document.getElementById('${mute}').textContent`), 'UNMUTE'); await page.press(mute); assert.equal(await page.run(`document.getElementById('${mute}').textContent`), 'MUTE');
   if (await page.box('sensitivity')) {
     const b = await page.box('sensitivity'), was = await page.run('range.input.sensitivity'); await page.at(b.x + b.w * .85, b.y + b.h / 2); const now = await page.run('range.input.sensitivity'); assert(now > was, `the slider moves the sensitivity: ${was} ${now}`); assert(await page.run('range.paused'), 'and leaves the game paused');
