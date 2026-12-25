@@ -103,7 +103,8 @@ async function journey(tier, size) {
     // Paused in the middle of the lost screen, it stands, and two quick presses fly one sortie.
     await page.eval("range.flight.crash('impact')");
     await until(`${title}.startsWith('AIRCRAFT LOST')`, 'no second lost screen');
-    if (mobile) await page.eval('range.input.setPaused(true)'); else await key('p', 'KeyP', 80, 'p');
+    if (!mobile) { await key('p', 'KeyP', 80, 'p'); await frames(); assert(!await page.eval('range.paused'), 'P does nothing on the lost screen'); }
+    await page.eval('range.input.setPaused(true)');   // as a hidden tab does
     await frames();
     assert(await page.eval(`range.paused && ${title}.startsWith('AIRCRAFT LOST')`), 'a pause leaves the lost screen up');
     if (!mobile) await sleep(1500);
