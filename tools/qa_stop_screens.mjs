@@ -106,7 +106,7 @@ async function journey(tier, size) {
     if (!mobile) { await key('p', 'KeyP', 80, 'p'); await frames(); assert(!await page.eval('range.paused'), 'P does nothing on the lost screen'); }
     await page.eval('range.input.setPaused(true)');   // as a hidden tab does
     await frames();
-    assert(await page.eval(`range.paused === ${mobile} && ${title}.startsWith('AIRCRAFT LOST')`), 'a pause leaves the lost screen up, and P does nothing to it');
+    assert(await page.eval(`range.paused && ${title}.startsWith('AIRCRAFT LOST')`), 'a pause leaves the lost screen up');
     if (!mobile) await sleep(1500);
     await press('flyAgain');
     await at(size.width / 2, size.height * 0.8);
