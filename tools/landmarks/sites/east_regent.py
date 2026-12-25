@@ -76,9 +76,9 @@ def build():
     with s.only(AWAY):
         plain_wall(s, 'granite_pink', simpler(ring, 1.7), low, CREST, 2., 'coping')
     with s.only(NEAR):
-        floor(s, 'turf', simpler(ring, 1.), DECK, 14)
+        floor(s, 'turf', Polygon(simpler(ring, .7)).buffer(-1.1, join_style=2), DECK, 14)
     with s.only(AWAY):
-        floor(s, 'turf', simpler(ring, 1.5), DECK, 70)
+        floor(s, 'turf', Polygon(simpler(ring, 1.7)).buffer(-1.2, join_style=2), DECK, 70)
     # The lower work that runs out to the north-east, on the slope.
     p = simpler([tuple(q) for q in tail.exterior.coords[:-1]], 1.)
     with s.only(MOST):

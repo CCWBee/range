@@ -87,7 +87,7 @@ def castle():
         plain_wall(s, 'rubble', densify(simpler(ward, .7), 10, True), 12.5, top, 1.3, 'granite', .5, (.4, .75, 1.))
     with s.only(AWAY):
         plain_wall(s, 'rubble', simpler(ward, 1.4), 12.5, top, 1.5, 'granite')
-    floor(s, 'turf', simpler(ward, 1.), WARD, 13)
+    floor(s, 'turf', Polygon(simpler(ward, 1.)).buffer(-.9, join_style=2), WARD, 13)
 
     # The Governor's house in the upper ward, long and tall under red tiles, a stack at each end.
     range_of(s, mapped(211387422), WARD - 1, 28.6, 3.6, 'rubble', 'tile', stacks=2, rows=(25.0, 27.4), lit=(.35, .3), pitch=2.6, seed=9, white=True)

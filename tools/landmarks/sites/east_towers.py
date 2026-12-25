@@ -2,6 +2,7 @@
 import math
 
 import numpy as np
+from shapely.geometry import Polygon
 
 from landmarks.kit import FAR, MOST, NEAR, Site
 from landmarks.sites._east_shared import AWAY, away, densify, floor, place, plain_wall, seat, thrift
@@ -72,7 +73,7 @@ def fort_henry():
         plain_wall(s, 'granite', p, low, crest, 1.4, 'coping')
     s.box('granite', (mid[0], crest - .4, mid[1]), (4., 1., 1.6), math.degrees(math.atan2(d[1], d[0])))
     s.pane('dark', (mid[0], y + 1.6, mid[1]), tuple(out), (2.9, 3.2), .1)
-    floor(s, 'turf', p, y + .35, 11)
+    floor(s, 'turf', Polygon(p).buffer(-.9, join_style=2), y + .35, 11)
     # The keep by the seaward wall: square, battered, with a box on two corners and the wartime platforms on its sides.
     turn = math.degrees(math.atan2(d[1], d[0]))
     k = -out * (run * .5 * .52)
