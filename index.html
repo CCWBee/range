@@ -159,8 +159,7 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 @font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:500;font-display:block;
  src:url(assets/fonts/BarlowCondensed-Medium.woff2) format('woff2')}
 #telemetry b,.key .value,#throttleValue{font-family:inherit;font-variant-numeric:tabular-nums}
-/* Touch cockpit (spec docs/specs/2026-09-10-range-touch-cockpit.md sections 1 to 11, docs/DESIGN.md
-   "Touch material"): one instrument panel let into the frame, the throttle quadrant at the left
+/* Touch cockpit: one instrument panel let into the frame, the throttle quadrant at the left
    edge, and three equal caps in single file down the right edge. The panel and each cap are glass of
    their own, cut from one material: a matte near-black film at 48 per cent over a blur, 14 px on the
    panel and 8 px on a cap, a dark cut edge and one light from above and slightly left. Nothing sits
@@ -171,39 +170,33 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
    phosphor green on the glyphs of a legend whose system is running, the lock core when something is
    about to happen, amber for a countdown. A light here is always a legend that glows, never a dot. */
 :root{
- /* Every safe-area inset goes through one of these four, declared once, so a QA run can shim a
+ /* Every safe-area inset goes through one of these four, declared once, so a test can stand in for a
     notch by setting them on the root element. */
  --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);
  --sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);
  /* The screen inset: a notch never adds to a full 18 px margin. */
  --inset-left:max(18px,calc(var(--sal) + 6px));
  --inset-right:max(18px,calc(var(--sar) + 6px));
- /* .52, down from the .56 of the first build: the panel and the three caps are one material, and a
-    cap that is its own glass cannot be darker than the panel it mirrors. Section 11.3 sets .48 and
-    names .52 as the figure to fall back to if the matrix fails; it is the caps rather than the
-    quadrant that needed it, and both moved together so the material stays one. */
+ /* One tint for the panel and the three caps: they are one material, and a cap that is its own
+    glass cannot be darker than the panel it mirrors. */
  --panel-tint:rgba(8,12,15,.72);
- /* The two fallback films of the spec's section 6, named here so the fallback blocks at the foot of
+ /* The two fallback films, named here so the fallback blocks at the foot of
     this block carry a token rather than a literal. */
  --panel-tint-flat:rgba(8,12,15,.74);
  --panel-tint-opaque:rgba(8,12,15,.88);
  --panel-backdrop:blur(14px) saturate(112%);
  /* A cap is its own glass rather than a film on a bezel: one layer, the same figure as the panel,
-    over an 8 px blur. Section 11.3 computes .48 as the lightest film that clears the gate over the
-    backdrop section 2.1 sampled, and the caps have since moved from the bottom corner into the middle
-    of the right edge, where the landing stage's sky is brighter than anything that number was fitted
-    to: at .48 the locked legend measured 4.56:1 against the 4.5 floor. At .52 it measures 5.06 and
-    the ink 5.8, which is the margin the arithmetic predicted. One layer either way, against the two
-    stacked films of the first build that combined to 66 per cent and read as too dark. */
+    over an 8 px blur. The caps stand in the middle of the right edge, where the sky on approach is
+    at its brightest: at .48 the locked legend measured 4.56:1 against the 4.5 floor. At .52 it measures 5.06 and
+    the ink 5.8. One layer, because two stacked films read as too dark. */
  --cap-glass:rgba(8,12,15,.52);
  --cap-glass-dim:rgba(6,10,13,.58);
  --cap-glass-press:rgba(4,8,10,.62);
- /* The cap's own fallback films, which section 6 sizes for the panel alone: without a blur the
+ /* The cap's own fallback films: without a blur the
     backdrop's 95th percentile stands where the blur pulled it down, so the film goes up by the same
     steps the panel takes. All three states move together, keeping the six and ten points that
     separate resting from dim and pressed: with only the resting film raised, a cap under a thumb
-    would go lighter than the same cap at rest and an unavailable one lighter than an available one,
-    which is section 6's contract inverted. */
+    would go lighter than the same cap at rest and an unavailable one lighter than an available one, */
  --cap-glass-flat:rgba(8,12,15,.66);
  --cap-glass-dim-flat:rgba(6,10,13,.72);
  --cap-glass-press-flat:rgba(4,8,10,.76);
@@ -213,8 +206,8 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  --cap-backdrop:blur(8px) saturate(112%);
  --slot-tint:rgba(3,5,7,.30);
  --veil-top:rgba(6,12,16,.46);
- /* .58, not the .48 section 2.1 sampled. The runway glare at 667 px puts the raw backdrop behind
-    the hint near L 0.60, three times the L 0.200 that number was fitted to, so the hint measured
+ /* .58, not .48. The runway glare at 667 px puts the raw backdrop behind
+    the hint near L 0.60, so at .48 the hint measured
     4.31:1 against the 4.5 floor on the first screen of every sortie. Contrast is bought with film
     alpha, which is what this token is for. */
  --veil-bottom:rgba(6,12,16,.58);
@@ -274,7 +267,7 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  --slot-fill:rgba(233,240,242,.10);
  /* The fill past the gate. The hatch is the reheat marking, but the lever covers most of it at the
     top stop (a 22 px lever centred on its position over a 17 px band), so the fill is the only cue
-    that can show while reheat is actually lit. Spec section 3.5 prints both rules. */
+    that can show while reheat is actually lit. */
  --slot-fill-lit:rgba(53,196,106,.16);
  /* The machined face: its four-stop gradient, the hard specular at the very top edge, the shade
     under it, the 1 px dark contour that stops it bleeding into the slot, its drop, the deeper drop
@@ -320,14 +313,7 @@ body.touch #intro #introTouch{display:block}
 body.touch canvas{cursor:default;touch-action:none}
 body.touch #buttons,body.touch #help,body.touch #skinControl,body.touch #location,body.touch #flightstate,body.touch #systems,body.touch #telemetry div:nth-child(3){display:none}
 
-/* ---- the canopy. Two full-bleed gradients on #hud, holding their alpha flat for the full depth
-   the text occupies and only then decaying, because a band that decays through its own text is the
-   failure this replaces. Both stops carry the safe-area inset, or the home indicator pushes the
-   hint out of the held region on a real phone while headless Chrome, where the inset is zero,
-   passes it. No edge and no rule: it is a gradient across the whole width. */
-/* The bands above were the first build; Charles read them as faded bars and struck them
-   (spec section 12). The HUD text now stands on the bare frame with a tight dark halo, which
-   the QA probe measures by keeping the shadow when it blanks the ink. */
+/* ---- the canopy. No bands behind the text: it stands on the bare frame with a tight dark halo of its own. */
 body.touch #hud{background-image:none;text-shadow:var(--halo)}
 body.touch #brand{top:calc(14px + var(--sat));left:var(--inset-left);font-size:14px;font-weight:500;letter-spacing:.26em;color:var(--ink)}
 /* The readouts sit immediately right of the throttle panel: its own left edge plus its 70 px width
@@ -407,7 +393,7 @@ body.touch .switch+.switch{margin-top:-8px}
 .switchLegend[aria-checked="true"]{font-weight:500}
 .switchLegend:active{color:var(--ink-pressed)}
 .switchLegend:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-/* 60 px wide, not the 56 the spec sizes it at, and the knob travels 4 to 30 rather than 2 to 28: a
+/* 60 px wide, not 56, and the knob travels 4 to 30 rather than 2 to 28: a
    radius-5 knob at 2 px inside a radius-13 track hung 3 to 4 px outside the slot's rounded ends, so
    it read as a metal tile laid on a dark pill rather than a knob sitting in a slot. */
 .switchTrack{position:relative;flex:0 0 auto;width:60px;height:26px;border-radius:13px;
@@ -522,7 +508,7 @@ body.touch .switch+.switch{margin-top:-8px}
 /* The slot's shadow is at the top and its lit line at the bottom: the exact inverse of a cap, under
    the same light. It is a child of the panel, so it inherits the blurred backdrop without a second
    backdrop-filter of its own. */
-/* Inset 19 px top and bottom, not the 8 the spec gives it: the lever is 22 px tall and centred on
+/* Inset 19 px top and bottom, not 8: the lever is 22 px tall and centred on
    the travel, so at 8 its bright top edge stood 3 px above the panel and 8 px of machined metal hung
    outside the radius-15 corner over bare cloud. At 19 the lever's own rounded corners stay inside
    the panel's at both ends of the travel, and the tick scale is unchanged because every mark in the
@@ -544,8 +530,7 @@ body.touch .switch+.switch{margin-top:-8px}
 #quadrant.reheat #throttleReheat{background:var(--reheat-lamp),var(--hatch-lit);
  box-shadow:0 0 10px var(--reheat-glow)}
 /* The fill is monochrome until the lever is past the gate, and then it lights with the hatch. It is
-   the one fill on the layer the lit ramp reaches, ruled on 10 September and printed in the spec's own
-   section 3.5: the hatch is the marking, but a 22 px lever centred on its position covers about
+   the one fill on the layer the lit ramp reaches: the hatch is the marking, but a 22 px lever centred on its position covers about
    11 px of the band's 17, so at the top stop the hatch alone is a sliver and the fill is the only
    cue that reheat is actually lit. */
 #throttleFill{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:0 0 13px 13px;background:var(--slot-fill)}
@@ -630,7 +615,9 @@ body.touch .switch+.switch{margin-top:-8px}
 /* touch:end */
 #killConfirmation{position:absolute;top:clamp(76px,18vh,150px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);text-align:center;font-size:clamp(20px,2.7vw,28px);font-weight:500;letter-spacing:.06em;color:#fff;line-height:1.2;isolation:isolate;pointer-events:none;text-shadow:0 1px 3px #100503}
 #killConfirmation::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#af332b;-webkit-text-stroke:4px #af332b;paint-order:stroke fill;text-shadow:0 1px 5px #160705}
+#killConfirmation.watching{top:26px}
 body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-weight:500}
+body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 </style></head>
 <body>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>

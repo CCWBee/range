@@ -41,7 +41,7 @@ function world(hz = 60) {
       commands: () => ({}), firing: () => false });
     effects.draw(dt, flight, null);
     w.sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
-    w.on = w.view.update(w.camera, w.weapon, w.held, dt, !!w.taken);
+    w.on = w.view.update(w.camera, w.weapon, w.held, dt, !!w.taken, !!w.still);
     w.camera.updateMatrixWorld(true);
     w.sim.restore(flight);
     return w.on;
@@ -239,6 +239,24 @@ check('a target hidden by its wreck is still held', () => {
   assert(w.pad.destroyed && !w.pad.mesh.visible);
   let seconds = 0; while (w.frame()) { seconds += 1 / 60; if (seconds > 1.2) assert(offCentre(w, w.pad.position) < .3); }
   assert(seconds > 3.8, `held ${seconds} s`);
+});
+
+check('a stopped game keeps the view whatever the hand does, and it goes on for the time it had left', () => {
+  const still = (w, held) => { w.still = true; w.held = held; const on = w.frame(0); w.still = false; return on; };
+  for (const [name, after, held] of [['in the hold', 60, true], ['let go while stopped', 60, false]]) {
+    const w = world(); missileAt(w, w.mig); strikeWith(w);
+    for (let i = 0; i < after; i++) w.frame();
+    const eye = w.camera.position.clone(), look = w.camera.quaternion.clone();
+    // A stop clears the keys, so the view is told that nothing is held.
+    for (let i = 0; i < 300; i++) assert(still(w, false), `${name}: the view stands`);
+    assert(w.camera.position.distanceTo(eye) < 1e-6 && w.camera.quaternion.angleTo(look) < 1e-6, `${name}: and does not move`);
+    w.held = held; let seconds = after / 60; while (w.frame()) seconds += 1 / 60;
+    if (held) assert(Math.abs(seconds - 4) < .1, `${seconds} s of simulation in all`); else assert(seconds < after / 60 + .02, 'gone once the game goes on');
+  }
+  const w = world(); missileAt(w, w.mig); for (let i = 0; i < 5; i++) w.frame();
+  assert(!w.weapon.expired && still(w, false), 'a weapon on its way is stood by as well');
+  w.held = false; w.frame(); assert(!still(w, true), 'a stopped game starts no view');
+  w.view.drop(); assert(!w.view.update(w.camera, w.weapon, true, 0, true, true), 'and a crash or the map camera takes it all the same');
 });
 
 check('a pause stops the clock and the picture', () => {

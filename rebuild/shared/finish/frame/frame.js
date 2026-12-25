@@ -13,7 +13,7 @@ const M4 = () => new THREE.Matrix4(), V4 = () => new THREE.Vector4(), black = ne
 export class Frame {
   constructor(renderer, { level = 'high', sky = null, look = {}, samples } = {}) {
     this.renderer = renderer; this.look = { ...LOOK, ...look }; this.sky = sky; this.asked = samples;
-    this.off = new Set(); this.size = new THREE.Vector2(); this.made = null; this.parts = [];
+    this.off = new Set(); this.size = new THREE.Vector2(); this.made = null; this.parts = []; this.all = false;
     // The larger float needs an extension that some phones lack.
     this.fine = renderer.extensions.has('EXT_color_buffer_float'); this.far = this.fine ? 1e6 : 6e4;
     this.was = { view: M4(), lens: V4(), projection: M4() }; this.now = { lens: V4(), plain: V4(), projection: M4(), step: M4() };
@@ -127,7 +127,7 @@ export class Frame {
       if (on.blur && !this.fresh && dt > 0) {
         const side = block(this.size.y, look);
         this.pass('speed', made.speed, { open_: Math.min(1.5, look.shutter / dt), most: reach(this.size.y, look), near_: look.near }, S.SPEED);
-        this.pass('fastest', made.fastest, { from: made.speed.texture }, S.FASTEST, { BLOCK: side }); this.pass('around', made.around, { from: made.fastest.texture }, S.AROUND);
+        this.pass('fastest', made.fastest, { from: made.speed.texture, block: side }, S.FASTEST); this.pass('around', made.around, { from: made.fastest.texture }, S.AROUND);
         const aged = on.temporal && !lights; this.pass(aged ? 'smear' : 'smear0', made.smeared, { from: picture, speed: made.speed.texture, around: made.around.texture, tile: side * 4 }, S.SMEAR, aged ? { TAPS: figures.taps, AGED: 1 } : { TAPS: figures.taps }); picture = made.smeared.texture;
       }
       // 7. Bloom, and once, for everything, the grade.
@@ -163,10 +163,12 @@ export class Frame {
 
   // Brings the stand-ins into line with what they stand for; false when none can be seen.
   list(scene, camera = null) {
+    // `all` draws every stand-in, in view or not, to have its shaders built.
     let any = false; const ball = this.ball ||= new THREE.Sphere(), sides = this.sides ||= new THREE.Frustum();
     if (camera) sides.setFromProjectionMatrix(M4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of this.parts) {
-      if (p.mesh.parent !== scene) continue; if (p.stirs && this.quiet < 2) { p.mesh.visible = false; continue; } let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
+      if (p.mesh.parent !== scene) continue; if (this.all) { any = true; p.mesh.visible = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = Math.max(1, p.source.count); continue; }
+      if (p.stirs && this.quiet < 2) { p.mesh.visible = false; continue; } let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }
       // Nothing is reflected in what is out of the picture or too far off to show it.
       if (shown && camera && !p.source.isInstancedMesh) { ball.copy(p.source.geometry.boundingSphere).applyMatrix4(p.source.matrixWorld); shown = ball.distanceToPoint(camera.position) < p.reach && sides.intersectsSphere(ball); }
       p.mesh.visible = shown; if (p.was && (shown !== before || (shown && !p.was.equals(p.source.matrixWorld)))) this.quiet = 0; if (!shown) continue; any = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = p.source.count;

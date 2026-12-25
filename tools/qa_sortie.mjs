@@ -3,7 +3,7 @@
 // context and a landing. Keys, mouse, touches and tilt go in through the browser; the page is only ever read. The pilot is tools/sortie_pilot.mjs.
 //   node tools/qa_sortie.mjs --out DIR [--tier desktop|phone] [--angle d3d11|swiftshader] [--parts vehicle,ship,...]
 //   node tools/qa_sortie.mjs --dry [--tier phone]          the same sortie on the bare simulation, in seconds and with no page
-//   node tools/qa_sortie.mjs --out DIR --break gun         the page is sent a game whose gun (missile, bomb, view, picture) does nothing: it must fail
+//   node tools/qa_sortie.mjs --out DIR --break gun         the page is sent a game whose gun (missile, bomb, view, picture) does nothing, or whose shaders are left to the flight (warm): it must fail
 // Browser job; fails on a weapon that does not leave, is not drawn or does no harm, a view that is not held for four seconds, a
 // screen or button that does not answer, a console error or a missing file. Writes a picture of each step, and report.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -61,7 +61,7 @@ if (dry) {
   const { openGame } = await import('./game_page.mjs'), { pageCockpit } = await import('./sortie_page.mjs');
   // A game that is broken on its way to the page. Each must change the line it names, or the proof would prove nothing.
   const BREAKS = { gun: ['src/effects.js', '  fireGun(flight) {', '  fireGun(flight) { return false;'], bomb: ['src/effects.js', '  dropBomb(flight, aircraft) {', '  dropBomb(flight, aircraft) { return false;'], missile: ['src/engagement.js', '  launch(flight){', '  launch(flight){ return false;'],
-    blunt: ['src/damage.js', 'round: { damage: 1,', 'round: { damage: 0,'], view: ['src/camera.js', '    if (!held || !weapon) {', '    if (true) {'] };
+    blunt: ['src/damage.js', 'round: { damage: 1,', 'round: { damage: 0,'], view: ['src/camera.js', '    if (!held || !weapon) {', '    if (true) {'], warm: ['rebuild/game/view.js', 'await this.picture.rehearse(', 'await (async () => 0)('] };
   const cut = broken && broken !== 'picture' ? BREAKS[broken] : null; if (broken && broken !== 'picture' && !cut) throw new Error(`no such break: ${broken}`); let changed = false;
   const g = await openGame({ phone, angle: arg('--angle', 'd3d11'), live: true, query: broken === 'picture' ? '&fight=off' : '', rewrite: cut ? (file, text) => { if (file !== cut[0]) return text; if (!text.includes(cut[1])) throw new Error(`${file} has no line to break`); changed = true; return text.replace(cut[1], cut[2]); } : null });
   report.gpu = g.gpu; console.log(g.gpu); if (cut && !changed) throw new Error('nothing was broken');

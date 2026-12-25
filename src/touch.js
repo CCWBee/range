@@ -1,30 +1,28 @@
 // RANGE touch layer: the phone's tilt as the aim, a throttle slider, three weapon discs and the
 // virtual lock that lets the sim run without a pointer lock.
-// Spec: docs/specs/2026-09-10-range-mobile.md.
 //
 // The sensor maths sits in pure functions above the class so the tests drive it without a DOM:
 // earth-up from the W3C angles, a screen frame calibrated from the neutral pose, roll and pitch
 // from a sample, and the aim direction the instructor is handed. The class owns the overlay.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
-import { RANGE_CENTRE, RANGE_LEG_RADIUS, returnLeg, stallWarning, leavingBox } from './hud.js';
+import { RANGE_CENTRE, RANGE_LEG_RADIUS, landingLeg, stallWarning, leavingBox } from './hud.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
 const DEG = Math.PI / 180;
 
-// Spec section 2: deadzones, tilt limits and what they map to.
+// Deadzones, tilt limits and what they map to.
 export const ROLL_DEAD = 2 * DEG, ROLL_LIMIT = 40 * DEG, AZIMUTH_MAX = 50 * DEG;
 export const PITCH_DEAD = 2 * DEG, PITCH_LIMIT = 25 * DEG, ELEVATION_MAX = 25 * DEG;
 // Pushing away reaches further than pulling: a held pull past 25 degrees is a loop waiting to
-// happen, a held push to 55 is a dive the instructor can fly (spec section 12).
+// happen, a held push to 55 is a dive the instructor can fly.
 export const ELEVATION_DOWN = 55 * DEG;
 const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 
 // The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
 // state word cannot be added that will not fit the 54 px of usable cap.
-// Spec: docs/specs/2026-09-10-range-touch-cockpit.md sections 4.3 and 7.
 export const CAP_LEGENDS = ['GUN', 'PAVEWAY', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE'];
 export const GATE_LEGENDS = { mil: 'MIL', idle: 'IDLE', brake: 'BRAKE' };
 
@@ -103,7 +101,7 @@ export function seekerParts(seeker, remaining, reloadTime = 0) {
   return { legend: label, value: String(remaining), state: label === 'WARMING' ? 'warming' : 'lit' };
 }
 
-// Spec section 6. On the ground the model extends the gear by itself.
+// On the ground the model extends the gear by itself.
 export function autoGear(flight) {
   if (flight.onGround || flight.crashed) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z);
@@ -115,7 +113,8 @@ export function autoGear(flight) {
 // PAVEWAY: designate first when the laser is off (designate is a toggle, so never with it on), then
 // release. The Paveway still releases ballistically when the designator finds nothing.
 export function releaseBomb(engagement, effects, flight, aircraft, aim) {
-  if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
+  if (flight.onGround) return effects.dropBomb(flight, aircraft); // which says why not
+  if (flight.crashed || flight.bombs <= 0) return false;
   // A laser that will not go on has said why. The bomb still falls, so the reason rides with its notice.
   let refused = '';
   if (flight.spec.designator && !engagement.laser.active) {
@@ -492,16 +491,13 @@ export class Touch {
     if (flight.gear && flight.airborneTime < 6) return silent;
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
     if (watching) return silent;
+    const leg = landingLeg(flight, effects), low = flight.position.y < 60;
+    if (leg === 'final') return say(low ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap PAVEWAY over the target.');
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
-    if (returnLeg(flight, effects)) {
-      const height = flight.position.y;
-      if (!flight.gear && height < 700) return say(`Slow to ${flight.spec.gearSpeed} km/h for the gear.`);
-      if (flight.gear && height < 60) return say('Level the phone and let it settle.');
-      return say('Throttle back to descend.');
-    }
+    if (leg) return say(leg === 'gear' ? `Slow to ${flight.spec.gearSpeed} km/h for the gear.` : 'Throttle back to descend.');
     // Following the coast described the view rather than asking for anything.
     if (flight.position.x > 900) return silent;
     return coach('Tilt to turn, pull to climb.');

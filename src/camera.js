@@ -1,4 +1,4 @@
-// RANGE chase camera. Spec: docs/specs/2026-09-06-range-v2.md section 5.2.
+// RANGE cameras: the one behind the aircraft and the one that follows a weapon.
 //
 // The camera is aligned to the aircraft's path, not to the mouse. Its offset is filtered in the
 // aircraft's own frame, so a roll swings the camera and it settles back, while forward speed never
@@ -71,7 +71,12 @@ export class MunitionCamera {
 
   drop() { this.target = null; this.hold = null; this.stand = null; return false; }
 
-  update(camera, weapon, held, dt, taken = false) {
+  // `still`: the game is stopped. The view stands where it was, whatever the hand does meanwhile, and no other begins.
+  update(camera, weapon, held, dt, taken = false, still = false) {
+    if (still && !taken) {
+      if (!this.target && !this.hold) return false;
+      weapon = this.target; held = true; dt = 0;
+    }
     // No weapon at all is a new sortie: nothing has been released since the reset.
     if (!held || !weapon) { this.over = false; return this.drop(); }
     if (taken) { this.over ||= !!this.hold; return this.drop(); }
@@ -344,6 +349,31 @@ export class ChaseCamera {
       this.localVelocity.set(0, 0, 0);
       return;
     }
+
+    // Once the aircraft is lost the view no longer turns with it: it draws back and up along the way it came, keeps the
+    // horizon level, and stays over the ground and the sea whatever the wreck does.
+    if (flight.crashed && !snap) {
+      if (!this.wreckOffset) {
+        this.wreckOffset = V3().copy(camera.position).sub(flight.position);
+        this.wreckBack = V3(-fs.x, 0, -fs.z); if (this.wreckBack.lengthSq() < .01) this.wreckBack.set(-forward.x, 0, -forward.z);
+        this.wreckBack.normalize();
+      }
+      const ease = 1 - Math.exp(-dt * 1.8);
+      s.desired.copy(this.wreckBack).multiplyScalar(33).addScaledVector(WORLD_UP, 12);
+      if (this.wreckOffset.length() > 90) this.wreckOffset.copy(s.desired); // the view was away with a weapon
+      this.wreckOffset.lerp(s.desired, ease);
+      camera.position.copy(flight.position).add(this.wreckOffset);
+      camera.position.y = Math.max(camera.position.y, openSurface(camera.position.x, camera.position.z) + 5);
+      s.look.copy(flight.position); s.look.y = Math.max(s.look.y, openSurface(s.look.x, s.look.z) + 1.5);
+      this.lookDirection.lerp(s.look.sub(camera.position).normalize(), 1 - Math.exp(-dt * 6)).normalize();
+      camera.up.lerp(WORLD_UP, 1 - Math.exp(-dt * 4)).normalize();
+      camera.lookAt(s.look.copy(camera.position).add(this.lookDirection));
+      camera.fov = this.fov = lerp(this.fov, 51, ease);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+      return;
+    }
+    this.wreckOffset = null;
 
     const distance = (this.mode ? 38 : 24) + 4 * clamp(speed / 300, 0, 1);
     const height = this.mode ? 8 : 4.8;

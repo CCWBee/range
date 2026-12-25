@@ -31,32 +31,39 @@ panel (`rebuild/game-panel`), on both levels. Nothing is pushed, and the publish
 
 Play it: serve the folder and open `/rebuild/game/index.html` (`?tier=phone` for the phone level). `tools/qa_sortie.mjs` flies a whole sortie on that page by real keys, mouse, touches and tilt.
 
-Take-off at 1920 x 1080 on the GTX 1660 now holds 14.0 ms and 14.8 to 16.2 at the 95th percentile, against 14.5 and 17.0 to 17.6 on `rebuild/whole` in the same job; the spray was walked over air that held no mist. The MiG's kill in the hit camera adds 0.5 to 0.7 ms.
-In the played sortie, drawing on every refresh with its HUD, the desktop level shows a frame every 17.5 ms at the median and 20 to 24 at the 95th percentile, other jobs beside it.
+Someone who had not built it then played both levels and sent back twelve faults, all fixed here: a stop of a second in the first take-off, comments that should not ship, pausing in the hit camera, marks over the readouts,
+the player's own crash, restarts, hints and the look of a bomb on the ground. What was chosen for each is in `rebuild/picture/PLAN.md`, "After a stranger's play-through".
 
-Checked on 25 December 2026, all through the oracle, pictures in `out/game/` of the worktree (`out/` is not kept by git):
+Take-off at 1920 x 1080 on the GTX 1660 holds about 14.0 ms and 15 to 16 at the 95th percentile, against 14.5 and 17 on `rebuild/whole` in the same job.
+Played, drawing on every refresh with its readouts, the desktop level shows a frame every 17.5 ms at the median: just short of 60 a second on that card.
 
-- The played sortie on the final code, GTX 1660: all 65 checks on the desktop level and all 63 on the phone level, no console error and no missing file. Runs before it found real faults, now fixed, listed in `rebuild/picture/PLAN.md`.
-- Each spoiled build fails, and only where it should: the gun that does not fire (both levels), the bomb, the missile, and the fight not drawn.
-- The node chain passes on the final code. `qa_game` and `qa_fight` passed on both levels at the merge, and `qa_game` again on the phone level after the pause screen changed. `qa_panel` passes on all 85 screens, with no contrast failure in 2,277 pieces of text.
-- The published pages built from the final code: `qa_stop_screens`, `qa_play` and `qa_boot` (phone). Before the last two flying fixes (the foot of the phone's throttle, the push): `qa_pause_menu`, `qa_black_frames` (desktop), `qa_hit_camera` (phone; MiG and Tu-95),
-  the 27 touch layouts, `qa_shell` and `qa_ui`.
-  `qa_hit_camera` failed once on a machine without a graphics card, held for 3.95 s against 4, and passed on the next run; nothing in the hold had changed.
+Checks on the final code: being run; see the last commit of this file.
+
+**Next, in this order:**
+
+1. **The phone level's cost**, `docs/specs/2026-12-24-phone-version.md`: step 2 (leave out what the cloud hides), step 3 and step 8. The download before ENTER is over that plan's 18 MB, and no real phone has run it.
+2. **The hosted playtest**, `docs/specs/2026-12-24-hosted-playtest.md`. It puts the game online, so it needs the owner's yes first. Nothing here is pushed.
 
 Open:
 
 - **Never run on a real phone or in Safari.** Tilt, sound, the notch and the pace of thirty a second need one. `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off
   the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
-- **The phone level is over its plan's download budget**: 18.4 MB before ENTER (29.6 on the desktop level) against 18 with the sound in as well. The plan's own cuts (steps 2 to 7) are not begun, and its gate of
-  3.55 ms on the GTX 1660 was missed before this work.
-- MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL and the phone's RESUME are proposals that nobody has approved.
-- Merging also changes the published page: the hit camera stops at the hit and turns (branch `notes/camera`; choices in `PLAN.md`, "The hit camera stands still"), the Tu-95 breaks up sooner, the laser lets go of a target that is destroyed, a phone's
-  pause screen has RESUME in place of "Tap to continue", the foot of its throttle is truly idle, and a hard push at speed no longer breaks the Typhoon but is gentler (-1.8 g at 320 m/s, not -4.7; `physics.js`).
-- Bursts leave no crater and throw no light on the ground; the player's own wreck does not look burnt; the coaster and the range vehicle are the old plain shapes.
-- On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.
+- **The phone level is over its plan's download budget**: about 18.3 MB before ENTER (29.5 on the desktop level) against 18 with the sound in as well. Trim it or change the limit openly.
+- **Loading stands still for up to 6 s in one step on the GTX 1660** while every way through the picture is drawn once. The gauge does not move meanwhile. This is what the stop in the take-off was exchanged for.
+- MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL, the phone's RESUME, and LAUNCH INHIBITED for a bomb on the ground are proposals that nobody has approved.
+- Merging also changes the published page:
+  - the hit camera stops at the hit and turns after the target (choices in `PLAN.md`, "The hit camera stands still"), the Tu-95 breaks up sooner, and the laser lets go of a target that is destroyed;
+  - a pause or a lost context holds the hit camera; the kill message goes under a stop screen and when another weapon is followed; in the hit view only the watched target is marked;
+  - names and health ticks keep off the readouts, the weapon list and the phone's caps;
+  - P resumes; R from the pause screen takes the mouse; keys held at a restart count for nothing until let go; a bomb on the ground answers;
+  - on the phone only the buttons answer on the lost and landed screens, the pause screen has RESUME, and the foot of the throttle is truly idle;
+  - a lost aircraft stops within about 250 m, sinks at sea with its fire out, the readouts follow it, and the camera stays level and above the water. The charred skin, the thrown parts and the burnt ground are in the new picture only;
+  - landing hints follow what the aircraft is doing, whatever is left aboard;
+  - a hard push at speed no longer breaks the Typhoon but is gentler (-1.8 g at 320 m/s, not -4.7; `physics.js`).
+- The whole range vehicle is still the old plain shape. Its wreck and the coaster are new.
+- FLY AGAIN does not take the keyboard's focus on the lost screen, on purpose: a hand still on Space would press it.
 - A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
 - The Wyvern is left out of this page, as it has nothing for this light.
-- On the phone a target near the right edge can have its name behind the weapon caps.
 
 ### The three open bays, branch `notes/bays`
 

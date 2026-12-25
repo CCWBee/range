@@ -1,5 +1,4 @@
 // RANGE input: the keyboard map, the pointer lock, the mouse cursor and the pause state.
-// Spec: docs/specs/2026-09-06-range-v2.md sections 5.3 and 5.4.
 //
 // The lock is the single source of truth for whether the sim runs. A mousedown while unlocked only
 // asks for the lock and is never a gun event; leaving the lock (which is what Esc does, in the
@@ -27,6 +26,10 @@ export class Input {
   constructor(canvas) {
     this.canvas = canvas;
     this.keys = new Set();
+    // Every key under a finger, which a pause does not forget. `stale`: those that were already down when a
+    // sortie began, which do nothing in it until they are let go and pressed again.
+    this.down = new Set();
+    this.stale = new Set();
     this.cursor = new THREE.Vector2();
     this.gunHeld = false;
     this.paused = false;
@@ -88,11 +91,21 @@ export class Input {
   // The stop screen is answered: a new sortie, or the menu.
   restore() { this.released = false; this.stopScreen = false; }
 
+  // A new sortie takes no order from a key or button that was held in the last one.
+  letGo() {
+    this.stale = new Set(this.down);
+    this.keys.clear();
+    this.gunHeld = false;
+    this.zoomHeld = false;
+  }
+
   // Idempotent: calling it with the state it is already in does nothing.
   setPaused(value) {
     if (this.paused === value) return;
     this.paused = value;
+    // The weapon's view goes on after a pause if its key never came up; the aircraft's keys are pressed again.
     if (value) this.keys.clear();
+    else if (this.down.has('KeyU') && !this.stale.has('KeyU')) this.keys.add('KeyU');
     this.fire('pause', value);
   }
 
@@ -177,18 +190,25 @@ export class Input {
       if (flying && (HELD.has(event.code) || ACTIONS[event.code] || event.code === 'Tab' || event.altKey)) event.preventDefault();
       // Under a stop screen they still are, but for the buttons' own: with Ctrl held for the brakes, R is not a reload.
       else if (this.running && this.released && !this.paused && event.code !== 'Space' && (HELD.has(event.code) || ACTIONS[event.code])) event.preventDefault();
-      if (HELD.has(event.code)) this.keys.add(event.code);
+      this.down.add(event.code);
+      if (!event.repeat) this.stale.delete(event.code);
+      if (HELD.has(event.code) && !this.stale.has(event.code)) this.keys.add(event.code);
       if (event.repeat) return;
       if (!this.running) { if (event.code === 'Enter') this.fire('start'); return; }
       if (event.altKey && event.code === 'KeyX') { this.fire('seeker'); return; }
       // Escape is the browser leaving the pointer lock. It is not bound here, and pausing
       // happens through pointerlockchange so the two can never disagree.
       const action = ACTIONS[event.code];
-      if (action === 'pause') { this.setPaused(true); this.exitLock(); return; }
+      // The end screens have their own two buttons, and nothing is left to pause under them.
+      if (action === 'pause') {
+        if (this.stopScreen) return;
+        if (this.paused) this.requestLock(); else { this.setPaused(true); this.exitLock(); }
+        return;
+      }
       if (action) this.fire(action);
     });
-    window.addEventListener('keyup', (event) => this.keys.delete(event.code));
-    window.addEventListener('blur', () => { this.keys.clear(); this.gunHeld = false; this.zoomHeld = false; });
+    window.addEventListener('keyup', (event) => { for (const set of [this.keys, this.down, this.stale]) set.delete(event.code); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.down.clear(); this.gunHeld = false; this.zoomHeld = false; });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.running) { this.exitLock(); this.setPaused(true); }
     });

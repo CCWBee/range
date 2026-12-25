@@ -1,7 +1,7 @@
 // Behaviour checks for the connected sortie, independent of the graphics driver.
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { Flight, bombStep } from '../physics.js';
+import { Flight, bombStep, groundHeight } from '../physics.js';
 import { Instructor } from '../control.js';
 import { Input } from '../src/input.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
@@ -235,6 +235,24 @@ delete globalThis.window;delete globalThis.document;
   assert(effects.debris.length>0,'Detached debris should outlast the initial flash');
   assert(Number.isFinite(f.position.y)&&Number.isFinite(f.attitude.w));
   effects.reset();assert.equal(effects.playerWreck,null);
+  // How far it goes, on land and at sea, and what is left burning.
+  const fall=(x,z,y,v,down=30)=>{const g=airborne();effects.reset();g.position.set(x,y,z);g.velocity.set(v,-down,0);g.crash('impact');const from=g.position.clone(),seen=[];let first=0;
+    for(let i=0;i<1200;i++){effects.update(dt,g,null,i*dt);if(i===599)first=effects.fire.live.length;if(i%120===0)seen.push(Math.round(effects.playerWreck.velocity.length()));}
+    return{far:Math.hypot(g.position.x-from.x,g.position.z-from.z),y:g.position.y,burning:first,wreck:effects.playerWreck,up:Math.abs(g.basis().up.y),seen};};
+  const land=fall(-1000,-4200,groundHeight(-1000,-4200)+4,320),sea=fall(-9000,3000,JERSEY.seaLevel+4,300);
+  assert(groundHeight(-9000,3000)<JERSEY.seaLevel,'the second one is over the sea');
+  assert(land.far>60&&land.far<260&&land.wreck.velocity.length()<1,`stops within 260 m of a Mach 1 impact: ${land.far}, ${land.seen}`);
+  assert(land.burning>0&&land.up>.85,`and burns lying flat: ${land.burning}, ${land.up}`);
+  assert(sea.far<150&&sea.y<JERSEY.seaLevel-3,`stops sooner at sea and goes under: ${sea.far}, ${sea.y}`);
+  assert.equal(sea.burning,0,'with its fire out');
+  const steep=fall(-9000,3000,JERSEY.seaLevel+4,265,140);assert(steep.far<260&&steep.wreck.velocity.length()<3,`from a steep dive too: ${steep.far}, ${steep.seen}`);
+  effects.reset();
+  { // The view of it: level, over the sea, with the wreck in the picture, however the wreck lies.
+    const g=airborne(),chase=new ChaseCamera(16/9),{camera}=chase;g.position.set(-9000,JERSEY.seaLevel+3,3000);g.velocity.set(200,-120,60);g.attitude.setFromEuler(new THREE.Euler(-.4,-1.2,1.9,'YXZ'));chase.update(dt,g,null,true,true);g.crash('impact');
+    for(let i=0;i<900;i++){effects.update(dt,g,null,i*dt);chase.update(dt,g,null,true);assert(camera.position.y>JERSEY.seaLevel+2.5,'the eye stays over the water');
+      if(i>240){const p=g.position.clone().project(camera),right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);assert(Math.abs(p.x)<.4&&p.y<.5&&p.y>-.95&&p.z<1,`the wreck is in the picture: ${p.toArray()}`);assert(Math.abs(right.y)<.02,'and the horizon is level');}}
+    g.reset();chase.update(dt,g,null,true,true);assert.equal(chase.wreckOffset,null);effects.reset();
+  }
   pass('player crash momentum, continued burning, debris and reset');
 }
 {

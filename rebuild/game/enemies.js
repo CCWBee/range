@@ -53,6 +53,7 @@ void main(){
  // Paint that has stood in the weather: streaks down it, rust in some of them, and dirt all over.
  float streak=.5+.5*noise(vec2(lp.x+lp.z,lp.y*.16)*1.9),dirt=.5+.3*noise(lp.xz*.4+lp.y*.6)+.2*noise(lp.xz*2.1-lp.y*1.7);c*=.36+.38*dirt+.16*streak;c=mix(c,vec3(.085,.04,.02),smoothstep(.62,.95,streak)*.55*step(.3,abs(ln.x)+abs(ln.z)));
  c=mix(c,charred,burnt);ao=shade.r;
+ if(embers>0.)own+=vec3(1.,.20,.025)*embers*.06*smoothstep(.25,.8,noise(lp.xz*4.3+lp.y*5.1)+.3*noise(lp.xz*13.))*(1.-smoothstep(.3,1.7,lp.y));
 #endif
  vec3 N=normalize(turn*n),G=normalize(turn*ln),R=reflect(V,N);float open_=ao*ao,facing=sat(-dot(V,N));
 #ifdef GLASS

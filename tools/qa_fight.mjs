@@ -16,7 +16,7 @@ const SCENES = {
   gun: { gun: true }, launch: { launch: true }, missile: { kill: 0, follow: [.4, 1.2, 2.2] },
   'kill-mig': { kill: 0, hold: true }, 'kill-bear': { kill: 1, hp: 10, hold: true }, 'kill-hind': { kill: 2, hold: true }, 'hurt-bear': { hurt: 1, off: [-60, 12, 70] },
   paveway: { bomb: 'pad', follow: [1.5, 5], hold: true }, 'bomb-ship': { bomb: 'ship', hold: true }, 'bomb-sea': { burst: 'sea', off: [-70, 14, 60] }, 'bomb-land': { burst: 'land', off: [-60, 12, 50] },
-  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: true }, takeoff: { ramp: true }, relit: { kill: 0, relight: true, hold: true },
+  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: [-900, 160, -2900] }, 'crash-sea': { crash: [3400, 60, -3500] }, takeoff: { ramp: true }, relit: { kill: 0, relight: true, hold: true },
 };
 const HELPERS = `
 var r = range, f = r.flight, V = r.camera.position.constructor, F = r.view.fight;
@@ -25,7 +25,7 @@ window.__watch = null;
 window.__draw = () => r.view.draw({ dt: 0, elapsed: 100, flight: f, camera: r.camera, stepped: false, lag: 0, hitFlash: 0 });
 var place = (p, d, speed) => { f.position.copy(p); f.velocity.copy(d).multiplyScalar(speed); f.attitude.setFromUnitVectors(new V(0, 0, -1), d); r.input.worldAim = d.clone(); r.aircraft.update(0, f); };
 // The free camera, kept beside something as it moves.
-var beside = (at, off, turn = null) => { window.__watch = () => { const o = new V(...off); if (turn) o.applyQuaternion(turn()); const p = at().clone().add(o), d = at().clone().sub(p).normalize(); r.input.devCamera = true; (r.input.devPosition ||= new V()).copy(p); r.input.devLook = { x: Math.atan2(-d.x, -d.z), y: Math.asin(d.y) }; }; };
+var beside = (at, off, turn = null) => { window.__watch = () => { const o = new V(...off); if (turn) o.applyQuaternion(turn()); const p = at().clone().add(o); p.y = Math.max(p.y, -74); const d = at().clone().sub(p).normalize(); r.input.devCamera = true; (r.input.devPosition ||= new V()).copy(p); r.input.devLook = { x: Math.atan2(-d.x, -d.z), y: Math.asin(d.y) }; }; };
 window.__arm = (s) => {
   window.__watch = null; if (r.input.running) r.returnToMenu(); r.touch?.enter(); r.stage(s.ramp ? 'takeoff' : 'cloud'); r.input.devCamera = false; r.input.devPosition = null; r.input.keys.clear(); r.input.gunHeld = false; r.input.virtualLock = true; r.input.setPaused(false);
   const E = r.engagement, air = E.airTargets, pad = r.targets.find((t) => !t.ship), ship = r.targets.find((t) => t.ship); if (s.elapsed) E.elapsed = s.elapsed;
@@ -36,7 +36,7 @@ window.__arm = (s) => {
   if (s.gun) { place(new V(-2200, 420, 900), new V(-.1, -.03, -1).normalize(), 210); f.throttle = f.spool = .8; __step(30); if (!s.idle) { r.input.gunHeld = true; r.input.keys.add('Space'); } return {}; }
   if (s.burst) { const p = s.burst === 'sea' ? new V(3400, -82.6, -4300) : new V(-1000, 0, -4120); place(p.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => p.clone().add(new V(0, 12, 0)), s.off); __step(90); window.__fire = () => { r.detonate('paveway', p.clone()); return true; }; return {}; }
   if (s.burnt) { window.__target = pad; place(pad.position.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => pad.position.clone().add(new V(0, 3, 0)), s.off); __step(60); r.detonate('paveway', pad.position.clone()); return {}; }
-  if (s.crash) { place(new V(-900, 160, -2900), new V(0, -.3, -1).normalize(), 190); beside(() => f.position.clone(), [-34, 14, 30]); return {}; }
+  if (s.crash) { place(new V(...s.crash), new V(0, -.3, -1).normalize(), 250); beside(() => f.position.clone(), [-34, 14, 30]); return {}; }
   if (s.ramp) return {};
   if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); Object.assign(E.laser, { active: true, target: t }); E.laser.point.copy(t.position).add(new V(0, 1, 0)); if (!s.idle) release('bomb', r.dropBomb); }
   else {
@@ -77,7 +77,7 @@ for (const [name, s] of Object.entries(SCENES)) {
     } else if (s.launch) { for (const k of [2, 6, 14, 30, 70]) { const v = await snap(k, `__step(${k})`); if (!v.flames || !v.missiles) fail(name, 'no missile and its motor are drawn'); } await time(name); } else if (s.burst || s.burnt) {
       if (s.burst) await g.run('__fire()'); let at = 0; for (const t of s.burst ? [.05, .2, .5, 1, 2, 3.5, 5] : [1, 6, 15, 30]) { await snap(t, `__step(${Math.round((t - at) * 60)})`, true); at = t; if (t === 1 || t === 6) await time(`${name} ${t}s`); }
     } else if (s.crash) {
-      const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900)__step();return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 20, 60, 180]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
+      const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900){f.velocity.y=Math.min(f.velocity.y,-70);__step();}return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 14, 30, 60, 120, 240]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
     } else if (s.ramp) { await snap('a', '__step(20)'); await time(name); } else {
       let flown = 0; for (const t of s.follow || []) { const v = await snap('fly' + t, `__step(${Math.round((t - flown) * 60)})`); flown = t; if (!v.following) fail(name, 'the weapon camera does not follow'); if (v.cuts > 6) fail(name, `the picture started afresh ${v.cuts} times`); if (!(s.bomb ? v.bombs : v.missiles)) fail(name, 'the weapon is not drawn'); if (s.kill != null) await time(`${name} in flight ${t}s`); }
       if (s.hold) {

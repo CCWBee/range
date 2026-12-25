@@ -1,6 +1,6 @@
 // RANGE aircraft: the Typhoon assembled from its parts, with every control surface, the gear and
 // its doors, the nozzles, the reheat plumes, the lights and the condensation driven from the flight
-// state. Spec: docs/specs/2026-09-06-range-v2.md section 5.6.
+// state.
 //
 // Moving parts come from the library's `pivots` table: the part is exported pivot-relative, so the
 // mesh sits at the pivot point and turns about the pivot axis. When the library has no pivots (the

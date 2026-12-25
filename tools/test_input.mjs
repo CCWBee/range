@@ -213,4 +213,51 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   pass('a stop screen gives the cursor back and takes the controls again when answered', {});
 }
 
+{
+  // A key held through a restart belongs to the sortie before it, repeats and all, until it is pressed again.
+  const { canvas, input, send } = stage();
+  input.running = true; document.pointerLockElement = canvas;
+  const flight = { onGround: true, throttle: 0, gearPosition: 1 };
+  send('keydown', { code: 'Space' }); send('keydown', { code: 'ShiftLeft' }); send('mousedown', { button: 0 });
+  assert(input.gunFiring() && input.commands(flight).throttle === 1);
+  input.letGo();
+  assert(!input.gunFiring() && input.commands(flight).throttle === 0, 'nothing is held in the new sortie');
+  for (let i = 0; i < 3; i++) { send('keydown', { code: 'Space', repeat: true }); send('keydown', { code: 'ShiftLeft', repeat: true }); }
+  assert(!input.gunFiring() && input.commands(flight).throttle === 0, 'nor once the keyboard repeats them');
+  send('keyup', { code: 'Space' }); send('keydown', { code: 'Space' });
+  assert(input.gunFiring(), 'pressed again, it fires'); assert.equal(input.commands(flight).throttle, 0, 'and the other still waits');
+  // A release the page never heard of, its window having lost the keyboard, does not cost the next press.
+  send('keydown', { code: 'ShiftLeft' });
+  assert.equal(input.commands(flight).throttle, 1);
+  pass('a new sortie takes no order from a key held in the last one', {});
+}
+
+{
+  // The weapon's view key goes on through a pause if it stays down, and not if it came up meanwhile.
+  const { canvas, input, send } = stage();
+  input.running = true; document.pointerLockElement = canvas;
+  for (const up of [false, true]) {
+    send('keydown', { code: 'KeyU' }); send('keydown', { code: 'ShiftLeft' });
+    input.setPaused(true); assert(!input.keys.has('KeyU'));
+    if (up) send('keyup', { code: 'KeyU' });
+    input.setPaused(false);
+    assert.equal(input.keys.has('KeyU'), !up); assert(!input.keys.has('ShiftLeft'), 'the aircraft\'s keys are pressed again');
+    send('keyup', { code: 'KeyU' }); send('keyup', { code: 'ShiftLeft' });
+  }
+  pass('the weapon\'s view key outlives a pause while it is held', {});
+}
+
+{
+  // P pauses and resumes, and has nothing to do under an end screen.
+  const { canvas, input, send } = stage();
+  let asked = 0; canvas.requestPointerLock = () => { asked++; document.pointerLockElement = canvas; send('pointerlockchange'); };
+  document.exitPointerLock = () => { document.pointerLockElement = null; send('pointerlockchange'); };
+  input.running = true; document.pointerLockElement = canvas;
+  send('keydown', { code: 'KeyP' }); assert(input.paused && !input.locked);
+  send('keydown', { code: 'KeyP' }); assert(!input.paused && input.locked && asked === 1);
+  input.release(); send('keydown', { code: 'KeyP' });
+  assert(!input.paused && !input.locked && asked === 1);
+  pass('P pauses, resumes, and leaves an end screen alone', {});
+}
+
 await import('./test_settings.mjs');

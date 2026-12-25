@@ -1,6 +1,5 @@
 // RANGE effects: bombs and their impact craters, the gun and its tracers, explosions and the smoke
 // that follows them, wheel spray and tyre smoke, and the range targets and their wrecks.
-// Spec: docs/specs/2026-09-06-range-v2.md section 5.6.
 //
 // Everything that can be many at once is one instanced billboard mesh with a per-instance alpha,
 // so a busy frame still costs one draw call per effect class.
@@ -118,6 +117,7 @@ export class Effects {
     this.bombs = [];
     this.shots = [];
     this.blasts = [];
+    this.pits = [];
     this.targets = [];
     this.killEvents = [];
     this.hitFlash = 0;
@@ -234,6 +234,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
   }
 
   addCrater(position, size) {
+    this.pits.push({ position: position.clone(), size });
     // No crater on water: the sea bed is below a surface that writes no depth, so a disc there
     // showed through the sea as a permanent dark blot.
     if (this.craterCount >= 32 || terrainHeight(position.x, position.z) < JERSEY.seaLevel + 0.2) return;
@@ -444,6 +445,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
   }
 
   dropBomb(flight, aircraft) {
+    if (!flight.crashed && flight.onGround) this.engagement?.message('LAUNCH INHIBITED');
     if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
     const store=flight.spec.store, torpedo=store.torpedo;
     const index = flight.spec.bombs - flight.bombs;
@@ -581,20 +583,46 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       if (!this.playerWreck) {
         this.playerWreck = {position:flight.position,velocity:flight.wreckVelocity?.clone() || V3(),age:0};
         this.explosion(flight.position,1.3,this.playerWreck.velocity);
+        // Torn metal goes on ahead of it.
+        for(const p of this.debris.slice(-12))p.velocity.addScaledVector(this.playerWreck.velocity,-.45);
       }
       const wreck = this.playerWreck;
       wreck.age += dt;
       wreck.velocity.y -= 9.81 * dt;
       wreck.position.addScaledVector(wreck.velocity,dt);
-      const floor = groundHeight(wreck.position.x,wreck.position.z)+1;
-      if (wreck.position.y < floor) {
+      const ground = groundHeight(wreck.position.x,wreck.position.z), wet = ground < JERSEY.seaLevel;
+      const floor = wet ? JERSEY.seaLevel-.2 : ground+1;
+      if (!wreck.sinking && wreck.position.y < floor) {
+        // The first touch takes a good part of its speed, and it never leaps up again from a steep one.
+        if (!wreck.down) { wreck.velocity.x *= .7; wreck.velocity.z *= .7; }
+        wreck.down = true;
         wreck.position.y = floor;
-        wreck.velocity.y = Math.abs(wreck.velocity.y)*.12;
-        wreck.velocity.multiplyScalar(Math.exp(-dt*2.2));
+        wreck.velocity.y = Math.min(4,Math.abs(wreck.velocity.y)*.12);
       }
-      const spin = Math.min(1,wreck.velocity.length()/40);
+      wreck.wet = wet && wreck.position.y < floor+4;
+      // Once it is down it drags along the ground, small hops and all, and the sea stops it twice as soon.
+      const along = Math.hypot(wreck.velocity.x,wreck.velocity.z);
+      if (wreck.down && wreck.position.y < floor+4) {
+        const slow = Math.exp(-dt*(wreck.wet ? 2.8 : 1.5))*Math.max(0,1-dt*(wreck.wet ? 4 : 7)/Math.max(along,.01));
+        wreck.velocity.x *= slow; wreck.velocity.z *= slow;
+      }
+      if (wreck.wet && along > 20) {
+        wreck.spray = (wreck.spray ?? .1)+dt;
+        if (wreck.spray >= .16) { wreck.spray = 0; this.splash(wreck.position,Math.min(1,along/130)); }
+      }
+      if (wreck.wet && wreck.down && along < 12) wreck.sinking = true;
+      // It settles by the tail and is gone from sight in a few seconds.
+      if (wreck.sinking) wreck.velocity.y = -.8-Math.min(1.4,wreck.age*.12);
+      const spin = Math.min(1,along/40);
       flight.attitude.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(dt*.35*spin,dt*.2*spin,dt*.65*spin))).normalize();
-      this.burningTrail(wreck,wreck.velocity,dt);
+      // What lies on the ground lies on its belly or its back, near enough; it does not come to rest on its nose.
+      if (wreck.down && (along < 90 || wreck.sinking)) {
+        const {forward,up} = flight.basis(), yaw = Math.atan2(-forward.x,-forward.z);
+        const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(wreck.sinking ? .28 : .03,yaw,(up.y < 0 ? Math.PI : 0)+.16,'YXZ'));
+        flight.attitude.slerp(rest,1-Math.exp(-dt*(wreck.sinking ? .8 : 3))).normalize();
+      }
+      // The sea puts the fire out.
+      if (!wreck.wet) this.burningTrail(wreck,wreck.velocity,dt);
     }
     // Bombs: the mesh points along its velocity, so a fin-stabilised bomb noses over as it falls.
     for (let i = this.bombs.length - 1; i >= 0; i--) {
@@ -827,6 +855,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.spray.clear();
     this.tracerMesh.count = 0;
     this.craterCount = 0;
+    this.pits.length = 0;
     this.craterMesh.count = 0;
     this.rangeHit = 0;
     this.bombsSpent = false;
