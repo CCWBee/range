@@ -19,7 +19,7 @@ Sources and estimates are in each module and in the pack's head. No published he
 ## Working choices
 
 - **Levels.** Near is drawn in full. The middle and far levels share one plain shape (`AWAY`), because a phone has only those two and 170 KB for all of them.
-  So on a phone the battlements of Mont Orgueil, the embrasures and most dark windows are missing at any distance; lit windows, floodlights, chimneys, paint and outlines are there.
+  So on a phone the embrasures and most dark windows are missing at any distance, and Mont Orgueil's battlements are large single blocks (`teeth()`); lit windows, floodlights, chimneys, paint and outlines are there.
 - **Weight.** `thrift()` drops the surface coordinates of rock, metal and glass and rounds those of grass, which about halves what these shapes weigh. The page's material uses none for rock.
 - **Crags.** Mont Orgueil and the castle's keep stand on their own rock, as the drawn ground is far too low there. Elsewhere rock is only as wide as the footing.
 - **The breakwater's lamps.** The survey says its lamps are already drawn. They are not: the lamp table has none there, and the ones it means are Gorey Pier's. The breakwater brings its own.
@@ -34,7 +34,7 @@ Gorey Pier and the breakwater, whose feet are in the tide.
 
 ## Faults known
 
-- On a phone, battlements and most dark windows are missing, as above. The phone pack is 169.7 KB of 170: a new middle or far shape needs another taken out.
+- On a phone, embrasures and most dark windows are missing, as above. The phone pack is 169.8 KB of 170: a new middle or far shape needs another taken out.
 - The drawn coast beside Archirondel Tower is a straight-edged wedge of grass with trees on it. It is the ground's own, so it is for the shore work.
 - The rocks along St Catherine's Breakwater are the ground's and the rock pack's; in life the mound is mostly under water. The same goes for the bare rock at the end of Gorey Pier.
 - `towers.py` draws its full-sided near drum at the far level; these modules work round it.

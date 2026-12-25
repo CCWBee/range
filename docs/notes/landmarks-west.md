@@ -13,6 +13,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 | First, Beaumont, St Brelade's, Ouaisné towers | `bay_towers.py` | the shared round tower with two rows of square loopholes; Ouaisné in red and white to seaward |
 | Kempt and Lewis towers | `martellos.py` | the shared Martello drum, each with its concrete house |
 | La Tour de Vinde, MP1 | `noirmont.py` | black and white tower with its platform and light, on its rock; concrete watch tower with four slits and its stair block |
+| St Aubin's Harbour | `aubin_harbour.py` | the two granite piers on their mapped lines, level decks, a parapet to the weather side, timber fenders |
 | Portelet Tower | `portelet.py` | the small drum on a green mound with rock sides |
 | La Corbière watch tower (MP2) | `mp2.py` | concrete drum with slits, gallery, lit glazed room, red mast |
 | Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 23 mapped outlines that the town had as houses of two storeys |

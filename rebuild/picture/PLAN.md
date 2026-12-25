@@ -634,7 +634,7 @@ St Ouen's, St Brelade's and St Aubin's bays are sand and have no invented ledges
   the water and some 100 m long.
 - The beach runs out at the survey's own slope under the water. Where the survey's own box of sand ends short of the shore, the same slope is drawn on. The flight model's ground is unchanged.
 - The shore map's openness is multiplied for each bay (`swell`): up to the full sea on St Ouen's, .78 on St Brelade's and .72 on St Aubin's. The sea shader lays its lines of breakers out to 240 m where the shore is wholly open, and draws
-  them lower where it is not. Water over sand is a little paler towards the beach. Sand on any other coast gets the same shader.
+  them lower where it is not. Water over sand is a little paler towards the beach. Only the three bays have it (`OPEN_BAYS` in `sea.js`, faded over 200 m); every other coast keeps the water it had.
 - Round an island in a bay the shore map says rock for 130 to 200 m, and 245 to 310 m round La Rocco, or the sand's lines of breakers would ring it.
 - `node tools/test_bays.mjs` (chained) reads the shipped heights at every level and the loose rock, and fails on rock above low water inside a bay that belongs to nothing mapped. It passes over the first 8 m from the mapped
   waterline, the foot of a cliff, and a sandy slope. `python tools/test_bays.py` reads the shore maps the same way. Both take a folder, and both fail on the data before this change. St Brelade's edge crosses the sand just short of islet 614255015, so the foot of the western headland beyond it keeps its ledges.
@@ -876,7 +876,7 @@ What stands on it, with each builder's choices, sources and estimates: `docs/not
 What was chosen here is the joining agent's working choice, open to change.
 
 - **The two forts in St Aubin's Bay have water round them.** With the ledges gone, the beach some 100 m wide that the survey lays round any shore showed from the air as a bare slab several times the size of the rock on the map. `moat()` in `tools/picture_bays.py` takes the ground down
-  to 5 m under the sea from 40 m off the outline of ways 2957283 and 2957292. 25 tiles and `shore_far.webp` changed; nothing else did. Elizabeth Castle's side towards the harbour is outside the bay's edge and keeps its flat, so the Hermitage still stands on one.
+  to 5 m under the sea from 40 m off the outline of ways 2957283 and 2957292. 25 tiles and `shore_far.webp` changed; nothing else did. The castle's other side was done after the review, below.
 - **Both landmark packs were built on that ground.** Every landmark by the bays was looked at on the page: none floats and none is buried.
 - **A new sortie forgets that the last hold ran out** (`MunitionCamera.reset`). The two branches met badly here: with the key still down from the last hold, the first weapon of the next sortie was not followed. `tools/test_hit_camera.mjs` fails on that without the reset.
 - `tools/qa_download.mjs --out DIR [--over DIR]` weighs what each level loads before ENTER, by kind. `--over` on it, on `qa_holds.mjs` and on `picture_shots.mjs` serves an earlier version's files in place of these, so that both are measured by one tool in one job.
@@ -899,6 +899,23 @@ On the GTX 1660 against `77ab226`, in one job each, medians of 200 frames in ms,
 
 - **Landmarks take the sky as matt stone.** Fort Regent close by was 0.7 ms slower at first (10.4). Half a dozen parts of its shader were taken out one at a time and none paid for it alone; the light all solid things share did, as it looks up a mirror's lobe. Weathered stone hardly has one, so `matt()` in `landmarks.js` leaves it out. The pictures differ by 0.3 of 255 on the mean. A pass that lays down depth first won a third of a millisecond without that and nothing with it, so it was left out.
 - The phone level at 1266 x 585 was timed before that change. One version's own runs differ by up to 3 ms there, as the card drops its clock, so the medians (4.4 to 8.3 before and now) show no change either way.
+
+### The bays and landmarks after their review
+
+Working choices, all open to change by eye.
+
+- **The two shore maps are one.** The near map measured the way to land inside its own square only, so the shallow water ended on a ruled line at z -1000. `shore()` now works 400 m past each side and crops, and `shoreAt` blends the two maps over
+  about 100 m. `tools/test_bays.py` compares them along the border: 9.7% of it was over 30 m out, 244 m at the worst; now 1.1% and 80 m, in inlets the coarse map cannot hold.
+- **The slab off the marina** lay inside the bay's edge, not in a strip beyond it: the beach was laid against the harbour walls too, and the old check lets sand stand there. `deep` in `tools/bays.json` marks the water before those walls, where nothing may stand above low water.
+- **St Aubin's Harbour** has a level bed 2 m above low water, running out as one beach, and no broken rock within the piers (`haven`). The piers are two granite walls on their mapped lines with a level deck 5.2 m above the sea and a parapet on the weather side
+  (`tools/landmarks/sites/aubin_harbour.py`); the heights are estimates. The bed is dry, as the tide is low everywhere else in the bay.
+- **The Hermitage** is bare rock with its chapel clear on top, and the breakwater follows the map: to the rock from the castle and on beyond it to its head. Water goes round the castle's rock on that side too. Two houses the map has beside the chapel are left out.
+- **On the phone** Mont Orgueil has its battlements as large single blocks, and grass only inside its walls, since a face there is wide enough for a green wedge. Portelet's green top is a low cap. The room came from the round head of St Catherine's Breakwater and from
+  coarser rock banks at Fort Regent, Elizabeth Castle and Mont Orgueil, all of them middle and far shapes.
+- **Plants whose ground was taken away** go with it. `picture_place.py` now does this itself; 32 stood in the air or the water.
+- **The hit camera's lens** closes further on an aircraft that is hurt and flies on, by how far it has gone: a Tu-95 ends at .69 of the picture's width where it was .38. The eye still does not move. `tools/test_hit_camera.mjs` asks for .6.
+
+Times on the GTX 1660: being taken.
 
 ### After a stranger's play-through
 
