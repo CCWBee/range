@@ -915,7 +915,9 @@ Working choices, all open to change by eye.
 - **Plants whose ground was taken away** go with it. `picture_place.py` now does this itself; 32 stood in the air or the water.
 - **The hit camera's lens** closes further on an aircraft that is hurt and flies on, by how far it has gone: a Tu-95 ends at .69 of the picture's width where it was .38. The eye still does not move. `tools/test_hit_camera.mjs` asks for .6.
 
-Times on the GTX 1660: being taken.
+Medians on the GTX 1660 in one job, two runs of `7ba16e2` and two of this, in ms. Desktop level: take-off 14.0, 14.0 and now 14.1, 14.1; landing 12.5, 12.6 and 12.6, 12.7; St Ouen's low 8.7, 8.8 and 8.8, 8.8; St Brelade's 10.1, 10.1 and 10.3, 10.3;
+St Aubin's 9.1, 9.1 and 9.1, 9.2; its harbour 9.4, 9.5 and 9.3, 9.3; Elizabeth Castle 9.8 in all four; Mont Orgueil 7.9, 8.0 and 7.9, 8.0. **The Hermitage close by costs more, 9.9, 10.0 and now 10.7, 10.7**, as sea has taken the place of a dry flat. On the phone level that view is 7.6 and now 8.0 to 8.1; the others
+are within 0.4 of each other. Before ENTER the page loads 29.6 MB on the desktop level and 18.0 MB on the phone's.
 
 ### After a stranger's play-through
 

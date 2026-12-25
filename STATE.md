@@ -8,25 +8,30 @@
 that the new page never drew now stand on it. Joined: `notes/camera` `aa382f3`, `notes/bays` `aee02e4`, `notes/landmarks` `7d59292`, `notes/landmarks-b` `8b2e03a`, `rebuild/game` `c2ff188`. Not pushed.
 Choices, times and downloads: `rebuild/picture/PLAN.md`, "The three notes joined" and the sections it follows. Before and after sheets of every kill, bay and landmark are in `out/notes/` of the worktree (not kept by git).
 
-Checked through the oracle, on the final code unless a commit is named:
+A review then found three faults in the bays and four lesser ones; all are fixed. What was chosen: `rebuild/picture/PLAN.md`, "The bays and landmarks after their review". `out/notes/review-*.jpg` shows before and after.
 
-- The node chain, every line PASS, with `test_bays.mjs`, `test_landmarks.mjs` and `test_hit_camera.mjs` in it; `python tools/test_bays.py` here. The stop screens on both published pages.
-- The hit camera at `5e5721d` (its code has not changed since): 14 holds a level on the new page and 8 kinds of target on each published page. The eye moves 0 m after its stop; the camera before moved 25 to 730 m. `qa_fight` on both levels there too, `qa_awkward` and `qa_game` on both levels.
-- The played sortie: all 66 checks on the desktop level. **On the phone level 63 of 64**: a stop of 304 to 874 ms in the first take-off (GTX 1660) fails the 250 ms line. `rebuild/game` without this work does the same, 780 ms, see below.
-- Times against `77ab226` on the GTX 1660: no view is slower.
+Checked through the oracle. The last commit that changes the game is `8586473`:
+
+- The node chain, every line PASS; `python tools/test_bays.py` here. Both bay tests now fail on the ground and maps as they were, and the hit camera's test fails on the lens as it was.
+- The hit camera: 14 holds a level on the new page and `qa_hit_camera` on both published pages. The eye moves 0 m after its stop.
+- The played sortie on the GTX 1660: all 64 checks on the phone level; **65 of 66 on the desktop level**, where a stop of 596 ms in the first take-off fails the 250 ms line. `7ba16e2` does the same there, see below. First runs on laptops with other work on them, at 13 frames a second, failed two checks more on the desktop level (a turn not made in 90 s, a view given back at 1.46 s) and the take-off on the phone level; the full runs on the GTX 1660 passed those.
+- Times against `7ba16e2` on the GTX 1660: level, but for the Hermitage close by, 0.7 ms dearer.
 - Every bay and landmark was looked at on both levels, before and after.
+- Not run again since `7ba16e2`: `qa_fight`, `qa_awkward`, `qa_game`, `qa_panel` and the stop screens.
 
 **Next:** merge into `rebuild/game`, then the two steps under that branch below.
 
 Open:
 
-- **A stop in the first take-off on the phone level** when the page is the first one of a job on the GTX 1660: four of five such runs with this work (304 to 874 ms), and the one run of `rebuild/game` at `c2ff188` without it (780 ms). Of the eight runs that came second or later in a job, three with this work and five without, none was over 221 ms. So it is not from this work, and it may be something the machine keeps after the first page. The cause was not found. `node tools/qa_sortie.mjs --tier phone --parts vehicle` prints when each stop came; `--over` plays an earlier version.
+- **A stop in the first take-off, now and then, on both levels** (GTX 1660), 300 to 870 ms, and not from this work: on the desktop level 2 of 3 runs of this and 1 of 3 of `7ba16e2` had it (596, 678; 678), in any order within a job; on the phone level 0 of 1 now and 1 of 1 at `7ba16e2` (866), and `rebuild/game` at `c2ff188` has had 780. In one of two plain runs of `tools/probe_takeoff.mjs` it was a single frame of 593 ms, 584 of them inside the page's own drawing, standing still at full power, with no shader, pass or drawing size added. So the next look is at what waits inside one draw call, not at a late shader. `node tools/qa_sortie.mjs --parts vehicle` prints when each stop came; `--over` plays an earlier version.
 - The bays' ends, La Rocco's rock (the map has the tower but no rock) and the heights of Mont Orgueil, Elizabeth Castle and Fort Regent are estimates for the owner's eye. First Tower and St Brelade's Tower are the shared shape at the mapped width, as no photograph was found.
 - Merging changes the hit camera on both published pages too.
 - `tools/test_fight.mjs` failed once in 14 runs on `notes/camera`, on the earth thrown up by a Paveway (line 59). The cause was not found; it has passed in every chain since.
-- A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on. A hurt Tu-95 flying straight away is seen through its own smoke for the last second or two.
-- The phone's landmark packs are full (165 and 170 KB of 170 a side): anything added needs something taken out. On that level Mont Orgueil has no battlements.
-- The coast beside Archirondel Tower is a straight-edged wedge of grass, and rock the map does not have still crowds St Catherine's Breakwater, the end of Gorey Pier and the harbour side of Elizabeth Castle. They are outside the three bays.
+- A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on. A hurt Tu-95 flying straight away is behind its own smoke at about 2.6 seconds and clear of it by the end.
+- The phone's landmark packs are full (166.7 and 169.8 KB of 170 a side): anything added needs something taken out. The kinds of room already taken are listed in PLAN.md.
+- The coast beside Archirondel Tower is a straight-edged wedge of grass, and rock the map does not have still crowds St Catherine's Breakwater and the end of Gorey Pier. They are outside the three bays.
+- Plain close by: the quay of St Aubin's Fort, and the pattern of the rock under Mont Orgueil. The piers' heights at St Aubin's Harbour are estimates.
+- The green shallows are kept to the three bays. Whether the owner would like them on every sandy coast has not been asked.
 - To paint the ground again: `out/bake` in this worktree (not kept by git; `notes/bays` has the same in `out/bake_bays`), then both landmark packs.
 
 ### The game in the rebuilt picture, branch `rebuild/game`
