@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 
 export const PORT = 8737, LIFE = 60 * 60 * 1000;
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FOLDERS = ['rebuild/phone-test', 'rebuild/game', 'rebuild/picture', 'rebuild/shared', 'vendor', 'src'], FILES = ['physics.js', 'control.js', 'assets/icon/favicon.svg', 'assets/icon/apple-touch-icon.png', 'assets/library.json', 'assets/library.bin'];
+const FOLDERS = ['rebuild/phone-test', 'rebuild/picture', 'rebuild/shared', 'vendor', 'src'], FILES = ['physics.js', 'control.js', 'assets/icon/favicon.svg'];
 // What may be sent, and as what. Notes, scripts and anything else lying in those folders are not on the list.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.bin': 'application/octet-stream', '.tile': 'application/octet-stream', '.gz': 'application/octet-stream' };
 const SQUEEZED = new Set(['.html', '.js', '.mjs', '.json', '.svg', '.bin']);

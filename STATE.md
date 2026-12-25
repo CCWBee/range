@@ -14,6 +14,7 @@ Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/g
 - The page still fetches the old packed library (4.2 MB of its transfer) only for the shapes the simulation reads. It goes when the new models are in.
 - The Wyvern is left out of this page, as it has nothing for this light. The pause screen still says CHANGE AIRCRAFT there, which has nothing to change to: for `rebuild/game-panel`.
 - The pace and drawing size have run on desktop cards only, never on a phone.
+- `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep `assets/` off the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
 
 Checked on `8302124` (only documents changed after it), 24 and 25 December 2026: the flight chain passes. `tools/qa_game.mjs` passes on both levels on the GTX 1660 with no console error: take-off by
 keys and by touch, gun, a bomb off its wing, pause, resume, the context lost while paused and twice over in flight, a new window size, a new sortie, the menu and the other level.

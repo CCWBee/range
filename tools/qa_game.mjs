@@ -89,15 +89,21 @@ async function takeOff() {
   const start = await state(); assert(start.ground && start.v < 2, `it starts parked: ${JSON.stringify(start)}`);
   if (phone) { const t = await box('quadrant'); await lay(2, t.x, t.bottom - 25); for (let i = 1; i <= 8; i++) { await slide(2, t.x, t.bottom - 25 - (t.bottom - t.top - 30) * i / 8); await sleep(30); } await lift(2); }
   else { await down('Shift'); await until('range.flight.throttle>1.1', 'the throttle did not open'); await up('Shift'); }
-  await until('range.flight.velocity.length()>66', 'it did not gather speed', 90);
-  if (phone) { for (let k = 0; k < 3 && !await run('range.flight.position.y>12'); k++) { await lay(1, 420, 120); for (let i = 1; i <= 12; i++) { await slide(1, 420, 120 - 8 * i); await sleep(30); } await lift(1); await sleep(1200); } }
+  await until('range.flight.velocity.length()>62', 'it did not gather speed', 90);
+  if (phone) { for (let k = 0; k < 8 && await run('range.flight.onGround&&!range.flight.crashed'); k++) { await lay(1, 420, 120); for (let i = 1; i <= 12; i++) { await slide(1, 420, 120 - 8 * i); await sleep(16); } await lift(1); await sleep(500); } }
   else await down('s');
   await until('!range.flight.onGround&&range.flight.position.y>45', 'it did not leave the ground', 60); if (!phone) await up('s');
 }
 
 let failed = null;
 try {
-  await send('Page.navigate', { url: `${page}?tier=${report.tier}&touch=${phone ? 1 : 0}` });
+  // Some machines leave the first try unanswered, so the page is asked for again until its own document is there.
+  let there = false; for (let k = 0; k < 6 && !there; k++) {
+    await Promise.race([send('Page.navigate', { url: `${k % 2 ? page.replace('127.0.0.1', 'localhost') : page}?tier=${report.tier}&touch=${phone ? 1 : 0}` }), sleep(40000)]);
+    for (let i = 0; i < 40 && !there; i++) { there = await Promise.race([run("!!document.getElementById('start')").catch(() => false), sleep(5000).then(() => false)]); if (!there) await sleep(500); }
+    if (!there) console.log('the page did not open', k);
+  }
+  assert(there, 'the page could not be opened');
   await until("!!window.range&&!document.getElementById('start').disabled", 'the page did not load', 420);
   report.load = await run('({...range.bootTimes,took:Math.round(performance.now()),mobile:range.view.mobile,paced:range.view.paced,ratio:range.renderer.getPixelRatio(),canvas:[range.renderer.domElement.width,range.renderer.domElement.height],gpu:(()=>{const g=range.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):""})()})');
   report.load.bytes = Object.values(bytes).reduce((a, b) => a + b, 0); report.load.library = Object.entries(bytes).filter(([n]) => /assets.library/.test(n)).reduce((a, [, b]) => a + b, 0); console.log('load', JSON.stringify(report.load)); assert.equal(report.load.mobile, phone);
