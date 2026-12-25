@@ -18,7 +18,8 @@ const SCENES = {
 const TIMES = [.02, .1, .2, .3, .4, .55, .7, .9, 1.15, 1.45, 1.8, 2.2, 2.6, 3, 3.45, 3.95];
 const HELPERS = `
 var r = range, f = r.flight, V = r.camera.position.constructor;
-window.__draw = () => r.view.draw({ dt: 0, elapsed: 100, flight: f, camera: r.camera, stepped: false, lag: 0, hitFlash: 0 });
+// A picture taken with the clock stopped is not a frame of the flight, so the view's memory of the last one is put back.
+window.__draw = () => { const seen = r.view.seen; r.view.draw({ dt: 0, elapsed: 100, flight: f, camera: r.camera, stepped: false, lag: 0, hitFlash: 0 }); r.view.seen = seen; };
 var place = (p, d, speed) => { f.position.copy(p); f.velocity.copy(d).multiplyScalar(speed); f.attitude.setFromUnitVectors(new V(0, 0, -1), d); r.input.worldAim = d.clone(); r.aircraft.update(0, f); };
 window.__cuts = 0; { const cut = r.view.picture.cut; r.view.picture.cut = () => { window.__cuts++; cut(); }; }
 window.__arm = (s) => {
@@ -38,10 +39,11 @@ window.__arm = (s) => {
     if (s.stray) r.effects.lastMunition.target = null;
   }
   window.__weapon = r.effects.lastMunition; if (!window.__weapon) throw new Error('nothing released: ' + E.notice); window.__target = s.wide || s.stray ? null : t; window.__floor = s.wide ? t.position.y : null;
-  window.__held = 0; window.__log = []; window.__stop = null; return true;
+  window.__paused = 0; window.__held = 0; window.__log = []; window.__stop = null; return true;
 };
 window.__near = () => { const w = __weapon, at = __target ? __target.position : null, d = at ? w.position.distanceTo(at) : 1e9, down = w.velocity.y < 0 ? (w.position.y - (__floor ?? -82.6)) / -w.velocity.y : 1e9; return w.expired || d < 330 || down < .6; };
 window.__step = () => {
+  if (!r.touch) r.input.keys.add('KeyU'); if (r.input.paused) { window.__paused = (window.__paused || 0) + 1; r.input.setPaused(false); }
   r.renderOnce(1 / ${hz}); const w = __weapon; if (!w.expired) return; if (!r.followingMunition) return;
   __held += 1 / ${hz}; const c = r.camera; let move = 0; if (__held >= .45) { __stop ||= c.position.clone(); move = c.position.distanceTo(__stop); }
   const at = (__target ? __target.position : w.strike.position), p = at.clone().project(c);
@@ -63,13 +65,13 @@ for (const [name, s] of Object.entries(SCENES)) {
     for (let k = 0; k < 30 && !await g.run('!!__weapon.expired'); k++) { const file = `${name}-a${String(k).padStart(2, '0')}.jpg`; frames.push({ file, ...await shot(file), before: true }); await g.run('(()=>{for(let i=0;i<5&&!__weapon.expired;i++)__step();return 1})()'); }
     const built = await g.run('(()=>{window.__built=new Set(r.renderer.info.programs);return 1})()'), limit = s.wide || s.stray ? 1 : 4;
     for (const [i, t] of TIMES.entries()) { if (t > limit) break; await g.run(`(()=>{__to(${t});return 1})()`); await settle(2); const file = `${name}-h${String(i).padStart(2, '0')}.jpg`; frames.push({ file, ...await shot(file) }); }
-    const end = await g.run('(()=>{let n=0;while(r.followingMunition&&n++<600)__step();return {held:__held,log:__log,hit:__weapon.strike?.target?.name??(__weapon.strike?.target?"ground":null),mine:__target?__weapon.strike?.target===__target:!__weapon.strike?.target,dead:!!__target?.destroyed}})()');
+    const end = await g.run('(()=>{let n=0;while(r.followingMunition&&n++<600)__step();return {held:__held,paused:__paused,log:__log,hit:__weapon.strike?.target?.name??(__weapon.strike?.target?"ground":null),mine:__target?__weapon.strike?.target===__target:!__weapon.strike?.target,dead:!!__target?.destroyed}})()');
     const late = built && await g.run('r.renderer.info.programs.filter(p=>!__built.has(p)).length'), moved = Math.max(...end.log.map((l) => l[1])), off = Math.max(...end.log.map((l) => l[2])), cuts = Math.max(...end.log.map((l) => l[5]));
     let opened = 0, least = 1e9; if (s.air != null) for (const l of end.log) { least = Math.min(least, l[3]); opened = Math.max(opened, l[3] / least - 1); }
     if (opened > .02) fail(name, `the lens opened again by ${(opened * 100).toFixed(0)} per cent`);
     if (!end.mine || (!s.lives && !!__dead(s) !== end.dead)) fail(name, `it hit ${end.hit}, destroyed ${end.dead}`);
     if (Math.abs(end.held - limit) > .05) fail(name, `held ${end.held.toFixed(2)} s`); if (moved > .05) fail(name, `the eye moved ${moved} m after it stopped`); if (off > .5) fail(name, `the target went ${off} off the middle`); if (cuts) fail(name, `the picture started afresh ${cuts} times`); if (late) fail(name, `${late} shaders built late`);
-    report.scenes[name] = { frames, moved, off, cuts, late, held: +end.held.toFixed(2), log: end.log }; console.log(name, JSON.stringify({ moved, off, cuts, late, opened: +opened.toFixed(3), held: +end.held.toFixed(2), dead: end.dead, lens: end.log.filter((l, i) => i % 24 === 0).map((l) => [l[0], l[3], l[4]]) }));
+    report.scenes[name] = { frames, moved, off, cuts, late, held: +end.held.toFixed(2), log: end.log }; console.log(name, JSON.stringify({ moved, off, cuts, late, opened: +opened.toFixed(3), held: +end.held.toFixed(2), paused: end.paused, dead: end.dead, lens: end.log.filter((l, i) => i % 24 === 0).map((l) => [l[0], l[3], l[4]]) }));
   } catch (e) { fail(name, String(e.stack || e).slice(0, 600)); }
   writeFileSync(path.join(out, 'report.json'), JSON.stringify(report));
 }
