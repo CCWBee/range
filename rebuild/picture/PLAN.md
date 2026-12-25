@@ -701,6 +701,31 @@ Built to step 1 of `docs/specs/2026-12-24-phone-version.md`; `tools/test_pace.mj
 - `?pace=off` still counts refreshes and only drops the cap. The staging and measuring calls (`range.tick`, `renderOnce`) draw on every call.
 - None of it has run on a phone.
 
+### The panel: HUD, marks, screens and settings (`rebuild/game-panel`)
+
+Working choices of the agent that built it, open to change:
+
+- **Two settings and no settings screen.** The pause screen has one slider, SENSITIVITY: how far the aircraft answers the hand, from half to double, for the mouse, for tilt and for a drag; the browser
+  remembers it. The start screen has a switch, HIGH DETAIL and LOW DETAIL, on a desktop only. It loads the page again, since the level is built in as it loads. A phone has no switch: the full level is far past its budget.
+  Both live in `rebuild/game/settings.js`; `src/touch.js` multiplies by `input.sensitivity`, which is 1 where nothing sets it, so the published game flies as before.
+- **MAIN MENU in place of CHANGE AIRCRAFT** where there is one aircraft (one line in `src/main.js`). The published game keeps its words.
+- **No target mark is faded.** At .64 the red words were lost on this sky. They are lighter, each letter has a thin dark edge, and the selected target has a heavier name and a thicker tick.
+- **The stall line** is the lock core and dims to .72 instead of .35, at which it could not be read over the runway (2.1 to 1).
+- **Marks go while any stop screen is up.** They drew through GRAPHICS LOST and GRAPHICS RESET.
+- **The loading screen is a still of the start view** (`rebuild/game/loading.webp`, 0.09 MB, from `tools/qa_panel.mjs --still`), framed as the camera frames it, so it fades into the same place. The old game's film was another
+  aircraft in another light, the title did not read on it, and it was 0.68 MB of a phone's download with its poster.
+
+What it costs, measured on the GTX 1660 with the whole panel shown against hidden by turns on a held frame, vertical sync off; each figure is the median of 1,192 frames, and each page ran twice in one job:
+
+| | Runway | Sky | In cloud |
+|---|---|---|---|
+| Full level, 1920 x 1080: whole panel, first run and second | .4, .4 ms | .8, .6 | .4, .3 |
+| the same on stage 1's page | .4, .3 | .7, 1.0 | .4, .3 |
+| Phone level, 844 x 390 at 1.5: whole panel | .6, .7 | 1.0, .8 | .7, .7 |
+| the same on stage 1's page | .6, .5 | .7, .8 | .6, .8 |
+
+Of that the script is .1 ms on the full level and .2 to .3 on the phone's. These changes add nothing that stands clear of the spread between two runs of one page, about .1 to .3 ms. The dark halo round the marks costs .1 ms or less.
+
 ### Take-off, measured again after the merges
 
 `text/ui` moved the control law and `rebuild/whole` moved the nose wheel's contact from 4.35 to 3.24 m ahead, under the drawn one. Each parent and the merge were flown with one probe.

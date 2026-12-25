@@ -36,6 +36,7 @@ thesis, tokens and the primitive registry.
 - The shell and its view: `src/main.js` owns the clock, controls, screens and lost-context steps, and all drawing goes through `View` (`src/view.js`: the
   published renderer's `World`, `Aircraft`, `Post`, shadow maps and shader warm-up). `rebuild/game/index.html` runs the same shell over the rebuilt picture: its
   import map puts `rebuild/game/view.js` in the place of `src/view.js`. The members, and who owns which file, are in `rebuild/picture/PLAN.md`, "The game in this picture".
+  `rebuild/game/settings.js` holds that page's settings: how far the aircraft answers the hand (`input.sensitivity`, 1 on the published page) and the level.
   `rebuild/picture/picture.js` is the picture with no page in it; `rebuild/picture/main.js` is the page with the fixed poses.
 - `src/pace.js`: a phone's even thirty draws a second and the drawing size that follows the work. Only a view with `paced` uses it, which is the
   rebuilt picture's phone level; the published game keeps `src/quality.js`. `?size=1.5` holds a size, `?pace=off` draws on every refresh.
@@ -211,6 +212,9 @@ no pill labels, no decorative dots, no emoji icons.
 - The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
   `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
+- The new page's screens: `node tools/qa_panel.mjs --out DIR` photographs every screen at 1920 x 1080, 1440 x 810 and 844 x 390 over the runway, the sky and cloud,
+  presses every control and fails on text over text, text off its box, a console error or a missing file; then `python tools/contrast.py DIR` here. `--still` takes the picture
+  `rebuild/game/loading.webp` is made from (take it again if the start view changes); `--time` weighs the panel shown against hidden. Through the oracle only.
 - Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
   keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge

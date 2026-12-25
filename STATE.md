@@ -12,7 +12,8 @@ Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/g
 
 - Nothing of the fight is drawn: no tracer, missile, falling bomb, burst, fire, wreck, enemy or target. It all happens, with its sound and its marks. `rebuild/game/fight.js` is the stub.
 - The page still fetches the old packed library (4.2 MB of its transfer) only for the shapes the simulation reads. It goes when the new models are in.
-- The Wyvern is left out of this page, as it has nothing for this light. The pause screen still says CHANGE AIRCRAFT there, which has nothing to change to: for `rebuild/game-panel`.
+- The Wyvern is left out of this page, as it has nothing for this light. With one aircraft its stop screens say MAIN MENU.
+- The panel is built on `rebuild/game-panel` (settings, marks, loading still; choices and cost in PLAN.md, "The panel"). Its new words, MAIN MENU, SENSITIVITY, HIGH DETAIL and LOW DETAIL, are proposals that nobody has approved. Tilt, sound and Safari need a real phone.
 - The pace and drawing size have run on desktop cards only, never on a phone.
 - `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
 
