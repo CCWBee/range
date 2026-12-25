@@ -591,7 +591,9 @@ body.touch .switch+.switch{margin-top:-8px}
 /* touch:end */
 #killConfirmation{position:absolute;top:clamp(76px,18vh,150px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);text-align:center;font-size:clamp(20px,2.7vw,28px);font-weight:500;letter-spacing:.06em;color:#fff;line-height:1.2;isolation:isolate;pointer-events:none;text-shadow:0 1px 3px #100503}
 #killConfirmation::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#af332b;-webkit-text-stroke:4px #af332b;paint-order:stroke fill;text-shadow:0 1px 5px #160705}
+#killConfirmation.watching{top:26px}
 body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-weight:500}
+body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 /* Target marks stand on the open sky and on the lit slot under it, so their words are light, each letter with its own dark edge, and
    none of them is faded: the chosen target is told by a heavier name and a thicker tick. */
 .target-mark{opacity:1;fill:#f7c4b2;stroke:#ee8f7b}

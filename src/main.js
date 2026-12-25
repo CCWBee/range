@@ -188,6 +188,7 @@ function reset() {
   effects.reset();
   engagement.reset();
   aircraft.resetStores();
+  input.letGo();
   input.centreCursor();
   input.devCamera = false;
   input.devPosition = null;
@@ -198,6 +199,7 @@ function reset() {
   touch?.reset();
   input.setPaused(false);
   hud.reset();
+  hudTimer = .1;   // the readouts are written in the new sortie's first picture
   sim.reset();
   chase.update(1 / 60, flight, null, running, true);
 }
@@ -260,7 +262,7 @@ input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(fl
 input.on('missile',()=>{if(armed())engagement.launch(flight);});
 input.on('target',()=>{if(armed())engagement.select(flight,input.aimState);});
 input.on('laser',()=>{if(armed())engagement.designate(flight,input.aimState);});
-input.on('restart', () => { if (contextLost) return; if (input.released) flyAgain(); else reset(); });
+input.on('restart', () => { if (contextLost) return; if (input.locked) reset(); else flyAgain(); });
 input.on('help', () => hud.toggleHelp());
 input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); });
 
@@ -384,13 +386,8 @@ if (touch) {
   touch.on('pause', () => { if (running) input.setPaused(true); });
   touch.on('resume', () => { input.setPaused(false); audio.start(); });
   touch.on('notice', (text) => engagement.message(text));
-  // A tap once the sortie is over restarts it; true tells the layer the tap is spent.
-  touch.on('tap', () => {
-    if (contextLost) return true;
-    const over = flight.crashed || (flight.landed && flight.onGround && flight.velocity.length() < 4);
-    if (over) reset();
-    return over;
-  });
+  // Once the sortie is over only the end screen's buttons answer; true tells the layer the tap is spent.
+  touch.on('tap', () => contextLost || !!hud.end || flight.crashed);
 }
 $('helpToggle').onclick = () => hud.toggleHelp();
 // Hidden while the game is stopped (index.html), so it only ever pauses.
@@ -441,7 +438,7 @@ function drawFrame(dt, stepSim, aim) {
   // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
   const heldCap = weaponCap.update(dt) && !input.paused;
   munitionCamera.update(camera, heldCap ? weaponCap.weapon : effects.lastMunition,
-    input.keys.has('KeyU') || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed);
+    input.keys.has('KeyU') || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed, input.paused || contextLost);
   // The view has come back with the key still down: the mouse flies the aircraft again.
   input.weaponViewOver = munitionCamera.over;
   if (input.devCamera) {
@@ -463,7 +460,7 @@ function drawFrame(dt, stepSim, aim) {
     const detachedView = !!munitionCamera.target || input.devCamera;
     hud.updateMarkers(flight, camera, input, effects, detachedView);
     hud.updateEngagement(flight, camera, input, engagement, detachedView, munitionCamera.target, munitionCamera.watched);
-    hud.updateKillConfirmation(input.paused ? 0 : dt, effects);
+    hud.updateKillConfirmation(input.paused ? 0 : dt, effects, munitionCamera.target);
     if (touch?.active) touch.render(flight, effects, engagement);
   }
 

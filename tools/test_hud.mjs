@@ -176,6 +176,44 @@ try {
   assert(![...elements.values()].some((e) => /MUNITION VIEW|RELEASE/.test(e.text)), 'a held key is not announced to the hand holding it');
   input.keys.delete('KeyU');
   });
+  check('no mark is drawn over the screen\'s own print', () => {
+  const at = (x, y) => V3(x / WIDTH * 2 - 1, 1 - y / HEIGHT * 2, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(2500).add(camera.position);
+  const [a, b] = airTargets, mark = (t) => hud.targetMarks.get(t), shown = (g, i) => g.children[i].getAttribute('display') !== 'none';
+  const list = elements.get('systems') || document.getElementById('systems');
+  list.getBoundingClientRect = () => ({ left: 1300, right: 1560, top: 300, bottom: 420, width: 260, height: 120 });
+  hud.printedSize = ''; for (const t of airTargets) t.destroyed = false;
+  a.position.copy(at(1400, 380)); b.position.copy(at(1270, 360)); for (const t of airTargets) t._sightAt = undefined;
+  hud.updateEngagement(flight, camera, input, engagement, true, null);
+  assert.equal(mark(a).getAttribute('visibility'), 'hidden', 'over the list there is neither name nor health');
+  assert(mark(b).getAttribute('visibility') === 'visible' && !shown(mark(b), 1), 'beside it the health stays and the name gives way');
+  b.position.copy(at(900, 360)); b._sightAt = undefined; hud.updateEngagement(flight, camera, input, engagement, true, null);
+  assert(shown(mark(b), 1), 'and clear of it both are drawn');
+
+  // Following a weapon: its own target, then the hit with no words on it.
+  a.position.copy(at(700, 360)); a._sightAt = undefined;
+  const weapon = { target: a };
+  hud.updateEngagement(flight, camera, input, engagement, true, weapon, null);
+  assert(mark(a).getAttribute('visibility') === 'visible' && shown(mark(a), 1) && mark(b).getAttribute('visibility') === 'hidden', 'only the target it is going for');
+  weapon.strike = { target: a, position: a.position }; hud.updateEngagement(flight, camera, input, engagement, true, weapon, { target: a, point: a.position });
+  assert(mark(a).getAttribute('visibility') === 'visible' && !shown(mark(a), 1) && !shown(mark(a), 2), 'struck, it keeps its health and loses its name');
+  assert.equal(mark(b).getAttribute('visibility'), 'hidden');
+  hud.updateEngagement(flight, camera, input, engagement, true, { strike: { target: null, position: a.position } }, null);
+  assert(airTargets.every((t) => mark(t).getAttribute('visibility') === 'hidden'), 'a miss is watched with nothing marked');
+  hud.updateEngagement(flight, camera, input, engagement, true, null);
+  assert(shown(mark(a), 1) && mark(b).getAttribute('visibility') === 'visible', 'the map camera marks everything');
+  delete list.getBoundingClientRect; hud.printedSize = '';
+  });
+  check('the message of a kill is not on a stop screen and does not outlast its own weapon', () => {
+  const own = new Hud(), kill = elements.get('killConfirmation'), first = {}, second = {}, events = { killEvents: [] };
+  own.reset();
+  const show = (dt, followed) => { own.updateKillConfirmation(dt, events, followed); return !kill.hidden; };
+  assert(!show(.1, first)); events.killEvents.push({ kind: 'air' }); assert(show(.1, first), 'shown over its own hit');
+  assert(kill.classList.contains('watching'));
+  own.setStatus('PAUSED'); assert(!show(0, first), 'not over a stop screen'); own.setStatus(''); assert(show(.1, first), 'and it is back for the time it had left');
+  assert(show(.1, null), 'it stays when the view comes back'); assert(!kill.classList.contains('watching'));
+  assert(!show(.1, second), 'and goes when another weapon is followed');
+  events.killEvents.push({ kind: 'naval' }); assert(show(.1, second)); assert(show(1, second)); assert(!show(1.5, second));
+  });
   check('a lost aircraft and a finished landing stop on a screen with two buttons', () => {
   const screen = () => elements.get('status').html || '';
   const hud = new Hud(); hud.reset();

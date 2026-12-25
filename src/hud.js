@@ -37,6 +37,18 @@ export const RANGE_LEG_RADIUS = 2600;
 // else to attack it with: a torpedo away still leaves the rockets. A reload on the way does not turn it back.
 export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || ((flight.bombs === 0 || !!effects.bombsSpent) && !flight.spec.rockets));
 
+// How far along the way home, for both tiers' words. 'final': the wheels are down and the aircraft is low and heading at
+// the runway, so it is landing whatever it still carries. 'gear': near enough, low enough and slow enough for the
+// wheels to be the next thing. 'home': on the way. Null while there is still something to do at the range.
+export function landingLeg(flight, effects) {
+  const dx = AIRFIELD_CENTRE.x - flight.position.x, dz = AIRFIELD_CENTRE.z - flight.position.z, away = Math.hypot(dx, dz);
+  const { x, y, z } = flight.velocity, over = Math.hypot(x, z);
+  if (flight.gear && flight.position.y < 300 && flight.airborneTime > 15 && y < 2 && away < 8000
+    && (away < 800 || x * dx + z * dz > .9 * away * over)) return 'final';
+  if (!returnLeg(flight, effects)) return null;
+  return !flight.gear && flight.position.y < 700 && away < 6000 && flight.ias < 167 ? 'gear' : 'home';
+}
+
 // The stall warning both tiers give: stalled, near the airframe's stalling angle, or slow enough that
 // the instructor is holding the nose down. The limits of the flying area are shared for the same reason.
 export const stallWarning = (flight, instructor) => !flight.onGround && !flight.crashed
@@ -51,6 +63,9 @@ export function stopScreen(title, detail, actions) {
   return `${title}${detail ? `<small>${detail}</small>` : ''}<div class="actions">${actions.map(button).join('')}</div>`;
 }
 export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
+
+const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'touchTop'];
+const meets = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
 // Label order: the selected target first, then the nearest.
 const byLabelRank = (a, b) => (b.selected - a.selected) || (a.distance - b.distance);
@@ -100,10 +115,14 @@ export class Hud {
 
   setStatus(html) { this.statusHtml = html || ''; this.el.status.innerHTML = this.statusHtml; }
 
-  reset() { this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; setHidden(this.el.killConfirmation, true); }
+  reset() { this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; this.followed = null; setHidden(this.el.killConfirmation, true); }
 
-  updateKillConfirmation(dt, effects) {
+  // `followed` is the weapon the view is on. Following another ends the last one's message, and any screen that
+  // stops the game covers it.
+  updateKillConfirmation(dt, effects, followed = null) {
     this.killQueue ||= [];
+    if (followed && followed !== this.followed) { this.killTime = 0; this.killQueue.length = 0; }
+    this.followed = followed || this.followed;
     const events = effects.killEvents;
     for (let i = 0; i < events.length; i++) this.killQueue.push(events[i]);
     events.length = 0;
@@ -114,10 +133,10 @@ export class Hud {
       const text = `${event.kind.toUpperCase()} TARGET DESTROYED!`;
       el.textContent = text;
       el.dataset.text = text;
-      el.hidden = false;
       this.killTime = 2.4;
     }
-    if (!this.killTime) setHidden(el, true);
+    setHidden(el, !this.killTime || !!this.statusHtml);
+    if (el.classList.contains('watching') !== !!followed) el.classList.toggle('watching', !!followed);
   }
 
   // Place an SVG marker group, or hide it when the point is behind the camera or off screen.
@@ -269,7 +288,8 @@ export class Hud {
     };
     // The instructor rotates at 1.12 times the stall speed, which follows the aircraft's mass: 260
     // km/h for the Typhoon, about 225 for the Wyvern with its torpedo.
-    const vr = 1.12 * flight.stallSpeed;
+    const vr = 1.12 * flight.stallSpeed, leg = landingLeg(flight, effects);
+    const HOME = 'Return to runway 08. Follow the approach bars down. Press B to slow down.';
     let hint;
     if (options.paused) {
       // The status block already says how to resume, as it does on touch.
@@ -289,7 +309,9 @@ export class Hud {
       else hint = 'Once airborne, press G to raise the gear.';
     } else if (leavingBox(flight)) {
       hint = 'Turn back towards the airfield.';
-    } else if (flight.gear && flight.position.y > 60 && !returnLeg(flight, effects)) {
+    } else if (leg === 'final') {
+      hint = flight.position.y < 60 ? 'Just before touchdown, raise the circle to the horizon.' : HOME;
+    } else if (flight.gear && flight.position.y > 60 && !leg) {
       hint = 'Press G to raise the gear, then climb straight ahead.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
@@ -297,11 +319,8 @@ export class Hud {
       hint = 'Press T to select a target, L to switch on the laser and 2 to drop a Paveway.';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Bombs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
-    } else if (returnLeg(flight, effects)) {
-      const height = flight.position.y;
-      if (!flight.gear && height < 700) hint = `At ${flight.spec.gearSpeed} km/h, press G to lower the gear. Keep the runway threshold in the circle.`;
-      else if (flight.gear && height < 60) hint = 'Just before touchdown, raise the circle to the horizon.';
-      else hint = 'Return to runway 08. Follow the approach bars down. Press B to slow down.';
+    } else if (leg) {
+      hint = leg === 'gear' ? `At ${flight.spec.gearSpeed} km/h, press G to lower the gear. Keep the runway threshold in the circle.` : HOME;
     } else {
       hint = `The range is ${where(RANGE_CENTRE)}.`;
       if (torpedo && flight.bombs > 0) hint += ' Fly low and level towards the ship, then drop the torpedo.';
@@ -328,6 +347,7 @@ export class Hud {
 
   updateMarkers(flight, camera, input, effects, detachedView = false) {
     const el = this.el;
+    this.printed();
     const width = window.innerWidth, height = window.innerHeight;
     // The size moves only with the window, so it is written only then.
     if (this.markerWidth !== width || this.markerHeight !== height) {
@@ -393,6 +413,19 @@ export class Hud {
     this.place(el.bombAim, diamond, !!diamond && diamond.y <= this.markerFloor());
   }
 
+  // The screen's own print: the readouts, the weapon list and the phone's controls. No target mark is drawn over it.
+  // Read once a second and before the frame's writes, since reading a box between two of them lays the page out again.
+  printed() {
+    const now = performance.now(), size = `${window.innerWidth}x${window.innerHeight}`;
+    if (this.printedSize === size && now - this.printedAt < 1000) return this.print;
+    this.printedSize = size; this.printedAt = now; this.print = [];
+    for (const id of PRINT) {
+      const r = $(id)?.getBoundingClientRect();
+      if (r?.width > 0 && r.height > 0) this.print.push({ x0: r.left - 6, x1: r.right + 6, y0: r.top - 4, y1: r.bottom + 4 });
+    }
+    return this.print;
+  }
+
   // The lowest a marker may sit on the touch layer. The band holds its alpha flat to 72 px above the
   // safe-area inset and #hint's own bottom is 52 px above it, so the band's top edge is the hint's
   // bottom plus twenty, and the diamond's lower vertex is eleven above that. Cached per viewport
@@ -415,6 +448,9 @@ export class Hud {
     const anchorV=(this._anchor||(this._anchor=V3())),sightV=(this._sight||(this._sight=V3()));
     const now=performance.now(),labelled=this.labelled,observer=detachedView?camera.position:flight.position;
     labelled.length=0;
+    // While a weapon is followed only its own target is marked, if it has one, and once it has struck, nothing but that
+    // target's ring and health: the picture is of the hit.
+    const struck=!!watched||!!munition?.strike,only=watched?.target||munition?.target||null,print=this.printed();
     // Two loops rather than one over a spread of both lists: the spread built a new array a frame.
     const mark=(t)=>{
       let g=this.targetMarks.get(t);
@@ -433,7 +469,9 @@ export class Hud {
       // The cheap tests gate the terrain occlusion ray, and the ray (28 groundHeight samples) is
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
       // of a second of lag is invisible while the per-frame terrain-sampling cost drops by six.
-      const onScreen=!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<innerWidth-25&&p.y>80&&p.y<this.markerFloor();
+      const wanted=!munition||(only?t===only:!struck);
+      const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<innerWidth-25&&p.y>80&&p.y<this.markerFloor()
+        &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y-8>o.y0);
       let visible=onScreen;
       if(onScreen){
         if(t._sightAt===undefined||now-t._sightAt>100){t._sight=clearSight(camera.position,sightV.copy(t.position).setY(t.position.y+2));t._sightAt=now;}
@@ -458,12 +496,13 @@ export class Hud {
     labelled.sort(byLabelRank);
     const placed=this.placed;
     placed.length=0;
+    for(let i=0;i<print.length;i++)placed.push(print[i]);
     if(!detachedView){const jet=this.aircraftRect(e.aircraft,camera);if(jet)placed.push(jet);}
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
       r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-35;r.y1=l.p.y+22;
-      let clear=r.x0>=4&&r.x1<=innerWidth-4;   // a name the edge would cut gives way too
-      for(let j=0;j<placed.length&&clear;j++){const o=placed[j];if(r.x0<o.x1&&r.x1>o.x0&&r.y0<o.y1&&r.y1>o.y0)clear=false;}
+      let clear=!struck&&r.x0>=4&&r.x1<=innerWidth-4;   // a name the edge would cut gives way too
+      for(let j=0;j<placed.length&&clear;j++)if(meets(r,placed[j]))clear=false;
       if(clear)placed.push(r);
       for(let c=1;c<3;c++){const text=l.g.children[c];if(clear)text.removeAttribute('display');else setAttr(text,'display','none');}
     }

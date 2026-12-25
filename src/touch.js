@@ -6,7 +6,7 @@
 // from a sample, and the aim direction the instructor is handed. The class owns the overlay.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
-import { RANGE_CENTRE, RANGE_LEG_RADIUS, returnLeg, stallWarning, leavingBox } from './hud.js';
+import { RANGE_CENTRE, RANGE_LEG_RADIUS, landingLeg, stallWarning, leavingBox } from './hud.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -490,16 +490,13 @@ export class Touch {
     if (flight.gear && flight.airborneTime < 6) return silent;
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
     if (watching) return silent;
+    const leg = landingLeg(flight, effects), low = flight.position.y < 60;
+    if (leg === 'final') return say(low ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap PAVEWAY over the target.');
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
-    if (returnLeg(flight, effects)) {
-      const height = flight.position.y;
-      if (!flight.gear && height < 700) return say(`Slow to ${flight.spec.gearSpeed} km/h for the gear.`);
-      if (flight.gear && height < 60) return say('Level the phone and let it settle.');
-      return say('Throttle back to descend.');
-    }
+    if (leg) return say(leg === 'gear' ? `Slow to ${flight.spec.gearSpeed} km/h for the gear.` : 'Throttle back to descend.');
     // Following the coast described the view rather than asking for anything.
     if (flight.position.x > 900) return silent;
     return coach('Tilt to turn, pull to climb.');

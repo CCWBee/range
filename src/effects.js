@@ -443,6 +443,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
   }
 
   dropBomb(flight, aircraft) {
+    if (!flight.crashed && flight.onGround) this.engagement?.message('LAUNCH INHIBITED');
     if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
     const store=flight.spec.store, torpedo=store.torpedo;
     const index = flight.spec.bombs - flight.bombs;

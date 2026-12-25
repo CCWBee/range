@@ -103,7 +103,7 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
 {
   // The gear hint belongs to the climb out: on the leg home the wheels are down because the same
   // instructor asked for them.
-  const down = { gear: true, gearPosition: 1, position: V3(0, 150, 2500) };
+  const down = { gear: true, gearPosition: 1, position: V3(2500, 150, -3500) };
   assert(/raise the gear/.test(desktop(flying('typhoon', down), effects())), 'climbing out, it says to raise the gear');
   assert(/Return to runway/.test(desktop(flying('typhoon', down), effects(1))), `on the leg home: ${desktop(flying('typhoon', down), effects(1))}`);
   // Sent home with every bomb gone and nothing hit, a reload on the way does not turn it back.
@@ -111,6 +111,25 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   assert(returnLeg(flying('typhoon', { bombs: 4 }), spent), 'still going home');
   assert(!returnLeg(flying('wyvern', { bombs: 1 }), spent), 'the Wyvern still has its rockets');
   pass('the leg home keeps its instructions with the wheels down and after a reload', {});
+}
+{
+  // Landing is landing whatever is still aboard, and the wheels are spoken of only where they are the next thing.
+  const final = { gear: true, gearPosition: 1, position: V3(0, 94, 1500), velocity: V3(0, -4, -85), ias: 85.6, bombs: 4 };
+  for (const airframe of ['typhoon', 'wyvern']) for (const hits of [0, 1]) {
+    const f = flying(airframe, { ...final, position: final.position.clone(), velocity: final.velocity.clone() });
+    assert.match(desktop(f, effects(hits)), /^Return to runway 08/, `${airframe}, ${hits} destroyed: ${desktop(f, effects(hits))}`);
+    assert.equal(phone(f, effects(hits)).text, 'Throttle back to descend.');
+    f.position.y = 30;
+    assert.match(desktop(f, effects(hits)), /^Just before touchdown/); assert.equal(phone(f, effects(hits)).text, 'Level the phone and let it settle.');
+    f.position.set(0, 94, -6000);
+    assert.doesNotMatch(desktop(f, effects(0)), /runway 08/, 'flying away from the runway is not landing on it');
+  }
+  const off = flying('typhoon', { gear: true, gearPosition: 1, position: V3(0, 40, -1500), velocity: V3(0, 8, -90), airborneTime: 4 });
+  assert.doesNotMatch(desktop(off, effects()), /touchdown/, 'nor is having just left it');
+  for (const [where, far] of [['far off', flying('typhoon', { position: V3(-6000, 300, -7000), ias: 194, velocity: V3(0, 0, -194) })], ['too fast', flying('typhoon', { position: V3(0, 300, 2500), ias: 194 })]]) {
+    assert.doesNotMatch(desktop(far, effects(1)), /gear/, where); assert.doesNotMatch(phone(far, effects(1)).text, /gear/, where);
+  }
+  pass('both tiers talk of landing when the aircraft is landing, and of the wheels when they are next', {});
 }
 {
   // One stall warning on each tier, which no notice and no camera replaces.
