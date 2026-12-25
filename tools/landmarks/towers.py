@@ -40,9 +40,9 @@ def round_tower(site, centre=(0, 0), base=0., height=11., foot=5.4, head=4.6, su
             d = r(y) + .42
             s = paint if paint and math.cos(math.radians(a - seaward)) > .6 else surface
             site.box(s, (centre[0] + cx * d, y + box_height / 2 + .25, centre[1] + cz * d), (1.25, box_height, 2.1), a)
-            for e in (-.75, 0, .75):
-                site.box(surface, (centre[0] + cx * (d - .1) - cz * e, y - .1, centre[1] + cz * (d - .1) + cx * e), (1., .8, .32), a)
             with site.only(NEAR):
+                for e in (-.75, 0, .75):
+                    site.box(surface, (centre[0] + cx * (d - .1) - cz * e, y - .1, centre[1] + cz * (d - .1) + cx * e), (1., .8, .32), a)
                 site.pane('dark', (centre[0] + cx * (d + .625), y + box_height * .62, centre[1] + cz * (d + .625)), (cx, cz), (.35, .55))
     with site.only(NEAR):
         for k, h in enumerate(loops):
