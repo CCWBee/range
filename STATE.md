@@ -2,6 +2,22 @@
 
 ## Where it stands
 
+### The hit camera stands still, branch `notes/camera`
+
+25 December 2026. Part 1 of `docs/specs/2026-12-25-first-flight-notes.md`, built and committed, not merged or pushed. The eye brakes just before the hit, stops at one point and turns after the target, on both pages (`src/camera.js`).
+Choices: `rebuild/picture/PLAN.md`, "The hit camera stands still". Checks: `tools/test_hit_camera.mjs` (chained) and `tools/qa_holds.mjs`; sheets of every hold in `out/h5/` of the worktree (not kept by git).
+The travel check failed on the old camera, which went up to 740 m after the hit, and reads 0 on the new one.
+
+- `qa_hit_camera` (both published pages), `qa_fight` (kills, both levels) and `qa_sortie` (65 and 63 checks) passed on `067fc4f`; after it only the lens's far size changed (.34 to .42) and the checks grew.
+- On the final code the node chain passed and all 14 holds passed on both levels, three of them again at 30 frames a second. The published pages were not run again after the lens change.
+- `tools/test_fight.mjs` failed once in 14 runs of the final code, on the earth thrown up by a Paveway at a ground target (line 59). It does not load the camera; the cause was not found.
+- One early run of the MiG coming on at a quarter showed no hold at all. The likely cause is a page that lost focus and dropped the held key; the check now holds the key itself, and it has not come back.
+- No frame times were taken. The part on the GTX 1660 belongs to the join.
+- A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on.
+- A hurt Tu-95 flying straight away is seen from behind through its own smoke for the last second or two.
+
+Next: join on `rebuild/notes` with `notes/bays` and `notes/landmarks`, then time all of it there.
+
 ### The game in the rebuilt picture, branch `rebuild/game`
 
 25 December 2026. Contract: `docs/specs/2026-12-24-game-into-the-picture.md`. **All three stages are built and joined here**: the shell over the new picture, the fight (`rebuild/game-fight`) and the
@@ -29,7 +45,7 @@ Open:
 - **The phone level is over its plan's download budget**: 18.4 MB before ENTER (29.6 on the desktop level) against 18 with the sound in as well. The plan's own cuts (steps 2 to 7) are not begun, and its gate of
   3.55 ms on the GTX 1660 was missed before this work.
 - MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL and the phone's RESUME are proposals that nobody has approved.
-- Merging also changes the published page: the hit camera stands at new distances, the Tu-95 breaks up sooner, the laser lets go of a target that is destroyed, a phone's
+- Merging also changes the published page: the hit camera stops at the hit and turns (branch `notes/camera`; choices in `PLAN.md`, "The hit camera stands still"), the Tu-95 breaks up sooner, the laser lets go of a target that is destroyed, a phone's
   pause screen has RESUME in place of "Tap to continue", the foot of its throttle is truly idle, and a hard push at speed no longer breaks the Typhoon but is gentler (-1.8 g at 320 m/s, not -4.7; `physics.js`).
 - Bursts leave no crater and throw no light on the ground; the player's own wreck does not look burnt; the coaster and the range vehicle are the old plain shapes.
 - On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.

@@ -759,7 +759,7 @@ Built on `rebuild/game-fight`. Everything here is an agent's working choice, ope
 - **The page no longer fetches the old packed library.** The simulation needs only sizes and roof heights from it, so those are packed apart (about 0.2 MB). `src/rooftops.js`, which is on nobody's list, takes the packed heights where a library has them: one line.
 - **The Tu-95's and Mi-24's loose propellers stay on the published page** and are left out of the new one, whose models carry their own blades. The spec asked for the eight propellers to go; taking them from `src/engagement.js` outright would have stopped them on the page that is live, and
   `tools/test_models.mjs` holds the old model to them. The line asks the library now.
-- **Hit camera distances** are in `src/traffic.js` (`view`: 16, 28 and 80 m) and so serve both pages.
+- **Hit camera distances**: replaced on 25 December 2026, see "The hit camera stands still" below.
 - **The Tu-95 goes sooner**: more roll, a steeper drop, and a second burst within two seconds that throws off more. Its path is still its own; `tools/test_damage.mjs` still holds it to a slower turn than the other two.
 - **Bombs on open ground throw earth and little fire.** Fire belongs to what has fuel: vehicles, the ship, an aircraft that comes down.
 - **Rounder pictures among the tall ones** in the shared earth and water recipes, changed as they are loaded. From the hit camera the tall ones showed as slabs.
@@ -817,3 +817,17 @@ lost and restored in flight, a circuit, a landing that stops on the runway, and 
 - **The take-off spray is walked only where there can be mist.** Three leaning planes and a nearer end hold all of it (the most mist outside them is 3 parts in 100,000), and just under half of the old box. The ray is cut to them, a step with no mist in it stops before the second reading and the light of
   the fires, and 16 steps do where 22 did. Times are in `JOINING.md`.
 - The poses page's burst rounds its sheet's cell number now, as `smoke.js` does.
+
+### The hit camera stands still
+
+The owner's ruling, 25 December 2026: the camera is to be "stopping where the hit happens and fixing the pan onto the object" (`docs/specs/2026-12-25-first-flight-notes.md`, part 1). How it does that is the agent's working choice, open to change. All of it is in
+`src/camera.js`, so the published page gets it too.
+
+- **It starts to stop before the hit.** Behind a missile the eye does some 600 m/s, 30 m back. Stopping in that distance after the hit is either a jolt or a flight into the burst. So the hit is foreseen .36 s ahead, from the weapon's path and
+  the targets', and the eye goes to its stop on one curve that ends at rest .3 s after the hit. If the weapon goes by after all, the eye goes after it again.
+- **The stop is chosen, not fixed.** 140 places round the last of the weapon's path are weighed: clear of the burst (`view` in `src/traffic.js`: 28, 64 and 32 m; 55 for a vehicle, 80 for the ship), clear of the way the target will come, aside enough that the turn can keep up,
+  and otherwise near. It is raised there and then over ground or a roof that would hide the target at any time in the hold. A rise found necessary at the hit itself is made once, in .6 s.
+- **The turn** starts from the direction and the rate the last picture of the weapon had, and what is left of the difference dies away in about a quarter of a second. A MiG that comes at the eye is the fastest, about 5 rad/s for a moment.
+- **The lens** begins to close as the eye brakes on an aircraft, and until the target is on its way out it is set for the nearest it will come, so that it only ever closes. It keeps a target at .6 of the picture's height near and .45 far, by its length, down to 2.6 degrees: a MiG at 750 m. At .2 and 4 degrees, tried first, the MiG and above all a hurt Tu-95 were specks. On the ground it holds .28, so
+  that the burst has room; at .5 the vehicle's burst ran out of the picture and one bush filled the corner.
+- A miss is held for its one second with the lens as it was.

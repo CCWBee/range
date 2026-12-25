@@ -85,7 +85,7 @@ engagement.touch = !!touch;
 if (touch) document.body.classList.add('touch');
 
 const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
-const munitionCamera = new MunitionCamera((x, z) => Math.max(openSurface(x, z), rooftops.height(x, z)));
+const munitionCamera = new MunitionCamera((x, z) => Math.max(openSurface(x, z), rooftops.height(x, z)), () => [...engagement.airTargets, ...effects.targets]);
 
 // A lost WebGL context (a phone backgrounded under memory pressure, a driver reset) leaves three.js
 // skipping every render: before this the canvas went black under a live HUD while the sortie flew

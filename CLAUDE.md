@@ -41,12 +41,14 @@ thesis, tokens and the primitive registry.
 - `src/pace.js`: a phone's even thirty draws a second and the drawing size that follows the work. Only a view with `paced` uses it, which is the
   rebuilt picture's phone level; the published game keeps `src/quality.js`. `?size=1.5` holds a size, `?pace=off` draws on every refresh.
 - The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
-  the weapons and a `surface(x, z)` height, and holds on whatever a weapon's `strike` record says it hit (`{target, position}`,
+  the weapons, a `surface(x, z)` height and a list of what they may hit, and holds on whatever a weapon's `strike` record says it hit (`{target, position}`,
   target null for a miss), up to `HOLD_HIT` seconds. Any new store must set `strike` when it goes off or its hit is not held.
   `held` is only the key or cap; whatever else takes the view (the map camera, a crash) goes in `taken`, so that a key still down
   afterwards does not jump to another weapon. The phone's hint is told the camera has the view (`watching`) and stops coaching.
   `src/rooftops.js` gives it a grid of roof heights, built on the first hold. `watched` is what the HUD marks.
-  `src/traffic.js` holds each type's `span` (how far off the camera stands) and `death` (its tumble and fires). A part marked
+  The eye brakes before a hit it can foresee (`foresee`), stops at one point chosen clear of the burst and of the target's way (`settle`), and then only turns
+  and closes its lens; nothing may move it after that but one rise over what hides the target. `tools/test_hit_camera.mjs` measures its travel for every kind of target.
+  `src/traffic.js` holds each type's `span` (its size, for the lens), `view` (the room its burst needs, for where the eye stops) and `death` (its tumble and fires). A part marked
   `userData.breakaway` in a target's mesh is thrown off at a kill by `effects.shed` and put back by `effects.mend` at respawn.
   The first of a `death`'s `fires` carries the kill's smoke; the last carries the trail of one that is hurt and flies on, so it sits where
   both sides show it. A flame near the ground needs a `floor` (`effects.fireFloor`), or the ground cuts it off along a line.
@@ -209,6 +211,8 @@ no pill labels, no decorative dots, no emoji icons.
 - Hit camera: `node tools/qa_hit_camera.mjs --out DIR [--tier desktop|mobile] [--scenes mig,bear,...]` stages a hit on each kind of
   target in both built pages and photographs eight frames of the hold; through the oracle only. It fails on a hold that is not
   4 seconds, a console error or a shader built late. The hold's framing is judged from the pictures.
+- Whole holds in the rebuilt page: `node tools/qa_holds.mjs --out DIR [--tier phone] [--scenes mig-head-on,ship,...]`, through the oracle only, then `python tools/hold_sheet.py DIR` here for
+  a sheet of each, from before the hit to the last frame. It fails on an eye that moves after its stop, a target outside the middle half, a wrong length or a picture started afresh.
 - The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
   `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).

@@ -1,4 +1,4 @@
-// The weapon camera after a hit: it holds on the target, goes with it, and gives the view back.
+// The weapon camera after a hit: it stops where the hit was, turns to keep the target in the picture, and gives the view back.
 // Chained from tools/test_engagement.mjs. The weapons are flown into their targets by the engagement's and the
 // effects' own steps, on the simulation's clock, and the camera is driven as the page drives it. Every case is
 // tried even when an earlier one fails, so one run lists them all.
@@ -33,7 +33,8 @@ function world(hz = 60) {
   const engagement = new Engagement(library, scene, effects, aircraft, null);
   const [mig, bear, hind] = engagement.airTargets;
   const w = { scene, effects, engagement, flight, mig, bear, hind, pad: effects.targets.find((t) => !t.ship), ship: effects.targets.find((t) => t.ship),
-    camera: new THREE.PerspectiveCamera(54, 16 / 9, .8, 65000), view: new cameras.MunitionCamera(), sim: new Sim(), hz, held: true, weapon: null };
+    camera: new THREE.PerspectiveCamera(54, 16 / 9, .8, 65000), view: null, sim: new Sim(), hz, held: true, weapon: null };
+  w.watch = (over = surface) => new cameras.MunitionCamera(over, () => [...engagement.airTargets, ...effects.targets]); w.view = w.watch();
   // One frame as the page runs it. Returns whether the weapon camera has the view.
   w.frame = (dt = 1 / w.hz) => {
     if (dt) w.sim.advance(dt, { flight, engagement, effects, aim: { active: false }, instructor: { update: () => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }) },
@@ -58,6 +59,21 @@ function missileAt(w, target, { back = 260, rocket = false } = {}) {
   w.engagement.missiles.push(m); w.weapon = w.effects.lastMunition = m;
   return m;
 }
+// A missile that meets its target `seconds` from now, from an angle off its tail: 0 is a chase, half a turn is head on.
+function missileFrom(w, target, angle, { seconds = 1.2, speed = 600, climb = 0 } = {}) {
+  const u = target.velocity.clone(), along = u.clone().normalize().applyAxisAngle(V3(0, 1, 0), angle); along.y += climb; along.normalize();
+  const mesh = new THREE.Group(); mesh.position.copy(target.position).addScaledVector(u, seconds).addScaledVector(along, -speed * seconds); w.scene.add(mesh);
+  const m = { mesh, position: mesh.position, velocity: along.multiplyScalar(speed), age: 6.5, target, trail: 0 };
+  w.engagement.missiles.push(m); w.weapon = w.effects.lastMunition = m;
+  return m;
+}
+// One that has lost its target and comes down on the ground or the sea at a place.
+function strayAt(w, x, z) {
+  const along = V3(.5, -.6, -.62).normalize(), mesh = new THREE.Group(); mesh.position.set(x, surface(x, z), z).addScaledVector(along, -700); w.scene.add(mesh);
+  const m = { mesh, position: mesh.position, velocity: along.multiplyScalar(560), age: 7, target: null, trail: 0 };
+  w.engagement.missiles.push(m); w.weapon = w.effects.lastMunition = m;
+  return m;
+}
 function bombAt(w, target, offset = V3(), torpedo = false) {
   const mesh = new THREE.Group(); w.scene.add(mesh);
   const b = { mesh, position: mesh.position, velocity: torpedo ? V3(21, 0, 0) : V3(60, -140, 0), guided: !torpedo, torpedo, inWater: torpedo, age: 2 };
@@ -68,6 +84,15 @@ function bombAt(w, target, offset = V3(), torpedo = false) {
 }
 // How far off the middle of the picture a point is: 1 is the edge.
 const offCentre = (w, point) => { const p = point.clone().project(w.camera); return p.z < 1 ? Math.max(Math.abs(p.x), Math.abs(p.y)) : 9; };
+// Every kind of hold there is, each staged from its own weapon.
+const HOLDS = {
+  'MiG from behind': (w) => (missileFrom(w, w.mig, 0), w.mig), 'MiG crossing': (w) => (missileFrom(w, w.mig, Math.PI / 2), w.mig), 'MiG crossing the other way': (w) => (missileFrom(w, w.mig, -Math.PI / 2, { climb: .3 }), w.mig),
+  'MiG coming at the eye': (w) => (missileFrom(w, w.mig, Math.PI), w.mig), 'MiG coming at the eye from above': (w) => (missileFrom(w, w.mig, 2.8, { climb: .4 }), w.mig),
+  'Tu-95 killed': (w) => { w.bear.hp = 6; missileFrom(w, w.bear, .4); return w.bear; }, 'Tu-95 hurt': (w) => (missileFrom(w, w.bear, .4), w.bear), 'Tu-95 hurt head on': (w) => (missileFrom(w, w.bear, 2.9), w.bear),
+  'Mi-24': (w) => (missileFrom(w, w.hind, 1), w.hind), 'Mi-24 by rocket': (w) => (missileAt(w, w.hind, { rocket: true }), w.hind),
+  ship: (w) => (bombAt(w, w.ship, V3(), true), w.ship), 'ship by Paveway': (w) => (bombAt(w, w.ship), w.ship), vehicle: (w) => (bombAt(w, w.pad), w.pad),
+  'miss on land': (w) => { const b = bombAt(w, w.pad, V3(900, 0, 0)); b.position.y = surface(b.position.x + 60, b.position.z) + 145; return null; }, 'miss at sea': (w) => (strayAt(w, 3400, -4300), null), 'missile into the land': (w) => (strayAt(w, -900, -3900), null),
+};
 const strikeWith = (w) => assert(w.until(() => w.weapon.expired), 'the weapon arrives');
 
 check('a hit holds the view, and it comes back at four seconds with the key still down', () => {
@@ -88,50 +113,76 @@ check('a hit holds the view, and it comes back at four seconds with the key stil
   return report;
 });
 
-check('the view goes with a falling aircraft, frames it, and keeps clear of the fire', () => {
-  const report = {};
-  for (const name of ['mig', 'bear', 'hind']) {
-    const w = world(), target = w[name];
-    if (name === 'bear') target.hp = 6;
-    missileAt(w, target); strikeWith(w);
-    const from = target.position.clone(); let worst = 0, nearest = 1e9, furthest = 0, seconds = 0, tilt = 1;
-    let last = w.camera.position.clone().sub(target.position), swing = 0;
+// Once stopped, the eye may be lifted once over ground that would hide the target; nothing else moves it.
+const STOPPED = .45;
+check('the eye stops where the hit was and stays at that one point until the hold ends', () => {
+  const report = {}, wrong = [];
+  for (const [name, stage] of Object.entries(HOLDS)) for (const hz of [30, 60, 144]) {
+    const w = world(hz); stage(w); strikeWith(w); assert(w.on, `${name}: the view is kept`);
+    const at = w.weapon.position.clone(); let held = 1 / hz, stop = null, travel = 0, frames = 0;
+    while (w.frame()) { held += 1 / hz; if (held < STOPPED) continue; stop ||= w.camera.position.clone(); travel = Math.max(travel, w.camera.position.distanceTo(stop)); frames++; }
+    if (!(travel < .05)) wrong.push(`${name} at ${hz} Hz moved ${travel.toFixed(2)} m`); assert(frames > .4 * hz, name);
+    if (!(stop.distanceTo(at) < 150)) wrong.push(`${name} stopped ${stop.distanceTo(at).toFixed(0)} m from the hit`);
+    if (hz === 60) report[name] = [+travel.toFixed(3), Math.round(stop.distanceTo(at))];
+  }
+  assert(!wrong.length, wrong.join(', '));
+  return report;
+});
+
+check('it turns to keep the target in the middle half, smoothly, and the lens follows without pumping', () => {
+  const report = {}, wrong = [];
+  for (const [name, stage] of Object.entries(HOLDS)) for (const hz of [30, 60, 144]) {
+    const w = world(hz), target = stage(w), say = (what) => wrong.push(`${name} at ${hz} Hz: ${what}`); let q = null, was = null, eye = null, drift = null, jolt = 0, seen = 0;
+    const see = () => { const p = w.camera.position, went = eye && p.clone().sub(eye).multiplyScalar(hz); if (went && drift && ++seen > 8) jolt = Math.max(jolt, went.distanceTo(drift) / hz); drift = went; eye = p.clone(); };
+    assert(w.until(() => { see(); if (w.weapon.expired) return true; q = w.camera.quaternion.clone(); return false; }));
+    let turned = w.camera.quaternion.angleTo(q) * hz, fastest = turned, sharpest = 0, off = 0, nearest = 1e9, tilt = 1, held = 1 / hz, wide = 0, turns = 0, sense = 0, size = 0; q = w.camera.quaternion.clone(); was = w.camera.fov; const span = target ? target.span || (target.ship ? 61 : 7) : 0;
+    if (turned > 2) say(`the picture jumps by ${turned.toFixed(1)} rad/s at the hit`);
     while (w.frame()) {
-      seconds += 1 / 60;
-      const away = w.camera.position.clone().sub(target.position), distance = away.length();
-      if (seconds > 1) { worst = Math.max(worst, offCentre(w, target.position)); furthest = Math.max(furthest, distance); }
-      nearest = Math.min(nearest, distance); swing = Math.max(swing, away.angleTo(last) * 60); last = away;
-      tilt = Math.min(tilt, V3(0, 1, 0).applyQuaternion(w.camera.quaternion).y);
-      assert(w.camera.position.y > surface(w.camera.position.x, w.camera.position.z) + 1.9, 'above the ground');
-      for (const p of w.effects.fire.live) assert(p.position.distanceTo(w.camera.position) > p.size * .5, `outside the fire at ${seconds.toFixed(2)} s`);
+      held += 1 / hz; see(); const now = w.camera.quaternion.angleTo(q) * hz; sharpest = Math.max(sharpest, Math.abs(now - turned) / Math.max(1, hz / 60)); turned = now; fastest = Math.max(fastest, now); q = w.camera.quaternion.clone();
+      const point = target ? target.position : w.weapon.position; off = Math.max(off, offCentre(w, point)); tilt = Math.min(tilt, V3(0, 1, 0).applyQuaternion(q).y);
+      const d = w.camera.position.distanceTo(point); if (target) nearest = Math.min(nearest, d); size = span / (2 * d * Math.tan(w.camera.fov * Math.PI / 360));
+      const step = w.camera.fov - was; if (Math.abs(step) * hz > 1.5) { const s = Math.sign(step); if (sense && s !== sense) turns++; sense = s; } was = w.camera.fov;
+      if (w.camera.position.y < surface(w.camera.position.x, w.camera.position.z) + 1.9) say('under the ground');
+      for (const p of w.effects.fire.live) if (p.position.distanceTo(w.camera.position) < p.size * .5) { say(`inside the fire at ${held.toFixed(2)} s`); break; }
     }
-    assert(seconds > 3.8, `held for ${seconds} s`);
-    assert(target.position.distanceTo(from) > 100, 'the wreck has flown on');
-    const span = { mig: 10, bear: 50, hind: 17 }[name];
-    assert(worst < .12, `the ${name} stays in the middle: ${worst}`);
-    assert(nearest > 13 && furthest < 30 + span * 1.6, `${name} from ${nearest} to ${furthest} m`);
-    assert(tilt > .3, `never turns over: ${tilt}`);
-    assert(swing < 1.6, `turns about the ${name} no faster than ${swing} rad/s`);
-    report[name] = { nearest: +nearest.toFixed(1), furthest: +furthest.toFixed(1), swing: +swing.toFixed(2) };
+    if (off > .5) say(`the target is ${off.toFixed(2)} off the middle`); if (fastest > 6) say(`turns at ${fastest.toFixed(1)} rad/s`); if (tilt < .25) say(`tilts to ${tilt.toFixed(2)}`); if (turns > 0) say(`the lens changes its mind ${turns} times`);
+    if (target?.kind === 'air' && nearest < span * .5 + 14) say(`${nearest.toFixed(0)} m from it`); if (target && size < .1) say(`only ${size.toFixed(2)} of the picture at the end`); if (jolt > 2.5 * (60 / hz) ** 2) say(`the eye is jolted by ${jolt.toFixed(1)} m in a frame`);
+    if (hz === 60) report[name] = { off: +off.toFixed(2), nearest: Math.round(nearest), fastest: +fastest.toFixed(1), jolt: +jolt.toFixed(1), size: +size.toFixed(2), lens: +was.toFixed(1), tilt: +tilt.toFixed(2) };
+  }
+  for (const [name, r] of Object.entries(report)) console.log('  ', name, JSON.stringify(r));
+  assert(!wrong.length, wrong.join(', '));
+});
+
+check('a hit that could not be foreseen is still held from one point, with the target in the picture', () => {
+  const report = {};
+  for (const [name, angle] of [['chase', 0], ['crossing', Math.PI / 2], ['head on', Math.PI]]) {
+    const w = world(); missileFrom(w, w.mig, angle); w.view = new cameras.MunitionCamera(surface); strikeWith(w); assert(w.on, 'the view is kept');
+    let held = 1 / 60, stop = null, off = 0, nearest = 1e9;
+    while (w.frame()) { held += 1 / 60; nearest = Math.min(nearest, w.camera.position.distanceTo(w.mig.position)); if (held < STOPPED) continue; stop ||= w.camera.position.clone(); assert(w.camera.position.distanceTo(stop) < .05, 'it stays'); off = Math.max(off, offCentre(w, w.mig.position)); }
+    assert(off < .5, `${name}: ${off} off the middle`); report[name] = { off: +off.toFixed(2), nearest: Math.round(nearest) };
   }
   return report;
 });
 
-check('the picture moves on from the weapon to the target without a cut', () => {
-  const report = {};
-  for (const [name, arm] of [['missile', (w) => missileAt(w, w.mig)], ['paveway', (w) => bombAt(w, w.pad)], ['torpedo', (w) => bombAt(w, w.ship, V3(), true)]]) {
-    const w = world(120); arm(w);
-    let before = null;
-    assert(w.until(() => { if (w.weapon.expired) return true; before = { position: w.camera.position.clone(), rotation: w.camera.quaternion.clone(), fov: w.camera.fov }; return false; }));
-    assert(w.on, `${name}: the view is kept`);
-    const turned = w.camera.quaternion.angleTo(before.rotation), moved = w.camera.position.distanceTo(before.position);
-    assert(turned < .05 && moved < 6, `${name}: turned ${turned} rad and moved ${moved} m in the frame of the hit`);
-    let last = w.camera.quaternion.clone(), fastest = 0;
-    while (w.frame()) { fastest = Math.max(fastest, w.camera.quaternion.angleTo(last) * 120); last = w.camera.quaternion.clone(); }
-    assert(fastest < 2.2, `${name}: turns at up to ${fastest} rad/s`);
-    report[name] = { turned: +turned.toFixed(4), moved: +moved.toFixed(2), fastest: +fastest.toFixed(2) };
+check('a weapon that goes by after the eye has braked for it is followed again', () => {
+  const w = world(), m = missileFrom(w, w.mig, .3); assert(w.until(() => w.view.stand), 'it brakes'); m.target = null; m.position.y += 40; w.mig.position.y -= 40;
+  const eye = w.camera.position.clone(); let step = 0, last = eye.clone(), far = 0;
+  for (let i = 0; i < 150; i++) { assert(w.frame() && !m.expired, 'still followed'); if (i > 1) step = Math.max(step, w.camera.position.distanceTo(last)); last.copy(w.camera.position); far = Math.max(far, last.distanceTo(m.position)); }
+  assert(!w.view.stand && last.distanceTo(m.position) < 45, `${last.distanceTo(m.position)} m behind it after two and a half seconds`); assert(step < 2500 / 60, `${step} m in a frame`);
+  return { fellBack: Math.round(far), fastest: Math.round(step * 60) };
+});
+
+check('a hill that will hide the target is risen over once, early, and never again', () => {
+  // A ridge across the way the wreck will fall, which the eye cannot see over from where it would stand.
+  const w = world(); w.hind.hp = 1; missileFrom(w, w.hind, 0); const u = w.hind.velocity.clone().normalize(), from = w.hind.position.clone();
+  const ridge = (x, z) => { const s = (x - from.x) * u.x + (z - from.z) * u.z; return s > 60 && s < 75 ? from.y - 12 : surface(x, z); };
+  w.view = w.watch(ridge); strikeWith(w); let held = 1 / 60, stop = null, sighted = 0;
+  while (w.frame()) {
+    held += 1 / 60; const eye = w.camera.position; if (held < 1.2) continue; stop ||= eye.clone(); assert(eye.distanceTo(stop) < .05, `still moving at ${held.toFixed(2)} s`);
+    let clear = true; for (let k = .05; k < .95; k += .05) { const p = eye.clone().lerp(w.hind.position, k); clear &&= p.y > ridge(p.x, p.z); } sighted += clear;
   }
-  return report;
+  assert(sighted > 150, `${sighted} frames with the sight clear`);
+  return { sighted, above: +(stop.y - from.y).toFixed(1) };
 });
 
 check('a strike on the ground inside the hold keeps the view on the impact', () => {
@@ -164,7 +215,7 @@ check('a weapon that hits nothing holds for a second where it went off', () => {
   const w = world(), b = bombAt(w, w.pad, V3(900, 0, 0)); b.position.y = surface(b.position.x + 60, b.position.z) + 145;
   strikeWith(w); assert(w.on, 'the view is kept');
   const at = b.position.clone(), eye = w.camera.position.clone(); let seconds = 1 / 60;
-  while (w.frame()) { seconds += 1 / 60; assert(w.camera.position.distanceTo(eye) < 3, 'it stays where it is'); assert(offCentre(w, at) < .3); }
+  while (w.frame()) { seconds += 1 / 60; assert(w.camera.position.distanceTo(eye) < 25, 'it stops short of it'); assert(offCentre(w, at) < .3); }
   assert(Math.abs(seconds - 1) < .1, `held ${seconds} s`);
   return { seconds: +seconds.toFixed(2) };
 });
@@ -177,7 +228,7 @@ check('a target that comes back during the hold does not take the view with it',
     for (let i = 0; i < 90; i++) {
       assert(w.frame(), 'still held');
       const step = w.camera.position.distanceTo(eye); eye.copy(w.camera.position);
-      assert(step < 5, `${name}: the view moved ${step} m in a frame`);
+      assert(step < .05, `${name}: the view moved ${step} m in a frame`);
     }
     assert(!w[name].destroyed, 'it did come back');
   }
@@ -256,16 +307,16 @@ check('buildings: the view stays above the roofs it passes and sees over what st
   const w = world(), at = w.pad.position;
   // A tower between the view and the vehicle, on the side the bomb comes from.
   const tower = (x, z) => Math.abs(x - at.x + 24) < 6 && Math.abs(z - at.z) < 40 ? at.y + 14 : surface(x, z);
-  w.view = new cameras.MunitionCamera(tower); bombAt(w, w.pad); strikeWith(w);
+  w.view = w.watch(tower); bombAt(w, w.pad); strikeWith(w);
   let held = 0, sighted = 0;
   while (w.frame()) {
     held += 1 / 60;
     const eye = w.camera.position; assert(eye.y > tower(eye.x, eye.z) + 1.9, 'above the roof');
-    if (w.view.hold.time < 2) continue;
+    if (w.view.hold.time < 1.2) continue;
     for (let k = .05; k < .75; k += .05) { const p = eye.clone().lerp(at, k); assert(p.y > tower(p.x, p.z), `sight at ${k}`); }
     sighted++;
   }
-  assert(held > 3.9 && sighted > 110, `held ${held} s, ${sighted} frames with the sight tested`);
+  assert(held > 3.9 && sighted > 160, `held ${held} s, ${sighted} frames with the sight tested`);
   return { held: +held.toFixed(2), sighted };
 });
 
