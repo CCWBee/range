@@ -123,14 +123,15 @@ export class Engagement {
     for(const route of TRAFFIC) if(library.has(route.asset)) {
       const mesh=library.asset(route.asset);scene.add(mesh);
       mesh.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+      // A library whose models bring their own blades has none apart.
       const rotors=[];
-      if(route.asset==='tu95') for(const x of [-14,-7,7,14]) for(const sign of [-1,1]) {
+      if(route.asset==='tu95'&&library.has('bear_prop')) for(const x of [-14,-7,7,14]) for(const sign of [-1,1]) {
         const rotor=library.asset('bear_prop');rotor.userData.breakaway=true;rotor.position.set(x,.2,(Math.abs(x)>10?-4:-8.5)+sign*.35);mesh.add(rotor);rotors.push({mesh:rotor,axis:'z',sign});
       }
-      if(route.asset==='hind') {
+      if(route.asset==='hind'&&library.has('hind_rotor')) {
         const rotor=library.asset('hind_rotor');rotor.userData.breakaway=true;rotor.position.set(0,2.1,-.5);mesh.add(rotor);rotors.push({mesh:rotor,axis:'y',sign:1});
       }
-      this.airTargets.push({route,rotors,span:route.span,kind:'air',name:route.name,mesh,position:mesh.position,velocity:V3(),engine:route.heat,throttle:.9,afterburner:false,hp:route.hp,maxHp:route.hp,destroyed:false,age:0,fall:V3()});
+      this.airTargets.push({route,rotors,span:route.span,view:route.view,kind:'air',name:route.name,mesh,position:mesh.position,velocity:V3(),engine:route.heat,throttle:.9,afterburner:false,hp:route.hp,maxHp:route.hp,destroyed:false,age:0,fall:V3()});
     }
     effects.engagement=this;
     for(const [i,t] of effects.targets.entries())Object.assign(t,{kind:'ground',name:t.name||`TARGET ${i+1}`,maxHp:t.maxHp||3});
@@ -212,7 +213,7 @@ export class Engagement {
           target.fall.y-=9.81*dt;target.fall.multiplyScalar(Math.exp(-dt*.04));
           target.position.addScaledVector(target.fall,dt);
           this.tumble(target,dt);
-          if(target.cookOff!==null&&target.age>=target.cookOff){target.cookOff=null;this.effects.explosion(target.position,.4,target.fall);}
+          if(target.cookOff!==null&&target.age>=target.cookOff){target.cookOff=null;this.effects.explosion(target.position,target.route.death.again||.4,target.fall);if(target.route.death.again)this.effects.shed(target);}
           // Over the sea the wreck stops at the surface and goes under after its splash, rather
           // than settling on the sea bed where it drew, still burning, through the water.
           const ground=groundHeight(target.position.x,target.position.z),sea=ground<JERSEY.seaLevel;

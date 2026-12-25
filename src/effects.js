@@ -378,7 +378,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       const death = target.route?.death || { roll: [.4, .9], yaw: [0, 0], drop: [.1, .3], settle: 1 };
       const way = Math.random() < .5 ? -1 : 1;
       target.spin = { roll: way * between(death.roll), yaw: way * between(death.yaw), drop: between(death.drop), settle: death.settle };
-      target.cookOff = Math.random() < .7 ? 1 + Math.random() * 1.8 : null;
+      target.cookOff = death.again || Math.random() < .7 ? 1 + Math.random() * (death.again ? .9 : 1.8) : null;
       this.scorch(target); this.shed(target);
       return;
     }

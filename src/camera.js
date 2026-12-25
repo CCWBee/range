@@ -93,7 +93,7 @@ export class MunitionCamera {
     const target = strike.target, point = (target ? target.position : strike.position).clone();
     const away = this.position.clone().sub(point), distance = Math.max(1, away.length());
     this.hold = { target, point, time: 0, limit: target ? HOLD_HIT : HOLD_MISS, destroyed: false, gone: false, side: 0, heading: 0,
-      from: this.rotation.clone(), span: target ? spanOf(target) : 0 };
+      from: this.rotation.clone(), span: target ? spanOf(target) : 0, view: target?.view };
     this.azimuth.start(Math.atan2(away.x, away.z));
     this.elevation.start(Math.asin(clamp(away.y / distance, -1, 1)));
     this.distance.start(distance); this.zoom.start(1); this.lift.start(0);
@@ -112,7 +112,7 @@ export class MunitionCamera {
     let azimuth = this.azimuth.value, elevation = this.elevation.value, distance = this.distance.value, zoom = 1;
     if (t) {
       // Near enough to fill the picture and never inside the burst, with the lens making up the rest for a small target.
-      const near = Math.max(30, h.span * 1.1);
+      const near = h.view || Math.max(30, h.span * 1.1);
       zoom = clamp(2 * Math.atan(h.span / (1.4 * near)) / (54 * Math.PI / 180), .5, 1);
       elevation = clamp(elevation, .16, .5); distance = near;
       if (flying) {
