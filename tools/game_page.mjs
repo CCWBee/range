@@ -15,9 +15,9 @@ import { gzipSync } from 'node:zlib';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null } = {}) {
-  const size = phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = [];
+  const size = phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
   const server = createServer((q, r) => {
-    let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) p = old; if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
+    let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) { p = old; swapped++; } if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
     const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (rewrite && ext === '.js') body = Buffer.from(rewrite(path.relative(root, p).split(path.sep).join('/'), body.toString('utf8'))); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
     r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
   });
@@ -51,6 +51,7 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
   const until = async (expression, seconds) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression).catch(() => false)) return true; await sleep(250); } return false; };
   let there = false; for (let k = 0; k < 6 && !there; k++) { await Promise.race([send('Page.navigate', { url: k % 2 ? page.replace('127.0.0.1', 'localhost') : page }), sleep(40000)]); there = await until("!!document.getElementById('start')", 25); }
   if (!there || !await until("!!window.range&&!document.getElementById('start').disabled", 420)) { const said = logs.slice(0, 6).join('\n'), text = await run('document.body.innerText.slice(0,300)').catch(() => ''); await close(); throw new Error(`the page did not load\n${text}\n${said}`); }
+  if (over && !swapped) { await close(); throw new Error('nothing was served from ' + over); }
   if (!live) await run('window.requestAnimationFrame=()=>0;true'); await sleep(1200);
   // The frame just drawn, taken before the browser clears it: `code` must end with a drawn frame.
   const shot = async (file, code) => { const [value, data] = await run(`(()=>{const v=(${code});return [v,range.renderer.domElement.toDataURL('image/jpeg',.92)]})()`); writeFileSync(file, Buffer.from(data.split(',')[1], 'base64')); return value; };

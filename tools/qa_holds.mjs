@@ -1,6 +1,6 @@
 // Whole holds of the hit camera in the rebuilt game's page, frame by frame: from just before the hit until the view goes back, for each
 // kind of target and for two misses. Every weapon is released by the game and flown by it; only the start is placed.
-//   node tools/qa_holds.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--hz 30] [--angle d3d11|swiftshader]
+//   node tools/qa_holds.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--hz 30] [--over DIR, an earlier version's files] [--angle d3d11|swiftshader]
 // Browser job. Fails on an eye that moves after it has stopped, a target outside the middle half of the picture, a hold of the wrong length,
 // a lens that opens again, a picture started afresh as the eye stops or after it, a shader first built in it, or a console error. How it looks is judged from tools/hold_sheet.py.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -52,7 +52,7 @@ window.__step = () => {
 window.__to = (t) => { while (__held < t - 1 / ${hz * 2} && (!__weapon.expired || r.followingMunition)) __step(); return __say(); };
 window.__say = () => { const l = __log[__log.length - 1] || []; return { t: +__held.toFixed(2), off: l[2], fov: l[3], metres: l[4], following: !!r.followingMunition }; };
 true`;
-const g = await openGame({ phone, angle: flag('--angle', 'd3d11') }), report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {} }; let failed = false;
+const g = await openGame({ phone, angle: flag('--angle', 'd3d11'), over: flag('--over') }), report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {} }; let failed = false;
 const fail = (...said) => { failed = true; console.log('FAIL', ...said); }; await g.run(HELPERS); console.log(g.gpu);
 // Half the canvas's size is enough to judge by, and quicker to send.
 const shot = async (file) => { const [value, data] = await g.run(`(()=>{__draw();const from=r.renderer.domElement,c=window.__small||=document.createElement('canvas');c.width=960;c.height=Math.round(960*from.height/from.width);c.getContext('2d').drawImage(from,0,0,c.width,c.height);return [__say(),c.toDataURL('image/jpeg',.9)]})()`); writeFileSync(path.join(out, file), Buffer.from(data.split(',')[1], 'base64')); return value; };
