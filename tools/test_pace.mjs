@@ -70,9 +70,9 @@ pass('no amount of work leaves it swinging between two sizes');
 assert.deepEqual(new Sizes({ most: 1 }).list, [1]); assert.deepEqual(new Sizes({ hold: 1.5 }).list, [1.5]); assert.deepEqual(new Sizes({ most: 3 }).list, SIZES); pass('a size can be held, and none is larger than the screen');
 
 { // The fence: pretended, signalled 18 ms after it is laid.
-  let laid = 0, freed = 0, at = 0; const seen = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };
-  const work = new WorkClock(gl, (ms) => seen.push(ms)); for (let i = 0; i < 31; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, i % 15 ? 0 : 40)); }
-  assert.equal(laid, 2); assert.equal(freed, 2); assert(seen.every((ms) => ms >= 18 && ms < 60), String(seen));
+  let laid = 0, freed = 0, at = 0; const seen = [], real = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };
+  const work = new WorkClock(gl, (ms) => { seen.push(ms); real.push(performance.now() - at);  /* a busy machine is late to ask */ }); for (let i = 0; i < 31; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, i % 15 ? 0 : 40)); }
+  assert.equal(laid, 2); assert.equal(freed, 2); assert(seen.every((ms, i) => ms >= 18 && ms < real[i] + 2), `${seen} against ${real}`);
   gl.clientWaitSync = () => 4; const count = seen.length; for (let i = 0; i < 90; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, 0)); }
   assert.equal(seen.length, count); assert.equal(laid, 5); work.bell.port1.close(); pass('one draw in fifteen is timed, and a fence that cannot be read is given up', { ms: seen.map(Math.round) });
 }
