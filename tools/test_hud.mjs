@@ -136,6 +136,12 @@ try {
   writes = [];
   hud.updateEngagement(flight, camera, input, engagement, true, null);
   assert(shown(over, 1) && shown(over, 2), 'a detached view does not reserve the jet');
+  // At the edge of the screen the mark stands and its name, which would be cut, does not.
+  const ahead = (x) => V3(x / innerWidth * 2 - 1, .3, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(2500).add(camera.position);
+  airTargets[1].position.copy(ahead(innerWidth - 30)); hud.updateEngagement(flight, camera, input, engagement, true, null);
+  assert(aside.getAttribute('visibility') === 'visible' && !shown(aside, 1) && !shown(aside, 2), 'a name the edge would cut is not shown');
+  airTargets[1].position.copy(ahead(innerWidth - 80)); hud.updateEngagement(flight, camera, input, engagement, true, null);
+  assert(shown(aside, 1), 'and it is shown again once there is room for it');
   });
 
   check('the gun pipper follows the rounds of the gun it belongs to', () => {

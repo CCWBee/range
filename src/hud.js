@@ -464,7 +464,7 @@ export class Hud {
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
       r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-35;r.y1=l.p.y+22;
-      let clear=true;
+      let clear=r.x0>=4&&r.x1<=innerWidth-4;   // a name the edge would cut gives way too
       for(let j=0;j<placed.length&&clear;j++){const o=placed[j];if(r.x0<o.x1&&r.x1>o.x0&&r.y0<o.y1&&r.y1>o.y0)clear=false;}
       if(clear)placed.push(r);
       for(let c=1;c<3;c++){const text=l.g.children[c];if(clear)text.removeAttribute('display');else setAttr(text,'display','none');}
