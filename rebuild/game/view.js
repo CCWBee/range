@@ -2,7 +2,7 @@
 // so the shell flies, pauses and restarts the same way over either.
 import * as THREE from '../../vendor/three.module.js';
 import { openPicture, openRenderer, TIERS, NEAR, FAR } from '../picture/picture.js';
-import { openLibrary } from './library.js';
+import { openDrawnLibrary } from './library.js';
 import { Airframe } from './airframe.js';
 import { loadFight } from './fight.js';
 
@@ -24,7 +24,7 @@ export class View {
   async load({ camera, report }) {
     this.camera = camera; camera.near = NEAR; camera.far = FAR; camera.updateProjectionMatrix();
     await report(0, 'LOADING · PICTURE');
-    const [library, picture] = await Promise.all([openLibrary(), openPicture(this.renderer, { camera, phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
+    const [library, picture] = await Promise.all([openDrawnLibrary(), openPicture(this.renderer, { camera, phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
     this.library = library; this.picture = picture; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
     await report(.4, 'LOADING · FIGHT');
     this.fight = picture.join(await loadFight(picture, { phone: this.mobile }));

@@ -238,6 +238,8 @@ no pill labels, no decorative dots, no emoji icons.
   turns, stall, dive with rockets, torpedo and landing through the real clock, instructor, camera and model, and
   prints control reversals, jerk, g and where the aircraft stands in the picture. `node tools/qa_wyvern.mjs --out DIR [--dist DIR]`
   photographs the Wyvern in the built pages (angles, gear, beside the Typhoon, chase) with its draw calls, through the runner only.
+- Landmarks of the rebuilt picture: `tools/landmarks/README.md`. `python tools/landmarks/build.py west|east [--quick] [--look DIR] [--only NAME]` bakes one side's pack or draws its sites offscreen; build both again after the
+  ground in `rebuild/picture/land` changes. `tools/test_landmarks.mjs` (chained) holds the packs.
 - Look at a model without a browser or Blender: `python tools/model_sheet.py --out sheet.png --tile
   "label|asset,asset|azimuth,elevation,zoom,x,y,z"` draws the packed library with an offscreen OpenGL
   context (needs moderngl) and paints a face seen from behind magenta. `python tools/preview_models.py
