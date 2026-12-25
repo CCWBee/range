@@ -655,7 +655,7 @@ unpacked one model at a time without its textures (`library.js`). The spec's def
 | `await load({ camera, report })` | fetches and builds; `report(fraction, text)` moves the gauge |
 | `begin({ effects, engagement, flight })` | once the simulation exists |
 | `resize(width, height, ratio)` | always before a draw |
-| `changed(anew)` | a pause; `true` for a new sortie or a staged view |
+| `changed(anew)` | a pause, which only the first view needs for its shadows; `true` for a new sortie or a staged view |
 | `place({ dt, elapsed, flight, camera })` | the aircraft stands where it is before the HUD reads it |
 | `draw({ dt, elapsed, flight, camera, stepped, lag, hitFlash })` | the frame |
 | `await warm({ flight, camera, report })` | everything on the card and compiled before ENTER lights |
@@ -666,11 +666,13 @@ unpacked one model at a time without its textures (`library.js`). The spec's def
 | `src/main.js`, `src/view.js`, `src/pace.js`, `src/sim.js` | the frame loop: whoever joins the two branches | the shell, the first view, pace and drawing size, the clock |
 | `rebuild/picture/picture.js` | the same | the picture with no page in it: `openPicture`, `rest`, `draw`, `settle`, `restore`, `join(part)` |
 | `rebuild/game/view.js` | the same | the new view |
-| `rebuild/game/fight.js`, `airframe.js`, `library.js`, `src/effects.js`, `src/engagement.js`, `src/traffic.js`, `src/camera.js` | `rebuild/game-fight` | a stub that draws nothing, with the calls it will get; what the simulation holds of the aircraft; the models it reads |
-| `rebuild/game/index.html`, `src/hud.js`, `src/touch.js`, `src/input.js`, `src/sound.js` | `rebuild/game-panel` | the first page's markup and styles, moved as they were with a new head |
+| `rebuild/game/fight.js`, `airframe.js`, `library.js`, `src/effects.js`, `src/engagement.js`, `src/traffic.js`, `src/camera.js`, `src/loader.js` | `rebuild/game-fight` | a stub that draws nothing, with the calls it will get; what the simulation holds of the aircraft; the models it reads |
+| `rebuild/game/index.html`, `src/hud.js`, `src/touch.js`, `src/input.js`, `src/sound.js`, `src/audio.js` | `rebuild/game-panel` | the first page's markup and styles, moved as they were with a new head |
 | `rebuild/picture/index.html`, `main.js` | nobody | the fixed poses and measuring tools, now over `picture.js` |
 
-`fight.js` in one breath: `begin(game)` once; then in every frame `frame({ stepped, lag, hitFlash })`, `update({ flight, camera, dt, clock })` before the solid scene, `behind(depth, camera)` before what hangs in the air; `lost()` and an awaited
+Either branch may need a line in `src/main.js` or `rebuild/game/view.js`. It makes the smallest one that will do, in a commit of its own that touches nothing else, and names it in its summary, so that whoever joins the two sees both sides.
+
+`fight.js` in one breath: `begin(game)` once; `reset()` at every new sortie, for what is left in the air; then in every frame `frame({ stepped, lag, hitFlash })`, `update({ flight, camera, dt, clock })` before the solid scene, `behind(depth, camera)` before what hangs in the air; `lost()` and an awaited
 `restore()`. It puts solid things in `picture.scene`, smoke and flame in `picture.aloft`, lamps in `picture.points`, and anything it adds before `picture.rest()` is warmed with the rest. A new part may also join by itself with `picture.join(part)`.
 
 ### Working choices of the seam
@@ -681,6 +683,10 @@ unpacked one model at a time without its textures (`library.js`). The spec's def
 - **The Wyvern is left out of the new page.** Its model wears the first picture's materials and lamps and has nothing for this light. `src/` still flies it. A switch with one place to stand is hidden, so the aircraft and skin switches are gone here too: the
   new Typhoon has one paint.
 - **Desktop size.** The first game's ladder, between 0.75 and 1.5 of page points. The first game goes down to 0.6; here the history softens a picture sooner.
+- **A change of view drops the history of the picture.** The finish does so by itself for a jump of 60 m. The start screen and the weapon view land nearer, and the last view's tail fin showed through the start screen. So `view.js` starts
+  the picture afresh when the camera moves more than 6 m and 60 m/s beyond what the aircraft flew, or turns more than a quarter of a radian, in one frame.
+- **A new sortie starts with cold engines and hurries the ground in.** From far off, the runway's surroundings came in one tile a frame, and coarse ground beside the taxiways mirrored their lamps in long streaks for a second or more.
+  `picture.begin()` lets six land tiles and four of paving in at a time until it is all there: 0.9 s on the full level and 1.5 on the phone's, with nothing cached.
 - **A restore can take seconds.** The shell keeps the sortie paused under GRAPHICS RESET until the view says it can draw, and offers RELOAD if the browser gives no context within five seconds or the restore fails.
 
 ### The phone's pace and size (`src/pace.js`)
@@ -689,6 +695,8 @@ Built to step 1 of `docs/specs/2026-12-24-phone-version.md`; `tools/test_pace.mj
 
 - The picture is held still while the refreshes are counted, for 24 gaps or 0.4 s, whichever is longer. Work done in between would hide every other refresh and read a 60 Hz screen as 30.
 - A phone that changes its rate in flight is noticed by the count running away from the clock, and counted again from the last 45 gaps without a stop.
+- The plan gives the picture exactly as many refreshes of time as went by. On an uneven screen that rounds the same way again and again: a busy machine flew 5.6 s in 6. So what rounding leaves over is paid back, a twentieth at each draw,
+  and it then flew 6.0. On an even screen it changes a picture's time by less than 0.2 ms.
 - The first six draws at a new size are not judged, since they pay for making its pictures.
 - `?pace=off` still counts refreshes and only drops the cap. The staging and measuring calls (`range.tick`, `renderOnce`) draw on every call.
 - None of it has run on a phone.

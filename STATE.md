@@ -22,6 +22,8 @@ pass `qa_stop_screens` (both), `qa_black_frames` and `qa_boot` (desktop). Not ru
 
 A straight flight in the shell on that card, other jobs beside it: a frame every 17.5 ms at the median and 23.1 at the 95th percentile at 1600 x 900; the phone level drew one refresh in
 two (28.7 a second of 57.7) and kept its largest size, 1.5. Every shell measurement holds a full page with its HUD, so none compares with the poses' own times in `JOINING.md`.
+**The phone level is over its plan's download budget**: 21.9 MB before ENTER against 18 with the fight and sound in. 4.2 of that is the old library, which leaves 17.7 and about 0.3 for the enemies and weapons where the plan
+allows 2.5; the plan's own cuts (steps 2 to 7) are not begun. Its gate on time, 3.55 ms on the GTX 1660, was missed in cloud before this work and was not measured again.
 A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
 
 ### The rebuilt picture, branch `rebuild/whole`

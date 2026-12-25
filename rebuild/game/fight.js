@@ -13,6 +13,8 @@ export class Fight {
 
   // Once, when the simulation exists: { effects, engagement, flight, aircraft }.
   begin(game) { this.game = game; }
+  // A new sortie, or a staged view: whatever is left in the air goes. It comes just before the simulation's own reset, and once before `begin`.
+  reset() {}
   // First in every frame. `lag` is the seconds between the moment drawn and the last step; positions are already set back by it.
   frame(now) { this.now = now; }
   // Before the solid scene is drawn. `clock` runs on while the game is paused; `now.stepped` says whether it did.

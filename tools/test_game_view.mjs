@@ -34,7 +34,7 @@ pass('the library that draws nothing has the same shapes', { assets: Object.keys
 const jet = new Jet(new THREE.Scene(), new THREE.Group(), { kit, skin: {} }), aircraft = new Airframe(jet), flight = new Flight(), scene = new THREE.Scene();
 const effects = new Effects(quiet, scene, new THREE.PlaneGeometry(1, 1), null), engagement = new Engagement(quiet, scene, effects, aircraft, null), sim = new Sim(), instructor = new Instructor();
 const calls = members(Aircraft).filter((n) => /^(release|reset)|^(update|prepare|setType|setSkin)$/.test(n)); for (const n of calls) assert.equal(typeof aircraft[n], 'function', n);
-const picture = { scene, aloft: new THREE.Group(), points: new THREE.Group() }, fight = await loadFight(picture); fight.begin({ effects, engagement, flight, aircraft });
+const picture = { scene, aloft: new THREE.Group(), points: new THREE.Group() }, fight = await loadFight(picture); fight.reset(); fight.begin({ effects, engagement, flight, aircraft });
 assert(fight instanceof Fight); assert(effects.targets.length >= 6 && engagement.airTargets.length === 3); effects.world = { blastImpulse: { value: new THREE.Vector4() } };
 flight.position.set(0, 900, -2500); flight.velocity.set(0, 0, -180); flight.attitude.identity(); flight.gear = false; flight.gearPosition = 0; flight.onGround = flight.grounded = false; flight.airborneTime = 30; flight.throttle = flight.spool = .8;
 aircraft.update(0, flight); const near = (p, m) => p.distanceTo(new THREE.Vector3(...m).applyQuaternion(flight.attitude).add(flight.position)) < 1e-6;
@@ -47,6 +47,7 @@ assert.equal(aircraft.setType('wyvern'), false); assert.equal(aircraft.setType('
 
 { // Flying and turning keep the history of the picture; a view that changes over, however near, drops it.
   const view = Object.create(View.prototype); let cuts = 0; view.picture = { cut: () => cuts++ }; view.camera = new THREE.PerspectiveCamera(); const fly = { velocity: new THREE.Vector3(0, 0, -300) }, count = (dt = 1 / 30) => { cuts = 0; view.follow(dt, fly); return cuts; };
+  let begun = 0, cleared = 0; Object.assign(view, { picture: { ...view.picture, begin: () => begun++ }, fight: { reset: () => cleared++ } }); view.changed(); assert.deepEqual([begun, cleared, cuts], [0, 0, 0], 'a pause keeps the picture'); view.changed(true); assert.deepEqual([begun, cleared], [1, 1], 'a new sortie clears what the fight left');
   count(); for (let i = 0; i < 20; i++) { view.camera.position.z -= 10; view.camera.position.x += .5; view.camera.rotateY(.1); assert.equal(count(), 0); }
   assert.equal(count(), 0, 'a pause is no change of view'); view.camera.position.x += 20; assert.equal(count(), 1); view.camera.rotateY(.5); assert.equal(count(), 1); pass('a view that changes over starts the picture afresh');
 }
