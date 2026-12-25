@@ -9,6 +9,9 @@ Choices: `rebuild/picture/PLAN.md`, "The hit camera stands still". Checks: `tool
 The travel check failed on the old camera, which went up to 740 m after the hit, and reads 0 on the new one.
 
 - `qa_hit_camera` (both published pages), `qa_fight` (kills, both levels) and `qa_sortie` (65 and 63 checks) passed on `067fc4f`; after it only the lens's far size changed (.34 to .42) and the checks grew.
+- On the final code the node chain passed and all 14 holds passed on both levels, three of them again at 30 frames a second. The published pages were not run again after the lens change.
+- `tools/test_fight.mjs` failed once in 14 runs of the final code, on the earth thrown up by a Paveway at a ground target (line 59). It does not load the camera; the cause was not found.
+- One early run of the MiG coming on at a quarter showed no hold at all. The likely cause is a page that lost focus and dropped the held key; the check now holds the key itself, and it has not come back.
 - No frame times were taken. The part on the GTX 1660 belongs to the join.
 - A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on.
 - A hurt Tu-95 flying straight away is seen from behind through its own smoke for the last second or two.
