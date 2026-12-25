@@ -132,7 +132,7 @@ async function fly(seconds = 60, { path = 'plain' } = {}) {
 async function blank(frames = 3600) { held = true; const r = await time(frames, () => {}, () => { const s = performance.now(); while (performance.now() - s < 1.4); renderer.setRenderTarget(null); renderer.clear(); cost.land = cost.scene = 0; }); return { name: 'blank', ...r }; }
 // Times one of the fixed views, held, with the sea and cloud moving.
 // `pace` is the milliseconds from one frame's start to the next at the least, and `also` is work added to each.
-async function hold(name, frames = 300, { pace, also } = {}) { await pose(name); const r = await time(frames, () => { clock += 1 / 60; }, also ? (dt) => { draw(dt); also(); } : draw, pace); return { name, ...r }; }
+async function hold(name, frames = 300, { pace, also } = {}) { if (Array.isArray(name)) await view(...name); else await pose(name); const r = await time(frames, () => { clock += 1 / 60; }, also ? (dt) => { draw(dt); also(); } : draw, pace); return { name, ...r }; }
 
 // ---- flying ----------------------------------------------------------------------------------------
 const keys = {}, aim = { active: false, direction: V3(0, 0, -1), x: 0, y: 0 };

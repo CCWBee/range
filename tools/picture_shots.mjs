@@ -16,12 +16,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), o
 const angle = arg('--angle', 'swiftshader'), width = +arg('--width', 1920), height = +arg('--height', 1080), tier = arg('--tier', 'desktop');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
-let sent = 0, asked = 0; const lost = [], files = [], squeezed = new Map();
+// `--over DIR` serves a file from there instead when it holds one of the same name, so that two versions are compared in one job.
+// The runner does not ship `out/`, so the folder has to stand elsewhere in the tree; the report says how many files came from it.
+const over = arg('--over') && path.resolve(root, arg('--over')); if (over && !existsSync(over)) throw new Error('--over: no folder ' + over); let sent = 0, swapped = 0, asked = 0; const lost = [], files = [], squeezed = new Map();
 // The page's watcher asks for this the moment the first frame is drawn, so what the server had sent by then is its own count.
 let atFirst = null;
 const server = createServer((q, r) => {
   if (q.url === '/first-frame') { atFirst ??= sent; r.writeHead(204); r.end(); return; }
-  const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); asked++; if (!p.startsWith(root) || !existsSync(p)) { lost.push(q.url); r.writeHead(404); r.end(); return; }
+  let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); asked++; if (over && existsSync(path.join(over, path.relative(root, p)))) { p = path.join(over, path.relative(root, p)); swapped++; } if (!p.startsWith(root) || !existsSync(p)) { lost.push(q.url); r.writeHead(404); r.end(); return; }
   const ext = path.extname(p); let body = squeezed.get(p); if (!body) { body = readFileSync(p); if (/html|js|json|svg|bin/.test(ext)) body = gzipSync(body); squeezed.set(p, body); }
   const zip = /html|js|json|svg|bin/.test(ext); sent += body.length; files.push([path.relative(root, p), body.length]);
   r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'content-length': body.length, 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
@@ -203,9 +205,11 @@ try {
     if (arg('--fly')) { report.idle = await run(`(async()=>{const g=[];const t0=performance.now();let n=0;while(performance.now()-t0<30000){const s=performance.now();while(performance.now()-s<7);const d=performance.now()-s;n++;if(d>16)g.push(Math.round(d));await new Promise(r=>setTimeout(r,8));}return{frames:n,over16:g};})()`); console.log('idle', JSON.stringify(report.idle)); }
     if (arg('--fly')) { report.blank = await run('slice.blank(3600)'); console.log('blank', JSON.stringify(report.blank)); save(); }
     if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { for (const path of ['plain', 'hard']) { report.fly.push(await run(`slice.fly(${+arg('--fly')},{path:'${path}'})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } } }
+    // Named views held still and timed, as many times over as asked.
+    if (arg('--stay')) { report.stay = []; for (const v of arg('--stay').split(',')) { const [name, ...n] = v.split(':'), at = n.length ? `[${n}]` : `'${name}'`, r = await run(`slice.hold(${at},${+arg('--frames', 200)})`); report.stay.push({ ...r, name, slow: undefined }); console.log('stay', name, r.median, r.p95, r.triangles, r.calls); save(); } }
     if (arg('--fly') || arg('--hold')) { report.hold = []; for (const name of await run('slice.poses')) { report.hold.push(await run(`slice.hold('${name}',${+arg('--hold', 300)})`)); console.log('hold', JSON.stringify({ ...report.hold.at(-1), slow: undefined })); save(); } }
   }
 } catch (e) { report.failure = String(e.stack || e); failed = true; }
-report.sent = sent; report.asked = asked; report.lost = lost; save(); console.log(JSON.stringify({ first: report.first, ready: report.ready, message: report.message, drive: report.drive, failure: report.failure, asked, lost, logs: logs.slice(0, 12) }, null, 1));
+if (over) { report.swapped = swapped; console.log('from --over', swapped); if (!swapped) { report.failure ??= 'nothing was served from --over'; failed = true; } } report.sent = sent; report.asked = asked; report.lost = lost; save(); console.log(JSON.stringify({ first: report.first, ready: report.ready, message: report.message, drive: report.drive, failure: report.failure, asked, lost, logs: logs.slice(0, 12) }, null, 1));
 const errors = logs.filter((l) => /^(error|exception)/.test(l)); console.log(failed ? 'FAIL the run did not finish' : errors.length ? 'FAIL console errors ' + errors.length : 'PASS no console errors');
 ws.close(); child.kill(); server.close(); setTimeout(() => process.exit(flag('--check') && (failed || errors.length) ? 1 : 0), 500);

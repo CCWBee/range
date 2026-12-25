@@ -8,6 +8,7 @@ from numba import njit
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n2, fbm2, ridge2, r2, sst
+from picture_bays import masks, ROCCO
 
 SEA = -82.6; X0, Z0, SPAN = -7000.0, -14000.0, 20000.0
 N = 4097; STEP = SPAN / 4096
@@ -40,7 +41,7 @@ def quay(x, z):
 QUAY = SEA + 3.4
 
 @njit(cache=True)
-def ground(xs, zs, base, sd, rocky, out):
+def ground(xs, zs, base, sd, rocky, bay, strand, out):
     """Drawn height: the flight model's ground, with the rock the coarse survey leaves out."""
     for k in range(xs.size):
         x = xs.flat[k]; z = zs.flat[k]; h = base.flat[k]; d = sd.flat[k]; built = quay(x, z); r = rocky.flat[k] * (1 - built); rocky.flat[k] = r
@@ -71,7 +72,7 @@ def ground(xs, zs, base, sd, rocky, out):
                 h = max(h, h + (top - h) * (1 - sst(20, 75, rl + 14 * n)))
                 if rl < 14: h = top
         elif d < 0 and r <= .01: h = h + .25 * fbm2(x / 60, z / 60, 131, 3.0)
-        s = shoal(x, z, d) * (1 - built)
+        s = shoal(x, z, d) * (1 - built) * (1 - bay.flat[k])
         if s > .02:
             # Low ledges, worn flat on top and cut by gullies along the same two sets of joints as the cliffs.
             n = .6 * fbm2(x / 27, z / 27, 411, 4.0) + .4 * fbm2(x / 7, z / 7, 412, 4.0, .55)
@@ -79,6 +80,15 @@ def ground(xs, zs, base, sd, rocky, out):
             n -= .5 * max(0.0, 1 - abs(n2((x + .6 * z) / 14, (z - .6 * x) / 52, 414)) * 5) + .35 * max(0.0, 1 - abs(n2((x - .5 * z) / 40, (z + .5 * x) / 12, 415)) * 6)
             h = max(h, SEA - 3.4 + 5.2 * s + 2.3 * n * (.3 + s))
             rocky.flat[k] = max(r, sst(.05, .4, s))
+        rl = np.hypot(x - ROCCO[0], z - ROCCO[1])
+        if rl < 80 and bay.flat[k] > 0:
+            # The rock under the tower in the western bay: level round its foot, then broken blocks down to the sand.
+            n = .7 * fbm2(x / 17, z / 17, 421, 4.0) + .3 * fbm2(x / 5, z / 5, 422, 3.0); f = n * 4 + .4 * n2(x / 11, z / 11, 423); fl = np.floor(f); n = .4 * n + .6 * (fl + sst(.3, .7, f - fl)) / 4
+            m = np.hypot(.82 * (x - ROCCO[0]) + .57 * (z - ROCCO[1]), 1.45 * (.82 * (z - ROCCO[1]) - .57 * (x - ROCCO[0]))) + 26 * n2(x / 34, z / 34, 424) + 9 * n
+            h = max(h, SEA + 3.2 + 3.4 * n * sst(8, 17, rl) - 10 * sst(14, 66, max(m, 1.1 * rl - 34)))
+            rocky.flat[k] = max(rocky.flat[k], 1 - sst(46, 58, m))
+        # The survey gives some of a bay its beach and stops along a line; the rest is laid at the same slope.
+        if strand.flat[k] > 0 and -200 < d < 0: h = max(h, SEA + 2.1 + .025 * d - 7 * (1 - strand.flat[k]) + .25 * fbm2(x / 60, z / 60, 131, 3.0))
         if built > 0:
             # Level quays, with the bottom dropping away under the wall that stands along the mapped edge.
             q = QUAY + (max(h, QUAY) - QUAY) * sst(55, 120, d) if d >= 12 else SEA - 5 + (QUAY - SEA + 5) * max(0.0, d - 1) / 11
@@ -365,7 +375,7 @@ def eased(p, most=10.0):
 def sst_np(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 class World:
-    def __init__(s, bake):
+    def __init__(s, bake, bays=True):
         import scipy.ndimage as nd
         v = pickle.load(open(bake + '/vectors.pkl', 'rb')); s.v = v
         cache = bake + '/grids.npz'
@@ -386,6 +396,10 @@ class World:
         g = np.load(cache); s.h, s.sd, s.rocky = g['h'], g['sd'], g['rocky']
         # The made ground is level fill behind a bank of stone: no rock stands up through it.
         m = np.zeros((N, N), 'u1'); cv2.fillPoly(m, [np.round((np.array(MADE) - [X0, Z0]) / STEP * 16).astype('i4')], 1, shift=4); s.made = np.where(m > 0, sst_np(4, 14, s.sd), 0).astype('f4'); s.rocky = s.rocky * (1 - s.made)
+        # The three open bays lose the rock that is only a guess, on the sea's side of the shore.
+        s.open, bare, s.swell, s.strand, s.isle = masks(s.h, s.sd, s.rocky, SEA, X0, Z0, STEP)
+        if not bays: s.open[:] = 0; bare[:] = 0; s.swell[:] = 1; s.strand[:] = 0; s.isle[:] = 0
+        s.rocky = (s.rocky * (1 - bare)).astype('f4')
         # Where the low rock off the shore comes near the surface.
         reef = bake + '/reef.npy'
         if not os.path.exists(reef):
@@ -448,7 +462,7 @@ class World:
         return cv2.remap(a, ((xs - X0) / STEP).astype('f4'), ((zs - Z0) / STEP).astype('f4'), cv2.INTER_CUBIC if cubic else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     def heights(s, xs, zs):
         base = s.sample(s.h, xs, zs).astype('f8'); sd = s.sample(s.sd, xs, zs).astype('f8'); rk = s.sample(s.rocky, xs, zs).astype('f8')
-        out = np.zeros(xs.shape); ground(xs, zs, base, sd, rk, out); return out, sd, rk
+        bay, strand = (s.sample(a, xs, zs).astype('f8') for a in (s.open, s.strand)); out = np.zeros(xs.shape); ground(xs, zs, base, sd, rk, bay, strand, out); return out, sd, rk
     def raster(s, x0, z0, px, n):
         """Lit colour and wetness for an n by n square."""
         M = 28; q = n + 2 * M; ox, oz = x0 - M * px, z0 - M * px; ex, ez = ox + q * px, oz + q * px

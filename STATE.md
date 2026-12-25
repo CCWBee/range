@@ -53,6 +53,13 @@ Open:
 - The Wyvern is left out of this page, as it has nothing for this light.
 - On the phone a target near the right edge can have its name behind the weapon caps.
 
+### The three open bays, branch `notes/bays`
+
+25 December 2026. Brief: part 2 of `docs/specs/2026-12-25-first-flight-notes.md`. The invented ledges are out of St Ouen's, St Brelade's and St Aubin's bays on both levels. Choices, costs and how to check: `rebuild/picture/PLAN.md`,
+"Working choices for the three open bays". The bake it was made from is `out/bake_bays` in that worktree (not kept by git); an unchanged bake gives back the tiles shipped before, byte for byte.
+
+Open: La Rocco Tower's rock is an estimate, and `rebuild/picture/data/town.bin.gz` carries the tower at its new height, so a landmark pass that writes that file must start from this one or run `picture_town.py` on `out/bake_bays`.
+
 ### The rebuilt picture, branch `rebuild/whole`
 
 24 December 2026. A new renderer lives in `rebuild/picture` beside the game, judged against `concepts/`. It is not merged into `master`, not pushed and not played by anyone
