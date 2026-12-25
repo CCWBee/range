@@ -15,6 +15,15 @@ Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/g
 - The Wyvern is left out of this page, as it has nothing for this light. The pause screen still says CHANGE AIRCRAFT there, which has nothing to change to: for `rebuild/game-panel`.
 - The pace and drawing size have run on desktop cards only, never on a phone.
 
+Checked on `8302124` (only documents changed after it), 24 and 25 December 2026: the flight chain passes. `tools/qa_game.mjs` passes on both levels on the GTX 1660 with no console error: take-off by
+keys and by touch, gun, a bomb off its wing, pause, resume, the context lost while paused and twice over in flight, a new window size, a new sortie, the menu and the other level.
+`tools/picture_shots.mjs --check --rough` passes on both levels for the pages with the poses. The published pages, built from a commit whose `src/` differs only by an argument their view ignores,
+pass `qa_stop_screens` (both), `qa_black_frames` and `qa_boot` (desktop). Not run: `qa_black_frames` and `qa_boot` for the published phone page, `qa_hit_camera`, `qa_shell`.
+
+A straight flight in the shell on that card, other jobs beside it: a frame every 17.5 ms at the median and 23.1 at the 95th percentile at 1600 x 900; the phone level drew one refresh in
+two (28.7 a second of 57.7) and kept its largest size, 1.5. Every shell measurement holds a full page with its HUD, so none compares with the poses' own times in `JOINING.md`.
+A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
+
 ### The rebuilt picture, branch `rebuild/whole`
 
 24 December 2026. A new renderer lives in `rebuild/picture` beside the game, judged against `concepts/`. It is not merged into `master`, not pushed and not played by anyone
