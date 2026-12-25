@@ -2,6 +2,19 @@
 
 ## Where it stands
 
+### The hit camera stands still, branch `notes/camera`
+
+25 December 2026. Part 1 of `docs/specs/2026-12-25-first-flight-notes.md`, built and committed, not merged or pushed. The eye brakes just before the hit, stops at one point and turns after the target, on both pages (`src/camera.js`).
+Choices: `rebuild/picture/PLAN.md`, "The hit camera stands still". Checks: `tools/test_hit_camera.mjs` (chained) and `tools/qa_holds.mjs`; sheets of every hold in `out/h5/` of the worktree (not kept by git).
+The travel check failed on the old camera, which went up to 740 m after the hit, and reads 0 on the new one.
+
+- `qa_hit_camera` (both published pages), `qa_fight` (kills, both levels) and `qa_sortie` (65 and 63 checks) passed on `067fc4f`; after it only the lens's far size changed (.34 to .42) and the checks grew.
+- No frame times were taken. The part on the GTX 1660 belongs to the join.
+- A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on.
+- A hurt Tu-95 flying straight away is seen from behind through its own smoke for the last second or two.
+
+Next: join on `rebuild/notes` with `notes/bays` and `notes/landmarks`, then time all of it there.
+
 ### The game in the rebuilt picture, branch `rebuild/game`
 
 25 December 2026. Contract: `docs/specs/2026-12-24-game-into-the-picture.md`. **All three stages are built and joined here**: the shell over the new picture, the fight (`rebuild/game-fight`) and the
