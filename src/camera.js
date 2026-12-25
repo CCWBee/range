@@ -264,7 +264,7 @@ export class MunitionCamera {
     if (target) {
       // An aircraft fills over half the height of the picture while it is near, and less of it the further it has gone. One on the
       // ground is given room for its burst to stand in.
-      const share = air ? .34 + .26 * Math.min(1, roomOf(target) / distance) : .28, wanted = 2 * Math.atan(spanOf(target) / (2 * distance * share)) * 180 / Math.PI;
+      const share = air ? .42 + .2 * Math.min(1, roomOf(target) / distance) : .28, wanted = 2 * Math.atan(spanOf(target) / (2 * distance * share)) * 180 / Math.PI;
       zoom = Math.log(clamp(wanted, LONGEST, this.plain) / this.plain);
     }
     this.lens = camera.fov = this.plain * Math.exp(this.zoom.to(zoom, target && !air ? 1.8 : 3.6, dt));
