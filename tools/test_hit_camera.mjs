@@ -153,6 +153,25 @@ check('it turns to keep the target in the middle half, smoothly, and the lens fo
   assert(!wrong.length, wrong.join(', '));
 });
 
+check('a hit that could not be foreseen is still held from one point, with the target in the picture', () => {
+  const report = {};
+  for (const [name, angle] of [['chase', 0], ['crossing', Math.PI / 2], ['head on', Math.PI]]) {
+    const w = world(); missileFrom(w, w.mig, angle); w.view = new cameras.MunitionCamera(surface); strikeWith(w); assert(w.on, 'the view is kept');
+    let held = 1 / 60, stop = null, off = 0, nearest = 1e9;
+    while (w.frame()) { held += 1 / 60; nearest = Math.min(nearest, w.camera.position.distanceTo(w.mig.position)); if (held < STOPPED) continue; stop ||= w.camera.position.clone(); assert(w.camera.position.distanceTo(stop) < .05, 'it stays'); off = Math.max(off, offCentre(w, w.mig.position)); }
+    assert(off < .5, `${name}: ${off} off the middle`); report[name] = { off: +off.toFixed(2), nearest: Math.round(nearest) };
+  }
+  return report;
+});
+
+check('a weapon that goes by after the eye has braked for it is followed again', () => {
+  const w = world(), m = missileFrom(w, w.mig, .3); assert(w.until(() => w.view.stand), 'it brakes'); m.target = null; m.position.y += 40; w.mig.position.y -= 40;
+  const eye = w.camera.position.clone(); let step = 0, last = eye.clone(), far = 0;
+  for (let i = 0; i < 150; i++) { assert(w.frame() && !m.expired, 'still followed'); if (i > 1) step = Math.max(step, w.camera.position.distanceTo(last)); last.copy(w.camera.position); far = Math.max(far, last.distanceTo(m.position)); }
+  assert(!w.view.stand && last.distanceTo(m.position) < 45, `${last.distanceTo(m.position)} m behind it after two and a half seconds`); assert(step < 2500 / 60, `${step} m in a frame`);
+  return { fellBack: Math.round(far), fastest: Math.round(step * 60) };
+});
+
 check('a hill that will hide the target is risen over once, early, and never again', () => {
   // A ridge across the way the wreck will fall, which the eye cannot see over from where it would stand.
   const w = world(); w.hind.hp = 1; missileFrom(w, w.hind, 0); const u = w.hind.velocity.clone().normalize(), from = w.hind.position.clone();
