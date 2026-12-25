@@ -141,7 +141,7 @@ export class Fight {
       if (t.hp >= t.maxHp * .5) return; const at = spot(fires.length - 1, this.a);
       this.torn(at, this.b.copy(t.velocity).negate(), size * .55, 3, { strength: .8 }); this.trail(t, THIN, at, dt, { scale: size * 1.15, carry: t.velocity.clone().multiplyScalar(.12) }); blaze.set(at.x, at.y, at.z, 1.2); return;
     }
-    if (t.impacted) { const { floor } = this.under(t.position), at = this.a.copy(t.position).setY(floor + .1), k = clamp(1.25 - t.age * .02, .3, 1); this.hearth(t, at, size * 1.7, dt, { strength: k, floor }); blaze.set(at.x, at.y + 1.5, at.z, 5 * k); if (!this.under(t.position).wet) this.burns.light(this.burns.mark(t, at, 9 + size * 2), at.x, at.y + 3, at.z, 9 * k, k); return; }
+    if (t.impacted) { const { floor } = this.under(t.position), at = this.a.copy(t.position).setY(floor + .1), k = clamp(1.25 - t.age * .02, .3, 1); this.hearth(t, at, size * 1.7, dt, { strength: k, floor }); blaze.set(at.x, at.y + 1.5, at.z, 5 * k); if (!this.under(t.position).wet) this.burns.light(this.burns.mark(t, at, 9 + size * 2), at.x, at.y + 3, at.z, 4 * k, k); return; }
     const flow = V3().copy(t.fall).negate(), n = Math.min(fires.length, 3), grown = clamp(t.age / .5, .3, 1);
     for (let i = 0; i < n; i++) this.torn(spot(i, this.a), flow, size * (i ? .72 : 1.05) * grown, i * 2.9, { tongues: this.phone ? 1 : i ? 2 : 3 });
     const at = spot(0, this.a); this.trail(t, OILY, at, dt, { every: .035, scale: size * .95, carry: t.fall.clone().multiplyScalar(.2) }); this.glints.add(at.x, at.y, at.z, size * 5, .16, .06, .012);
@@ -160,7 +160,7 @@ export class Fight {
     effects.targets.forEach((t, i) => {
       const lit = this.bodies.lit(t); for (const l of lit) l.w = 0; if (!t.destroyed) return;
       if (t.ship) { const k = clamp(t.sinkTime / 1.2, .2, 1); [[0, 3.4, -14, 3.6], [1, 3, 1, 2.8], [0, 7.5, 16, 3.2]].slice(0, this.phone ? 2 : 3).forEach(([x, y, z, s], j) => this.hearth(`ship${j}`, this.a.set(x, y, z).applyQuaternion(t.mesh.quaternion).add(t.mesh.position), s, on, { strength: k, seed: j * 3, smoke: j !== 1, tongues: this.phone ? 3 : 5 })); for (const l of lit) l.set(t.mesh.position.x, t.mesh.position.y + 6, t.mesh.position.z - 12, 9); return; }
-      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .35 + this.bodies.lift(t); const burn = this.burns.mark(t, at, 9); if (k > .12) { this.hearth(t, at, 1.45, on, { strength: k, seed: i, floor: t.position.y, wide: 1.15 }); this.burns.light(burn, at.x, at.y + 2.2, at.z, 11 * k * (.9 + .1 * Math.sin(this.time * 13) * Math.sin(this.time * 7.1)), k); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 7 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
+      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .35 + this.bodies.lift(t); const burn = this.burns.mark(t, at, 9); if (k > .12) { this.hearth(t, at, 1.45, on, { strength: k, seed: i, floor: t.position.y, wide: 1.15 }); this.burns.light(burn, at.x, at.y + 2.2, at.z, 3.6 * k * (.9 + .1 * Math.sin(this.time * 13) * Math.sin(this.time * 7.1)), k); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 3.5 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
     });
     for (const p of effects.pits) if (!this.under(p.position).wet) this.burns.mark(p, p.position, p.size * .62, 1);
     this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
@@ -205,13 +205,13 @@ export class Fight {
     singed.value = clamp(.55 + w.age * 1.6, 0, 1); ember.value = wet && low ? ember.value * Math.exp(-dt * 3) : Math.exp(-w.age * .05); blaze.value.w = 0; this.tumble(dt); if (low) w.wake = (w.wake ?? 0) + speed * dt;
     if (wet && low) {
       // It strikes along the top of the water, throwing up a wall of it at each touch, and stops in its own steam with nothing alight.
-      if (speed > 12 && w.wake > 15) { w.wake = 0; this.smoke.burst('water', V3(flight.position.x, SEA, flight.position.z), { scale: .45 + Math.min(.85, speed / 170), carry: w.velocity.clone().multiplyScalar(.35) }); }
+      if (speed > 12 && w.wake > 9) { w.wake = 0; this.smoke.burst('water', V3(flight.position.x, SEA, flight.position.z), { scale: .26 + Math.min(.62, speed / 300), carry: w.velocity.clone().multiplyScalar(.45) }); }
       if (w.age < 7) for (w.steam = (w.steam || 0) + dt; w.steam > .12; w.steam -= this.phone ? .3 : .12) { const a = this.dice() * 6.283; this.smoke.puff(STEAM, at.setY(SEA), { away: [Math.cos(a), Math.sin(a)], carry: w.velocity.clone().multiplyScalar(.3), floor: SEA }); }
       return;
     }
-    if (low && speed > 6 && w.wake > 9) { w.wake = 0; this.smoke.burst('gun', V3(flight.position.x, floor, flight.position.z), { scale: 1.6 + speed / 55, carry: w.velocity.clone().multiplyScalar(.3) }); }
+    if (low && speed > 6 && w.wake > 9) { w.wake = 0; this.smoke.burst('gun', V3(flight.position.x, floor, flight.position.z), { scale: 1.1 + speed / 75, thin: .6, carry: w.velocity.clone().multiplyScalar(.4) }); }
     if (low && speed < 25) {
-      at.setY(floor + .1); this.hearth(w, at, 2.6, dt, { strength: k, floor, wide: 1.2 }); blaze.value.set(at.x, at.y + 2.4, at.z, 10 * k); if (speed < 4) this.burns.light(this.burns.mark(w, at, 14), at.x, at.y + 3.5, at.z, 13 * k, k); return;
+      at.setY(floor + .1); this.hearth(w, at, 2.6, dt, { strength: k, floor, wide: 1.2 }); blaze.value.set(at.x, at.y + 2.4, at.z, 6 * k); if (speed < 4) this.burns.light(this.burns.mark(w, at, 14), at.x, at.y + 3.5, at.z, 5.5 * k, k); return;
     }
     const flow = w.velocity.clone().negate(); this.torn(at, flow, 1.9, 5, { tongues: this.phone ? 3 : 5, white: -.6 }); this.torn(V3(-2.2, .2, .8).applyQuaternion(flight.attitude).add(flight.position), flow, 1.1, 9, { white: -.6 });
     this.trail(w, OILY, at, dt, { every: .045, scale: 1.7, carry: w.velocity.clone().multiplyScalar(.2), floor }); blaze.value.set(at.x, at.y + 1.2, at.z, 6);
@@ -219,7 +219,7 @@ export class Fight {
   // The parts that tear off go on ahead, tumble along the ground and burn a while; in the sea they are gone at once.
   tear(w) {
     const r = this.dice; for (const p of this.pieces) {
-      p.from.updateWorldMatrix(true, false); p.from.matrixWorld.decompose(p.body.position, p.body.quaternion, p.body.scale); p.body.visible = true; p.burn = 1.5 + r() * 3; p.velocity.copy(w.velocity).multiplyScalar(.55 + .4 * r()).add(V3((r() - .5) * 34, 9 + r() * 17, (r() - .5) * 34)); p.spin.set(r() - .5, r() - .5, r() - .5).multiplyScalar(16); this.on(p.name, false);
+      p.from.updateWorldMatrix(true, false); p.from.matrixWorld.decompose(p.body.position, p.body.quaternion, p.body.scale); p.body.visible = true; p.burn = 1.5 + r() * 3; p.velocity.copy(w.velocity).multiplyScalar(.25 + .5 * r()).add(V3((r() - .5) * 34, 9 + r() * 17, (r() - .5) * 34)); p.spin.set(r() - .5, r() - .5, r() - .5).multiplyScalar(16); this.on(p.name, false);
     }
   }
   tumble(dt) {
@@ -232,7 +232,7 @@ export class Fight {
         }
         const turn = p.spin.length(); if (turn > .01) p.body.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(this.c.copy(p.spin).divideScalar(turn), turn * dt)).normalize();
       }
-      if (p.burn > 0) { this.torn(at, this.b.copy(v).negate(), .7, p.spin.x, { tongues: 1, strength: Math.min(1, p.burn), white: -.5 }); this.trail(p, SCRAP, at, dt, { every: .06, scale: 1.8, carry: v.clone().multiplyScalar(.15) }); }
+      if (p.burn > 0) { this.torn(at, this.b.copy(v).negate(), .7, p.spin.x, { tongues: 1, strength: Math.min(1, p.burn), white: -.5 }); this.trail(p, SCRAP, at, dt, { every: .06, scale: 1.5, over: 1.05, carry: v.clone().multiplyScalar(.15) }); }
     }
   }
   on(name, shown) { for (const { hinges } of Object.values(this.picture.jet.levels)) if (hinges[name]) hinges[name].hinge.visible = shown; }

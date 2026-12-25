@@ -18,7 +18,7 @@ void main(){
  vec3 c=mix(vec3(.050,.041,.032),vec3(.011,.010,.0095),soot*(1.-.55*lip))*(1.+.7*grain+.25*fine);
  float cover=sat(max(soot*.96,max(earth*.80,lip*.95)))*far_;
  // The fire over it lights the ash and the grass past it.
- vec3 to=blaze.xyz-wp;float near_=dot(to,to),falls=blaze.w*(.2+.8*sat(dot(N,to)*inversesqrt(near_+.01)))/(1.+near_*.10);
+ vec3 to=blaze.xyz-wp;float near_=dot(to,to),falls=blaze.w*(.2+.8*sat(dot(N,to)*inversesqrt(near_+.01)))/(1.+near_*.055);
  vec3 own=vec3(1.,.40,.12)*falls*mix(vec3(.052,.056,.026)*(1.+grain),c+.012,cover)*(1.-smoothstep(.6,.995,r));
  own+=vec3(1.,.20,.025)*kind.z*soot*smoothstep(.18,.62,noise(q*17.+kind.x+2.))*(1.-smoothstep(.1,.55,r))*.5;
  vec3 T=airThrough(cameraPosition,wp);gl_FragColor=vec4(sent(c*fill(N),vec3(0.),wp).rgb*cover+own*T,cover);}`;

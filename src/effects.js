@@ -591,11 +591,13 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       wreck.velocity.y -= 9.81 * dt;
       wreck.position.addScaledVector(wreck.velocity,dt);
       const ground = groundHeight(wreck.position.x,wreck.position.z), wet = ground < JERSEY.seaLevel;
-      const floor = (wet ? JERSEY.seaLevel : ground)+1;
+      const floor = wet ? JERSEY.seaLevel-.2 : ground+1;
       if (!wreck.sinking && wreck.position.y < floor) {
+        // The first touch takes a good part of its speed, and it never leaps up again from a steep one.
+        if (!wreck.down) { wreck.velocity.x *= .7; wreck.velocity.z *= .7; }
         wreck.down = true;
         wreck.position.y = floor;
-        wreck.velocity.y = Math.abs(wreck.velocity.y)*.12;
+        wreck.velocity.y = Math.min(4,Math.abs(wreck.velocity.y)*.12);
       }
       wreck.wet = wet && wreck.position.y < floor+4;
       // Once it is down it drags along the ground, small hops and all, and the sea stops it twice as soon.

@@ -66,7 +66,7 @@ void main(){
  if(open_to>.002&&shines>.01)own=min(c,vec3(.8))*firelight(wp,N)*open_to;
 #endif
  if(blaze.w>.01){vec3 to=blaze.xyz-wp;float r2=dot(to,to);own+=(min(c,vec3(.8))+.02)*vec3(1.,.42,.13)*blaze.w*(.25+.75*sat(dot(N,to)*inversesqrt(r2+.01)))/(1.+r2*.3);}
- own+=vec3(1.,.20,.025)*.35*ember*char_*smoothstep(.45,.85,noise(lp.xz*1.7+lp.y*2.3));
+ own+=vec3(1.,.18,.02)*.07*ember*char_*smoothstep(-2.,3.,lp.z)*smoothstep(.25,.8,noise(lp.xz*4.3+lp.y*5.1)+.3*noise(lp.xz*13.));
  gl_FragColor=sent(o,own,wp);
 #endif
 }`;
