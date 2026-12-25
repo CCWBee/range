@@ -340,6 +340,8 @@ globalThis.document ||= new EventTarget();
         input.paused = false;
         press('pointerdown', t.el.track, 7, 0, 0);
         assert(near(t.throttle, 1.12), 'full power');
+        press('pointermove', window, 7, 0, 99);
+        assert.equal(t.throttle, 0, `the last of the slot is idle, where the brakes are: ${t.throttle}`);
         t.reset();
         press('pointermove', window, 7, 0, 0);
         assert.equal(t.throttle, 0, 'a new sortie starts at idle, with the old finger still down');

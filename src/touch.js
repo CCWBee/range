@@ -545,6 +545,8 @@ export class Touch {
     const setThrottle = (event) => {
       const r = el.slot.getBoundingClientRect();
       this.throttle = (1 - clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1)) * (this.maxThrottle || 1.12);
+      // The foot of the slot is idle. A hair above it the lever looks shut, and the brakes, which want it shut, stay off.
+      if (this.throttle < .02) this.throttle = 0;
       this.renderThrottle();
     };
     let sliding = null;

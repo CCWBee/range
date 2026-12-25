@@ -809,6 +809,7 @@ lost and restored in flight, a circuit, a landing that stops on the runway, and 
   `src/engagement.js` a destroyed target is no longer selected, and in `src/touch.js` a phone's bomb chooses afresh. Both are the published game's code too.
 - **A phone's pause screen has RESUME.** It said "Tap to continue" and put only MAIN MENU in the middle of the screen, where a thumb taps: the first tap ended the sortie, as the tool's own did. RESUME now stands first, a tap on the view still flies on, and the line of help is gone.
   The published phone page has the same screen, so it changes too.
+- **The foot of a phone's throttle is idle.** A finger resting on the last of the slot left the lever at 1 per cent: it looked shut, but the wheel brakes want it shut, so the tool's landing ran off the far end. Below 2 per cent it is now 0. The published phone page shares it.
 - **A target's name goes when the edge of the screen would cut it**, as it does under the aircraft; its tick stays.
 - **The take-off spray is walked only where there can be mist.** Three leaning planes and a nearer end hold all of it (the most mist outside them is 3 parts in 100,000), and just under half of the old box. The ray is cut to them, a step with no mist in it stops before the second reading and the light of
   the fires, and 16 steps do where 22 did. Times are in `JOINING.md`.
