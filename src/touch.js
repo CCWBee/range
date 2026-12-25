@@ -277,6 +277,14 @@ export class Touch {
     try { lock?.release?.()?.catch?.(() => {}); } catch { /* already gone */ }
   }
 
+  // From a tap on the view or on RESUME. The edge detector would ask for the wake lock on the next frame
+  // anyway, but the tap is a live gesture and the frame after it is not, and a browser may want one.
+  resume() {
+    this.wakeWanted = true;
+    this.requestWakeLock();
+    this.fire('resume');
+  }
+
   // One place, so every pause source is covered: the PAUSE cap, portrait, a hidden tab, a crash and
   // the restart. The edge is detected here and update() calls it every frame.
   syncWakeLock(paused) {
@@ -561,12 +569,7 @@ export class Touch {
       event.preventDefault();
       if (this.fire('tap') === true) return;
       if (input.paused) {
-        // The edge detector would catch this on the next frame anyway, but the tap is a live gesture
-        // and the frame after it is not, which is what a browser requiring one for the re-request
-        // needs.
-        this.wakeWanted = true;
-        this.requestWakeLock();
-        this.fire('resume');
+        this.resume();
         return;
       }
       // With sensors live a drag is free look: the finger swings the camera while the tilt keeps

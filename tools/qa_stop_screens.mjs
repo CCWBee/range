@@ -73,8 +73,11 @@ async function journey(tier, size) {
       assert(await page.eval(`range.paused && ${title}.startsWith('PAUSED')`), 'P twice stays paused');
     }
     if (mobile) {
-      assert(!await page.eval("!!document.getElementById('resume')"), 'the phone resumes on a tap, with no RESUME');
-      await at(size.width / 2, size.height * 0.8);
+      await press('resume');
+      await until(`!range.paused && ${title}===''`, 'RESUME does not fly on');
+      await press('pauseTouch');
+      await until(`range.paused && ${title}.startsWith('PAUSED')`, 'no second pause');
+      await at(size.width / 2, size.height * 0.8);   // and a tap anywhere else on the view does the same
     } else {
       assert.equal(await page.eval('document.activeElement?.id'), 'resume', 'RESUME has the focus');
       await sleep(1500);   // a browser refuses a lock asked for too soon after one was given up

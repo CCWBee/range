@@ -60,11 +60,11 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
     async again() { await press('flyAgain'); await until(`range.flight.onGround&&!range.flight.crashed&&range.flight.velocity.length()<2&&${status}===''`, 'FLY AGAIN did not start a sortie', 10); await take(); check('FLY AGAIN gives a new sortie and the controls', true); await until('range.view.picture.land.settled&&range.view.picture.paving.settled', 'the ground at the runway did not arrive', 30); await picture('fly-again'); },
     async pause(pilot) {
       await level(pilot, 2); await free(); if (phone) await press('pauseTouch'); else await tap('p'); await until(`range.paused&&${status}.startsWith('PAUSED')`, 'no pause screen', 10); check('paused, the flight stands still', await still()); await picture('paused');
-      if (phone) await press('view'); else await press('resume'); await take(); check(phone ? 'a tap flies on' : 'RESUME flies on', !await still()); await level(pilot, 2);
+      await press('resume'); await take(); check('RESUME flies on', !await still()); await level(pilot, 2);
     },
     async context(pilot) {
       await free(); await run('window.__gl=range.renderer.getContext().getExtension("WEBGL_lose_context");__gl.loseContext();1'); await until(`range.contextLost&&range.paused&&${status}.startsWith('GRAPHICS RESET')`, 'a lost view says nothing', 10); await sleep(500); await run('__gl.restoreContext();1');
-      await until(`!range.contextLost&&${status}.startsWith('PAUSED')`, 'the view did not come back', 120); await sleep(500); if (phone) await press('view'); else await press('resume'); await take(); check('after a lost view it flies on', !await still()); await level(pilot, 2); await picture('view-restored');
+      await until(`!range.contextLost&&${status}.startsWith('PAUSED')`, 'the view did not come back', 120); await sleep(500); await press('resume'); await take(); check('after a lost view it flies on', !await still()); await level(pilot, 2); await picture('view-restored');
     },
     async landed() { await until(`${status}.startsWith('LANDED')`, 'no screen for a landing', 10); await free(); check('the landing says LANDED', true, { said: await run(status) }); await sleep(400); await picture('landed'); await press('returnMenu'); await until("!range.input.running&&!document.getElementById('intro').classList.contains('hidden')", 'no menu after the landing', 10); check('MAIN MENU goes back to the start screen', true); await sleep(600); await picture('menu-again'); },
   };

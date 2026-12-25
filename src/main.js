@@ -212,9 +212,7 @@ function setPauseUi(paused) {
   if (contextLost) return; // the graphics message stays until the view is back
   if (hud.end) return; // the sortie's end screen stands, paused or not
   if (!paused || flight.crashed) { hud.setStatus(''); return; }
-  const touching = !!touch?.active;
-  hud.setStatus(stopScreen('PAUSED', touching ? 'Tap to continue.' : '',
-    touching ? [CHANGE_AIRCRAFT] : [{ id: 'resume', label: 'RESUME', main: true }, CHANGE_AIRCRAFT]));
+  hud.setStatus(stopScreen('PAUSED', '', [{ id: 'resume', label: 'RESUME', main: true }, CHANGE_AIRCRAFT]));
   $('resume')?.focus();
 }
 
@@ -225,7 +223,7 @@ function flyAgain() {
 }
 
 // The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
-const STOP_ACTIONS = { resume: () => input.requestLock(), flyAgain, returnMenu: returnToMenu };
+const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), flyAgain, returnMenu: returnToMenu };
 $('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
 // A key still held when a button takes the focus must not press it.
 $('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });

@@ -19,7 +19,7 @@ for (const mobile of [false, true]) {
       const visible=id=>!!document.getElementById(id).getClientRects().length;
       return {menu:visible('returnMenu'),heading:visible('heading'),laser:visible('laserState'),resume:!!document.getElementById('resume'),pause:getComputedStyle(document.getElementById(document.body.classList.contains('touch')?'pauseTouch':'pauseButton')).visibility};
     })()`);
-    assert.deepEqual(hud, { menu: true, heading: false, laser: false, resume: !mobile, pause: 'hidden' });
+    assert.deepEqual(hud, { menu: true, heading: false, laser: false, resume: true, pause: 'hidden' });
     assert(await page.eval(`getComputedStyle(document.getElementById('markers')).display==='none'`), 'Pause menu hides flight markers');
     writeFileSync(new URL(mobile ? 'mobile-paused.png' : 'desktop-paused.png', out), await page.screenshot());
     const menu = await page.eval(`(()=>{
