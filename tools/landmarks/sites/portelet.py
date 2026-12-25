@@ -15,7 +15,7 @@ def build():
     with s.only(NEAR):
         s.rock(oval((0, 0), 15.5, 13.5, 20, 22, .07), lambda x, z: mound(x, z) + .25, 3., 0., 2.2, .3, 4, TURF)
     with s.only('mf'):
-        s.revolve(TURF, (0, 0), [(14.4, 5.5), (13.2, 9.5), (10.4, 11.7), (6., 12.9), (.05, 13.3)], 11, crease=60)
+        s.revolve(TURF, (0, 0), [(12.4, 9.4), (10.6, 11.3), (6., 12.9), (.05, 13.3)], 11, crease=60)
     with s.only(MOST):
         martello(s, (0, 0), base, 5.2, foot, foot * .95, base - 2.5, PINK, 0, 200.)
         s.pane('dark', at((0, 0), 60, foot * .97, base + 2.6), unit(60), (.7, .7), .08)

@@ -1,7 +1,7 @@
 """Where the broken granite lies and which field edges are walls, set on the drawn ground.
 rocks.bin: x, y, z, size, turn, kind as six floats each. walls.bin: runs of a count, then x, z in quarter metres and
 y in 1/128 metre, as signed 16 bit. Run: python tools/picture_place.py BAKE OUTDIR"""
-import sys, os, struct, tempfile
+import json, sys, os, struct, tempfile
 # The tile painter's compiled code is kept under its workers' name, which this script cannot load.
 os.environ['NUMBA_CACHE_DIR'] = os.path.join(tempfile.gettempdir(), 'picture_place')
 import numpy as np
@@ -33,3 +33,11 @@ for pts, dens in w.v['lines']:
         if h.min() < SEA + 3 or any(np.hypot(p[:, 0] - x, p[:, 1] - z).min() < 45 for x, z in RANGE_PADS): continue
         runs.append(np.c_[np.round(p * 4), np.round(h * 128)].astype('<i2')); metres += L
 open(out + '/walls.bin', 'wb').write(b''.join(struct.pack('<h', len(q)) + q.tobytes() for q in runs)); print('walls', len(runs), round(metres), 'm')
+
+# Plants whose ground has gone, where a bay or a castle's rock was given its water back, go with it.
+place = json.load(open(out + '/place.json')); P = np.fromfile(out + '/plants.bin', '<u2').reshape(-1, 4); keep, idx, first = [], [], 0
+for i, j, at0, count, low, high in place['plants']:
+    a = P[at0:at0 + count]; x, z = -7000 + (i + a[:, 0] / 65535) * 1250, -14000 + (j + a[:, 1] / 65535) * 1250; y = a[:, 2] / 256 - 100
+    a = a[y - at(x, z)[0] < .8]
+    if len(a): keep.append(a); idx.append([i, j, first, len(a), low, high]); first += len(a)
+print('plants', len(P), 'kept', first); np.vstack(keep).tofile(out + '/plants.bin'); place['plants'] = idx; json.dump(place, open(out + '/place.json', 'w'), separators=(',', ':'))

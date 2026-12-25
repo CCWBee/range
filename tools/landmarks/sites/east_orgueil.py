@@ -52,8 +52,9 @@ def castle():
         return foot - steep * out - .012 * out * out, min(1., .25 + out / 9)
     x0, z0, x1, z1 = whole.buffer(26).bounds
     green = lambda x, z, up, y: y > 5 and (up > .60 if z > -25 else up > .80)
+    inside = whole.buffer(-7)                                  # far off a face is wide, and grass on one half outside the wall stands out as a wedge
     heights(s, crag, (x0, z0, x1, z1), 3.5, 1.15, 21, green, levels=NEAR)
-    heights(s, crag, (x0, z0, x1, z1), 12.5, .7, 21, green, levels=AWAY)
+    heights(s, crag, (x0, z0, x1, z1), 12.5, .7, 21, lambda x, z, up, y: green(x, z, up, y) and inside.contains(Point(x, z)), levels=AWAY)
 
     # ---- the outer wall, higher where it is the battery's own.
     def runs(ring):

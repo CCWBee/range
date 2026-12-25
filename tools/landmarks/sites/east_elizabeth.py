@@ -143,11 +143,10 @@ def hermitage():
     def rock(x, z):
         d = p.distance(Point(x, z))
         # Steep under the chapel, then lower shelves out to the tide.
-        return max((12.6 - 1.7 * d if d else 13.2) - .03 * d * d, 6.4 - .42 * d), min(1., .5 + d / 8)
+        return max((12.6 - 1.7 * d if d else 13.2) - .03 * d * d, 6.4 - .42 * d), min(1., .1 + d / 8)
     box = p.buffer(17).bounds
-    green = lambda x, z, up, y: up > .8 and y > 9
-    heights(s, rock, box, 2.6, 1.5, 11, green, levels=NEAR)
-    heights(s, rock, box, 8., 1.2, 11, green, levels=AWAY)
+    heights(s, rock, box, 2.6, 1.5, 11, levels=NEAR)
+    heights(s, rock, box, 8., 1.2, 11, levels=AWAY)
     outline = s.outline(179261394, .1)
     c, (l, w), turn = seat(outline)
     s.walls('rubble', [place(c, turn, u, v) for u, v in ((-l / 2, -w / 2), (l / 2, -w / 2), (l / 2, w / 2), (-l / 2, w / 2))], 10.5, 15.8)
