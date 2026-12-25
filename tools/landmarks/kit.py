@@ -140,7 +140,7 @@ class Site:
         for f in faces:
             T += fan(f)
         kind, tint = SURFACES[surface] if isinstance(surface, str) else surface
-        self.parts.append(dict(P=P, T=np.array(T, int).reshape(-1, 3), uv=None if uv is None else np.array(uv, float), kind=KINDS[kind], tint=tint, crease=crease, levels=self.levels, glow=glow))
+        self.parts.append(dict(P=P, T=np.array(T, int).reshape(-1, 3), uv=None if uv is None else np.array(uv, float), kind=KINDS[kind], tint=tint, crease=crease, levels=self.levels, glow=glow or float(kind == 'lantern')))
         return self.parts[-1]
 
     def walls(self, surface, outline, y0, y1, batter=0., crease=35):

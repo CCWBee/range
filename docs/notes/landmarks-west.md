@@ -15,7 +15,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 | La Tour de Vinde, MP1 | `noirmont.py` | black and white tower with its platform and light, on its rock; concrete watch tower with four slits and its stair block |
 | Portelet Tower | `portelet.py` | the small drum on a green mound with rock sides |
 | La Corbière watch tower (MP2) | `mp2.py` | concrete drum with slits, gallery, lit glazed room, red mast |
-| Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 26 mapped outlines that the town had as houses of two storeys |
+| Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 27 mapped outlines that the town had as houses of two storeys |
 | St Brelade's Church | `st_brelade_church.py` | twin roofs, saddleback tower, stair turret, porch, the Fishermen's Chapel beside it |
 
 ## Where this differs from the survey, after looking at photographs
@@ -37,7 +37,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 ## For whoever joins
 
 - The west's phone file is within a few kilobytes of its share. If the new ground takes it over, the first thing to thin is the bunkers.
-- A `lantern` shape is black unless its part is given a glow (`s.box('lantern', ...)['glow'] = 1.`); the kit does not do it by itself.
+- `kit.py` changed in one place, for both sides: a `lantern` shape now glows by itself. Before, it was drawn black. The east's breakwater lamps gain by it when that pack is built again.
 - `towers.py` changed in one place, for both sides: the brackets under a round tower's boxes are drawn close to only.
 - Build the pack again after `notes/bays` is in: `python tools/landmarks/build.py west`.
 - `kit.bin` and `kit.json` were written by `python tools/picture_kit.py . OUT --models`; `notes/bays` changed that script in another place, and the two changes do not touch.

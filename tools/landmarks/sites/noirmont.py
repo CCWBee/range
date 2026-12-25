@@ -35,7 +35,6 @@ def build():
             v.revolve(s, (0, 0), [(r(a), base + a * height), (r(b), base + b * height)], 10, cap=b == 1)
         v.box('metal_white', (0, base + 10.6, 0), (1.8, 1.6, 1.8))
     v.revolve('lantern', (0, 0), [(.45, base + 11.25), (.45, base + 12.1)], 8)
-    v.parts[-1]['glow'] = 1.
     v.lamp((0, base + 11.6, 0), 900, (1., .93, .80))
     cliff(v, oval((1, 1), 21, 13.5, 62, 26, .06), lambda x, z: 6.9 - .018 * (x * x + z * z) ** .5 * abs(x * .47 + z * .88), 1.2, -4., 1., 3)
     v.clear(v.outline(VINDE), 3)
