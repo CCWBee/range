@@ -63,11 +63,11 @@ export class View {
   // Everything in view arrives, every part is sent to the graphics card and every shader is built, before ENTER lights.
   async warm({ flight, report }) {
     const times = {}; let t0 = performance.now();
-    const say = setInterval(() => report(.8 * Math.min(1, (performance.now() - t0) / 20000), 'COMPILING · SHADERS'), 100);
+    const say = setInterval(() => report(.6 * Math.min(1, (performance.now() - t0) / 20000), 'COMPILING · SHADERS'), 100);
     try { times.settled = await this.picture.settle(); } finally { clearInterval(say); }
     times.settle = Math.round(performance.now() - t0); t0 = performance.now();
-    for (let i = 0; i < 3; i++) { this.picture.draw({ flight, dt: 1 / 60, clock: 0 }); await new Promise((r) => setTimeout(r, 0)); }
-    this.picture.cut(); times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
+    times.rehearsed = await this.picture.rehearse({ flight, report: (k) => report(.6 + .4 * k, 'COMPILING · SHADERS') });
+    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
   }
 
   lost() { this.hidden = true; this.picture?.lost(); }

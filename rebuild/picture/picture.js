@@ -98,16 +98,16 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
 
   // ---- one frame -------------------------------------------------------------------------------------
   const forward = V3(), tail = V3();
-  let uploads = 1, hurry = false, waiting = false, complete = false, turn = 0;
+  let uploads = 1, hurry = false, waiting = false, anew = false, complete = false, turn = 0;
   // `clock` is the caller's, in seconds, and moves the sea, the cloud and the smoke. Nothing is drawn while the card's memory is being filled again.
-  function draw({ flight, dt = 0, clock = 0 }) {
-    if (waiting) return false;
+  function draw({ flight, dt = 0, clock = 0, also = null }) {
+    if (waiting) return false; if (anew) { also = kinds(); finish.all = true; }
     shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
     camera.updateMatrixWorld(); camera.getWorldDirection(forward);
     jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock); for (const p of joined) p.update?.({ flight, camera, dt, clock });
     let was = performance.now(); land.update(camera, renderer, hurry ? 6 : uploads); paving.update(camera, renderer, hurry ? 4 : uploads); if (hurry && land.settled && paving.settled) hurry = false; cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
     renderer.info.reset();
-    was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); ready(2); cost.scene = performance.now() - was; return true;
+    const back = also && reveal(also); was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); back?.(); if (anew) anew = finish.all = false; ready(2); cost.scene = performance.now() - was; return true;
   }
   // Sparing the light that is not the sky's is the frame's to do, so the shade is not told of it.
   // It goes out between 150 and 250 m above the ground: past that all it finds is the joint of wing and body, for the price of the rest.
@@ -131,6 +131,32 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const stop = performance.now() + limit; camera.updateMatrixWorld();
     while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(8); if (land.settled && paving.settled && complete && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
     return false;
+  }
+
+  // The graphics card makes its own copy of a shader when that shader is first drawn into each kind of target, and everything
+  // waits while it does: a second for the flame of the reheat. Drawing a part into the corner above is not enough, so one of
+  // every kind is put into real frames, a few at a time, whether or not the moment has a use for it.
+  const kind = (o) => { const m = [o.material].flat()[0], a = o.geometry.attributes; return [m.vertexShader, m.fragmentShader, JSON.stringify(m.defines || {}), m.side, m.type, !!o.isInstancedMesh, ...Object.keys(a).sort().map((n) => `${n}${a[n].array?.constructor.name}${a[n].itemSize}${a[n].normalized}`)].join('|'); };
+  function kinds() { const found = new Map(); for (const s of [scene, aloft, points]) s.traverse((o) => { if (o.isMesh || o.isPoints) { const k = kind(o); if (!found.has(k)) found.set(k, o); } }); return [...found.values()]; }
+  function reveal(list) {
+    const was = []; const put = (o, name, value) => { was.push([o, name, o[name]]); o[name] = value; };
+    for (const m of list) {
+      for (let o = m; o; o = o.parent) if (!o.visible) put(o, 'visible', true);
+      put(m, 'frustumCulled', false); if (m.isInstancedMesh && !m.count) put(m, 'count', 1); if (m.geometry.instanceCount === 0) put(m.geometry, 'instanceCount', 1);
+    }
+    return () => { for (const [o, name, value] of was.reverse()) o[name] = value; };
+  }
+  async function rehearse({ flight, report = null }) {
+    const all = kinds(), gl = renderer.getContext(), pixel = new Uint8Array(4); let slowest = 0;
+    const one = async (also) => { const t = performance.now(); draw({ flight, dt: 1 / 60, also }); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); slowest = Math.max(slowest, performance.now() - t); await new Promise((r) => setTimeout(r, 0)); };
+    for (let i = 0; i < all.length; i += 4) { await one(all.slice(i, i + 4)); report?.(Math.min(1, i / all.length)); }
+    // And the frame's own ways through: everything it follows or mirrors at once, then nothing wet in view, in which no
+    // reflection is looked for. The search for reflections alone is a second's work, and the first wet ground in view asks for it.
+    if (!plainly) {
+      finish.all = true; try { await one([]); await one([]); } finally { finish.all = false; }
+      if (finish.on.reflect) { finish.on.reflect = false; try { await one([]); await one([]); } finally { finish.on.reflect = true; } }
+    }
+    await one([]); finish.cut(); return { kinds: all.length, slowest: Math.round(slowest) };
   }
 
   // What the first frame needs: every tile in view, if only coarsely.
@@ -169,7 +195,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
       const stop = performance.now() + 15000; camera.updateMatrixWorld();
       while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); if (land.settled && paving.settled) break; await new Promise((r) => setTimeout(r, 4)); if (stale()) return false; }
     } catch (error) { if (stale()) return false; throw error; }
-    finish.cut?.(); waiting = false; return true;
+    // The first frame builds every shader again while the canvas is still hidden, and not one by one in the flight that follows.
+    finish.cut?.(); waiting = false; anew = true; return true;
   }
   const show = () => { canvas.style.visibility = ''; };
 
@@ -193,5 +220,5 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
 
   return { renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
-    resize, draw, begin, join, settle, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; } };
+    resize, draw, begin, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; } };
 }
