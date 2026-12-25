@@ -116,7 +116,7 @@ export class Pilot {
 
   // Round behind the runway, down the slope, over the hedge and to a stop.
   async land() {
-    const end = -330, slope = Math.tan(3.4 * Math.PI / 180), high = (z) => 2 + Math.max(0, z - end) * slope, to = (s, x, y, z) => new THREE.Vector3(x, y, z).sub(s.p);
+    const end = -180, slope = Math.tan(3.4 * Math.PI / 180), high = (z) => 2 + Math.max(0, z - end) * slope, to = (s, x, y, z) => new THREE.Vector3(x, y, z).sub(s.p);
     await this.look(); await this.until((s) => s.p.z > 3000, (s) => to(s, 3200, 480, 7000), 'the downwind leg', { speed: 190, seconds: 200 }); await this.until((s) => s.p.z > 7000, (s) => to(s, 2600, 420, 12000), 'the end of the downwind leg', { speed: 110, trim: .1, seconds: 120 });
     await this.until((s) => Math.abs(s.p.x - RUNWAY) < 60 && s.v.z < -60, (s) => { const z = s.p.z - 900; return to(s, RUNWAY, 400, z); }, 'the turn on to the runway', { speed: 92, trim: .2, seconds: 120 });
     const slide = (s) => { const z = s.p.z - 550; return to(s, RUNWAY, Math.min(400, high(z)), z); }; await this.until((s) => s.speed < 90, slide, 'slowing down', { power: 0, low: true, seconds: 120 }); if (!this.phone && !this.s.gear) await this.c.press('gear');

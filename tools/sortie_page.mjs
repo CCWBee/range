@@ -26,22 +26,22 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
   const press = async (id) => { let b; for (let i = 0; i < 100 && !(b = await box(id)); i++) await sleep(50); if (!b) throw new Error(`there is no #${id} to press`); if (phone) { await lay(1, b.x, b.y); await sleep(70); await lift(1); } else await click(b.x, b.y); };
   const mouse = { x: size.width / 2, y: size.height / 2 }, move = (x, y) => { mouse.x = x; mouse.y = y; return send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' }); }, click = async (x, y) => { await move(x, y); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
   const picture = async (name) => { const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }), file = `${String(report.pictures.length).padStart(2, '0')}-${name}.jpg`; writeFileSync(path.join(out, file), Buffer.from(data, 'base64')); report.pictures.push(file); };
-  let last = null, lever = -1, view = false, tilt = '', gun = false;
+  let last = null, lever = -1, view = false, tilt = '', gun = false, braking = false;
 
   const cockpit = {
     look: async () => (last = await run('__look(range)')), tick: () => sleep(phone ? 40 : 30), picture,
     async steer(d) {
       if (phone) {
-        const v = Math.hypot(...last.v) >= 40 ? last.v : last.nose, off = Math.atan2(d[0], -d[2]) - Math.atan2(v[0], -v[2]), az = clamp(Math.atan2(Math.sin(off), Math.cos(off)) / AZIMUTH_MAX, -1, 1), e = Math.asin(clamp(d[1], -1, 1)), el = clamp(e / (e < 0 ? ELEVATION_DOWN : ELEVATION_MAX), -1, 1);
+        const v = [...(Math.hypot(...last.v) >= 40 ? last.v : last.nose)], off = Math.atan2(d[0], -d[2]) - Math.atan2(v[0], -v[2]), az = clamp(Math.atan2(Math.sin(off), Math.cos(off)) / AZIMUTH_MAX, -1, 1), e = Math.asin(clamp(d[1], -1, 1)), el = clamp(e / (e < 0 ? ELEVATION_DOWN : ELEVATION_MAX), -1, 1);
         const { beta, gamma } = tiltFor(unshape(az, ROLL_DEAD, ROLL_LIMIT), -unshape(el, PITCH_DEAD, PITCH_LIMIT)), next = `${beta.toFixed(2)},${gamma.toFixed(2)}`; if (next !== tilt) { tilt = next; await send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: round(beta), gamma: round(gamma) }); } return;
       }
       if (last.following) return; const [dx, dy] = (await run(`__hand([${d}])`)).map((v) => clamp(v, -420, 420)); if (Math.hypot(dx, dy) > .3) await move(mouse.x + dx, mouse.y + dy);
     },
     async lever(want) {
-      if (!phone) { const off = want - last.throttle; if (Math.abs(off) < (want ? .04 : 1e-3)) { await up('Shift'); await up('Control'); } else if (off > 0) { await up('Control'); await down('Shift'); } else { await up('Shift'); await down('Control'); } return; }
+      if (!phone) { const off = want - last.throttle; if (Math.abs(off) < (want ? .04 : 1e-3)) { await up('Shift'); await (braking ? down('Control') : up('Control')); } else if (off > 0) { await up('Control'); await down('Shift'); } else { await up('Shift'); await down('Control'); } return; }
       if (Math.abs(want - lever) < (want ? .05 : 1e-3)) return; lever = want; const b = await box('throttleSlot'); await lay(2, b.x, b.bottom - 1 - (b.bottom - b.top - 2) * want / 1.12); await lift(2);
     },
-    async brake(on) { if (!phone) await (on ? down('Control') : up('Control')); },
+    async brake(on) { braking = on; if (!phone) await (on ? down('Control') : up('Control')); },
     async trigger(on) { if (on === gun) return; gun = on; if (!phone) return on ? down(' ') : up(' '); if (on) { const b = await box('gunButton'); await lay(3, b.x, b.y); } else await lift(3); },
     async press(name) {
       if (!phone) { if (name === 'seeker') { await down('Alt'); await tap('x'); await up('Alt'); } else await tap({ gear: 'g', laser: 'l', missile: '5', bomb: '3' }[name]); await sleep(60); return; }
@@ -51,7 +51,7 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
   };
 
   // The desktop flies only while the page has the mouse, a phone while its layer is live.
-  const flying = `range.input.running&&!range.paused&&!range.flight.crashed&&${status}===''&&range.input.locked${phone ? '' : '&&!!document.pointerLockElement'}`, free = async () => { for (const k of [...held]) await up(k); for (const n of [...fingers.keys()]) await lift(n); lever = -1; gun = view = false; };
+  const flying = `range.input.running&&!range.paused&&!range.flight.crashed&&${status}===''&&range.input.locked${phone ? '' : '&&!!document.pointerLockElement'}`, free = async () => { for (const k of [...held]) await up(k); for (const n of [...fingers.keys()]) await lift(n); lever = -1; gun = view = braking = false; };
   const take = async () => { if (!phone) { await sleep(300); if (!await run('!!document.pointerLockElement')) await click(size.width / 2, size.height * .8); } await until(flying, 'the controls were not taken'); };
   const level = async (pilot, seconds) => { let from = null; await pilot.until((s) => { from ??= s.time; return s.time - from > seconds; }, (s) => s.v.clone().setY(s.agl < 400 ? 30 : 0), 'flying on', { speed: 200 }); }, still = async () => { const a = await run('range.flight.position.z'); await sleep(900); return a === await run('range.flight.position.z'); };
   const page = {
