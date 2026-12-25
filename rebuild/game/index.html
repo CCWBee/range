@@ -19,10 +19,9 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
 #veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--veil-intro),var(--veil-clear) 58%)}
 #intro{position:absolute;top:12%;left:6%;width:min(400px,85vw)}
 h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.22em;margin:0 0 22px;line-height:1;color:var(--ink)}
-/* The loading screen: the share card's loop (assets/loading, cropped below its wordmark) full bleed
-   under the veil, the title and the gauge alone over it. When ENTER lights the loop fades to the
-   live scene and the intro's controls come up in the places they already hold. */
-#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;transition:opacity .6s ease}
+/* The loading screen: a still of the start view, framed as the camera frames it, under the veil with the title and the gauge
+   alone over it. When ENTER lights it fades to the live scene in the same place, and the intro's controls come up. */
+#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transition:opacity .6s ease}
 body.ready #cover{opacity:0}
 #intro>*{transition:opacity .4s ease .2s}
 body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
@@ -46,13 +45,14 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
 #flightstate{position:absolute;bottom:116px;left:34px;display:flex;gap:26px;font-size:12px;letter-spacing:.1em;color:var(--ink)}
 #flightstate i{font-style:normal;font-weight:500;color:var(--ink-3);margin-right:7px}
 #systems{position:absolute;bottom:36px;right:34px;font-size:12px;line-height:1.9;text-align:right;letter-spacing:.05em;color:var(--ink)}
-@keyframes stall-flash{50%{opacity:.35}}
+/* The dim half of the flash is still read over a bright runway. */
+@keyframes stall-flash{50%{opacity:.72}}
 /* Never wider than the room left of #systems (380 px at the right inset, plus a 20 px gap). */
 #hint{position:absolute;bottom:157px;left:34px;font-size:15px;color:var(--ink);max-width:min(620px,calc(100vw - 468px));line-height:1.6}
 /* The aircraft's voice on the desktop too: notices in capitals and the advisory amber, the
    instructor in sentence-case ink (DESIGN.md: capitals are the aircraft). */
 #hint.notice{font-size:12px;font-weight:500;letter-spacing:.13em;color:var(--advisory)}
-#hint.warning{font-size:15px;font-weight:500;letter-spacing:.13em;color:var(--lock);animation:stall-flash .7s steps(2,end) infinite}
+#hint.warning{font-size:15px;font-weight:500;letter-spacing:.13em;color:var(--lock-core);animation:stall-flash .7s steps(2,end) infinite}
 @media(prefers-reduced-motion:reduce){#hint.warning{animation:none}}
 #weapons{white-space:pre-line}
 #markers{position:absolute;inset:0;pointer-events:none}
@@ -615,7 +615,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 /* Target marks stand on the open sky and on the lit slot under it, so their words are light, each letter with its own dark edge, and
    none of them is faded: the chosen target is told by a heavier name and a thicker tick. */
 .target-mark{opacity:1;fill:#f7c4b2;stroke:#ee8f7b}
-.target-mark text{font-size:13px;letter-spacing:.08em;paint-order:stroke;stroke:rgba(6,12,16,.9);stroke-width:3px;stroke-linejoin:round}
+.target-mark text{font-size:13px;letter-spacing:.08em;paint-order:stroke;stroke:rgba(6,12,16,.6);stroke-width:2px;stroke-linejoin:round}
 .target-mark .target-distance{font-size:12px;letter-spacing:.04em}
 .target-mark[opacity="1"]{fill:var(--lock-core);stroke-width:3}
 .target-mark[opacity="1"] text{font-weight:500}
@@ -638,8 +638,7 @@ body.touch #detailSwitch{display:none}
 <body>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
-<video id="cover" src="assets/loading/loop.mp4" poster="assets/loading/poster.jpg" muted loop playsinline autoplay aria-hidden="true"></video>
-<script>/* reduced motion: the loop's first frame, held */if(matchMedia('(prefers-reduced-motion: reduce)').matches){const v=document.getElementById('cover');v.removeAttribute('autoplay');v.pause();}</script>
+<img id="cover" src="loading.webp" alt="" aria-hidden="true">
 <div id="veil"></div>
 <div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small></div>
 <div id="hud" class="hidden">
