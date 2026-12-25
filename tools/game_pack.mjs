@@ -39,7 +39,7 @@ const roofed = new Set(); for (const tier of ['desktop', 'mobile']) for (const b
 const all = new Int16Array(cells); let n = 0; for (const g of grids) { all.set(g, n); n += g.length; }
 save('sim.json', round({ version: 3, assets: sizes, roofs })); save('roofs.bin.gz', gzipSync(Buffer.from(all.buffer), { level: 9 }));
 
-const [things, thingBytes] = pick(manifest, binary, ['target', 'wreck', 'practice_ship']);
+const [things, thingBytes] = pick(manifest, binary, ['target']);
 const used = new Set(Object.values(things).flat().map((p) => p.material));
 save('things.json', round({ version: 3, assets: things, materials: Object.fromEntries([...used].map((m) => [m, { colour: manifest.materials[m].colour, metallic: manifest.materials[m].metallic ?? 0, roughness: manifest.materials[m].roughness ?? .7 }])) })); save('things.bin', thingBytes);
 for (const name of ['mig15', 'mi24', 'tu95']) {

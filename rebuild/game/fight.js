@@ -9,7 +9,8 @@ import * as THREE from '../../vendor/three.module.js';
 import { groundHeight } from '../../physics.js';
 import { SEA, seeded } from '../picture/glsl.js';
 import { Enemy, loadEnemies } from './enemies.js';
-import { Bodies, openThings } from './bodies.js';
+import { Bodies, drawnGround, openThings } from './bodies.js';
+import { Burns } from './ground.js';
 import { Flames, Glints, Smoke, loadSmoke } from './smoke.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, NONE = V3();
@@ -19,6 +20,7 @@ const OILY = { shapes: [3, 4, 1], at: [.2, .1], life: [4.2, 6.6], size: [1.0, 5.
 const THIN = { shapes: [3, 4, 8], at: [.1, .1], life: [1.8, 2.8], size: [.55, 2.6, 1.1], speed: [.3, .2], drag: 1, lift: .3, fall: 0, dark: [.085, .083, .085], fire: [0, 1], wear: .85, thick: 1.0 };
 const COLUMN = { shapes: [3, 4, 1], at: [1.0, 1.6], life: [5, 8], size: [1.5, 8.5, 3.4], speed: [.8, 5.2], drag: .5, lift: 4.6, fall: 0, dark: [.022, .021, .022], fire: [1.4, .2], wear: .8, thick: 1.6 };
 const SCRAP = { shapes: [3, 8], at: [0, 0], life: [1.2, 2.2], size: [.3, 1.3, .8], speed: [.2, .2], drag: 1, lift: .4, fall: 0, dark: [.04, .038, .038], fire: [1.6, .05], wear: .9, thick: 1.1 };
+const STEAM = { shapes: [8, 7, 4], at: [2.2, .4], life: [2.0, 3.6], size: [1.6, 6.5, 1.4], speed: [1.4, 2.6], drag: .8, lift: 1.6, fall: 0, dark: [.20, .21, .23], fire: [0, 1], wear: .95, thick: .75 };
 const TYRE = { shapes: [8, 7], at: [.3, .2], life: [.8, 1.5], size: [.5, 2.4, .6], speed: [1.6, .8], drag: 1.6, lift: .3, fall: 0, dark: [.34, .35, .37], fire: [0, 1], wear: .95, thick: .7 };
 // A burst in the air: fire thrown every way, black smoke through it, and no ground under it.
 const AIR = { lasts: 6, parts: [
@@ -29,6 +31,9 @@ const AIR = { lasts: 6, parts: [
 // The shared recipes were drawn to be seen from a few hundred metres. From the hit camera their tall upright pictures show as
 // slabs, so the same parts are thrown here with rounder ones among them.
 const near = (blasts) => { const change = (name, part, shapes) => ({ ...blasts[name], parts: blasts[name].parts.map((p) => (p.name === part ? { ...p, shapes, upright: false } : p)) }); return { ...blasts, soil: change('soil', 'thrown earth', [5, 6, 5, 6, 2]), water: change('water', 'column', [10, 3, 11, 4, 2]) }; };
+
+// What comes off the player's aircraft when it is lost.
+const TORN = ['jet_canard_l', 'jet_canard_r', 'jet_elevon_r', 'jet_slat_l', 'jet_rudder'];
 
 export async function loadFight(picture, { phone = false } = {}) {
   const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fight') === 'off';
@@ -47,6 +52,8 @@ export class Fight {
     const finish = picture.plainly ? null : picture.finish; this.models = enemies;
     this.enemies = Object.fromEntries(Object.entries(enemies).map(([asset, model]) => [asset, new Enemy(picture.scene, model, { finish })])); this.bodies = new Bodies(picture, things, { phone });
     this.smoke = new Smoke(picture.aloft, info, { most: phone ? 130 : 420, share: phone ? .38 : 1 }); this.flames = new Flames(picture.aloft, { most: phone ? 40 : 96, octaves: phone ? 2 : 3 }); this.glints = new Glints(picture.points, { most: phone ? 180 : 420 });
+    this.burns = new Burns(picture.scene, (x, z) => drawnGround(picture.land, x, z), { most: phone ? 5 : 9 });
+    const level = picture.jet.levels.near || picture.jet.levels.mid; this.pieces = TORN.filter((n) => level.hinges[n]).map((name) => { const from = level.hinges[name].hinge, body = from.clone(true); body.visible = false; if (finish?.add) finish.add(body, { moves: true }); picture.scene.add(body); return { name, from, body, velocity: V3(), spin: V3(), burn: 0 }; });
     this.dice = seeded(23); this.sparks = []; this.flashes = []; this.rounds = []; this.trails = new Map(); this.known = new WeakSet(); this.a = V3(); this.b = V3(); this.c = V3(); this.touching = true;
   }
 
@@ -57,7 +64,7 @@ export class Fight {
   }
   // A new sortie, or a staged view: whatever is left in the air goes. It comes just before the simulation's own reset, and once before `begin`.
   reset() {
-    if (!this.drawing) return; this.smoke.clear(); this.sparks.length = this.flashes.length = this.rounds.length = 0; this.trails.clear(); this.touching = true; this.bodies.hide(); for (const e of Object.values(this.enemies)) e.hide();
+    if (!this.drawing) return; this.smoke.clear(); this.sparks.length = this.flashes.length = this.rounds.length = 0; this.trails.clear(); this.touching = true; this.bodies.hide(); this.burns.hide(); this.mend(); for (const e of Object.values(this.enemies)) e.hide();
   }
   // First in every frame. `lag` is the seconds between the moment drawn and the last step; positions are already set back by it.
   frame(now) { this.now = now; }
@@ -76,9 +83,9 @@ export class Fight {
   burst(b, targets) {
     const { wet, floor, high } = this.under(b.position), low = high < 12, k = Math.sqrt(b.strength), at = b.position.clone(); let flash = 1;
     const struck = low && targets.find((t) => t.destroyed && t.position.distanceTo(at) < (t.ship ? 40 : 14)), foot = V3(at.x, floor, at.z);
-    if (low && wet && !struck?.ship) { this.smoke.burst('water', foot, { scale: k * 1.15 }); flash = .45; }
+    if (low && wet && !struck?.ship) { this.smoke.burst('water', foot, { scale: k * (this.crashed(at) ? 1.9 : 1.15) }); flash = .45; }
     else if (low && !wet) {
-      this.smoke.burst('soil', foot, { scale: k * 1.45, floor }); if (struck || this.crashed(at)) this.smoke.burst('fuel', foot, { of: ['fireball', 'oily smoke'], until: 1.3, scale: k * .85, foot, kindled: 5, floor });
+      this.smoke.burst('soil', foot, { scale: k * 1.45, floor }); if (struck || this.crashed(at)) this.smoke.burst('fuel', foot, { of: ['fireball', 'oily smoke'], until: 1.3, scale: k * (this.game.effects.playerWreck && this.crashed(at) ? 1.3 : .85), foot, kindled: 5, floor });
     } else if (struck) this.smoke.burst('fuel', at.setY(floor + 7), { of: ['fireball', 'oily smoke'], until: 1.6, scale: k * 1.25, foot: at.clone(), kindled: 5 });
     else this.smoke.burst('air', at, { scale: k * .82, carry: b.velocity, hold: .55, foot: null, floor: low ? floor : -Infinity });
     this.flashes.push({ at, carry: b.velocity.clone(), age: 0, size: 13 * k, power: flash }); this.spray(at, 34 * b.strength + 6, 34 * k, b.velocity.clone().multiplyScalar(.85), 1.1);
@@ -113,12 +120,12 @@ export class Fight {
     }
   }
   // A fire on the ground or a deck: tongues of several heights from one bed, leaning with the wind, and its column of smoke.
-  hearth(key, at, size, dt, { strength = 1, seed = 0, floor = -Infinity, smoke = true, tongues = this.phone ? 4 : 7 } = {}) {
+  hearth(key, at, size, dt, { strength = 1, seed = 0, floor = -Infinity, smoke = true, tongues = this.phone ? 5 : 10, wide = .62 } = {}) {
     for (let i = 0; i < tongues; i++) {
-      const s = seed + i * 2.13, a = i * 2.39996 + seed, r = size * .62 * Math.sqrt(i / tongues), beat = .78 + .22 * Math.sin(this.time * (5 + 1.3 * (i % 4)) + s * 3) * Math.sin(this.time * 2.3 + s), high = size * (2.7 - 1.3 * i / tongues) * beat * (.45 + .55 * strength);
-      this.flames.add(at.x + Math.cos(a) * r, at.y - size * .06, at.z + Math.sin(a) * r, size * (.62 - .2 * i / tongues), high * .10, high, -high * .24, { seed: s, strength: Math.min(1.05, .35 + .7 * strength), quick: 1.35 });
+      const s = seed + i * 2.13, a = i * 2.39996 + seed, r = size * wide * Math.sqrt(i / tongues), beat = .78 + .22 * Math.sin(this.time * (5 + 1.3 * (i % 4)) + s * 3) * Math.sin(this.time * 2.3 + s), high = size * (2.7 - 1.3 * i / tongues) * beat * (.45 + .55 * strength);
+      this.flames.add(at.x + Math.cos(a) * r, at.y - size * .06, at.z + Math.sin(a) * r, size * (.62 - .2 * i / tongues), high * .10, high, -high * .24, { seed: s, strength: Math.min(1.05, .35 + .7 * strength), white: -1, quick: 1.35 });
     }
-    this.glints.add(at.x, at.y + size * 2.1, at.z, size * 2.3, .16 * strength, .066 * strength, .015 * strength, { halo: 1 });
+    this.glints.add(at.x, at.y + size * 2.1, at.z, size * 2.3, .085 * strength, .032 * strength, .007 * strength, { halo: 1 });
     if (smoke) this.column(key, at, size, dt, { floor, foot: at.clone(), kindled: 4 * strength });
   }
   column(key, at, size, dt, { floor = -Infinity, foot = null, kindled = 0, thin = 1 } = {}) {
@@ -134,7 +141,7 @@ export class Fight {
       if (t.hp >= t.maxHp * .5) return; const at = spot(fires.length - 1, this.a);
       this.torn(at, this.b.copy(t.velocity).negate(), size * .55, 3, { strength: .8 }); this.trail(t, THIN, at, dt, { scale: size * 1.15, carry: t.velocity.clone().multiplyScalar(.12) }); blaze.set(at.x, at.y, at.z, 1.2); return;
     }
-    if (t.impacted) { const { floor } = this.under(t.position), at = this.a.copy(t.position).setY(floor + .1), k = clamp(1.25 - t.age * .02, .3, 1); this.hearth(t, at, size * 1.7, dt, { strength: k, floor }); blaze.set(at.x, at.y + 1.5, at.z, 5 * k); return; }
+    if (t.impacted) { const { floor } = this.under(t.position), at = this.a.copy(t.position).setY(floor + .1), k = clamp(1.25 - t.age * .02, .3, 1); this.hearth(t, at, size * 1.7, dt, { strength: k, floor }); blaze.set(at.x, at.y + 1.5, at.z, 5 * k); if (!this.under(t.position).wet) this.burns.light(this.burns.mark(t, at, 9 + size * 2), at.x, at.y + 3, at.z, 9 * k, k); return; }
     const flow = V3().copy(t.fall).negate(), n = Math.min(fires.length, 3), grown = clamp(t.age / .5, .3, 1);
     for (let i = 0; i < n; i++) this.torn(spot(i, this.a), flow, size * (i ? .72 : 1.05) * grown, i * 2.9, { tongues: this.phone ? 1 : i ? 2 : 3 });
     const at = spot(0, this.a); this.trail(t, OILY, at, dt, { every: .035, scale: size * .95, carry: t.fall.clone().multiplyScalar(.2) }); this.glints.add(at.x, at.y, at.z, size * 5, .16, .06, .012);
@@ -145,19 +152,20 @@ export class Fight {
   update({ flight, camera, dt }) {
     if (!this.drawing || !camera || !this.game) return; const { effects, engagement } = this.game, { lag } = this.now, on = this.now.stepped ? dt : 0, { smoke, flames, glints } = this; this.time += on;
     if (this.picture.blasts) { const { a, b } = this.picture.blasts.mesh.material.uniforms; smoke.sheets(a.value, b.value); }
-    if (this.off) { for (const o of [smoke.mesh, flames.mesh, glints.mesh]) o.visible = false; this.bodies.hide(true); for (const e of Object.values(this.enemies)) for (const g of [e.root, ...Object.values(e.loose)]) g.visible = false; return; }
-    smoke.step(on); flames.begin(this.time); glints.begin(); this.bursts(effects.blasts, effects.targets); this.impacts(effects, engagement.airTargets);
+    if (this.off) { for (const o of [smoke.mesh, flames.mesh, glints.mesh]) o.visible = false; this.bodies.hide(true); this.burns.hide(); for (const e of Object.values(this.enemies)) for (const g of [e.root, ...Object.values(e.loose)]) g.visible = false; return; }
+    smoke.step(on); this.burns.begin(); flames.begin(this.time); glints.begin(); this.bursts(effects.blasts, effects.targets); this.impacts(effects, engagement.airTargets);
 
     for (const t of engagement.airTargets) { const e = this.enemies[t.route.asset]; if (!e) continue; e.update(t, camera, on, t.destroyed); this.burning(t, e, on); if (!t.destroyed && t.mesh.visible) this.lamps(t, e); }
     this.bodies.update(this.game, lag, on);
     effects.targets.forEach((t, i) => {
       const lit = this.bodies.lit(t); for (const l of lit) l.w = 0; if (!t.destroyed) return;
       if (t.ship) { const k = clamp(t.sinkTime / 1.2, .2, 1); [[0, 3.4, -14, 3.6], [1, 3, 1, 2.8], [0, 7.5, 16, 3.2]].slice(0, this.phone ? 2 : 3).forEach(([x, y, z, s], j) => this.hearth(`ship${j}`, this.a.set(x, y, z).applyQuaternion(t.mesh.quaternion).add(t.mesh.position), s, on, { strength: k, seed: j * 3, smoke: j !== 1, tongues: this.phone ? 3 : 5 })); for (const l of lit) l.set(t.mesh.position.x, t.mesh.position.y + 6, t.mesh.position.z - 12, 9); return; }
-      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .5 + this.bodies.lift(t); if (k > .12) { this.hearth(t, at, 1.9, on, { strength: k, seed: i, floor: t.position.y }); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 7 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
+      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .35 + this.bodies.lift(t); const burn = this.burns.mark(t, at, 9); if (k > .12) { this.hearth(t, at, 1.45, on, { strength: k, seed: i, floor: t.position.y, wide: 1.15 }); this.burns.light(burn, at.x, at.y + 2.2, at.z, 11 * k * (.9 + .1 * Math.sin(this.time * 13) * Math.sin(this.time * 7.1)), k); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 7 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
     });
+    for (const p of effects.pits) if (!this.under(p.position).wet) this.burns.mark(p, p.position, p.size * .62, 1);
     this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
     for (const [key, t] of this.trails) if (this.time - t.used > 1) this.trails.delete(key);
-    smoke.place(camera); flames.end(camera); glints.end();
+    this.burns.end(); smoke.place(camera); flames.end(camera); glints.end();
   }
 
   // Lamps on the wings and tail, and the beacons, which wink.
@@ -192,10 +200,44 @@ export class Fight {
   }
   // The player's own aircraft, once it is lost.
   wreck(w, flight, dt) {
-    if (!w) return; const at = V3(0, .3, 2.4).applyQuaternion(flight.attitude).add(flight.position), { wet, floor, high } = this.under(flight.position), k = clamp(1.2 - w.age * .012, .35, 1);
-    if (high < 6 && w.velocity.length() < 25) { if (!wet) this.hearth(w, at.setY(floor + .1), 3.4, dt, { strength: k, floor }); else this.column(w, at.setY(SEA), 2, dt, { floor: SEA, thin: .6 }); return; }
-    this.torn(at, w.velocity.clone().negate(), 1.2, 5, { tongues: 3 }); this.trail(w, OILY, at, dt, { every: .045, scale: 1.1, carry: w.velocity.clone().multiplyScalar(.2), floor });
+    if (!w) { if (this.lost_) this.mend(); return; } if (this.lost_ !== w) { this.mend(); this.lost_ = w; this.tear(w); }
+    const at = V3(0, .3, 2.4).applyQuaternion(flight.attitude).add(flight.position), { wet, floor, high } = this.under(flight.position), k = clamp(1.2 - w.age * .012, .35, 1), speed = w.velocity.length(), low = high < 6, { singed, ember, blaze } = this.picture.jet.scorched;
+    singed.value = clamp(.55 + w.age * 1.6, 0, 1); ember.value = wet && low ? ember.value * Math.exp(-dt * 3) : Math.exp(-w.age * .05); blaze.value.w = 0; this.tumble(dt); if (low) w.wake = (w.wake ?? 0) + speed * dt;
+    if (wet && low) {
+      // It strikes along the top of the water, throwing up a wall of it at each touch, and stops in its own steam with nothing alight.
+      if (speed > 12 && w.wake > 15) { w.wake = 0; this.smoke.burst('water', V3(flight.position.x, SEA, flight.position.z), { scale: .45 + Math.min(.85, speed / 170), carry: w.velocity.clone().multiplyScalar(.35) }); }
+      if (w.age < 7) for (w.steam = (w.steam || 0) + dt; w.steam > .12; w.steam -= this.phone ? .3 : .12) { const a = this.dice() * 6.283; this.smoke.puff(STEAM, at.setY(SEA), { away: [Math.cos(a), Math.sin(a)], carry: w.velocity.clone().multiplyScalar(.3), floor: SEA }); }
+      return;
+    }
+    if (low && speed > 6 && w.wake > 9) { w.wake = 0; this.smoke.burst('gun', V3(flight.position.x, floor, flight.position.z), { scale: 1.6 + speed / 55, carry: w.velocity.clone().multiplyScalar(.3) }); }
+    if (low && speed < 25) {
+      at.setY(floor + .1); this.hearth(w, at, 2.6, dt, { strength: k, floor, wide: 1.2 }); blaze.value.set(at.x, at.y + 2.4, at.z, 10 * k); if (speed < 4) this.burns.light(this.burns.mark(w, at, 14), at.x, at.y + 3.5, at.z, 13 * k, k); return;
+    }
+    const flow = w.velocity.clone().negate(); this.torn(at, flow, 1.9, 5, { tongues: this.phone ? 3 : 5, white: -.6 }); this.torn(V3(-2.2, .2, .8).applyQuaternion(flight.attitude).add(flight.position), flow, 1.1, 9, { white: -.6 });
+    this.trail(w, OILY, at, dt, { every: .045, scale: 1.7, carry: w.velocity.clone().multiplyScalar(.2), floor }); blaze.value.set(at.x, at.y + 1.2, at.z, 6);
   }
+  // The parts that tear off go on ahead, tumble along the ground and burn a while; in the sea they are gone at once.
+  tear(w) {
+    const r = this.dice; for (const p of this.pieces) {
+      p.from.updateWorldMatrix(true, false); p.from.matrixWorld.decompose(p.body.position, p.body.quaternion, p.body.scale); p.body.visible = true; p.burn = 1.5 + r() * 3; p.velocity.copy(w.velocity).multiplyScalar(.55 + .4 * r()).add(V3((r() - .5) * 34, 9 + r() * 17, (r() - .5) * 34)); p.spin.set(r() - .5, r() - .5, r() - .5).multiplyScalar(16); this.on(p.name, false);
+    }
+  }
+  tumble(dt) {
+    for (const p of this.pieces) {
+      if (!p.body.visible) continue; const at = p.body.position, v = p.velocity; if (dt) {
+        p.burn -= dt; v.y -= 9.81 * dt; v.multiplyScalar(Math.exp(-dt * .25)); at.addScaledVector(v, dt); const { wet, floor } = this.under(at);
+        if (at.y < floor + .25) {
+          if (wet) { this.smoke.burst('gun', V3(at.x, floor, at.z), { scale: 2.6, of: ['spurt', 'puff'] }); p.body.visible = false; continue; }
+          at.y = floor + .25; v.set(v.x * .72, Math.abs(v.y) * .28, v.z * .72); p.spin.multiplyScalar(.6); if (v.length() < 1.5) { v.set(0, 0, 0); p.spin.set(0, 0, 0); }
+        }
+        const turn = p.spin.length(); if (turn > .01) p.body.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(this.c.copy(p.spin).divideScalar(turn), turn * dt)).normalize();
+      }
+      if (p.burn > 0) { this.torn(at, this.b.copy(v).negate(), .7, p.spin.x, { tongues: 1, strength: Math.min(1, p.burn), white: -.5 }); this.trail(p, SCRAP, at, dt, { every: .06, scale: 1.8, carry: v.clone().multiplyScalar(.15) }); }
+    }
+  }
+  on(name, shown) { for (const { hinges } of Object.values(this.picture.jet.levels)) if (hinges[name]) hinges[name].hinge.visible = shown; }
+  // The aircraft as it was, for a new sortie.
+  mend() { this.lost_ = null; const { singed, ember, blaze } = this.picture.jet.scorched; singed.value = ember.value = blaze.value.w = 0; for (const p of this.pieces) { p.body.visible = false; this.on(p.name, true); } }
   // Rubber on the runway as the wheels meet it.
   wheels(flight, dt) {
     if (!dt) return; const down = flight.legs.some((l) => l.contact); if (down && !this.touching && Math.hypot(flight.velocity.x, flight.velocity.z) > 30 && !flight.crashed) for (const leg of flight.spec.gear.legs.slice(1)) { const at = V3(leg.x, 0, leg.z).applyQuaternion(flight.attitude).add(flight.position); at.y = groundHeight(at.x, at.z) + .2; for (let i = 0; i < 5; i++) this.smoke.puff(TYRE, at, { away: [this.dice() - .5, this.dice() - .5], wait: i * .03, carry: flight.velocity.clone().multiplyScalar(.12) }); }

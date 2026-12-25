@@ -130,11 +130,13 @@ void main(){
  float edge=(wide-abs(x))/max(.12,wide),body=smoothstep(0.,.75,edge+n*.75*(.2+v))*smoothstep(0.,.2,v+n*.06);
  // Seen along itself it is a round, ragged glow.
  float r=length(vec2(q.x,q.y*2.-1.));body=mix(body,1.-smoothstep(.1,1.,r+n*.6),smoothstep(.55,.9,end_));
+ // Oil burning in the open: holes torn right through it, more of them the higher it is, and a duller, redder light.
+ float oily=sat(-m.w),rag=noise(vec2(q.x*2.3+m.x*5.,v*long_*1.9-t*1.7))+.5*noise(vec2(q.x*5.1-m.x,v*long_*4.1-t*2.6));body*=mix(1.,smoothstep(-.42+.75*v,.30+.75*v,rag+.12),oily);
  float heat=body*(1.-.62*v)*(.80+.55*n)*m.z;
  if(heat<.012)discard;
- vec3 c=mix(vec3(1.05,.12,.012),vec3(1.25,.34,.045),smoothstep(.10,.50,heat));c=mix(c,vec3(1.35,.66,.20),smoothstep(.55,1.05,heat));c=mix(c,vec3(1.2,1.05,.85),m.w);
+ vec3 c=mix(vec3(1.05,.12,.012),vec3(1.25,.34,.045),smoothstep(.10,.50,heat));c=mix(c,vec3(1.35,.66,.20),smoothstep(.55,1.05,heat));c=mix(c,vec3(1.2,1.05,.85),sat(m.w));c=mix(c,mix(vec3(.62,.075,.008),vec3(1.15,.36,.06),smoothstep(.15,.85,heat)),oily);
  float k=smoothstep(.01,.30,heat)*smoothstep(-.4,.6,room)*unclouded(d)*smoothstep(.4,2.5,d);
- gl_FragColor=vec4(c*(.7+2.7*heat)*k,k*.55);}`;
+ gl_FragColor=vec4(c*mix(.7+2.7*heat,.35+1.25*heat,oily)*k,k*mix(.55,.72,oily));}`;
 
 export class Flames {
   constructor(scene, { most = 96, octaves = 3 } = {}) {

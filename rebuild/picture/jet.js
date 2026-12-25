@@ -14,7 +14,7 @@ attribute vec3 color;attribute float seen;varying vec3 wp,lp,ln,shade;varying ve
 void main(){open_to=seen;vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;lp=position;ln=normal;shade=color;uvp=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const HULL_FRAGMENT = `${FIRELIGHT}
 varying vec3 wp,lp,ln,shade;varying vec2 uvp;varying float open_to;
-uniform mat4 modelMatrix;uniform vec3 base;uniform float metal,rough,craft,opacity;uniform sampler2D paint,bent,worn,glow;
+uniform mat4 modelMatrix;uniform vec3 base;uniform float metal,rough,craft,opacity,singed,ember;uniform vec4 blaze;uniform sampler2D paint,bent,worn,glow;
 void main(){
  vec3 n=normalize(ln),V=normalize(wp-cameraPosition),c=base;float ao=1.,ro=rough,bare=metal;
 #ifdef PAINTED
@@ -28,6 +28,9 @@ void main(){
  vec3 coat=lin(skin.rgb);coat=mix(mix(vec3(dot(coat,vec3(.25,.6,.15))),coat,.42)*vec3(1.60,1.79,2.03),coat,smoothstep(.2,.7,bare));coat/=1.+1.1*max(0.,coat.g-.39);
  c*=coat*shade;
 #endif
+ // Once it is lost it chars, unevenly, from the tail forwards.
+ float char_=singed>0.&&craft>.9?smoothstep(0.,.55,singed*1.45-.40-.40*noise(lp.xz*.55+lp.y*.4)-.10*noise(lp.xz*3.1)-.012*max(0.,-lp.z)):0.;
+ if(char_>0.){c=mix(c,vec3(.017,.015,.013)*(1.2+.8*noise(lp.xz*2.1+lp.y)),char_);ro=mix(ro,.92,char_);bare*=1.-char_;}
  mat3 turn=mat3(modelMatrix);vec3 N=normalize(turn*n),G=normalize(turn*ln),R=reflect(V,N);
  float open_=ao*ao,facing=sat(-dot(V,N)),hollow=mix(.25,1.,open_);
 #ifdef GLASS
@@ -62,10 +65,14 @@ void main(){
  // The reheat on the faces that look at it, and on no other.
  if(open_to>.002&&shines>.01)own=min(c,vec3(.8))*firelight(wp,N)*open_to;
 #endif
+ if(blaze.w>.01){vec3 to=blaze.xyz-wp;float r2=dot(to,to);own+=(min(c,vec3(.8))+.02)*vec3(1.,.42,.13)*blaze.w*(.25+.75*sat(dot(N,to)*inversesqrt(r2+.01)))/(1.+r2*.3);}
+ own+=vec3(1.,.20,.025)*.35*ember*char_*smoothstep(.45,.85,noise(lp.xz*1.7+lp.y*2.3));
  gl_FragColor=sent(o,own,wp);
 #endif
 }`;
 
+// What is lost burns black: how far, how its embers glow, and the fire beside it. Nought until then.
+const scorched = { singed: { value: 0 }, ember: { value: 0 }, blaze: { value: new THREE.Vector4() } };
 function hull({ colour = [1, 1, 1], metal = 0, rough = 1, skin = null, burner = false, opacity = 1, craft = 1 }) {
   const glass = opacity < 1;
   return material({
@@ -73,7 +80,7 @@ function hull({ colour = [1, 1, 1], metal = 0, rough = 1, skin = null, burner = 
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, transparent: glass, depthWrite: !glass,
     ...(glass ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } : {}),
     uniforms: {
-      base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, ...fire, craft: { value: craft }, opacity: { value: opacity },
+      base: { value: V3(...colour) }, metal: { value: metal }, rough: { value: rough }, ...fire, ...scorched, craft: { value: craft }, opacity: { value: opacity },
       paint: { value: skin?.paint ?? null }, bent: { value: skin?.bent ?? null }, worn: { value: skin?.worn ?? null }, glow: { value: skin?.glow ?? null },
     },
   });
@@ -101,7 +108,7 @@ export class Jet {
   // Its solid parts go into `scene` and its flames into `air`, which is drawn after the cloud.
   constructor(scene, air, { kit, skin }, { volume = null, phone = false } = {}) {
     this.root = new THREE.Group(); scene.add(this.root); this.engines = new Engines(air, { volume, phone }); this.plumes = this.engines.plumes;
-    this.kit = kit; this.shown = null; this.slat = 0; this.levels = {};
+    this.kit = kit; this.scorched = scorched; this.shown = null; this.slat = 0; this.levels = {};
     const cache = {}, pick = (m) => {
       const d = kit.materials[m]; if (cache[m]) return cache[m];
       return cache[m] = hull({ colour: d.c, metal: d.m, rough: d.r, opacity: d.o, skin: /typhoon/.test(m) ? skin : null, burner: m === 'typhoon_burner' });

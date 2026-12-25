@@ -3,8 +3,11 @@
 import * as THREE from '../../vendor/three.module.js';
 import { seeded } from '../picture/glsl.js';
 import { bodyState, hull, openModel } from './enemies.js';
+import { MATERIALS, coaster, wreckOf } from './shapes.js';
 
-export const openThings = (base = new URL('./data/', import.meta.url).href) => openModel(base, 'things');
+export async function openThings(base = new URL('./data/', import.meta.url).href) {
+  const { manifest, parts } = await openModel(base, 'things'); return { manifest: { ...manifest, materials: { ...manifest.materials, ...MATERIALS } }, parts: { ...parts, practice_ship: coaster(), wreck: wreckOf(parts.target) } };
+}
 
 // A model of the pack in this light, with a fire of its own beside it.
 function stand({ manifest, parts }, name, state = bodyState()) {
@@ -47,7 +50,7 @@ export class Bodies {
       if (!target.ship) { const at = target.position, g = drawnGround(this.land, at.x, at.z); if (g !== null) s.lift = Math.max(-1.5, Math.min(1.5, g - target.mesh.position.y)); }
       const m = target.mesh, w = target.wreck; whole.visible = m.visible; whole.position.copy(m.position); whole.position.y += s.lift; whole.quaternion.copy(m.quaternion);
       if (wreck) { wreck.visible = !!w; if (w) { wreck.position.copy(w.position); wreck.position.y += s.lift; wreck.quaternion.copy(m.quaternion); } }
-      const { burnt } = whole.userData.state; burnt.value = target.ship && target.destroyed ? Math.min(.85, burnt.value + dt * .12) : 0;
+      const { burnt } = whole.userData.state; burnt.value = target.ship && target.destroyed ? Math.min(.85, burnt.value + dt * .12) : 0; if (wreck) wreck.userData.state.embers.value = w ? Math.exp(-(target.respawnTime || 0) * .10) : 0;
     }
     const lay = (pool, list) => pool.forEach((o, i) => { const s = list[i]; o.visible = !!s; if (s) { o.position.copy(s.position); o.quaternion.copy(s.mesh.quaternion); } }); lay(this.bombs, effects.bombs); lay(this.missiles, engagement.missiles);
     let n = 0; for (let i = effects.debris.length - 1; i >= 0 && n < this.shards.length; i--) { const p = effects.debris[i]; if (p.mesh.userData.breakaway) continue; const o = this.shards[n++]; o.visible = true; o.position.copy(p.mesh.position).addScaledVector(p.velocity, -lag); o.quaternion.copy(p.mesh.quaternion); o.scale.copy(p.mesh.scale); }
