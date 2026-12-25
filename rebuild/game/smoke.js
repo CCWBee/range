@@ -24,7 +24,8 @@ void main(){
 const PUFFED = `varying vec2 q;varying vec3 wp,sx,sy;varying vec4 col,k,at;${COVER}
 uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler2D a,b;uniform float deep;
 void main(){
- vec2 u=vec2(q.x*k.w,-q.y)*.5+.5;u=(vec2(mod(k.x,4.),floor(k.x/4.))+clamp(u,.004,.996))/vec2(4.,3.);
+ // The number of its picture comes through a little off a whole one, and by a different amount at each pixel.
+ vec2 u=vec2(q.x*k.w,-q.y)*.5+.5;float cell=floor(k.x+.5);u=(vec2(mod(cell,4.),floor(cell/4.+.01))+clamp(u,.004,.996))/vec2(4.,3.);
  vec4 A=texture2D(a,u),B=texture2D(b,u);vec3 V=wp-cameraPosition;float d=length(V);
  float cover=1.-exp(-k.y*max(0.,A.a*A.a*deep-k.z*1.6)*1.4),room=texelFetch(solid,ivec2(gl_FragCoord.xy),0).r-dot(V,ahead);
  // Thin where it meets what is solid, where cloud hangs in front, and where the eye is about to go through it.
@@ -32,7 +33,7 @@ void main(){
  vec3 up=fill(vec3(0.,1.,0.))*.78,R=normalize(sx)*k.w,L=-R;
  vec3 l=up*(1.25*A.b+.35*(A.r+A.g+B.g+B.b)*.5)+1.5*(skyAt(normalize(R+vec3(0.,.12,0.)),6.4)*A.g+skyAt(normalize(L+vec3(0.,.12,0.)),6.4)*A.r)+skyAt(normalize(ahead*vec3(1.,0.,1.)+vec3(0.,.12,0.)),6.4)*B.g*.9;
  // The fire it hangs over lights it from below and from the side that looks at it.
- vec3 e=wp-at.xyz;l+=vec3(1.,.34,.07)*kindled*(B.r+.35*B.b)/(1.+dot(e,e)*.004);
+ vec3 e=wp-at.xyz;l+=vec3(1.,.34,.07)*kindled*(B.r+.35*B.b)/(1.+dot(e,e)*.03);
  float hot=col.a*pow(B.a,1.7);vec3 glow=mix(vec3(1.,.20,.025),vec3(1.,.58,.22),sat(hot*.16))*min(hot,9.);
  gl_FragColor=vec4((air(col.rgb*l*1.05,wp)+glow)*cover,cover);}`;
 
@@ -64,8 +65,9 @@ export class Smoke {
       p, age: -wait, life: mix(p.life[0], p.life[1], r()), scale, sized: mix(.8, 1.2, r()), hold, lay, foot, kindled, fire, thick, wind, floor,
       x: at.x + c[0] * gone + away[0] * p.at[0] * scale, y: at.y + c[1] * gone + p.at[1] * mix(.5, 1.3, r()) * scale, z: at.z + c[2] * gone + away[1] * p.at[0] * scale,
       cx: c[0] * kept, cy: c[1] * kept, cz: c[2] * kept, out: [away[0] * p.speed[0] * push * scale, away[1] * p.speed[0] * push * scale], up: p.speed[1] * push * Math.sqrt(scale) * (1 - .45 * Math.hypot(...away) * (p.fall > 0)),
-      shape: p.shapes[Math.floor(r() * p.shapes.length)], spin: p.upright ? 0 : r() * Math.PI * 2, turn: p.upright ? 0 : (r() - .5) * .5, mirror: r() > .5 ? -1 : 1,
+      shape: p.shapes[Math.floor(r() * p.shapes.length)], spin: p.upright ? (r() - .5) * .5 : r() * Math.PI * 2, turn: p.upright ? 0 : (r() - .5) * .5, mirror: r() > .5 ? -1 : 1,
     });
+    return this.live[this.live.length - 1];
   }
 
   // The parts of a blast, all thrown at once; each puff waits for its own moment. `of` picks parts by name.
@@ -125,7 +127,7 @@ void main(){
  float n=fbm(p*1.35,OCTAVES),curl=noise(vec2(m.x*3.1,v*1.7-t*.8)+q.x*.3);
  // Seen from the side: wide low down, drawn to a point, swinging more the higher it is.
  float x=q.x+curl*.42*v+n*.30*(.25+v),wide=.62*pow(max(0.,1.-v),.62)*(.45+.55*smoothstep(0.,.16,v));
- float edge=(wide-abs(x))/max(.12,wide),body=smoothstep(0.,.75,edge+n*.75*(.2+v))*smoothstep(0.,.05,v);
+ float edge=(wide-abs(x))/max(.12,wide),body=smoothstep(0.,.75,edge+n*.75*(.2+v))*smoothstep(0.,.2,v+n*.06);
  // Seen along itself it is a round, ragged glow.
  float r=length(vec2(q.x,q.y*2.-1.));body=mix(body,1.-smoothstep(.1,1.,r+n*.6),smoothstep(.55,.9,end_));
  float heat=body*(1.-.62*v)*(.80+.55*n)*m.z;
@@ -160,8 +162,9 @@ const GLINT = `attribute vec4 spot,tail,tint;varying vec2 q;varying vec4 c;varyi
 void main(){
  float L=length(tail.xyz);vec3 e=cameraPosition-spot.xyz;float d=length(e),r=max(spot.w,d*pixel*tail.w*max(1.,resolution.y/1080.));l=L>.01?1.:0.;
  c=vec4(tint.rgb*pow(spot.w/r,.75)*exp(-d/14000.),tint.a);q=position.xy;
+ // A glow is drawn a little nearer than it is, so that the ground under it does not cut it off along a line.
  vec3 o;if(l>.5){vec3 a=tail.xyz/L,x=cross(a,e/d);float s=length(x);x=s>1e-3?x/s:vec3(1.,0.,0.);vec3 y=cross(e/d,x);float v=position.y*.5+.5;o=spot.xyz+tail.xyz*v+x*position.x*r-y*r*position.y*(1.-s)*1.5;}
- else{vec3 x=normalize(cross(vec3(0.,1.,0.),e/d+vec3(1e-4,0.,0.))),y=cross(e/d,x);o=spot.xyz+(x*position.x+y*position.y)*r;}
+ else{vec3 x=normalize(cross(vec3(0.,1.,0.),e/d+vec3(1e-4,0.,0.))),y=cross(e/d,x);o=spot.xyz+e/d*min(r,d*.4)+(x*position.x+y*position.y)*r;}
  gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`;
 const GLINTED = `varying vec2 q;varying vec4 c;varying float l;
 void main(){float g;if(l>.5){float v=q.y*.5+.5;g=exp(-q.x*q.x*5.)*smoothstep(0.,.05,v)*pow(1.-v,.8);}else{float r=length(q);g=(exp(-r*r*9.)+.16*exp(-r*r*2.8)*c.a)*(1.-smoothstep(.8,1.,r));}

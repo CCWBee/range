@@ -46,10 +46,12 @@ void main(){
  vec2 lean=texture2D(bent,uvp).rg*2.-1.;float reach=inversesqrt(max(1e-20,max(dot(along,along),dot(down,down))));
  vec3 skin=lin(texture2D(paint,uvp).rgb),wear=texture2D(worn,uvp).rgb;
  // It chars from the fires outwards, unevenly, and is all one black hull a moment later.
- if(burnt>0.){float k=max(step(1.,burnt),smoothstep(0.,.35,burnt*1.7-.35-.5*noise(lp.xz*.8+lp.y)));skin=mix(skin,lin(texture2D(paint2,uvp).rgb),k);wear=mix(wear,texture2D(worn2,uvp).rgb,k);own+=lin(texture2D(glow2,uvp).rgb)*embers*k;}
+ if(burnt>0.){float k=max(step(1.,burnt),smoothstep(0.,1.,burnt*1.9-.45-.45*noise(lp.xz*.35+lp.y*.3)));skin=mix(skin,lin(texture2D(paint2,uvp).rgb),k);wear=mix(wear,texture2D(worn2,uvp).rgb,k);own+=lin(texture2D(glow2,uvp).rgb)*embers*k;}
  if(lamps>0.)own+=lin(texture2D(glow,uvp).rgb)*lamps;
  n=normalize((along*lean.x-down*lean.y)*reach+n*sqrt(max(.05,1.-dot(lean,lean))));ao=wear.r;ro=wear.g;bare=wear.b;c*=skin*shade;
 #else
+ // Paint that has stood in the weather: streaks down it, rust in some of them, and dirt all over.
+ float streak=.5+.5*noise(vec2(lp.x+lp.z,lp.y*.16)*1.9),dirt=.5+.3*noise(lp.xz*.4+lp.y*.6)+.2*noise(lp.xz*2.1-lp.y*1.7);c*=.36+.38*dirt+.16*streak;c=mix(c,vec3(.085,.04,.02),smoothstep(.62,.95,streak)*.55*step(.3,abs(ln.x)+abs(ln.z)));
  c=mix(c,charred,burnt);ao=shade.r;
 #endif
  vec3 N=normalize(turn*n),G=normalize(turn*ln),R=reflect(V,N);float open_=ao*ao,facing=sat(-dot(V,N));
@@ -64,7 +66,7 @@ void main(){
  vec3 o=min(c,vec3(.95))*falls*(1.-bare*.75)+day.specular*(1.+.5*bare);
  // Matt paint has a broad sheen, widest where it looks towards an opening.
  vec3 wide=skyAt(normalize(vec3(R.x,abs(R.y)*.55+.03,R.z)),5.6);o+=wide*(.03+.36*pow(1.-facing,2.4))*(1.25-.75*ro)*smoothstep(-.5,.2,N.y+.3)*.65*ro*mix(.25,1.,open_)*(1.-bare);
- if(blaze.w>.01){vec3 to=blaze.xyz-wp;float r2=dot(to,to);own+=(min(c,vec3(.8))+.02)*vec3(1.,.42,.13)*blaze.w*(.25+.75*sat(dot(N,to)*inversesqrt(r2+.01)))/(1.+r2*.16);}
+ if(blaze.w>.01){vec3 to=blaze.xyz-wp;float r2=dot(to,to);own+=(min(c,vec3(.8))+.02)*vec3(1.,.42,.13)*blaze.w*(.25+.75*sat(dot(N,to)*inversesqrt(r2+.01)))/(1.+r2*.3);}
  gl_FragColor=sent(o,own,wp);
 #endif
 #endif
