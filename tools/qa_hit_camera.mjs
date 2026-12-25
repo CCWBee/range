@@ -30,7 +30,7 @@ const TIERS = {
   mobile: { page: 'mobile.html?touch=1', size: { width: 932, height: 430 }, options: { mobile: true } },
 };
 const HELPERS = `
-window.requestAnimationFrame = () => 0;
+window.__beat = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = () => 0;
 window.__paint = range.post.render;
 window.__step = () => { range.post.render = () => {}; try { range.renderOnce(1 / 60); } finally { range.post.render = window.__paint; } };
 window.__arm = (scene) => {
@@ -86,7 +86,8 @@ for (const [tier, spec] of Object.entries(TIERS)) {
     const page = await chrome.page({ ...spec.size, ...spec.options });
     await page.goto(pathToFileURL(path.resolve(flag('--dist', 'dist'))).href + '/' + spec.page);
     for (let i = 0; i < 1600 && !await page.eval('!!window.range'); i++) await sleep(250);
-    await page.eval(`${HELPERS} document.getElementById('cover')?.remove(); true`); await sleep(1500); // a frame already asked for still runs
+    await page.eval(`${HELPERS} document.getElementById('cover')?.remove(); true`); // A frame asked for before that still runs, on the clock's time, and must be over before the first hold is counted.
+    await page.eval('new Promise((r) => __beat(() => __beat(() => r(true))))'); await sleep(300);
     report[tier] = {};
     const safely = (code) => page.eval(`(()=>{try{return ${code};}catch(e){return {error:String(e&&e.stack||e)};}})()`);
     for (const [name, scene] of Object.entries(SCENES)) {
