@@ -6,7 +6,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 from castle_models import PARADE, UPPER_WARD
 from landmarks.kit import FAR, MOST, NEAR, Site
-from landmarks.sites._east_shared import MIDDLE, densify, heights, place, plain_wall, range_of, ring_wall, seat, simpler, strip
+from landmarks.sites._east_shared import AWAY, densify, floor, heights, place, plain_wall, range_of, seat, simpler, strip, thrift
 
 SIDE = 'east'
 YARD, WARD = 7.2, 23.                      # floors of the lower ward and of the upper ward on its crag
@@ -24,18 +24,16 @@ def castle():
     crest = lambda x, z: 11.2 + 1.0 * min(1, max(0, (-20 - x) / 60)) + 1.0 * min(1, max(0, (x - 45) / 30))
     foot = min(s.foot(full), -1.)
     with s.only(NEAR):
-        ring_wall(s, 'granite', simpler(full, .5), 7, foot, crest, 1.5, coping='coping', batter=.7)
-    with s.only(MIDDLE):
-        plain_wall(s, 'granite', densify(simpler(full, 1.3), 18, True), foot, crest, 1.5, 'coping', .7, (.55, 1.))
-    with s.only(FAR):
-        plain_wall(s, 'granite', simpler(full, 3.), foot, crest, 2.)
+        plain_wall(s, 'granite', densify(simpler(full, .6), 16, True), foot, crest, 1.5, 'coping', .7, (.45, 1.))
+    with s.only(AWAY):
+        plain_wall(s, 'granite', simpler(full, 1.6), foot, crest, 1.8, 'coping')
     # The wall walk behind the parapet, and lookouts at the corners of the bastions.
     with s.only(NEAR):
         inner = whole.buffer(-3.2)
         for part in getattr(inner, 'geoms', [inner]):
             if part.area > 400:
                 line = [tuple(q) for q in part.simplify(.5).exterior.coords[:-1]]
-                ring_wall(s, 'granite', line, 9, lambda x, z: s.land(x, z)[0] - 1, lambda x, z: crest(x, z) - 1.3, 2.4, coping='turf')
+                plain_wall(s, 'granite', densify(line, 18, True), lambda x, z: s.land(x, z)[0] - 1, lambda x, z: crest(x, z) - 1.3, 2.4, 'turf', outer=False)
     with s.only(MOST):
         for x, z in here([(3594.6, -5054.2), (3564.1, -5104.1), (3350.1, -5190.7), (3300.2, -5175.3), (3472, -5086.)]):
             y = crest(x, z)
@@ -45,8 +43,8 @@ def castle():
     # ---- the lower ward: a parade ground between ranges with rows of chimneys.
     lower = whole.buffer(-.6).intersection(Polygon([(47, -200), (47, 200), (400, 200), (400, -200)]))
     lower = max(getattr(lower, 'geoms', [lower]), key=lambda g: g.area)
-    s.lid('turf', [tuple(q) for q in lower.simplify(.6).exterior.coords[:-1]], YARD)
-    s.lid('paving', simpler(here(PARADE), .6), YARD + .12)
+    floor(s, 'turf', lower.simplify(.6), YARD, 18)
+    floor(s, 'paving', simpler(here(PARADE), .6), YARD + .12, 18)
     b = YARD - 1
     mapped = lambda i: s.outline(i, .5)
     range_of(s, mapped(179261396), b, 14.2, 3.6, 'granite_grey', stacks=7, rows=(9.4, 12.4), lit=(.45, .25), seed=1, white=True)
@@ -81,16 +79,13 @@ def castle():
     x0, z0, x1, z1 = upper.buffer(13).bounds
     green = lambda x, z, up, y: up > .62 and y > 7
     heights(s, crag, (x0, z0, x1, z1), 2.5, 1.15, 3, green, levels=NEAR)
-    heights(s, crag, (x0, z0, x1, z1), 5., 1., 3, green, levels=MIDDLE)
-    heights(s, crag, (x0, z0, x1, z1), 9., .6, 3, green, levels=FAR)
+    heights(s, crag, (x0, z0, x1, z1), 6.2, .9, 3, green, levels=AWAY)
     top = lambda x, z: 25.2 + 1.6 * min(1, max(0, (z - 95) / 25))
     with s.only(NEAR):
-        s.curtain('rubble', densify(simpler(ward, .7), 6, True), 15., top, 1.3, closed=True, coping='granite', batter=.5)
-    with s.only(MIDDLE):
-        plain_wall(s, 'rubble', densify(simpler(ward, 1.3), 14, True), 15., top, 1.3, 'granite', .5, (.55, 1.))
-    with s.only(FAR):
-        plain_wall(s, 'rubble', simpler(ward, 2.5), 15., top, 1.6)
-    s.lid('turf', simpler(ward, 1.), WARD)
+        plain_wall(s, 'rubble', densify(simpler(ward, .7), 10, True), 15., top, 1.3, 'granite', .5, (.4, .75, 1.))
+    with s.only(AWAY):
+        plain_wall(s, 'rubble', simpler(ward, 1.4), 15., top, 1.5, 'granite')
+    floor(s, 'turf', simpler(ward, 1.), WARD, 13)
 
     # The Governor's house in the upper ward, long and tall under red tiles, a stack at each end.
     range_of(s, mapped(211387422), WARD - 1, 28.6, 3.6, 'rubble', 'tile', stacks=2, rows=(25.0, 27.4), lit=(.35, .3), pitch=2.6, seed=9, white=True)
@@ -149,8 +144,7 @@ def hermitage():
     box = p.buffer(11).bounds
     green = lambda x, z, up, y: up > .8 and y > 9
     heights(s, rock, box, 2.6, 1.5, 11, green, levels=NEAR)
-    heights(s, rock, box, 5., 1.3, 11, green, levels=MIDDLE)
-    heights(s, rock, box, 8., 1., 11, green, levels=FAR)
+    heights(s, rock, box, 6., 1.2, 11, green, levels=AWAY)
     outline = s.outline(179261394, .1)
     c, (l, w), turn = seat(outline)
     s.walls('rubble', [place(c, turn, u, v) for u, v in ((-l / 2, -w / 2), (l / 2, -w / 2), (l / 2, w / 2), (-l / 2, w / 2))], 10.5, 15.8)
@@ -159,7 +153,7 @@ def hermitage():
     with s.only(NEAR):
         s.pane('dark', (c[0] + f[0] * l / 2, 14.4, c[1] + f[1] * l / 2), f, (.9, 1.8))
     path = [(3590. - s.x, -5046. - s.z), (3640. - s.x, -5049. - s.z), (3700. - s.x, -5050. - s.z), (3745. - s.x, -5049. - s.z), (3790. - s.x, -5046. - s.z)]
-    for levels, step in ((NEAR, 12), (MIDDLE, 40), (FAR, 200)):
+    for levels, step in ((NEAR, 12), (AWAY, 60)):
         with s.only(levels):
             q = densify(path, step)
             strip(s, 'granite', q, (3.2, -3.), (2.4, 5.8))
@@ -176,4 +170,4 @@ def hermitage():
 
 
 def build():
-    return [castle(), hermitage()]
+    return [thrift(castle()), thrift(hermitage())]

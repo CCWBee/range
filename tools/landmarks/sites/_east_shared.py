@@ -2,12 +2,13 @@
 import math
 
 import numpy as np
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, box
 
-from landmarks.kit import FAR, MOST, NEAR, _ridges
-from shapes import clockwise, offset_loop
+from landmarks.kit import FAR, KINDS, MOST, NEAR, _ridges
+from shapes import clockwise, offset_loop, triangulate
 
-MIDDLE = 'm'   # the middle level alone, for a plainer copy of what NEAR has in full
+MIDDLE, AWAY = 'm', 'mf'                                    # AWAY: one simple shape for both the levels a phone has
+NAMES = {v: k for k, v in KINDS.items()}   # the middle level alone, for a plainer copy of what NEAR has in full
 
 
 def densify(line, step, closed=False):
@@ -75,7 +76,7 @@ def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, le
                 site.mesh(surface if name == 'rock' else 'turf', P, faces, crease=28 if name == 'rock' else 60)
 
 
-def range_of(site, outline, base, eaves, rise, wall='granite', roof='slate', stacks=0, hip=0., rows=(), lit=(), pitch=3.1, deep=None, seed=0, white=False):
+def range_of(site, outline, base, eaves, rise, wall='granite', roof='slate', stacks=0, hip=0., rows=(), lit=(), pitch=3.7, deep=None, seed=0, white=False):
     """A pitched building on its mapped outline: `rows` are the heights of its windows above the sea, `lit` the shares of each
     row with a light in. Chimney stacks stand along the ridge."""
     centre, (l, w), turn = seat(outline)
@@ -92,9 +93,7 @@ def range_of(site, outline, base, eaves, rise, wall='granite', roof='slate', sta
         x, z = place(centre, turn, u, 0)
         site.box(wall, (x, eaves + rise + .4, z), (1.0, 3.4, 2.2), turn, bottom=False)
         with site.only(NEAR):
-            for v in (-.6, 0, .6):
-                p = place((x, z), turn, 0, v)
-                site.revolve('tile', p, [(.17, eaves + rise + 2.1), (.14, eaves + rise + 2.8)], 6)
+            site.box('tile', (x, eaves + rise + 2.4, z), (.32, .7, 1.7), turn, bottom=False)
     site.levels = was
     count = max(1, round((l - 1.6) / pitch))
     for y, share in zip(rows, lit):
@@ -136,27 +135,54 @@ def strip(site, surface, path, low, high, crease=35):
     return site.mesh(surface, P, F, U, crease)
 
 
-def plain_wall(site, surface, ring, y0, y1, thick, coping=None, batter=0., cuts=(1.,)):
+def plain_wall(site, surface, ring, y0, y1, thick, coping=None, batter=0., cuts=(1.,), outer=True):
     """A closed wall for the middle and far levels: outer face, top and inner face, with nothing between but the `cuts` of the
-    outer one. y0 and y1 may be functions of x and z."""
+    outer one. y0 and y1 may be functions of x and z. Without `outer` only the top and the inner face are laid, as for a bank
+    behind another wall."""
     p = clockwise(ring)
     n, t = len(p), thick / 2
     low, high = (f if callable(f) else (lambda x, z, v=f: v) for f in (y0, y1))
     a, b = [low(*q) for q in p], [high(*q) for q in p]
     rows = [(offset_loop(p, t + batter), a)] + [(offset_loop(p, t + batter * (1 - k)), [u + (v - u) * k for u, v in zip(a, b)]) for k in cuts] + [(offset_loop(p, -t), b), (offset_loop(p, -t), a)]
     P = [(x, y, z) for q, ys in rows for (x, z), y in zip(q, ys)]
-    for name, picks in ((surface, [k for k in range(len(rows) - 1) if k != len(cuts)]), (coping or surface, [len(cuts)])):
+    for name, picks in ((surface, [k for k in range(0 if outer else len(cuts), len(rows) - 1) if k != len(cuts)]), (coping or surface, [len(cuts)])):
         site.mesh(name, P, [(k * n + i, k * n + n + i, k * n + n + (i + 1) % n, k * n + (i + 1) % n) for k in picks for i in range(n)])
 
 
-def ring_wall(site, surface, ring, step, y0, y1, thick, **more):
-    """A closed wall in pieces that meet in the middle of a straight, as a long one cannot be laid in one."""
-    p = densify(ring, step, True)
-    n, length = len(p), Polygon(p).length
-    m = lambda i: tuple((np.array(p[i]) + p[(i + 1) % n]) / 2)
-    straight = [i for i in range(n) if math.dist(p[i], p[(i + 1) % n]) > min(4., step / 2)]
-    parts = max(2, math.ceil(length / 420))
-    cuts = sorted({min(straight, key=lambda i: abs(i - n * k / parts)) for k in range(parts)})
-    for i, j in zip(cuts, cuts[1:] + cuts[:1]):
-        run = [m(i)] + [p[(i + 1 + k) % n] for k in range((j - i) % n)] + [m(j)]
-        site.curtain(surface, run, y0, y1, thick, **more)
+def floor(site, surface, outline, y, step=14.):
+    """A level floor inside walls, cut into squares: laid in one piece it would take the shade of the wall's foot all over."""
+    whole, P, F = outline if hasattr(outline, 'bounds') else Polygon(outline), [], []
+    whole = whole.buffer(0)
+    x0, z0, x1, z1 = whole.bounds
+    for x in np.arange(x0, x1, step):
+        for z in np.arange(z0, z1, step):
+            cut = whole.intersection(box(x, z, x + step, z + step))
+            for g in getattr(cut, 'geoms', [cut]):
+                if g.geom_type == 'Polygon' and g.area > .3:
+                    p = clockwise([tuple(q) for q in g.exterior.coords])
+                    F += [tuple(len(P) + k for k in t) for t in triangulate(p)]
+                    P += [(a, y, b) for a, b in p]
+    return site.mesh(surface, P, F)
+
+
+def away(parts):
+    """Keeps parts just made for the near level alone, and gives what they had for the far level to the middle one too."""
+    for p in parts:
+        p['levels'] = AWAY if p['levels'] == FAR else NEAR
+
+
+def thrift(site):
+    """Corners are shared only where the places on their surface agree. Rock, grass, metal and glass are not laid in courses, so
+    theirs can be the plan's own or none at all, which halves what those shapes weigh."""
+    for p in site.parts:
+        name = NAMES[p['kind']]
+        if name in ('rock', 'metal', 'glass', 'dark', 'lantern'):
+            p['uv'] = np.zeros((len(p['T']), 3, 2))
+        elif name == 'turf':
+            p['uv'] = np.round(p['P'][p['T']][..., [0, 2]] * 2) / 2
+        # Whole steps of a few centimetres pack far smaller; walls keep their places, or their corners would no longer agree.
+        if name in ('rock', 'turf'):
+            p['P'] = np.round(p['P'] * 25) / 25
+        if name == 'rock':
+            p['crease'] = 44
+    return site
