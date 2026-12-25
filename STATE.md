@@ -4,30 +4,27 @@
 
 ### The game in the rebuilt picture, branch `rebuild/game`
 
-24 December 2026. Contract: `docs/specs/2026-12-24-game-into-the-picture.md`. **Stage 1 is built.** `text/ui`, `feat/enemies` and `rebuild/phone` are merged over
-`rebuild/whole`; `rebuild/game/index.html` runs the game's own shell over the new picture on both levels; a phone draws at an even thirty at a size that follows the work.
-Interface, owners, working choices and the take-off figures measured again: `rebuild/picture/PLAN.md`, "The game in this picture". Nothing is pushed.
+25 December 2026. Contract: `docs/specs/2026-12-24-game-into-the-picture.md`. **All three stages are built and joined here**: the shell over the new picture, the fight (`rebuild/game-fight`) and the
+panel (`rebuild/game-panel`), on both levels. Nothing is pushed, and the published game still runs from `src/` on `master`. How it fits together, the working choices and what each part costs:
+`rebuild/picture/PLAN.md`, "The game in this picture"; times against `rebuild/whole`: `rebuild/shared/finish/JOINING.md`, "With the game on it".
 
-Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/game-fight` (what the fight looks like) and `rebuild/game-panel` (HUD, screens, touch, sound). Until the first lands:
+Play it: serve the folder and open `/rebuild/game/index.html` (`?tier=phone` for the phone level). `tools/qa_sortie.mjs` flies a whole sortie on that page by real keys, mouse, touches and tilt.
 
-- **The fight is drawn on `rebuild/game-fight`** (25 December 2026), not yet joined: weapons, smoke, bursts, fire, wrecks, the three enemies, vehicles, the coaster and the hit camera's distances. How, why and what it costs: "The fight in this picture" in the plan.
-  Node chain and `tools/qa_game.mjs` pass on both levels, `tools/qa_fight.mjs` too, and `tools/qa_hit_camera.mjs` on both published pages built from that branch. Left there: craters and firelight on the ground, a burnt look for the player's own wreck,
-  better shapes for the coaster and the vehicle, and a tree that stands against one of the range's vehicles.
+@@CHECKS@@
+
+Open:
+
+- **Never run on a real phone or in Safari.** Tilt, sound, the notch and the pace of thirty a second need one. `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off
+  the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
+- **The phone level is over its plan's download budget**: 18.4 MB before ENTER (29.6 on the desktop level) against 18 with the sound in as well. The plan's own cuts (steps 2 to 7) are not begun, and its gate of
+  3.55 ms on the GTX 1660 was missed before this work.
+- MAIN MENU, SENSITIVITY, HIGH DETAIL and LOW DETAIL are proposals that nobody has approved.
+- Merging also changes the published page: the hit camera stands at new distances, the Tu-95 breaks up sooner, and the laser lets go of a target that is destroyed.
+- Bursts leave no crater and throw no light on the ground; the player's own wreck does not look burnt; the coaster and the range vehicle are the old plain shapes.
 - On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.
-- The Wyvern is left out of this page, as it has nothing for this light. With one aircraft its stop screens say MAIN MENU.
-- The panel is built on `rebuild/game-panel` (settings, marks, loading still; choices and cost in PLAN.md, "The panel"). Its new words, MAIN MENU, SENSITIVITY, HIGH DETAIL and LOW DETAIL, are proposals that nobody has approved. Tilt, sound and Safari need a real phone.
-- The pace and drawing size have run on desktop cards only, never on a phone.
-- `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
-
-Checked on 25 December 2026. `tools/qa_game.mjs` passes on `399c781` on both levels on the GTX 1660 with no console error: take-off by keys and by touch, gun, a bomb off its wing, pause, resume, the
-context lost while paused and twice over in flight, a new window size, a new sortie, the menu and the other level. `tools/test_phone.mjs --browser` passes. `tools/picture_shots.mjs --check --rough`
-passed on both levels on `8302124`. The published pages, built from this branch, pass `qa_stop_screens`, `qa_black_frames` (both), `qa_shell --check` and `qa_boot` (desktop). Not run: `qa_hit_camera`, the finish
-tests after the picture was split from its page, and a before and after timing of the poses.
-
-A straight flight in the shell on that card, other jobs beside it: a frame every 17.5 ms at the median and 23.1 at the 95th percentile at 1600 x 900; the phone level drew one refresh in
-two (28.7 a second of 57.7) and kept its largest size, 1.5. Every shell measurement holds a full page with its HUD, so none compares with the poses' own times in `JOINING.md`.
-**The phone level is over its plan's download budget**: 19.0 MB before ENTER with the fight in and the old library gone, against 18 with the sound in as well (21.9 before the fight); the plan's own cuts (steps 2 to 7) are not begun. Its gate on time, 3.55 ms on the GTX 1660, was missed in cloud before this work and was not measured again.
-A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
+- A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
+- The Wyvern is left out of this page, as it has nothing for this light.
+- On the phone a target near the right edge can have its name behind the weapon caps.
 
 ### The rebuilt picture, branch `rebuild/whole`
 

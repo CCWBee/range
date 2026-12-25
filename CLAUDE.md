@@ -214,6 +214,8 @@ no pill labels, no decorative dots, no emoji icons.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
 - The fight in that page: `node tools/qa_fight.mjs --out DIR [--tier phone] [--scenes kill-mig,gun] [--time]` stages each enemy, weapon, burst and a whole hit-camera kill and fails on a weapon that is not drawn (prove it with `--off`, and with `--idle`, which never fires);
   through the oracle only. `node tools/test_fight.mjs [glslang]` is chained. `node tools/game_pack.mjs` writes `rebuild/game/data` again after the packed library or an enemy changes.
+- A whole sortie by real input: `node tools/qa_sortie.mjs --out DIR [--tier phone]`, about seven minutes in real time, through the oracle only. `--parts mig` flies one part after take-off; `--break gun|bomb|missile|blunt|view|picture`
+  sends the page a spoiled game and must fail. `tools/test_sortie.mjs` (chained) flies the same pilot (`tools/sortie_pilot.mjs`) on the bare simulation; `--dry --trace` prints where it goes. Change the pilot there first.
 - The new page's screens: `node tools/qa_panel.mjs --out DIR` photographs every screen at 1920 x 1080, 1440 x 810 and 844 x 390 over the runway, the sky and cloud,
   presses every control and fails on text over text, text off its box, a console error or a missing file; then `python tools/contrast.py DIR` here. `--still` takes the picture
   `rebuild/game/loading.webp` is made from (take it again if the start view changes); `--time` weighs the panel shown against hidden. Through the oracle only.

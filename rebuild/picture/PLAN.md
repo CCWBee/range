@@ -788,3 +788,28 @@ The enemies' textures hold 144 MB on the card on the desktop level and 39 on the
 
 A fault found on the way: a sheet's cell number that comes to the fragment shader as a varying is a little off a whole number, and `mod` then reads another cell at some pixels, as a dotted pattern. It showed on the GTX 1660 and not on Intel. `smoke.js` rounds it first. `rebuild/picture/blast.js`
 does the same sum without rounding, for the poses page only, and was left alone.
+
+### The played sortie, and the join
+
+`rebuild/game-fight` and `rebuild/game-panel` met only in the notes. What follows is the joining agent's working choice, open to change.
+
+`tools/qa_sortie.mjs` flies one sortie from ENTER to the landed screen on the running page. Keys, mouse, touches and tilt go in through the browser, and the page is only read: nothing is staged, and the page's own loop draws. Four files, one job each: the order of the
+sortie and the checks (`qa_sortie.mjs`), the pilot (`sortie_pilot.mjs`), and what stands behind it, which is the page (`sortie_page.mjs`) or the bare simulation (`sortie_dry.mjs`, chained as `test_sortie.mjs`).
+
+| | Vehicle | Coaster | MiG-15 | Tu-95 | Mi-24 |
+|---|---|---|---|---|---|
+| Gun | killed | killed | | | killed |
+| Paveway | killed, the view held its full 4 s | killed, the view let go after 1.2 s | | | |
+| Missile | cannot lock | cannot lock | killed | hurt by the first, killed by the second | killed |
+
+A Paveway without the laser is the miss: its view is held for 1 s. The gun is tried on one aircraft, not three, since all take their hits by one rule (`tools/test_damage.mjs` holds the rest). Then a dive into the ground, FLY AGAIN, a second take-off, pause and RESUME, a graphics context
+lost and restored in flight, a circuit, a landing that stops on the runway, and MAIN MENU.
+
+- **The laser goes to the target ahead, not to one destroyed before.** Found by flying it. A vehicle that had been hit stayed selected and took the laser again when it came back after a minute. A desktop pilot could press T; a phone has no such key, so its next bomb went behind it. In
+  `src/engagement.js` a destroyed target is no longer selected, and in `src/touch.js` a phone's bomb chooses afresh. Both are the published game's code too.
+- **A phone's pause screen has RESUME.** It said "Tap to continue" and put only MAIN MENU in the middle of the screen, where a thumb taps: the first tap ended the sortie, as the tool's own did. RESUME now stands first, a tap on the view still flies on, and the line of help is gone.
+  The published phone page has the same screen, so it changes too.
+- **A target's name goes when the edge of the screen would cut it**, as it does under the aircraft; its tick stays.
+- **The take-off spray is walked only where there can be mist.** Three leaning planes and a nearer end hold all of it (the most mist outside them is 3 parts in 100,000), and just under half of the old box. The ray is cut to them, a step with no mist in it stops before the second reading and the light of
+  the fires, and 16 steps do where 22 did. Times are in `JOINING.md`.
+- The poses page's burst rounds its sheet's cell number now, as `smoke.js` does.
