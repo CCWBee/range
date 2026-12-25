@@ -10,7 +10,7 @@ export const PACKS = ['west', 'east'];
 const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return r.json(); };
 export const loadLandmarkHeads = (data) => Promise.all(PACKS.map((p) => get(`${data}landmarks_${p}.json`)));
 export async function loadLandmarks(data, { phone = false } = {}) {
-  const heads = await loadLandmarkHeads(data), packs = await Promise.all(PACKS.map((p) => unpack(`${data}landmarks_${p}${phone ? '_phone' : ''}.bin.gz`)));
+  const heads = await loadLandmarkHeads(data), packs = await Promise.all(PACKS.map((p, i) => heads[i].sites.length ? unpack(`${data}landmarks_${p}${phone ? '_phone' : ''}.bin.gz`) : null));
   return { tier: phone ? 'phone' : 'desktop', packs: heads.map((head, i) => ({ head, data: packs[i] })), clear: heads.flatMap((h) => h.clear), bare: heads.flatMap((h) => h.bare), lamps: heads.flatMap((h) => h.lamps) };
 }
 

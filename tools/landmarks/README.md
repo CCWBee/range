@@ -49,7 +49,7 @@ Courses, joints, weather, weed below the tide line and the shine of a wet roof c
 ## Light
 
 - `s.window(at, facing, size, lit=100)` is a lit room close to and a point of light past half a kilometre. `s.lamp(...)` is the point alone; give it a `lantern` shape.
-- `s.flood(at, towards, candela, spread)` lights the site itself, with its own shade. The light is held at the corners, so a wall that a lamp stands close to needs cutting into pieces of a few metres.
+- `s.flood(at, towards, candela, spread)` lights the site itself, with its own shade. The light is held at the corners, so a long wall that a lamp stands close to needs cutting along its length into pieces of a few metres (its height is cut for you).
 - Every corner also holds how much sky it can see. A buried corner takes the light where it leaves the ground.
 
 ## Levels

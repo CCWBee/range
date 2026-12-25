@@ -66,6 +66,15 @@ def houses():
     return np.frombuffer(raw, '<f4', math.prod(head['shape']), head['at']).reshape(head['shape'])[:, :2]
 
 
+def courses(h, most=3.5):
+    """Where to cut a wall of this height, from 0 to 1, so that the shade at its foot and under its coping stays there: light
+    is held at the corners, and on a wall of one piece it would run from top to bottom."""
+    if h < 4:
+        return [0., 1.]
+    n = math.ceil((h - 1) / most)
+    return [k / n * (h - 1) / h for k in range(n + 1)] + [1.]
+
+
 class Site:
     """One landmark. `at` is a map id, a list of them, or a point (x, z) in the game's frame."""
 
@@ -137,13 +146,16 @@ class Site:
         p = clockwise(outline)
         q = clockwise(offset_loop(p, -batter)) if batter else p
         n, run = len(p), np.r_[0, np.cumsum([math.dist(p[i], p[(i + 1) % len(p)]) for i in range(len(p))])]
-        P = [(x, y0, z) for x, z in p] + [(x, y1, z) for x, z in q]
+        cuts = courses(y1 - y0)
+        P = [(x + (u - x) * k, y0 + (y1 - y0) * k, z + (v - z) * k) for k in cuts for (x, z), (u, v) in zip(p, q)]
         F, U = [], []
-        for i in range(n):
-            j = (i + 1) % n
-            F.append((i, i + n, j + n, j))
-            a, b = -run[i], -run[i + 1]
-            U += [[(a, y0), (a, y1), (b, y1)], [(a, y0), (b, y1), (b, y0)]]
+        for row in range(len(cuts) - 1):
+            low, high = (y0 + (y1 - y0) * cuts[row + e] for e in (0, 1))
+            for i in range(n):
+                j, k = (i + 1) % n, row * n
+                F.append((k + i, k + i + n, k + j + n, k + j))
+                a, b = -run[i], -run[i + 1]
+                U += [[(a, low), (a, high), (b, high)], [(a, low), (b, high), (b, low)]]
         return self.mesh(surface, P, F, U, crease)
 
     def lid(self, surface, outline, y, up=True):
@@ -167,29 +179,31 @@ class Site:
         for i in range(n):
             a, b = p[i - 1] if closed or i else None, p[(i + 1) % n] if closed or i < n - 1 else None
             u = [np.array([w[1], -w[0]]) / np.hypot(*w) for w in ([p[i] - a] if a is not None else []) + ([b - p[i]] if b is not None else [])]
-            m = u[0] + u[-1] if len(u) > 1 else u[0]
-            m = m / np.hypot(*m) if np.hypot(*m) > .2 else u[0]
-            side.append(m / max(.45, float(m @ u[0])))
+            w = u[0] + u[-1] if len(u) > 1 else u[0]
+            w = w / np.hypot(*w) if np.hypot(*w) > .2 else u[0]
+            side.append(w / max(.45, float(w @ u[0])))
         low, high = (f if callable(f) else (lambda x, z, v=f: v) for f in (y0, y1))
         t, run = thick / 2, np.r_[0, np.cumsum([math.dist(p[i], p[(i + 1) % n]) for i in range(n if closed else n - 1)])]
-        P = []
+        cuts = courses(max(high(*q) - low(*q) for q in p))
+        m, P = len(cuts), []
         for q, s in zip(p, side):
             a, b = low(*q), high(*q)
-            for k, y in ((t + batter, a), (t, b), (-t, b), (-t - batter, a)):
+            out = [(t + batter * (1 - k), a + (b - a) * k) for k in cuts]
+            for k, y in out + [(-k, y) for k, y in reversed(out)]:
                 P.append((q[0] + s[0] * k, y, q[1] + s[1] * k))
         F, U, Ft = [], [], []
         for i in range(n if closed else n - 1):
             j, a, b = (i + 1) % n, -run[i], -run[i + 1]
-            A, B = i * 4, j * 4
-            for (c, d), flip in (((0, 1), 1), ((2, 3), -1)):
+            A, B = i * 2 * m, j * 2 * m
+            for c, d, flip in [(k, k + 1, 1) for k in range(m - 1)] + [(k, k + 1, -1) for k in range(m, 2 * m - 1)]:
                 F.append((A + c, A + d, B + d, B + c))
                 h = [P[v][1] for v in F[-1]]
                 U += [[(a * flip, h[0]), (a * flip, h[1]), (b * flip, h[2])], [(a * flip, h[0]), (b * flip, h[2]), (b * flip, h[3])]]
-            Ft.append((A + 1, A + 2, B + 2, B + 1))
+            Ft.append((A + m - 1, A + m, B + m, B + m - 1))
         self.mesh(surface, P, F, U)
         self.mesh(coping or surface, P, Ft)
         if not closed:
-            self.mesh(surface, P, [(0, 3, 2, 1), (n * 4 - 4, n * 4 - 3, n * 4 - 2, n * 4 - 1)])
+            self.mesh(surface, P, [tuple(reversed(range(2 * m)))] + [tuple((n - 1) * 2 * m + k for k in range(2 * m))])
 
     def merlons(self, surface, line, y, thick, height=.9, width=1.4, gap=.8, closed=False):
         """A row of teeth along the top of a wall."""
@@ -215,6 +229,10 @@ class Site:
     def revolve(self, surface, centre, profile, sides=32, start=0., sweep=360., cap=True, crease=35):
         """A round shape: `profile` is (radius, height) from the foot up, round (x, z). `cap` closes the top level."""
         (cx, cz), a0, da = centre, math.radians(start), math.radians(sweep) / sides
+        cut = [profile[0]]
+        for (r, y), (q, v) in zip(profile, profile[1:]):
+            cut += [(r + (q - r) * k, y + (v - y) * k) for k in (courses(v - y) if v > y else [0., 1.])[1:]]
+        profile = cut
         big, P, F, U = max(r for r, _ in profile), [], [], []
         for r, y in profile:
             P += [(cx + r * math.cos(a0 + da * i), y, cz + r * math.sin(a0 + da * i)) for i in range(sides + 1)]
@@ -267,7 +285,9 @@ class Site:
         t, (w, h) = np.array([n[1], -n[0]]), size
         c = np.array([at[0], at[2]]) + n * proud
         P = [(c[0] + t[0] * u, at[1] + v, c[1] + t[1] * u) for u, v in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
-        return self.mesh(surface, P, [(0, 1, 2, 3)], glow=glow)
+        part = self.mesh(surface, P, [(0, 1, 2, 3)], glow=glow)
+        part['thin'] = True                                # it throws no shade on the wall it lies on
+        return part
 
     def window(self, at, facing, size=(1., 1.4), lit=0., colour=WARM, surround=None):
         """A window, dark or lit. `lit` is in candela, about 100 for a room: from far off it is drawn as a point of that strength."""
@@ -404,12 +424,13 @@ def flood_light(P, N, lift, A, E1, E2, at, way, candela, edge, out):
 
 def bake(site, rays=72):
     """All the corners of a site, once each, with their light, and the triangles of each level."""
-    C, N, U, K, T, L = [], [], [], [], [], []
+    C, N, U, K, L, thin = [], [], [], [], [], []
     for p in site.parts:
         c, n, u = corners(p)
         C.append(c); N.append(n); U.append(u)
         K.append(np.tile([p['kind'], *p['tint'], p['glow']], (len(c), 1)))
         L += [p['levels']] * (len(c) // 3)
+        thin += [p.get('thin', False)] * (len(c) // 3)
     C, N, U, K = map(np.vstack, (C, N, U, K))
     _, first, inv = np.unique(np.round(np.c_[C * 500, N * 60, U * 64, K * 255]).astype('i8'), axis=0, return_index=True, return_inverse=True)
     P, N, U, K, T = C[first], N[first], U[first], K[first], inv.ravel().reshape(-1, 3)
@@ -420,14 +441,14 @@ def bake(site, rays=72):
     g = np.array([[[a, ground.height(a + site.x, b + site.z) - SEA, b] for b in z] for a in x])
     a, b, c, d = g[:-1, :-1].reshape(-1, 3), g[:-1, 1:].reshape(-1, 3), g[1:, 1:].reshape(-1, 3), g[1:, :-1].reshape(-1, 3)
     # Shade is thrown by what stands there close to, not by its own far stand-in.
-    solid = T[np.array(['n' in l for l in L])]
+    solid = T[np.array(['n' in l and not t for l, t in zip(L, thin)])]
     A = np.vstack([P[solid[:, 0]], a, a]); B = np.vstack([P[solid[:, 1]], b, c]); D = np.vstack([P[solid[:, 2]], c, d])
     k = np.arange(rays) + .5
     ph, th = np.arccos(1 - 2 * k / rays), math.pi * (1 + 5 ** .5) * k
     dirs = np.c_[np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)]
     # A far stand-in may lie a little inside the shape it stands for.
     lift = np.full(len(P), .45)
-    lift[solid] = .05
+    lift[T[np.array(['n' in l for l in L])]] = .05
     # A buried foot takes the light of the place where it leaves the ground, or the dark would creep up the whole wall.
     soil = np.array([max(0., ground.height(x + site.x, z + site.z) - SEA) for x, _, z in P])
     Q = P.copy()
