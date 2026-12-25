@@ -134,7 +134,7 @@ def build():
     # ---- the dome over the hall: a ring of light under a wide shallow shell.
     c = at(DOME, -1.2, 0)
     c = (c[0], c[2])
-    for levels, sides, rings in ((NEAR, 38, 6), (AWAY, 20, 4)):
+    for levels, sides, rings in ((NEAR, 38, 6), (AWAY, 17, 4)):
         with s.only(levels):
             s.revolve(('metal', (.45, .45, .44)), c, [(24.4, DECK + 4.6), (24.4, DECK + 6.6)], sides, cap=False)
             s.revolve(('room', (1., .80, .55)), c, [(23.8, DECK + 6.6), (23.8, DECK + 8.7)], sides, cap=False)
