@@ -37,10 +37,12 @@ export function rocksLeft(data, bare) {
 const VERTEX = `attribute vec4 kind;attribute vec3 tint;varying vec3 wp,wn,base,light;varying vec2 u;flat varying int what;
 void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=normal;u=uv/64.;base=tint*tint;what=int(kind.x+.5);light=kind.yzw/255.;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAGMENT = `${GRANITE}${LAMPLIGHT}varying vec3 wp,wn,base,light;varying vec2 u;flat varying int what;uniform float flood;
+// The sky's light on weathered stone, slate and turf: all of it scattered, with no lobe looked up for a mirror this dull. A castle can fill the view.
+DayLight matt(vec3 c,vec3 N,float open_){vec3 fall=dayFall(N)*open_;DayLight o;o.diffuse=c*.94*fall;o.specular=.05*fall;return o;}
 void main(){
  vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V),foot=d*pixel,y=wp.y-SEA,near=sat(1.5-foot*4.);V/=d;vec2 dx=dFdx(u),dy=dFdy(u);
  if(what==14){gl_FragColor=sent(vec3(0.),base*3.*light.z,wp);return;}
- vec3 n=N,c=base,own=vec3(0.),pane=vec3(0.);float ao=light.x,rough=.85,metal=0.,glass=0.,damp=0.;int set=MAT_RENDER;
+ vec3 n=N,c=base,own=vec3(0.),pane=vec3(0.);float ao=light.x,rough=.85,glass=0.,damp=0.;int set=MAT_RENDER;
  if(what==2){vec4 g=granite(wp,n,foot);c=g.rgb*2.1*base;damp=g.a;}
  else if(what>=11){
   vec3 R=reflect(V,N);glass=what==12?0.:.9;pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.30+vec3(.006);rough=.4;
@@ -55,7 +57,7 @@ void main(){
    vec4 b=vec4(.5);if(near>0.)b=blocks(u*vec2(2.3,3.6)+31.);c*=mix(1.,mix(.72,1.24,b.x),near)*(1.-.38*(1.-smoothstep(.02,.11,b.w))*sat(1.5-foot*7.));n=normalize(N+vec3(b.y-.5,b.z-.5,b.x-.5)*.38*near);set=MAT_GRANITE;
   }else if(what==4)set=MAT_CONCRETE;
   else if(what==5||what==6){set=MAT_SLATE;rough=.6;c*=1.+.16*sat(1.4-foot*7.)*sin(u.y*17.);}
-  else if(what==7){set=MAT_METAL;rough=.5;metal=.25;}
+  else if(what==7){set=MAT_METAL;rough=.5;}
   else if(what==8){set=MAT_ASPHALT;vec2 q=u/1.2,e=(.5-abs(fract(q)-.5))*1.2;c*=mix(1.,.86+.28*hash(floor(q)),near)*(1.-.3*(1.-smoothstep(.01+foot*.4,.03+foot,min(e.x,e.y)))*near);}
   else if(what==9)set=MAT_GRASS;
   else if(what==10){c*=1.-.35*smoothstep(.40,.5,abs(fract(u.x*5.)-.5))*sat(1.4-foot*8.);}
@@ -65,7 +67,7 @@ void main(){
  }
  Surface s=matMean(set);if(what!=2&&what<11&&laid>.5&&foot<.05){vec3 X=normalize(vec3(N.z,0.,-N.x)+vec3(1e-4,0.,0.));if(abs(N.y)>.989)s=matAt(set,u,dx,dy,vec3(1.,0.,0.),vec3(0.,0.,1.));else s=matAt(set,u,dx,dy,X,cross(N,X));}
  s=matOver(s,set,min(c,vec3(.95)),rough);bool bare=what==2||what>=11;if(bare){s.base=min(c,vec3(.95));s.occ=1.;}
- DayLight day=dayLight(s.base,bare?n:matNormal(s,n),N,-V,bare?mix(rough,.3,sat(damp)):matRough(s),metal,s.occ*mix(.16,1.,ao*(.5+.5*ao)));
+ DayLight day=matt(s.base,bare?n:matNormal(s,n),s.occ*mix(.16,1.,ao*(.5+.5*ao)));
  // Wet roofs, walks and lead give back the low sky where they are seen along themselves.
  if(N.y>.25&&what!=2&&what<11){vec3 R=reflect(V,N);day.specular=max(day.specular,skyAt(normalize(vec3(R.x,abs(R.y)+.05,R.z)),5.6)*(.04+.6*pow(1.-sat(-dot(V,N)),4.))*.55*ao);}
  // Its own floodlights, baked, and the street's lamps on the wall that faces them.
