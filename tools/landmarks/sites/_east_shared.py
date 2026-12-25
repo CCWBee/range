@@ -185,7 +185,7 @@ def thrift(site):
             p['P'] = np.round(p['P'] * 25) / 25
         # Darker rock than the bare kind, and the green of the ground round about.
         if name == 'rock':
-            p['crease'], p['tint'] = 44, (.70, .68, .64)
+            p['crease'], p['tint'] = 44, (.56, .55, .53)
         if name == 'turf':
             p['tint'] = (.15, .145, .062)
     return site

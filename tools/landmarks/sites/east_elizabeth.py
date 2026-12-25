@@ -72,19 +72,21 @@ def castle():
         p = Point(x, z)
         d = p.distance(upper)
         if d == 0:
-            return 21.0, .25
-        # Steepest where it falls to the sea; on the parade's side the ward steps down over a terrace.
-        out = d if not whole.contains(p) else max(d, 0)
-        return 20.6 - 2.3 * max(0, out - 1.2) - .02 * out * out, min(1., .35 + out / 6)
-    x0, z0, x1, z1 = upper.buffer(13).bounds
-    green = lambda x, z, up, y: up > .62 and y > 7
-    heights(s, crag, (x0, z0, x1, z1), 2.5, 1.15, 3, green, levels=NEAR)
+            return 20.5, .25
+        # It falls in shelves to the shore, the wall's foot showing more in some places than in others; behind the parade it is cut short.
+        if whole.contains(p):
+            return 19.5 - 2.3 * max(0, d - 1.2), min(1., .35 + d / 6)
+        lift = 2.2 * math.sin(x * .19 + 1.3) * math.cos(z * .16)
+        return 18.2 + lift - 1.45 * d + 1.1 * math.sin(d * 1.15 + x * .3), min(1., .55 + d / 6)
+    x0, z0, x1, z1 = upper.buffer(17).bounds
+    green = lambda x, z, up, y: up > .56 and y > 8
+    heights(s, crag, (x0, z0, x1, z1), 2.5, 1.35, 3, green, levels=NEAR)
     heights(s, crag, (x0, z0, x1, z1), 6.2, .9, 3, green, levels=AWAY)
     top = lambda x, z: 25.2 + 1.6 * min(1, max(0, (z - 95) / 25))
     with s.only(NEAR):
-        plain_wall(s, 'rubble', densify(simpler(ward, .7), 10, True), 15., top, 1.3, 'granite', .5, (.4, .75, 1.))
+        plain_wall(s, 'rubble', densify(simpler(ward, .7), 10, True), 12.5, top, 1.3, 'granite', .5, (.4, .75, 1.))
     with s.only(AWAY):
-        plain_wall(s, 'rubble', simpler(ward, 1.4), 15., top, 1.5, 'granite')
+        plain_wall(s, 'rubble', simpler(ward, 1.4), 12.5, top, 1.5, 'granite')
     floor(s, 'turf', simpler(ward, 1.), WARD, 13)
 
     # The Governor's house in the upper ward, long and tall under red tiles, a stack at each end.
