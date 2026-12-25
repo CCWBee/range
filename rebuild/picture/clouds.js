@@ -259,10 +259,13 @@ void main(){
   // Two jets lie close together and roll outwards from the line between them as they slow.
   float x=abs(p.x),curl=x/wide,body=exp(-pow(max(0.,curl-.35)*1.9,2.)*2.)*exp(-p.y/high*1.25)*smoothstep(2.,9.,z)*(1.-smoothstep(30.,60.,z));body*=.80+.20*smoothstep(.0,2.2,x);body-=.10;if(body<0.)continue;
   vec3 w=vec3(p.x*.085-p.x/sqrt(1.+p.x*p.x)*p.y*.07,p.y*.13-time*.10+x*x/(1.+x)*.05,p.z*.046-time*1.05);
-  float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72+textureLod(volume,w*2.7+.3,soft+1.2).g*.5,q=sat((body*1.62-(1.-m)*2.15)*1.5);
+  float soft=log2(max(1.,s*2.6)),m=textureLod(volume,w,soft).r*.72;
+  // Air with no mist in it adds nothing: leave it before the second reading and the light of the fires, which are the dear parts.
+  if(body*1.62<(.5-m)*2.15)continue;
+  float q=sat((body*1.62-(1.-m-textureLod(volume,w*2.7+.3,soft+1.2).g*.5)*2.15)*1.5);if(q<=0.)continue;
   float A=1.-exp(-q*s*.62*power);
   vec3 l=sky_*(.95+.50*exp(-q*2.))+vec3(1.,.27,.05)*.50*fire(p,q);
-  c+=T*A*l;T*=1.-A;
+  c+=T*A*l;T*=1.-A;if(T<.004)break;
  }
  float a_=1.-T;if(a_<.004)discard;gl_FragColor=vec4(c,a_)*unclouded(distance(wp,cameraPosition));}`,
   });
