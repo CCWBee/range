@@ -19,10 +19,9 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
 #veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--veil-intro),var(--veil-clear) 58%)}
 #intro{position:absolute;top:12%;left:6%;width:min(400px,85vw)}
 h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.22em;margin:0 0 22px;line-height:1;color:var(--ink)}
-/* The loading screen: the share card's loop (assets/loading, cropped below its wordmark) full bleed
-   under the veil, the title and the gauge alone over it. When ENTER lights the loop fades to the
-   live scene and the intro's controls come up in the places they already hold. */
-#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;transition:opacity .6s ease}
+/* The loading screen: a still of the start view, framed as the camera frames it, under the veil with the title and the gauge
+   alone over it. When ENTER lights it fades to the live scene in the same place, and the intro's controls come up. */
+#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transition:opacity .6s ease}
 body.ready #cover{opacity:0}
 #intro>*{transition:opacity .4s ease .2s}
 body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
@@ -46,13 +45,14 @@ body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
 #flightstate{position:absolute;bottom:116px;left:34px;display:flex;gap:26px;font-size:12px;letter-spacing:.1em;color:var(--ink)}
 #flightstate i{font-style:normal;font-weight:500;color:var(--ink-3);margin-right:7px}
 #systems{position:absolute;bottom:36px;right:34px;font-size:12px;line-height:1.9;text-align:right;letter-spacing:.05em;color:var(--ink)}
-@keyframes stall-flash{50%{opacity:.35}}
+/* The dim half of the flash is still read over a bright runway. */
+@keyframes stall-flash{50%{opacity:.72}}
 /* Never wider than the room left of #systems (380 px at the right inset, plus a 20 px gap). */
 #hint{position:absolute;bottom:157px;left:34px;font-size:15px;color:var(--ink);max-width:min(620px,calc(100vw - 468px));line-height:1.6}
 /* The aircraft's voice on the desktop too: notices in capitals and the advisory amber, the
    instructor in sentence-case ink (DESIGN.md: capitals are the aircraft). */
 #hint.notice{font-size:12px;font-weight:500;letter-spacing:.13em;color:var(--advisory)}
-#hint.warning{font-size:15px;font-weight:500;letter-spacing:.13em;color:var(--lock);animation:stall-flash .7s steps(2,end) infinite}
+#hint.warning{font-size:15px;font-weight:500;letter-spacing:.13em;color:var(--lock-core);animation:stall-flash .7s steps(2,end) infinite}
 @media(prefers-reduced-motion:reduce){#hint.warning{animation:none}}
 #weapons{white-space:pre-line}
 #markers{position:absolute;inset:0;pointer-events:none}
@@ -81,7 +81,7 @@ body:not(.touch) #status{width:max-content;max-width:100%}
 #status .actions .key{flex-direction:row;gap:12px;margin:0;white-space:nowrap}
 #status .actions .main{min-width:180px;min-height:52px;font-size:16px}
 #status kbd{font:inherit;color:var(--advisory)}
-body:has(#returnMenu) #markers,body:has(#returnMenu) #hint{display:none}
+body:has(#status:not(:empty)) #markers,body:has(#returnMenu) #hint{display:none}
 /* Stopped, there is nothing to pause; the row keeps its place. */
 body:has(#returnMenu) #pauseButton,body:has(#returnMenu) #pauseTouch{visibility:hidden}
 /* Paused, the whole screen dims to the stop veil, as it does on the touch build: the veil is #hud's
@@ -325,12 +325,7 @@ body.touch #telemetry span{margin:0;font-size:10px;font-weight:500;letter-spacin
    boxes for the same sentence. */
 body.touch #hint{left:calc(var(--inset-left) + 88px);bottom:calc(52px + var(--sab));transform:none;text-align:left;width:auto;max-width:min(46vw,300px);font-size:12px;font-weight:400;letter-spacing:.01em;line-height:1.45;color:var(--ink)}
 body.touch #hint.notice{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--advisory)}
-/* Its own keyframe, dipping to 72 per cent rather than the desktop's 35: at 10 px on the phone the
-   dim step of the desktop flash measured 2.45:1 against the 4.5 floor, so for a real fraction of
-   every 0.7 s the stall notice was the one ink on the layer under the gate. The flash is still the
-   flash DESIGN.md reserves for the stall; the desktop keyframe is untouched. */
-@keyframes stall-flash-touch{50%{opacity:.72}}
-body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--lock-core);animation:stall-flash-touch .7s steps(2,end) infinite}
+body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--lock-core);animation:stall-flash .7s steps(2,end) infinite}
 /* The markers are the one thing that must stay on the bare image, so they take a halo rather than a
    backdrop: a 1 px stroke over bright cloud is under 2:1 against the 3:1 floor for a graphic. */
 #markers{filter:drop-shadow(0 0 2px var(--marker-halo))}
@@ -612,14 +607,36 @@ body.touch .switch+.switch{margin-top:-8px}
 #killConfirmation{position:absolute;top:clamp(76px,18vh,150px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);text-align:center;font-size:clamp(20px,2.7vw,28px);font-weight:500;letter-spacing:.06em;color:#fff;line-height:1.2;isolation:isolate;pointer-events:none;text-shadow:0 1px 3px #100503}
 #killConfirmation::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#af332b;-webkit-text-stroke:4px #af332b;paint-order:stroke fill;text-shadow:0 1px 5px #160705}
 body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-weight:500}
+/* Target marks stand on the open sky and on the lit slot under it, so their words are light, each letter with its own dark edge, and
+   none of them is faded: the chosen target is told by a heavier name and a thicker tick. */
+.target-mark{opacity:1;fill:#f7c4b2;stroke:#ee8f7b}
+.target-mark text{font-size:13px;letter-spacing:.08em;paint-order:stroke;stroke:rgba(6,12,16,.6);stroke-width:2px;stroke-linejoin:round}
+.target-mark .target-distance{font-size:12px;letter-spacing:.04em}
+.target-mark[opacity="1"]{fill:var(--lock-core);stroke-width:3}
+.target-mark[opacity="1"] text{font-weight:500}
+/* The pause screen's one setting, under its buttons and only there: the throttle's slot and lever laid flat. */
+#settings{display:none;position:absolute;top:calc(29% + 142px);left:50%;transform:translateX(-50%);align-items:center;gap:14px;min-height:44px;
+ font-size:12px;font-weight:500;letter-spacing:.13em;color:var(--ink);text-shadow:var(--halo)}
+body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
+#sensitivity{appearance:none;-webkit-appearance:none;width:180px;height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
+#sensitivity::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--slot-tint);box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
+#sensitivity::-moz-range-track{height:12px;border-radius:6px;background:var(--slot-tint);box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
+#sensitivity::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:26px;margin-top:-7px;border:0;border-radius:5px;background:var(--metal-face);
+ box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec),inset 0 -1px 0 var(--metal-shade),0 2px 5px var(--metal-drop)}
+#sensitivity::-moz-range-thumb{width:22px;height:26px;border:0;border-radius:5px;background:var(--metal-face);
+ box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec),inset 0 -1px 0 var(--metal-shade),0 2px 5px var(--metal-drop)}
+#sensitivity:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+body.touch #settings{top:calc(29% + 122px)}
+#detailSwitch .switchLegend:first-child{min-width:0;padding-left:0}
+body.touch #detailSwitch{display:none}
+body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 </style></head>
 <body>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
-<video id="cover" src="assets/loading/loop.mp4" poster="assets/loading/poster.jpg" muted loop playsinline autoplay aria-hidden="true"></video>
-<script>/* reduced motion: the loop's first frame, held */if(matchMedia('(prefers-reduced-motion: reduce)').matches){const v=document.getElementById('cover');v.removeAttribute('autoplay');v.pause();}</script>
+<img id="cover" src="rebuild/game/loading.webp" alt="" aria-hidden="true">
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small></div>
+<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>
@@ -704,7 +721,7 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 <dt>P, Esc</dt><dd>Pause</dd>
 <dt>M</dt><dd>Sound on / off</dd>
 </dl><details><summary>Map credits</summary><p>Mapzen Terrain Tiles. Europe terrain produced using Copernicus data and information funded by the European Union (EU-DEM). SRTM and GMTED2010 courtesy of USGS; ETOPO1 NOAA. Roads, buildings and harbour geometry © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Building heights are estimated where not supplied. Horizontal scale 85%. Jersey Airport location and runway bearing follow the NATS aerodrome chart; runway length and airfield buildings are adapted for gameplay. Barlow Condensed, copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1; the licence text is at assets/fonts/OFL-BarlowCondensed.txt.</p></details></div>
-<div id="status" role="status"></div><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingStage">Loading</span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div>
+<div id="status" role="status"></div><div id="settings"><label for="sensitivity">SENSITIVITY</label><input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1"></div><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingStage">Loading</span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div>
 <script>/* load-gauge: the one writer of #loading, and it only moves forwards. The bundle's data scripts
    (tools/build.py) call RANGE_LOAD, RANGE_PART and RANGE_TEX as the page arrives, so the download
    itself moves the gauge and the library is decoded a slice at a time rather than in one block at
@@ -763,4 +780,5 @@ body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-wei
 })();
 </script>
 <script type="module" src="src/main.js"></script>
+<script type="module" src="rebuild/game/settings.js"></script>
 </body></html>

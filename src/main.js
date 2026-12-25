@@ -368,7 +368,7 @@ function bindSwitch(id, trackId, legends, set) {
 bindSwitch('skinSwitch', 'skinTrack', SKIN_LEGENDS, setSkin);
 bindSwitch('aircraftSwitch', 'aircraftTrack', AIRFRAME_LEGENDS, setAircraft);
 // A switch with one place to stand is not offered.
-if (AIRFRAMES.length < 2) $('aircraftSwitch').style.display = 'none';
+if (AIRFRAMES.length < 2) { $('aircraftSwitch').style.display = 'none'; CHANGE_AIRCRAFT.label = 'MAIN MENU'; }
 if (!view.skins) $('skinSwitch').style.display = 'none';
 
 $('start').onclick = launch;

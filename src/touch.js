@@ -375,8 +375,10 @@ export class Touch {
       const k = 1 - Math.exp(-dt / SMOOTHING);
       this.roll += (t.roll - this.roll) * k;
       this.pitch += (t.pitch - this.pitch) * k;
-      this.azimuth = shape(this.roll, ROLL_DEAD, ROLL_LIMIT) * AZIMUTH_MAX;
-      const lift = -shape(this.pitch, PITCH_DEAD, PITCH_LIMIT);
+      // The player's own setting brings the limits nearer or puts them further off; what they ask for stays the same.
+      const gain = this.input.sensitivity ?? 1;
+      this.azimuth = shape(this.roll * gain, ROLL_DEAD, ROLL_LIMIT) * AZIMUTH_MAX;
+      const lift = -shape(this.pitch * gain, PITCH_DEAD, PITCH_LIMIT);
       this.elevation = lift * (lift < 0 ? ELEVATION_DOWN : ELEVATION_MAX);
       this.input.worldAim = aimFromTilt(flight, this.azimuth, this.elevation);
       this.input.pendingMouse.set(0, 0);
@@ -582,8 +584,8 @@ export class Touch {
         input.returningLook = true;
         return;
       }
-      input.pendingMouse.x += dx * DRAG_GAIN;
-      input.pendingMouse.y += dy * DRAG_GAIN;
+      input.pendingMouse.x += dx * DRAG_GAIN * input.sensitivity;
+      input.pendingMouse.y += dy * DRAG_GAIN * input.sensitivity;
     });
     // Only the finger that owns the drag ends it.
     const endDrag = (event) => { if (event.pointerId === last?.id) { last = null; input.touchLook = false; } };

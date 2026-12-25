@@ -14,7 +14,8 @@ Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/g
   Node chain and `tools/qa_game.mjs` pass on both levels, `tools/qa_fight.mjs` too, and `tools/qa_hit_camera.mjs` on both published pages built from that branch. Left there: craters and firelight on the ground, a burnt look for the player's own wreck,
   better shapes for the coaster and the vehicle, and a tree that stands against one of the range's vehicles.
 - On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.
-- The Wyvern is left out of this page, as it has nothing for this light. The pause screen still says CHANGE AIRCRAFT there, which has nothing to change to: for `rebuild/game-panel`.
+- The Wyvern is left out of this page, as it has nothing for this light. With one aircraft its stop screens say MAIN MENU.
+- The panel is built on `rebuild/game-panel` (settings, marks, loading still; choices and cost in PLAN.md, "The panel"). Its new words, MAIN MENU, SENSITIVITY, HIGH DETAIL and LOW DETAIL, are proposals that nobody has approved. Tilt, sound and Safari need a real phone.
 - The pace and drawing size have run on desktop cards only, never on a phone.
 - `tools/phone_serve.mjs` does not serve this page: its list, and a test that holds it, keep the old library off the home network. Opening it to `rebuild/game` is a decision for whoever first takes the game to a phone.
 

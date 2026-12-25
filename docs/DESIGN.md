@@ -91,6 +91,10 @@ transparency to .88 and .80, with the blur off and the grain kept.
   up one size (intro copy 17, hint 15, systems 12, the control row 12).
 - Tabular numerals everywhere a number changes.
 
+- On the rebuilt page (`rebuild/game/index.html`) the sky behind the marks is lighter and changes more, so three things differ there: no target
+  mark is faded (the selected one has a heavier name and a thicker tick), mark lettering is `#f7c4b2` with its own thin dark edge, and the stall line is
+  the lock core `#ffd9c6` with .72 as the dim step of its flash. The loading screen is a still of the start view and not a film.
+
 ## Motion
 
 - No decorative motion. The stall warning flashes at .7 s steps and is still under reduced motion.
@@ -149,3 +153,4 @@ transparency to .88 and .80, with the blur off and the grain kept.
 | lit legend | `.lit`, `.locked` | a legend that glows: core colour, 1 px fringe, soft bloom, a wash on the cap behind it; never a dot |
 | load gauge | `#loading` | both tiers, intro only, until ENTER lights; the switch slot's material laid flat (slot tint, inset shade, lip, cut edge), 220 x 8 px (180 on touch), radius 4, etched every tenth like the throttle quadrant, with a `--metal` bar advancing in it; above it the legend `Loading`, the stage being written to the console; monochrome, since loading is not a live system; `role="progressbar"`; one writer, the `load-gauge` script in `index.html`, which only moves forwards |
 | toggle switch | `.switch`: `#aircraftSwitch`, `#skinSwitch` | both tiers, intro only; a 60 x 26 slot with a 26 px `--metal` knob at one end and a legend either side; monochrome, the knob's position is the state; a tap anywhere on the row outside the legends toggles it, committed on release, and a drag past 6 px follows the pointer and snaps to the end it crosses; the first legend is 68 px wide so stacked switches share one slot column; never a native select, which is what the aircraft choice first shipped as; unavailable until ENTER lights, as ENTER is: the knob darkens, the legends keep their ink, the row takes no input |
+| slider | `#settings` | the rebuilt page's pause screen only, both tiers; the throttle quadrant's slot and metal lever laid flat, a legend to its left; drawn on a plain range input, so keys and a screen reader work it |

@@ -212,3 +212,5 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   assert.equal(input.paused, true, 'refused, it pauses');
   pass('a stop screen gives the cursor back and takes the controls again when answered', {});
 }
+
+await import('./test_settings.mjs');
