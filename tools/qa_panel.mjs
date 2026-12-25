@@ -2,6 +2,7 @@
 // and the inside of a cloud, with the backdrop of every piece of text beside it for tools/contrast.py, and the page's own cost.
 //   node tools/qa_panel.mjs --out DIR [--sizes 1920x1080,1440x810,844x390] [--places runway,sky,cloud] [--angle d3d11|swiftshader]
 //   node tools/qa_panel.mjs --out DIR --time [--against rebuild/game/other.html]
+//   node tools/qa_panel.mjs --out DIR --still     (the start screen's view alone, which the page shows while it loads)
 //   python tools/contrast.py DIR --check      (afterwards, where there is Python)
 // Browser job. A size under 1000 wide is the phone level with its touch layer. Fails on a console error, on text that runs over its
 // box or off the screen, and on a control that does not do what it says. The pictures still have to be looked at.
@@ -190,7 +191,8 @@ const page_query = '&pace=off&size=1.5';
 
 let failed = null;
 try {
-  if (has('--time')) for (const [w, h] of sizes) { const other = arg('--against'); for (const [f, n] of [['rebuild/game/index.html', 'this'], ...(other ? [[other, 'against'], [other, 'against-2'], ['rebuild/game/index.html', 'this-2']] : [])]) await times(w, h, f, n); }
+  if (has('--still')) { const page = await open(2520, 1080); await sleep(2500); await page.run("for(const i of ['intro','veil'])document.getElementById(i).style.display='none';hold(true);painted()"); writeFileSync(path.join(out, 'still.png'), await page.shot()); await page.close(); }
+  else if (has('--time')) for (const [w, h] of sizes) { const other = arg('--against'); for (const [f, n] of [['rebuild/game/index.html', 'this'], ...(other ? [[other, 'against'], [other, 'against-2'], ['rebuild/game/index.html', 'this-2']] : [])]) await times(w, h, f, n); }
   else for (const [w, h] of sizes) await screens(w, h);
 } catch (error) { failed = error; report.failed = String(error.stack || error); console.log(report.failed); }
 const errors = logs.filter((l) => /^(error|assert)/.test(l)), bad = report.cells.filter((c) => c.bad.length); save();
