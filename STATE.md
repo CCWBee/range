@@ -13,7 +13,6 @@ Stage 2 goes on in two worktrees made from this branch, side by side: `rebuild/g
 - **The fight is drawn on `rebuild/game-fight`** (25 December 2026), not yet joined: weapons, smoke, bursts, fire, wrecks, the three enemies, vehicles, the coaster and the hit camera's distances. How, why and what it costs: "The fight in this picture" in the plan.
   Node chain and `tools/qa_game.mjs` pass on both levels, `tools/qa_fight.mjs` too, and `tools/qa_hit_camera.mjs` on both published pages built from that branch. Left there: craters and firelight on the ground, a burnt look for the player's own wreck,
   better shapes for the coaster and the vehicle, and a tree that stands against one of the range's vehicles.
-- The weapon view flies at missile speed, near the limit where `view.js` starts the picture afresh. Whether it does so there has not been measured.
 - On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.
 - The Wyvern is left out of this page, as it has nothing for this light. The pause screen still says CHANGE AIRCRAFT there, which has nothing to change to: for `rebuild/game-panel`.
 - The pace and drawing size have run on desktop cards only, never on a phone.

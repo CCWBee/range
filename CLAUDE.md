@@ -211,7 +211,7 @@ no pill labels, no decorative dots, no emoji icons.
 - The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
   `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
-- The fight in that page: `node tools/qa_fight.mjs --out DIR [--tier phone] [--scenes kill-mig,gun] [--time]` stages each enemy, weapon, burst and a whole hit-camera kill and fails on a weapon that is not drawn (prove it with `--off`);
+- The fight in that page: `node tools/qa_fight.mjs --out DIR [--tier phone] [--scenes kill-mig,gun] [--time]` stages each enemy, weapon, burst and a whole hit-camera kill and fails on a weapon that is not drawn (prove it with `--off`, and with `--idle`, which never fires);
   through the oracle only. `node tools/test_fight.mjs [glslang]` is chained. `node tools/game_pack.mjs` writes `rebuild/game/data` again after the packed library or an enemy changes.
 - Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
   keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.

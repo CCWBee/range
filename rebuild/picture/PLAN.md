@@ -739,14 +739,18 @@ Built on `rebuild/game-fight`. Everything here is an agent's working choice, ope
 - **Rounder pictures among the tall ones** in the shared earth and water recipes, changed as they are loaded. From the hit camera the tall ones showed as slabs.
 - **The coaster and the vehicle are the old shapes** with weather painted over them by the shader. They are plain close to.
 - A hurt aircraft trails thin smoke below half its strength. Trails grow from the last length laid to where the thing is now, so none starts short of it.
+- **A vehicle stands on the ground that is drawn**, by up to 1.5 m, since that is not quite the height the simulation uses; it was sunk to its axles.
+- **One line in `rebuild/game/view.js`**: a view that goes on as fast as it went the frame before has not changed over. Behind a missile the picture started afresh on 55 frames in 60.
+- **Against the concept frames**: the dusk, the grey sea and the dark land agree. The flames are more orange and dimmer than first built, nearer the engines' own; at their hearts they are still the brightest thing in the picture. No concept frame shows a burst or an enemy.
+- The guided bomb is about 20 pixels long in its own camera, which stands 46 m back on both pages.
 - `?fight=off` leaves all of it out, and `range.view.fight.off = true` hides it, for timing.
 
 **What it costs.** GTX 1660, Direct3D 11, headless Chrome, one job, the fight shown and hidden by turns in runs of 12 frames, 96 of each, each frame waited for. Milliseconds added at the median.
 
 | | 1600 x 900 | phone level, 1266 x 585 |
 |---|---|---|
-| Take-off, nothing of the fight in view | 0.4 | 0.3 |
-| One enemy filling the view | 0.2 to 0.4 | 0.2 to 0.3 |
+| Take-off, nothing of the fight in view | 0.4 | 0.2 to 0.3 |
+| One enemy filling the view | 0.2 to 0.6 | 0.2 to 0.5 |
 | Gun | 0.3 | 0.2 |
 | Missile, from the aircraft and from its own camera | 0.2 to 0.4 | 0.3 to 0.4 |
 | Hit camera, the three kills | 0.5 to 0.9 | 0.5 to 0.8 |
@@ -754,7 +758,7 @@ Built on `rebuild/game-fight`. Everything here is an agent's working choice, ope
 | Standing 22 m from a vehicle one second after it is hit | 2.1 | 0.9 |
 
 Nothing was taken from the take-off's spray or its fire on the ground to pay for this. The simulation's own step is not in these figures. Download before ENTER, compressed: 30.2 MB on the desktop level (26.6 without the fight), 19.0 on the phone's (21.9 before).
-The enemies' textures hold 144 MB on the card on the desktop level and 60 on the phone's.
+The enemies' textures hold 144 MB on the card on the desktop level and 39 on the phone's (60 before the glow and scorched sheets were halved as they are opened); the phone plan allows 60 for weapons, enemies, sound and screen controls together.
 
 A fault found on the way: a sheet's cell number that comes to the fragment shader as a varying is a little off a whole number, and `mod` then reads another cell at some pixels, as a dotted pattern. It showed on the GTX 1660 and not on Intel. `smoke.js` rounds it first. `rebuild/picture/blast.js`
 does the same sum without rounding, for the poses page only, and was left alone.
