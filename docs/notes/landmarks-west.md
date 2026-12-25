@@ -42,3 +42,11 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 - Build the pack again after `notes/bays` is in: `python tools/landmarks/build.py west`.
 - `kit.bin` and `kit.json` were written by `python tools/picture_kit.py . OUT --models`; `notes/bays` changed that script in another place, and the two changes do not touch.
 - The weapon camera's older grid still holds the control tower's roof, at the same place and height as the new one.
+
+## Checked
+
+- `node tools/test_flight.mjs` passes at 78d4ddc, and `tools/qa_game.mjs` on both levels.
+- The phone's `qa_game` fails on a machine with integrated graphics: the pretended thumb runs the aircraft off the runway. It fails there the same way without the landmarks, on `notes/bays`.
+- GTX 1660, 1920 x 1080, the landing view held for 300 frames, three rounds with the landmarks shown and hidden by turns: median 12.5 and 12.4 ms, 95th percentile 13.1 to 13.2 and 13.0 to 13.1. `node tools/picture_shots.mjs --parts landing --landmarks --pairs 3` runs it again. The phone level was timed only on integrated graphics, where the noise was wider than any difference.
+- Not timed: a view with several landmarks close to, and the whole page against 77ab226.
+- No photograph was found of First Tower or St Brelade's Tower, so both are the shared shape at the mapped width.
