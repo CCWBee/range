@@ -18,7 +18,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? proce
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(root, arg('--out', 'out/panel')); mkdirSync(out, { recursive: true });
 const sizes = arg('--sizes', '1920x1080,1440x810,844x390').split(',').map((s) => s.split('x').map(Number)), places = arg('--places', 'runway,sky,cloud').split(','), angle = arg('--angle', 'd3d11');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const missing = [], server = createServer((q, r) => {
   const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
@@ -75,7 +75,7 @@ async function open(width, height, { dsf = width < 1000 ? 2 : 1, file = 'rebuild
     for (let i = 0; i < 40 && !there; i++) { there = await Promise.race([run("!!document.getElementById('start')").catch(() => false), sleep(5000).then(() => false)]); if (!there) await sleep(300); }
     if (!there && k === 4) assert.fail('the page did not open');
   }
-  if (boot) await until("!!window.range&&!document.getElementById('start').disabled", 'the page did not load', 420);
+  if (boot) await until("(()=>{const e=document.getElementById('error');if(!e.classList.contains('hidden')&&!window.range)window.stuck=e.textContent;return !!window.stuck})()||!!window.range&&!document.getElementById('start').disabled", 'the page did not load', 420), assert(boot === false || !await run('window.stuck'), 'the page failed to start');
   return page;
 }
 
