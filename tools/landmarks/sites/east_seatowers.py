@@ -20,16 +20,11 @@ def archirondel():
         with s.only(levels):
             s.rock(ellipse(14, 15, 24, at=(1, -4)), 3.3, slope=.9, foot=-9., step=step, rough=1.5, seed=31)
     base, wall = 3.3, 7.4
-    # The battery round its foot: an oval, its parapet cut for guns to seaward.
+    # The battery round its foot: an oval, with a plain parapet.
     for levels, n in ((NEAR, 26), (AWAY, 12)):
         with s.only(levels):
             s.curtain('granite', ellipse(9.4, 8.2, n, math.pi / 2, (0, -.8)), -1.5, wall, 1.2, closed=True, coping='coping', batter=.5)
     floor(s, 'paving', ellipse(8.8, 7.6, 20, math.pi / 2, (0, -.8)), 6.2, 4.5)
-    with s.only(NEAR):
-        for a in (-150, -120, -90, -60, -30):
-            q = math.radians(a)
-            x, z = 8.75 * math.cos(q), -.8 + 9.9 * math.sin(q)
-            s.pane('dark', (x, wall - .55, z), (math.cos(q) * 1.1, math.sin(q)), (1.2, .8), .08)
     n = len(s.parts)
     with s.only(NEAR):
         round_tower(s, (0, 0), base, 12.65, 4.6, 3.95, sunk=2., seaward=SEAWARD, boxes=3, bands=((3.1, 5.6, 'red'), (5.6, 8.8, 'white'), (8.8, 12.6, 'red')), door=90., sides=22, loops=(6.2,))

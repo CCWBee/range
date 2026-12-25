@@ -204,7 +204,7 @@ def pier():
             sea = [here(2246.8, -11789.5), here(2342.7, -11675.6), here(2360.3, -11671.8), here(2391.6, -11665.1), here(2411.4, -11633.)]
             sea = densify(sea, {NEAR: 22, AWAY: 300}[levels])
             s.curtain('granite_pink', sea, lambda x, z: deck(x, z) - 1, lambda x, z: deck(x, z) + 1.5, .9, coping='coping')
-    # The harbour office at the head, white over brown stone, and its light on a white frame.
+    # The harbour office at the head, white over brown stone, and the low white frame of the pierhead light, which the page already shows 8 m above the sea.
     s.clear(s.outline(166412468), 0)
     c, turn = here(2373., -11664.6), 78.
     s.box('rubble_pink', (c[0], 8.1, c[1]), (10, 3., 5.), turn, bottom=False)
@@ -217,13 +217,8 @@ def pier():
     x, z = here(2403.5, -11634.8)
     with s.only(MOST):
         for a, b in ((-.9, -.9), (.9, -.9), (.9, .9), (-.9, .9)):
-            s.rod('metal_white', (x + a, 6.5, z + b), (x + a * .6, 13.5, z + b * .6), .1, sides=4)
-        for y in (9., 11.3):
-            s.box('metal_white', (x, y, z), (1.7, .12, 1.7))
-    s.box('metal_white', (x, 13.7, z), (2., .4, 2.))
-    s.revolve('lantern', (x, z), [(.3, 13.9), (.3, 14.6)], 6)
-    s.parts[-1].update(tint=(1., .10, .05), glow=1.)
-    s.lamp((x, 14.3, z), 420, (1., .10, .05))
+            s.rod('metal_white', (x + a, 6.5, z + b), (x + a * .6, 8.3, z + b * .6), .1, sides=4)
+    s.box('metal_white', (x, 8.5, z), (1.5, .3, 1.5))
     with s.only(NEAR):
         for x, y, z in ((2254., 7.9, -11778.5), (2271.8, 8., -11756.9), (2289.6, 7.9, -11735.3), (2307.5, 7.9, -11713.7), (2325.3, 7.9, -11692.1), (2342.7, 9.3, -11672.8), (2372.1, 11.9, -11662.3), (2385.3, 11.9, -11646.3), (2403.3, 11.9, -11628.8)):
             q = here(x, z)

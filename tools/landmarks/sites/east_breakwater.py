@@ -12,6 +12,11 @@ SIDE = 'east'
 def build():
     s = Site("St Catherine's Breakwater", (-44, -12397), near=750, middle=3400)
     path = [tuple(q) for q in s.line(175072229)][:9]                         # the walk; the bay is on its right
+    # The light at the head is one of the chart's, which the page already flashes; the mast is set round it.
+    light = np.array([108. - s.x, -12662. - s.z])
+    out = light - path[-1]
+    out /= np.hypot(*out)
+    path.append(tuple(light - out * 4))
     length = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
     rise = lambda full, root: (lambda d: float(np.interp(d, [0, 26, 78], [root, root + .4 * (full - root), full])))
     high, deck = rise(11.6, 7.2), rise(8.6, 6.2)
@@ -36,12 +41,11 @@ def build():
     a, b = np.array(path[-2]), np.array(path[-1])
     d = (b - a) / math.dist(a, b)
     n = np.array([-d[1], d[0]])
-    c = tuple(b + n * 3.9 + d * 1.)
-    g = r.uniform(-1, 1, 30)
+    c = tuple(light + n * 2.7)
     s.revolve('rock', c, [(26., -8.), (13.5, 1.), (9.6, 1.5)], 22, cap=False)
     s.revolve('granite', c, [(9.6, 0.), (8.4, 8.6), (8.4, 9.5), (7.7, 9.5), (7.7, 8.7)], 22, cap=False)
     s.revolve('paving', c, [(7.8, 8.7), (.01, 8.7)], 22, cap=False)
-    t = tuple(b + n * 1.2 + d * 1.)
+    t = tuple(light)
     s.revolve('granite', t, [(5.3, 8.5), (5., 12.95), (4.4, 12.95), (4.4, 11.7)], 26, cap=False)
     s.revolve('paving', t, [(4.5, 11.7), (.01, 11.7)], 26, cap=False)
     s.revolve('white', t, [(1.55, 11.6), (1.3, 14.6), (1.6, 14.7), (1.6, 15.)], 14)
@@ -57,8 +61,7 @@ def build():
                 s.rod('metal_white', (x + w * math.cos(q), y, z + w * math.sin(q)), (x + w * math.cos(k), y, z + w * math.sin(k)), .04, sides=3)
     s.revolve('metal_white', t, [(.55, 17.4), (.55, 17.6)], 8)
     s.revolve('lantern', t, [(.3, 17.6), (.3, 18.3)], 8)
-    s.parts[-1]['glow'] = 1.
-    s.lamp((x, 18., z), 900, (1., .97, .90))
+    s.parts[-1]['glow'] = .25
     s.flood((x + 4 * n[0], 12.1, z + 4 * n[1]), (x, 13.6, z), 60, 70)
     # ---- lamp posts along the wall of the walk, over the deck; flights of steps up to the walk between them.
     line = densify(path, 4.)
@@ -74,7 +77,10 @@ def build():
         f = p + np.array([-e[1], e[0]]) * 4.4
         with s.only(NEAR):
             s.box('metal_dark', (f[0], y + 5.7, f[1]), (.5, .14, .9), math.degrees(math.atan2(e[1], e[0])))
-        s.lamp((f[0], y + 5.45, f[1]), 95)
+            s.box('lantern', (f[0], y + 5.58, f[1]), (.34, .12, .6), math.degrees(math.atan2(e[1], e[0])))
+            s.parts[-1].update(tint=(1., .72, .42), glow=.9)
+        s.lamp((f[0], y + 5.45, f[1]), 170)
+        s.flood((f[0], y + 5.4, f[1]), (m[0], y, m[1]), 330, 80)
     with s.only(NEAR):
         for v in np.arange(95, length - 40, 170.):
             p, q = way(v), way(v + 1.)

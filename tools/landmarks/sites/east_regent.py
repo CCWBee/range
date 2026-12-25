@@ -61,7 +61,7 @@ def build():
             d = main.distance(Point(x, z))
             return (42.6 if d else 43.) - 1.05 * d - .016 * d * d, min(.9, .2 + d / 14) if d else 0
         x0, z0, x1, z1 = main.buffer(19).bounds
-        heights(s, bank, (x0, z0, x1, z1), step, .9, 5, lambda x, z, up, y: up > .55, levels=levels, surface='rock')
+        heights(s, bank, (x0, z0, x1, z1), step, .9, 5, lambda x, z, up, y: True, levels=levels, surface='rock')
     with s.only(NEAR):
         # Embrasures.
         line = LineString(ring + ring[:1])
