@@ -138,7 +138,7 @@ async function screens(width, height) {
   for (const place of places) {
     await put(page, place); await cell(page, `${place}-flying`);
     await write(page, `${NEAREST};e.selected=t;Object.assign(e.seeker,{enabled:true,warm:1,locked:true,target:t,status:'LOCKED. PRESS 5 TO FIRE.'});e.seeker.direction.copy(t.position).sub(f.position).normalize();e.laser.active=true;e.laser.point.copy(x.targets[0].position);e.message('LASER ON · KEEP THE TARGET IN SIGHT');x.killEvents.push({kind:'air'})`); await cell(page, `${place}-locked`);
-    await write(page, `r.hud.killTime=0;r.hud.killQueue=[];e.noticeTime=0;e.seeker.locked=false;e.seeker.status='WEAK HEAT SIGNAL. GET CLOSER OR FLY BEHIND THE TARGET.';f.rounds=0;f.bombs=0;e.remaining=0;e.reloadTime=5;x.reload={rounds:5,bombs:13};f.stall=true;f.onGround=false;const h=document.getElementById('hint');h.style.animation='none';h.style.opacity=r.touch?.active?.72:.35`); await cell(page, `${place}-stall`);
+    await write(page, `r.hud.killTime=0;r.hud.killQueue=[];e.noticeTime=0;e.seeker.locked=false;e.seeker.status='WEAK HEAT SIGNAL. GET CLOSER OR FLY BEHIND THE TARGET.';f.rounds=0;f.bombs=0;e.remaining=0;e.reloadTime=5;x.reload={rounds:5,bombs:13};f.stall=true;f.onGround=false;const h=document.getElementById('hint');h.style.animation='none';h.style.opacity=.72`); await cell(page, `${place}-stall`);
     await page.run("document.getElementById('hint').removeAttribute('style');range.flight.stall=false");
     if (!phone) { await page.run('range.hud.toggleHelp(true)'); await cell(page, `${place}-help`); await page.run('range.hud.toggleHelp(false)'); }
     await put(page, place); await page.run('hold(false);range.setPaused(true)'); await sleep(400); await cell(page, `${place}-paused`);
