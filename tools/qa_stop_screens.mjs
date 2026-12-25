@@ -67,10 +67,11 @@ async function journey(tier, size) {
     if (mobile) await press('pauseTouch'); else await key('p', 'KeyP', 80, 'p');
     await until(`range.paused && ${title}.startsWith('PAUSED') && !!document.getElementById('returnMenu') && ${hidden}`, 'no pause screen');
     await picture('paused');
-    if (!mobile) {   // the pause key again changes nothing
+    if (!mobile) {   // the pause key again flies on
       await key('p', 'KeyP', 80, 'p');
-      await frames();
-      assert(await page.eval(`range.paused && ${title}.startsWith('PAUSED')`), 'P twice stays paused');
+      await until(flying, 'P does not fly on');
+      await key('p', 'KeyP', 80, 'p');
+      await until(`range.paused && ${title}.startsWith('PAUSED')`, 'no second pause');
     }
     if (mobile) {
       await press('resume');
