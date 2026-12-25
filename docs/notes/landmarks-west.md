@@ -15,7 +15,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 | La Tour de Vinde, MP1 | `noirmont.py` | black and white tower with its platform and light, on its rock; concrete watch tower with four slits and its stair block |
 | Portelet Tower | `portelet.py` | the small drum on a green mound with rock sides |
 | La Corbière watch tower (MP2) | `mp2.py` | concrete drum with slits, gallery, lit glazed room, red mast |
-| Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 27 mapped outlines that the town had as houses of two storeys |
+| Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 23 mapped outlines that the town had as houses of two storeys |
 | St Brelade's Church | `st_brelade_church.py` | twin roofs, saddleback tower, stair turret, porch, the Fishermen's Chapel beside it |
 
 ## Where this differs from the survey, after looking at photographs
@@ -32,7 +32,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 - La Rocco's heights are fixed above the sea and do not follow the ground, as `notes/bays` changes the ground under it from 11 m of water to a low rock.
 - Portelet brings an islet 13 m high: the drawn ground there is 2 m. It is outside the three bays that are to be sand.
 - No floodlights in the west: nothing found says that any of these are lit. The lit windows, the lamps on the pier and the cab's light are estimates.
-- The mapped bunkers round the four watch towers were not asked for. Beside the new towers each stood as a two-storey house, so they are plain low roofs now; the guns and cupolas on Noirmont are left out, as the brief says, and so is the churchyard wall at St Brelade's.
+- The mapped bunkers round the four watch towers were not asked for. Beside the new towers each stood as a two-storey house, so they are plain low roofs now, and the houses on four open gun pits are gone with nothing in their place; the guns and cupolas on Noirmont are left out, as the brief says, and so is the churchyard wall at St Brelade's.
 
 ## For whoever joins
 
@@ -45,7 +45,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 
 ## Checked
 
-- `node tools/test_flight.mjs` passes at 78d4ddc, and `tools/qa_game.mjs` on both levels.
+- `node tools/test_flight.mjs` passes on the tree submitted at 78d4ddc. `tools/qa_game.mjs` passes on the phone level at 78d4ddc and on the desktop level at 7fdbed8, before the last changes to stone, lanterns and bunkers.
 - The phone's `qa_game` fails on a machine with integrated graphics: the pretended thumb runs the aircraft off the runway. It fails there the same way without the landmarks, on `notes/bays`.
 - GTX 1660, 1920 x 1080, the landing view held for 300 frames, three rounds with the landmarks shown and hidden by turns: median 12.5 and 12.4 ms, 95th percentile 13.1 to 13.2 and 13.0 to 13.1. `node tools/picture_shots.mjs --parts landing --landmarks --pairs 3` runs it again. The phone level was timed only on integrated graphics, where the noise was wider than any difference.
 - Not timed: a view with several landmarks close to, and the whole page against 77ab226.
