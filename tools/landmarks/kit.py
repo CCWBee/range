@@ -51,6 +51,8 @@ def mapped():
         d = json.loads((ROOT / f'assets/{name}.json').read_text('utf8'))
         for f in (d['features'] if isinstance(d, dict) else d):
             out[int(f['id'])] = np.array(f['points'], float)
+    for f in json.loads((ROOT / 'assets/airport_geometry.json').read_text('utf8'))['buildings']:
+        out.setdefault(int(f['id']), np.array(f['points'], float))
     for f in json.loads((ROOT / 'assets/landmarks.json').read_text('utf8')):
         if f['tags'].get('historic') == 'castle' and 'points' in f:
             out[f['name']] = np.array(f['points'], float)
@@ -310,7 +312,8 @@ class Site:
 
     def rock(self, outline, top, slope=1.3, foot=-5., step=2.5, rough=1., seed=1, surface='rock'):
         """Bare rock rising inside an outline to `top` (a number, or a function of x and z), as steep at its edges as `slope`,
-        and running on down outside the outline to `foot`. Give it the whole reef it stands on."""
+        and running on down outside the outline to `foot`. Keep it to the footing the landmark needs,
+        above all in the sandy bays: the shore round it is the ground's."""
         p, lift = Polygon(outline), top if callable(top) else (lambda x, z: top)
         q = p.buffer((abs(foot) + 2) / slope)
         x0, z0, x1, z1 = q.bounds

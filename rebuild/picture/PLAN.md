@@ -828,5 +828,6 @@ lost and restored in flight, a circuit, a landing that stops on the runway, and 
 - **What gives way is said by the pack and done at load**: ordinary houses by the place of their middle, plants and loose rocks by a circle. The town and the ground need no new bake.
 - **The weapon camera reads the packs' own roofs** (`openDrawnLibrary` in `rebuild/game/library.js`), in place of the older shape a pack names. `sim.json` is untouched, so its test against the packed library still holds. Until a builder replaces them, the other older roofs stay.
 - **Shares of the download**: 550 KB a side on the desktop level and 170 KB on the phone, packed, held by the build and by `tools/test_landmarks.mjs`. That leaves 0.4 MB and 0.16 MB of the round's 1.5 and 0.5 for the bays.
-- Tried with three throwaway sites on both levels before they were taken out again: drawn, lit, wet, no console error and no missing file.
+- Tried with three throwaway sites before they were taken out again: on both levels of the poses page, and in the game on the desktop level, drawn, lit and wet, with no console error and no missing file.
+  After that, tall walls were cut so that shade stays at their foot, and doors and windows stopped throwing any; that last change was checked by the offscreen sheets, the build and the test, not on the page. With empty packs the game passes `qa_game` on both levels.
 - Not measured: the time it costs on the GTX 1660. There is nothing to measure until something is built.

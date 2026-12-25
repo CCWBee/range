@@ -26,6 +26,8 @@ people can work at once without touching the same file.
 **West** is the west and south coast with the bays and the airport; **east** is St Helier, Elizabeth Castle, Fort Regent and the east. Outputs in `rebuild/picture/data`:
 `landmarks_<side>.json`, `landmarks_<side>.bin.gz`, `landmarks_<side>_phone.bin.gz`. Commit your own side's three only. They are made from the ground in `rebuild/picture/land`, so **build both again after the ground changes**.
 
+Notes: write yours in `docs/notes/landmarks-west.md` or `docs/notes/landmarks-east.md`, and leave `STATE.md`, `PLAN.md` and `CLAUDE.md` to whoever joins the two.
+
 Files with one owner while two work: `rebuild/picture/data/made.*`, `kit.*` and `buildAirfield` in `models.js` (the lighthouse, tower and terminal) belong to west; `rebuild/shared/town/landmarks.*`
 (the 27 town buildings) to east. `kit.py`, `towers.py`, `build.py` and `rebuild/picture/landmarks.js` are shared: put what only you need in your own module, and make a change to them its own commit so that it can be taken across.
 
@@ -35,7 +37,8 @@ Plan positions are the game's x (south) and z (west) less the site's centre; pla
 sea (y = -82.6 in the game). Angles are degrees from x towards z.
 
 `s.outline(id)` gives a mapped shape, `s.outline('Elizabeth Castle')` one that has only a name; `s.line(id)` an open way. `s.land(x, z)` is the lowest and highest ground there as desktop and phone draw it, negative
-under water; `s.foot(outline)` is deep enough for walls to meet it on both. The drawn ground is coarse: La Rocco's reef, the rock under Mont Orgueil and the breakwater's bed are not in it, so a landmark on a rock brings its rock (`s.rock`).
+under water; `s.foot(outline)` is deep enough for walls to meet it on both. The drawn ground is coarse: La Rocco's reef, the rock under Mont Orgueil and the breakwater's bed are not in it, so a landmark on a rock brings its rock (`s.rock`),
+no wider than its footing. St Aubin's, St Ouen's and St Brelade's bays are sand by the owner's wish: do not put a reef in them.
 Do not bake the ground again for a landmark.
 
 ## Shapes
@@ -63,4 +66,5 @@ A side may take 550 KB packed on the desktop level and 170 KB on the phone; the 
 
 `s.clear(outline)` drops the town's ordinary buildings whose middle lies inside. `s.leave_bare(x, z, radius)` keeps plants and loose rocks off. `s.removes = ['landmark_1']` takes the older shape out of the weapon camera's roofs; the new roofs are in the
 pack already. The older shapes are `landmark_0` St Aubin's Fort, `1` Elizabeth Castle, `2` Mont Orgueil, `3` La Corbière, `4` Fort Henry, `5` Fort Regent, `6` St Catherine's Breakwater, `7` Noirmont.
+Only those eight can be named. The older towers, bunkers and sea wall are packed together in `coastal_defences_*` cells and their roofs stay in the weapon camera's grid.
 Flying needs no change: the aircraft meets the ground, never a building.

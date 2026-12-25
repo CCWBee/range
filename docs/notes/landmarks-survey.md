@@ -6,7 +6,7 @@
 
 **Most of them are not there.** The new page draws its own ground, houses and harbour, and of the older game's landmarks it took only the control tower, the fire station, a fuel tank and a new lighthouse. St Aubin's Fort, Elizabeth Castle, Mont Orgueil,
 Fort Henry, Fort Regent, St Catherine's Breakwater, Noirmont's battery, the sea wall of St Ouen and every coastal tower and bunker were left behind. Where the map has a footprint, the town generator has put an ordinary house on it:
-Kempt Tower is a house 3.2 m high, La Rocco one of 9 m standing in the sea, Fort Henry a hall. The weapon camera still climbs over the old shapes, which nobody can see. So this is a matter of building the few that matter, not of touching up.
+Kempt Tower is a house 3.2 m high, Seymour Tower a cottage with a chimney 2 km out at sea, Fort Henry a hall, and at La Rocco there is only water. The weapon camera still climbs over the old shapes, which nobody can see. So this is a matter of building the few that matter, not of touching up.
 
 ## How each one reaches the page
 
@@ -21,6 +21,7 @@ Kempt Tower is a house 3.2 m high, La Rocco one of 9 m standing in the sea, Fort
 
 The drawn ground does not have the rock that several stand on. Read off the finished tiles, above the sea: La Rocco's reef 0.0 m, the breakwater's line 0.0, Mont Orgueil's crag 11.6, Seymour 1.4. Those four bring their own rock or bed.
 `notes/bays` is changing the ground of St Aubin's, St Ouen's and St Brelade's bays, so both packs are built again once it is in.
+**In those three bays the owner wants sand and not rock**: a landmark there brings rock no wider than its own footing needs, and the shore stays with `notes/bays`.
 
 ## How far to trust a figure
 
@@ -29,9 +30,9 @@ No published height was found for Mont Orgueil, Elizabeth Castle, St Aubin's For
 
 ## The pictures
 
-Three views of the page as it was, on the desktop level (`out/before1`), and fifteen more with the first trial of the new pieces in it (`out/kit_all`, `out/sheet_a.jpg`, `out/sheet_b.jpg`): the castles, forts, tower, lighthouse, breakwater, harbour and a sample of the towers and churches.
-The first two jobs asked for 68 views; one was stopped by its time limit after three and the other was withdrawn for the smaller set. Not photographed from the page: Portelet, Beaumont, Ouaisné, Grosnez, Les Landes, Seymour, the Grouville towers, Le Hocq, Platte Rocque and Victoria Tower. What is said of those is read from the house
-table (footprint, height, kind of roof), as is the statement that they are houses. `out/` is not kept by git.
+Thirty views of the page as a player sees it, desktop level: three from far off (`out/before1`), fifteen near by (`out/kit_all`, `out/sheet_a.jpg`, `out/sheet_b.jpg`) and twelve more, most of them towers (`out/before2`, `out/sheet_c.jpg`). `out/` is not kept by git.
+Not photographed: Ouaisné, St Catherine's round tower, the other Grouville towers, Victoria Tower and Grève de Lecq. What is said of those is read from the house table (footprint, height, kind of roof), as is the general statement that every tower is a house.
+The views `rocco`, `kempt`, `henry` and `kinds` in `out/kit_all` and `out/kit_two` show throwaway trials of the new pieces, not landmarks and not in any commit.
 
 ## The ranking
 
@@ -42,11 +43,11 @@ By how much an ordinary sortie sees: take-off runs east over St Peter towards St
 | 1 | Elizabeth Castle | outline by name, `assets/landmarks.json`; buildings 179261396, 211387417 to 211387428, 211387610, 296679217, 296684427; Hermitage 179261394 | about 18 dark houses on a bare hump of rock and heath, no walls, no keep, no light | A walled islet 300 x 270 m (M, as drawn). Bastioned granite curtain round three wards; barrack blocks with rows of tall chimneys round a parade; the keep on its crag, topped by a wartime concrete tower, about 35 m above the sea (E); the Hermitage on its own rock at the end of a breakwater. Floodlit at dusk (E) | east |
 | 2 | Fort Regent | outline by name, `assets/landmarks.json`; roof 499634006 | the hill is there; the leisure centre is a dark flat-roofed hall with a pointed end, no dome, no white, no ramparts | Granite ramparts on the hill (1806 to 1814); inside them the long white metal roof of 1974 (R, listed record HE1917): a shallow round dome in the middle, wavy tent-like roofs on the wings with peaked ends, a deep white fascia over glazing. Signal mast with a yard and stays at (3101, -6376). Sizes from the outline; heights E | east |
 | 3 | St Aubin's Fort | 179257893; bunkers 296679994, 296680244; pier 296680245 | one large house with lit windows and a pitched roof on the reef | Bastioned curtain of the 1730s round a squat round keep remodelled from the gun tower of 1542 (R, BR0348), about 45 m across (M), on its reef with the pier; keep about 19 m above the sea (E) | west |
-| 4 | Airport control tower | 178479976 | drawn, but as a small older shape, with a house 6 m high on the same footprint | 39 m high (R, Structurae), 2008 to 2010, a slim shaft of slip-formed concrete that flares into a pale clad goblet head with 16 panes all round and a canopy; lit cab. Red and white mast near by. **The one landmark seen on every flight** | west |
+| 4 | Airport control tower | point (370, -1175); map id 178479976 is in the town's table alone | right in height (39.2 m drawn) and in outline, shaft, flared head and cab, seen at 300 m. Its cab is unlit, its surfaces are flat colour, and two stray houses stand against its foot at (363.5, -1198.5) and (349.8, -1205.6) | 39 m high (R, Structurae), 2008 to 2010: slip-formed concrete shaft, pale metal cladding on the head, 16 panes all round. **On every flight, and a small job**: clear the strays, light the cab dimly, keep the shape | west |
 | 5 | First Tower, Beaumont Tower | 177653887, 177652405 | houses, 6 m, pitched roofs | Round towers on the bay road: 8.6 and 10.3 m across (M), about 11 m high (E from Archirondel's record). First Tower carried a windmill for water once and has a flat top now (E) | west |
-| 6 | La Rocco Tower | 167176635 | a house 9 m high in the sea | A round tower 12 m across (M) with three boxes, off centre on a wide drum battery about four times its width (E), on a long low reef off St Ouen's beach | west |
+| 6 | La Rocco Tower | 167176635 | nothing shows: open water and foam, though the town's table has a house for it | A round tower 12 m across (M) with three boxes, off centre on a wide drum battery about four times its width (E), on a low rock of its own off St Ouen's beach | west |
 | 7 | Noirmont: La Tour de Vinde, MP1 | 177650031, 179252301 | houses | Vinde: a round tower 10.7 m across (M), 10 m high, black with a white band, light 18 m above the sea (R), on a rock at the water. MP1: concrete observation tower 14.4 m across (M), about 16 m from its basement (R, its plaque), four slits to seaward | west |
-| 8 | La Corbière | building outline by name, `assets/landmarks.json` | modelled for the new page and good: leave the tower alone | Tower 19 m, lamp 36 m above the sea (R), white, flared foot, gallery and lantern. MP2 above it (179749031, 13 m across) is a house: a concrete tower with a glazed control room on top | west |
+| 8 | La Corbière | point (2224.4, 2592.4) | modelled for the new page and good: leave the tower alone | Tower 19 m, lamp 36 m above the sea (R), white, flared foot, gallery and lantern. MP2 above it (179749031, 13 m across) is a house: a concrete tower with a glazed control room on top | west |
 | 9 | Portelet, St Brelade, Ouaisné towers | 166663089, 177647500, 177647664 | houses | Portelet (Janvrin's Tomb) a Martello 8.8 m across, 5.2 m high (M, mapped) on its islet; the other two round towers 10.3 and 9.4 m across (M) behind their beaches | west |
 | 10 | Kempt and Lewis towers | 167176962, 257002697 | houses 3.2 and 6 m high | Kempt 54 ft (16.5 m) across, 35 ft (10.7 m) high, strongly battered, three gun positions on a broad parapet (R, OU0085; the map has 14.1 m, so the record is likely the foot). Lewis 38 ft (11.6 m) at the foot, 33 ft (10 m) high, squared granite, with a concrete searchlight house on one side (R, OU0092) | west |
 | 11 | St Brelade's Church | 179641690, chapel 179641695 | houses, no tower | Low granite church 32 x 17 m (M) with a saddleback tower and round stair turret, the small Fishermen's Chapel beside it, above the beach wall; heights E | west |
@@ -60,7 +61,8 @@ By how much an ordinary sortie sees: take-off runs east over St Peter towards St
 | 18 | The eastern round towers | St Catherine's 177655839; Grouville 177656581, 177656584, 196117690, 196117696, 177656578; Platte Rocque 177656587; Le Hocq 166635713 | houses | The same tower as the rest: 5.6 to 9.5 m across by the map (M; Le Hocq's outline is too small and takes the usual 10 m), about 11 m high (E); St Catherine's and Le Hocq white to seaward. Some of Grouville's have houses built round them, which stay | east |
 | 19 | Gouray Church | 169082844 | a house | 31 x 12 m (M), square granite tower with pinnacles and a short stone spire on the hill behind Gorey; height E | east |
 | 20 | Les Landes MP3 | 178447640 | a house | Round concrete tower with slits, 18.7 x 10.9 m with its rear block (M), on the north-west cliff | west |
-| 21 | Victoria Tower, La Collette, Grève de Lecq | 963002709, 177654698, 177643690 | houses | Martello 33 ft high, 32 ft across, in a dry ditch (R); Martello inside a later battery; round tower 9 m across behind its beach (M) | either |
+| 21 | Victoria Tower, La Collette | 963002709, 177654698 | houses | Victoria: Martello 33 ft high, 32 ft across, in a dry ditch (R). La Collette: Martello inside a later battery (M, 19.6 x 16.5 m) | east |
+| 22 | Grève de Lecq | 177643690 | a house | Round tower 9 m across behind its beach (M) | west |
 
 ## Well known and absent
 
