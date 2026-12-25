@@ -707,6 +707,7 @@ Working choices of the agent that built it, open to change:
 
 - **Two settings and no settings screen.** The pause screen has one slider, SENSITIVITY: how far the aircraft answers the hand, from half to double, for the mouse, for tilt and for a drag; the browser
   remembers it. The start screen has a switch, HIGH DETAIL and LOW DETAIL, on a desktop only. It loads the page again, since the level is built in as it loads. A phone has no switch: the full level is far past its budget.
+  LOW DETAIL on a desktop is the phone level as it is, so it also draws thirty a second.
   Both live in `rebuild/game/settings.js`; `src/touch.js` multiplies by `input.sensitivity`, which is 1 where nothing sets it, so the published game flies as before.
 - **MAIN MENU in place of CHANGE AIRCRAFT** where there is one aircraft (one line in `src/main.js`). The published game keeps its words.
 - **No target mark is faded.** At .64 the red words were lost on this sky. They are lighter, each letter has a thin dark edge, and the selected target has a heavier name and a thicker tick.

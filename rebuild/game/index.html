@@ -325,12 +325,7 @@ body.touch #telemetry span{margin:0;font-size:10px;font-weight:500;letter-spacin
    boxes for the same sentence. */
 body.touch #hint{left:calc(var(--inset-left) + 88px);bottom:calc(52px + var(--sab));transform:none;text-align:left;width:auto;max-width:min(46vw,300px);font-size:12px;font-weight:400;letter-spacing:.01em;line-height:1.45;color:var(--ink)}
 body.touch #hint.notice{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--advisory)}
-/* Its own keyframe, dipping to 72 per cent rather than the desktop's 35: at 10 px on the phone the
-   dim step of the desktop flash measured 2.45:1 against the 4.5 floor, so for a real fraction of
-   every 0.7 s the stall notice was the one ink on the layer under the gate. The flash is still the
-   flash DESIGN.md reserves for the stall; the desktop keyframe is untouched. */
-@keyframes stall-flash-touch{50%{opacity:.72}}
-body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--lock-core);animation:stall-flash-touch .7s steps(2,end) infinite}
+body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--lock-core);animation:stall-flash .7s steps(2,end) infinite}
 /* The markers are the one thing that must stay on the bare image, so they take a halo rather than a
    backdrop: a 1 px stroke over bright cloud is under 2:1 against the 3:1 floor for a graphic. */
 #markers{filter:drop-shadow(0 0 2px var(--marker-halo))}

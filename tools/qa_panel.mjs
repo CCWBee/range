@@ -192,11 +192,26 @@ async function times(width, height, file, name) {
 }
 const page_query = '&pace=off&size=1.5';
 
+// The detail switch, by a real click each way: the page comes back at the other level with the switch on it. The mouse then asks for more at a higher sensitivity.
+async function detail(width, height) {
+  const page = await open(width, height), look = "({mobile:range.view.mobile,paced:!!range.view.paced,low:document.getElementById('detailLow').getAttribute('aria-checked'),high:document.getElementById('detailHigh').getAttribute('aria-checked'),knob:document.querySelector('#detailSwitch .switchKnob').getBoundingClientRect().left})";
+  const seen = [await page.run(look)];
+  for (const [id, mobile] of [['detailLow', true], ['detailHigh', false]]) {
+    await page.press(id); await page.until(`!!window.range&&document.body.classList.contains('ready')&&range.view.mobile===${mobile}`, `${id} does not change the level`, 120); await sleep(1500);
+    seen.push(await page.run(look)); await cell(page, `start-after-${id}`); await page.run('hold(false)');
+  }
+  assert.deepEqual(seen.map((s) => [s.mobile, s.low, s.high]), [[false, 'false', 'true'], [true, 'true', 'false'], [false, 'false', 'true']]); assert(seen[1].knob > seen[0].knob + 10 && Math.abs(seen[2].knob - seen[0].knob) < 1, 'the knob stands at the level in use');
+  await page.press('start'); await page.until('range.input.running', 'ENTER does not start'); await sleep(300); if (!await page.run('!!document.pointerLockElement')) await page.at(width / 2, height * .8); await page.until('!!document.pointerLockElement', 'a click does not take the pointer');
+  const moved = await page.run("[.5,1,2].map(s=>{const i=range.input;i.sensitivity=s;i.freeLook=i.returningLook=false;i.pendingMouse.x=0;document.dispatchEvent(new MouseEvent('mousemove',{movementX:40}));return i.pendingMouse.x})");
+  assert(moved[0] > 0 && Math.abs(moved[2] / moved[0] - 4) < .01, `the mouse follows the sensitivity: ${moved}`); report.checks.detail = { seen, moved }; console.log('  detail', JSON.stringify(report.checks.detail)); await page.close();
+}
+
 let failed = null;
 try {
   if (has('--still')) { const page = await open(2520, 1080); await sleep(2500); await page.run("for(const i of ['intro','veil'])document.getElementById(i).style.display='none';hold(true);painted()"); writeFileSync(path.join(out, 'still.png'), await page.shot()); await page.close(); }
   else if (has('--time')) for (const [w, h] of sizes) { const other = arg('--against'); for (const [f, n] of [['rebuild/game/index.html', 'this'], ...(other ? [[other, 'against'], [other, 'against-2'], ['rebuild/game/index.html', 'this-2']] : [])]) await times(w, h, f, n); }
-  else for (const [w, h] of sizes) await screens(w, h);
+  else if (has('--detail')) await detail(1440, 810);
+  else { for (const [w, h] of sizes) await screens(w, h); await detail(1440, 810); }
 } catch (error) { failed = error; report.failed = String(error.stack || error); console.log(report.failed); }
 const errors = logs.filter((l) => /^(error|assert)/.test(l)), bad = report.cells.filter((c) => c.bad.length); save();
 console.log('console', JSON.stringify([...new Set(errors)].slice(0, 8)), 'missing', JSON.stringify(missing));
