@@ -183,6 +183,9 @@ def thrift(site):
         # Whole steps of a few centimetres pack far smaller; walls keep their places, or their corners would no longer agree.
         if name in ('rock', 'turf'):
             p['P'] = np.round(p['P'] * 25) / 25
+        # Darker rock than the bare kind, and the green of the ground round about.
         if name == 'rock':
-            p['crease'] = 44
+            p['crease'], p['tint'] = 44, (.70, .68, .64)
+        if name == 'turf':
+            p['tint'] = (.15, .145, .062)
     return site

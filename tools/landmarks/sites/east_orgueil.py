@@ -2,10 +2,11 @@
 import math
 
 import numpy as np
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 
 from landmarks.kit import FAR, MOST, NEAR, SEA, Site
 from landmarks.sites._east_shared import AWAY, densify, floor, heights, place, plain_wall, seat, simpler, thrift
+from shapes import clockwise, offset_loop
 
 SIDE = 'east'
 lerp = lambda v, a, b: float(np.interp(v, a, b))
@@ -52,7 +53,7 @@ def castle():
     x0, z0, x1, z1 = whole.buffer(26).bounds
     green = lambda x, z, up, y: y > 5 and (up > .60 if z > -25 else up > .80)
     heights(s, crag, (x0, z0, x1, z1), 3.5, 1.15, 21, green, levels=NEAR)
-    heights(s, crag, (x0, z0, x1, z1), 8., .8, 21, green, levels=AWAY)
+    heights(s, crag, (x0, z0, x1, z1), 9.2, .7, 21, green, levels=AWAY)
 
     # ---- the outer wall, higher where it is the battery's own.
     def runs(ring):
@@ -133,7 +134,7 @@ def castle():
         s.curtain('rubble_pink', densify(ring, 9, True), 31., lambda x, z: 50.5 + (1.6 if (int(x * .4) + int(z * .4)) % 3 == 0 else 0), 1.2, closed=True, coping='granite', batter=.3)
         floor(s, 'paving', hall.buffer(-.3), 47.5, 12)
     with s.only(AWAY):
-        s.prism('rubble_pink', simpler(ring, 1.5), 31., 50.5)
+        s.prism('rubble_pink', offset_loop(clockwise(simpler(ring, 1.5)), 1.1), 31., 50.5)
     c, size, turn = seat(here([(2162, -11864), (2170, -11859), (2180, -11878), (2172, -11883)]))
     s.gable('slate', 'rubble_pink', c, (size[0] * .8, size[1] * .8), turn, 50.6, 3.2, .1)
 
@@ -148,7 +149,7 @@ def castle():
     with s.only(NEAR):
         s.curtain('rubble_pink', p, s.foot(p), 41.5, 1.4, closed=True, coping='granite', batter=1.)
     with s.only(AWAY):
-        s.prism('rubble_pink', p, s.foot(p), 41.5)
+        s.prism('rubble_pink', offset_loop(clockwise(p), 1.3), s.foot(p), 41.5)
     s.lid('turf', p, 39.5)
     # The lower wards' cross walls, and their two low buildings.
     with s.only(NEAR):
@@ -166,7 +167,7 @@ def castle():
             s.rod('metal_white', (x, y0, z), (x, y1, z), .12, .05, 5)
 
     # ---- the floodlights: warm, from the foot of the walls and the banks, stronger on the harbour side.
-    aim = [((2205, -11800, 11), (2172, -11846, 36), 15000), ((2178, -11806, 20), (2160, -11850, 42), 14000), ((2150, -11812, 25), (2140, -11856, 40), 12000), ((2222, -11826, 13), (2186, -11862, 40), 15000),
+    aim = [((2205, -11800, 11), (2172, -11846, 36), 15000), ((2178, -11806, 20), (2160, -11850, 42), 14000), ((2150, -11812, 25), (2140, -11856, 40), 12000), ((2231, -11817, 14), (2186, -11862, 43), 10000),
            ((2112, -11846, 23), (2136, -11868, 40), 9000), ((2112, -11885, 22), (2134, -11886, 38), 9000), ((2136, -11934, 8), (2150, -11904, 38), 11000), ((2196, -11906, 9), (2172, -11888, 42), 12000),
            ((2240, -11842, 5), (2215, -11842, 16), 2200), ((2206, -11792, 7), (2208, -11815, 16), 1100), ((2160, -11862, 43), (2160, -11876, 52), 3000), ((2184, -11858, 42), (2180, -11880, 50), 3400)]
     for (x, z, y), (a, b, h), power in aim:
@@ -194,7 +195,6 @@ def pier():
             whole = Polygon(ring)
             cuts = [2236, 2262, 2290, 2318, 2342, 2372, 2420] if levels == NEAR else [2236, 2318, 2342, 2420]
             for a, b in zip(cuts, cuts[1:]):
-                from shapely.geometry import box
                 g = whole.intersection(box(a - s.x, -200, b - s.x, 200))
                 for q in getattr(g, 'geoms', [g]):
                     if q.geom_type == 'Polygon' and q.area > 1:

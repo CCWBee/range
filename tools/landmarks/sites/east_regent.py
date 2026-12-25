@@ -56,7 +56,7 @@ def build():
     tail = max(getattr(tail, 'geoms', [tail]), key=lambda g: g.area)
     ring = simpler([tuple(q) for q in main.exterior.coords[:-1]], .5)
     low = lambda x, z: max(s.land(x, z)[0] - 2, 40.)
-    for levels, step in ((NEAR, 6.5), (AWAY, 11.)):
+    for levels, step in ((NEAR, 6.5), (AWAY, 13.)):
         def bank(x, z):
             d = main.distance(Point(x, z))
             return (42.6 if d else 43.) - 1.05 * d - .016 * d * d, min(.9, .2 + d / 14) if d else 0
@@ -78,7 +78,7 @@ def build():
     with s.only(NEAR):
         floor(s, 'turf', simpler(ring, 1.), DECK, 14)
     with s.only(AWAY):
-        floor(s, 'turf', simpler(ring, 1.5), DECK, 34)
+        floor(s, 'turf', simpler(ring, 1.5), DECK, 70)
     # The lower work that runs out to the north-east, on the slope.
     p = simpler([tuple(q) for q in tail.exterior.coords[:-1]], 1.)
     with s.only(MOST):
@@ -86,13 +86,15 @@ def build():
 
     # ---- the paved ground round the hall.
     hall = [(at(u, side(u, RIGHT) + 6, 0)[0], at(u, side(u, RIGHT) + 6, 0)[2]) for u in np.linspace(-100, 100, 9)] + [(at(u, -side(u, LEFT) - 6, 0)[0], at(u, -side(u, LEFT) - 6, 0)[2]) for u in np.linspace(100, -100, 9)]
-    hall = Polygon(hall).intersection(main.buffer(-1.5))
+    hall = Polygon(hall).union(main.buffer(-13).buffer(3)).intersection(main.buffer(-1.5))
     hall = max(getattr(hall, 'geoms', [hall]), key=lambda g: g.area)
-    floor(s, 'paving', hall, DECK + .1, 25)
+    for levels, step in ((NEAR, 25), (AWAY, 90)):
+        with s.only(levels):
+            floor(s, 'paving', hall, DECK + .1, step)
 
     # ---- the roof.
     white, soffit = ('metal', (.74, .75, .74)), ('metal', (.30, .30, .29))
-    for levels, count, across in ((NEAR, 66, 8), (AWAY, 34, 4)):
+    for levels, count, across in ((NEAR, 66, 8), (AWAY, 32, 4)):
         U = np.linspace(-HALF, HALF, count + 1)
         with s.only(levels):
             P = []
