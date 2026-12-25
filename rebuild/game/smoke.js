@@ -132,9 +132,9 @@ void main(){
  float r=length(vec2(q.x,q.y*2.-1.));body=mix(body,1.-smoothstep(.1,1.,r+n*.6),smoothstep(.55,.9,end_));
  float heat=body*(1.-.62*v)*(.80+.55*n)*m.z;
  if(heat<.012)discard;
- vec3 c=mix(vec3(1.05,.13,.012),vec3(1.25,.46,.075),smoothstep(.10,.42,heat));c=mix(c,vec3(1.35,.86,.36),smoothstep(.45,.95,heat));c=mix(c,vec3(1.2,1.05,.85),m.w);
+ vec3 c=mix(vec3(1.05,.12,.012),vec3(1.25,.34,.045),smoothstep(.10,.50,heat));c=mix(c,vec3(1.35,.66,.20),smoothstep(.55,1.05,heat));c=mix(c,vec3(1.2,1.05,.85),m.w);
  float k=smoothstep(.01,.30,heat)*smoothstep(-.4,.6,room)*unclouded(d)*smoothstep(.4,2.5,d);
- gl_FragColor=vec4(c*(.8+4.2*heat)*k,k*.55);}`;
+ gl_FragColor=vec4(c*(.7+2.7*heat)*k,k*.55);}`;
 
 export class Flames {
   constructor(scene, { most = 96, octaves = 3 } = {}) {

@@ -91,16 +91,19 @@ export const stem = (name) => name.replace(/^(mid|far)_/, '');
 
 export async function loadEnemies(renderer, { phone = false, textures = [], base = new URL('../../assets/enemies/', import.meta.url).href, small = new URL('./data/', import.meta.url).href } = {}) {
   const half = phone ? '_half' : '';
-  const sheet = async (name, { two = false } = {}) => {
+  // Sheets with no half of their own are halved as they are opened: light and soot are soft, and it is a quarter of the memory.
+  const sheet = async (name, { two = false, soft = false } = {}) => {
     const r = await fetch(`${base}${name}.webp`); if (!r.ok) throw new Error(`${name}.webp did not arrive (${r.status})`);
-    const image = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(image);
+    const file = await r.blob(), plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let image = await createImageBitmap(file, plain);
+    if (phone && soft) { const { width, height } = image; image.close?.(); image = await createImageBitmap(file, { ...plain, resizeWidth: width / 2, resizeHeight: height / 2, resizeQuality: 'medium' }); }
+    const t = new THREE.Texture(image);
     t.flipY = false; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t);
     textures.push([name, image.width * image.height * (two ? 2 : 4) * 4 / 3]); return t;
   };
   return Object.fromEntries(await Promise.all(Object.entries(FILES).map(async ([asset, file]) => {
     const { manifest, parts } = await openModel(phone ? small : base, phone ? `${file}_phone` : file), names = new Set(Object.values(manifest.materials).map((m) => m.map).filter(Boolean)), own = `${file}_colour`;
     const [paint, bent, worn, glow, paint2, worn2, glow2, ...blades] = await Promise.all([
-      sheet(own + half), sheet(`${file}_normal${half}`, { two: true }), sheet(`${file}_orm_wet${half}`), sheet(`${file}_glow`), sheet(`${file}_scorched`), sheet(`${file}_scorched_orm`), sheet(`${file}_scorched_glow`),
+      sheet(own + half), sheet(`${file}_normal${half}`, { two: true }), sheet(`${file}_orm_wet${half}`), sheet(`${file}_glow`, { soft: true }), sheet(`${file}_scorched`, { soft: true }), sheet(`${file}_scorched_orm`, { soft: true }), sheet(`${file}_scorched_glow`, { soft: true }),
       ...[...names].filter((n) => n !== own).map((n) => sheet(n).then((t) => [n, t])),
     ]);
     return [asset, { manifest, parts, maps: { paint, bent, worn, glow, paint2, worn2, glow2 }, blades: Object.fromEntries(blades) }];

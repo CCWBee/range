@@ -144,7 +144,7 @@ export class Fight {
   // Before the solid scene is drawn. `clock` runs on while the game is paused; `now.stepped` says whether it did.
   update({ flight, camera, dt }) {
     if (!this.drawing || !camera || !this.game) return; const { effects, engagement } = this.game, { lag } = this.now, on = this.now.stepped ? dt : 0, { smoke, flames, glints } = this; this.time += on;
-    if (!smoke.ready && this.picture.blasts) { const { a, b } = this.picture.blasts.mesh.material.uniforms; smoke.sheets(a.value, b.value); }
+    if (this.picture.blasts) { const { a, b } = this.picture.blasts.mesh.material.uniforms; smoke.sheets(a.value, b.value); }
     if (this.off) { for (const o of [smoke.mesh, flames.mesh, glints.mesh]) o.visible = false; this.bodies.hide(true); for (const e of Object.values(this.enemies)) for (const g of [e.root, ...Object.values(e.loose)]) g.visible = false; return; }
     smoke.step(on); flames.begin(this.time); glints.begin(); this.bursts(effects.blasts, effects.targets); this.impacts(effects, engagement.airTargets);
 
@@ -153,7 +153,7 @@ export class Fight {
     effects.targets.forEach((t, i) => {
       const lit = this.bodies.lit(t); for (const l of lit) l.w = 0; if (!t.destroyed) return;
       if (t.ship) { const k = clamp(t.sinkTime / 1.2, .2, 1); [[0, 3.4, -14, 3.6], [1, 3, 1, 2.8], [0, 7.5, 16, 3.2]].slice(0, this.phone ? 2 : 3).forEach(([x, y, z, s], j) => this.hearth(`ship${j}`, this.a.set(x, y, z).applyQuaternion(t.mesh.quaternion).add(t.mesh.position), s, on, { strength: k, seed: j * 3, smoke: j !== 1, tongues: this.phone ? 3 : 5 })); for (const l of lit) l.set(t.mesh.position.x, t.mesh.position.y + 6, t.mesh.position.z - 12, 9); return; }
-      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .5; if (k > .12) { this.hearth(t, at, 1.9, on, { strength: k, seed: i, floor: t.position.y }); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 7 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
+      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .5 + this.bodies.lift(t); if (k > .12) { this.hearth(t, at, 1.9, on, { strength: k, seed: i, floor: t.position.y }); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 7 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
     });
     this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
     for (const [key, t] of this.trails) if (this.time - t.used > 1) this.trails.delete(key);

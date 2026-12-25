@@ -1,7 +1,8 @@
 // The fight in the rebuilt game's page: each aircraft near and far, the weapons as the player and the weapon camera see them, every
 // kind of burst, and whole kills held by the hit camera, frame by frame. The weapons are released and flown by the game itself; only the start is placed.
-//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time] [--off]
+//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time] [--off] [--idle]
 // Browser job. Fails on a console error, a weapon that is not drawn, a hold that is not four seconds, or a shader first built in flight.
+// `--off` leaves the fight out of the page and `--idle` never fires, and both must fail.
 // `--time` draws one moment of each scene over and over with the fight shown and hidden by turns, and says what it adds in milliseconds.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const SCENES = {
   gun: { gun: true }, launch: { launch: true }, missile: { kill: 0, follow: [.4, 1.2, 2.2] },
   'kill-mig': { kill: 0, hold: true }, 'kill-bear': { kill: 1, hp: 10, hold: true }, 'kill-hind': { kill: 2, hold: true }, 'hurt-bear': { hurt: 1, off: [-60, 12, 70] },
   paveway: { bomb: 'pad', follow: [1.5, 5], hold: true }, 'bomb-ship': { bomb: 'ship', hold: true }, 'bomb-sea': { burst: 'sea', off: [-70, 14, 60] }, 'bomb-land': { burst: 'land', off: [-60, 12, 50] },
-  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: true }, takeoff: { ramp: true },
+  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: true }, takeoff: { ramp: true }, relit: { kill: 0, relight: true, hold: true },
 };
 const HELPERS = `
 var r = range, f = r.flight, V = r.camera.position.constructor, F = r.view.fight;
@@ -32,19 +33,22 @@ window.__arm = (s) => {
   const release = (cap, direct) => { if (r.touch) r.touch.fire(cap); else { direct(); r.input.keys.add('KeyU'); } };
   if (s.look != null || s.hurt != null) { const t = window.__target = air[s.look ?? s.hurt]; place(t.position.clone().add(new V(2500, 300, 2500)), new V(0, 0, -1), 200); if (s.hurt != null) t.hp = t.maxHp * .4; beside(() => t.mesh.position, s.off, () => t.mesh.quaternion); __step(s.hurt != null ? 200 : 40); return { name: t.name }; }
   if (s.place) { const t = window.__target = s.place === 'ship' ? ship : pad; place(t.position.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => t.mesh.position.clone().add(new V(0, 1, 0)), s.off); __step(90); return {}; }
-  if (s.gun) { place(new V(-2200, 420, 900), new V(-.1, -.03, -1).normalize(), 210); f.throttle = f.spool = .8; __step(30); r.input.gunHeld = true; r.input.keys.add('Space'); return {}; }
+  if (s.gun) { place(new V(-2200, 420, 900), new V(-.1, -.03, -1).normalize(), 210); f.throttle = f.spool = .8; __step(30); if (!s.idle) { r.input.gunHeld = true; r.input.keys.add('Space'); } return {}; }
   if (s.burst) { const p = s.burst === 'sea' ? new V(3400, -82.6, -4300) : new V(-1000, 0, -4120); place(p.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => p.clone().add(new V(0, 12, 0)), s.off); __step(90); window.__fire = () => { r.detonate('paveway', p.clone()); return true; }; return {}; }
   if (s.burnt) { window.__target = pad; place(pad.position.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => pad.position.clone().add(new V(0, 3, 0)), s.off); __step(60); r.detonate('paveway', pad.position.clone()); return {}; }
   if (s.crash) { place(new V(-900, 160, -2900), new V(0, -.3, -1).normalize(), 190); beside(() => f.position.clone(), [-34, 14, 30]); return {}; }
   if (s.ramp) return {};
-  if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); Object.assign(E.laser, { active: true, target: t }); E.laser.point.copy(t.position).add(new V(0, 1, 0)); release('bomb', r.dropBomb); }
+  if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); Object.assign(E.laser, { active: true, target: t }); E.laser.point.copy(t.position).add(new V(0, 1, 0)); if (!s.idle) release('bomb', r.dropBomb); }
   else {
     const t = window.__target = air[s.kill ?? 0], along = () => t.velocity.clone().normalize(), behind = () => place(t.position.clone().addScaledVector(along(), -1500).add(new V(0, 60, 0)), along(), 240); if (s.hp) t.hp = s.hp; behind(); f.throttle = f.spool = .9; __step(20); behind();
-    Object.assign(E.seeker, { enabled: true, warm: 1, dwell: 1, target: t, locked: true }); if (s.launch) E.launch(f); else release('seeker', () => E.launch(f));
+    Object.assign(E.seeker, { enabled: true, warm: 1, dwell: 1, target: t, locked: true }); if (s.idle) return {}; if (s.launch) E.launch(f); else release('seeker', () => E.launch(f));
   }
-  window.__weapon = r.effects.lastMunition; if (!window.__weapon) throw new Error('nothing released: ' + E.notice); window.__down = s.down; return {};
+  window.__weapon = r.effects.lastMunition; if (!window.__weapon && !s.idle) throw new Error('nothing released: ' + E.notice); window.__down = s.down; return {};
 };
-window.__say = () => { const t = window.__target; return { smoke: F.smoke?.geometry.instanceCount, flames: F.flames?.geometry.instanceCount, glints: F.glints?.geometry.instanceCount, level: t && F.enemies?.[t.route?.asset]?.shown, calls: r.renderer.info.render.calls, metres: t && +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), following: !!r.followingMunition }; };
+// Rounds as they are drawn, by their colour and their length; whatever the lamps and sparks add is not counted.
+window.__rounds = () => { if (!F.glints) return 0; const { tint, tail } = F.glints.at; let n = 0; for (let i = 0; i < F.glints.geometry.instanceCount; i++) if (tint.array[i * 4] > 2.5 && Math.hypot(tail.array[i * 4], tail.array[i * 4 + 1], tail.array[i * 4 + 2]) > 5) n++; return n; };
+window.__cuts = 0; { const cut = r.view.picture.cut; r.view.picture.cut = () => { window.__cuts++; cut(); }; }
+window.__say = () => { const t = window.__target, fired = r.effects.shots.length, cuts = window.__cuts; window.__cuts = 0; return { fired, rounds: __rounds(), bombs: F.bodies?.bombs.filter((o) => o.visible).length || 0, missiles: F.bodies?.missiles.filter((o) => o.visible).length || 0, cuts, smoke: F.smoke?.geometry.instanceCount, flames: F.flames?.geometry.instanceCount, glints: F.glints?.geometry.instanceCount, level: t && F.enemies?.[t.route?.asset]?.shown, calls: r.renderer.info.render.calls, metres: t && +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), following: !!r.followingMunition }; };
 true`;
 const g = await openGame({ phone, angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '' }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
 console.log(g.gpu); await g.run(HELPERS);
@@ -62,18 +66,20 @@ for (const [name, s] of Object.entries(SCENES)) {
   if (only && !only.includes(name)) continue; const frames = report.scenes[name] = [], built = await g.run('(()=>{window.__built=new Set(range.renderer.info.programs);return 1})()');
   const snap = async (k, code, still = false) => { if (still) { await g.run(`(()=>{${code};return 1})()`); await settle(); code = '__draw()'; } const v = await g.shot(path.join(out, `${name}-${k}.jpg`), `(()=>{${code};return __say()})()`); frames.push({ k, ...v }); return v; };
   try {
-    await g.run(`__arm(${JSON.stringify(s)})`);
+    await g.run(`__arm(${JSON.stringify({ ...s, idle: args.includes('--idle') })})`);
+    // The graphics card loses everything in flight, gets it back, and the kill that follows must look as it did.
+    if (s.relight) { await g.run(`(()=>{const paint=(f)=>setTimeout(()=>f(performance.now()),16);window.requestAnimationFrame=(f)=>f.name==='loop'?0:paint(f);window.__ext=r.renderer.getContext().getExtension('WEBGL_lose_context');__ext.loseContext();return 1})()`); await new Promise((d) => setTimeout(d, 1500)); await g.run('__ext.restoreContext()'); for (let i = 0; i < 240 && (await g.run('r.contextLost') || !await g.run(`/PAUSED/i.test(document.getElementById('status').innerText)`)); i++) await new Promise((d) => setTimeout(d, 250)); console.log('relit:', await g.run(`document.getElementById('status').innerText`)); await g.run('r.input.virtualLock=true;r.input.setPaused(false);if(!r.touch)r.input.keys.add("KeyU");1'); }
     if (s.look != null) {
       await snap('near', '__step(1)', true); await time(`${name} near`); const go = (off) => g.run(`(()=>{const t=__target;beside(()=>t.mesh.position,${JSON.stringify(off)},()=>t.mesh.quaternion);return __step(30)})()`), long = Math.hypot(...s.off);
       await go(s.off.map((v) => v / long * s.far)); await snap('far', '__step(1)'); await go([-s.off[0] * 1.1, -s.off[1] * 1.6, -s.off[2] * 1.1]); await snap('below', '__step(1)');
     } else if (s.hurt != null || s.place) { const v = await snap('a', '__step(1)', s.hurt == null); if (s.hurt != null && !(v.smoke > (phone ? 3 : 8) && v.flames)) fail(name, 'no trail'); } else if (s.gun) {
-      for (const k of [3, 9, 30]) { const v = await snap(k, `__step(${k})`); if (!(v.glints > 0)) fail(name, 'no round is drawn'); } await time(name);
-    } else if (s.launch) { for (const k of [2, 6, 14, 30, 70]) { const v = await snap(k, `__step(${k})`); if (!v.flames) fail(name, 'no missile motor is drawn'); } await time(name); } else if (s.burst || s.burnt) {
+      for (const k of [3, 9, 30]) { const v = await snap(k, `__step(${k})`); if (!v.fired || v.rounds < Math.max(1, v.fired - 2)) fail(name, `${v.fired} rounds in the air and ${v.rounds} drawn`); } await time(name);
+    } else if (s.launch) { for (const k of [2, 6, 14, 30, 70]) { const v = await snap(k, `__step(${k})`); if (!v.flames || !v.missiles) fail(name, 'no missile and its motor are drawn'); } await time(name); } else if (s.burst || s.burnt) {
       if (s.burst) await g.run('__fire()'); let at = 0; for (const t of s.burst ? [.05, .2, .5, 1, 2, 3.5, 5] : [1, 6, 15, 30]) { await snap(t, `__step(${Math.round((t - at) * 60)})`, true); at = t; if (t === 1 || t === 6) await time(`${name} ${t}s`); }
     } else if (s.crash) {
       const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900)__step();return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 20, 60, 180]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
     } else if (s.ramp) { await snap('a', '__step(20)'); await time(name); } else {
-      let flown = 0; for (const t of s.follow || []) { const v = await snap('fly' + t, `__step(${Math.round((t - flown) * 60)})`); flown = t; if (!v.following) fail(name, 'the weapon camera does not follow'); if (s.kill != null) await time(`${name} in flight ${t}s`); }
+      let flown = 0; for (const t of s.follow || []) { const v = await snap('fly' + t, `__step(${Math.round((t - flown) * 60)})`); flown = t; if (!v.following) fail(name, 'the weapon camera does not follow'); if (v.cuts > 6) fail(name, `the picture started afresh ${v.cuts} times`); if (!(s.bomb ? v.bombs : v.missiles)) fail(name, 'the weapon is not drawn'); if (s.kill != null) await time(`${name} in flight ${t}s`); }
       if (s.hold) {
         const hit = await g.run('(()=>{let n=0;while(!__weapon.expired&&n++<2400)__step();if(__down)__target.fall.y=-__down;window.__held=1/60;return{flown:n/60,struck:__weapon.strike?.target===__target,destroyed:__target.destroyed}})()'); if (!hit.struck || !hit.destroyed) fail(name, JSON.stringify(hit));
         for (const [i, t] of HOLD.entries()) { const v = await snap(i, i ? `while(__held<${t}-1/120){__step();__held+=1/60}` : '__draw()', !!(s.bomb || s.down)); if (!v.following) fail(name, `the hold ended by ${t} s`); if (i === 2 || i === 5) await time(`${name} ${t}s`); }
@@ -81,7 +87,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       }
     }
   } catch (e) { fail(name, String(e.stack || e).slice(0, 700)); }
-  const late = await g.run('range.renderer.info.programs.filter(p=>!__built.has(p)).map(p=>p.type+" "+(range.renderer.getContext().getShaderSource(p.fragmentShader)||"").slice(-260))'); if (built && late.length) { report.late = { ...report.late, [name]: late.length }; if (s.ramp) console.log('NOTE', name, `${late.length} shaders built late; the same number are with --off, so they are not the fight's`); else fail(name, `${late.length} shaders built late`, late.join(' | ')); } console.log(name, JSON.stringify(frames)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+  const late = await g.run('range.renderer.info.programs.filter(p=>!__built.has(p)).map(p=>p.type+" "+(range.renderer.getContext().getShaderSource(p.fragmentShader)||"").slice(-260))'); if (built && late.length) { report.late = { ...report.late, [name]: late.length }; if (s.relight) console.log('NOTE', name, `${late.length} shaders built again for the new context`); else if (s.ramp) console.log('NOTE', name, `${late.length} shaders built late; the same number are with --off, so they are not the fight's`); else fail(name, `${late.length} shaders built late`, late.join(' | ')); } console.log(name, JSON.stringify(frames)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
 }
 const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); if (errors.length) fail('console', errors.slice(0, 6).join('\n')); report.errors = errors; writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); await g.close();
 console.log(failed ? 'FAIL the fight in the page' : 'PASS the fight in the page'); process.exit(failed ? 1 : 0);

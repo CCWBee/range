@@ -13,9 +13,16 @@ function stand({ manifest, parts }, name, state = bodyState()) {
   return g;
 }
 
+// How high the ground is drawn at a point: that of the finest piece of land in view, which is not quite the height the simulation uses.
+export function drawnGround(land, x, z) {
+  let best = null, size = Infinity; for (const { mesh } of land?.drawn || []) { const p = mesh?.material.uniforms.place.value; if (p && p.z < size && x >= p.x && z >= p.y && x < p.x + p.z && z < p.y + p.z) { best = mesh; size = p.z; } }
+  if (!best) return null; const { place } = best.material.uniforms, h = best.geometry.attributes.h.array, u = (x - place.value.x) / size * 64, v = (z - place.value.y) / size * 64, i = Math.min(63, Math.floor(u)), j = Math.min(63, Math.floor(v)), a = u - i, b = v - j, k = j * 65 + i;
+  return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + 65] * (1 - a) + h[k + 66] * a) * b;
+}
+
 export class Bodies {
   constructor(picture, things, { phone = false } = {}) {
-    const { scene, finish, jet } = picture, follow = (o) => { if (finish.add && !picture.plainly) finish.add(o, { moves: true }); scene.add(o); return o; }; this.things = things; this.stands = [];
+    const { scene, finish, jet } = picture, follow = (o) => { if (finish.add && !picture.plainly) finish.add(o, { moves: true }); scene.add(o); return o; }; this.things = things; this.stands = []; this.land = picture.land;
     this.make = (name) => { const g = stand(things, name); scene.add(g); return g; };
     // One bomb is the picture's own spare, already followed; the rest are copies of it. A missile is a copy of one on its rail.
     const bomb = () => { const b = jet.loose.clone(true); b.visible = false; return follow(b); }, rail = jet.rails[0].children[0];
@@ -31,18 +38,22 @@ export class Bodies {
   }
 
   // Each target on the ground or at sea gets what stands for it and, for a vehicle, what is left of it.
-  begin(targets) { for (const s of this.stands) for (const g of [s.whole, s.wreck]) g?.removeFromParent(); this.stands = targets.map((target) => ({ target, whole: this.make(target.ship ? 'practice_ship' : 'target'), wreck: target.ship ? null : this.make('wreck') })); }
+  begin(targets) { for (const s of this.stands) for (const g of [s.whole, s.wreck]) g?.removeFromParent(); this.stands = targets.map((target) => ({ target, lift: 0, whole: this.make(target.ship ? 'practice_ship' : 'target'), wreck: target.ship ? null : this.make('wreck') })); }
 
   update({ effects, engagement }, lag, dt) {
-    for (const { target, whole, wreck } of this.stands) {
-      const m = target.mesh, w = target.wreck; whole.visible = m.visible; whole.position.copy(m.position); whole.quaternion.copy(m.quaternion);
-      if (wreck) { wreck.visible = !!w; if (w) { wreck.position.copy(w.position); wreck.quaternion.copy(m.quaternion); } }
-      const s = whole.userData.state; s.burnt.value = target.ship && target.destroyed ? Math.min(.85, s.burnt.value + dt * .12) : 0;
+    for (const s of this.stands) {
+      const { target, whole, wreck } = s;
+      // It stands on the ground that is seen, by its highest corner's worth at most.
+      if (!target.ship) { const at = target.position, g = drawnGround(this.land, at.x, at.z); if (g !== null) s.lift = Math.max(-1.5, Math.min(1.5, g - target.mesh.position.y)); }
+      const m = target.mesh, w = target.wreck; whole.visible = m.visible; whole.position.copy(m.position); whole.position.y += s.lift; whole.quaternion.copy(m.quaternion);
+      if (wreck) { wreck.visible = !!w; if (w) { wreck.position.copy(w.position); wreck.position.y += s.lift; wreck.quaternion.copy(m.quaternion); } }
+      const { burnt } = whole.userData.state; burnt.value = target.ship && target.destroyed ? Math.min(.85, burnt.value + dt * .12) : 0;
     }
     const lay = (pool, list) => pool.forEach((o, i) => { const s = list[i]; o.visible = !!s; if (s) { o.position.copy(s.position); o.quaternion.copy(s.mesh.quaternion); } }); lay(this.bombs, effects.bombs); lay(this.missiles, engagement.missiles);
     let n = 0; for (let i = effects.debris.length - 1; i >= 0 && n < this.shards.length; i--) { const p = effects.debris[i]; if (p.mesh.userData.breakaway) continue; const o = this.shards[n++]; o.visible = true; o.position.copy(p.mesh.position).addScaledVector(p.velocity, -lag); o.quaternion.copy(p.mesh.quaternion); o.scale.copy(p.mesh.scale); }
     for (; n < this.shards.length; n++) this.shards[n].visible = false;
   }
+  lift(target) { return this.stands.find((o) => o.target === target)?.lift || 0; }
   // The fire beside a target lights whichever of the two is standing.
   lit(target) { const s = this.stands.find((o) => o.target === target); return s ? [s.whole, s.wreck].filter(Boolean).map((g) => g.userData.state.blaze.value) : []; }
   hide(all = false) { for (const o of [...this.bombs, ...this.missiles, ...this.shards]) o.visible = false; if (all) for (const s of this.stands) for (const g of [s.whole, s.wreck]) if (g) g.visible = false; }
