@@ -80,7 +80,7 @@ const cleared = (x, z, kind, dice) => {
   return dice % 1000 > (off < 1 ? 6 : off < 300 ? 14 + off * .10 : 44 + (off - 300) * 1.5) || (kind < 4 && off < 420 && dice % 7 > 0);
 };
 
-export function buildPlants(scene, index, data, atlas, { share = 1, reach = [5200, 1900] } = {}) {
+export function buildPlants(scene, index, data, atlas, { share = 1, reach = [5200, 1900], bare = () => false } = {}) {
   const corner = new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3), group = new THREE.Group(), cells = [];
   const m = (place) => material({
     uniforms: { atlas: { value: atlas }, place, reach: { value: new THREE.Vector2(...reach) } }, side: THREE.DoubleSide, alphaToCoverage: true,
@@ -109,7 +109,7 @@ void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a
     // Stored as x, z, y, code; read as x, y, z, code.
     const s = new Uint16Array(data, first * 8, count * 4), t = new Uint16Array(count * 4), X = -7000 + i * 1250, Z = -14000 + j * 1250; let kept = 0;
     for (let k = 0; k < count; k++) {
-      const px = X + s[k * 4] / 65535 * 1250, pz = Z + s[k * 4 + 1] / 65535 * 1250; if (cleared(px, pz, s[k * 4 + 3] >> 12, s[k * 4])) continue;
+      const px = X + s[k * 4] / 65535 * 1250, pz = Z + s[k * 4 + 1] / 65535 * 1250; if (cleared(px, pz, s[k * 4 + 3] >> 12, s[k * 4]) || bare(px, pz)) continue;
       t[kept * 4] = s[k * 4]; t[kept * 4 + 1] = s[k * 4 + 2]; t[kept * 4 + 2] = s[k * 4 + 1]; t[kept * 4 + 3] = s[k * 4 + 3]; kept++;
     }
     g.setAttribute('spot', new THREE.InstancedBufferAttribute(t, 4, true)); g.instanceCount = Math.floor(kept * share);
@@ -130,7 +130,7 @@ export function buildAirfield(scene, kit, made, groundAt, { rows = [] } = {}) {
     const m = new THREE.Matrix4().makeRotationY(-turn * Math.PI / 180).setPosition(x, y, z), parts = sites.get(site) || sites.set(site, new Map()).get(site);
     for (const p of from.parts[name] || []) { if (!parts.has(p.material)) parts.set(p.material, []); parts.get(p.material).push([p.geometry, m]); }
   };
-  for (const [name, x, z, turn] of [['tower', 370, -1175, 0], ['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0]]) put(kit, name, x, 0, z, turn);
+  for (const [name, x, z, turn] of [['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0]]) put(kit, name, x, 0, z, turn);
   for (const name of ['light', 'light_glass']) put(made, name, 2224.4, -72.2, 2592.4, 35, 'light');
   put(made, 'sock', -30, 0, -520, 60); put(made, 'yard', 0, 0, 0); put(made, 'terminal', 0, 0, 0);
   for (const [x, z, turn] of [[-108, -1415, 84], [-110, -1500, 84], [-112, -1585, 84]]) put(made, 'shelter', x, groundAt(x, z) - .4, z, turn);

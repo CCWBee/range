@@ -18,6 +18,11 @@ The travel check failed on the old camera, which went up to 740 m after the hit,
 
 Next: join on `rebuild/notes` with `notes/bays` and `notes/landmarks`, then time all of it there.
 
+### The landmarks, branches `notes/landmarks` (west) and `notes/landmarks-b` (east)
+
+25 December 2026. Surveyed (`docs/notes/landmarks-survey.md`): most were never drawn in the rebuilt picture, and stand there as houses or not at all. The shared pieces are in (`tools/landmarks/README.md`; choices in `rebuild/picture/PLAN.md`), with both packs empty.
+Next: two builders, one side each. After `notes/bays` is joined, build both packs again (`python tools/landmarks/build.py west`, then `east`), since landmarks stand on the drawn ground.
+
 ### The game in the rebuilt picture, branch `rebuild/game`
 
 25 December 2026. Contract: `docs/specs/2026-12-24-game-into-the-picture.md`. **All three stages are built and joined here**: the shell over the new picture, the fight (`rebuild/game-fight`) and the

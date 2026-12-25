@@ -87,7 +87,7 @@ void main(){
  gl_FragColor=sent(mix(day.diffuse+day.specular,pane,win*.9),glow,wp);
 }`;
 
-export function buildHouses(scene, town, { chimneys = true, lit = {} } = {}) {
+export function buildHouses(scene, town, { chimneys = true, lit = {}, gone = () => false } = {}) {
   const H = town.houses, P = town.outlines, count = H.length / 10, cells = new Map(), rooms = [], unit = .2;
   const cellOf = (x, z) => { const k = `${Math.floor(x / 2500)},${Math.floor(z / 2500)}`; if (!cells.has(k)) cells.set(k, { p: [], n: [], f: [], x: [] }); return cells.get(k); };
   const quad = (o, pts, n, uv, top, code) => {
@@ -96,7 +96,8 @@ export function buildHouses(scene, town, { chimneys = true, lit = {} } = {}) {
   };
   const ramp = town.all.lightcolour.ramp, die = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
   for (let i = 0; i < count; i++) {
-    const [x, z, turn, L, W, tall, base, drop, n, first] = H.subarray(i * 10, i * 10 + 10), o = cellOf(x, z), roofed = town.rooms[i * 4 + 2] >> 8 & 255, code = (k) => i * 8 + k;
+    const [x, z, turn, L, W, tall, base, drop, n, first] = H.subarray(i * 10, i * 10 + 10); if (gone(x, z)) continue;
+    const o = cellOf(x, z), roofed = town.rooms[i * 4 + 2] >> 8 & 255, code = (k) => i * 8 + k;
     const ca = Math.cos(turn), sa = Math.sin(turn), at = (u, v, y) => [x + u * ca - v * sa, y, z + u * sa + v * ca], dir = (u, v, y = 0) => [u * ca - v * sa, y, u * sa + v * ca];
     const floor = base - 1.2, ground = base + Math.min(drop, 1.5), flat = roofed === 3 || roofed === 5, hall = roofed === 4, edge = []; let walk = 0;
     if (n) {

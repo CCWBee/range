@@ -15,6 +15,7 @@ import { Jet, loadJet } from './jet.js';
 import { loadKit, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
 import { buildPavement, buildGrass } from './ground.js';
 import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks, buildHarbour } from './town.js';
+import { loadLandmarks, buildLandmarkSites, clearing, bareAt, rocksLeft } from './landmarks.js';
 import { buildFieldLamps, buildTownLamps, buildStreaks, buildCars, buildBoats, buildMasts } from './lights.js';
 import { Squeeze } from './squeeze.js';
 import { Paving } from './paving.js';
@@ -139,14 +140,14 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); }
   }
   async function rest() {
-    const [built, plantData, rockData, wallData, harbourData, atlas] = await Promise.all([loadTown(data, town, TIER.town), ...['plants', 'rocks', 'walls', 'harbour'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
-    const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight }), lamplight = lightMap(built.light);
+    const [built, marks, plantData, rockData, wallData, harbourData, atlas] = await Promise.all([loadTown(data, town, TIER.town), loadLandmarks(data, { phone }), ...['plants', 'rocks', 'walls', 'harbour'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
+    const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight, gone: clearing(marks.clear) }), lamplight = lightMap(built.light);
     land.lit(lamplight, built.light.meta); textures.push(['light on the ground', lamplight.bytes], ['rooms', built.rooms.byteLength]);
-    buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight);
+    buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight); moving.push(buildLandmarkSites(scene, marks, { lit: land.lamplight }));
     if (!phone) land.roads(await picture(data + 'lanes.webp', { mip: false }), [-2700, -2700, 4096 * 1.6, 3840 * 1.6]);
-    buildMasts(scene, built); const boats = buildBoats(scene, built.berths); moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms }, lit), buildStreaks(scene, built.streaks), boats);
-    plants = buildPlants(scene, place.plants, plantData, atlas, TIER.plants);
-    rocks = buildRocks(scene, made, rockData, phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
+    buildMasts(scene, built); const boats = buildBoats(scene, built.berths); moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms.concat(marks.lamps) }, lit), buildStreaks(scene, built.streaks), boats);
+    plants = buildPlants(scene, place.plants, plantData, atlas, { ...TIER.plants, bare: bareAt(marks.bare) });
+    rocks = buildRocks(scene, made, rocksLeft(rockData, marks.bare), phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
     blasts = await loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }); textures.push(['smoke', blasts.bytes]);
     const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
     // These move inside their own shaders, so while the camera stands still the frame has to be told.

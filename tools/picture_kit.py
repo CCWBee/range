@@ -13,7 +13,7 @@ rng = np.random.default_rng(5)
 
 # --- models: the parts this page draws, in the library's own encoding
 lib = json.load(open('assets/library.json')); blob = open('assets/library.bin', 'rb').read()
-want = ['tower', 'fire_station', 'fuel_tank']
+want = ['fire_station', 'fuel_tank']
 out = bytearray(); assets = {}
 def put(b):
     while len(out) % 4: out.append(0)
