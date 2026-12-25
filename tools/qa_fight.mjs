@@ -1,0 +1,84 @@
+// The fight in the rebuilt game's page: each aircraft near and far, the weapons as the player and the weapon camera see them, every
+// kind of burst, and whole kills held by the hit camera, frame by frame. The weapons are released and flown by the game itself; only the start is placed.
+//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time]
+// Browser job. Fails on a console error, a weapon that is not drawn, a hold that is not four seconds, or a shader first built in flight.
+// `--time` draws one moment of each scene over and over with the fight shown and hidden by turns, and says what it adds in milliseconds.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { openGame } from './game_page.mjs';
+
+const args = process.argv.slice(2), flag = (n, d = null) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
+const out = path.resolve(flag('--out', 'out/fight')), only = flag('--scenes')?.split(','), phone = flag('--tier') === 'phone', timing = args.includes('--time'); mkdirSync(out, { recursive: true });
+const HOLD = [0, .1, .25, .5, .9, 1.4, 2.0, 2.7, 3.3, 3.9];
+const SCENES = {
+  mig: { look: 0, off: [-9, 2.2, -11], far: 260 }, bear: { look: 1, off: [-36, 9, -46], far: 900 }, hind: { look: 2, off: [-13, 3, -15], far: 420 }, coaster: { place: 'ship', off: [-55, 16, -50] }, range: { place: 'pad', off: [-13, 5, 11] },
+  gun: { gun: true }, launch: { launch: true }, missile: { kill: 0, follow: [.4, 1.2, 2.2] },
+  'kill-mig': { kill: 0, hold: true }, 'kill-bear': { kill: 1, hp: 10, hold: true }, 'kill-hind': { kill: 2, hold: true }, 'hurt-bear': { hurt: 1, off: [-60, 12, 70] },
+  paveway: { bomb: 'pad', follow: [1.5, 5], hold: true }, 'bomb-ship': { bomb: 'ship', hold: true }, 'bomb-sea': { burst: 'sea', off: [-70, 14, 60] }, 'bomb-land': { burst: 'land', off: [-60, 12, 50] },
+  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [-17, 6, 15] }, crash: { crash: true }, takeoff: { ramp: true },
+};
+const HELPERS = `
+var r = range, f = r.flight, V = r.camera.position.constructor, F = r.view.fight;
+window.__step = (n = 1) => { for (let i = 0; i < n; i++) { if (window.__watch) window.__watch(); r.renderOnce(1 / 60); } return true; };
+window.__watch = null;
+var place = (p, d, speed) => { f.position.copy(p); f.velocity.copy(d).multiplyScalar(speed); f.attitude.setFromUnitVectors(new V(0, 0, -1), d); r.input.worldAim = d.clone(); r.aircraft.update(0, f); };
+// The free camera, kept beside something as it moves.
+var beside = (at, off, turn = null) => { window.__watch = () => { const o = new V(...off); if (turn) o.applyQuaternion(turn()); const p = at().clone().add(o), d = at().clone().sub(p).normalize(); r.input.devCamera = true; (r.input.devPosition ||= new V()).copy(p); r.input.devLook = { x: Math.atan2(-d.x, -d.z), y: Math.asin(d.y) }; }; };
+window.__arm = (s) => {
+  window.__watch = null; if (r.input.running) r.returnToMenu(); r.touch?.enter(); r.stage(s.ramp ? 'takeoff' : 'cloud'); r.input.devCamera = false; r.input.devPosition = null; r.input.keys.clear(); r.input.gunHeld = false; r.input.virtualLock = true; r.input.setPaused(false);
+  const E = r.engagement, air = E.airTargets, pad = r.targets.find((t) => !t.ship), ship = r.targets.find((t) => t.ship); if (s.elapsed) E.elapsed = s.elapsed;
+  E.update(1 / 120, f, null); window.__weapon = null; window.__target = null;
+  const release = (cap, direct) => { if (r.touch) r.touch.fire(cap); else { direct(); r.input.keys.add('KeyU'); } };
+  if (s.look != null || s.hurt != null) { const t = window.__target = air[s.look ?? s.hurt]; place(t.position.clone().add(new V(2500, 300, 2500)), new V(0, 0, -1), 200); if (s.hurt != null) t.hp = t.maxHp * .4; beside(() => t.mesh.position, s.off, () => t.mesh.quaternion); __step(s.hurt != null ? 200 : 40); return { name: t.name }; }
+  if (s.place) { const t = window.__target = s.place === 'ship' ? ship : pad; place(t.position.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => t.mesh.position.clone().add(new V(0, 1, 0)), s.off); __step(90); return {}; }
+  if (s.gun) { place(new V(-2200, 420, 900), new V(-.1, -.03, -1).normalize(), 210); f.throttle = f.spool = .8; __step(30); r.input.gunHeld = true; r.input.keys.add('Space'); return {}; }
+  if (s.burst) { const p = s.burst === 'sea' ? new V(3400, -82.6, -4300) : new V(-1000, 0, -4120); place(p.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => p.clone().add(new V(0, 12, 0)), s.off); __step(90); window.__fire = () => { r.detonate('paveway', p.clone()); return true; }; return {}; }
+  if (s.burnt) { window.__target = pad; place(pad.position.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => pad.position.clone().add(new V(0, 3, 0)), s.off); __step(60); r.detonate('paveway', pad.position.clone()); return {}; }
+  if (s.crash) { place(new V(-900, 160, -2900), new V(0, -.3, -1).normalize(), 190); beside(() => f.position.clone(), [-34, 14, 30]); return {}; }
+  if (s.ramp) return {};
+  if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); Object.assign(E.laser, { active: true, target: t }); E.laser.point.copy(t.position).add(new V(0, 1, 0)); release('bomb', r.dropBomb); }
+  else {
+    const t = window.__target = air[s.kill ?? 0], along = () => t.velocity.clone().normalize(), behind = () => place(t.position.clone().addScaledVector(along(), -1500).add(new V(0, 60, 0)), along(), 240); if (s.hp) t.hp = s.hp; behind(); f.throttle = f.spool = .9; __step(20); behind();
+    Object.assign(E.seeker, { enabled: true, warm: 1, dwell: 1, target: t, locked: true }); if (s.launch) E.launch(f); else release('seeker', () => E.launch(f));
+  }
+  window.__weapon = r.effects.lastMunition; if (!window.__weapon) throw new Error('nothing released: ' + E.notice); window.__down = s.down; return {};
+};
+window.__say = () => { const t = window.__target; return { smoke: F.smoke?.geometry.instanceCount, flames: F.flames?.geometry.instanceCount, glints: F.glints?.geometry.instanceCount, level: t && F.enemies?.[t.route?.asset]?.shown, calls: r.renderer.info.render.calls, metres: t && +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), following: !!r.followingMunition }; };
+true`;
+const g = await openGame({ phone, angle: flag('--angle', 'd3d11') }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
+console.log(g.gpu); await g.run(HELPERS);
+const total = Object.values(g.bytes).reduce((a, b) => a + b, 0), ours = Object.entries(g.bytes).filter(([n]) => /assets.enemies|rebuild.game.data|game.(fight|smoke|enemies|bodies|library).js|assets.library/.test(n)); report.bytes = { total, fight: ours.reduce((a, [, b]) => a + b, 0), files: Object.fromEntries(ours) };
+report.textureMB = await g.run('+(range.view.picture.textures.filter(t=>/^(mig15|mi24|tu95)_/.test(t[0])).reduce((n,t)=>n+t[1],0)/1048576).toFixed(1)'); console.log('bytes', total, 'fight', report.bytes.fight, 'texture MB', report.textureMB);
+// Milliseconds with the picture shown and hidden, by turns, at one moment of the scene.
+const TIMER = `(()=>{const gl=r.renderer.getContext(),of={on:[],off:[]},p=new Uint8Array(4);let c=100;
+const one=()=>{const t=performance.now();r.view.draw({dt:1/60,elapsed:c+=1/60,flight:f,camera:r.camera,stepped:false,lag:0,hitFlash:0});gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return performance.now()-t};
+for(let k=0;k<8;k++)for(const w of k%2?['on','off']:['off','on']){F.off=w==='off';for(let i=0;i<16;i++){const t=one();if(i>3)of[w].push(t)}}F.off=false;one();
+const q=(a,s)=>+a.sort((x,y)=>x-y)[Math.floor(a.length*s)].toFixed(2);return{on:[q(of.on,.5),q(of.on,.95)],off:[q(of.off,.5),q(of.off,.95)],adds:+(q(of.on,.5)-q(of.off,.5)).toFixed(2),adds95:+(q(of.on,.95)-q(of.off,.95)).toFixed(2)}})()`;
+const time = async (name) => { if (!timing) return; report.times[name] = await g.run(TIMER); console.log('time', name, JSON.stringify(report.times[name])); };
+for (const [name, s] of Object.entries(SCENES)) {
+  if (only && !only.includes(name)) continue; const frames = report.scenes[name] = [], built = await g.run('range.renderer.info.programs.length');
+  const snap = async (k, code) => { const v = await g.shot(path.join(out, `${name}-${k}.jpg`), `(()=>{${code};return __say()})()`); frames.push({ k, ...v }); return v; };
+  try {
+    await g.run(`__arm(${JSON.stringify(s)})`);
+    if (s.look != null) {
+      await snap('near', '__step(1)'); await time(`${name} near`); const go = (off) => g.run(`(()=>{const t=__target;beside(()=>t.mesh.position,${JSON.stringify(off)},()=>t.mesh.quaternion);return __step(30)})()`), long = Math.hypot(...s.off);
+      await go(s.off.map((v) => v / long * s.far)); await snap('far', '__step(1)'); await go([-s.off[0] * 1.1, -s.off[1] * 1.6, -s.off[2] * 1.1]); await snap('below', '__step(1)');
+    } else if (s.hurt != null || s.place) { const v = await snap('a', '__step(1)'); if (s.hurt != null && !(v.smoke > 8 && v.flames)) fail(name, 'no trail'); } else if (s.gun) {
+      for (const k of [3, 9, 30]) { const v = await snap(k, `__step(${k})`); if (!(v.glints > 0)) fail(name, 'no round is drawn'); } await time(name);
+    } else if (s.launch) { for (const k of [2, 6, 14, 30, 70]) { const v = await snap(k, `__step(${k})`); if (!v.flames) fail(name, 'no missile motor is drawn'); } await time(name); } else if (s.burst || s.burnt) {
+      if (s.burst) await g.run('__fire()'); let at = 0; for (const t of s.burst ? [.05, .2, .5, 1, 2, 3.5, 5] : [1, 6, 15, 30]) { await snap(t, `__step(${Math.round((t - at) * 60)})`); at = t; if (t === 1 || t === 6) await time(`${name} ${t}s`); }
+    } else if (s.crash) {
+      const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900)__step();return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 20, 60, 180]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
+    } else if (s.ramp) { await snap('a', '__step(20)'); await time(name); } else {
+      let flown = 0; for (const t of s.follow || []) { const v = await snap('fly' + t, `__step(${Math.round((t - flown) * 60)})`); flown = t; if (!v.following) fail(name, 'the weapon camera does not follow'); if (s.kill != null) await time(`${name} in flight ${t}s`); }
+      if (s.hold) {
+        const hit = await g.run('(()=>{let n=0;while(!__weapon.expired&&n++<2400)__step();if(__down)__target.fall.y=-__down;window.__held=1/60;return{flown:n/60,struck:__weapon.strike?.target===__target,destroyed:__target.destroyed}})()'); if (!hit.struck || !hit.destroyed) fail(name, JSON.stringify(hit));
+        for (const [i, t] of HOLD.entries()) { const v = await snap(i, i ? `while(__held<${t}-1/120){__step();__held+=1/60}` : 'r.view.draw({dt:0,elapsed:1,flight:f,camera:r.camera,stepped:false,lag:0,hitFlash:0})'); if (!v.following) fail(name, `the hold ended by ${t} s`); if (i === 2 || i === 5) await time(`${name} ${t}s`); }
+        const seconds = await g.run('(()=>{while(r.followingMunition&&__held<9){__step();__held+=1/60}return __held})()'); if (Math.abs(seconds - 4) > .05) fail(name, `held for ${seconds} s`); frames.push({ held: +seconds.toFixed(2) });
+      }
+    }
+  } catch (e) { fail(name, String(e.stack || e).slice(0, 700)); }
+  const late = await g.run('range.renderer.info.programs.length') - built; if (late > 0) fail(name, `${late} shaders built late`); console.log(name, JSON.stringify(frames)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
+}
+const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); if (errors.length) fail('console', errors.slice(0, 6).join('\n')); report.errors = errors; writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); await g.close();
+console.log(failed ? 'FAIL the fight in the page' : 'PASS the fight in the page'); process.exit(failed ? 1 : 0);

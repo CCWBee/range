@@ -1,0 +1,74 @@
+// The fight as the rebuilt picture draws it, without a browser: the real models, smoke tables and simulation, and what each
+// weapon and each kill puts into the scenes. Shaders are compiled when given a validator.
+//   node tools/test_fight.mjs [path/to/glslang]        (chained from test_flight.mjs)
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)), kept = [globalThis.fetch, globalThis.createImageBitmap], bytes = {};
+globalThis.fetch = async (u) => { const b = readFileSync(fileURLToPath(u)); bytes[path.basename(fileURLToPath(u))] = b.length; return { ok: true, blob: async () => ({}), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b) }; }; globalThis.createImageBitmap = async () => ({ width: 4, height: 4 });
+const THREE = await import('../vendor/three.module.js'), { loadFight } = await import('../rebuild/game/fight.js'), { openLibrary } = await import('../rebuild/game/library.js'), { Airframe } = await import('../rebuild/game/airframe.js');
+const { Jet, loadKit } = await import('../rebuild/picture/jet.js'), { Flight, groundHeight } = await import('../physics.js'), { Sim } = await import('../src/sim.js'), { Effects } = await import('../src/effects.js'), { Engagement } = await import('../src/engagement.js');
+const { shared, SEA } = await import('../rebuild/picture/glsl.js'); const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); shared.pixel.value = 2 * Math.tan(27 * Math.PI / 180) / 1080;
+const library = await openLibrary(), kit = await loadKit(new URL('../rebuild/picture/data/', import.meta.url).href, 'jet'), sheets = { a: { value: {} }, b: { value: {} } };
+
+async function world(phone = false) {
+  const scene = new THREE.Scene(), followed = new Set(), picture = { renderer: { initTexture() {} }, scene, aloft: new THREE.Scene(), points: new THREE.Scene(), textures: [], finish: { add(o) { o.traverse((m) => m.isMesh && followed.add(m)); } }, jet: null, blasts: { mesh: { material: { uniforms: sheets } } } };
+  picture.jet = new Jet(scene, picture.aloft, { kit, skin: {} }); const fight = await loadFight(picture, { phone }); const hidden = new THREE.Scene(), effects = new Effects(library, hidden, new THREE.PlaneGeometry(1, 1), null), aircraft = new Airframe(picture.jet), engagement = new Engagement(library, hidden, effects, aircraft, null), flight = new Flight(), sim = new Sim(), camera = new THREE.PerspectiveCamera(54, 16 / 9, 1.2, 95000);
+  fight.reset(); effects.reset(); engagement.reset(); fight.begin({ effects, engagement, flight, aircraft }); flight.reset(); flight.position.set(0, 1500, 4000); flight.velocity.set(0, 0, -200); flight.onGround = flight.grounded = false; flight.gear = false; flight.gearPosition = 0; flight.airborneTime = 30; flight.throttle = flight.spool = .8;
+  const w = { picture, fight, effects, engagement, flight, aircraft, sim, camera, followed, clock: 0, firing: false, look: null };
+  w.frame = (dt = 1 / 60, stepped = true) => {
+    if (stepped) { sim.advance(dt, { flight, engagement, effects, aim: { active: false }, instructor: { update: () => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }) }, commands: () => ({}), firing: () => w.firing }); }
+    sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs); if (stepped) effects.draw(dt, flight, null);
+    if (w.look) { camera.position.copy(w.look.position).add(V3(25, 8, 30)); camera.lookAt(w.look.position); } camera.updateMatrixWorld(true); aircraft.update(0, flight); w.clock += dt;
+    fight.frame({ stepped, lag: 0, hitFlash: effects.hitFlash }); fight.update({ flight, camera, dt, clock: w.clock }); sim.restore(flight);
+  };
+  w.run = (seconds) => { for (let i = 0; i < seconds * 60; i++) w.frame(); }; return w;
+}
+const seen = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }, count = (w) => ({ smoke: w.fight.smoke.geometry.instanceCount, flames: w.fight.flames.geometry.instanceCount, glints: w.fight.glints.geometry.instanceCount });
+const finite = (w) => { for (const d of [w.fight.smoke, w.fight.flames, w.fight.glints]) for (const a of Object.values(d.at)) for (let i = 0; i < d.geometry.instanceCount * 4; i++) assert(Number.isFinite(a.array[i])); };
+
+for (const phone of [false, true]) {
+  const w = await world(phone), { fight, engagement, effects, flight } = w, objects = () => { let n = 0; for (const s of [w.picture.scene, w.picture.aloft, w.picture.points]) s.traverse((o) => { if (o.isMesh) n++; }); return n; };
+  w.look = engagement.airTargets[0]; w.frame(); const made = objects(), report = {};
+  for (const t of engagement.airTargets) {
+    const e = fight.enemies[t.route.asset], sizes = {}; assert(e, t.name); w.look = t;
+    for (const level of Object.keys(e.levels)) { const box = new THREE.Box3(); for (const g of Object.values(e.levels[level].pieces)) { g.visible = true; g.quaternion.identity(); } e.root.position.set(0, 0, 0); e.root.quaternion.identity(); e.root.updateMatrixWorld(true); box.setFromObject(e.levels[level].body); sizes[level] = box.max.x - box.min.x; }
+    for (const s of Object.values(sizes)) assert(Math.abs(s - sizes.far) < .06 * sizes.far, `${t.name} is one size at every level: ${JSON.stringify(sizes)}`); w.frame(); assert(seen(e.root) && e.root.position.distanceTo(t.position) < 3); assert(e.stems.length >= 4); report[t.route.asset] = +sizes.far.toFixed(1);
+    if (phone) assert(!e.levels.near); w.camera.position.copy(t.position).add(V3(4000, 0, 0)); e.update(t, w.camera, 0, false); assert.equal(e.shown, 'far'); e.update(t, w.camera, 0, true); assert.notEqual(e.shown, 'far', 'one that is hit can come apart');
+  }
+  pass(`${phone ? 'phone' : 'desktop'}: the three aircraft stand where the simulation has them, whole at every level`, report);
+
+  // The gun, a missile, and a bomb each show from the moment they go. This is what fails where a weapon does not fire.
+  const tracers = () => { const { tint, tail } = fight.glints.at; let n = 0; for (let i = 0; i < count(w).glints; i++) if (tint.array[i * 4] > 2.2 && Math.hypot(...tail.array.slice(i * 4, i * 4 + 3)) > 5) n++; return n; }; w.look = flight; w.frame(); assert.equal(tracers(), 0); w.firing = true; w.run(.3); assert(effects.shots.length > 2 && tracers() >= effects.shots.length - 1, 'every round in the air is drawn'); w.firing = false; w.run(3.2); assert.equal(effects.shots.length, 0);
+  assert(effects.dropBomb(flight, w.aircraft)); w.frame(); assert.equal(fight.bodies.bombs.filter(seen).length, 1); assert(fight.bodies.bombs[0].position.distanceTo(effects.bombs[0].position) < 4);
+  const mig = engagement.airTargets[0], seeker = engagement.seeker; flight.position.copy(mig.position).add(V3(0, 0, 900)); Object.assign(seeker, { enabled: true, warm: 1, dwell: 1, locked: true, target: mig }); assert(engagement.launch(flight)); w.look = engagement.missiles[0]; w.run(.5); assert.equal(fight.bodies.missiles.filter(seen).length, 1); assert(count(w).flames > 0 && count(w).smoke > 0 && fight.smoke.live.length > 4, 'a burning motor and its trail'); finite(w);
+
+  // A kill of each: it burns, chars, sheds parts that are drawn, and is whole again afterwards.
+  for (const t of engagement.airTargets) {
+    const e = fight.enemies[t.route.asset]; w.look = t; w.run(.1); effects.detonate('missile', t.position.clone(), t); effects.damage(t, 99, t.position); w.frame(); assert(t.lost.length > 0, `${t.name} loses a part`); const out = Object.values(e.loose).filter((g) => g.visible); assert.equal(out.length, t.lost.length); assert(fight.flashes.length > 0 && fight.sparks.length > 0);
+    for (const part of t.lost) { const g = Object.entries(e.levels[e.shown].pieces).find(([n]) => n.endsWith(part.name)); assert(!g[1].visible, 'what came off is gone from the aircraft'); }
+    w.run(1); const c = count(w); assert(c.flames >= 3 && c.smoke >= (phone ? 8 : 25), `${t.name} burns: ${JSON.stringify(c)}`); assert.equal(e.state.burnt.value, 1); finite(w);
+    const before = [fight.time, fight.smoke.live.length, fight.smoke.live[0].age]; w.frame(1 / 60, false); w.frame(1 / 60, false); assert.deepEqual([fight.time, fight.smoke.live.length, fight.smoke.live[0].age], before, 'a pause holds it still');
+    t.age = 44.99; w.run(.1); assert(!t.destroyed && e.state.burnt.value === 0 && Object.values(e.marks).every((m) => m.visible)); for (const g of Object.values(e.levels[e.shown].pieces).slice(0, 1)) assert(g.visible);
+  }
+  // On the ground and at sea.
+  const pad = effects.targets.find((t) => !t.ship), ship = effects.targets.find((t) => t.ship); w.look = pad; effects.detonate('paveway', pad.position.clone(), pad); w.run(2); const stand = fight.bodies.stands.find((s) => s.target === pad); assert(!seen(stand.whole) && seen(stand.wreck)); assert(count(w).flames >= 4 && fight.bodies.shards.some(seen)); assert(fight.smoke.live.some((s) => s.p.name === 'thrown earth' || s.p.name === 'hanging dust'));
+  fight.smoke.clear(); w.look = ship; effects.detonate('paveway', ship.position.clone().add(V3(60, 0, 0)).setY(SEA)); w.frame(); w.run(.2); assert(fight.smoke.live.some((s) => s.p.name === 'column'), 'water goes up'); effects.damage(ship, 99, ship.position); w.run(2); assert(seen(fight.bodies.stands.find((s) => s.target === ship).whole)); assert(count(w).flames >= 3);
+  assert.equal(objects(), made, 'nothing is made once the game runs'); const u = new Set(); w.picture.scene.traverse((o) => { if (o.isMesh && !o.material.depthWrite) u.add(o); }); assert(![...u].some((m) => w.followed.has(m)), 'a disc of blades is not followed as if it were solid');
+  fight.reset(); effects.reset(); engagement.reset(); w.look = flight; flight.position.set(0, 1500, 4000); w.frame(); const c = count(w); assert(c.smoke === 0 && c.flames === 0, `a new sortie is clean: ${JSON.stringify(c)}`); fight.off = true; w.frame(); assert(![fight.smoke, fight.flames, fight.glints].some((d) => d.mesh.visible)); assert(!w.picture.scene.children.some((o) => /mig|mi24|target|ship/.test(o.name) && o.visible));
+  pass(`${phone ? 'phone' : 'desktop'}: gun, missile, bomb, three kills, a vehicle and the ship are drawn, and a new sortie is clean`, { meshes: made });
+}
+{ // Rounds that strike the ground throw it up where they struck.
+  const w = await world(); w.look = w.flight; const g = groundHeight(-900, -3800); w.flight.position.set(-900, g + 120, -3300); w.flight.attitude.setFromEuler(new THREE.Euler(-.25, 0, 0)); w.flight.velocity.set(0, 0, -200).applyQuaternion(w.flight.attitude); w.frame(); w.firing = true; w.run(.2); w.firing = false; w.run(.45); const spurts = w.fight.smoke.live.filter((s) => s.p.name === 'spurt' || s.p.name === 'puff'); assert(spurts.length > 2); for (const s of spurts) assert(Math.abs(s.y - groundHeight(s.x, s.z)) < 2.5); pass('rounds spurt where they strike', { puffs: spurts.length });
+}
+{ const w = await world(), codes = new Map(); for (const s of [w.picture.scene, w.picture.aloft, w.picture.points]) s.traverse((o) => { if (o.isMesh && /BURNS|kindled|OCTAVES|pixelWide|charred|tail\.xyz/.test(o.material.fragmentShader + o.material.vertexShader)) codes.set(JSON.stringify(o.material.defines || {}) + o.material.fragmentShader, o.material); });
+  const back = []; for (const m of codes.values()) for (const q of (m.vertexShader + m.fragmentShader).matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) if (+q[1] >= +q[2]) back.push(q[0]); assert.deepEqual(back, [], 'no step runs from a high edge to a low one'); const tool = process.argv[2];
+  if (tool) { const dir = mkdtempSync(path.join(tmpdir(), 'fight-')); let k = 0; const start = '#version 300 es\nprecision highp float;precision highp int;\n#define texture2D texture\n', head = { vert: `${start}#define attribute in\n#define varying out\nuniform mat4 modelMatrix,modelViewMatrix,projectionMatrix,viewMatrix;uniform mat3 normalMatrix;uniform vec3 cameraPosition;in vec3 position,normal;in vec2 uv;\n`, frag: `${start}#define varying in\nlayout(location=0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\nuniform mat4 viewMatrix;uniform vec3 cameraPosition;\n` };
+    for (const m of codes.values()) for (const [ext, code] of [['vert', m.vertexShader], ['frag', m.fragmentShader]]) { const f = path.join(dir, `${k++}.${ext}`); writeFileSync(f, head[ext] + Object.entries(m.defines || {}).map(([n, v]) => `#define ${n} ${v}\n`).join('') + code); try { execFileSync(tool, [f], { encoding: 'utf8' }); } catch (e) { assert.fail(`${Object.keys(m.defines || {})} ${ext}\n${String(e.stdout).slice(0, 900)}`); } } }
+  pass(tool ? 'the shaders compile' : 'the shaders are made (not compiled without a validator)', { kinds: codes.size });
+}
+[globalThis.fetch, globalThis.createImageBitmap] = kept;

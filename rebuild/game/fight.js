@@ -1,27 +1,214 @@
-// What the fight looks like: tracers, missiles, bombs, bursts, fire, wrecks and what is flown at. Nothing of it is drawn yet;
-// the members below are the whole of what the view calls, and the simulation runs without any of them doing anything.
+// What the fight looks like: tracers, missiles, bombs, bursts, fire, wrecks and what is flown at.
 //
 // The simulation decides in `effects` and `engagement` and this only reads them:
-//   effects.shots, bombs, blasts, debris, targets, killEvents, playerWreck      engagement.airTargets, missiles
-// Each mesh in those lists lives in a scene that is never drawn; its position and turn are where the thing is.
-export async function loadFight(picture, { phone = false } = {}) { return new Fight(picture, { phone }); }
+//   effects.shots, bombs, blasts, debris, targets, playerWreck      engagement.airTargets, missiles
+// Each mesh in those lists lives in a scene that is never drawn; its position and turn are where the thing is. Models are in
+// enemies.js and bodies.js; smoke, flame and points of light in smoke.js. Everything is made in `loadFight`, before the
+// picture warms its shaders, and nothing afterwards.
+import * as THREE from '../../vendor/three.module.js';
+import { groundHeight } from '../../physics.js';
+import { SEA, seeded } from '../picture/glsl.js';
+import { Enemy, loadEnemies } from './enemies.js';
+import { Bodies, openThings } from './bodies.js';
+import { Flames, Glints, Smoke, loadSmoke } from './smoke.js';
+
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, NONE = V3();
+
+// Smoke that is laid as something goes, in the terms of smoke.json: along the path of a wreck, over a fire, behind a motor.
+const OILY = { shapes: [3, 4, 1], at: [.2, .1], life: [4.2, 6.6], size: [1.0, 5.6, 2.4], speed: [.5, .5], drag: .9, lift: 1.1, fall: 0, dark: [.024, .023, .024], fire: [5, .12], wear: .8, thick: 1.6 };
+const THIN = { shapes: [3, 4, 8], at: [.1, .1], life: [1.8, 2.8], size: [.55, 2.6, 1.1], speed: [.3, .2], drag: 1, lift: .3, fall: 0, dark: [.085, .083, .085], fire: [0, 1], wear: .85, thick: 1.0 };
+const COLUMN = { shapes: [3, 4, 1], at: [1.0, 1.6], life: [5, 8], size: [1.5, 8.5, 3.4], speed: [.8, 5.2], drag: .5, lift: 4.6, fall: 0, dark: [.022, .021, .022], fire: [1.6, .3], wear: .8, thick: 1.5 };
+const SCRAP = { shapes: [3, 8], at: [0, 0], life: [1.2, 2.2], size: [.3, 1.3, .8], speed: [.2, .2], drag: 1, lift: .4, fall: 0, dark: [.04, .038, .038], fire: [2, .08], wear: .9, thick: 1.1 };
+const TYRE = { shapes: [8, 7], at: [.3, .2], life: [.8, 1.5], size: [.5, 2.4, .6], speed: [1.6, .8], drag: 1.6, lift: .3, fall: 0, dark: [.34, .35, .37], fire: [0, 1], wear: .95, thick: .7 };
+// A burst in the air: fire thrown every way, black smoke through it, and no ground under it.
+const AIR = { lasts: 6, parts: [
+  { name: 'fireball', shapes: [0, 1, 2], count: 13, at: [1.6, .4], when: [0, .12], life: [.8, 1.7], size: [1.5, 6.0, .28], speed: [12, 9], drag: 2.6, lift: 1.5, fall: 0, dark: [.03, .027, .025], fire: [30, .22], wear: .8, thick: 1.9 },
+  { name: 'smoke', shapes: [3, 4, 1], count: 15, at: [2.0, .6], when: [.05, .5], life: [2.6, 4.6], size: [2.0, 7.5, 1.0], speed: [7, 5], drag: 1.3, lift: 1.0, fall: 0, dark: [.024, .022, .023], fire: [6, .22], wear: .85, thick: 1.7 },
+] };
+
+export async function loadFight(picture, { phone = false } = {}) {
+  const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fight') === 'off';
+  // With no graphics card behind the picture there is nothing to draw to, and the simulation wants none of this.
+  if (!picture.renderer || off) return new Fight(picture, { phone });
+  const [enemies, things, info] = await Promise.all([loadEnemies(picture.renderer, { phone, textures: picture.textures }), openThings(), loadSmoke(new URL('../shared/ground/', import.meta.url).href)]);
+  return new Fight(picture, { phone, enemies, things, info: { ...info, blasts: { ...info.blasts, air: AIR } } });
+}
 
 export class Fight {
   // Solid things go into `picture.scene`, smoke and flame into `picture.aloft`, small lamps into `picture.points`. Whatever
   // moves as a body is also given to `picture.finish.add(object, { moves: true })`.
-  constructor(picture, { phone }) { this.picture = picture; this.phone = phone; this.game = null; this.now = { stepped: false, lag: 0, hitFlash: 0 }; }
+  constructor(picture, { phone = false, enemies = null, things = null, info = null }) {
+    this.picture = picture; this.phone = phone; this.game = null; this.now = { stepped: false, lag: 0, hitFlash: 0 }; this.time = 0; this.off = false; // `off` hides all of it and forgets nothing, to time a frame with and without
+    this.drawing = !!enemies; if (!this.drawing) return;
+    const finish = picture.plainly ? null : picture.finish; this.models = enemies;
+    this.enemies = Object.fromEntries(Object.entries(enemies).map(([asset, model]) => [asset, new Enemy(picture.scene, model, { finish })])); this.bodies = new Bodies(picture, things, { phone });
+    this.smoke = new Smoke(picture.aloft, info, { most: phone ? 130 : 420, share: phone ? .38 : 1 }); this.flames = new Flames(picture.aloft, { most: phone ? 40 : 96, octaves: phone ? 2 : 3 }); this.glints = new Glints(picture.points, { most: phone ? 180 : 420 });
+    this.dice = seeded(23); this.sparks = []; this.flashes = []; this.rounds = []; this.trails = new Map(); this.known = new WeakSet(); this.a = V3(); this.b = V3(); this.c = V3(); this.touching = true;
+  }
 
   // Once, when the simulation exists: { effects, engagement, flight, aircraft }.
-  begin(game) { this.game = game; }
+  begin(game) {
+    this.game = game; if (!this.drawing) return; this.bodies.begin(game.effects.targets);
+    for (const t of game.engagement.airTargets) this.enemies[t.route.asset]?.mark(t.mesh);
+  }
   // A new sortie, or a staged view: whatever is left in the air goes. It comes just before the simulation's own reset, and once before `begin`.
-  reset() {}
+  reset() {
+    if (!this.drawing) return; this.smoke.clear(); this.sparks.length = this.flashes.length = this.rounds.length = 0; this.trails.clear(); this.touching = true; this.bodies.hide(); for (const e of Object.values(this.enemies)) e.hide();
+  }
   // First in every frame. `lag` is the seconds between the moment drawn and the last step; positions are already set back by it.
   frame(now) { this.now = now; }
+
+  // ---- what has just happened ------------------------------------------------------------------------
+  // How high something is over the ground or the sea, and which of them it is.
+  under(p) { const g = groundHeight(p.x, p.z), wet = g < SEA; return { wet, floor: wet ? SEA : g, high: p.y - (wet ? SEA : g) }; }
+  spray(at, n, speed, carry = NONE, life = 1) {
+    const r = this.dice, most = this.phone ? 60 : 170; for (let i = 0; i < n * (this.phone ? .4 : 1) && this.sparks.length < most; i++) { const a = r() * 6.283, u = r() * 2 - .7, w = Math.sqrt(Math.max(0, 1 - u * u)), v = speed * (.35 + .65 * r()); this.sparks.push({ x: at.x, y: at.y, z: at.z, vx: Math.cos(a) * w * v + carry.x, vy: u * v + carry.y, vz: Math.sin(a) * w * v + carry.z, age: 0, life: life * (.4 + .9 * r()) }); }
+  }
+  // The same moment often brings two bursts, the weapon's and what it hit; the larger one is drawn.
+  bursts(blasts, targets) {
+    const fresh = blasts.filter((b) => !this.known.has(b)); for (const b of fresh) this.known.add(b); const drawn = [];
+    for (const b of fresh.sort((p, q) => q.strength - p.strength)) if (!drawn.some((d) => d.position.distanceTo(b.position) < 12)) { drawn.push(b); this.burst(b, targets); }
+  }
+  burst(b, targets) {
+    const { wet, floor, high } = this.under(b.position), near = high < 12, k = Math.sqrt(b.strength), at = b.position.clone(); let flash = 1;
+    const struck = near && targets.find((t) => t.destroyed && t.position.distanceTo(at) < (t.ship ? 40 : 14)), foot = V3(at.x, floor, at.z);
+    if (near && wet && !struck?.ship) { this.smoke.burst('water', foot, { scale: k * .9 }); flash = .45; }
+    else if (near && !wet) {
+      this.smoke.burst('soil', foot, { scale: k, floor }); if (struck || b.strength > 1) this.smoke.burst('fuel', foot, { of: ['fireball', 'oily smoke'], until: 1.3, scale: k * .85, foot, kindled: 6, floor });
+    } else this.smoke.burst('air', at, { scale: k * (struck?.ship ? 1.2 : .82), carry: b.velocity, hold: .55, foot: null, floor: near ? floor : -Infinity });
+    this.flashes.push({ at, carry: b.velocity.clone(), age: 0, size: 15 * k, power: flash }); this.spray(at, 34 * b.strength + 6, 34 * k, b.velocity.clone().multiplyScalar(.85), 1.1);
+  }
+  // Rounds that are gone since the last frame, and were not old, have hit something where they were last.
+  impacts({ shots }, air) {
+    for (const s of this.rounds) if (!shots.includes(s) && s.age < 2.95) {
+      const { wet, floor, high } = this.under(s.position); if (high < 2) { this.smoke.burst('gun', V3(s.position.x, floor, s.position.z), { scale: 1.25, thin: .9, of: wet ? ['spurt', 'puff'] : null }); continue; }
+      const t = air.find((o) => o.position.distanceTo(s.position) < 40); this.spray(s.position, 7, 16, t ? (t.destroyed ? t.fall : t.velocity) : NONE, .5); this.flashes.push({ at: s.position.clone(), carry: t ? t.velocity.clone() : NONE, age: .03, size: 1.6, power: .5 });
+    }
+    this.rounds.length = 0; for (const s of shots) this.rounds.push(s);
+  }
+
+  // ---- what goes on burning --------------------------------------------------------------------------
+  // Smoke laid along the way something has come since the last frame, in lengths that meet end to end at any speed.
+  trail(key, part, at, dt, { every = .05, scale = 1, carry = NONE, foot = null, kindled = 0, thick = part.thick, floor = -Infinity } = {}) {
+    let t = this.trails.get(key); if (!t) { this.trails.set(key, t = { last: at.clone(), run: 0, used: this.time }); return; }
+    t.used = this.time; if (!(dt > 0)) return; t.run += dt; const gap = this.phone ? every * 2.4 : every; if (t.run < gap) return;
+    const n = Math.min(6, Math.floor(t.run / gap)), way = this.c.copy(at).sub(t.last); t.run -= n * gap; if (way.length() > 300) { t.last.copy(at); return; }
+    const half = way.length() / n / 2, lay = half > scale * part.size[0] * .35 ? way.clone().multiplyScalar(.62 / n).toArray() : null;
+    for (let i = 0; i < n; i++) this.smoke.puff(part, this.b.copy(t.last).addScaledVector(way, (i + .5) / n), { scale, lay, carry, foot, kindled, thick, floor }); t.last.copy(at);
+  }
+  // Flames torn back off something moving: `at` in the world, `flow` the air past it, `size` about the width of the fire.
+  torn(at, flow, size, seed, { strength = 1, white = 0, long = 1, tongues = 2 } = {}) {
+    const v = flow.length(), back = v > 1 ? 1 / v : 0, reach = size * (1.7 + Math.min(3.6, v * .022)) * long, sway = Math.min(1, v / 60);
+    for (let i = 0; i < tongues; i++) {
+      const s = seed + i * 1.7, w = size * (.62 - .12 * i), beat = .86 + .14 * Math.sin(this.time * (9 + i * 3.1) + s * 4), k = reach * beat * (1 - .28 * i);
+      this.flames.add(at.x + Math.sin(s * 5) * size * .16 * i, at.y + Math.cos(s * 7) * size * .16 * i, at.z, w, flow.x * back * k * sway + .3 * size * Math.sin(s + this.time * 3), flow.y * back * k * sway + k * (1 - sway * .82), flow.z * back * k * sway + .3 * size * Math.cos(s * 2 + this.time * 2.6), { seed: s, strength: strength * (1 - .12 * i), white, quick: 1.5 + sway * 2.2 });
+    }
+  }
+  // A fire on the ground or a deck: tongues of several heights from one bed, leaning with the wind, and its column of smoke.
+  hearth(key, at, size, dt, { strength = 1, seed = 0, floor = -Infinity, smoke = true, tongues = this.phone ? 4 : 7 } = {}) {
+    for (let i = 0; i < tongues; i++) {
+      const s = seed + i * 2.13, a = i * 2.39996 + seed, r = size * .62 * Math.sqrt(i / tongues), beat = .78 + .22 * Math.sin(this.time * (5 + 1.3 * (i % 4)) + s * 3) * Math.sin(this.time * 2.3 + s), high = size * (2.7 - 1.3 * i / tongues) * beat * (.45 + .55 * strength);
+      this.flames.add(at.x + Math.cos(a) * r, at.y - size * .06, at.z + Math.sin(a) * r, size * (.62 - .2 * i / tongues), high * .10, high, -high * .24, { seed: s, strength: Math.min(1.05, .35 + .7 * strength), quick: 1.35 });
+    }
+    this.glints.add(at.x, at.y + size * .9, at.z, size * 4.2, .10 * strength, .042 * strength, .010 * strength, { halo: 1 });
+    if (smoke) this.column(key, at, size, dt, { floor, foot: at.clone(), kindled: 5 * strength });
+  }
+  column(key, at, size, dt, { floor = -Infinity, foot = null, kindled = 0, thin = 1 } = {}) {
+    let t = this.trails.get(key); if (!t) this.trails.set(key, t = { last: at.clone(), run: 0, used: this.time }); t.used = this.time; t.run += dt; const every = (this.phone ? .34 : .15) / thin;
+    while (t.run >= every) { t.run -= every; const a = this.dice() * 6.283, r = Math.sqrt(this.dice()) * .7; this.smoke.puff(COLUMN, at, { away: [Math.cos(a) * r, Math.sin(a) * r], push: .7 + .5 * this.dice(), scale: size * .52, foot, kindled, floor, thick: COLUMN.thick * (thin < 1 ? .7 : 1) }); }
+  }
+
+  // An aircraft that is hurt, falling or down, with its fires where its model says it burns.
+  burning(t, enemy, dt) {
+    const { fires } = enemy.manifest.attachments, { death } = t.route, size = 1.15 * death.flame + .35, blaze = enemy.state.blaze.value; blaze.w = 0; if (!t.mesh.visible) return;
+    const spot = (i, o) => o.fromArray(fires[i % fires.length]).applyQuaternion(t.mesh.quaternion).add(t.mesh.position);
+    if (!t.destroyed) {
+      if (t.hp >= t.maxHp * .5) return; const at = spot(fires.length - 1, this.a);
+      this.torn(at, this.b.copy(t.velocity).negate(), size * .55, 3, { strength: .8 }); this.trail(t, THIN, at, dt, { scale: size * 1.15, carry: t.velocity.clone().multiplyScalar(.12) }); blaze.set(at.x, at.y, at.z, 1.2); return;
+    }
+    if (t.impacted) { const { floor } = this.under(t.position), at = this.a.copy(t.position).setY(floor + .1), k = clamp(1.25 - t.age * .02, .3, 1); this.hearth(t, at, size * 1.7, dt, { strength: k, floor }); blaze.set(at.x, at.y + 1.5, at.z, 5 * k); return; }
+    const flow = V3().copy(t.fall).negate(), n = Math.min(fires.length, 3), grown = clamp(t.age / .5, .3, 1);
+    for (let i = 0; i < n; i++) this.torn(spot(i, this.a), flow, size * (i ? .72 : 1.05) * grown, i * 2.9, { tongues: this.phone ? 1 : i ? 2 : 3 });
+    const at = spot(0, this.a); this.trail(t, OILY, at, dt, { every: .045, scale: size * .95, carry: t.fall.clone().multiplyScalar(.2) }); this.glints.add(at.x, at.y, at.z, size * 5, .16, .06, .012);
+    blaze.set(at.x, at.y + size * .4, at.z, 4.5 * size + 60 * Math.exp(-t.age * 9));
+  }
+
   // Before the solid scene is drawn. `clock` runs on while the game is paused; `now.stepped` says whether it did.
-  update({ flight, camera, dt, clock }) {}
+  update({ flight, camera, dt }) {
+    if (!this.drawing || !camera || !this.game) return; const { effects, engagement } = this.game, { lag } = this.now, on = this.now.stepped ? dt : 0, { smoke, flames, glints } = this; this.time += on;
+    if (!smoke.ready && this.picture.blasts) { const { a, b } = this.picture.blasts.mesh.material.uniforms; smoke.sheets(a.value, b.value); }
+    if (this.off) { for (const o of [smoke.mesh, flames.mesh, glints.mesh]) o.visible = false; this.bodies.hide(true); for (const e of Object.values(this.enemies)) for (const g of [e.root, ...Object.values(e.loose)]) g.visible = false; return; }
+    smoke.step(on); flames.begin(this.time); glints.begin(); this.bursts(effects.blasts, effects.targets); this.impacts(effects, engagement.airTargets);
+
+    for (const t of engagement.airTargets) { const e = this.enemies[t.route.asset]; if (!e) continue; e.update(t, camera, on, t.destroyed); this.burning(t, e, on); if (!t.destroyed && t.mesh.visible) this.lamps(t, e); }
+    this.bodies.update(this.game, lag, on);
+    effects.targets.forEach((t, i) => {
+      const lit = this.bodies.lit(t); for (const l of lit) l.w = 0; if (!t.destroyed) return;
+      if (t.ship) { const k = clamp(t.sinkTime / 1.2, .2, 1); [[0, 3.4, -14, 2.2], [1, 3, 1, 1.6], [0, 7.5, 16, 1.9]].slice(0, this.phone ? 2 : 3).forEach(([x, y, z, s], j) => this.hearth(`ship${j}`, this.a.set(x, y, z).applyQuaternion(t.mesh.quaternion).add(t.mesh.position), s, on, { strength: k, seed: j * 3, smoke: j !== 1, tongues: this.phone ? 3 : 5 })); for (const l of lit) l.set(t.mesh.position.x, t.mesh.position.y + 6, t.mesh.position.z - 12, 9); return; }
+      const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .5; if (k > .12) { this.hearth(t, at, 1.9, on, { strength: k, seed: i, floor: t.position.y }); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 7 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
+    });
+    this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
+    for (const [key, t] of this.trails) if (this.time - t.used > 1) this.trails.delete(key);
+    smoke.place(camera); flames.end(camera); glints.end();
+  }
+
+  // Lamps on the wings and tail, and the beacons, which wink.
+  lamps(t, e) {
+    const { wingtip_lights: tips = [], tail_light: tail, beacons = [] } = e.manifest.attachments, put = (p, r, g, b, k, wide = .10) => { const o = this.a.fromArray(p).applyQuaternion(t.mesh.quaternion).add(t.mesh.position); this.glints.add(o.x, o.y, o.z, wide * 3, r * k, g * k, b * k, { least: 1.6 }); };
+    tips.forEach((p) => (p[0] > 0 ? put(p, .1, 1, .35, .5) : put(p, 1, .08, .04, .55))); if (tail) put(tail, 1, .9, .75, .4);
+    const wink = (this.time * .9 + t.route.phase) % 1; beacons.forEach((p, i) => { const k = Math.exp(-(((wink + i * .5) % 1) * 9)); if (k > .03) put(p, 1, .12, .06, 1.6 * k, .18); });
+  }
+  // Parts and scraps thrown off, burning for as long as they do.
+  loose(debris, lag, dt) {
+    for (const e of Object.values(this.enemies)) for (const g of Object.values(e.loose)) g.visible = false;
+    for (const p of debris) {
+      const at = this.a.copy(p.mesh.position).addScaledVector(p.velocity, -lag), part = p.mesh.userData.breakaway;
+      if (part) for (const e of Object.values(this.enemies)) { const g = e.loose[p.mesh.name]; if (g) { g.visible = true; g.position.copy(at); g.quaternion.copy(p.mesh.quaternion); } }
+      if (!(p.burn > 0)) continue; const size = part ? .85 : .34 * p.mesh.scale.x; this.torn(at, this.b.copy(p.velocity).negate(), size, p.spin.x, { tongues: part && !this.phone ? 2 : 1, strength: Math.min(1, p.burn) }); this.trail(p, SCRAP, at, dt, { every: .06, scale: part ? 2 : 1, carry: p.velocity.clone().multiplyScalar(.15) });
+    }
+  }
+  weapons(missiles, shots, lag, dt, flight) {
+    const puff = this.smoke.info.blasts.missile.parts.find((p) => p.every);
+    for (const m of missiles) {
+      const way = this.b.copy(m.velocity).normalize(), at = V3().copy(m.position).addScaledVector(way, -1.45), lit = m.age < 6;
+      if (!this.trails.has(m)) { this.flashes.push({ at: at.clone(), carry: m.velocity.clone(), age: .02, size: 3, power: .6 }); for (let i = 0; i < 5; i++) this.smoke.puff(THIN, at, { scale: 1.5, carry: m.velocity.clone().multiplyScalar(.5 - i * .09), hold: 2, wait: i * .02 }); }
+      if (!lit) continue; const k = m.age < 1.5 ? 1 : .7, back = way.clone().multiplyScalar(-1), beat = .9 + .1 * Math.sin(this.time * 71);
+      this.flames.add(at.x, at.y, at.z, .26 * k, back.x * 3.4 * k * beat, back.y * 3.4 * k * beat, back.z * 3.4 * k * beat, { seed: 1, strength: 1.1, white: .75, quick: 7 }); this.glints.add(at.x + back.x * .5, at.y + back.y * .5, at.z + back.z * .5, 1.5 * k, 1.5 * k, .85 * k, .42 * k, { least: 2.2 });
+      this.trail(m, puff, at.addScaledVector(back, 1.6), dt, { every: .04, thick: 1.0 });
+    }
+    for (const s of shots) {
+      const x = s.position.x - s.velocity.x * lag, y = s.position.y - s.velocity.y * lag, z = s.position.z - s.velocity.z * lag, k = -.011 * Math.min(1, s.age / .011);
+      this.glints.add(x, y, z, .10, 2.3, 1.25, .45, { tail: [s.velocity.x * k, s.velocity.y * k, s.velocity.z * k], least: 1.0 });
+      if (s.age - lag < .03) { const v = flight.velocity; this.glints.add(x, y, z, 1.5, 1.7, 1.0, .42); this.torn(this.a.set(x, y, z), this.b.copy(s.velocity).sub(v), .42, s.velocity.x, { white: .3, long: .55, tongues: 1 }); }
+    }
+  }
+  // The player's own aircraft, once it is lost.
+  wreck(w, flight, dt) {
+    if (!w) return; const at = V3(0, .3, 2.4).applyQuaternion(flight.attitude).add(flight.position), { wet, floor, high } = this.under(flight.position), k = clamp(1.2 - w.age * .012, .35, 1);
+    if (high < 6 && w.velocity.length() < 25) { if (!wet) this.hearth(w, at.setY(floor + .1), 2.6, dt, { strength: k, floor }); else this.column(w, at.setY(SEA), 2, dt, { floor: SEA, thin: .6 }); return; }
+    this.torn(at, w.velocity.clone().negate(), 1.2, 5, { tongues: 3 }); this.trail(w, OILY, at, dt, { every: .045, scale: 1.1, carry: w.velocity.clone().multiplyScalar(.2), floor });
+  }
+  // Rubber on the runway as the wheels meet it.
+  wheels(flight, dt) {
+    if (!dt) return; const down = flight.legs.some((l) => l.contact); if (down && !this.touching && Math.hypot(flight.velocity.x, flight.velocity.z) > 30 && !flight.crashed) for (const leg of flight.spec.gear.legs.slice(1)) { const at = V3(leg.x, 0, leg.z).applyQuaternion(flight.attitude).add(flight.position); at.y = groundHeight(at.x, at.z) + .2; for (let i = 0; i < 5; i++) this.smoke.puff(TYRE, at, { away: [this.dice() - .5, this.dice() - .5], wait: i * .03, carry: flight.velocity.clone().multiplyScalar(.12) }); }
+    this.touching = down;
+  }
+  // Flashes and sparks.
+  lights(dt, air) {
+    let n = 0; for (const f of this.flashes) {
+      const k = Math.exp(-f.age * 17) * f.power, s = f.size * (.55 + .45 * Math.min(1, f.age * 14)); if (k > .02) { this.glints.add(f.at.x, f.at.y, f.at.z, s, 5.2 * k, 3.3 * k, 1.5 * k); this.flashes[n++] = f; }
+      for (const t of air) { const l = this.enemies[t.route.asset]?.state.blaze.value; if (l && f.size > 6 && k > .05 && t.position.distanceTo(f.at) < 40) { l.set(f.at.x, f.at.y, f.at.z, Math.max(l.w, 70 * k)); } }
+      f.age += dt; f.at.addScaledVector(f.carry, dt);
+    } this.flashes.length = n; n = 0;
+    for (const s of this.sparks) {
+      if (dt) { s.age += dt; const slow = Math.exp(-dt * .5); s.vx *= slow; s.vy = s.vy * slow - 9.81 * dt; s.vz *= slow; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; } if (s.age >= s.life) continue; this.sparks[n++] = s;
+      const k = 1 - s.age / s.life, back = -.022; this.glints.add(s.x, s.y, s.z, .05, 2.2 * k, .95 * k * (.4 + .6 * k), .22 * k * k, { tail: [s.vx * back, s.vy * back, s.vz * back], least: .75 });
+    } this.sparks.length = n;
+  }
+
   // Between the solid scene and what hangs in the air, with the picture of distances in metres.
-  behind(depth, camera) {}
-  // A lost graphics context, and the awaited making again of what three.js does not send again by itself.
+  behind(depth) { if (this.drawing) { this.smoke.behind(depth); this.flames.behind(depth); } }
+  // Every picture and shape here is one three.js sends again by itself once the context is back.
   lost() {}
   async restore() {}
 }
