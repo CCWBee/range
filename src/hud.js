@@ -215,16 +215,18 @@ export class Hud {
     const el = this.el;
     const { forward } = flight.basis();
     const speed = flight.velocity.length();
+    // Once it is lost the readouts follow the wreck and not the moment it struck.
+    const wreck = flight.crashed ? effects.playerWreck : null, down = wreck?.velocity.length() || 0;
 
-    setText(el.speed, Math.round(flight.ias * 3.6));
+    setText(el.speed, Math.round((flight.crashed ? down : flight.ias) * 3.6));
     setText(el.alt, Math.max(0, Math.round(flight.position.y - JERSEY.seaLevel)));
     setText(el.throttle, Math.round(flight.throttle * 100));
     const heading = (Math.atan2(forward.x, -forward.z) * 180 / Math.PI + JERSEY.bearing + 360) % 360;
     setText(el.heading, Math.round(heading % 360).toString().padStart(3, '0'));
-    setText(el.load, flight.load.toFixed(1));
-    setText(el.aoa, Math.round(flight.alpha * 180 / Math.PI));
-    setText(el.vs, Math.round(flight.verticalSpeed));
-    setText(el.mach, flight.mach.toFixed(2));
+    setText(el.load, (flight.crashed ? 1 : flight.load).toFixed(1));
+    setText(el.aoa, flight.crashed ? 0 : Math.round(flight.alpha * 180 / Math.PI));
+    setText(el.vs, Math.round(flight.crashed ? wreck?.velocity.y || 0 : flight.verticalSpeed) || 0);
+    setText(el.mach, (flight.crashed ? down / 340 : flight.mach).toFixed(2));
 
     setText(el.gear, flight.gearPosition > 0.01 && flight.gearPosition < 0.99
       ? 'GEAR IN TRANSIT' : flight.gear ? 'GEAR DOWN' : 'GEAR UP');

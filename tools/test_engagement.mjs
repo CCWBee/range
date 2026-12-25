@@ -1,7 +1,7 @@
 // Behaviour checks for the connected sortie, independent of the graphics driver.
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { Flight, bombStep } from '../physics.js';
+import { Flight, bombStep, groundHeight } from '../physics.js';
 import { Instructor } from '../control.js';
 import { Input } from '../src/input.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
@@ -235,6 +235,17 @@ delete globalThis.window;delete globalThis.document;
   assert(effects.debris.length>0,'Detached debris should outlast the initial flash');
   assert(Number.isFinite(f.position.y)&&Number.isFinite(f.attitude.w));
   effects.reset();assert.equal(effects.playerWreck,null);
+  // How far it goes, on land and at sea, and what is left burning.
+  const fall=(x,z,y,v)=>{const g=airborne();effects.reset();g.position.set(x,y,z);g.velocity.set(v,-30,0);g.crash('impact');const from=g.position.clone(),seen=[];let first=0;
+    for(let i=0;i<1200;i++){effects.update(dt,g,null,i*dt);if(i===599)first=effects.fire.live.length;if(i%120===0)seen.push(Math.round(effects.playerWreck.velocity.length()));}
+    return{far:Math.hypot(g.position.x-from.x,g.position.z-from.z),y:g.position.y,burning:first,wreck:effects.playerWreck,up:Math.abs(g.basis().up.y),seen};};
+  const land=fall(-1000,-4200,groundHeight(-1000,-4200)+4,320),sea=fall(-9000,3000,JERSEY.seaLevel+4,300);
+  assert(groundHeight(-9000,3000)<JERSEY.seaLevel,'the second one is over the sea');
+  assert(land.far>60&&land.far<260&&land.wreck.velocity.length()<1,`stops within 260 m of a Mach 1 impact: ${land.far}, ${land.seen}`);
+  assert(land.burning>0&&land.up>.85,`and burns lying flat: ${land.burning}, ${land.up}`);
+  assert(sea.far<150&&sea.y<JERSEY.seaLevel-3,`stops sooner at sea and goes under: ${sea.far}, ${sea.y}`);
+  assert.equal(sea.burning,0,'with its fire out');
+  effects.reset();
   pass('player crash momentum, continued burning, debris and reset');
 }
 {
