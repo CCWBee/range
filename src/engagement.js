@@ -263,7 +263,8 @@ export class Engagement {
         visible?'WEAK HEAT SIGNAL. GET CLOSER OR FLY BEHIND THE TARGET.':inCone?'TARGET HIDDEN':'NO TARGET';
       if(target)s.direction.copy(target.position).sub(flight.position).normalize();
     }
-    // A destroyed target frees the designator for the next one.
+    // A destroyed target frees the designator for the next one, and is not still the chosen one when it comes back.
+    if(this.selected?.destroyed)this.selected=null;
     if(this.laser.active&&this.laser.target?.destroyed)this.laserOff();
     if(this.laser.active){
       const lost=flight.position.distanceTo(this.laser.point)>7000?'OUT OF RANGE':clearSight(flight.position,this.laser.point)?null:'TARGET HIDDEN';

@@ -10,6 +10,7 @@ import { Effects } from '../src/effects.js';
 import { Hud } from '../src/hud.js';
 import { Aircraft } from '../src/aircraft.js';
 import { JERSEY } from '../src/jersey.js';
+import { releaseBomb } from '../src/touch.js';
 
 const V3=(...v)=>new THREE.Vector3(...v), dt=1/120;
 const pass=(name,data={})=>console.log('PASS',name,JSON.stringify(data));
@@ -153,6 +154,15 @@ delete globalThis.window;delete globalThis.document;
   assert.equal(e.noticeTime,0,'and the notice that said it was on goes with it');
   e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
   assert(e.laser.active&&e.laser.target===next,'and one press designates the next target');
+  // A minute later it stands again, and it must not draw the laser away from what is aimed at now.
+  e.laserOff();dead.destroyed=false;dead.hp=dead.maxHp;
+  e.selected=dead;effects.detonate('paveway',dead.position,dead);e.update(dt,overhead,null);dead.destroyed=false;dead.hp=dead.maxHp;
+  e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
+  assert.equal(e.laser.target,next,'a target killed and back again is no longer the selected one');
+  // The phone has no key that selects, so its cap always asks for what is ahead.
+  e.laserOff();e.selected=dead;const load=effects.dropBomb;effects.dropBomb=()=>true;
+  releaseBomb(e,effects,Object.assign(overhead,{bombs:4}),{},{direction:next.position.clone().sub(overhead.position).normalize()});effects.dropBomb=load;
+  assert.equal(e.laser.target,next,'PAVEWAY on the phone takes the target ahead, not the last one designated');
   // A lost aircraft's seeker goes quiet and cannot be switched on again.
   const tones=[];e.audio={seeker:(on)=>tones.push(on)};
   e.toggleSeeker(overhead);e.update(dt,overhead,null);assert.equal(tones.at(-1),true);

@@ -119,6 +119,8 @@ export function releaseBomb(engagement, effects, flight, aircraft, aim) {
   // A laser that will not go on has said why. The bomb still falls, so the reason rides with its notice.
   let refused = '';
   if (flight.spec.designator && !engagement.laser.active) {
+    // No cap here selects a target, so one designated earlier must not hold the laser: what is ahead gets it.
+    engagement.selected = null;
     engagement.designate(flight, aim);
     if (!engagement.laser.active) refused = engagement.notice;
   }
