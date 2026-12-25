@@ -508,3 +508,4 @@ await import('./test_enemies.mjs');
 await import('./test_pace.mjs');
 await import('./test_game_view.mjs');
 await import('./test_fight.mjs');
+await import('./test_sortie.mjs');
