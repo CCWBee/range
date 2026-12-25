@@ -8,7 +8,7 @@ from numba import njit
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n2, fbm2, ridge2, r2, sst
-from picture_bays import masks, ROCCO
+from picture_bays import masks, moat, ROCCO
 
 SEA = -82.6; X0, Z0, SPAN = -7000.0, -14000.0, 20000.0
 N = 4097; STEP = SPAN / 4096
@@ -400,6 +400,7 @@ class World:
         s.open, bare, s.swell, s.strand, s.isle = masks(s.h, s.sd, s.rocky, SEA, X0, Z0, STEP)
         if not bays: s.open[:] = 0; bare[:] = 0; s.swell[:] = 1; s.strand[:] = 0; s.isle[:] = 0
         s.rocky = (s.rocky * (1 - bare)).astype('f4')
+        if bays: s.h, sunk = moat(s.h, s.sd, s.open, SEA, X0, Z0, STEP); s.strand = s.strand * (1 - sunk)
         # Where the low rock off the shore comes near the surface.
         reef = bake + '/reef.npy'
         if not os.path.exists(reef):
