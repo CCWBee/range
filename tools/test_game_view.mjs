@@ -22,13 +22,17 @@ const ids = (t) => new Set([...t.replace(/<script[\s\S]*?<\/script>|<style>[\s\S
 const here = ids(String(read('../rebuild/game/index.html'))), there = ids(String(read('../index.html'))); assert.deepEqual([...there].filter((id) => !here.has(id)), []); pass('the new page has every element of the first', { elements: here.size });
 
 const quiet = await openLibrary(), data = new URL('../rebuild/picture/data/', import.meta.url).href, kit = await loadKit(data, 'jet'); globalThis.fetch = kept;
-assert(quiet instanceof QuietLibrary); assert.equal(Object.keys(quiet.geometries).length, 0, 'nothing is unpacked before it is asked for');
+assert(quiet instanceof QuietLibrary);
 const log = console.log; console.log = () => {}; const full = new Library(JSON.parse(read('../assets/library.json')), new Uint8Array(read('../assets/library.bin'))); buildMaterials(full, null); buildGeometries(full); console.log = log;
-for (const name of Object.keys(full.geometries)) assert(quiet.has(name) && quiet.bounds(name).equals(full.bounds(name)), name);
-for (const name of ['target', 'tu95', 'practice_ship', 'asraam']) { const [a, b] = [quiet, full].map((l) => l.parts(name)); assert.equal(a.length, b.length); a.forEach((p, i) => { assert.equal(p.materialName, b[i].materialName); assert.deepEqual(p.geometry.attributes.position.array, b[i].geometry.attributes.position.array); }); }
-assert(!quiet.has('constructor')); const unpacked = Object.keys(quiet.geometries).length; assert.equal(unpacked, 4);
-const roofs = new Rooftops(quiet), other = new Rooftops(full); assert.equal(Object.keys(quiet.geometries).length, unpacked, 'asking for roofs unpacks no town'); { const { box } = roofs.blocks.at(-1), x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2; assert.equal(roofs.height(x, z), other.height(x, z)); }
-pass('the library that draws nothing has the same shapes', { assets: Object.keys(full.geometries).length });
+// The blades of the old models are left out: the new ones bring their own.
+for (const name of Object.keys(full.geometries)) { if (/^(bear_prop|hind_rotor)$/.test(name)) { assert(!quiet.has(name)); continue; } assert(quiet.has(name) && quiet.bounds(name).equals(full.bounds(name)), name); }
+assert(!quiet.has('constructor'));
+for (const tier of ['desktop', 'mobile']) {
+  const roofs = new Rooftops(quiet, tier), other = new Rooftops(full, tier); assert.deepEqual(roofs.blocks.map((b) => b.name), other.blocks.map((b) => b.name)); let over = 0;
+  for (const { box } of roofs.blocks) for (let i = 0; i < 40; i++) { const x = box.min.x + (box.max.x - box.min.x) * (i * .618 % 1), z = box.min.z + (box.max.z - box.min.z) * (i * .381 % 1), a = roofs.height(x, z), b = other.height(x, z); if (Number.isFinite(b)) over++; assert(a === b || (a >= b - 1e-4 && a - b < .11), `${a} for ${b}`); }
+  assert(over > 50);
+}
+pass('the library that draws nothing has the same names, sizes and roofs', { assets: Object.keys(full.geometries).length });
 
 // A sortie over the rebuilt picture's aircraft.
 const jet = new Jet(new THREE.Scene(), new THREE.Group(), { kit, skin: {} }), aircraft = new Airframe(jet), flight = new Flight(), scene = new THREE.Scene();

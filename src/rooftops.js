@@ -31,7 +31,9 @@ export class Rooftops {
   }
 
   // Every triangle raises the cells its outline covers, and their neighbours, to its highest corner.
+  // A library that brings the grids already made is spared the reading.
   read({ name, box }) {
+    const made = this.library.roofs?.(name); if (made) return made;
     const columns = Math.ceil((box.max.x - box.min.x) / CELL) + 3, rows = Math.ceil((box.max.z - box.min.z) / CELL) + 3;
     const tops = new Float32Array(columns * rows).fill(-Infinity);
     for (const { geometry } of this.library.parts(name)) {
