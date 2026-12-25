@@ -9,9 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { terrainHeight } from '../physics.js';
 import { shoreSample } from '../src/shore.js';
+import { OPEN_BAYS } from '../rebuild/picture/sea.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), given = process.argv[1]?.endsWith('test_bays.mjs') && process.argv[2], from = given ? path.resolve(given) : path.join(root, 'rebuild/picture');
-const SEA = -82.6, LOW = SEA - .6, N = 65, { bays, tower } = JSON.parse(readFileSync(path.join(root, 'tools/bays.json')));
+const SEA = -82.6, LOW = SEA - .6, N = 65, { bays, tower, deep, haven } = JSON.parse(readFileSync(path.join(root, 'tools/bays.json')));
 const inside = (p, x, z) => { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; return odd; };
 const off = (p, x, z) => { let best = Infinity; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[j], dx = p[i][0] - ax, dz = p[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / Math.max(1e-9, dx * dx + dz * dz))); best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz)); } return best; };
 const bayOf = (x, z) => Object.keys(bays).find((k) => inside(bays[k].edge, x, z));
@@ -27,7 +28,11 @@ function reason(x, z, e) {
   return null;
 }
 const wrong = {}, kept = {}; let seen = 0;
+// Before the walls of the big harbour nothing stands at all, not even sand; in the small one no pit is cut into the bed beside a pier.
+let slab = 0, pits = 0, bed = 0; const where = {}, fromPier = (x, z) => Math.min(...haven.piers.map((p) => off([p[0], p[1], p[0]], x, z)));
 const look = (what, x, z, y) => {
+  if (inside(deep.edge, x, z) && y > LOW) { slab++; where.slab = [Math.round(x), Math.round(z), +(y - SEA).toFixed(1)]; }
+  if (what !== 'block' && +what.slice(6) > 4 && inside(haven.edge, x, z) && fromPier(x, z) < 40) { bed++; if (y < SEA + .3) { pits++; where.pit = [Math.round(x), Math.round(z), +(y - SEA).toFixed(1)]; } }
   const bay = bayOf(x, z); if (!bay) return; const s = shoreSample(x, z), e = s.distance; if (s.land && e < 1e4) return; seen++;
   if (y < LOW || what !== 'block' && e < 200 && y < SEA + 3.0 - .025 * e) return;
   // The survey itself stands high along some of the shore, on the sea's side of the mapped line.
@@ -46,4 +51,8 @@ const file = path.join(from, 'data/rocks.bin'), r = existsSync(file) && readFile
 assert(tiles > 40 && seen > 1e5, `enough was read: ${tiles} tiles, ${seen} points`);
 console.log(`${Object.keys(wrong).length ? 'FAIL' : 'PASS'} no unmapped rock above low water in the three bays`, JSON.stringify({ tiles, points: seen, kept }), Object.keys(wrong).length ? JSON.stringify(wrong) : '');
 assert.deepEqual(wrong, {}, 'unmapped rock in an open bay');
+assert(bed > 100, `the bed by the piers was read: ${bed}`); console.log(`${slab || pits ? 'FAIL' : 'PASS'} deep water before the harbour walls, and a whole bed round the piers`, JSON.stringify({ slab, pits, bed, ...where })); assert(!slab && !pits, 'the ground by the harbour walls');
+// The sea is told where the bays are by a box each: it has to hold the whole of its bay.
+for (const [k, [x, z, a, b]] of Object.keys(bays).map((k, i) => [k, OPEN_BAYS[i]])) for (const [u, v] of bays[k].edge) assert(Math.abs(u - x) < a + 60 && Math.abs(v - z) < b + 60, `the sea's box for ${k} misses ${u}, ${v}`);
+console.log('PASS the sea knows the three bays');
 assert(kept.tower > 20 && kept[2957283] > 20 && kept[2957292] > 20, 'the mapped rocks are still there');

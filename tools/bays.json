@@ -1,5 +1,10 @@
 {"note": "The three open bays, in the page's own metres, x and z. Each edge runs along the land well behind the beach and then across the mouth. The ends are where the mapped coast turns out of the bay; how far a mouth bows out to sea is a choice. swell: what the openness of the shore map is multiplied by, up to 1: over 1 for a bay that faces the ocean, whose breakers reach further out. tower: La Rocco, which the map has standing in the bay with no outline for its rock.",
  "tower": [615, 1398],
+ "deep": {"note": "The deep water before the walls of St Helier's harbour, where the survey's box of sand would lay a beach against them. Nothing the map does not have may stand in it.",
+  "edge": [[2960, -5450], [3560, -5450], [3560, -5330], [3400, -5290], [3150, -5230], [2960, -5230]]},
+ "haven": {"note": "St Aubin's Harbour: its bed and the beach round it are laid level up to the piers, whose own middles these lines are. The walls are a landmark's.",
+  "edge": [[2095, -2500], [2203, -2625], [2222, -2645], [2315, -2560], [2350, -2505], [2330, -2468], [2235, -2418], [2120, -2412]],
+  "piers": [[[2132, -2509], [2208, -2602]], [[2220, -2632], [2302, -2558]]]},
  "bays": {
   "ouen": {"swell": 2.0, "edge": [[-3480, 1900], [-3620, 1700], [-3300, 1150], [-2500, 750], [-900, 450], [500, 450], [1300, 850], [1730, 1300], [1660, 1540], [1420, 1800], [900, 2150], [-900, 2100], [-2400, 2350], [-3200, 2500]]},
   "brelade": {"swell": 0.78, "edge": [[2650, -240], [2480, -200], [2350, -170], [2000, -400], [2000, -900], [2350, -1350], [2800, -1500], [3250, -1300], [3600, -1260], [3690, -1030], [3700, -900], [3560, -640], [3200, -360], [2900, -265]]},

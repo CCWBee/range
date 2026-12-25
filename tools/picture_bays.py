@@ -9,7 +9,7 @@ from picture_noise import n2
 
 # The corners, the swell let in and where the tower stands: tools/bays.json, which the tests read too.
 _d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bays.json')))
-BAYS = {k: v['edge'] for k, v in _d['bays'].items()}; SWELL = {k: v['swell'] for k, v in _d['bays'].items()}; ROCCO = tuple(map(float, _d['tower']))
+BAYS = {k: v['edge'] for k, v in _d['bays'].items()}; SWELL = {k: v['swell'] for k, v in _d['bays'].items()}; ROCCO = tuple(map(float, _d['tower'])); DEEP = _d['deep']['edge']; HAVEN, PIERS = _d['haven']['edge'], _d['haven']['piers']
 FADE = 250.0
 
 def sst(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -49,14 +49,33 @@ def masks(h, sd, rocky, sea, x0, z0, step):
     keep = np.maximum(keep, 1 - sst(70, 82, d))
     return open_, (open_ * (1 - keep) * (sd < -6)).astype('f4'), swell, (sst(.75, 1, open_) * (1 - rocky)).astype('f4'), (isle * open_).astype('f4')
 
-STAND_CLEAR = (2957283, 2957292)
+STAND_CLEAR = (2957283, 2957292); CASTLE = 2957292
+
+def haven(h, sd, sea, x0, z0, step):
+    """St Aubin's Harbour: the bed carried level up to the piers and on under them, with none of the broken rock the painter gives a
+    shore the map has no beach for. How far a place belongs to it comes back too."""
+    n = h.shape[0]; k = 1 - sst(8, 45, near(HAVEN, x0, z0, step, n)); m = np.full((n, n), 255, 'u1')
+    for p in PIERS: cv2.polylines(m, [np.round((np.array(p, 'f8') - [x0, z0]) / step * 16).astype('i4')], False, 0, 1, shift=4)
+    pier = 1 - sst(13, 24, cv2.distanceTransform(m, cv2.DIST_L2, 5) * step); bed = sea + 2.1 + .025 * np.minimum(sd, 0)
+    out = np.where(sd < 0, np.maximum(h, bed), h); out = out + (bed - out) * pier
+    return (h + (out - h) * k).astype('f4'), k.astype('f4')
+
+def skerry(sd, x0, z0, step):
+    """Where the castle's islet runs out along its breakwater to the Hermitage: bare rock down to the water, 0 to 1."""
+    n = sd.shape[0]; x = (x0 + np.arange(n) * step)[None]; return ((1 - sst(4, 26, near(outlines()[CASTLE][1], x0, z0, step, n))) * sst(3655, 3690, x)).astype('f4')
 
 def moat(h, sd, open_, sea, x0, z0, step):
-    """The ground with clear water round the two islets in the eastern bay that carry a fort. The survey lays a beach some 100 m wide
+    """The ground with clear water round the two islets in the eastern bay that carry a fort, and before the harbour walls. The survey lays a beach some 100 m wide
     round them as it does along the shore, which from the air was a slab several times the size of the mapped rock."""
-    n = h.shape[0]; every = outlines(); out = h.copy(); all_ = np.zeros((n, n), 'f4')
-    for i in STAND_CLEAR: d = near(every[i][1], x0, z0, step, n); all_ = np.maximum(all_, sst(14, 40, d) * (1 - sst(150, 200, d)))
-    k = (all_ * sst(.05, .35, open_) * (sd < 0)).astype('f4'); return np.minimum(out, out + (sea - 5 - out) * k).astype('f4'), k
+    n = h.shape[0]; every = outlines(); out = h.copy(); all_ = np.zeros((n, n), 'f4'); south = sst(3630, 3665, (x0 + np.arange(n) * step)[None])
+    for i in STAND_CLEAR:
+        d = near(every[i][1], x0, z0, step, n); k = sst(14, 40, d) * (1 - sst(150, 200, d))
+        # The castle has water on the harbour's side as well, close in along its breakwater.
+        if i == CASTLE: k = k + (sst(2, 20, d) * (1 - sst(150, 200, d)) - k) * south; castle = sst(14, 40, d)
+        else: k = k * sst(.05, .35, open_)
+        all_ = np.maximum(all_, k)
+    all_ = np.maximum(all_, (1 - sst(0, 60, near(DEEP, x0, z0, step, n))) * castle)
+    k = (all_ * (sd < 0)).astype('f4'); return np.minimum(out, out + (sea - 5 - out) * k).astype('f4'), k
 
 if __name__ == '__main__':
     os.environ.setdefault('NUMBA_CACHE_DIR', os.path.join(os.environ.get('TEMP', '/tmp'), 'picture_bays'))

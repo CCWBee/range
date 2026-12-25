@@ -81,7 +81,7 @@ def castle():
     x0, z0, x1, z1 = upper.buffer(17).bounds
     green = lambda x, z, up, y: up > .56 and y > 8
     heights(s, crag, (x0, z0, x1, z1), 2.5, 1.35, 3, green, levels=NEAR)
-    heights(s, crag, (x0, z0, x1, z1), 6.2, .9, 3, green, levels=AWAY)
+    heights(s, crag, (x0, z0, x1, z1), 8., .9, 3, green, levels=AWAY)
     top = lambda x, z: 25.2 + 1.6 * min(1, max(0, (z - 95) / 25))
     with s.only(NEAR):
         plain_wall(s, 'rubble', densify(simpler(ward, .7), 10, True), 12.5, top, 1.3, 'granite', .5, (.4, .75, 1.))
@@ -142,11 +142,12 @@ def hermitage():
 
     def rock(x, z):
         d = p.distance(Point(x, z))
-        return (12.6 - 1.7 * d if d else 13.2) - .03 * d * d, min(1., .5 + d / 8)
-    box = p.buffer(11).bounds
+        # Steep under the chapel, then lower shelves out to the tide.
+        return max((12.6 - 1.7 * d if d else 13.2) - .03 * d * d, 6.4 - .42 * d), min(1., .5 + d / 8)
+    box = p.buffer(17).bounds
     green = lambda x, z, up, y: up > .8 and y > 9
     heights(s, rock, box, 2.6, 1.5, 11, green, levels=NEAR)
-    heights(s, rock, box, 6., 1.2, 11, green, levels=AWAY)
+    heights(s, rock, box, 8., 1.2, 11, green, levels=AWAY)
     outline = s.outline(179261394, .1)
     c, (l, w), turn = seat(outline)
     s.walls('rubble', [place(c, turn, u, v) for u, v in ((-l / 2, -w / 2), (l / 2, -w / 2), (l / 2, w / 2), (-l / 2, w / 2))], 10.5, 15.8)
@@ -154,20 +155,30 @@ def hermitage():
     f = place((0, 0), turn, -1, 0)
     with s.only(NEAR):
         s.pane('dark', (c[0] + f[0] * l / 2, 14.4, c[1] + f[1] * l / 2), f, (.9, 1.8))
-    path = [(3590. - s.x, -5046. - s.z), (3640. - s.x, -5049. - s.z), (3700. - s.x, -5050. - s.z), (3745. - s.x, -5049. - s.z), (3790. - s.x, -5046. - s.z)]
+    # The breakwater on its mapped line: from the castle to the rock, and on beyond it to its head.
+    here = lambda *q: [(x - s.x, z - s.z) for x, z in q]
+    inner, outer = here((3588., -5043.), (3642., -5011.), (3677.5, -5000.5), (3767.5, -5027.), (3792., -5034.)), here((3818., -5040.5), (4096., -5117.))
     for levels, step in ((NEAR, 12), (AWAY, 60)):
         with s.only(levels):
-            q = densify(path, step)
-            strip(s, 'granite', q, (3.2, -3.), (2.4, 5.8))
-            strip(s, 'paving', q, (2.4, 5.8), (-1.4, 5.8))
-            strip(s, 'granite', q, (-1.4, 5.8), (-1.4, 6.9))
-            strip(s, 'coping', q, (-1.4, 6.9), (-2.5, 6.9))
-            strip(s, 'granite', q, (-2.5, 6.9), (-3.3, -3.))
+            for q in (densify(inner, step), densify(outer, step)):
+                strip(s, 'granite', q, (3.2, -3.), (2.4, 5.8))
+                strip(s, 'paving', q, (2.4, 5.8), (-1.4, 5.8))
+                strip(s, 'granite', q, (-1.4, 5.8), (-1.4, 6.9))
+                strip(s, 'coping', q, (-1.4, 6.9), (-2.5, 6.9))
+                strip(s, 'granite', q, (-2.5, 6.9), (-3.3, -3.))
+            # Its head: the end of the mass, and of the parapet on it.
+            a, b = (np.array(q) for q in outer)
+            t = (b - a) / np.hypot(*(b - a))
+            n = np.array([-t[1], t[0]])
+            for w, y0, y1 in (((3.2, -3.3), -3., 5.8), ((-1.4, -2.5), 5.8, 6.9)):
+                s.mesh('granite', [(*(b + n * u)[:1], y, (b + n * u)[1]) for u, y in ((w[0], y0), (w[1], y0), (w[1], y1), (w[0], y1))], [(0, 1, 2, 3)])
     s.clear(s.outline(179261394), 3)
-    s.leave_bare(0, 0, 24)
+    s.clear(here((3745., -5085.), (3850., -5085.), (3850., -4970.), (3745., -4970.)))
+    for x, r in ((0, 48), (-55, 34), (-100, 34)):
+        s.leave_bare(x, 12 if x else 0, r)
     s.flood((26., 3., -8.), (0., 11., 0.), 2600, 60)
-    s.sources += ['OpenStreetMap 179261394']
-    s.estimates += ['The height of the rock (13 m) and of the chapel, and the line and height of the breakwater, from photographs']
+    s.sources += ['OpenStreetMap 179261394, and the coastline 2957292 for the line of the breakwater']
+    s.estimates += ['The height of the rock (13 m) and of the chapel, and the height of the breakwater, from photographs']
     return s
 
 

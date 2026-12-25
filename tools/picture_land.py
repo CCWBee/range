@@ -8,7 +8,7 @@ from numba import njit
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n2, fbm2, ridge2, r2, sst
-from picture_bays import masks, moat, ROCCO
+from picture_bays import masks, moat, haven, skerry, ROCCO
 
 SEA = -82.6; X0, Z0, SPAN = -7000.0, -14000.0, 20000.0
 N = 4097; STEP = SPAN / 4096
@@ -400,7 +400,10 @@ class World:
         s.open, bare, s.swell, s.strand, s.isle = masks(s.h, s.sd, s.rocky, SEA, X0, Z0, STEP)
         if not bays: s.open[:] = 0; bare[:] = 0; s.swell[:] = 1; s.strand[:] = 0; s.isle[:] = 0
         s.rocky = (s.rocky * (1 - bare)).astype('f4')
-        if bays: s.h, sunk = moat(s.h, s.sd, s.open, SEA, X0, Z0, STEP); s.strand = s.strand * (1 - sunk)
+        if bays:
+            s.h, sunk = moat(s.h, s.sd, s.open, SEA, X0, Z0, STEP); s.strand = s.strand * (1 - sunk)
+            s.h, k = haven(s.h, s.sd, SEA, X0, Z0, STEP); s.rocky = s.rocky * (1 - k)
+            k = skerry(s.sd, X0, Z0, STEP); s.rocky = np.maximum(s.rocky, k); s.h = np.where(s.sd > 0, s.h - 2.6 * k * (1 - sst_np(4, 14, s.sd)), s.h).astype('f4')
         # Where the low rock off the shore comes near the surface.
         reef = bake + '/reef.npy'
         if not os.path.exists(reef):
@@ -418,6 +421,8 @@ class World:
         def field(q, kind, a):
             x, z = q[0][:, 0], q[0][:, 1]; off = np.hypot(max(-60 - x.mean(), 0, x.mean() - 620), max(-2250 - z.mean(), 0, z.mean() + 60))
             if kind in (1, 2) and CORE[0] < x.mean() < CORE[2] and CORE[1] < z.mean() < CORE[3]: return (q, 6, a)
+            # The Hermitage's islet is bare rock.
+            if kind == 6 and 3740 < x.mean() < 3840 and -5080 < z.mean() < -4980: return (q, 4, a)
             # The level ground behind the bay, where the range lies, is open moor and not farmed.
             if kind in (0, 1, 2) and -2600 < x.mean() < 640 and -430 < z.mean() < 1100: return (q, 4, a)
             return (q, 4 if kind == 3 and off < 620 or kind in (1, 2) and x.mean() < 0 and off < 95 else 1 if kind == 2 and off < 420 else kind, a)

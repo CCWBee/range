@@ -56,7 +56,7 @@ def build():
     tail = max(getattr(tail, 'geoms', [tail]), key=lambda g: g.area)
     ring = simpler([tuple(q) for q in main.exterior.coords[:-1]], .5)
     low = lambda x, z: max(s.land(x, z)[0] - 2, 40.)
-    for levels, step in ((NEAR, 6.5), (AWAY, 13.)):
+    for levels, step in ((NEAR, 6.5), (AWAY, 21.)):
         def bank(x, z):
             d = main.distance(Point(x, z))
             return (42.6 if d else 43.) - 1.05 * d - .016 * d * d, min(.9, .2 + d / 14) if d else 0

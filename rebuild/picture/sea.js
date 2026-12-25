@@ -3,6 +3,11 @@
 import * as THREE from '../../vendor/three.module.js';
 import { material, seeded, SEA, SHORE } from './glsl.js';
 
+// The middle and half size of the box each open bay lies in (tools/bays.json), and how far a place belongs to one.
+export const OPEN_BAYS = [[-945, 1475, 2675, 1025], [2850, -835, 850, 665], [2750, -4050, 1550, 1850]];
+const OPEN_BAY = `float openBay(vec2 p){float d=1e9;${OPEN_BAYS.map(([x, z, a, b]) => `d=min(d,length(max(abs(p-vec2(${x}.,${z}.))-vec2(${a}.,${b}.),0.)));`).join('')}return 1.-smoothstep(0.,200.,d);}
+`;
+
 export function buildSky(scene, volume = null) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
@@ -67,7 +72,7 @@ export function buildSea(scene, far, near, { waves = 24 } = {}) {
     uniforms: { shoreFar: { value: far }, shoreNear: { value: near }, centre: { value: new THREE.Vector2() } },
     vertexShader: `varying vec3 wp;uniform vec2 centre;void main(){wp=vec3(position.x+centre.x,${SEA.toFixed(1)},position.z+centre.y);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
     fragmentShader: `varying vec3 wp;
-${SHORE}// Foam lies in a net of torn threads, not in blots.
+${SHORE}${OPEN_BAY}// Foam lies in a net of torn threads, not in blots.
 float foamNet(vec2 p,int n){float s=0.,a=.5;p+=vec2(noise(p*.6+5.),noise(p*.6+25.))*.7;for(int i=0;i<n;i++){float k=noise(p);s+=a*(1.-3.2*abs(k));p=TURN*p+7.3;a*=.55;}return s*.9;}
 vec2 slope=vec2(0.),q,vh;float lost=0.,crest=0.,along,across,group;
 void wave(vec2 k,float A,float om,float ph){
@@ -97,8 +102,9 @@ void main(){
  float lod=clamp(log2(sigma*820.+1.),0.,7.);
  vec3 mirror=.55*skyAt(R1,lod)+.45*skyAt(R2,lod+.7);
  vec3 body=mix(vec3(.0085,.0165,.0225),vec3(.026,.040,.040),exp(-max(off,0.)/70.)*(1.-.72*rocky));
- // Over sand the bed shows through the shallows, paler towards the beach.
- body+=vec3(.040,.045,.036)*exp(-max(off,0.)/95.)*(1.-rocky)*(1.-still);
+ // Over the sand of the three open bays the bed shows through the shallows, paler towards the beach.
+ float bay=openBay(p);
+ body+=bay*vec3(.040,.045,.036)*exp(-max(off,0.)/95.)*(1.-rocky)*(1.-still);
  body*=.8+2.4*max(0.,crest);
  vec3 c=mix(body,mirror,F);
  // Facets that lean away from the eye mirror the bright band low in the sky instead, and lay a broad silver sheet
@@ -111,7 +117,7 @@ void main(){
  float white=0.;
  if(off<250.&&off>-30.){
   // A beach that faces the ocean has its lines of breakers far out, and one with some shelter has low ones.
-  float ocean=smoothstep(.90,.985,sh.z)*(1.-rocky),low=1.-smoothstep(.30,.46,sh.z);
+  float ocean=bay*smoothstep(.90,.985,sh.z)*(1.-rocky),low=bay*(1.-smoothstep(.30,.46,sh.z));
   float fp=max(across,along*.35);
   float lace=foamNet(p*.16+vec2(time*.05,-time*.04),fp<.5?5:fp<1.6?4:3),big=noise(p*.017+4.),mid=noise(p*.052-time*.03);
   float o=off+7.*mid+10.*big;

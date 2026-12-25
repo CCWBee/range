@@ -2,7 +2,7 @@
 import math
 
 import numpy as np
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 
 from landmarks.kit import FAR, KINDS, MOST, NEAR, _ridges
 from shapes import clockwise, offset_loop, triangulate
@@ -69,11 +69,51 @@ def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, le
                 n = np.cross(p[1] - p[0], p[2] - p[0])
                 m = p.mean(0)
                 F['turf' if turf and turf(m[0], m[2], n[1] / np.linalg.norm(n), m[1]) else 'rock'].append(f)
+    # A patch of grass a few faces wide, alone in the rock, reads as a stray triangle and not as grass.
+    own = {}
+    for f in F['turf']:
+        for k in f:
+            own.setdefault(k, []).append(f)
+    seen, keep = set(), []
+    for f in F['turf']:
+        if f in seen:
+            continue
+        patch, todo = [], [f]
+        seen.add(f)
+        while todo:
+            q = todo.pop()
+            patch.append(q)
+            for k in q:
+                for g in own[k]:
+                    if g not in seen:
+                        seen.add(g)
+                        todo.append(g)
+        (keep if len(patch) > 7 else F['rock']).extend(patch)
+    F['turf'] = keep
     P = np.c_[X.ravel(), Y.ravel(), Z.ravel()]
     with site.only(levels):
         for name, faces in F.items():
             if faces:
                 site.mesh(surface if name == 'rock' else 'turf', P, faces, crease=28 if name == 'rock' else 60)
+
+
+def teeth(site, surface, line, y, thick, height=1.8, width=4.2, gap=4.2, closed=False):
+    """Battlements for the middle and far levels: few and large, each a block whose corners are shared, for the outline alone."""
+    s = LineString(list(line) + ([line[0]] if closed else []))
+    count = max(1, round(s.length / (width + gap)))
+    P, F = [], []
+    for i in range(count):
+        a, b = (np.array(s.interpolate(s.length * (i + e) / count).coords[0]) for e in (.25, .75))
+        d = b - a
+        if np.hypot(*d) < .5:
+            continue
+        n = np.array([-d[1], d[0]]) / np.hypot(*d) * thick / 2
+        k = len(P)
+        for up in (0, height):
+            P += [(q[0], (y(*q) if callable(y) else y) + up, q[1]) for q in (a - n, b - n, b + n, a + n)]
+        F += [(k + j, k + j + 4, k + (j + 1) % 4 + 4, k + (j + 1) % 4) for j in range(4)] + [(k + 4, k + 7, k + 6, k + 5)]
+    with site.only(AWAY):
+        site.mesh(surface, P, F, np.zeros((len(F) * 2, 3, 2)), crease=100)
 
 
 def range_of(site, outline, base, eaves, rise, wall='granite', roof='slate', stacks=0, hip=0., rows=(), lit=(), pitch=3.7, deep=None, seed=0, white=False):

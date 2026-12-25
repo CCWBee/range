@@ -5,7 +5,7 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 
 from landmarks.kit import FAR, MOST, NEAR, SEA, Site
-from landmarks.sites._east_shared import AWAY, densify, floor, heights, place, plain_wall, seat, simpler, thrift
+from landmarks.sites._east_shared import AWAY, densify, floor, heights, place, plain_wall, seat, simpler, teeth, thrift
 from shapes import clockwise, offset_loop
 
 SIDE = 'east'
@@ -30,7 +30,7 @@ def castle():
     battery = whole.intersection(Polygon(here([(2110, -11860), (2150, -11846), (2151, -11862), (2160, -11898), (2150, -11915), (2110, -11915)])))
     high = keep.union(hall).union(ward).union(battery).buffer(1.2).buffer(-1.2).intersection(whole)
     high = max(getattr(high, 'geoms', [high]), key=lambda g: g.area)
-    s.clear(full, 1.5)
+    s.clear(full, 14)                                          # the walls and the crag under them
 
     # ---- the wards step down from north to south, and so does the crest of the outer wall.
     low = lambda x: lerp(X(x), [2140, 2160, 2180, 2197, 2206, 2230], [33.5, 30., 26.5, 23., 17.5, 14.5])
@@ -53,7 +53,7 @@ def castle():
     x0, z0, x1, z1 = whole.buffer(26).bounds
     green = lambda x, z, up, y: y > 5 and (up > .60 if z > -25 else up > .80)
     heights(s, crag, (x0, z0, x1, z1), 3.5, 1.15, 21, green, levels=NEAR)
-    heights(s, crag, (x0, z0, x1, z1), 9.2, .7, 21, green, levels=AWAY)
+    heights(s, crag, (x0, z0, x1, z1), 12.5, .7, 21, green, levels=AWAY)
 
     # ---- the outer wall, higher where it is the battery's own.
     def runs(ring):
@@ -78,6 +78,8 @@ def castle():
                 s.curtain('rubble_pink', line, base, tall if up else (lambda x, z: low(x)), 1.7 if up else 1.4, coping='granite', batter=1.1 if up else .5)
             if levels == NEAR:
                 ragged(s, 'rubble_pink', line, tall if up else (lambda x, z: low(x)), 1.2)
+            else:
+                teeth(s, 'rubble_pink', line, tall if up else (lambda x, z: low(x)), 1.3)
     with s.only(NEAR):
         floor(s, 'turf', battery.buffer(-1), 45.2, 12)
         floor(s, 'paving', ward.difference(keep.buffer(.5)).difference(hall.buffer(.5)), 41.5, 14)
@@ -103,6 +105,7 @@ def castle():
         with s.only(AWAY):
             plain_wall(s, 'rubble_pink', simpler(ring, 1.2), 31., top, 1.5, 'granite', .35, (.55, 1.))
         ragged(s, 'rubble_pink', ring, top, .9, 1.2, 2.3, 2.7, True, NEAR)
+        teeth(s, 'rubble_pink', simpler(ring, 1.2), top, 1.2, closed=True)
         floor(s, 'paving', part.buffer(-.4), top - 1.5, 15)
         # Windows of three floors, few of them lit.
         r = np.random.default_rng(seed + 40)

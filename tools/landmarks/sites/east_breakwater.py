@@ -42,13 +42,15 @@ def build():
     d = (b - a) / math.dist(a, b)
     n = np.array([-d[1], d[0]])
     c = tuple(light + n * 3.5)
-    s.revolve('rock', c, [(26., -8.), (14.5, 1.), (10.4, 1.5)], 22, cap=False)
-    s.revolve('granite', c, [(10.4, 0.), (9.3, 8.6), (9.3, 9.5), (8.6, 9.5), (8.6, 8.7)], 22, cap=False)
-    s.revolve('paving', c, [(8.7, 8.7), (.01, 8.7)], 22, cap=False)
     t = tuple(light)
-    s.revolve('granite', t, [(5.3, 8.5), (5., 12.95), (4.4, 12.95), (4.4, 11.7)], 26, cap=False)
-    s.revolve('paving', t, [(4.5, 11.7), (.01, 11.7)], 26, cap=False)
-    s.revolve('white', t, [(1.55, 11.6), (1.3, 14.6), (1.6, 14.7), (1.6, 15.)], 14)
+    for levels, sides in ((NEAR, 22), (AWAY, 12)):
+        with s.only(levels):
+            s.revolve('rock', c, [(26., -8.), (14.5, 1.), (10.4, 1.5)], sides, cap=False)
+            s.revolve('granite', c, [(10.4, 0.), (9.3, 8.6), (9.3, 9.5), (8.6, 9.5), (8.6, 8.7)], sides, cap=False)
+            s.revolve('paving', c, [(8.7, 8.7), (.01, 8.7)], sides, cap=False)
+            s.revolve('granite', t, [(5.3, 8.5), (5., 12.95), (4.4, 12.95), (4.4, 11.7)], sides, cap=False)
+            s.revolve('paving', t, [(4.5, 11.7), (.01, 11.7)], sides, cap=False)
+            s.revolve('white', t, [(1.55, 11.6), (1.3, 14.6), (1.6, 14.7), (1.6, 15.)], 14 if levels == NEAR else 8)
     x, z = t
     with s.only(MOST):
         for i in range(4):

@@ -57,9 +57,11 @@ vec3 shine(vec3 o){return max(vec3(0.),1.5*(pow(max(o,0.)+.25,vec3(2.2))-.04737)
 export const SHORE = `uniform sampler2D shoreFar,shoreNear;
 vec3 shoreAt(vec2 p){
  vec2 a=(p-vec2(-7000.,-14000.))/20000.,b=(p-vec2(-4200.,-1000.))/8192.;
- vec2 e=min(b,1.-b),g=min(a,1.-a);bool inner=min(e.x,e.y)>.004;
- vec3 t=vec3(1.,0.,1.);if(inner)t=textureLod(shoreNear,b,0.).rgb;else if(min(g.x,g.y)>=0.)t=textureLod(shoreFar,a,0.).rgb;
- float s=(t.r*255.-128.)/127.;return vec3(sign(s)*s*s*(inner?260.:600.),t.gb);}
+ vec2 e=min(b,1.-b),g=min(a,1.-a);float inner=smoothstep(.001,.014,min(e.x,e.y));
+ // The two run into each other over a hundred metres along the inner one's edge.
+ vec3 t=vec3(1.,0.,1.),u;float s;if(inner<1.&&min(g.x,g.y)>=0.)t=textureLod(shoreFar,a,0.).rgb;
+ s=(t.r*255.-128.)/127.;t.r=sign(s)*s*s*600.;
+ if(inner>0.){u=textureLod(shoreNear,b,0.).rgb;s=(u.r*255.-128.)/127.;u.r=sign(s)*s*s*260.;t=mix(t,u,inner);}return t;}
 `;
 
 // Granite, the same on the ground and on the boulders that lie on it: blocks between joints that run on from one to the
