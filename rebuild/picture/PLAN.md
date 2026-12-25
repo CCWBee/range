@@ -627,9 +627,9 @@ St Ouen's, St Brelade's and St Aubin's bays are sand and have no invented ledges
 - `tools/bays.json` holds each bay's edge and `tools/picture_bays.py` turns the edges into masks that the ground, the loose rock and the shore maps all read, so the three cannot
   disagree. `python tools/picture_bays.py BAKE out/bays.png` draws the edges over the map, to check the ends by eye.
 - St Ouen's runs from the foot of the northern headland to La Pulente; St Brelade's from the headland west of the church to the point beyond Ouaisne, with Ouaisne's beach in it; St Aubin's from the
-  Noirmont side to the made ground of the harbour. How far a mouth bows out to sea is a choice. The rock fades over 250 m outside an edge, broken by the same noise as the ledges, and not along a line.
+  Noirmont side to the made ground of the harbour. How far a mouth bows out to sea is a choice. The rock fades over about 250 m outside an edge (343 m at the furthest), broken by the same noise as the ledges, and not along a line.
 - What the map outlines stays, at its mapped size: ways 2957283 (St Aubin's Fort), 2957292 (Elizabeth Castle), and in or beside St Brelade's 614255022, 2957289, 614492449 and 614255015. The map tags no reef
-  in any of the bays, so none is drawn.
+  in any of the bays, so none is drawn. Inside those outlines the ground is what it was, but for one point of 614255022 that is .4 m lower.
 - La Rocco's rock is an estimate. The map has the tower (way 167176935) standing in the bay with no outline under it, and before this the tower's foot was under water. It now stands on a broken rock about 3 m above
   the water and some 100 m long.
 - The beach runs out at the survey's own slope under the water. Where the survey's own box of sand ends short of the shore, the same slope is drawn on. The flight model's ground is unchanged.
@@ -637,7 +637,7 @@ St Ouen's, St Brelade's and St Aubin's bays are sand and have no invented ledges
   them lower where it is not. Water over sand is a little paler towards the beach. Sand on any other coast gets the same shader.
 - Round an island in a bay the shore map says rock for 130 to 200 m, and 245 to 310 m round La Rocco, or the sand's lines of breakers would ring it.
 - `node tools/test_bays.mjs` (chained) reads the shipped heights at every level and the loose rock, and fails on rock above low water inside a bay that belongs to nothing mapped. It passes over the first 8 m from the mapped
-  waterline, the foot of a cliff, and a sandy slope. `python tools/test_bays.py` reads the shore maps the same way. Both take a folder, and both fail on the data before this change.
+  waterline, the foot of a cliff, and a sandy slope. `python tools/test_bays.py` reads the shore maps the same way. Both take a folder, and both fail on the data before this change. St Brelade's edge crosses the sand just short of islet 614255015, so the foot of the western headland beyond it keeps its ledges.
 - The loose rock is dealt as before and then sorted, so every block outside the bays is the one that stood there. Three buildings by the shore stand at a new height, La Rocco Tower and two at Petit Port, as their ground moved.
 - What it costs, GTX 1660, held views in one job for each level against the files before it, in milliseconds (median, then 95th percentile), desktop: take-off 13.9/14.8 before and 13.9/14.7 after, landing 12.5/13.1 and 12.5/13.1, over
   St Ouen's 8.8/9.4 and 8.6/9.2, low there 9.8/10.3 and 8.7/9.2, St Brelade's 11.2/11.7 and 10.4/11.0, St Aubin's 9.8/10.4 and 9.1/9.8, St Aubin's Fort 9.2/10.3 and 9.3/9.9, Elizabeth Castle 9.3/10.1 and 9.1/9.8. The phone's
