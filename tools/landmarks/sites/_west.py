@@ -90,9 +90,9 @@ def slitted(s, centre, radius, top, bottom, seaward, cuts, gap=.62, arc=200., si
             s.revolve(surface, centre, [(inner, y), (radius, y)], n, start, arc, cap=False)
             for a, way in ((start, 1), (start + arc, -1)):
                 (px, pz), (qx, qz) = (at(centre, a, r, 0)[::2] for r in (inner, radius))
-                s.mesh(surface, [(px, y - gap, pz), (qx, y - gap, qz), (qx, y, qz), (px, y, pz)], [(0, 1, 2, 3)[::-way]])
+                s.mesh(surface, [(px, y - gap, pz), (qx, y - gap, qz), (qx, y, qz), (px, y, pz)], [(0, 1, 2, 3)[::way]])
             s.revolve(surface, centre, [(radius, y - gap), (radius, y)], sides - n, start + arc, 360 - arc, cap=False)
     with s.only(FAR):
         s.revolve(surface, centre, [(radius, bottom), (radius, top)], 12, cap=False)
         for y in cuts:
-            s.revolve('dark', centre, [(radius + .12, y - gap), (radius + .12, y)], 7, start, arc, cap=False)
+            s.revolve('dark', centre, [(radius + .15, y - gap), (radius + .15, y)], round(arc / 30), 30 * round(start / 30), 30 * round(arc / 30), cap=False)
