@@ -21,7 +21,7 @@ export async function dryCockpit(snapshot, { phone = false, trace = false } = {}
       if (name === 'gear') { if (!flight.onGround) flight.gear = !flight.gear; } else if (name === 'laser') engagement.designate(flight, aim); else if (name === 'seeker') engagement.toggleSeeker(flight);
       else if (phone) { hands.view = next.view = true; if (name === 'bomb') releaseBomb(engagement, effects, flight, aircraft, aim); else seekerPress(engagement, flight); } else if (name === 'bomb') effects.dropBomb(flight, aircraft); else engagement.launch(flight);
     },
-    again: () => { flight.reset(); effects.reset(); engagement.reset(); instructor.mode = 'assist'; instructor.stallLatched = false; sim.reset(); watch.drop(); Object.assign(hands, next = { aim: V3(0, 0, -1), lever: 0, brake: false, gun: false, view: false }); },
+    again: () => { flight.reset(); effects.reset(); engagement.reset(); instructor.mode = 'assist'; instructor.stallLatched = false; sim.reset(); watch.reset(); Object.assign(hands, next = { aim: V3(0, 0, -1), lever: 0, brake: false, gun: false, view: false }); },
     tick: async () => {
       Object.assign(hands, next); next = { ...hands };
       for (let i = 0; i < 4; i++) {

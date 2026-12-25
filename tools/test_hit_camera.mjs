@@ -259,6 +259,11 @@ check('a stopped game keeps the view whatever the hand does, and it goes on for 
   w.view.drop(); assert(!w.view.update(w.camera, w.weapon, true, 0, true, true), 'and a crash or the map camera takes it all the same');
 });
 
+check('a weapon released in the first frame of a new sortie is followed, though the last hold ended with the key down', () => {
+  const w = world(); missileAt(w, w.mig); strikeWith(w); while (w.frame()); assert(w.view.over, 'the hold ran out');
+  w.view.reset(); missileAt(w, w.bear); assert(w.frame(), 'the new weapon is followed');
+});
+
 check('a pause stops the clock and the picture', () => {
   const w = world(); missileAt(w, w.mig); strikeWith(w);
   for (let i = 0; i < 60; i++) w.frame();

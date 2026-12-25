@@ -71,6 +71,9 @@ export class MunitionCamera {
 
   drop() { this.target = null; this.hold = null; this.stand = null; return false; }
 
+  // A new sortie, which has not seen the end of any hold.
+  reset() { this.over = false; this.drop(); }
+
   // `still`: the game is stopped. The view stands where it was, whatever the hand does meanwhile, and no other begins.
   update(camera, weapon, held, dt, taken = false, still = false) {
     if (still && !taken) {

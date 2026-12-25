@@ -195,7 +195,7 @@ function reset() {
   input.zoomHeld = false;
   input.restore();
   weaponCap.release();
-  munitionCamera.drop();
+  munitionCamera.reset();
   touch?.reset();
   input.setPaused(false);
   hud.reset();
