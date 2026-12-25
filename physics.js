@@ -311,7 +311,9 @@ export class Flight {
     const yawIn = clamp(cmd.yaw || 0, -1, 1);
     let qDem = pitchIn >= 0 ? pitchIn * pull : pitchIn * push;
     qDem = Math.min(qDem, 6 * (0.34 + shift - alpha));
-    qDem = Math.max(qDem, 6 * (-0.14 - alpha));
+    // Fast, the wing pushes the airframe past what it can bear long before it stalls, so the push ends at a load, not an angle.
+    const pushed = ((spec.limits.breaks[1] + 2.5) * mass * G0 / Math.max(qbar * a.area, 1) - a.cl0) / a.clAlpha;
+    qDem = Math.max(qDem, 6 * (Math.max(-0.14, pushed) - alpha));
     const qErr = qDem - q;
     // The integrator leaks while the third wheel carries load: the loop cannot close with the
     // nose or the tail held, and a wound-up integrator would otherwise hold full nose-up after release.

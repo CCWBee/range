@@ -289,6 +289,16 @@ for (const angle of [90, -90, 175, -175]) {
   pass('instructor push', { pitch: round(pitchDeg(f), 1), maxBank: round(maxBank, 2), minLoad: round(minLoad, 2) });
 }
 {
+  // Fast, a full push once came to the load that breaks the airframe, and a hard one in a turn went past it.
+  const loads = [260, 320].map((V) => {
+    const f = airborne({ V }); let least = Infinity;
+    fly(f, 3, aimAt(0, -55), {}, (f) => { least = Math.min(least, f.load); });
+    assert(!f.crashed && least > -3, `a full push at ${V} m/s stays off the airframe's limit of -5: ${least}`);
+    return round(least, 2);
+  });
+  pass('a full push at speed', { loads });
+}
+{
   const f = airborne();
   const h0 = heading(f);
   let bankAt = null;
