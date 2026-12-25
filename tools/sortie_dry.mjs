@@ -12,7 +12,7 @@ export async function dryCockpit(snapshot, { phone = false, trace = false } = {}
   const V3 = (...v) => new THREE.Vector3(...v), scene = new THREE.Scene(), library = { has: (n) => !/prop|rotor/.test(n), asset: () => new THREE.Group() };
   const effects = new Effects(library, scene, new THREE.PlaneGeometry(1, 1), null), flight = new Flight(), store = () => flight.position.clone().add(V3(0, -1, 0)); flight.reset();
   const aircraft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseMissile: store, releaseRocket: store, releaseStore: store }, engagement = new Engagement(library, scene, effects, aircraft, null), instructor = new Instructor(), sim = new Sim();
-  const chase = new ChaseCamera(16 / 9), camera = chase.camera, watch = new MunitionCamera((x, z) => Math.max(-82.6, groundHeight(x, z))); engagement.touch = phone;
+  const chase = new ChaseCamera(16 / 9), camera = chase.camera, watch = new MunitionCamera((x, z) => Math.max(-82.6, groundHeight(x, z)), () => [...engagement.airTargets, ...effects.targets]); engagement.touch = phone;
   const hands = { aim: V3(0, 0, -1), lever: 0, brake: false, gun: false, view: false }, aim = { active: true, direction: V3(0, 0, -1) }, world = { flight, effects, engagement, followingMunition: null }; let next = { ...hands }, clock = 0, said = 0;
   return {
     look: async () => { world.followingMunition = watch.target; return snapshot(world); }, picture: async () => {},

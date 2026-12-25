@@ -18,10 +18,16 @@ export const openSurface = (x, z) => Math.max(JERSEY.seaLevel, groundHeight(x, z
 
 // Seconds the picture stays on a target that was hit, and on the place where a weapon hit nothing.
 const HOLD_HIT = 4, HOLD_MISS = 1;
-const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+// The eye begins to brake this long before the hit it can foresee, and has stopped this long after it.
+const LEAD = .45, RUN_ON = .3;
+// Degrees up and down the lens never closes past, and the metres the eye may be raised to see over something.
+const LONGEST = 4, HIGHEST = 70;
 const ease = (t) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
-// Across the longest side, in metres. A target that knows its own size says so in `span`.
+// Across the longest side, in metres. A target that knows its own size says so in `span`, and in `view` how much room its burst needs.
 const spanOf = (target) => target.span || (target.ship ? 61 : target.kind === 'air' ? 12 : 7);
+const roomOf = (target) => target?.view || (target?.ship ? 80 : target?.kind === 'air' ? 36 : 55);
+const motionOf = (target) => target?.kind === 'air' ? (target.destroyed ? target.fall : target.velocity) : STILL;
+const STILL = V3();
 
 // A value that eases to a goal from rest and cannot overshoot, solved exactly over the frame (a critically damped spring).
 class Eased {
@@ -36,6 +42,8 @@ class Eased {
 
 // The view of a weapon in flight, then of what it hit.
 //
+//   surface(x, z)                      the height the eye must stay above
+//   targets()                          everything a weapon may hit, so that the eye can stop in time
 //   update(camera, weapon, held, dt, taken)
 //                                      true while this camera has the view. `weapon` is the one to follow if none is
 //                                      followed yet, `held` the key or cap, `dt` simulated seconds (0 while paused),
@@ -45,32 +53,34 @@ class Eased {
 //   watched                            during the hold on a target, { point, target }, else null
 //   over                               the hold has ended; nothing is followed until `held` has been false
 //
+// The eye flies behind the weapon, brakes as the hit comes, and stops at one point in the world on the last of the weapon's
+// path. From there it only turns, and closes its lens as the target draws away.
+//
 // The aircraft camera continues updating underneath, so giving the view back restores its current mode at once.
 export class MunitionCamera {
-  constructor(surface = openSurface) {
-    this.surface = surface;
-    this.target = null; this.hold = null; this.over = false;
+  constructor(surface = openSurface, targets = () => []) {
+    this.surface = surface; this.targets = targets;
+    this.target = null; this.hold = null; this.stand = null; this.over = false;
     this.direction = V3(); this.offset = V3();
-    this.position = V3(); this.rotation = new THREE.Quaternion();
-    this.lens = this.plain = 0;
-    this.azimuth = new Eased(); this.elevation = new Eased(); this.distance = new Eased(); this.zoom = new Eased(); this.lift = new Eased();
-    this.scratch = { eye: V3(), look: V3(), pose: new THREE.Object3D() };
+    this.position = V3(); this.rotation = new THREE.Quaternion(); this.spin = V3();
+    this.lens = this.plain = 0; this.zoom = new Eased();
+    this.scratch = { eye: V3(), look: V3(), pose: new THREE.Object3D(), turn: new THREE.Quaternion(), axis: V3() };
   }
 
   get watched() { return this.hold?.target ? this.hold : null; }
 
-  drop() { this.target = null; this.hold = null; return false; }
+  drop() { this.target = null; this.hold = null; this.stand = null; return false; }
 
   update(camera, weapon, held, dt, taken = false) {
     // No weapon at all is a new sortie: nothing has been released since the reset.
     if (!held || !weapon) { this.over = false; return this.drop(); }
     if (taken) { this.over ||= !!this.hold; return this.drop(); }
     if (this.over) return false;
-    if (!this.hold && this.target?.expired && this.target.strike) this.begin(this.target.strike);
+    if (!this.hold && this.target?.expired && this.target.strike) this.begin(this.target, dt);
     if (this.hold) return this.watch(camera, dt);
     const target = this.target || weapon;
     if (target.expired || !target.mesh?.parent) return this.drop();
-    const fresh = this.target !== target;
+    const fresh = this.target !== target, eye = this.scratch.eye;
     this.target = target;
     const path = target.velocity.clone().normalize();
     if (fresh) this.direction.copy(path);
@@ -78,87 +88,175 @@ export class MunitionCamera {
     const bomb = !!target.guided;
     const offset = this.direction.clone().multiplyScalar(bomb ? -42 : -30).add(V3(0, bomb ? 18 : 9, 0));
     if (fresh) this.offset.copy(offset);
-    else this.offset.lerp(offset, 1 - Math.exp(-dt * 4));
-    camera.position.copy(target.position).add(this.offset);
-    camera.position.y = Math.max(camera.position.y, this.surface(camera.position.x, camera.position.z) + 2);
-    camera.up.copy(WORLD_UP);
+    else if (!this.stand) this.offset.lerp(offset, 1 - Math.exp(-dt * 4));
+    eye.copy(target.position).add(this.offset);
+    if (!this.stand) { const hit = this.foresee(target); if (hit) this.stand = this.settle(eye, target.velocity, hit); }
+    else this.stand.time += dt;
+    if (this.stand) {
+      this.walk(eye); this.offset.copy(eye).sub(target.position);
+      // It went by after all: the eye goes after it again.
+      if (this.stand.time > this.stand.due + RUN_ON) this.stand = null;
+    }
+    eye.y = Math.max(eye.y, this.surface(eye.x, eye.z) + 2);
+    camera.position.copy(eye); camera.up.copy(WORLD_UP);
     camera.lookAt(target.position);
-    this.position.copy(camera.position); this.rotation.copy(camera.quaternion);
+    if (fresh || !(dt > 0)) this.spin.set(0, 0, 0);
+    else this.turning(this.rotation, camera.quaternion, this.spin).divideScalar(dt);
+    this.position.copy(eye); this.rotation.copy(camera.quaternion);
     return true;
   }
 
-  // Everything during the hold is kept in the target's own frame, so a target moving at 200 m/s sits as still in the
-  // picture as a parked one. It starts from the last pose drawn of the weapon.
-  begin(strike) {
-    const target = strike.target, point = (target ? target.position : strike.position).clone();
-    const away = this.position.clone().sub(point), distance = Math.max(1, away.length());
-    this.hold = { target, point, time: 0, limit: target ? HOLD_HIT : HOLD_MISS, destroyed: false, gone: false, side: 0, heading: 0,
-      from: this.rotation.clone(), span: target ? spanOf(target) : 0, view: target?.view };
-    this.azimuth.start(Math.atan2(away.x, away.z));
-    this.elevation.start(Math.asin(clamp(away.y / distance, -1, 1)));
-    this.distance.start(distance); this.zoom.start(1); this.lift.start(0);
+  // The turn that brings one attitude's line of sight on to another's, as an axis times an angle.
+  turning(from, to, out) {
+    const a = this.scratch.look.set(0, 0, -1).applyQuaternion(from), b = this.scratch.axis.set(0, 0, -1).applyQuaternion(to);
+    const angle = a.angleTo(b); out.crossVectors(a, b); const length = out.length();
+    return length > 1e-9 ? out.multiplyScalar(angle / length) : out.set(0, 0, 0);
   }
 
+  // Whether the weapon is about to arrive: when, where, and at what. A target counts if the weapon will pass near enough to set
+  // it off, and otherwise the ground or the sea does.
+  foresee(weapon) {
+    const speed = weapon.velocity.length(); let hit = null; const reach = weapon.torpedo ? 25 : weapon.rocket ? 6 : 18;
+    if (speed < 1) return null;
+    if (!weapon.guided) for (const t of this.targets()) {
+      if (t.destroyed) continue;
+      const u = motionOf(t), closing = weapon.velocity.clone().sub(u), away = t.position.clone().sub(weapon.position), pace = Math.max(1, closing.length());
+      const nearest = away.dot(closing) / (pace * pace), due = nearest - (weapon.rocket ? 0 : reach) / pace;
+      if (nearest <= 0 || due > LEAD || (hit && due > hit.due)) continue;
+      if (away.addScaledVector(closing, -nearest).length() > reach * (weapon.target === t ? 1.6 : 1)) continue;
+      hit = { due: Math.max(0, due), target: t, place: t.position.clone().addScaledVector(u, Math.max(0, due)) };
+    }
+    if (!weapon.inWater) for (let k = 1; k <= 9; k++) {
+      const due = LEAD * k / 9; if (hit && due > hit.due) break;
+      const place = weapon.position.clone().addScaledVector(weapon.velocity, due), floor = this.surface(place.x, place.z);
+      if (place.y > floor) continue;
+      place.y = floor; let target = null;
+      for (const t of this.targets()) if (!t.destroyed && t.kind !== 'air' && t.position.distanceTo(place) < 40) target = t;
+      if (target) place.copy(target.position);
+      hit = { due, target, place }; break;
+    }
+    return hit;
+  }
+
+  // Where the target will be so many seconds after the hit: it flies on, falling if it was brought down, and stops at the ground.
+  track(hit, seconds, out) {
+    const u = motionOf(hit.target); out.copy(hit.place).addScaledVector(u, seconds);
+    if (hit.target?.kind === 'air') { if (hit.falls) out.y -= 4.9 * seconds * seconds; out.y = Math.max(out.y, this.surface(out.x, out.z) + 2); }
+    return out;
+  }
+
+  // How far the eye has to be raised to see the target, over whatever stands between, for as long as the hold lasts.
+  hidden(eye, hit, from = 0) {
+    const p = V3(), air = hit.target?.kind === 'air'; let raise = 0;
+    for (let s = from; s <= HOLD_HIT; s += .5) {
+      this.track(hit, s, p);
+      for (let i = 1; i < (air ? 19 : 16); i++) {
+        const k = i / 20, blocked = this.surface(lerp(eye.x, p.x, k), lerp(eye.z, p.z, k)) + 2 - lerp(eye.y, p.y, k), need = blocked / (1 - k);
+        if (need > raise && need < HIGHEST) raise = need;
+      }
+      if (!air) break;
+    }
+    return raise;
+  }
+
+  // Chooses where to stop, from places round the end of the weapon's path: clear of the burst and of the way the target will come,
+  // far enough aside of it that the turn can keep up, and near otherwise. The eye goes there on one curve that ends at rest.
+  settle(eye, velocity, { due, target, place }) {
+    const hit = { target, place, falls: target?.hp <= 10 || !!target?.destroyed }, speed = velocity.length(), along = velocity.clone().normalize(), aside = V3(along.z, 0, -along.x);
+    if (aside.lengthSq() < 1e-4) aside.set(1, 0, 0); aside.normalize();
+    const room = roomOf(target), left = V3(), p = V3(), times = [], way = [], air = target?.kind === 'air';
+    for (let s = 0; s <= HOLD_HIT; s += s < 1.2 && air ? .05 : .4) { times.push(s); way.push(this.track(hit, s, V3())); }
+    let best = null, least = Infinity;
+    const reachable = eye.distanceTo(place);
+    for (const back of [.7, 1, 1.4, 1.9, 2.5]) for (const side of [-1.3, -.85, -.45, 0, .45, .85, 1.3]) for (const up of [-.3, 0, .3, .7]) {
+      p.copy(place).addScaledVector(along, -back * room).addScaledVector(aside, side * room); p.y += up * room;
+      p.y = Math.max(p.y, this.surface(p.x, p.z) + 6);
+      const gone = p.clone().sub(eye), onward = gone.dot(along), wide = Math.sqrt(Math.max(0, gone.lengthSq() - onward * onward));
+      // A curve that ends at rest without running past its end takes no longer than three times the way at the first speed.
+      const time = Math.min(due + RUN_ON, 2.7 * onward / Math.max(1, speed));
+      if (onward < 0 || time < .05) continue;
+      let cost = 2.5 * (1 - time / (due + RUN_ON)) + .5 * Math.abs(side) ** 2 + .3 * Math.abs(up) + Math.max(0, wide / Math.max(20, onward) - .5) * 2 + Math.max(0, gone.length() / (speed * time + 5) - 1.2) * 6;
+      let nearest = Infinity, fastest = 0, far = 0;
+      for (let i = 0; i < way.length; i++) {
+        const now = way[i], d = p.distanceTo(now); nearest = Math.min(nearest, d); far += Math.log(Math.max(1, d / room)) / way.length;
+        if (i) { const step = left.copy(way[i - 1]).sub(p).angleTo(V3().copy(now).sub(p)) / (times[i] - times[i - 1]); fastest = Math.max(fastest, step); }
+        cost += 1.5 * Math.max(0, Math.abs(now.y - p.y) / d - .8) / way.length * 4;
+      }
+      cost += 9 * Math.max(0, 1 - nearest / room) + 1.1 * Math.max(0, fastest - 2.5) + .7 * far;
+      if (cost < least) { least = cost; best = { to: p.clone(), length: time }; }
+    }
+    // Nowhere ahead: it stops as short as it can.
+    best ||= { to: eye.clone().addScaledVector(along, Math.min(speed * .1, reachable * .3) / 3), length: Math.min(.1, reachable * .3 / Math.max(1, speed)) };
+    best.to.y += this.hidden(best.to, hit); best.to.y = Math.max(best.to.y, this.surface(best.to.x, best.to.z) + 4);
+    return { ...best, from: eye.clone(), speed: velocity.clone(), time: 0, due };
+  }
+
+  walk(out) {
+    const s = this.stand, k = clamp(s.time / s.length, 0, 1);
+    return out.copy(s.to).addScaledVector(this.scratch.axis.copy(s.from).sub(s.to), 1 - k * k * (3 - 2 * k)).addScaledVector(s.speed, s.length * k * (1 - k) * (1 - k));
+  }
+
+  // How fast it goes on that curve now.
+  going(out) {
+    const s = this.stand, k = clamp(s.time / s.length, 0, 1);
+    return out.copy(s.from).sub(s.to).multiplyScalar(6 * k * (k - 1) / s.length).addScaledVector(s.speed, (1 - k) * (1 - 3 * k));
+  }
+
+  begin(weapon, dt) {
+    const { target, position } = weapon.strike, point = (target ? target.position : position).clone(), u = motionOf(target);
+    const hit = { target, place: point, falls: !!target?.destroyed };
+    this.stand ||= this.settle(this.position, weapon.velocity, { due: 0, target, place: point });
+    this.hold = { target, point, time: 0, limit: target ? HOLD_HIT : HOLD_MISS, destroyed: false, gone: false, span: target ? spanOf(target) : 0,
+      lift: 0, lifted: 0, off: V3(), drift: V3() };
+    this.zoom.start(0);
+    // What the turn is out by as the target takes over from the weapon, and how fast: both die away together.
+    const { look, pose } = this.scratch, was = look.copy(point).addScaledVector(u, -dt).sub(this.position), d2 = Math.max(1, was.lengthSq());
+    const carried = V3(), eyes = this.going(V3());
+    carried.copy(u).sub(eyes); this.hold.drift.crossVectors(was, carried).divideScalar(d2).negate().add(this.spin);
+    pose.position.copy(this.position); pose.up.copy(WORLD_UP); this.aim(pose, point.clone().addScaledVector(u, -dt).setY(point.y - u.y * dt + (target && target.kind !== 'air' ? 1 : 0)));
+    this.turning(pose.quaternion, this.rotation, this.hold.off);
+    if (this.hold.drift.length() > 6) this.hold.drift.setLength(6);
+    const need = target ? this.hidden(this.stand.to, hit) : 0; if (need > 1) this.hold.lift = need;
+  }
+
+  // Object3D.lookAt points +Z at the target and a camera looks down its -Z, so the pose looks the other way.
+  aim(pose, at) { pose.lookAt(at.sub(pose.position).negate().add(pose.position)); }
+
   watch(camera, dt) {
-    const h = this.hold, t = h.target, { eye, look, pose } = this.scratch;
-    h.time += dt;
+    const h = this.hold, t = h.target, { eye, look, pose, turn, axis } = this.scratch;
+    h.time += dt; this.stand.time += dt;
     if (h.time >= h.limit - 1e-6) { this.over = true; return this.drop(); }
     if (t && !h.gone) {
       // Back in one piece is another life somewhere else: stay where this one ended.
       if (h.destroyed && !t.destroyed) h.gone = true;
       else { h.destroyed = !!t.destroyed; h.point.copy(t.position); }
     }
-    const flying = t?.kind === 'air', down = flying && (!!t.impacted || h.gone);
-    let azimuth = this.azimuth.value, elevation = this.elevation.value, distance = this.distance.value, zoom = 1;
-    if (t) {
-      // Near enough to fill the picture and never inside the burst, with the lens making up the rest for a small target.
-      const near = h.view || Math.max(30, h.span * 1.1);
-      zoom = clamp(2 * Math.atan(h.span / (1.4 * near)) / (54 * Math.PI / 180), .5, 1);
-      elevation = clamp(elevation, .16, .5); distance = near;
-      if (flying) {
-        const motion = t.destroyed ? t.fall : t.velocity;
-        if (!down && Math.hypot(motion.x, motion.z) > 8) {
-          // From the side and a little behind, clear of the fire and smoke that stream back along the path.
-          const tail = Math.atan2(-motion.x, -motion.z), off = wrap(azimuth - tail);
-          h.side ||= off < 0 ? -1 : 1;
-          h.heading = tail + h.side * clamp(Math.abs(wrap(this.azimuth.value - tail)), 1.15, 1.75);
-          h.turning = true;
-        }
-        if (h.turning) azimuth = this.azimuth.value + wrap(h.heading - this.azimuth.value);
-        elevation = down ? .34 : .22;
-        if (down) { distance = near + 16; zoom = Math.max(zoom, .8); }
-      } else if (h.time < .9) { distance = Math.max(distance, this.distance.value); zoom = 1; } // the burst first, then closer
-    }
-    this.azimuth.to(azimuth, 2.2, dt); this.elevation.to(elevation, 2, dt);
-    this.distance.to(distance, 1.9, dt); this.zoom.to(zoom, 1.8, dt);
-
-    const level = Math.cos(this.elevation.value) * this.distance.value;
-    eye.set(Math.sin(this.azimuth.value) * level, Math.sin(this.elevation.value) * this.distance.value, Math.cos(this.azimuth.value) * level).add(h.point);
-    // Raised, ahead of time, over whatever it is about to pass or that stands between it and the target.
-    let need = 0;
-    const motion = flying && !down ? (t.destroyed ? t.fall : t.velocity) : null;
-    for (let i = 0; i < 4; i++) {
-      const ahead = motion ? i * .25 : 0;
-      if (i && !motion) break;
-      const x = eye.x + (motion ? motion.x * ahead : 0), z = eye.z + (motion ? motion.z * ahead : 0);
-      need = Math.max(need, this.surface(x, z) + 4 - (eye.y + (motion ? motion.y * ahead : 0)));
-    }
-    for (let i = 1; i < 16; i++) {
-      const k = i / 20, blocked = this.surface(lerp(eye.x, h.point.x, k), lerp(eye.z, h.point.z, k)) + 2 - lerp(eye.y, h.point.y, k);
-      if (blocked > 0) need = Math.max(need, blocked / (1 - k));
-    }
-    eye.y += this.lift.to(Math.min(need, this.distance.value * 1.5), 5, dt);
+    this.walk(eye);
+    eye.y += h.lift * ease(h.time / .6);
     eye.y = Math.max(eye.y, this.surface(eye.x, eye.z) + 2);
 
-    look.copy(h.point); if (t && !flying) look.y += 1;
-    pose.position.copy(eye); pose.up.copy(WORLD_UP);
-    // Object3D.lookAt points +Z at the target and a camera looks down its -Z, so the pose looks the other way.
-    pose.lookAt(look.sub(eye).negate().add(eye));
-    camera.position.copy(eye); camera.up.copy(WORLD_UP);
-    camera.quaternion.copy(h.from).slerp(pose.quaternion, ease(h.time / .8));
+    look.copy(h.point); if (t && t.kind !== 'air') look.y += 1;
+    const distance = eye.distanceTo(look);
+    pose.position.copy(eye); pose.up.copy(WORLD_UP); this.aim(pose, look);
+    const rate = 14, k = Math.exp(-rate * h.time);
+    axis.copy(h.off).multiplyScalar(1 + rate * h.time).addScaledVector(h.drift, h.time).multiplyScalar(k);
+    const angle = axis.length();
+    if (angle > 1e-6) {
+      // Turned off the line to the target by what is left, and level again.
+      turn.setFromAxisAngle(axis.divideScalar(angle), angle);
+      look.set(0, 0, 1).applyQuaternion(pose.quaternion).applyQuaternion(turn).negate().multiplyScalar(100).add(eye); this.aim(pose, look);
+    }
+    camera.position.copy(eye); camera.up.copy(WORLD_UP); camera.quaternion.copy(pose.quaternion);
+
     // Over whatever lens the aircraft camera has set for this frame; one it has not set again is still the last frame's.
     if (camera.fov !== this.lens) this.plain = camera.fov;
-    this.lens = camera.fov = this.plain * this.zoom.value;
+    let zoom = 0;
+    if (t) {
+      // Half the height of the picture while it is near, and less of it the further it has gone.
+      const share = .2 + .3 * Math.min(1, roomOf(t) / distance), wanted = 2 * Math.atan(h.span / (2 * distance * share)) * 180 / Math.PI;
+      zoom = Math.log(clamp(wanted, LONGEST, this.plain) / this.plain);
+    }
+    this.lens = camera.fov = this.plain * Math.exp(this.zoom.to(zoom, 3.2, dt));
     camera.updateProjectionMatrix();
     return true;
   }
