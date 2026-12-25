@@ -19,7 +19,7 @@ Played, drawing on every refresh with its readouts, the desktop level shows a fr
 
 Checked on 25 December 2026, all through the oracle. The last commit that changes the game is `4b7dd08`; those after it touch only checks and notes. Pictures in `out/game/` of the worktree (`out/` is not kept by git).
 
-- The played sortie at `b2abed5` or later: all 66 checks on the desktop level and all 64 on the phone level, RTX 5070 Ti. The longest gap in the first take-off was 19 and 143 ms. The phone level passed again on a laptop's built-in graphics (186 ms).
+- The played sortie at `b2abed5` or later: all 66 checks on the desktop level (RTX 5070 Ti, longest gap in the first take-off 19 ms) and all 64 on the phone level (a laptop's built-in graphics, 186 ms). The phone level had also passed at `4b7dd08` on the RTX 5070 Ti (133 ms).
 - With the rehearsal taken out (`--break warm`) the same card stops for 1,121 ms and only that check fails. On the GTX 1660 a probe gave 192 ms at the worst after the fix, against 1,051 and 1,070 before.
 - The node chain at `d085e6b`: 291 lines, all PASS.
 - `qa_awkward`: all checks on both levels (desktop GTX 1660). `qa_panel`: 85 screens, no contrast failure in 2,245 pieces of text. `qa_fight --time` on both levels for the changed scenes.
