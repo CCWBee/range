@@ -188,9 +188,9 @@ void main(){ivec2 a=ivec2(gl_FragCoord.xy)*4,top=ivec2(f_size)-1;vec2 v=vec2(0.)
   // Ground a few metres from the eye would turn to one smear: its grain is what shows the speed.
   s*=min(1.,most*mix(near_,1.,smoothstep(4.,14.,z))/max(1e-4,length(s)));float l=dot(s,s);if(l>n){n=l;v=s;}}
  gl_FragColor=vec4(v*min(1.,most/max(1e-4,length(v))),0.,1.);}`;
-export const FASTEST = `varying vec2 q;uniform highp sampler2D from;
-void main(){ivec2 a=ivec2(gl_FragCoord.xy)*BLOCK,top=textureSize(from,0)-1;vec2 v=vec2(0.);
- for(int y=0;y<BLOCK;y++)for(int x=0;x<BLOCK;x++){vec2 s=texelFetch(from,min(a+ivec2(x,y),top),0).rg;if(dot(s,s)>dot(v,v))v=s;}
+export const FASTEST = `varying vec2 q;uniform highp sampler2D from;uniform int block;
+void main(){ivec2 a=ivec2(gl_FragCoord.xy)*block,top=textureSize(from,0)-1;vec2 v=vec2(0.);
+ for(int y=0;y<block;y++)for(int x=0;x<block;x++){vec2 s=texelFetch(from,min(a+ivec2(x,y),top),0).rg;if(dot(s,s)>dot(v,v))v=s;}
  gl_FragColor=vec4(v,0.,1.);}`;
 export const AROUND = `varying vec2 q;uniform highp sampler2D from;
 void main(){ivec2 a=ivec2(gl_FragCoord.xy),top=textureSize(from,0)-1;vec2 v=vec2(0.);

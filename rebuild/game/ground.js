@@ -20,7 +20,7 @@ void main(){
  // The fire over it lights the ash and the grass past it.
  vec3 to=blaze.xyz-wp;float near_=dot(to,to),falls=blaze.w*(.2+.8*sat(dot(N,to)*inversesqrt(near_+.01)))/(1.+near_*.055);
  vec3 own=vec3(1.,.40,.12)*falls*mix(vec3(.052,.056,.026)*(1.+grain),c+.012,cover)*(1.-smoothstep(.6,.995,r));
- own+=vec3(1.,.20,.025)*kind.z*soot*smoothstep(.18,.62,noise(q*17.+kind.x+2.))*(1.-smoothstep(.1,.55,r))*.5;
+ own+=vec3(1.,.18,.02)*kind.z*soot*smoothstep(.30,.95,noise(q*29.+kind.x+2.)+.5*noise(q*83.))*(1.-smoothstep(.1,.5,r))*.10;
  vec3 T=airThrough(cameraPosition,wp);gl_FragColor=vec4(sent(c*fill(N),vec3(0.),wp).rgb*cover+own*T,cover);}`;
 
 export class Burns {

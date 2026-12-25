@@ -25,7 +25,7 @@ window.__watch = null;
 window.__draw = () => r.view.draw({ dt: 0, elapsed: 100, flight: f, camera: r.camera, stepped: false, lag: 0, hitFlash: 0 });
 var place = (p, d, speed) => { f.position.copy(p); f.velocity.copy(d).multiplyScalar(speed); f.attitude.setFromUnitVectors(new V(0, 0, -1), d); r.input.worldAim = d.clone(); r.aircraft.update(0, f); };
 // The free camera, kept beside something as it moves.
-var beside = (at, off, turn = null) => { window.__watch = () => { const o = new V(...off); if (turn) o.applyQuaternion(turn()); const p = at().clone().add(o), d = at().clone().sub(p).normalize(); r.input.devCamera = true; (r.input.devPosition ||= new V()).copy(p); r.input.devLook = { x: Math.atan2(-d.x, -d.z), y: Math.asin(d.y) }; }; };
+var beside = (at, off, turn = null) => { window.__watch = () => { const o = new V(...off); if (turn) o.applyQuaternion(turn()); const p = at().clone().add(o); p.y = Math.max(p.y, -74); const d = at().clone().sub(p).normalize(); r.input.devCamera = true; (r.input.devPosition ||= new V()).copy(p); r.input.devLook = { x: Math.atan2(-d.x, -d.z), y: Math.asin(d.y) }; }; };
 window.__arm = (s) => {
   window.__watch = null; if (r.input.running) r.returnToMenu(); r.touch?.enter(); r.stage(s.ramp ? 'takeoff' : 'cloud'); r.input.devCamera = false; r.input.devPosition = null; r.input.keys.clear(); r.input.gunHeld = false; r.input.virtualLock = true; r.input.setPaused(false);
   const E = r.engagement, air = E.airTargets, pad = r.targets.find((t) => !t.ship), ship = r.targets.find((t) => t.ship); if (s.elapsed) E.elapsed = s.elapsed;

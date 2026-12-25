@@ -127,7 +127,7 @@ export class Frame {
       if (on.blur && !this.fresh && dt > 0) {
         const side = block(this.size.y, look);
         this.pass('speed', made.speed, { open_: Math.min(1.5, look.shutter / dt), most: reach(this.size.y, look), near_: look.near }, S.SPEED);
-        this.pass('fastest', made.fastest, { from: made.speed.texture }, S.FASTEST, { BLOCK: side }); this.pass('around', made.around, { from: made.fastest.texture }, S.AROUND);
+        this.pass('fastest', made.fastest, { from: made.speed.texture, block: side }, S.FASTEST); this.pass('around', made.around, { from: made.fastest.texture }, S.AROUND);
         const aged = on.temporal && !lights; this.pass(aged ? 'smear' : 'smear0', made.smeared, { from: picture, speed: made.speed.texture, around: made.around.texture, tile: side * 4 }, S.SMEAR, aged ? { TAPS: figures.taps, AGED: 1 } : { TAPS: figures.taps }); picture = made.smeared.texture;
       }
       // 7. Bloom, and once, for everything, the grade.

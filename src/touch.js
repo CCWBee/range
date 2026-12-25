@@ -113,7 +113,8 @@ export function autoGear(flight) {
 // PAVEWAY: designate first when the laser is off (designate is a toggle, so never with it on), then
 // release. The Paveway still releases ballistically when the designator finds nothing.
 export function releaseBomb(engagement, effects, flight, aircraft, aim) {
-  if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
+  if (flight.onGround) return effects.dropBomb(flight, aircraft); // which says why not
+  if (flight.crashed || flight.bombs <= 0) return false;
   // A laser that will not go on has said why. The bomb still falls, so the reason rides with its notice.
   let refused = '';
   if (flight.spec.designator && !engagement.laser.active) {

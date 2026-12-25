@@ -484,7 +484,7 @@ export class Hud {
         const selected=t===e.selected,tick=8*t.hp/t.maxHp;
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
         setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
-        const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*7+10;
+        const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*8.4+12;
         labelled.push(l);
       }
     };
@@ -502,7 +502,7 @@ export class Hud {
     if(!detachedView){const jet=this.aircraftRect(e.aircraft,camera);if(jet)placed.push(jet);}
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
-      r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-35;r.y1=l.p.y+22;
+      r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-39;r.y1=l.p.y+23;
       let clear=!struck&&r.x0>=4&&r.x1<=innerWidth-4;   // a name the edge would cut gives way too
       for(let j=0;j<placed.length&&clear;j++)if(meets(r,placed[j]))clear=false;
       if(clear)placed.push(r);

@@ -126,7 +126,7 @@ globalThis.document ||= new EventTarget();
     designate() { this.laser.active = !this.laser.active; calls.push('designate'); },
     message(text) { this.notice = text; calls.push(text); },
   };
-  const effects = { dropBomb() { calls.push('drop'); engagement.message('PAVEWAY AWAY'); return true; } };
+  const effects = { dropBomb(flight) { if (flight.onGround) { engagement.message('LAUNCH INHIBITED'); return false; } calls.push('drop'); engagement.message('PAVEWAY AWAY'); return true; } };
   const f = airborne(); f.bombs = 4;
   assert(releaseBomb(engagement, effects, f, {}, null));
   assert(engagement.laser.active && !calls.includes('designate'), 'an active laser stays on');
@@ -140,7 +140,7 @@ globalThis.document ||= new EventTarget();
   assert.equal(engagement.notice, 'PAVEWAY AWAY · OUT OF LASER RANGE', 'a laser that stays off says why');
   f.bombs = 0; assert(!releaseBomb(engagement, effects, f, {}, null), 'nothing to release');
   const parked = new Flight(); parked.bombs = 4;
-  assert(!releaseBomb(engagement, effects, parked, {}, null), 'no release on the ground');
+  assert(!releaseBomb(engagement, effects, parked, {}, null), 'no release on the ground'); assert.equal(engagement.notice, 'LAUNCH INHIBITED', 'and it says so');
   pass('the bomb button designates only when the laser is off');
 }
 
