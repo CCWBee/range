@@ -239,7 +239,7 @@ export class Clouds {
 }
 
 // Water thrown up behind the pipes: a box of torn mist lying on the runway, walked in its own space.
-export function buildSpray(scene, volume, steps = 22) {
+export function buildSpray(scene, volume, steps = 16) {
   const box = new THREE.BoxGeometry(34, 7.5, 58); box.translate(0, 3.75, 31);
   const m = material({
     transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -250,8 +250,11 @@ uniform highp sampler2D solid;uniform vec3 ahead;uniform sampler3D volume;unifor
 // Light from each pipe and the flame behind it: from the nearest point of that short line, less what mist it has crossed.
 float fire(vec3 p,float thick){float l=0.;for(int i=0;i<2;i++){vec3 q=p-fires[i];float t=clamp(dot(q,aft),0.,5.5);q-=aft*t;float r2=dot(q,q);l+=(1.-.13*t)*exp(-sqrt(r2)*(.10+.30*thick))/(.35+r2);}return l;}
 void main(){
- vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,2.)-eye)*inv,b=(vec3(17.,7.5,60.)-eye)*inv,n=min(a,b),f=max(a,b);
- float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(wp-cameraPosition),ahead)),min(f.y,f.z));if(t1<=t0)discard;
+ vec3 d=normalize(lp-eye),inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d)),a=(vec3(-17.,0.,3.3)-eye)*inv,b=(vec3(17.,7.5,54.3)-eye)*inv,n=min(a,b),f=max(a,b);
+ float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(wp-cameraPosition),ahead)),min(f.y,f.z));
+ // The mist widens and rises as it goes: outside three leaning planes there is none, so the ray is cut to them and its steps are spent inside.
+ vec3 lean=vec3(.2745,.2745,.2118),o_=vec3(eye.x,-eye.x,eye.y)-lean*eye.z-vec3(2.379,2.379,1.842),b_=vec3(d.x,-d.x,d.y)-lean*d.z;b_+=mix(vec3(-1e-6),vec3(1e-6),step(0.,b_));vec3 cut=-o_/b_,in_=mix(cut,vec3(0.),step(0.,b_)),out_=mix(vec3(1e6),cut,step(0.,b_));
+ t0=max(t0,max(in_.x,max(in_.y,in_.z)));t1=min(t1,min(out_.x,min(out_.y,out_.z)));if(t1<=t0)discard;
  float s=(t1-t0)/${steps}.,T=1.;vec3 c=vec3(0.),sky_=fill(vec3(0.,1.,0.))*.78;
  for(int i=0;i<${steps};i++){
   // Even steps, with the mist read as softly as a step is long: no pattern, and nothing between two steps to miss.

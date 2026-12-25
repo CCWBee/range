@@ -83,7 +83,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   const pavement = buildPavement(scene, place, verge, paving, baked, alone), jet = new Jet(scene, aloft, craft, { volume, phone });
   buildAirfield(scene, kit, made, groundHeight);
   renderer.initTexture(volume); textures.push(['pavement pages', paving.bytes], ['volume', 128 ** 3 * 2 * 8 / 7], ['cloud grid', 256 * 32 * 256 * 4]);
-  const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 22), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
+  const clouds = new Clouds(volume, TIER.cloud), spray = buildSpray(aloft, volume, phone ? 9 : 16), grass = TIER.grass ? buildGrass(scene, place, verge, { count: TIER.grass }) : null;
   if (!plainly) {
     // Its shade is taken from its shape as it stands, with its weight on the wheels.
     const parked = new Flight(); parked.reset(); jet.show('mid'); jet.update(parked); shade.cast(jet.root); finish.add(jet.root, { player: true }); finish.add(jet.loose, { moves: true });
