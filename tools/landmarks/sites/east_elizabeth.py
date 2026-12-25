@@ -143,7 +143,7 @@ def hermitage():
     def rock(x, z):
         d = p.distance(Point(x, z))
         # Steep under the chapel, then lower shelves out to the tide.
-        return max((12.6 - 1.7 * d if d else 13.2) - .03 * d * d, 6.4 - .42 * d), min(1., .1 + d / 8)
+        return max((11.2 - 1.5 * d if d else 11.5) - .03 * d * d, 6.4 - .42 * d), min(1., .1 + d / 8)
     box = p.buffer(17).bounds
     heights(s, rock, box, 2.6, 1.5, 11, levels=NEAR)
     heights(s, rock, box, 8., 1.2, 11, levels=AWAY)
@@ -175,9 +175,9 @@ def hermitage():
     s.clear(here((3745., -5085.), (3850., -5085.), (3850., -4970.), (3745., -4970.)))
     for x, r in ((0, 48), (-55, 34), (-100, 34)):
         s.leave_bare(x, 12 if x else 0, r)
-    s.flood((26., 3., -8.), (0., 11., 0.), 2600, 60)
+    s.flood((10., 12.6, -7.), (0., 14.6, 0.), 220, 70)
     s.sources += ['OpenStreetMap 179261394, and the coastline 2957292 for the line of the breakwater']
-    s.estimates += ['The height of the rock (13 m) and of the chapel, and the height of the breakwater, from photographs']
+    s.estimates += ['The height of the rock (11.5 m) and of the chapel, and the height of the breakwater, from photographs']
     return s
 
 
