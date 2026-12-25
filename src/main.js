@@ -1,6 +1,5 @@
 // RANGE bootstrap: opens the view, wires the modules together, runs the fixed-step loop and exposes
 // window.range for staging, metrics and benchmarking. What draws is behind View (view.js).
-// Spec: docs/specs/2026-09-06-range-v2.md sections 5.1 and 5.8.
 import * as THREE from '../vendor/three.module.js';
 import { Flight, bombStep } from '../physics.js';
 import { Instructor, aimFromAngles } from '../control.js';
@@ -42,7 +41,7 @@ function showStartFailure(message) {
 window.removeEventListener('error', window.RANGE_LOAD_ERROR, true);
 addEventListener('error', (event) => showStartFailure(event.message || 'A script error stopped the loader.'));
 addEventListener('unhandledrejection', (event) => showStartFailure(event.reason?.message || String(event.reason)));
-// The render tier: the phone's in touch mode or when asked for (spec 2026-09-10 section 8), the desktop's when that is asked for.
+// The render tier: the phone's in touch mode or when asked for, the desktop's when that is asked for.
 const query = new URLSearchParams(location.search), touchWanted = Touch.wanted();
 const MOBILE = query.get('tier') === 'desktop' ? false : touchWanted || ['mobile', 'phone'].includes(query.get('tier'));
 let view;
@@ -652,8 +651,8 @@ function metrics() {
   };
 }
 
-// A synchronous frame, for measuring where requestAnimationFrame cannot be trusted: the
-// Claude-in-Chrome automation tab freezes it, and headless timings mean nothing.
+// A synchronous frame, for measuring where requestAnimationFrame cannot be trusted: a tab that is
+// not on show, or a browser driven by a tool, may freeze it.
 function renderOnce(dt = 1 / 60) {
   frame(dt, running && !flight.crashed);
   return dt;
@@ -687,8 +686,7 @@ function benchmark(frames = 240, dt = 1 / 60) {
   };
 }
 
-// Pixel ratio 2 with the post targets resized: four times the pixels, which is the headroom
-// number spec section 7 asks for.
+// Pixel ratio 2 with the post targets resized: four times the pixels, to see how much time is left over.
 function stress(on = true) {
   stressed = !!on;
   pixelRatio = stressed ? 2 : basePixelRatio();
@@ -707,7 +705,7 @@ function touchDemo(name = 'cloud', state = 'resting', beta = 50, gamma = 12) {
   // resting quadrant the player actually meets.
   touch.enter();
   stage(name);
-  // A previous QA run's localStorage must not blank the coaching lines in this run's screenshots.
+  // What an earlier test run stored must not blank the coaching lines in this one.
   touch.veteran = false;
   touch.simulate(beta, 0);
   touch.simulate(beta, gamma);
@@ -717,7 +715,7 @@ function touchDemo(name = 'cloud', state = 'resting', beta = 50, gamma = 12) {
   touch.el.gun.classList.toggle('pressed', state === 'firing');
   if (state === 'warming' || state === 'searching') {
     // The seeker powered, cold-soaking and then looking: WARMING is the fringe without the bloom and
-    // SEARCH is the full phosphor ramp, which is the pair section 1.2's amendment turns on.
+    // SEARCH is the full phosphor ramp.
     Object.assign(engagement.seeker, { enabled: true, warm: state === 'warming' ? 0.4 : 1, locked: false, target: null });
     engagement.remaining = 2;
   } else if (state === 'locked') {

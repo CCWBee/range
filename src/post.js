@@ -1,5 +1,5 @@
 // RANGE post pipeline: render to an offscreen buffer, pull a bloom from the bright parts at a
-// third resolution (a box downsample, then two blurs), then grade and tone map to the canvas. Spec section 5.8: the targets are sized
+// third resolution (a box downsample, then two blurs), then grade and tone map to the canvas. The targets are sized
 // from the renderer's drawing buffer, not from innerWidth, so the stress mode at pixel ratio 2
 // measures the real render, and the scene target carries four samples so alpha-tested clutter
 // still resolves cleanly.

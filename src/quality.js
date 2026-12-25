@@ -1,6 +1,5 @@
 // RANGE adaptive resolution, the decision only. Kept out of main.js because main.js top-level-awaits
 // the library and node cannot import it, and because a pure decision belongs where a test reaches it.
-// Spec: docs/specs/2026-09-10-range-touch-cockpit.md section 10.4.
 //
 // The vsync interval is the median of the window, not a constant: 16.7 ms on a 60 Hz phone, 11.1 on
 // a 90 Hz one and 8.3 on a 120 Hz one, and no absolute threshold serves all three. A frame worse

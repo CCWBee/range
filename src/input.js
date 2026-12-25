@@ -1,5 +1,4 @@
 // RANGE input: the keyboard map, the pointer lock, the mouse cursor and the pause state.
-// Spec: docs/specs/2026-09-06-range-v2.md sections 5.3 and 5.4.
 //
 // The lock is the single source of truth for whether the sim runs. A mousedown while unlocked only
 // asks for the lock and is never a gun event; leaving the lock (which is what Esc does, in the

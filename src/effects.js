@@ -1,6 +1,5 @@
 // RANGE effects: bombs and their impact craters, the gun and its tracers, explosions and the smoke
 // that follows them, wheel spray and tyre smoke, and the range targets and their wrecks.
-// Spec: docs/specs/2026-09-06-range-v2.md section 5.6.
 //
 // Everything that can be many at once is one instanced billboard mesh with a per-instance alpha,
 // so a busy frame still costs one draw call per effect class.

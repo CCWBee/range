@@ -1,6 +1,5 @@
-// RANGE head-up display: the typographic instrument block, the three markers of spec 5.3, the
+// RANGE head-up display: the typographic instrument block, the three flight markers, the
 // bomb impact diamond and the gun pipper, the sortie hints and the crash overlay.
-// Spec: docs/specs/2026-09-06-range-v2.md sections 5.3, 5.4 and 5.7.
 //
 // Every element is an instrument with a job. Nothing here is a badge, a pill or a decorative dot.
 import * as THREE from '../vendor/three.module.js';
@@ -33,7 +32,6 @@ const AIRFIELD_CENTRE = V3(0, 0, -900);
 
 // The two leg boundaries, exported so the desktop and the touch hint read the same numbers. They
 // disagreed at the boundary otherwise, which is worse than either line being wrong on its own.
-// Spec: docs/specs/2026-09-10-range-touch-cockpit.md section 3.3.
 export const RANGE_LEG_RADIUS = 2600;
 // Home when something on the range has been destroyed, or when the bombs are gone and there is nothing
 // else to attack it with: a torpedo away still leaves the rockets. A reload on the way does not turn it back.

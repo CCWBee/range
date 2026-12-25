@@ -1,6 +1,6 @@
 // RANGE asset loader: the packed library (assets/library.json plus library.bin, version 3, written
 // by tools/pack_library.py from the Blender export) and the texture set become three.js geometries
-// and materials. Spec: docs/specs/2026-09-06-range-v2.md sections 4.1 and 5.1.
+// and materials.
 //
 // Version 3 quantises positions and uv as uint16 inside each part's bounds, normals as int8 and
 // vertex colour as uint8, with uint16 indices where a part has 65,535 vertices or fewer. Positions
@@ -156,7 +156,7 @@ export function buildMaterials(library, renderer) {
       };
     }
     if (orm) {
-      // Spec 5.1: three.js multiplies the scalar factors into the texels, so both go to 1 and the
+      // three.js multiplies the scalar factors into the texels, so both go to 1 and the
       // one packed texture serves ambient occlusion (R), roughness (G) and metalness (B).
       orm.colorSpace = THREE.NoColorSpace;
       orm.anisotropy = Math.min(8, maxAnisotropy);

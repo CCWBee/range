@@ -1,6 +1,6 @@
 // RANGE mouse-aim instructor: steers the velocity vector to the aim direction, guards the stall,
-// handles the ground roll, and passes the keyboard through. Spec: docs/specs/2026-09-06-range-v2.md
-// section 3. Output is the cmd object for Flight.step: {pitch, roll, yaw, throttle, brake, airbrake}.
+// handles the ground roll, and passes the keyboard through.
+// Output is the cmd object for Flight.step: {pitch, roll, yaw, throttle, brake, airbrake}.
 import * as THREE from './vendor/three.module.js';
 import { qMax, pMax, pitchPower, restPose, G0, groundHeight } from './physics.js';
 

@@ -1,6 +1,6 @@
 // RANGE world: sky and atmosphere, ocean, terrain, pavement, lighting and two shadow maps, the
-// airfield scenery at the coordinates of spec 1.1, instanced airfield lights, ground clutter and
-// the cloud decks. Spec: docs/specs/2026-09-06-range-v2.md section 5.5.
+// airfield scenery at its mapped coordinates, instanced airfield lights, ground clutter and
+// the cloud decks.
 //
 // Placement is a data table read against the library by name. An asset the library does not carry
 // yet is logged once and skipped, so the scene fills in as stream B lands each mesh.
@@ -39,7 +39,7 @@ function mulberry32(seed) {
 const yawToRotation = (degrees) => -degrees * DEG;
 
 // ---------------------------------------------------------------------------------------------
-// Placement tables (spec 1.1). Each entry is {asset, places: [[x, z, yawDegrees], ...]}.
+// Placement tables. Each entry is {asset, places: [[x, z, yawDegrees], ...]}.
 // ---------------------------------------------------------------------------------------------
 
 export function placements() {
@@ -86,7 +86,7 @@ export function placements() {
   return list;
 }
 
-// Fence posts every 12 m along the perimeter roads (spec 5.5).
+// Fence posts every 12 m along the perimeter roads.
 function fencePosts() {
   const posts = [];
   for (let z = -390; z > -1835; z -= 12) posts.push([-65, z, 0]);
@@ -238,7 +238,7 @@ const CLUTTER_CELL = 4000;
 // ---------------------------------------------------------------------------------------------
 
 export class World {
-  // options.tier: 'desktop' or 'mobile' (spec 2026-09-10 section 8: one 1024 shadow map).
+  // options.tier: 'desktop' or 'mobile' (one 1024 shadow map).
   constructor(renderer, library, options = {}) {
     this.tier = options.tier || 'desktop';
     this.renderer = renderer;
@@ -403,10 +403,9 @@ void main(){vec3 d=normalize(direction);
     // The sea's surface helpers. The string starts on a new line: NOISE_GLSL ends in a brace, and
     // a #ifdef after it on the same line fails to compile.
     const SEA_GLSL = `
-// The sea's surface, 23 September 2026 (docs/specs/2026-09-23-water-tiling.md). Before this it was
-// two crossed sines on the world axes, whose sum repeated every 70 to 105 m as an egg-crate lattice
-// and aliased into moire towards the horizon. Chosen by a design panel (run wf_ad44ed3c-8b4) from
-// four proposals: a directional spectrum, grafted with integer-hash gradient noise.
+// The sea's surface: a directional spectrum of waves over integer-hash gradient noise. Two crossed
+// sines on the world axes will not do: their sum repeats every 70 to 105 m as an egg-crate lattice
+// and aliases into moire towards the horizon.
 //
 // seaNoised: gradient noise with an integer hash (no table to repeat, exact at 60 km) and analytic
 // derivatives; x the value, yz the gradient. Value noise() would not do here: its maxima sit on its
@@ -427,7 +426,7 @@ float seaNoise1(vec2 p,uvec2 seed){vec2 i=floor(p);return seaNoised(p-i,uvec2(iv
 // lies on a world axis; wavelengths step by uneven ratios (97 m to 1.3 m), so no two waves share a
 // lattice. SEA_J row: x a phase offset, y how many cycles the patch field bends the crests, z and w
 // the rate and offset of the envelope that makes each wave rise and fade in its own patches of sea.
-// The phone runs first (Charles, 23 September: "it needs to run"): four randomly oriented waves (88,
+// The phone's is the cheap one: four randomly oriented waves (88,
 // 20, 9 and 4.4 m, strengthened to keep the same slope and glitter), envelopes from the cheap value
 // noise, no crest bending and no foam, which is about the cost of the old two crossed sines.
 #ifdef OCEAN_HI

@@ -1,6 +1,5 @@
 // RANGE touch layer: the phone's tilt as the aim, a throttle slider, three weapon discs and the
 // virtual lock that lets the sim run without a pointer lock.
-// Spec: docs/specs/2026-09-10-range-mobile.md.
 //
 // The sensor maths sits in pure functions above the class so the tests drive it without a DOM:
 // earth-up from the W3C angles, a screen frame calibrated from the neutral pose, roll and pitch
@@ -13,18 +12,17 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
 const DEG = Math.PI / 180;
 
-// Spec section 2: deadzones, tilt limits and what they map to.
+// Deadzones, tilt limits and what they map to.
 export const ROLL_DEAD = 2 * DEG, ROLL_LIMIT = 40 * DEG, AZIMUTH_MAX = 50 * DEG;
 export const PITCH_DEAD = 2 * DEG, PITCH_LIMIT = 25 * DEG, ELEVATION_MAX = 25 * DEG;
 // Pushing away reaches further than pulling: a held pull past 25 degrees is a loop waiting to
-// happen, a held push to 55 is a dive the instructor can fly (spec section 12).
+// happen, a held push to 55 is a dive the instructor can fly.
 export const ELEVATION_DOWN = 55 * DEG;
 const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 
 // The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
 // state word cannot be added that will not fit the 54 px of usable cap.
-// Spec: docs/specs/2026-09-10-range-touch-cockpit.md sections 4.3 and 7.
 export const CAP_LEGENDS = ['GUN', 'PAVEWAY', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE'];
 export const GATE_LEGENDS = { mil: 'MIL', idle: 'IDLE', brake: 'BRAKE' };
 
@@ -103,7 +101,7 @@ export function seekerParts(seeker, remaining, reloadTime = 0) {
   return { legend: label, value: String(remaining), state: label === 'WARMING' ? 'warming' : 'lit' };
 }
 
-// Spec section 6. On the ground the model extends the gear by itself.
+// On the ground the model extends the gear by itself.
 export function autoGear(flight) {
   if (flight.onGround || flight.crashed) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z);

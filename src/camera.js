@@ -1,4 +1,4 @@
-// RANGE chase camera. Spec: docs/specs/2026-09-06-range-v2.md section 5.2.
+// RANGE cameras: the one behind the aircraft and the one that follows a weapon.
 //
 // The camera is aligned to the aircraft's path, not to the mouse. Its offset is filtered in the
 // aircraft's own frame, so a roll swings the camera and it settles back, while forward speed never

@@ -1,7 +1,7 @@
 // RANGE flight model: a rigid-body Eurofighter Typhoon with aerodynamic moments, a rate-command
 // fly-by-wire loop scheduled on dynamic pressure, three wheel contacts on spring-dampers, and the
-// shared world numbers (pavement rectangles, terrain, noise, speed of sound). Spec: docs/specs/
-// 2026-09-06-range-v2.md sections 0, 1.1 and 2. Conventions: world +Y up, runway along -Z,
+// shared world numbers (pavement rectangles, terrain, noise, speed of sound).
+// Conventions: world +Y up, runway along -Z,
 // heading 000 is -Z; body +X right wing, +Y up, -Z nose. Aero signs: p roll right wing down,
 // q pitch nose up, r yaw nose right; q = omega.x, r = -omega.y, p = -omega.z.
 import * as THREE from './vendor/three.module.js';
