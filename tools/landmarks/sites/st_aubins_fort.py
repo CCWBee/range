@@ -6,8 +6,8 @@ from landmarks.kit import ALL, FAR, MOST, NEAR, Site, mapped
 from landmarks.sites._west import CONCRETE, DRESSED, TAN, TURF, enclosure, turned, unit
 
 SIDE = 'west'
-FORT, BUNKERS, PIER = 179257893, (296679994, 296680244), 296680245
-STONE = ('rubble', (.44, .355, .30))
+FORT, BUNKERS = 179257893, (296679994, 296680244)
+STONE = ('rubble', (.53, .425, .36))
 
 
 def build():
@@ -73,7 +73,8 @@ def build():
             s.box('lantern', (p[0], y + 4, p[1]), (.35, .45, .35))['glow'] = 1.
         s.lamp((p[0], y + 4, p[1]), 160)
     s.leave_bare(-2, -2, 48)
-    s.leave_bare(*here((2425., -3000.)), 48)
+    for x, z, r in ((2425., -3000., 48), (2458., -2884., 34), (2458., -2935., 34), (2468., -2985., 34)):
+        s.leave_bare(*here((x, z)), r)
     s.removes = ['landmark_0']
     s.sources += ['OpenStreetMap ways 179257893, 296679994, 296680244, 296680245: outlines', 'States of Jersey historic environment record BR0348: gun tower of 1542, curtain of the 1730s',
                   'Photographs on Wikimedia Commons, looked at only: the keep is square, with three boxes on its long faces']
