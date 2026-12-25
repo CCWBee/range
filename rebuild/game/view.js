@@ -52,9 +52,11 @@ export class View {
 
   // A view that changes over, to a weapon, the map or the start screen, may land close by. What the last one saw must not show
   // through it, so whatever is further than the aircraft flew and the view swings in a frame starts the picture afresh.
+  // A view that goes on as fast as it went the frame before, behind a missile, has not changed over.
   follow(dt, flight) {
     const { camera, seen } = this, along = new THREE.Vector3().copy(flight.velocity).multiplyScalar(dt), to = { at: camera.position.clone(), turn: camera.quaternion.clone() };
-    if (seen && (Math.min(to.at.distanceTo(seen.at), along.add(seen.at).distanceTo(to.at)) > 6 + 60 * dt || to.turn.angleTo(seen.turn) > .25)) this.picture.cut();
+    to.went = seen ? to.at.clone().sub(seen.at) : new THREE.Vector3();
+    if (seen && (Math.min(to.at.distanceTo(seen.at), to.went.distanceTo(seen.went), along.add(seen.at).distanceTo(to.at)) > 6 + 60 * dt || to.turn.angleTo(seen.turn) > .25)) this.picture.cut();
     this.seen = to;
   }
 
