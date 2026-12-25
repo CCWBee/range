@@ -1,6 +1,6 @@
 """Portelet Tower on its islet, a green mound with rock sides."""
 from landmarks.kit import FAR, MOST, NEAR, Site
-from landmarks.sites._west import GREY, PINK, at, cliff, oval, unit
+from landmarks.sites._west import PINK, TURF, at, cliff, oval, unit
 from landmarks.towers import martello
 
 SIDE = 'west'
@@ -13,9 +13,9 @@ def build():
     mound = lambda x, z: 12.9 - .012 * (x * x + z * z)
     cliff(s, oval((1, -1), 21, 18.5, 20, 26, .06), lambda x, z: mound(x, z) - 1.7, 1.35, -5., .8, 8)
     with s.only(NEAR):
-        s.rock(oval((0, 0), 15.5, 13.5, 20, 22, .07), lambda x, z: mound(x, z) + .25, 3., 0., 2.2, .3, 4, 'turf')
+        s.rock(oval((0, 0), 15.5, 13.5, 20, 22, .07), lambda x, z: mound(x, z) + .25, 3., 0., 2.2, .3, 4, TURF)
     with s.only('mf'):
-        s.revolve('turf', (0, 0), [(14.6, 7.6), (12.4, 11.2), (6., 12.8), (.05, 13.1)], 11, crease=60)
+        s.revolve(TURF, (0, 0), [(14.6, 7.6), (12.4, 11.2), (6., 12.8), (.05, 13.1)], 11, crease=60)
     with s.only(MOST):
         martello(s, (0, 0), base, 5.2, foot, foot * .95, base - 2.5, PINK, 0, 200.)
         s.pane('dark', at((0, 0), 60, foot * .97, base + 2.6), unit(60), (.7, .7), .08)

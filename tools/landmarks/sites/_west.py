@@ -8,6 +8,7 @@ from landmarks.kit import ALL, FAR, MOST, NEAR
 
 PINK, TAN, GREY = ('rubble', (.47, .345, .285)), ('rubble', (.47, .39, .30)), ('rubble', (.41, .375, .34))
 DRESSED = ('ashlar', (.47, .40, .34))
+TURF = ('turf', (.15, .145, .06))
 CONCRETE = ('concrete', (.31, .295, .265))
 
 

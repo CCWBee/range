@@ -15,6 +15,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 | La Tour de Vinde, MP1 | `noirmont.py` | black and white tower with its platform and light, on its rock; concrete watch tower with four slits and its stair block |
 | Portelet Tower | `portelet.py` | the small drum on a green mound with rock sides |
 | La Corbière watch tower (MP2) | `mp2.py` | concrete drum with slits, gallery, lit glazed room, red mast |
+| Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 26 mapped outlines that the town had as houses of two storeys |
 | St Brelade's Church | `st_brelade_church.py` | twin roofs, saddleback tower, stair turret, porch, the Fishermen's Chapel beside it |
 
 ## Where this differs from the survey, after looking at photographs
@@ -31,10 +32,13 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 - La Rocco's heights are fixed above the sea and do not follow the ground, as `notes/bays` changes the ground under it from 11 m of water to a low rock.
 - Portelet brings an islet 13 m high: the drawn ground there is 2 m. It is outside the three bays that are to be sand.
 - No floodlights in the west: nothing found says that any of these are lit. The lit windows, the lamps on the pier and the cab's light are estimates.
-- Left out: the gun pits on Noirmont, as the brief says, and the churchyard wall at St Brelade's.
+- The mapped bunkers round the four watch towers were not asked for. Beside the new towers each stood as a two-storey house, so they are plain low roofs now; the guns and cupolas on Noirmont are left out, as the brief says, and so is the churchyard wall at St Brelade's.
 
 ## For whoever joins
 
+- The west's phone file is within a few kilobytes of its share. If the new ground takes it over, the first thing to thin is the bunkers.
+- A `lantern` shape is black unless its part is given a glow (`s.box('lantern', ...)['glow'] = 1.`); the kit does not do it by itself.
+- `towers.py` changed in one place, for both sides: the brackets under a round tower's boxes are drawn close to only.
 - Build the pack again after `notes/bays` is in: `python tools/landmarks/build.py west`.
 - `kit.bin` and `kit.json` were written by `python tools/picture_kit.py . OUT --models`; `notes/bays` changed that script in another place, and the two changes do not touch.
 - The weapon camera's older grid still holds the control tower's roof, at the same place and height as the new one.

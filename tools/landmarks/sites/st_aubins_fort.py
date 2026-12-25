@@ -3,7 +3,7 @@ and the pier that shelters the harbour."""
 import math
 
 from landmarks.kit import ALL, FAR, MOST, NEAR, Site, mapped
-from landmarks.sites._west import CONCRETE, DRESSED, PINK, TAN, enclosure, turned, unit
+from landmarks.sites._west import CONCRETE, DRESSED, TAN, TURF, enclosure, turned, unit
 
 SIDE = 'west'
 FORT, BUNKERS, PIER = 179257893, (296679994, 296680244), 296680245
@@ -29,8 +29,9 @@ def build():
                 d = half - .1
                 x, z = k[0] + nx * d + tx * u, k[1] + nz * d + tz * u
                 s.box(STONE, (x, top - 1.35, z), (1.1, 1.7, 1.5), turn + side)
-                for e in (-.55, .55):
-                    s.box(DRESSED, (x - nx * .1 + tx * e, top - 2.5, z - nz * .1 + tz * e), (.75, .7, .3), turn + side)
+                with s.only(NEAR):
+                    for e in (-.55, .55):
+                        s.box(DRESSED, (x - nx * .1 + tx * e, top - 2.5, z - nz * .1 + tz * e), (.75, .7, .3), turn + side)
         for side, u, y, lit in ((90, 1.6, 14.6, 70), (180, -1.4, 14.4, 55), (270, -1.8, 14.6, 0), (0, 1.2, 14.4, 0), (90, -1.8, 17.4, 0), (270, 1.6, 17.4, 40)):
             (nx, nz), (tx, tz) = unit(turn + side), unit(turn + side + 90)
             d = half - .35 * (y - ward) / (top - ward)
@@ -52,7 +53,7 @@ def build():
         s.clear(b, 3)
         mean = sum(s.land(*p)[1] for p in b) / len(b)
         low = min(s.land(*p)[0] for p in b) - 1.5
-        s.prism(('concrete', (.20, .19, .175)), b, low, mean + high - 1.6, 'turf', batter=.1)
+        s.prism(('concrete', (.20, .19, .175)), b, low, mean + high - 1.6, TURF, batter=.1)
     x, z = here((2473.2, -2961.4))
     with s.only(MOST):
         s.pane('dark', (x, 9.6, z), unit(172), (2.6, .9), .12)
@@ -69,7 +70,7 @@ def build():
         p = here((x, z))
         s.rod('metal_dark', (p[0], y, p[1]), (p[0], y + 3.8, p[1]), .08, .06)
         with s.only(MOST):
-            s.box('lantern', (p[0], y + 4, p[1]), (.35, .45, .35))
+            s.box('lantern', (p[0], y + 4, p[1]), (.35, .45, .35))['glow'] = 1.
         s.lamp((p[0], y + 4, p[1]), 160)
     s.leave_bare(-2, -2, 48)
     s.leave_bare(*here((2425., -3000.)), 48)
