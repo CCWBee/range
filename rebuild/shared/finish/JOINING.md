@@ -281,6 +281,32 @@ Take-off, the two builds turn and turn about: 95th percentile 17.5, 16.8, 15.9, 
 The held take-off view without one thing at a time, three rounds (`--parts takeoff`): whole 14.4 to 14.5 / 17.3 to 18.0; no spray 12.8 to 12.9 / 13.4 to 13.5; no fire on the ground
 13.6 / 14.0 to 14.1; no flames 14.3 / 15.2 to 17.1; no haze 14.5 / 17.4 to 17.6. The long frames come when the whole frame passes about 14 ms, and the spray is the dearest part of it.
 
+### With the game on it
+
+The poses page at `dd9c034` (the head of `rebuild/whole`) and at `693ff34` (`rebuild/game`), one job on the GTX 1660, 300 frames held, median / 95th percentile in ms.
+The game page's own parts, its screens and its fight, are not on this page: they are below and in `PLAN.md`.
+
+| View | `rebuild/whole` | `rebuild/game` | Phone level, whole | Phone level, game |
+| --- | --- | --- | --- | --- |
+| ramp | 12.7 / 13.3 | 12.9 / 13.6 | 7.3 / 9.9 | 7.4 / 10 |
+| takeoff | 14.5 / 17 | 14.1 / 15.1 | 7.9 / 9.3 | 7.9 / 9.5 |
+| cloud | 13.4 / 14.3 | 13.6 / 14.8 | 8.1 / 8.8 | 8 / 8.6 |
+| bomb | 10 / 10.6 | 10 / 10.6 | 8 / 8.7 | 8 / 8.7 |
+| landing | 12.4 / 13 | 12.5 / 13.1 | 7.2 / 10.1 | 7.2 / 10 |
+| apron | 12.5 / 13.1 | 12.5 / 13 | 7.1 / 10 | 7.1 / 9.7 |
+| coast-low | 13.7 / 14.2 | 13.8 / 14.2 | 8 / 9.1 | 8 / 9.1 |
+| town-far | 9.2 / 9.7 | 9.2 / 9.8 | 7.9 / 8.5 | 8.1 / 8.6 |
+
+Take-off alone, the two builds turn and turn about, four rounds each: 14.3 to 14.5 / 17.0 to 17.6 before, 14.0 / 14.8 to 16.2 after. The spray costs 1.1 ms where it cost 1.5: it is walked only where there can be mist, and air with none in it
+is left early. The fire on the ground still costs 0.9 and was left as it is; the spray and the fire are still what takes the frame past 14 ms. Everything else is within what two runs of one build differ by, and the phone level gains nothing.
+
+The fight, on the game's own page in the same job: the MiG's kill in the hit camera, shown and hidden by turns.
+
+| | 1600 x 900, with and without | Phone level, 1266 x 585 |
+| --- | --- | --- |
+| 0.25 s after the hit | 7.5 / 8.3 and 6.8 / 7.3 | 4.3 / 4.8 and 3.8 / 4.3 |
+| 1.4 s after | 7.3 / 7.8 and 6.8 / 7.1 | 3.9 / 4.2 and 3.4 / 4.0 |
+
 ### On the finish's own branch, before the join
 
 GTX 1660, 1920 x 1080, milliseconds for a frame: median / 95th percentile of 400 frames held in each pose. "Off" is `finish=off`: the new light and

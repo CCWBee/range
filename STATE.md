@@ -10,7 +10,17 @@ panel (`rebuild/game-panel`), on both levels. Nothing is pushed, and the publish
 
 Play it: serve the folder and open `/rebuild/game/index.html` (`?tier=phone` for the phone level). `tools/qa_sortie.mjs` flies a whole sortie on that page by real keys, mouse, touches and tilt.
 
-@@CHECKS@@
+Take-off at 1920 x 1080 on the GTX 1660 now holds 14.0 ms and 14.8 to 16.2 at the 95th percentile, against 14.5 and 17.0 to 17.6 on `rebuild/whole` in the same job; the spray was walked over air that held no mist. The MiG's kill in the hit camera adds 0.5 to 0.7 ms.
+In the played sortie, drawing on every refresh with its HUD, the desktop level shows a frame every 17.5 ms at the median and 20 to 24 at the 95th percentile, other jobs beside it.
+
+Checked on 25 December 2026, all through the oracle, pictures in `out/game/` of the worktree (`out/` is not kept by git):
+
+- The played sortie on the final code, GTX 1660: all 65 checks on the desktop level and all 63 on the phone level, no console error and no missing file. Runs before it found real faults, now fixed, listed in `rebuild/picture/PLAN.md`.
+- Each spoiled build fails, and only where it should: the gun that does not fire (both levels), the bomb, the missile, and the fight not drawn.
+- The node chain passes on the final code. `qa_game` and `qa_fight` passed on both levels at the merge, and `qa_game` again on the phone level after the pause screen changed. `qa_panel` passes on all 85 screens, with no contrast failure in 2,277 pieces of text.
+- The published pages built from the final code: `qa_stop_screens`, `qa_play` and `qa_boot` (phone). Before the last two flying fixes (the foot of the phone's throttle, the push): `qa_pause_menu`, `qa_black_frames` (desktop), `qa_hit_camera` (phone; MiG and Tu-95),
+  the 27 touch layouts, `qa_shell` and `qa_ui`.
+  `qa_hit_camera` failed once on a machine without a graphics card, held for 3.95 s against 4, and passed on the next run; nothing in the hold had changed.
 
 Open:
 
@@ -19,7 +29,8 @@ Open:
 - **The phone level is over its plan's download budget**: 18.4 MB before ENTER (29.6 on the desktop level) against 18 with the sound in as well. The plan's own cuts (steps 2 to 7) are not begun, and its gate of
   3.55 ms on the GTX 1660 was missed before this work.
 - MAIN MENU, SENSITIVITY, HIGH DETAIL and LOW DETAIL are proposals that nobody has approved.
-- Merging also changes the published page: the hit camera stands at new distances, the Tu-95 breaks up sooner, and the laser lets go of a target that is destroyed.
+- Merging also changes the published page: the hit camera stands at new distances, the Tu-95 breaks up sooner, the laser lets go of a target that is destroyed, a phone's
+  pause screen has RESUME in place of "Tap to continue", the foot of its throttle is truly idle, and a hard push at speed no longer breaks the aircraft (`physics.js`).
 - Bursts leave no crater and throw no light on the ground; the player's own wreck does not look burnt; the coaster and the range vehicle are the old plain shapes.
 - On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.
 - A sortie begun far from the runway shows coarse ground there for 0.9 to 1.5 s (measured with nothing cached).
