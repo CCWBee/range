@@ -37,10 +37,10 @@ window.__arm = (s) => {
     Object.assign(E.seeker, { enabled: true, warm: 1, dwell: 1, target: t, locked: true }); release('seeker', () => E.launch(f));
     if (s.stray) r.effects.lastMunition.target = null;
   }
-  window.__weapon = r.effects.lastMunition; if (!window.__weapon) throw new Error('nothing released: ' + E.notice); window.__target = s.wide || s.stray ? null : t;
+  window.__weapon = r.effects.lastMunition; if (!window.__weapon) throw new Error('nothing released: ' + E.notice); window.__target = s.wide || s.stray ? null : t; window.__floor = s.wide ? t.position.y : null;
   window.__held = 0; window.__log = []; window.__stop = null; return true;
 };
-window.__near = () => { const w = __weapon, at = __target ? __target.position : null, d = at ? w.position.distanceTo(at) : 1e9, down = w.velocity.y < 0 ? (w.position.y + 82.6) / -w.velocity.y : 1e9; return w.expired || d < 330 || down < .6; };
+window.__near = () => { const w = __weapon, at = __target ? __target.position : null, d = at ? w.position.distanceTo(at) : 1e9, down = w.velocity.y < 0 ? (w.position.y - (__floor ?? -82.6)) / -w.velocity.y : 1e9; return w.expired || d < 330 || down < .6; };
 window.__step = () => {
   r.renderOnce(1 / 60); const w = __weapon; if (!w.expired) return; if (!r.followingMunition) return;
   if (!__held) __cuts = 0; __held += 1 / 60; const c = r.camera; let move = 0; if (__held >= .45) { __stop ||= c.position.clone(); move = c.position.distanceTo(__stop); }

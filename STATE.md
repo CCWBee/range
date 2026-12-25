@@ -29,7 +29,7 @@ Open:
 - **The phone level is over its plan's download budget**: 18.4 MB before ENTER (29.6 on the desktop level) against 18 with the sound in as well. The plan's own cuts (steps 2 to 7) are not begun, and its gate of
   3.55 ms on the GTX 1660 was missed before this work.
 - MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL and the phone's RESUME are proposals that nobody has approved.
-- Merging also changes the published page: the hit camera stands at new distances, the Tu-95 breaks up sooner, the laser lets go of a target that is destroyed, a phone's
+- Merging also changes the published page: the hit camera stops at the hit and turns (branch `notes/camera`; choices in `PLAN.md`, "The hit camera stands still"), the Tu-95 breaks up sooner, the laser lets go of a target that is destroyed, a phone's
   pause screen has RESUME in place of "Tap to continue", the foot of its throttle is truly idle, and a hard push at speed no longer breaks the Typhoon but is gentler (-1.8 g at 320 m/s, not -4.7; `physics.js`).
 - Bursts leave no crater and throw no light on the ground; the player's own wreck does not look burnt; the coaster and the range vehicle are the old plain shapes.
 - On the desktop level four shaders are built at the first take-off after ENTER, with or without the fight.

@@ -141,11 +141,11 @@ check('it turns to keep the target in the middle half, smoothly, and the lens fo
       held += 1 / hz; see(); const now = w.camera.quaternion.angleTo(q) * hz; sharpest = Math.max(sharpest, Math.abs(now - turned) / Math.max(1, hz / 60)); turned = now; fastest = Math.max(fastest, now); q = w.camera.quaternion.clone();
       const point = target ? target.position : w.weapon.position; off = Math.max(off, offCentre(w, point)); tilt = Math.min(tilt, V3(0, 1, 0).applyQuaternion(q).y);
       const d = w.camera.position.distanceTo(point); if (target) nearest = Math.min(nearest, d); size = span / (2 * d * Math.tan(w.camera.fov * Math.PI / 360));
-      const step = w.camera.fov - was; if (Math.abs(step) * hz > .5) { const s = Math.sign(step); if (sense && s !== sense) turns++; sense = s; } was = w.camera.fov;
+      const step = w.camera.fov - was; if (Math.abs(step) * hz > 1.5) { const s = Math.sign(step); if (sense && s !== sense) turns++; sense = s; } was = w.camera.fov;
       if (w.camera.position.y < surface(w.camera.position.x, w.camera.position.z) + 1.9) say('under the ground');
       for (const p of w.effects.fire.live) if (p.position.distanceTo(w.camera.position) < p.size * .5) { say(`inside the fire at ${held.toFixed(2)} s`); break; }
     }
-    if (off > .5) say(`the target is ${off.toFixed(2)} off the middle`); if (fastest > 6) say(`turns at ${fastest.toFixed(1)} rad/s`); if (tilt < .25) say(`tilts to ${tilt.toFixed(2)}`); if (turns > 2) say(`the lens changes its mind ${turns} times`);
+    if (off > .5) say(`the target is ${off.toFixed(2)} off the middle`); if (fastest > 6) say(`turns at ${fastest.toFixed(1)} rad/s`); if (tilt < .25) say(`tilts to ${tilt.toFixed(2)}`); if (turns > 0) say(`the lens changes its mind ${turns} times`);
     if (target?.kind === 'air' && nearest < span * .5 + 14) say(`${nearest.toFixed(0)} m from it`); if (target && size < .1) say(`only ${size.toFixed(2)} of the picture at the end`); if (jolt > 2.5 * (60 / hz) ** 2) say(`the eye is jolted by ${jolt.toFixed(1)} m in a frame`);
     if (hz === 60) report[name] = { off: +off.toFixed(2), nearest: Math.round(nearest), fastest: +fastest.toFixed(1), jolt: +jolt.toFixed(1), size: +size.toFixed(2), lens: +was.toFixed(1), tilt: +tilt.toFixed(2) };
   }

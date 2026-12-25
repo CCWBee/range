@@ -19,9 +19,9 @@ export const openSurface = (x, z) => Math.max(JERSEY.seaLevel, groundHeight(x, z
 // Seconds the picture stays on a target that was hit, and on the place where a weapon hit nothing.
 const HOLD_HIT = 4, HOLD_MISS = 1;
 // The eye begins to brake this long before the hit it can foresee, and has stopped this long after it.
-const LEAD = .45, RUN_ON = .3;
+const LEAD = .36, RUN_ON = .3;
 // Degrees up and down the lens never closes past, and the metres the eye may be raised to see over something.
-const LONGEST = 4, HIGHEST = 70;
+const LONGEST = 2.6, HIGHEST = 70;
 const ease = (t) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
 // Across the longest side, in metres. A target that knows its own size says so in `span`, and in `view` how much room its burst needs.
 const spanOf = (target) => target.span || (target.ship ? 61 : target.kind === 'air' ? 12 : 7);
@@ -87,7 +87,7 @@ export class MunitionCamera {
     else this.direction.lerp(path, 1 - Math.exp(-dt * 3)).normalize();
     const bomb = !!target.guided;
     const offset = this.direction.clone().multiplyScalar(bomb ? -42 : -30).add(V3(0, bomb ? 18 : 9, 0));
-    if (fresh) this.offset.copy(offset);
+    if (fresh) { this.offset.copy(offset); this.zoom.start(0); }
     else if (!this.stand) this.offset.lerp(offset, 1 - Math.exp(-dt * 4));
     eye.copy(target.position).add(this.offset);
     if (!this.stand) { const hit = this.foresee(target); if (hit) this.stand = this.settle(eye, target.velocity, hit); }
@@ -102,6 +102,7 @@ export class MunitionCamera {
     camera.lookAt(target.position);
     if (fresh || !(dt > 0)) this.spin.set(0, 0, 0);
     else this.turning(this.rotation, camera.quaternion, this.spin).divideScalar(dt);
+    const next = this.stand?.target; this.focus(camera, next?.kind === 'air' ? next : null, this.stand?.near, dt);
     this.position.copy(eye); this.rotation.copy(camera.quaternion);
     return true;
   }
@@ -176,19 +177,20 @@ export class MunitionCamera {
       const time = Math.min(due + RUN_ON, 2.7 * onward / Math.max(1, speed));
       if (onward < 0 || time < .05) continue;
       let cost = 2.5 * (1 - time / (due + RUN_ON)) + .5 * Math.abs(side) ** 2 + .3 * Math.abs(up) + Math.max(0, wide / Math.max(20, onward) - .5) * 2 + Math.max(0, gone.length() / (speed * time + 5) - 1.2) * 6;
-      let nearest = Infinity, fastest = 0, far = 0;
+      let nearest = Infinity, near = Infinity, fastest = 0, far = 0;
       for (let i = 0; i < way.length; i++) {
-        const now = way[i], d = p.distanceTo(now); nearest = Math.min(nearest, d); far += Math.log(Math.max(1, d / room)) / way.length;
+        const now = way[i], d = p.distanceTo(now); nearest = Math.min(nearest, d); if (times[i] >= .2 || !air) near = Math.min(near, d); far += Math.log(Math.max(1, d / room)) / way.length;
         if (i) { const step = left.copy(way[i - 1]).sub(p).angleTo(V3().copy(now).sub(p)) / (times[i] - times[i - 1]); fastest = Math.max(fastest, step); }
         cost += 1.5 * Math.max(0, Math.abs(now.y - p.y) / d - .8) / way.length * 4;
       }
       cost += 9 * Math.max(0, 1 - nearest / room) + 1.1 * Math.max(0, fastest - 2.5) + .7 * far;
-      if (cost < least) { least = cost; best = { to: p.clone(), length: time }; }
+      if (cost < least) { least = cost; best = { to: p.clone(), length: time, near }; }
     }
     // Nowhere ahead: it stops as short as it can.
     best ||= { to: eye.clone().addScaledVector(along, Math.min(speed * .1, reachable * .3) / 3), length: Math.min(.1, reachable * .3 / Math.max(1, speed)) };
+    best.near ||= best.to.distanceTo(place);
     best.to.y += this.hidden(best.to, hit); best.to.y = Math.max(best.to.y, this.surface(best.to.x, best.to.z) + 4);
-    return { ...best, from: eye.clone(), speed: velocity.clone(), time: 0, due };
+    return { ...best, from: eye.clone(), speed: velocity.clone(), time: 0, due, target };
   }
 
   walk(out) {
@@ -206,9 +208,8 @@ export class MunitionCamera {
     const { target, position } = weapon.strike, point = (target ? target.position : position).clone(), u = motionOf(target);
     const hit = { target, place: point, falls: !!target?.destroyed };
     this.stand ||= this.settle(this.position, weapon.velocity, { due: 0, target, place: point });
-    this.hold = { target, point, time: 0, limit: target ? HOLD_HIT : HOLD_MISS, destroyed: false, gone: false, span: target ? spanOf(target) : 0,
+    this.hold = { target, point, time: 0, limit: target ? HOLD_HIT : HOLD_MISS, destroyed: false, gone: false, leaving: false, last: Infinity,
       lift: 0, lifted: 0, off: V3(), drift: V3() };
-    this.zoom.start(0);
     // What the turn is out by as the target takes over from the weapon, and how fast: both die away together.
     const { look, pose } = this.scratch, was = look.copy(point).addScaledVector(u, -dt).sub(this.position), d2 = Math.max(1, was.lengthSq());
     const carried = V3(), eyes = this.going(V3());
@@ -248,17 +249,26 @@ export class MunitionCamera {
     }
     camera.position.copy(eye); camera.up.copy(WORLD_UP); camera.quaternion.copy(pose.quaternion);
 
+    // Until the target is on its way out the lens is set for the nearest it will come, so that it only ever closes.
+    if (this.stand.time >= this.stand.length && distance > h.last) h.leaving = true;
+    h.last = distance;
+    this.focus(camera, t, h.leaving ? distance : this.stand.near, dt);
+    return true;
+  }
+
+  // Closes the lens on the target as it draws away, and opens it again when there is none.
+  focus(camera, target, distance, dt) {
     // Over whatever lens the aircraft camera has set for this frame; one it has not set again is still the last frame's.
     if (camera.fov !== this.lens) this.plain = camera.fov;
-    let zoom = 0;
-    if (t) {
-      // Half the height of the picture while it is near, and less of it the further it has gone.
-      const share = .2 + .3 * Math.min(1, roomOf(t) / distance), wanted = 2 * Math.atan(h.span / (2 * distance * share)) * 180 / Math.PI;
+    let zoom = 0; const air = target?.kind === 'air';
+    if (target) {
+      // An aircraft fills over half the height of the picture while it is near, and less of it the further it has gone. One on the
+      // ground is given room for its burst to stand in.
+      const share = air ? .34 + .26 * Math.min(1, roomOf(target) / distance) : .28, wanted = 2 * Math.atan(spanOf(target) / (2 * distance * share)) * 180 / Math.PI;
       zoom = Math.log(clamp(wanted, LONGEST, this.plain) / this.plain);
     }
-    this.lens = camera.fov = this.plain * Math.exp(this.zoom.to(zoom, 3.2, dt));
+    this.lens = camera.fov = this.plain * Math.exp(this.zoom.to(zoom, target && !air ? 1.8 : 3.6, dt));
     camera.updateProjectionMatrix();
-    return true;
   }
 }
 
