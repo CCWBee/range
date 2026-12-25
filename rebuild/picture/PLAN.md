@@ -713,7 +713,7 @@ Working choices of the agent that built it, open to change:
 - **The stall line** is the lock core and dims to .72 instead of .35, at which it could not be read over the runway (2.1 to 1).
 - **Marks go while any stop screen is up.** They drew through GRAPHICS LOST and GRAPHICS RESET.
 - **The loading screen is a still of the start view** (`rebuild/game/loading.webp`, 0.09 MB, from `tools/qa_panel.mjs --still`), framed as the camera frames it, so it fades into the same place. The old game's film was another
-  aircraft in another light, the title did not read on it, and it was 0.68 MB of a phone's download with its poster.
+  aircraft in another light, the title did not read on it, and it was 0.76 MB of the download with its poster.
 
 What it costs, measured on the GTX 1660 with the whole panel shown against hidden by turns on a held frame, vertical sync off; each figure is the median of 1,192 frames, and each page ran twice in one job:
 
