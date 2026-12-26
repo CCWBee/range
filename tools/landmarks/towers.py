@@ -61,8 +61,9 @@ def round_tower(site, centre=(0, 0), base=0., height=11., foot=5.4, head=4.6, su
             site.pane('dark', (centre[0] + c * d, base + loops[0], centre[1] + s * d), (c, s), (1.05, 2.), .07)
 
 
-def _cells(site, surface, centre, profile, sides, start, sweep, holes, skin, breaks, depth, back, cheek):
-    """The wall between the points of `profile`, one flat face to a side and a course, with a splayed hole where `holes` puts one."""
+def _cells(site, surface, centre, profile, sides, start, sweep, holes, skin, breaks, depth, back, cheek, most=3.5):
+    """The wall between the points of `profile`, one flat face to a side and a course of up to `most` metres, with a splayed hole
+    where `holes` puts one."""
     (cx, cz), step = centre, math.radians(sweep) / sides
     ys = [y for _, y in profile]
     rad = lambda y: float(np.interp(y, ys, [r for r, _ in profile]))
@@ -77,7 +78,7 @@ def _cells(site, surface, centre, profile, sides, start, sweep, holes, skin, bre
     cuts = {ys[0], ys[-1], *(v for k in strips for v in k[:2]), *breaks, *ys}
     bare = sorted(cuts)
     for a, b in zip(bare, bare[1:]):
-        cuts |= {a + (b - a) * k for k in courses(b - a)}
+        cuts |= {a + (b - a) * k for k in courses(b - a, most)}
     cuts = sorted(v for v in cuts if ys[0] <= v <= ys[-1] and not any(a < v < b for a, b, _ in strips))
     cuts = [v for i, v in enumerate(cuts) if i == 0 or v - cuts[i - 1] > 1e-4]
     big = max(r for r, _ in profile)
@@ -128,7 +129,7 @@ def drum(site, surface, centre, profile, loops=(), sides=24, start=0., sweep=360
     with site.only(NEAR):
         _cells(site, surface, centre, profile, sides, start, sweep, loops, skin, breaks, depth, back, cheek)
     with site.only('m'):
-        _cells(site, surface, centre, profile, sides, start, sweep, (), skin, breaks, depth, back, cheek)
+        _cells(site, surface, centre, profile, sides, start, sweep, (), skin, breaks, depth, back, cheek, 7.)
         for a, y, w, h in loops:
             c, s = _unit(start + (int(((a - start) % 360) / step) + .5) * step)
             d = float(np.interp(y, ys, rs)) * math.cos(math.radians(step / 2))
@@ -136,7 +137,7 @@ def drum(site, surface, centre, profile, loops=(), sides=24, start=0., sweep=360
     if far:
         with site.only(FAR):
             n = max(3, round(far * sweep / 360))
-            _cells(site, surface, centre, [profile[0], profile[-1]], n, start, sweep, (), skin, breaks, 0, back, cheek)
+            _cells(site, surface, centre, [profile[0], profile[-1]], n, start, sweep, (), skin, breaks, 0, back, cheek, 9.)
 
 
 def gun_box(site, surface, centre, radius, top, angle, width, height, out=.65, under=None, trim=None, brackets=2, arch=.3):
