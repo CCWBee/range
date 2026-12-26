@@ -28,7 +28,7 @@ people can work at once without touching the same file.
 
 Notes: write yours in `docs/notes/landmarks-west.md` or `docs/notes/landmarks-east.md`, and leave `STATE.md`, `PLAN.md` and `CLAUDE.md` to whoever joins the two.
 
-Files with one owner while two work: `rebuild/picture/data/made.*`, `kit.*` and `buildAirfield` in `models.js` (the lighthouse, tower and terminal) belong to west; `rebuild/shared/town/landmarks.*`
+Files with one owner while two work: `rebuild/picture/data/made.*`, `kit.*` and `buildAirfield` in `models.js` (the terminal, yard and windsock) belong to west; `rebuild/shared/town/landmarks.*`
 (the 27 town buildings) to east. `kit.py`, `towers.py`, `build.py` and `rebuild/picture/landmarks.js` are shared: put what only you need in your own module, and make a change to them its own commit so that it can be taken across.
 
 ## The frame
@@ -49,7 +49,7 @@ Heights are metres above the page's sea, the same on desktop and phone to within
 
 | Place | The ground has | The site brings |
 |---|---|---|
-| La Corbière | The rock on its mapped outline: a level top at 22 round the tower (radius 8), a saddle at 10, a second crag at 20 to 21 near (2264, 2532), a tail at 7 to 10 to the west, the mapped islets, weed and pools, and the causeway as a pale strip 5 wide at about 2.4 that rises at both ends | The tower, its platform and buildings, the causeway's own stone and rails (the strip under it has the colour of wet sand), sharp teeth on the crags. The ordinary lighthouse and its lamp were raised 11.6 m with the ground (`models.js`, `lights.js`) |
+| La Corbière | The rock on its mapped outline: a level top at 22 round the tower (radius 8), a saddle at 10, a second crag at 20 to 21 near (2264, 2532), a tail at 7 to 10 to the west, the mapped islets, weed and pools, and the causeway as a pale strip 5 wide at about 2.4 that rises at both ends | In place, in `sites/corbiere.py`: the tower, its platform and buildings, jointed blocks and teeth on both crags, the stair, the causeway, its slip and the keepers' house. The sea light in `lights.js` stands in the lens and moves with it |
 | St Catherine's Breakwater | Rock at the root only, and an even bed 7 below the sea from about (-140, -12310) outwards | The whole mound, down to at least -7. No rock shows beside it above the sea |
 | Archirondel | The neck with broken rocky edges, a rubble arm to 5.4 towards (939, -11782), weedy rock at 1 to 3 round the tower to the east and south, and the beach to the south | The tower, its battery wall and what they stand on above 3; no island |
 | Mont Orgueil | A crag inside the mapped wall, 31 under the keep and falling south and east, 1.5 to 3 below the crag the site has now; bare rock to the east and south, grass behind; a broken shore at the foot | Walls down to `s.land`, and the bare rock that shows between them |
