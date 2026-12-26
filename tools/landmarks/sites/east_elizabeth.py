@@ -277,7 +277,7 @@ def castle():
             off = math.hypot((x - a) / rx, (z - b_) / rz)
             h = max(h, top - .8 * off - fall * (rx + rz) / 2 * max(0, off - 1))
         return h, min(1., .3 + d / 6)
-    x0, z0, x1, z1 = upper.buffer(20).bounds
+    x0, z0, x1, z1 = upper.buffer(32).bounds
     # Grass holds on the north flank under the keep and on the ledges, and nowhere on the seaward end.
     green = lambda x, z, up, y: y > 8 and up > (.50 if z < 95 and x < 112 else .66 if z < 118 else .8)
     k = len(s.parts)
