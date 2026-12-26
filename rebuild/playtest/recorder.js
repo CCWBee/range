@@ -118,8 +118,8 @@ if (typeof document !== 'undefined' && document.querySelector?.('script[data-bui
   console.error = function (...what) { r.error(what.map((w) => w?.stack || w).join(' ')); return say.apply(console, what); };
   r.open(window); r.send(); r.run();
   const canvas = document.getElementById('view'); canvas.addEventListener('webglcontextlost', () => r.event('view lost')); canvas.addEventListener('webglcontextrestored', () => r.event('view back'));
-  // Out of sight a page draws nothing, and the time until it is seen again belongs to no picture.
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { r.close(); r.event('hidden'); r.mark('hidden'); r.leave(); } else { r.event('seen'); r.mark('open'); r.shown = -1; r.clear(); } });
+  // Out of sight a page draws nothing, and the time until it is seen again belongs to no picture. A page that is left is told so first, and hidden after.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { r.close(); r.event('hidden'); if (r.how !== 'left') r.mark('hidden'); r.leave(); } else { r.event('seen'); r.mark('open'); r.shown = -1; r.clear(); } });
   addEventListener('pagehide', () => { r.close(); r.mark('left'); r.leave(); }); addEventListener('pageshow', (e) => { if (e.persisted) { r.mark('open'); r.shown = -1; r.clear(); } });
   const begin = () => { if (r.range || r.over || !document.body.classList.contains('ready') || !window.range) return false; const gl = window.range.renderer.getContext(), more = gl.getExtension('WEBGL_debug_renderer_info'); r.start(window.range, { gpu: gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER) }); r.send(); return true; };
   if (!begin()) { const watch = new MutationObserver(() => { if (begin()) watch.disconnect(); }); watch.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
