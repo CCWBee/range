@@ -26,7 +26,8 @@ from pathlib import Path
 import numpy as np
 import tifffile
 from PIL import Image, ImageDraw, ImageFont
-from shapely.geometry import MultiPoint, Polygon
+from shapely import contains_xy
+from shapely.geometry import LineString, MultiPoint, Polygon
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -147,20 +148,27 @@ def rings(shape):
             yield np.array(g.exterior.coords)
 
 
-def best_move(sat, lines, day):
-    """The outline's best fit: the move, in real metres, that lays it on the sharpest edges between wet and dry."""
-    pts = []
-    for q in lines:
-        e, n = to_real(*np.array(q).T)
-        for a, b, c, d in zip(e, n, e[1:], n[1:]):
-            m = max(1, int(math.hypot(c - a, d - b) / 4))
-            for k in range(m):
-                pts.append((a + (c - a) * k / m, b + (d - b) * k / m, *(np.array([d - b, a - c]) / max(.01, math.hypot(c - a, d - b)))))
-    e, n, u, v = np.array(pts).T
-    ndwi = lambda e, n: (lambda g, i: (i - g) / (i + g + 1))(sat.band(day, 'B03', e, n), sat.band(day, 'B08', e, n))
-    score = lambda a, b: abs((ndwi(e + a + u * 7, n + b + v * 7) - ndwi(e + a - u * 7, n + b - v * 7))).mean()
-    tries = [(score(a, b), a, b) for a in range(-24, 25, 2) for b in range(-24, 25, 2)]
-    s, a, b = max(tries)
+def best_move(sat, shape, day, reach=30):
+    """The best fit of a shape on the picture: the move, in real metres, for which its inside differs most from the band round it,
+    in wetness and in brightness together. None for a shape too small for ten metre squares."""
+    shape = Polygon() if shape.is_empty else unary_union([Polygon(np.array(to_real(*r.T)).T).buffer(0) for r in rings(shape)])
+    if shape.buffer(-3).area < 600:
+        return None
+    x0, y0, x1, y1 = shape.bounds
+    E, N = np.meshgrid(np.arange(x0 - 26, x1 + 27, 3), np.arange(y0 - 26, y1 + 27, 3))
+    within, about = contains_xy(shape, E, N), contains_xy(shape.buffer(24).difference(shape.buffer(6)), E, N)
+    e, n = np.r_[E[within], E[about]], np.r_[N[within], N[about]]
+    k = within.sum()
+    room = np.meshgrid(np.arange(x0 - 60, x1 + 61, 5), np.arange(y0 - 60, y1 + 61, 5))
+
+    def layers(e, n):
+        r, g, i = (sat.band(day, b, e, n) for b in ('B04', 'B03', 'B08'))
+        return (i - g) / (i + g + 1), np.sqrt(np.maximum(0, r + g))
+    scale = [(a.mean(), a.std()) for a in layers(*room)]
+
+    def score(a, b):
+        return sum(abs(v[:k].mean() - v[k:].mean()) / s for v, (_, s) in zip(layers(e + a, n + b), scale))
+    s, a, b = max((score(a, b), a, b) for a in range(-reach, reach + 1, 2) for b in range(-reach, reach + 1, 2))
     return a, b, s, score(0, 0)
 
 
@@ -224,11 +232,16 @@ def plan(ask):
         b = np.array(box.exterior.coords)
         l, w = np.hypot(*(b[1] - b[0])), np.hypot(*(b[2] - b[1]))
         print(f'{s.name}: middle ({s.x:.0f}, {s.z:.0f}); covers {max(l, w):.0f} x {min(l, w):.0f} real metres; surface there {dem[i, j]:.1f} m, drawn ground {page[i, j]:.1f} m')
-    for day, tide in ((LOW, 'low'), (HIGH, 'high')):
-        for what, lines in (('the map', outlines), ('our model', [r for q in covers for r in rings(q)])):
-            if lines:
-                a, b, s, was = best_move(sat, lines, day)
-                print(f'{tide} water: {what} sits best moved {a:+d} m east, {b:+d} m north (edge {s:.3f}, unmoved {was:.3f}); a square is 10 m')
+    outer = unary_union([Polygon(q).buffer(0) if np.allclose(q[0], q[-1]) else LineString(q).buffer(5) for q in outlines]) if outlines else Polygon()
+    for what, shape in (('the map', outer), ('our model', unary_union(covers))):
+        for day, tide in ((LOW, 'low'), (HIGH, 'high')):
+            m = best_move(sat, shape, day)
+            if m:
+                a, b, s, was = m
+                note = ', at the end of the search, so it has found something else' if 30 in (abs(a), abs(b)) else ''
+                print(f'{tide} water: {what} sits best moved {a:+d} m east, {b:+d} m north ({s:.2f}, unmoved {was:.2f}){note}')
+            else:
+                print(f'{tide} water: {what} is too small for ten metre squares')
 
 
 def look(ask):
