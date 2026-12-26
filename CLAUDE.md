@@ -241,6 +241,9 @@ no pill labels, no decorative dots, no emoji icons.
 - Bundle: `python tools/build.py` (writes `dist/index.html` and `RANGE.zip`, then the lighter
   `dist/mobile.html`; `--tier desktop|mobile` writes one; prints the byte counts, asserts the size
   budgets and no external references; packs the library first when the Blender export is newer).
+- Release of the rebuilt game: `node tools/release.mjs` writes `dist/site` (what goes in is found by what the page asks for; its head says how), `tools/test_release.mjs` is chained, `node tools/qa_release.mjs --out DIR` opens it
+  at every address and `qa_sortie.mjs --site dist/site` plays it, both through the oracle as `node tools/release.mjs && node ...`, since the build needs no Python. `node tools/release_check.mjs URL` compares a served copy with the build. Hosting is `deploy/site`; steps are in
+  `MAINTENANCE.md`. Every built page has a policy with the hash of each script written in it, so an inline handler (`onclick="..."` in markup) never runs there.
 - Library: `python tools/pack_library.py` packs the Blender export into `assets/library.json` and
   `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
   whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py

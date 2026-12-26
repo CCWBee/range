@@ -89,6 +89,57 @@ npx wrangler deploy
   matches the same for `https://ccwbee.github.io/range/`; the same request with
   `-H "If-Modified-Since: <its Last-Modified>"` returns 304 and 0 bytes.
 
+## The rebuilt game: release, check, go back
+
+Prepared, not live: until the first release below, everything above describes what is served.
+
+**What it is.** `node tools/release.mjs` writes `dist/site`: the pages `index.html`, `mobile.html` and `credits.html`, `social/`, the home-screen
+icon, and `game/` with every script and data file under a name that holds part of its hash (1,616 files, 82.6 MB, the largest 1.9 MB, on
+26 December 2026; before ENTER a visit loads 19 MB on the phone level and 33 MB on the desktop's, and more as it flies). No Python is
+needed. The files are found by what the page asks for (the head of the script says how), so new code or landmarks need no change to it; a
+missing file stops the build and is named. If a new kind of file is brought in during flight by a table of its own, add the table to `STREAMS`
+there. `tools/test_release.mjs` is in the test chain.
+
+**Where it goes.** `deploy/site` is a Worker with static assets, chosen over GitHub Pages behind the proxy: one part in place of two, no
+wait for a second cache, files under `/game/` go out without running a script (free and not counted) and are kept a year by the browser,
+pages are asked about on every visit so a release is seen at once, and one command goes back. Pages could hold the files too, but would
+still need the Worker for the headers, the video's ranges and the address. It has the same Worker name as `deploy/worker`, so whichever folder
+was deployed last serves range.charlesbee.org. A push to `master` still builds the older game for GitHub Pages and changes nothing at
+range.charlesbee.org once the new one is there.
+
+**Release**, from a clean checkout of what is to go live, logged into Cloudflare, once the owner has said yes:
+
+```powershell
+node tools/test_flight.mjs
+node tools/release.mjs
+# in a second window, stopped afterwards:
+npx wrangler dev --cwd deploy/site --local --port 8799 --local-protocol https
+node tools/release_check.mjs https://127.0.0.1:8799
+npx wrangler deploy --cwd deploy/site
+node tools/release_check.mjs https://range.charlesbee.org
+```
+
+Before a release that changes the game, also play it through the compute oracle (the job builds it itself):
+`node tools/release.mjs && node tools/qa_release.mjs --out out/release` opens every address on both levels, and
+`node tools/release.mjs && node tools/qa_sortie.mjs --out DIR --site dist/site [--tier phone]` flies a whole sortie on the built files.
+
+**Check.** `release_check.mjs` reads every file from the address and compares it byte for byte with the build in `dist/site`, then the headers, the
+video's ranges, the 404s and the refusals; `--pages` leaves the game's own files out. The zone's Browser Cache TTL may raise a cache time: a
+`FAIL` that shows another `cache-control` is that. Then open it on a phone, allow the tilt sensors and take off.
+
+**Go back**, one command:
+
+- A bad release, to the one before it, files and all: `npx wrangler rollback --cwd deploy/site`.
+- The older game, which is also the way back from the first release: `npx wrangler deploy --cwd deploy/worker`. (Cloudflare may have
+  deleted a version over 30 days old, so do not count on a rollback for this.)
+
+After either, and after any release, a page already open may ask for a file the version now live does not have. That ground stays coarse until
+the page is reloaded; a miss is never cached.
+
+**What is different for a visitor.** `/`, `/index.html` and `/mobile.html` open the new game, `/mobile.html` always at the phone's level and the
+others by the device; `?tier=desktop` or `?tier=phone` chooses, and the older `?desktop=1` still works. `/RANGE.zip` is a 404: the new game has
+no offline file. The Wyvern and the heritage skin are not in the new game.
+
 ## External dependencies & accounts
 
 | Service | Purpose | Account | Cost |

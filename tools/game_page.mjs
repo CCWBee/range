@@ -4,6 +4,7 @@
 // With `live` the page is left running for a tool that plays it: `p.send` gives real input, and `rewrite(path, text)` may change a
 // script on its way to the page, to show that a check fails on a broken game.
 // `over` is a folder in the tree whose files are served in place of the ones of the same name, so that two versions are compared.
+// `site` is a folder tools/release.mjs has written: the game is then opened from it as a server would give it, at the address `at`.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,17 +12,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { serveRelease } from './release_serve.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null } = {}) {
+export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, site = null, at = '/', absent = null } = {}) {
   const size = phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
-  const server = createServer((q, r) => {
+  const server = site ? await serveRelease(path.resolve(root, site), { missing, bytes, absent }) : createServer((q, r) => {
     let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) { p = old; swapped++; } if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
     const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (rewrite && ext === '.js') body = Buffer.from(rewrite(path.relative(root, p).split(path.sep).join('/'), body.toString('utf8'))); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
     r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = `http://127.0.0.1:${server.address().port}/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`;
+  if (!site) await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = `http://127.0.0.1:${server.address().port}${site ? `${at}?${query.slice(1)}` : `/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`}`;
   const { chromePath } = await import((process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href) + 'cdp.mjs');
   const GL = angle === 'd3d11' ? ['--use-gl=angle', '--use-angle=d3d11'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']; let child, exited, address;
   for (let go = 0; go < 4 && !address; go++) {

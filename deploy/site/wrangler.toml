@@ -1,0 +1,20 @@
+# The rebuilt game at range.charlesbee.org. It has the name of the Worker in deploy/worker, which serves the older game, so that
+# deploying either folder puts its game at the address (MAINTENANCE.md). Build first: node tools/release.mjs
+name = "range-charlesbee"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "range.charlesbee.org", custom_domain = true },
+]
+
+[assets]
+directory = "../../dist/site"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+# What goes through worker.js although the build holds a file of that name. The game's own files need no script and are not here;
+# a path with no file reaches worker.js as well, which says so and lets nobody keep the answer.
+run_worker_first = ["/index.html", "/mobile.html", "/credits.html", "/apple-touch-icon.png", "/social/*"]

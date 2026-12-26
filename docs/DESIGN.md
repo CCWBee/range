@@ -125,9 +125,9 @@ transparency to .88 and .80, with the blur off and the grain kept.
 
 ## Per-screen module order
 
-- Intro: title, three lines, ENTER, the aircraft switch, the skin switch, small print; the load
+- Intro: title, three lines, ENTER, the aircraft switch, the skin switch, small print, CREDITS (the rebuilt page); the load
   gauge at the bottom left until ENTER lights (on touch too).
-- Touch intro: title, one line, ENTER, the aircraft switch, the skin switch, one placard line. The
+- Touch intro: title, one line, ENTER, the aircraft switch, the skin switch, one placard line, CREDITS (the rebuilt page). The
   skin switch is absent while the Wyvern is chosen: its paint is its own.
 - Play: markers; then brand (top left), location (top right), telemetry (bottom
   left), systems (bottom right), the hint above the telemetry.

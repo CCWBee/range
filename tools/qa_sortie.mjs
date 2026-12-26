@@ -4,6 +4,7 @@
 //   node tools/qa_sortie.mjs --out DIR [--tier desktop|phone] [--angle d3d11|swiftshader] [--parts vehicle,ship,...]
 //   node tools/qa_sortie.mjs --dry [--tier phone]          the same sortie on the bare simulation, in seconds and with no page
 //   node tools/qa_sortie.mjs --out DIR --break gun         the page is sent a game whose gun (missile, bomb, view, picture) does nothing, or whose shaders are left to the flight (warm): it must fail
+//   node tools/qa_sortie.mjs --out DIR --site dist/site    the built release, as a server would give it, in place of the tree
 // Browser job; fails on a weapon that does not leave, is not drawn or does no harm, a view that is not held for four seconds, a
 // screen or button that does not answer, a console error or a missing file. Writes a picture of each step, and report.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -63,7 +64,7 @@ if (dry) {
   const BREAKS = { gun: ['src/effects.js', '  fireGun(flight) {', '  fireGun(flight) { return false;'], bomb: ['src/effects.js', '  dropBomb(flight, aircraft) {', '  dropBomb(flight, aircraft) { return false;'], missile: ['src/engagement.js', '  launch(flight){', '  launch(flight){ return false;'],
     blunt: ['src/damage.js', 'round: { damage: 1,', 'round: { damage: 0,'], view: ['src/camera.js', '    if (!held || !weapon) {', '    if (true) {'], warm: ['rebuild/game/view.js', 'await this.picture.rehearse(', 'await (async () => 0)('] };
   const cut = broken && broken !== 'picture' ? BREAKS[broken] : null; if (broken && broken !== 'picture' && !cut) throw new Error(`no such break: ${broken}`); let changed = false;
-  const g = await openGame({ phone, angle: arg('--angle', 'd3d11'), live: true, over: arg('--over'), query: broken === 'picture' ? '&fight=off' : '', rewrite: cut ? (file, text) => { if (file !== cut[0]) return text; if (!text.includes(cut[1])) throw new Error(`${file} has no line to break`); changed = true; return text.replace(cut[1], cut[2]); } : null });
+  const g = await openGame({ phone, angle: arg('--angle', 'd3d11'), live: true, over: arg('--over'), site: arg('--site'), query: `${arg('--site') ? `&tier=${report.tier}&touch=${phone ? 1 : 0}` : ''}${broken === 'picture' ? '&fight=off' : ''}`, rewrite: cut ? (file, text) => { if (file !== cut[0]) return text; if (!text.includes(cut[1])) throw new Error(`${file} has no line to break`); changed = true; return text.replace(cut[1], cut[2]); } : null });
   report.gpu = g.gpu; console.log(g.gpu); if (cut && !changed) throw new Error('nothing was broken');
   try { const { cockpit, page } = await pageCockpit(g, { snapshot, phone, out, check, report }); await play(cockpit, page); await page.stage(null); } catch (error) { check('the sortie', false, String(error.stack || error)); const { data } = await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); writeFileSync(path.join(out, 'failed.jpg'), Buffer.from(data, 'base64')); }
   const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); check('no console error and no missing file', !errors.length, errors.slice(0, 6)); await g.close();
