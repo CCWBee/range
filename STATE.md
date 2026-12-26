@@ -18,11 +18,10 @@ the wait before a refused tile or pavement page is asked for again (`rebuild/pic
 Items 3 and 4 of `docs/specs/2026-12-26-release.md`, 26 December 2026. What it is, its limits and the commands: `MAINTENANCE.md`, "The test address and its recorder". All of it is the agent's working choice until the owner says yes.
 Nothing under `src`, `rebuild/picture`, `rebuild/game` or `deploy/site` changed, and the live build is byte for byte what it was (`d5dbf5d7779c`).
 
-- Node chain, all PASS, at `be05851` (oracle `1226-221440-3e21`). The recorder and the page script changed slightly after; `tools/test_playtest.mjs` passes on the last version, the whole chain was not run again.
-- Phone sortie of 12.7 minutes against `wrangler dev` on the laptop's Iris Xe (`1226-221438-030b`): 20,005 pictures recorded against 20,004 seen apart from the recorder, over 150 windows; every shot, hit, kill, crash, take-off and landing matched.
-  That run first failed the match on two windows, one older than the watch and one that ended after it; they are now left out, and the match was worked out again from the same data, not from a new flight. The laptop drew 28 a second,
-  the sortie's own check on the first take-off failed there (348 ms), and stops near 500 ms in the page may be the sortie taking its pictures.
-- Cost: about 4 kB and 4 posts a minute; 3 microseconds a frame and at most 0.5 ms in one go. With and without it, the time to draw differed by less than the noise, but the noise on that laptop is 3 to 15 ms.
+- On `f26a11c`: the node chain, 319 PASS (oracle `1226-230948-5423`), and a phone sortie of 16.1 minutes against `wrangler dev` (`1226-230947-017d`): 25,054 pictures recorded against 25,059 seen apart from the recorder, over 190 windows;
+  every shot, hit, kill, crash, take-off and landing matched. The sortie's own checks failed one of 64: a single 503 on `/record`, which `wrangler dev` does not list among the Worker's answers; it was sent again and nothing was missing.
+- That machine was shared and throttled. Both watchers saw stops of up to 13.8 s in the flight, and one piece of the recorder's work took 45.2 ms (142.6 ms in all over 16 minutes). Neither is explained; on a laptop the longest was 0.5 ms.
+- Cost: about 4 kB and 4 posts a minute; 3 microseconds a frame. With and without it, the time to draw differed by less than the noise, but the noise on that laptop is 3 to 15 ms.
 - Refusals, the 30-day sweep, a page the browser ended, and the server gone and back: PASS (`1226-221438-030b`, `1226-225846-ac59`).
 - Not tried: the real address, its database, limits, schedule and take-down, and a real iPhone.
 
