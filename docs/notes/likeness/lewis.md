@@ -22,7 +22,7 @@ The outline (257002697), tower and garage together, is 18.2 by 11.0 m, and ours 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Height | .87 (R, 33 ft to 38 ft); .74 to .80 seen above the turf (M) | .86 |
+| Height | .87 (R, 33 ft to 38 ft); .74 to .80 above the turf (M, fairly near, so if anything too high) | .86 |
 | Head to foot | .90 to .92 (M) | .925, .94 across the ring |
 | Openings' centre, from the top | .65 to .70 (M) | .60 |
 | Garage, width | .45 to .5 (M, a little enlarged by nearness) | .29 as set (3.4 plan) |
@@ -44,5 +44,5 @@ The outline (257002697), tower and garage together, is 18.2 by 11.0 m, and ours 
 3. The stair: a straight timber or metal flight with a rail up to that door.
 4. The proud pale ring: take it out. The wall runs up to a thin flush coping.
 5. The roof: an open well about half the tower's width inside a very thick parapet, with a chimney block on the rim. It shows from the air.
-6. Turf should lap the foot by about 1 m on the seaward side, which the photographs' lower ratio comes from (E).
+6. It shows squatter than the record says. Turf lapping the foot by about 1 m would explain it (E); show about 9 m above the ground.
 7. Stone: mixed brown, grey and rust blocks.

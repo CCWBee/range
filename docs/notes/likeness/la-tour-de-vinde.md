@@ -22,15 +22,15 @@ Tower 177650031 is 10.7 m across, tagged 10 m high. Its rock 682942698 is 70 by 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Height | 1.13 to 1.16 from above and from the sea, 1.3 from below (M) | .93 |
+| Height | 1.13 to 1.16 from above and from the sea, 1.3 from below (M) | .93 as set, 1.05 as it shows, since its foot runs below the rock |
 | Head to foot | .87 to .90 (M) | .90 |
 | Bands from the top: black, white, black | .28 to .32, .32 to .34, .35 to .38 (M) | .29, .32, .39 |
-| Lantern above the roof | .2 cage, .3 with its spike (M) | .17 |
-| Lantern, width | .18 (M) | .2 |
+| Lantern above the roof | .2 cage, .3 with its spike (M) | .21 |
+| Lantern, width | .18 (M) | .22 its white drum, .09 the cage |
 | Rock, length | 6.5 to 8 (M) | 2.7 |
 | Platform beside the tower | .6 long, .28 high (M) | present, smaller |
 
-The map's 10 m height and 10.7 m width cannot both be right. Working choice: keep the width, make it 12 m high.
+The map's 10 m height and 10.7 m width (both R) do not agree with the photographs. The light's published height is 18 m above the sea (R, from the module's note), which holds the top. Working choice: keep the width and the top, and let about 12 m of wall show by lowering the rock.
 
 ## What a local knows it by
 
@@ -43,7 +43,7 @@ The map's 10 m height and 10.7 m width cannot both be right. Working choice: kee
 ## Faults in order
 
 1. **The rock.** Ours is a small mound. It is a long low reddish ridge, 70 by 27 m, falling to a point in the sea on one side and broken down to the shore on the other. Dark at the foot. The drawn ground there is a scatter of lumps at sea level, so this is partly the ground agent's.
-2. Too low: 12 m, not 10.
+2. A little squat: about 12 m of wall should show, against 11.4 now.
 3. The lantern: an open white lattice cage about 2 m high with a spike, on a small white box; not a lit drum.
 4. A ladder with a cage from the platform to the roof, black.
 5. Two small windows, one in the white band and one in the lower black, on the landward side.

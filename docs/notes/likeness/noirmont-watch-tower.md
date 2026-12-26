@@ -17,19 +17,19 @@ Record: https://www.gov.je/citizen/Planning/Pages/HistoricEnvironmentDetail.aspx
 ## Plan and heights
 
 Outline 179252301 is 14.4 m across and ours lies on it. The offset searches were drawn by the cliff and are discarded.
-**The hillside is wrong.** Along bearing 200 through the tower, 100 m inland to 100 m seaward in steps of 50: held surface 54, 54, 43, 15, 1; drawn 42, 32, 21, 5, 2. The tower's roof is set at 35 m, which is below the ground behind it in the heights: it should be nearly level with the crest, about 50 m.
+**The hillside is wrong.** Along bearing 200 through the tower, 100 m inland to 100 m seaward in steps of 50: held surface 54, 54, 43, 15, 1; drawn 42, 32, 21, 5, 2. The tower's roof is set at 35 m, which is below the ground behind it in the heights: it should be nearly level with the crest, about 50 m (E, from 30 m data; 45 to 55).
 
 ## Ratios (width of the drum = 1)
 
 | | Photograph | Ours now |
 |---|---|---|
-| Height, seaward | 1.30 (M, looking up a little) | 1.25 |
+| Height, seaward | 1.30 (M, looking up a little) | 1.13 |
 | Slits | 4 (M) | 4 |
-| Slits from the top, as shares of the height | .30, .49, .67, .87 (M) | .30, .46, .63, .80 |
-| Block's top below the drum's | .18 (M) | about .23 |
+| Slits from the top, as shares of the height | .30, .49, .67, .87 (M) | .30, .46, .63, .79 |
+| Block's top below the drum's | .18 (M) | .10 |
 | Rail | .12 high (M) | present |
 
-**Its real width is in doubt.** Three people standing on the roof make it about 10 m, and so does the rail if it is the usual 1.1 m (E); the map says 14.4 m, perhaps with the block. If the smaller is right the drum should be about 10 m wide and 13 m high. Not settled here.
+**Its real width is in doubt.** Three people standing on the roof make it about 10 m, and so does the rail if it is the usual 1.1 m (E); the map says 14.4 m, perhaps with the block. Its plaque gives about 16 m from the basement (R, taken from the module's note). If the smaller is right the drum should be about 10 m wide and 13 m high. Not settled here.
 
 ## What a local knows it by
 
@@ -41,7 +41,7 @@ Outline 179252301 is 14.4 m across and ours lies on it. The offset searches were
 
 ## Faults in order
 
-Ground: raise the slope as above, by about 20 m at the tower and 12 to 20 m behind. This is the largest fault here.
+Ground: raise the slope as above, by about 20 m at the tower and 12 to 20 m behind (E, from 30 m data). This is the largest fault here.
 
 Shapes:
 1. After the ground is right, set the roof about level with the crest, and let the slope bury the back.

@@ -16,7 +16,7 @@ R read, M measured, E estimated. Widths are real metres; plan sizes are drawn at
 ## Plan and heights
 
 The outline (179749031, 13 m) and ours lie on each other. The search for an offset moved the mapped group 6 to 8 m, less than one satellite square, so no offset can be claimed.
-**The hillside is wrong.** Heights along bearing 250 through the tower, 100 m inland to 100 m seaward in steps of 50: held surface 46, 45, 36, 17, 3; drawn 30, 26, 22, 10, 2. Our tower stands 21.9 m up where the headland is about 40.
+**The hillside is wrong.** Heights along bearing 250 through the tower, 100 m inland to 100 m seaward in steps of 50: held surface 46, 45, 36, 17, 3; drawn 30, 26, 22, 10, 2. Our tower stands 21.9 m up where the headland is about 40 (E, from 30 m data that also counts the tower; 35 to 45).
 
 ## Ratios (width of the drum = 1)
 
@@ -45,7 +45,7 @@ Ground: raise the headland by about 15 m at the tower and its cliff line with it
 
 Shapes:
 1. Five slits, not six, with a blank upper part and wider spacing.
-2. The drum is 10 to 15 per cent short: about 18 m landward and 20 m seaward.
+2. The drum shows 10 to 15 per cent short on the seaward side. The map tags it 17.8 m high (R), which is what ours uses and agrees with the landward view; the seaward side runs down to about 20 m.
 3. The room should reach the drum's edge, eight or more sided, with a thick white roof edge, dark panes and a white balcony rail; a red door on the landward side.
 4. The stair cage is missing: open metal, from the block's roof to the balcony, on the inland side.
 5. The block behind is missing: rounded concrete, about 1.5 drum widths long and .35 high, with a flat pale garage beyond.

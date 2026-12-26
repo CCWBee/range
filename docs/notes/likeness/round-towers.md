@@ -4,19 +4,23 @@ First Tower, Beaumont, St Brelade's and Ouaisné. R read, M measured, E estimate
 
 Measured the same way on each, with the shaft's width half way up as 1:
 
-| | First | Beaumont | St Brelade's | Ouaisné | Ours now |
-|---|---|---|---|---|---|
-| Across the boxes | 1.16 | 1.16 | 1.16 | 1.19 | 1.11 to 1.16 |
-| Top to the upper row of loops | .57 | .50 | .50 | .49 | .34 to .41 |
-| Top to the lower row | 1.1 | .92 | .96 | .94 | .64 to .77 |
-| Whole height, as far as the foot shows | 1.6 to 1.7 | over 1.29 | over 1.24 | over 1.48 | 1.14 to 1.37 |
-| One box, width | .31 | .24 | .29 | .24 | .19 to .23 |
-| One box, height | .32 | .31 | .31 | .28 | .19 to .22 |
-| A loop, side | .09 | .10 | .08 | .09 | .07 |
+| | First | Beaumont | St Brelade's | Ouaisné |
+|---|---|---|---|---|
+| Across the boxes | 1.16 | 1.16 | 1.16 | 1.19 |
+| ours now | 1.16 | 1.09 | 1.13 | 1.08 |
+| Top to the upper row of loops | .57 | .50 | .50 | .49 |
+| ours now | .41 | .34 | .35 | .38 |
+| Top to the lower row | 1.1 | .92 | .96 | .94 |
+| ours now | .76 | .64 | .65 | .71 |
+| Whole height, as far as the foot shows | 1.6 to 1.7 | over 1.29 | over 1.24 | over 1.48 |
+| ours now | 1.38 | 1.13 | 1.18 | 1.29 |
+| One box, width | .31 | .24 | .29 | .24 |
+| One box, height (ours .19 to .22) | .32 | .31 | .31 | .28 |
+| A loop, side (ours .07) | .09 | .10 | .08 | .09 |
 
 First Tower's figures come from a near photograph looking up, so take them as counts and rough shares; the other three are from far enough off to trust.
 
-**Every one of ours is too short for its width.** With the map's widths as the bar, Ouaisné shows 13.2 m above the dune, Beaumont and St Brelade's have 9 m from the top to the lower loops alone, and First Tower comes to about 13.5 m. Ours are all 11.4 m. The map's widths are the only scale, and no published height was found: if a width there is too large the height falls with it, but the ratio does not. Working choice for the builder: keep the mapped widths, set 13.5 m, put the rows at .50 and .94 of the shaft's width below the top.
+**Every one of ours is too short for its width.** With the map's widths as the bar, Ouaisné shows 13.2 m above the dune, Beaumont and St Brelade's have 9 m from the top to the lower loops alone, and First Tower comes to about 13.5 m. Ours are all 11.4 m, which the module marks as an estimate. The map's widths are the only scale, and no published height was found: if a width there is too large the height falls with it, but the ratio does not. Working choice for the builder: keep the mapped widths, set 13.5 m, put the rows at .50 and .94 of the shaft's width below the top.
 
 Shapes shared by all four:
 1. The boxes. Each is as wide as a quarter of the shaft or more and as tall, its top level with the parapet, its front slightly curved with the wall. Below it is **one shallow arch between two end brackets**, open and dark underneath. Ours are flat cubes standing above the rim on rows of small teeth.

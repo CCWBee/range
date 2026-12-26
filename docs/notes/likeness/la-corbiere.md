@@ -39,7 +39,7 @@ R is read, M is measured, E is estimated. Widths and lengths are real metres; th
 
 ## Ratios
 
-Heights use the published 19 m (R) from the foot of the plinth to the top of the dome as the bar, on the first photograph (14.4 pixels a metre). The same bar gives a gallery deck 13.3 m up, and another source's 9 ft platform and 35 ft tower come to 13.4 m, so the two agree. On `View of Jersey 10` the same bar gives the whole rock 210 m long, which is the map's figure.
+Heights use the published 19 m (R) from the foot of the plinth to the top of the dome as the bar, on the first photograph (14.4 pixels a metre). The same bar gives a gallery deck 13.3 m up, and a 9 ft platform and 35 ft tower, read in a search extract (its page was not opened), come to 13.4 m, so the two agree. On `View of Jersey 10` the same bar gives the whole rock 210 m long, which is the map's figure.
 
 | | Photograph | Ours now |
 |---|---|---|
@@ -74,7 +74,7 @@ The tide in each photograph and what the page's sea stands for are not known, so
 ## Faults in order
 
 Ground, for the ground agent:
-1. The rock is far too low against the tower. Raise its top to 22 m or so above the page's sea, steep on the seaward sides. Then the lamp comes to about 38 m.
+1. The rock is far too low against the tower. The rule: the lamp is 36 m above high water of spring tides (R) and about 16 m above the plinth's foot (M), so the rock's top is about 20 m above that high water, plus however far the page's sea lies below it. Settle that level first. Take 22 m above the page's sea as the least, since the tide is drawn low; the photographs allow 25. Steep on the seaward sides. The sea light follows the lantern.
 2. Wrong shape: a ridge about 210 m long running roughly west to east-south-east, with a tail in the west, the tower's crag, a saddle about 35 to 45 m east-south-east, and the second crag 80 to 100 m from the tower, on the south side of the causeway's head (E for its exact bearing, about 110 to 140 degrees). Take away the round hill and the lump to the north-west.
 3. The causeway is under the drawn sea for most of its length: its points read 0.9, -2.1, -4.3, -2.5, -2.4, -5.5, -0.6 and 7.0 m. It must be a continuous pale strip, about 3 m wide on top (tagged 2.5), along 230930644 and 8590985, with a few metres of rise at both ends. The tide on the page is drawn low, so it should be dry.
 4. The reef on both sides of the causeway should be dark weed and pools, not bare lumps higher than the path.

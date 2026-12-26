@@ -21,7 +21,7 @@ Ours and the outline (167176962) share a centre; no offset. Sizes disagree: the 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Height | .65 (R, 35 ft to 54 ft); .65 (M, near); .43 (M, far off, the foot lost in the dunes) | .63 to .65 |
+| Height | .51 to .55 (M, far off, the view to trust); .65 (M, near, which stretches a height); .65 (R, 35 ft to 54 ft) | .65 to .68 |
 | Head to foot | .91, .92 (M) | .91 |
 | Window's centre, from the top | .57 (M) | .54 |
 | Coping standing out | none to speak of (M) | a ring .02 proud and pale |
@@ -37,7 +37,9 @@ Ours and the outline (167176962) share a centre; no offset. Sizes disagree: the 
 
 ## Faults in order
 
-The mass is right. What is missing is stone, use and setting.
+**Its proportion is not settled.** From far off it is squatter than the record and than ours. The record may count what is below the ground, or the dune may hide a metre or two; the openings at the foot are clear of the grass, so not three. Working choice: keep 16.5 m across and show 9 m above the ground (.55), and draw ours from the first photograph's side to check it.
+
+After that, what is missing is stone, use and setting.
 1. The proud pale ring at the head: replace it with a thin dark coping, flush with the wall.
 2. The landward face: a tall shallow recess, a dark first-floor door in it with a pale lintel, and an outside stair; two small openings at ground level, one with a white surround.
 3. Small square windows with pale dressed surrounds.
