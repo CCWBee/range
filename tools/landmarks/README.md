@@ -49,7 +49,7 @@ Heights are metres above the page's sea, the same on desktop and phone to within
 
 | Place | The ground has | The site brings |
 |---|---|---|
-| La Corbière | The rock on its mapped outline: a level top at 22 round the tower (radius 8), a saddle at 10, a second crag at 20 to 21 near (2264, 2532), a tail at 7 to 10 to the west, the mapped islets, weed and pools, and the causeway as a pale strip 5 wide at about 3.9 that rises at both ends | The tower, its platform and buildings, the causeway's kerbs and rails, sharp teeth on the crags. The ordinary lighthouse and its lamp were raised 11.6 m with the ground (`models.js`, `lights.js`) |
+| La Corbière | The rock on its mapped outline: a level top at 22 round the tower (radius 8), a saddle at 10, a second crag at 20 to 21 near (2264, 2532), a tail at 7 to 10 to the west, the mapped islets, weed and pools, and the causeway as a pale strip 5 wide at about 2.4 that rises at both ends | The tower, its platform and buildings, the causeway's own stone and rails (the strip under it has the colour of wet sand), sharp teeth on the crags. The ordinary lighthouse and its lamp were raised 11.6 m with the ground (`models.js`, `lights.js`) |
 | St Catherine's Breakwater | Rock at the root only, and an even bed 7 below the sea from about (-140, -12310) outwards | The whole mound, down to at least -7. No rock shows beside it above the sea |
 | Archirondel | The neck with broken rocky edges, a rubble arm to 5.4 towards (939, -11782), weedy rock at 1 to 3 round the tower to the east and south, and the beach to the south | The tower, its battery wall and what they stand on above 3; no island |
 | Mont Orgueil | A crag inside the mapped wall, 31 under the keep and falling south and east, 1.5 to 3 below the crag the site has now; bare rock to the east and south, grass behind; a broken shore at the foot | Walls down to `s.land`, and the bare rock that shows between them |
@@ -57,7 +57,7 @@ Heights are metres above the page's sea, the same on desktop and phone to within
 | Elizabeth Castle | The islet to its mapped shore: 6 inside the walls, a crag at 18.4 under the upper ward, rock outside the walls and two beaches in the neck | Every floor (above 6.6), and the teeth of the crag up to 26 or 27 |
 | The Hermitage | A rocky foot at 7.6 in the middle and 3 to 5 round it | The rock the oratory stands on, 15 to 17, from below 3 |
 | The castle's breakwater | The bank as far as the Hermitage. Nothing beyond it: 5 deep | The outer arm, down to -6 |
-| St Aubin's Fort | The islet to its mapped shore: 6.8 inside, rock to the south and east, water up to the quay's north wall and all round the pier | Quay walls and pier down to -6, and every floor above 7 |
+| St Aubin's Fort | The islet to its mapped shore: 6 inside and falling below the sea at the quay's edge, rock to the south and east, water up to the quay's north wall and all round the pier | Quay walls and pier down to -6, and every floor above 7 |
 | La Rocco | The mapped ridge, 5.6 under the tower and 1 to 5 to the east of it | The battery wall, and only rock that touches it |
 | Fort Regent | The hill level at 49.8 inside the outline (43 at the western tail), cut away steeply round it | Walls from 40 up, and floors above 50 |
 

@@ -89,7 +89,9 @@ def corbiere(x, z, y, sd, rk):
     new = np.maximum(new, np.maximum(low, np.minimum(top, 3.5 - 1.9 * d)))
     new = np.where(rl < 8, 22., new); y = mix(y, new, k); rk = np.maximum(rk, k); sd = np.where((d < 0) & (k > .5), 10., sd)
     # The causeway itself, a pale strip that stays dry from end to end.
-    way = crest(x, z, [(*p, q) for p, q in zip(CAUSEWAY, (10.4, 6.4, 4.4, 4.0, 3.9, 3.9, 3.9, 3.9, 4.6, 7.2))], 3.5, .8); t = 1 - sst(2.5, 6.5, near_line); y = mix(y, way, t)
+    path = [(*p, q) for p, q in zip(CAUSEWAY, (10.4, 6.4, 3.4, 2.5, 2.4, 2.4, 2.4, 2.4, 3.4, 7.2))]; way = crest(x, z, path, 3.5, .8)
+    # Nothing beside it stands higher for a square of the coarser ground.
+    y = mix(y, np.minimum(y, crest(x, z, path, 14, 1.) - .9), 1 - sst(9, 14, near_line)); t = 1 - sst(2.5, 6.5, near_line); y = mix(y, way, t)
     pale = 1 - sst(2.2, 3.0, near_line); return y, np.where(pale > .5, np.minimum(sd, -8.), sd), rk * (1 - pale)
 
 def breakwater(x, z, y, sd, rk):
@@ -144,7 +146,7 @@ def elizabeth(x, z, y, sd, rk):
 def aubin(x, z, y, sd, rk):
     """The fort's islet to the map's shore: quay and ward level, rock to the open sea, water up to the quay's north wall and pier."""
     d = away(x, z, line(2957283)); n = blocks(x, z, 9, 671); k = 1 - sst(70, 105, d); rock = np.clip(sst(2503, 2514, x) + sst(-2986, -2996, z) * sst(2461, 2468, x), 0, 1); arm = sst(-2972, -2982, z) * (1 - sst(2452, 2462, x))
-    flat = np.where(d < 0, np.minimum(6.8, -2.4 - 1.35 * d), -2.4 - .35 * d); low = np.where(d < 0, np.minimum(6.2, 1.1 - .34 * d), 1.1 - .20 * d) + 2.1 * n; new = np.maximum(mix(flat, low, rock), -5.); new = mix(new, np.minimum(new, -2.5), arm)
+    flat = np.where(d < 0, np.clip(-10. - 1.1 * d, -3.5, 6.), -3.5 - .3 * d); low = np.where(d < 0, np.minimum(6.2, 1.1 - .34 * d), 1.1 - .20 * d) + 2.1 * n; new = np.maximum(mix(flat, low, rock), -5.); new = mix(new, np.minimum(new, -2.5), arm)
     y = mix(y, new, k); rk = mix(rk, BARE * rock * (1 - sst(16, 30, d)), k); return y, np.where(d < 0, np.where(rock > .5, 4., 6.), np.where(k > .5, np.minimum(sd, -d - 1), sd)), rk
 
 def regent(x, z, y, sd, rk):
@@ -182,6 +184,14 @@ def walls(xs, zs, px):
     for box, pts, kind, half in ((BOXES['breakwater'], ARM, 'line', 7), (BOXES['elizabeth'], OUTER, 'line', 3.4), (BOXES['orgueil'], line(166412468), 'area', 0), (BOXES['aubin'], line(296680245), 'area', 0)):
         m = (xs > box[0]) & (xs < box[2]) & (zs > box[1]) & (zs < box[3])
         if m.any(): out[m] |= (away(xs[m][None], zs[m][None], pts, kind=kind) <= max(half, .6 * px * (kind == 'line')))[0]
+    return out
+
+def broken(xs, zs):
+    """Where the sea breaks as on rock and not in rows as on a beach: round the arms of stone, and the reef in the small bay."""
+    out = np.zeros(xs.shape)
+    for (x0, z0, x1, z1), pts, near, far in ((BOXES['breakwater'], ARM, 150, 260), (BOXES['orgueil'], [(2250, -11785), (2342, -11674), (2412, -11634)], 90, 190), (BOXES['archirondel'], [(960, -11735), (1000, -11760)], 130, 210)):
+        m = (xs > x0 - 260) & (xs < x1 + 260) & (zs > z0 - 260) & (zs < z1 + 260)
+        if m.any(): x, z = xs[m][None], zs[m][None]; out[m] = np.maximum(out[m], (1 - sst(near, far, -crest(x, z, [(*p, 0) for p in pts], 0, 1.)))[0])
     return out
 
 if __name__ == '__main__':

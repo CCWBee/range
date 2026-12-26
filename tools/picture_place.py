@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_land import World, SEA, FINE6, RANGE_PADS
 from picture_noise import n2
-from picture_sites import BOXES
+from picture_sites import BOXES, CAUSEWAY, away
 w = World(sys.argv[1]); all_ = World(sys.argv[1], bays=False); out = sys.argv[2]; r = np.random.default_rng(12)
 def at(x, z, w=w):
     q = [w.heights(x[a:a + 20000].reshape(-1, 1), z[a:a + 20000].reshape(-1, 1)) for a in range(0, len(x), 20000)]; return [np.concatenate([p[k][:, 0] for p in q]) for k in range(3)]
@@ -21,6 +21,7 @@ def scatter(x0, z0, x1, z1, n, lo, hi, small, big, power=2.2):
     # block on the island stays as it is. Where a landmark's own rock was set right they are laid down again on it.
     now, _, rk = at(x, z); near = np.zeros(len(x), bool)
     for a, b, c, d in BOXES.values(): near |= (x > a) & (x < c) & (z > b) & (z < d)
+    rk[near] *= away(x[near][None], z[near][None], CAUSEWAY, kind='line')[0] > 10
     q[near, 1] += (now - h)[near]; return q[((np.abs(now - h) < .02) | near & (now > SEA + lo) & (now < SEA + hi)) & (rk > .4)]
 R = [scatter(1700, 1750, 2750, 2980, 30000, -.8, 13, 1.8, 12), scatter(FINE6[0], FINE6[1], FINE6[2], FINE6[3], 110000, -.8, 9, 2.2, 9)]
 R = np.vstack(R).astype('<f4'); print('rocks', len(R)); open(out + '/rocks.bin', 'wb').write(R.tobytes())
