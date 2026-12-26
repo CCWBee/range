@@ -42,10 +42,12 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
     if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 1500));
     if (m.method === 'Runtime.exceptionThrown') logs.push('error: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 1500));
     if (live && m.method === 'Log.entryAdded' && m.params.entry.level === 'error') logs.push('error: ' + m.params.entry.text + ' ' + (m.params.entry.url || ''));
+    // A page that has died answers nothing, and whoever asked would wait for ever.
+    if (m.method === 'Inspector.targetCrashed') { logs.push('error: the page died'); for (const { rej } of pending.values()) rej(new Error('the page died')); pending.clear(); }
     if (m.method === 'Page.javascriptDialogOpening') { logs.push('error: the page asked before leaving'); send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); }
   };
   const send = (method, params = {}) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params, sessionId: session })); });
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }); session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId; for (const d of ['Page', 'Runtime']) await send(`${d}.enable`);
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }); session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId; for (const d of ['Page', 'Runtime', 'Inspector']) await send(`${d}.enable`);
   await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.dsf, mobile: phone, ...(live && phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) });
   if (live) { await send('Log.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true }); if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
   const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
