@@ -23,7 +23,7 @@ All from Wikimedia Commons, looked at only.
 | <https://commons.wikimedia.org/wiki/File:Path_to_the_Martello_tower_in_St_Catherine's_Bay_-_geograph.ci_-_223.jpg> | bearing about 200, 300 m (E) | Far off along the path, with the breakwater behind |
 | <https://commons.wikimedia.org/wiki/File:Jersey_Saint_Catherine's_Bay.jpg> | bearing about 150, 700 m, across the bay (E) | White from the sea, at the foot of a green hill, houses beside it |
 
-**This is one side and a half, not four.** I found nothing taken from the land or the north, and nothing near from the sea. A picture search for more returned no results. Treat the landward side as an estimate.
+**This is one side and a half, not four.** I found nothing taken from the land or the north, and nothing near from the sea. The category this place has on Commons holds three pictures, and the one other search page tried came back empty, which may have been a block and not an answer. Treat the landward side as an estimate.
 
 ```
 python tools/landmarks/overlay.py look "St Catherine's Tower" --from 190,45,8 --ground 25 --wide 26 --size 1300x900 --save s0
@@ -48,7 +48,7 @@ The map draws the tower 7.5 m across (M), which the module's note already calls 
 | Boxes | 4, a quarter turn apart (`s0`, `s1`) | 4 |
 | Rows of openings | 2 full rows, and single openings one above another in the bare strip (`s0`) | 2 |
 | Openings, width against the tower's | .07, nearly square (`s0`) M | .04, upright |
-| Middle of the painted part | faces about 125 (E, from the edge of the paint in `s0`, `s1` and `j86`) | faces about 73 |
+| Middle of the painted part | faces about 125 (E, from the edge of the paint in `s0`, `s1` and `j86`) | faces about 93 |
 
 In the page our 10.8 m by 8.7 m reads 1.24 for the same reason that everything there is 1.18 taller, so the tower as drawn happens to look right in height and breadth beside itself but is 18 per cent too wide against the page's plan. See "For the lead".
 
@@ -63,7 +63,7 @@ In the page our 10.8 m by 8.7 m reads 1.24 for the same reason that everything t
 ## Faults in the model, worst first
 
 1. **The boxes are separate cubes hung on the tower.** In life their tops are level with the parapet and their faces carry on the same stonework, bending out from the wall, with a coping running unbroken round tower and boxes. They stand out little and rest on a slab and two brackets.
-2. **The white faces too far north.** Turn it about 50 degrees towards the south-east, so that from the path to the south all but a strip at the left is white. The seaward figure in `TOWERS` is -80 now; about -30 would do it.
+2. **The white faces too far north.** Turn it about 30 degrees towards the south, so that from the path to the south all but a strip at the left is white. The seaward figure in `TOWERS` is -80 now; about -48 would do it. The paint should also go further round, about 180 degrees (E; at least 118 can be seen in `s0`), where `round_tower` paints 116.
 3. The bare strip is warm pinkish brown granite with brick round its openings, not grey.
 4. The openings are too narrow and there are too few in the strip.
 5. The foot shows about a metre of unpainted wall under the white all round; in life the paint goes to the ground.

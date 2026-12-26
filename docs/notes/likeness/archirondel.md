@@ -60,6 +60,7 @@ python tools/landmarks/overlay.py look Archirondel --from 85,90,5 --wide 34 --si
 | Boxes' height against the tower's | .22 (`a5`) M | .21 |
 | Openings seen from one side | two rows of 4 or 5, and single ones between (`a5`, `a7`) | one row of 3 or 4 |
 | Openings, width against the tower's | .09 to .10, square, deep (`a5`) M | .03 |
+| How far round the paint goes | about 180 degrees (E, from its edge in five pictures) | 116 |
 | Middle of the painted half | faces about 135, give or take 15 (E) | faces 83 |
 
 ## Five things a local would know it by
@@ -73,7 +74,7 @@ python tools/landmarks/overlay.py look Archirondel --from 85,90,5 --wide 34 --si
 ## Faults in the model, worst first
 
 1. **The tower is sunk 4 m into its battery**, so a third of it is lost and it looks like a pill box. Its foot should stand level with the battery's top, which puts the tower's head about 4 m higher: near 20 m above the sea if the battery stays at 7.4 m (E).
-2. **The paint faces too far north.** From the south, where most people see it, ours shows a sliver of colour. Turn it about 50 degrees towards the south: `SEAWARD` about -40 in place of -90.
+2. **The paint faces too far north.** From the south, where most people see it, ours shows a sliver of colour. Turn it about 50 degrees towards the south: `SEAWARD` about -40 in place of -90. It also has to go half way round: `round_tower` paints only 116 degrees.
 3. **It needs four boxes, joined to the head.** They are level with the parapet and share its coping, and the red band covers those on the painted side.
 4. Openings: two rows, three times as wide, square.
 5. The battery should reach a further 2 m to the east, with a wall 5 to 6 m high in large coursed brown blocks, a flat stone top, a gap with steps on the south side and a small raised block with a railing by the tower's door.
