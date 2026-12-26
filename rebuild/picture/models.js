@@ -131,7 +131,7 @@ export function buildAirfield(scene, kit, made, groundAt, { rows = [] } = {}) {
     for (const p of from.parts[name] || []) { if (!parts.has(p.material)) parts.set(p.material, []); parts.get(p.material).push([p.geometry, m]); }
   };
   for (const [name, x, z, turn] of [['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0]]) put(kit, name, x, 0, z, turn);
-  for (const name of ['light', 'light_glass']) put(made, name, 2224.4, -72.2, 2592.4, 35, 'light');
+  for (const name of ['light', 'light_glass']) put(made, name, 2224.4, -60.6, 2592.4, 35, 'light');
   put(made, 'sock', -30, 0, -520, 60); put(made, 'yard', 0, 0, 0); put(made, 'terminal', 0, 0, 0);
   for (const [x, z, turn] of [[-108, -1415, 84], [-110, -1500, 84], [-112, -1585, 84]]) put(made, 'shelter', x, groundAt(x, z) - .4, z, turn);
   for (const [x, z] of [[178, 74], [-272, 102], [-820, 150]]) put(made, 'target', x, groundAt(x, z), z, 6, 'range');

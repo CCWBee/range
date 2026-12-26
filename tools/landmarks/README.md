@@ -37,9 +37,36 @@ Plan positions are the game's x (south) and z (west) less the site's centre; pla
 sea (y = -82.6 in the game). Angles are degrees from x towards z.
 
 `s.outline(id)` gives a mapped shape, `s.outline('Elizabeth Castle')` one that has only a name; `s.line(id)` an open way. `s.land(x, z)` is the lowest and highest ground there as desktop and phone draw it, negative
-under water; `s.foot(outline)` is deep enough for walls to meet it on both. The drawn ground is coarse: La Rocco's reef, the rock under Mont Orgueil and the breakwater's bed are not in it, so a landmark on a rock brings its rock (`s.rock`),
-no wider than its footing. St Aubin's, St Ouen's and St Brelade's bays are sand by the owner's wish: do not put a reef in them.
-Do not bake the ground again for a landmark.
+under water; `s.foot(outline)` is deep enough for walls to meet it on both. The drawn ground is coarse (squares of 2.4 to 9.8 m), so it gives the mass of a rock and the site gives its teeth: "Whose rock is it" below says which is which, place by place. A site's own rock (`s.rock`) is no wider
+than its footing. St Aubin's, St Ouen's and St Brelade's bays are sand by the owner's wish: do not put a reef in them.
+Do not bake the ground again while you build a landmark. It was put right once for all of them; if it is wrong at yours, write down where and leave it to whoever joins the work.
+
+`overlay.py` lays a landmark's plan over the satellite picture and the measured heights, and turns the game's plan into real metres and back.
+
+## Whose rock is it
+
+Heights are metres above the page's sea, the same on desktop and phone to within .3 m. Ask `s.land(x, z)` before trusting one: the ground is broken by up to about 2 m outside the walls. The shapes are in `tools/picture_sites.py`.
+
+| Place | The ground has | The site brings |
+|---|---|---|
+| La Corbière | The rock on its mapped outline: a level top at 22 round the tower (radius 8), a saddle at 10, a second crag at 20 to 21 near (2264, 2532), a tail at 7 to 10 to the west, the mapped islets, weed and pools, and the causeway as a pale strip 5 wide at about 3.9 that rises at both ends | The tower, its platform and buildings, the causeway's kerbs and rails, sharp teeth on the crags. The ordinary lighthouse and its lamp were raised 11.6 m with the ground (`models.js`, `lights.js`) |
+| St Catherine's Breakwater | Rock at the root only, and an even bed 7 below the sea from about (-140, -12310) outwards | The whole mound, down to at least -7. No rock shows beside it above the sea |
+| Archirondel | The neck with broken rocky edges, a rubble arm to 5.4 towards (939, -11782), weedy rock at 1 to 3 round the tower to the east and south, and the beach to the south | The tower, its battery wall and what they stand on above 3; no island |
+| Mont Orgueil | A crag inside the mapped wall, 31 under the keep and falling south and east, 1.5 to 3 below the crag the site has now; bare rock to the east and south, grass behind; a broken shore at the foot | Walls down to `s.land`, and the bare rock that shows between them |
+| Gorey Pier | Nothing: water 5 deep under it and on both sides, with no ledge at the head | All of it, down to -6 or lower |
+| Elizabeth Castle | The islet to its mapped shore: 6 inside the walls, a crag at 18.4 under the upper ward, rock outside the walls and two beaches in the neck | Every floor (above 6.6), and the teeth of the crag up to 26 or 27 |
+| The Hermitage | A rocky foot at 7.6 in the middle and 3 to 5 round it | The rock the oratory stands on, 15 to 17, from below 3 |
+| The castle's breakwater | The bank as far as the Hermitage. Nothing beyond it: 5 deep | The outer arm, down to -6 |
+| St Aubin's Fort | The islet to its mapped shore: 6.8 inside, rock to the south and east, water up to the quay's north wall and all round the pier | Quay walls and pier down to -6, and every floor above 7 |
+| La Rocco | The mapped ridge, 5.6 under the tower and 1 to 5 to the east of it | The battery wall, and only rock that touches it |
+| Fort Regent | The hill level at 49.8 inside the outline (43 at the western tail), cut away steeply round it | Walls from 40 up, and floors above 50 |
+
+Rock of a site's own that the ground now has (Mont Orgueil, La Rocco, Archirondel, the Hermitage) can go or shrink.
+The aircraft still meets the older, simpler ground: about 4 at La Corbière, 18 at Mont Orgueil and 4 at Elizabeth Castle, so it can pass through the top of those rocks.
+
+To change the ground: edit `tools/picture_sites.py`; `python tools/picture_sites.py BAKE out.png NAME` draws the place before and after from above. Delete `reef.npy` from the bake folder. Put the tiles
+as they were before the change in a folder and run `python tools/picture_land.py BAKE FOLDER --sites`, which paints only the tiles that a place touches and prints their names. Then `picture_kit.py`, `picture_town.py` and `picture_place.py`, in that order,
+both packs, `test_bays.mjs`, `test_bays.py` and `test_landmarks.mjs`.
 
 ## Shapes
 

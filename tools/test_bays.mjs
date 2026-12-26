@@ -27,12 +27,15 @@ function reason(x, z, e) {
   if (e < 45) for (let a = 0; a < 16; a++) { const u = x + 62 * Math.cos(a * Math.PI / 8), v = z + 62 * Math.sin(a * Math.PI / 8); if (terrainHeight(u, v) > SEA + 8) return 'cliff'; }
   return null;
 }
+// The forts' islets are drawn to the map's own line, so what stands of them is counted inside it.
+const FORTS = [2957283, 2957292], stands = {};
 const wrong = {}, kept = {}; let seen = 0;
 // Before the walls of the big harbour nothing stands at all, not even sand; in the small one no pit is cut into the bed beside a pier.
 let slab = 0, pits = 0, bed = 0; const where = {}, fromPier = (x, z) => Math.min(...haven.piers.map((p) => off([p[0], p[1], p[0]], x, z)));
 const look = (what, x, z, y) => {
   if (inside(deep.edge, x, z) && y > LOW) { slab++; where.slab = [Math.round(x), Math.round(z), +(y - SEA).toFixed(1)]; }
   if (what !== 'block' && +what.slice(6) > 4 && inside(haven.edge, x, z) && fromPier(x, z) < 40) { bed++; if (y < SEA + .3) { pits++; where.pit = [Math.round(x), Math.round(z), +(y - SEA).toFixed(1)]; } }
+  if (what === 'level 5' && y > SEA + 1) for (const m of mapped) if (FORTS.includes(m.id) && x > m.box[0] && z > m.box[1] && x < m.box[2] && z < m.box[3] && inside(m.p, x, z)) stands[m.id] = (stands[m.id] || 0) + 1;
   const bay = bayOf(x, z); if (!bay) return; const s = shoreSample(x, z), e = s.distance; if (s.land && e < 1e4) return; seen++;
   if (y < LOW || what !== 'block' && e < 200 && y < SEA + 3.0 - .025 * e) return;
   // The survey itself stands high along some of the shore, on the sea's side of the mapped line.
@@ -55,4 +58,4 @@ assert(bed > 100, `the bed by the piers was read: ${bed}`); console.log(`${slab 
 // The sea is told where the bays are by a box each: it has to hold the whole of its bay.
 for (const [k, [x, z, a, b]] of Object.keys(bays).map((k, i) => [k, OPEN_BAYS[i]])) for (const [u, v] of bays[k].edge) assert(Math.abs(u - x) < a + 60 && Math.abs(v - z) < b + 60, `the sea's box for ${k} misses ${u}, ${v}`);
 console.log('PASS the sea knows the three bays');
-assert(kept.tower > 20 && kept[2957283] > 20 && kept[2957292] > 20, 'the mapped rocks are still there');
+assert(kept.tower > 20 && FORTS.every((id) => stands[id] > 40), `the mapped rocks are still there: ${JSON.stringify(stands)}`); console.log('PASS the mapped rocks are still there', JSON.stringify(stands));
