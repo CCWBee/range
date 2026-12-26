@@ -5,7 +5,7 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 
 from landmarks.kit import FAR, MOST, NEAR, Site, plan
-from landmarks.sites._west import at, cliff, unit
+from landmarks.sites._west import at, crag, unit
 from landmarks.towers import coast_tower
 
 SIDE = 'west'
@@ -36,7 +36,7 @@ def battery(s, step, deck, crest):
     out = np.c_[way[:, 1], -way[:, 0]] / np.hypot(*way.T)[:, None]
     out *= np.sign((out * line).sum())
     run = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
-    levels = [(1.35, -9.), (.75, 1.5), (.35, 5.8), (.05, crest - .5), (0., crest)]
+    levels = [(1.35, -9.), *(((.75, 1.5), (.35, 5.8)) if step < 4 else ((.55, 3.6),)), (.05, crest - .5), (0., crest)]
     n = len(line)
     for (a, y0), (b, y1) in zip(levels, levels[1:]):
         P = [(p[0], y, p[1]) for k, y in ((a, y0), (b, y1)) for p in line + out * k]
@@ -90,14 +90,14 @@ def build():
     with s.only(NEAR):
         battery(s, 2.6, deck, crest)
     with s.only('m'):
-        battery(s, 4.4, deck, crest)
+        battery(s, 5.5, deck, crest)
     with s.only(FAR):
         s.prism(WALL, list(Polygon(smooth(SEAWARD, 8.)).buffer(1.7).simplify(.5).exterior.coords), -7, crest, FLOOR, batter=1.3)
 
     # The tower's foot spreads over the lowest three metres; from there it is all but upright. Door and steps face the beach.
     r, land = plan(12.) / 2, -62.
     skin = lambda y, a: LOW if y < deck + 2.6 else None
-    coast_tower(s, (0, 0), deck, top - deck, r * 1.02, r * .98, deck - .6, land, ((4.5, 12, 0), (8.4, 12, 1), (10.7, 4, 0)), (.84, .98), (land + 45, 3.9, .95, 2.1), (4., 3.1, .7), (45, 135, 225, 315), STONE, PALE,
+    coast_tower(s, (0, 0), deck, top - deck, r * 1.02, r * .98, deck - .6, land, ((4.5, 12, 0), (8.4, 12, 1), (10.7, 4, 0)), (.84, .98), (land + 45, 3.9, .95, 2.1), (4., 3.1, 1.), (45, 135, 225, 315), STONE, PALE,
                 skin, None, (deck + 2.6,), flare=(r * 1.27, 2.9), brackets=4, arch=.2, cheek=PALE)
     steps(s, r, deck, land + 45)
 
@@ -125,10 +125,10 @@ def build():
     west = lambda x, z: 6.4 - .27 * far(x, z) - .12 * abs(x)
     ends = (([(10.5, -13.), (14., -20.), (11., -31.), (4., -41.), (-8., -45.), (-18., -37.), (-22., -22.), (-19., -7.), (-14., -5.), (-9., -13.), (3., -18.), (7., -13.5)], east, (.60, .58, .56)),
             ([(10., 14.), (14., 21.), (9., 32.), (0., 40.), (-10., 35.), (-16., 22.), (-13., 10.), (0., 14.)], west, (.78, .72, .66)))
-    for level, step in ((NEAR, 2.3), ('m', 5.), (FAR, 8.)):
+    for level, step in ((NEAR, 2.3), ('m', 5.5), (FAR, 9.)):
         with s.only(level):
             for edge, height, tint in ends:
-                s.rock(edge, height, 1.6, -2., step, 1.5, 5, ('rock', tint))
+                crag(s, edge, height, 1.6, -2., step, 1.5, 5, ('rock', tint))
     s.clear(s.outline(TOWER), 6)
     s.leave_bare(0, 0, 26)
     s.sources += ['OpenStreetMap way 167176635, the tower, and way 508026372, the line of the battery\'s wall with its open gateway', 'Photographs on Wikimedia Commons, looked at only: four boxes, a foot that spreads, loops in two rows and a few between the boxes, outside steps, rock against the landward side']

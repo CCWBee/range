@@ -4,7 +4,7 @@ import math
 from shapely.geometry import Point, Polygon
 
 from landmarks.kit import FAR, MOST, NEAR, Site
-from landmarks.sites._west import at
+from landmarks.sites._west import at, crag
 from landmarks.towers import martello
 
 SIDE = 'west'
@@ -28,14 +28,14 @@ def hump(x, z):
 def build():
     s = Site('Portelet Tower', TOWER, near=420, middle=1700)
     base, foot = 15.3, 3.75
-    for level, step in ((NEAR, 2.5), ('m', 5.2), (FAR, 8.5)):
+    for level, step in ((NEAR, 2.5), ('m', 6.), (FAR, 9.)):
         with s.only(level):
-            s.rock(SHORE, hump, 1.2, -3., step, .85, 8, ROCK)
+            crag(s, SHORE, hump, 1.2, -3., step, .85, 8, ROCK)
     # Grass and scrub on the crown and down the landward side, breaking into the rock at its edge.
     crown = [(6, -2), (5, 7), (0, 13), (-8, 17), (-14, 14), (-19, 8), (-23, 0), (-20, -9), (-14, -17), (-6, -18), (0, -12), (5, -8)]
-    for level, step, over in ((NEAR, 2., .6), ('m', 4.2, .8), (FAR, 7., .9)):
+    for level, step, over in ((NEAR, 2., .6), ('m', 4.8, .9), (FAR, 7., .9)):
         with s.only(level):
-            s.rock(crown, lambda x, z: hump(x, z) + over + .3, 3., 8., step, .42, 4, GRASS)
+            crag(s, crown, lambda x, z: hump(x, z) + over + .3, 3., 8., step, .42, 4, GRASS)
     land = 200.
     martello(s, (0, 0), base, 6.1, foot, foot * .94, base - 3., STONE, [(35., 2.1, .75, .85)], (land, 1.9, .75, 1.5), .78, 28, RIM, walk=2.4)
     # Ivy up one side, and the scrub against the wall.

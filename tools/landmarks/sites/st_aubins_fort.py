@@ -14,7 +14,7 @@ FORT, JAGER, CASEMATE = 179257893, 296679994, 296680244
 STONE, KEEP, QUAY, RIM = ('rubble', (.385, .275, .195)), ('rubble', (.40, .27, .19)), ('ashlar', (.33, .235, .165)), ('ashlar', (.42, .33, .25))
 CAST, SCRUB, IVY = ('concrete', (.17, .16, .145)), ('turf', (.13, .13, .05)), ('turf', (.045, .085, .018))
 WHITE, SLIT = ('render', (.74, .74, .71)), 'dark'
-WARD, CREST, DECK, PIER = 11.6, 13.4, 6.9, 7.4
+WARD, CREST, DECK, PIER = 11.3, 13., 6.9, 7.4
 
 
 def face(p, q, u, y, out=0.):
@@ -63,6 +63,7 @@ def keep(s, centre, turn):
             # The boxes make the notched line of its head: each stands a little above the parapet.
             p, a = side(way, along, top - .85, -.02)
             s.box(KEEP, p, (1.15, 2.4, 1.55), a)
+        with s.only(NEAR):
             q, _ = side(way, along, top + .38, -.02)
             s.box(RIM, q, (1.2, .09, 1.6), a, bottom=False)
         p, a = side(way, along, 0, .22)
@@ -220,7 +221,7 @@ def build():
     blue, yellow, white = ('render', (.05, .14, .32)), ('render', (.62, .42, .04)), ('render', (.70, .70, .68))
     for i, (x, z, t, l, c, m) in enumerate(((-31.5, 4., 85, 4.6, white, 7.5), (-33.8, 12., 70, 4.2, blue, 6.5), (-32.5, 20., 100, 4.8, yellow, 0), (-35.6, 27., 80, 4.2, white, 7.), (-30., 28.5, 60, 4., yellow, 0), (-27.5, -14., 80, 5., white, 8.),
                                            (-31.5, -22., 95, 4.4, blue, 0), (-39., 33., 75, 4.4, white, 6.8), (-29.6, -36., 88, 4.6, white, 7.2))):
-        with s.only(MOST if m and i % 3 == 0 else NEAR):
+        with s.only(MOST if m and i % 6 == 0 else NEAR):
             boat(s, x, z, t, l, c, m)
 
     s.leave_bare(-2, -2, 48)
@@ -229,5 +230,5 @@ def build():
     s.removes = ['landmark_0']
     s.sources += ['OpenStreetMap ways 179257893, 296679994, 296680244, 296680245, 237442064 and 179257890: outlines, the wall to the gate and the slip', 'States of Jersey historic environment record BR0348: gun tower of 1542, curtain of the 1730s',
                   'Photographs on Wikimedia Commons, looked at only, from the west, the north-west, the quay and the sea: the keep with one round side, its boxes, the slit bastion, casemates, ivy, the white patch and the light on the pier']
-    s.estimates += ['All heights: quay 6.9 m, curtain 13.4 m, keep 21.9 m and 22.9 m above the sea', 'The keep 10.2 m across and where it stands in the ward, from three photographs', 'Which wall the round side joins', 'The boats']
+    s.estimates += ['All heights: quay 6.9 m, curtain 13 m, keep 21.9 m and 22.9 m above the sea', 'The keep 10.2 m across and where it stands in the ward, from three photographs', 'Which wall the round side joins', 'The boats']
     return [s]

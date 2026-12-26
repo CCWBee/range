@@ -4,7 +4,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 
 from landmarks.kit import FAR, MOST, NEAR, Site
-from landmarks.sites._west import CONCRETE, TAN, at, enclosure, oval, slitted, unit
+from landmarks.sites._west import CONCRETE, TAN, at, crag, enclosure, oval, slitted, unit
 from landmarks.towers import drum
 from shapes import offset_loop
 
@@ -53,9 +53,9 @@ def vinde():
     def ridge(x, z):
         d, along = SPINE.distance(Point(x, z)), SPINE.project(Point(x, z)) - SPINE.project(Point(0, 0))
         return max(1.2, 5.7 - (.075 if along > 0 else .09) * max(0., abs(along) - 5) - .15 * max(0., d - 2.5))
-    for level, step in ((NEAR, 2.3), ('m', 4.), (FAR, 7.)):
+    for level, step in ((NEAR, 2.3), ('m', 5.2), (FAR, 8.)):
         with s.only(level):
-            s.rock(list(RIDGE.buffer(1.5).exterior.coords)[::4], ridge, 1.1, -3., step, 1.05, 3, ('rock', (1.12, .74, .58)))
+            crag(s, list(RIDGE.buffer(1.5).exterior.coords)[::4], ridge, 1.1, -3., step, 1.05, 3, ('rock', (1.12, .74, .58)))
     s.clear(s.outline(VINDE), 3)
     s.leave_bare(0, 0, 32)
     s.removes = ['landmark_7']
@@ -78,7 +78,7 @@ def watch_tower():
     middle = at((0, 0), sea, 1.3, 0)[::2]
     low = min(s.land(*at(middle, a, radius, 0)[::2])[0] for a in range(0, 360, 20)) - 1.2
     show = 13.
-    slitted(s, middle, radius, top, low, sea, [top - show * k + .25 for k in (.30, .49, .67, .87)], .55, 200., 28)
+    slitted(s, middle, radius, top, low, sea, [top - show * k + .25 for k in (.30, .49, .67, .87)], .55, 200., 24)
     s.revolve(CONCRETE, middle, [(radius, top), (radius - .5, top), (radius - .5, top - .25), (.01, top - .25)], 28, cap=False)
     back = lambda u, v: (middle[0] + unit(sea)[0] * u - unit(sea)[1] * v, middle[1] + unit(sea)[1] * u + unit(sea)[0] * v)
     block = [back(u, v) for u, v in ((-1., 4.6), (-1., -4.6), (-9.5, -4.9), (-11.6, -4.1), (-12.4, -2.4), (-12.4, 2.4), (-11.6, 4.1), (-9.5, 4.9))]
@@ -91,11 +91,11 @@ def watch_tower():
     away = Polygon(block).union(Point(middle).buffer(radius))
     axis = lambda x, z: (x - middle[0]) * unit(sea)[0] + (z - middle[1]) * unit(sea)[1]
     bank = lambda x, z: min(30.6, 26.4 - .55 * axis(x, z)) - .75 * max(0., away.distance(Point(x, z)) - .6)
-    for level, step in ((NEAR, 2.4), ('m', 4.2), (FAR, 7.)):
+    for level, step in ((NEAR, 2.4), ('m', 5.5), (FAR, 8.)):
         with s.only(level):
-            s.rock(list(away.buffer(12).exterior.coords)[::4], bank, 6., 12., step, .5, 12, ('turf', (.125, .108, .046)))
+            crag(s, list(away.buffer(12).exterior.coords)[::4], bank, 6., 12., step, .5, 12, ('turf', (.125, .108, .046)))
     # The rail round the roof, and down the steps to the block.
-    with s.only(MOST):
+    with s.only(NEAR):
         for i in range(4):
             p = back(-radius * .92 - .3 - .55 * i, -2.)
             s.box(CONCRETE, (p[0], top - .55 * i - 1.4, p[1]), (.56, 2.2, 1.4), sea, bottom=False)
