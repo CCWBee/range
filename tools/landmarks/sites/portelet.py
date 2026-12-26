@@ -1,28 +1,51 @@
-"""Portelet Tower on its islet, a green mound with rock sides."""
+"""Portelet Tower, a small drum on the crown of a humped islet: bare jointed rock, with grass only about the tower."""
+import math
+
+from shapely.geometry import Point, Polygon
+
 from landmarks.kit import FAR, MOST, NEAR, Site
-from landmarks.sites._west import PINK, TURF, at, cliff, oval, unit
+from landmarks.sites._west import at
 from landmarks.towers import martello
 
 SIDE = 'west'
 TOWER = 166663089
+STONE, RIM = ('ashlar', (.52, .36, .235)), ('ashlar', (.40, .30, .16))
+ROCK, GRASS = ('rock', (1.05, .74, .55)), ('turf', (.115, .125, .042))
+# The steep part, and round it the low skirt out to the mapped shore; from the tower, x to the south and z to the west.
+STEEP = Polygon([(-25, -13), (-20, -22), (-9, -27), (3, -26), (11, -20), (15, -9), (15.5, 3), (13, 14), (6, 23), (-4, 27), (-14, 23), (-22, 13), (-26, 0)])
+SHORE = [(-31, -29), (-20, -32), (-3, -30), (11, -24), (20, -15), (26, -2), (25, 10), (21, 21), (16, 30), (3, 34), (-8, 32), (-22, 28), (-27, 16), (-30, 4), (-29, -12)]
+
+
+def hump(x, z):
+    """A long slope to the west, a shorter and steeper one to the east, cliffs at the edge."""
+    p = Point(x, z)
+    edge = STEEP.exterior.distance(p) * (1 if STEEP.contains(p) else -1)
+    crown = 15.8 - .0095 * x * x - (.0122 if z > 0 else .0155) * z * z - .035 * max(0., x)
+    low = 1.7 + .5 * math.sin(x * .35) * math.cos(z * .28)
+    return low if edge < 0 else max(low, min(crown, low + 2.3 * edge))
 
 
 def build():
-    s = Site('Portelet Tower', TOWER)
-    base, foot = 12.4, 3.75
-    mound = lambda x, z: 12.9 - .012 * (x * x + z * z)
-    cliff(s, oval((1, -1), 21, 18.5, 20, 26, .06), lambda x, z: mound(x, z) - 1.7, 1.35, -5., .8, 8)
-    with s.only(NEAR):
-        s.rock(oval((0, 0), 15.5, 13.5, 20, 22, .07), lambda x, z: mound(x, z) + .25, 3., 0., 2.2, .3, 4, TURF)
-    with s.only('mf'):
-        s.revolve(TURF, (0, 0), [(13.2, 9.2), (11.5, 10.7), (6., 12.6), (.05, 13.3)], 11, crease=60)
+    s = Site('Portelet Tower', TOWER, near=420, middle=1700)
+    base, foot = 15.3, 3.75
+    for level, step in ((NEAR, 2.5), ('m', 5.2), (FAR, 8.5)):
+        with s.only(level):
+            s.rock(SHORE, hump, 1.2, -3., step, .85, 8, ROCK)
+    # Grass and scrub on the crown and down the landward side, breaking into the rock at its edge.
+    crown = [(6, -2), (5, 7), (0, 13), (-8, 17), (-14, 14), (-19, 8), (-23, 0), (-20, -9), (-14, -17), (-6, -18), (0, -12), (5, -8)]
+    for level, step, over in ((NEAR, 2., .6), ('m', 4.2, .8), (FAR, 7., .9)):
+        with s.only(level):
+            s.rock(crown, lambda x, z: hump(x, z) + over + .3, 3., 8., step, .42, 4, GRASS)
+    land = 200.
+    martello(s, (0, 0), base, 6.1, foot, foot * .94, base - 3., STONE, [(35., 2.1, .75, .85)], (land, 1.9, .75, 1.5), .78, 28, RIM, walk=2.4)
+    # Ivy up one side, and the scrub against the wall.
+    ivy = [(-14, 0.), (-13, 2.2), (-6, 3.1), (0, 5.5), (9, 6.1), (16, 5.9), (18, 2.), (20, 0.)]
     with s.only(MOST):
-        martello(s, (0, 0), base, 5.2, foot, foot * .95, base - 2.5, PINK, 0, 200.)
-        s.pane('dark', at((0, 0), 60, foot * .97, base + 2.6), unit(60), (.7, .7), .08)
-    with s.only(FAR):
-        s.revolve(PINK, (0, 0), [(foot, base - 2.5), (foot * .95, base + 5.2)], 10)
+        wall = lambda a, y: at((0, 0), 95 + a * 1.5, foot * (1 - .06 * y / 6.1) + .14, base + y)
+        P = [wall(0, 1.4)] + [wall(a, y) for a, y in ivy]
+        s.mesh(('turf', (.035, .075, .018)), P, [(0, i, i + 1) for i in range(1, len(ivy))])
     s.clear(s.outline(TOWER), 3)
-    s.leave_bare(0, 0, 22)
-    s.sources += ['OpenStreetMap way 166663089: 8.8 m across, 5.2 m high', 'Photographs on Wikimedia Commons, looked at only: a green top over rock sides, joined to the beach at low water']
-    s.estimates += ['The islet about 13 m above the sea and 40 m long as drawn']
+    s.leave_bare(0, 0, 32)
+    s.sources += ['OpenStreetMap way 166663089: 8.8 m across, 5.2 m high; way 2957293: the shore of the islet', 'Photographs on Wikimedia Commons, looked at only: a hump of bare orange rock with grass on its crown, long-sloped to one side, joined to the beach at low water']
+    s.estimates += ['The foot of the tower 15.3 m above the sea and the islet 58 m wide at its steep part, from the photograph taken square on from the sea']
     return [s]
