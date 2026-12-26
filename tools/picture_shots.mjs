@@ -1,6 +1,7 @@
 // Serves the tree, opens the slice in headless Chrome and photographs it.
 //   node tools/picture_shots.mjs --out out/NAME [--angle swiftshader|d3d11] [--tier desktop|phone]
 //     [--query "&finish=off"] [--each light,shade,... [--still] [--moving]] [--trial landing,takeoff [--pairs 2] [--length 120]] [--probe takeoff] [--parts takeoff [--pairs 2]] [--pace takeoff,landing] [--poses ramp,takeoff] [--views name:x:y:z:heading:tilt[:fov],...] [--rolls name:z:speed,...] [--sortie] [--blast] [--strip takeoff,swing [--frames 6]] [--rough] [--alpha, which --check brings with it] [--no-float] [--fly 60 [--hold 300]] [--width 1920 --height 1080] [--check]
+// `--hold 300 --hold-views` holds the views given to --views and times them, in place of the page's own.
 // Writes one PNG a view and report.json: errors, sizes, triangles, calls, the bytes sent before the first
 // frame, and with --fly the frame times on the plain path, the hard one and each fixed view held. Times mean something only with --angle d3d11 on a real GPU.
 import { spawn } from 'node:child_process';
@@ -208,7 +209,7 @@ try {
     if (arg('--fly')) { report.fly = []; for (let i = 0; i < +arg('--repeat', 1); i++) { for (const path of ['plain', 'hard']) { report.fly.push(await run(`slice.fly(${+arg('--fly')},{path:'${path}'})`)); console.log('fly', JSON.stringify(report.fly.at(-1))); save(); } } }
     // Named views held still and timed, as many times over as asked.
     if (arg('--stay')) { report.stay = []; for (const v of arg('--stay').split(',')) { const [name, ...n] = v.split(':'), at = n.length ? `[${n}]` : `'${name}'`, r = await run(`slice.hold(${at},${+arg('--frames', 200)})`); report.stay.push({ ...r, name, slow: undefined }); console.log('stay', name, r.median, r.p95, r.triangles, r.calls); save(); } }
-    if (arg('--fly') || arg('--hold')) { report.hold = []; for (const name of await run('slice.poses')) { report.hold.push(await run(`slice.hold('${name}',${+arg('--hold', 300)})`)); console.log('hold', JSON.stringify({ ...report.hold.at(-1), slow: undefined })); save(); } }
+    if (arg('--fly') || arg('--hold')) { report.hold = []; const own = flag('--hold-views') ? arg('--views', '').split(',').filter(Boolean).map((v) => v.split(':')) : null; for (const [name, ...at] of own || (await run('slice.poses')).map((n) => [n])) { report.hold.push({ ...await run(`slice.hold(${at.length ? `[${at}]` : `'${name}'`},${+arg('--hold', 300)})`), name }); console.log('hold', JSON.stringify({ ...report.hold.at(-1), slow: undefined })); save(); } }
   }
 } catch (e) { report.failure = String(e.stack || e); failed = true; }
 if (over) { report.swapped = swapped; console.log('from --over', swapped); if (!swapped) { report.failure ??= 'nothing was served from --over'; failed = true; } } report.sent = sent; report.asked = asked; report.lost = lost; save(); console.log(JSON.stringify({ first: report.first, ready: report.ready, message: report.message, drive: report.drive, failure: report.failure, asked, lost, logs: logs.slice(0, 12) }, null, 1));
