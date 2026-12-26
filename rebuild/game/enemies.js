@@ -96,7 +96,11 @@ export async function loadEnemies(renderer, { phone = false, textures = [], base
   const sheet = async (name, { two = false, soft = false } = {}) => {
     const r = await fetch(`${base}${name}.webp`); if (!r.ok) throw new Error(`${name}.webp did not arrive (${r.status})`);
     const file = await r.blob(), plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let image = await createImageBitmap(file, plain);
-    if (phone && soft) { const { width, height } = image; image.close?.(); image = await createImageBitmap(file, { ...plain, resizeWidth: width / 2, resizeHeight: height / 2, resizeQuality: 'medium' }); }
+    if (phone && soft) {
+      const source = image;
+      try { image = await createImageBitmap(source, { ...plain, resizeWidth: source.width / 2, resizeHeight: source.height / 2, resizeQuality: 'medium' }); }
+      finally { source.close?.(); }
+    }
     const t = new THREE.Texture(image);
     t.flipY = false; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t);
     textures.push([name, image.width * image.height * (two ? 2 : 4) * 4 / 3]); return t;

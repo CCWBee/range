@@ -64,22 +64,23 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
 
   // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
-  const level = asked || TIER.level, plainly = level === 'off', light = await loadLight(renderer, { phone }), shade = new Shade({ level: plainly || !renderer.extensions.has('EXT_color_buffer_float') ? 'off' : level });
-  Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
-  const ground = await Materials.load(renderer, { size: TIER.sets }); Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
-  const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
-  // Towards the middle of the bright quarter beyond the runway.
-  shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
-  // The picture of its shade on the ground. It stands in for that shade where there is none, and close to the ground it deepens it.
-  const baked = await picture(new URL('./data/shade.png', import.meta.url).href), alone = shade.level === 'off';
   const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
   land.squeeze = phone ? Squeeze.on(renderer) : null;
   const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
-  const [kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+  const [light, ground, baked, kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+    loadLight(renderer, { phone }), Materials.load(renderer, { size: TIER.sets }), picture(new URL('./data/shade.png', import.meta.url).href),
     loadKit(data), loadKit(data, 'made'), loadJet(data, picture, { phone }),
     picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
     fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
   ]);
+  const level = asked || TIER.level, plainly = level === 'off', shade = new Shade({ level: plainly || !renderer.extensions.has('EXT_color_buffer_float') ? 'off' : level });
+  Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
+  Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
+  const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
+  // Towards the middle of the bright quarter beyond the runway.
+  shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
+  // The picture of its shade on the ground. It stands in for that shade where there is none, and close to the ground it deepens it.
+  const alone = shade.level === 'off';
   buildSky(scene, volume); const sea = buildSea(scene, far, near, { waves: TIER.waves }); land.shore(far, near);
   const pavement = buildPavement(scene, place, verge, paving, baked, alone), jet = new Jet(scene, aloft, craft, { volume, phone });
   buildAirfield(scene, kit, made, groundHeight);
@@ -122,15 +123,22 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   // Sends the buffers of parts not yet looked at to the graphics card two at a time, so that turning towards them costs nothing.
   const cost = { land: 0, scene: 0 }, queue = [], corner = new THREE.WebGLRenderTarget(1, 1);
   function ready(n) {
-    for (; n > 0 && queue.length; n--) {
-      const m = queue.pop(), was = [m.visible, m.frustumCulled]; m.visible = true; m.frustumCulled = false;
-      renderer.setRenderTarget(corner); renderer.render(m, camera); renderer.setRenderTarget(null); [m.visible, m.frustumCulled] = was;
-    }
+    if (!queue.length) return;
+    const target = renderer.getRenderTarget(), stop = performance.now() + 8;
+    renderer.setRenderTarget(corner);
+    try {
+      while (n-- && queue.length) {
+        const m = queue.pop(), visible = m.visible, culled = m.frustumCulled;
+        m.visible = true; m.frustumCulled = false;
+        try { renderer.render(m, camera); } finally { m.visible = visible; m.frustumCulled = culled; }
+        if (performance.now() >= stop) break;
+      }
+    } finally { renderer.setRenderTarget(target); }
   }
   const enlist = () => { for (const s of [scene, aloft, points]) s.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group) queue.push(o); }); };
   async function settle(limit = 90000) {
     const stop = performance.now() + limit; camera.updateMatrixWorld();
-    while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(8); if (land.settled && paving.settled && complete && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
+    while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(64); if (land.settled && paving.settled && complete && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
     return false;
   }
 
@@ -166,16 +174,27 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); }
   }
   async function rest() {
-    const [built, marks, plantData, rockData, wallData, harbourData, atlas] = await Promise.all([loadTown(data, town, TIER.town), loadLandmarks(data, { phone }), ...['plants', 'rocks', 'walls', 'harbour'].map((n) => fetch(`${data}${n}.bin`).then((r) => r.arrayBuffer())), picture(data + 'plants.webp')]);
+    const townReady = loadTown(data, town, TIER.town);
+    // Let the driver build the sky and the airfield while the town arrives.
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+      for (const s of [clouds.stage, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
+    }
+    const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
+    const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await Promise.all([
+      townReady, loadLandmarks(data, { phone }), binary('plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
+      picture(data + 'plants.webp'), phone ? null : picture(data + 'lanes.webp', { mip: false }),
+      loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }),
+      townReady.then(({ all, head }) => loadTraffic(data, town, all, head)),
+    ]);
     const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight, gone: clearing(marks.clear) }), lamplight = lightMap(built.light);
     land.lit(lamplight, built.light.meta); textures.push(['light on the ground', lamplight.bytes], ['rooms', built.rooms.byteLength]);
     buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight); moving.push(buildLandmarkSites(scene, marks, { lit: land.lamplight }));
-    if (!phone) land.roads(await picture(data + 'lanes.webp', { mip: false }), [-2700, -2700, 4096 * 1.6, 3840 * 1.6]);
+    if (!phone) land.roads(lanes, [-2700, -2700, 4096 * 1.6, 3840 * 1.6]);
     buildMasts(scene, built); const boats = buildBoats(scene, built.berths); moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms.concat(marks.lamps) }, lit), buildStreaks(scene, built.streaks), boats);
     plants = buildPlants(scene, place.plants, plantData, atlas, { ...TIER.plants, bare: bareAt(marks.bare) });
     rocks = buildRocks(scene, made, rocksLeft(rockData, marks.bare), phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
-    blasts = await loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }); textures.push(['smoke', blasts.bytes]);
-    const traffic = await loadTraffic(data, town, built.all, built.head); textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
+    blasts = smoke; textures.push(['smoke', blasts.bytes]);
+    textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
     // These move inside their own shaders, so while the camera stands still the frame has to be told.
     if (!plainly) for (const mesh of [boats.mesh, cars.body, sea]) finish.add(mesh, { stirs: true });
     enlist(); complete = true;

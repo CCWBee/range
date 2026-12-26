@@ -7,15 +7,17 @@ const WIDE = 2, TALL = 4, EACH = WIDE * TALL;
 export class Paving {
   // `near` and `mid` are how many pages of 10 cm and 20 cm are held at once.
   constructor(base, { near = 5, mid = 12, half = false } = {}) {
-    Object.assign(this, { base, half }); this.active = 0; this.ready = []; this.bytes = 0; this.missing = 0; this.eye = new THREE.Vector3(1e9, 0, 0);
+    Object.assign(this, { base, half }); this.active = 0; this.ready = []; this.bytes = 0; this.missing = 0; this.eye = new THREE.Vector3(1e9, 0, 0); this.ahead = new THREE.Vector2(); this.generation = 0;
     this.sets = [[10, near], [20, mid]].filter(([, n]) => n).map(([size, slots]) => ({ size, slots: Array.from({ length: slots }, () => ({ key: null, here: false, used: 0 })) }));
   }
 
   async start(renderer, picture) {
     const m = this.map = await fetch(this.base + 'pave.json').then((r) => r.json()), far = (n) => picture(`${this.base}pave/far.${n}.webp`, this.half ? { most: m.sizes ? m.far.width >> 1 : 0 } : {});
     [this.farColour, this.farData] = await Promise.all([far('colour'), far('data')]);
-    this.across = Math.ceil(m.columns / WIDE); this.down = Math.ceil(m.rows / TALL); this.held = new Map();
-    for (const [c, r] of m.cells) this.held.set(Math.floor(c / WIDE) + Math.floor(r / TALL) * this.across, true);
+    this.across = Math.ceil(m.columns / WIDE); this.down = Math.ceil(m.rows / TALL); const held = new Set();
+    for (const [c, r] of m.cells) held.add(Math.floor(c / WIDE) + Math.floor(r / TALL) * this.across);
+    this.pages = [...held].map(k => ({ k, x: m.origin[0] + (k % this.across) * m.cell * WIDE,
+      z: m.origin[1] + Math.floor(k / this.across) * m.cell * TALL, distance: 0 }));
     this.table = new THREE.DataTexture(new Uint8Array(this.across * this.down * 4), this.across, this.down); this.table.needsUpdate = true; renderer.initTexture(this.table);
     for (const s of this.sets) {
       const { side } = m.sizes[s.size], layers = s.slots.length * EACH;
@@ -37,6 +39,7 @@ export class Paving {
 
   // The graphics card has lost every page: room is made for them again and they are brought in afresh.
   lost(renderer) {
+    this.generation++;
     for (const r of this.ready.splice(0)) r.cells.flat().forEach((b) => b.close());
     for (const s of this.sets) {
       for (const q of s.slots) { q.key = null; q.here = false; }
@@ -46,6 +49,7 @@ export class Paving {
   }
 
   async bring(set, slot, k) {
+    const generation = this.generation;
     slot.key = k; slot.here = false; this.active++;
     try {
       const { side } = this.map.sizes[set.size], c = k % this.across, r = Math.floor(k / this.across), plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
@@ -53,9 +57,11 @@ export class Paving {
         const sheet = await createImageBitmap(await fetch(`${this.base}pave/${set.size}/${c}_${r}.${n}.webp`).then((q) => { if (!q.ok) throw new Error(`status ${q.status}`); return q.blob(); }), plain);
         const parts = await Promise.all(Array.from({ length: EACH }, (_, i) => createImageBitmap(sheet, (i % WIDE) * side, Math.floor(i / WIDE) * side, side, side, plain))); sheet.close(); return parts;
       }));
-      if (slot.key === k) this.ready.push({ set, slot, cells }); else cells.flat().forEach((b) => b.close());
-    } catch (error) { slot.key = null; this.failed = (this.failed || 0) + 1; if (this.failed < 4) console.warn('pavement', k, error.message); }
-    this.active--;
+      if (generation === this.generation && slot.key === k) this.ready.push({ set, slot, cells }); else cells.flat().forEach((b) => b.close());
+    } catch (error) {
+      if (generation !== this.generation) return;
+      slot.key = null; this.failed = (this.failed || 0) + 1; if (this.failed < 4) console.warn('pavement', k, error.message);
+    } finally { this.active--; }
   }
 
   send(renderer, { set, slot, cells }) {
@@ -64,9 +70,8 @@ export class Paving {
     cells.forEach((parts, n) => {
       renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(set.maps[n]).__webglTexture);
       parts.forEach((b, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, first + i, b.width, b.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); });
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     });
-    slot.here = true; this.mark(renderer);
+    slot.here = true;
   }
 
   // The table says, for each page of the field, which slot of each array holds it; 0 is none.
@@ -77,18 +82,45 @@ export class Paving {
   }
 
   update(camera, renderer, uploads = 1) {
-    for (let k = 0; k < uploads && this.ready.length; k++) this.send(renderer, this.ready.shift());
-    const e = camera.position; if (this.eye.distanceToSquared(e) < 36 && !this.missing) return;
-    this.eye.copy(e); this.missing = 0; const { origin, cell } = this.map, w = cell * WIDE, h = cell * TALL, f = camera.matrixWorld.elements, ahead = 50 / Math.max(.2, Math.hypot(f[8], f[10])), x = e.x - f[8] * ahead, z = e.z - f[10] * ahead;
-    const near = [...this.held.keys()].map((k) => { const X = origin[0] + (k % this.across) * w, Z = origin[1] + Math.floor(k / this.across) * h; return [k, Math.hypot(Math.max(X - x, 0, x - X - w), Math.max(Z - z, 0, z - Z - h), e.y * .7)]; }).sort((a, b) => a[1] - b[1]);
+    if (this.ready.length && uploads) {
+      const gl = renderer.getContext(), changed = new Set();
+      for (let k = 0; k < uploads && this.ready.length; k++) {
+        const page = this.ready.shift();
+        this.send(renderer, page); changed.add(page.set);
+      }
+      // Each mip chain covers the entire array, including every page sent in this batch.
+      for (const set of changed) for (const t of set.maps) {
+        renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(t).__webglTexture);
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      }
+      this.mark(renderer);
+    }
+    const e = camera.position, f = camera.matrixWorld.elements, ahead = 50 / Math.max(.2, Math.hypot(f[8], f[10]));
+    const x = e.x - f[8] * ahead, z = e.z - f[10] * ahead;
+    // Looking back from the same position brings a different patch of pavement into view.
+    if (!this.missing && this.eye.distanceToSquared(e) < 36 && (x - this.ahead.x) ** 2 + (z - this.ahead.y) ** 2 < 36) return;
+    this.eye.copy(e); this.ahead.set(x, z); this.missing = 0;
+    const { cell } = this.map, w = cell * WIDE, h = cell * TALL;
+    const near = [], height = e.y * .7;
+    if (Math.abs(height) < 620) for (const page of this.pages) {
+      const dx = Math.max(page.x - x, 0, x - page.x - w);
+      if (dx >= 620) continue;
+      const dz = Math.max(page.z - z, 0, z - page.z - h);
+      if (dz >= 620) continue;
+      page.distance = Math.hypot(dx, dz, height);
+      if (page.distance < 620) near.push(page);
+    }
+    near.sort((a, b) => a.distance - b.distance);
+    let changed = false;
     for (const s of this.sets) {
-      const want = near.slice(0, s.slots.length).filter((q) => q[1] < (s.size === 10 ? 190 : 620)).map((q) => q[0]), has = new Set(s.slots.map((q) => q.key));
+      const want = near.slice(0, s.slots.length).filter(q => q.distance < (s.size === 10 ? 190 : 620)).map(q => q.k), has = new Set(s.slots.map(q => q.key));
       for (const k of want) {
         if (has.has(k)) continue; if (this.active >= 3) { this.missing++; continue; }
         const slot = s.slots.find((q) => q.key === null) || s.slots.find((q) => q.here && !want.includes(q.key)); if (!slot) { this.missing++; continue; }
-        this.bring(s, slot, k); this.mark(renderer);
+        this.bring(s, slot, k); changed = true;
       }
     }
+    if (changed) this.mark(renderer);
   }
 
   get settled() { return !this.active && !this.ready.length && !this.missing; }

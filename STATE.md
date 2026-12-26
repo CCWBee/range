@@ -2,6 +2,15 @@
 
 ## Where it stands
 
+### Rebuilt flight performance · perf/rebuilt-flight
+
+Based on `rebuild/notes` at `35a7e7f`. The rebuilt picture overlaps independent loads and driver work, and groups uploads. All 41 desktop and 39 phone material kinds still warm before entry. No change to flight, resolution, scene detail or the published page. The terrain reuses visited branches. Pavement levels share mip generation across incoming pages and respond to a turn in place. I restored the original cloud code, game loading order and full real-frame warm-up after trials with mixed frame times.
+
+- `node tools/bench_streaming.mjs` matched 2,160 selections, including fallback order. GTX host, 360 views, desktop terrain 30.25 to 6.75 ms, pavement 8.14 to 0.73 ms. Phone terrain 15.25 to 3.52 ms, pavement 7.89 to 0.52 ms. The tests need the base commit in local git history.
+- Oracle `1226-003746-535a` passed streaming and the flight suite, 305 PASS lines. `1226-003729-eaee` passed played phone and desktop on GTX 1660, including loss and recovery. With `node tools/bench_picture.mjs` and `--reverse`, the two runs averaged 26.62 to 23.11 seconds to entry on desktop and 23.09 to 18.87 on the phone setting. Fixed resolution, 240 frames per scene. Average take-off frame time went from 6.29 to 6.49 ms on desktop and 4.29 to 4.15 ms on phone. The desktop change reversed direction between runs. Cloud means changed by less than 1%. No reliable overall FPS gain. Recheck desktop take-off before a live release.
+- An earlier plain take-off probe recorded gaps of 192 and 173 ms. One run cannot rule out the intermittent longer stops below. On the shared Iris Xe the original and first trial both left the runway in the touch test.
+- Check in Brave on the runway, on turning back, in cloud and after restoring the graphics context. Check sustained play on a physical phone. Keep the intermittent take-off investigation below open.
+
 ### The first flight's notes, all joined, branch `rebuild/notes`
 
 25 December 2026. Brief, with the owner's words: `docs/specs/2026-12-25-first-flight-notes.md`. The hit camera stops where the hit happens and turns after the target; St Ouen's, St Brelade's and St Aubin's bays are open sand; 35 places

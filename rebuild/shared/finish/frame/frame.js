@@ -86,8 +86,8 @@ export class Frame {
     camera.updateMatrixWorld(); this.follow(camera, dt); if (dt > .5) this.fresh = true;
     if (this.fresh) { this.count = 0; was.view.copy(camera.matrixWorldInverse); was.projection.copy(camera.projectionMatrix); }
     // Jitter: both the projection and its inverse, so that what is found from a pixel agrees with what is drawn there.
-    const plain = camera.projectionMatrix.clone(), plainBack = camera.projectionMatrixInverse.clone(), P = camera.projectionMatrix.elements;
-    now.projection.copy(plain); now.plain.set(P[0], P[5], P[8], P[9]); if (this.fresh) was.lens.copy(now.plain);
+    const plain = now.projection.copy(camera.projectionMatrix), plainBack = (this.plainBack ||= M4()).copy(camera.projectionMatrixInverse), P = camera.projectionMatrix.elements;
+    now.plain.set(P[0], P[5], P[8], P[9]); if (this.fresh) was.lens.copy(now.plain);
     if (on.temporal) { const [x, y] = this.shift = SHIFTS[this.count % SHIFTS.length]; P[8] += 2 * x / this.size.x; P[9] += 2 * y / this.size.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     now.lens.set(P[0], P[5], P[8], P[9]); now.step.multiplyMatrices(was.view, camera.matrixWorld);
     u.f_view.value = camera.matrixWorldInverse; u.turn.value = on.temporal ? this.count % 64 : 0;
@@ -110,7 +110,7 @@ export class Frame {
         this.pass(made.motion ? 'tracep' : 'trace', made.traced, { near4: made.near[0].texture, near16: made.near[1].texture, near64: made.near[2].texture, thick: [.2, .01] }, S.TRACE, { WALK: figures.walk, ...(made.motion && { PLAYER: 1 }) });
       }
       const defines = {}; if (shaded) defines.SHADE = 1; if (mirrors) defines.GATHER = figures.gather;
-      this.pass(`join${shaded ? 's' : ''}${mirrors ? 'r' : ''}`, made.lit, { shade: shaded, traced: made.traced?.texture ?? null }, S.JOIN(this.sky?.code ?? ''), defines, mirrors ? this.sky.uniforms : {});
+      this.pass(`join${shaded ? 's' : ''}${mirrors ? 'r' : ''}`, made.lit, { shade: shaded, traced: made.traced?.texture ?? null }, this.joinCode ||= S.JOIN(this.sky?.code ?? ''), defines, mirrors ? this.sky.uniforms : {});
       // 4. Cloud, spray and fire, over the solid depth.
       if (air) { view.colour = made.lit.texture; r.setRenderTarget(view.target = made.lit); this.draw(air, view); }
       let picture = made.lit.texture;
@@ -165,7 +165,7 @@ export class Frame {
   list(scene, camera = null) {
     // `all` draws every stand-in, in view or not, to have its shaders built.
     let any = false; const ball = this.ball ||= new THREE.Sphere(), sides = this.sides ||= new THREE.Frustum();
-    if (camera) sides.setFromProjectionMatrix(M4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (camera) sides.setFromProjectionMatrix((this.clip ||= M4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of this.parts) {
       if (p.mesh.parent !== scene) continue; if (this.all) { any = true; p.mesh.visible = true; p.mesh.matrixWorld = p.source.matrixWorld; if (p.source.isInstancedMesh) p.mesh.count = Math.max(1, p.source.count); continue; }
       if (p.stirs && this.quiet < 2) { p.mesh.visible = false; continue; } let shown = true; const before = p.mesh.visible; for (let o = p.source; o; o = o.parent) if (!o.visible) { shown = false; break; }

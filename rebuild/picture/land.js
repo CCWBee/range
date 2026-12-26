@@ -188,22 +188,35 @@ export class Land {
 
   rect(L, i, j) { const s = SPAN / (1 << L); return [X0 + i * s, Z0 + j * s, s]; }
 
+  // A tile's bounds and children belong to the map. Keep only the branches visited so far.
+  node(L, i, j) {
+    const key = `${L}_${i}_${j}`, bounds = this.index[key];
+    if (!bounds) return null;
+    const [x, z, s] = this.rect(L, i, j), [lo, hi] = bounds;
+    return { L, i, j, key, x, z, s, lo, hi, children: null };
+  }
+
   // Which tiles this view wants, and which it can draw now.
   choose(eye) {
     const want = [], draw = [];
-    const visit = (L, i, j) => {
-      const key = `${L}_${i}_${j}`; if (!this.index[key]) return true;
-      const [x, z, s] = this.rect(L, i, j), [lo, hi] = this.index[key];
+    const visit = (node) => {
+      const { L, i, j, key, x, z, s, lo, hi } = node;
       const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
       this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
       const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
-      let split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
-      if (split) { split = false; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (this.index[`${L + 1}_${i * 2 + a}_${j * 2 + b}`]) split = true; }
+      const split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
+      if (split && !node.children) {
+        node.children = [];
+        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+          const child = this.node(L + 1, i * 2 + a, j * 2 + b);
+          if (child) node.children.push(child);
+        }
+      }
       if (tile) tile.used = this.frame;
       else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
-      if (split) {
+      if (split && node.children.length) {
         const mark = draw.length; let all = true;
-        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) all = visit(L + 1, i * 2 + a, j * 2 + b) && all;
+        for (const child of node.children) if (!visit(child)) all = false;
         if (all) return true;
         if (tile?.mesh) { draw.length = mark; if (seen) draw.push(tile); return true; }
         return false;
@@ -212,7 +225,8 @@ export class Land {
       if (seen) draw.push(tile);
       return true;
     };
-    visit(0, 0, 0);
+    this.root ||= this.node(0, 0, 0);
+    if (this.root) visit(this.root);
     want.sort((a, b) => b[1] - a[1]);
     return { want, draw };
   }
@@ -235,7 +249,7 @@ export class Land {
       this.edge.forEach((e, q) => { h[N * N + q] = h[e] - drop; });
       this.ready.push({ tile, h, image, L });
     } catch (error) {
-      this.tiles.delete(key); this.failed = (this.failed || 0) + 1;
+      this.lastView = null; this.tiles.delete(key); this.failed = (this.failed || 0) + 1;
       if (this.failed < 4) console.warn('tile', key, error.message);
     }
     this.active--;
@@ -271,9 +285,14 @@ export class Land {
   }
 
   // The graphics card has lost everything: each tile is let go, to be fetched and sent again as it is wanted.
-  lost() { for (const t of [...this.tiles.values()]) if (t.mesh) this.drop(t); this.drawn = []; }
+  lost() { this.lastView = null; for (const t of [...this.tiles.values()]) if (t.mesh) this.drop(t); this.drawn = []; }
 
   update(camera, renderer, uploads = 1) {
+    // At rest keep the whole selection, including the parents needed as fallbacks.
+    if (this.settled && this.lastView?.equals(camera.matrixWorldInverse) && this.lastLens.equals(camera.projectionMatrix) && this.lastEye.equals(camera.position)) return;
+    (this.lastView ||= new THREE.Matrix4()).copy(camera.matrixWorldInverse);
+    (this.lastLens ||= new THREE.Matrix4()).copy(camera.projectionMatrix);
+    (this.lastEye ||= new THREE.Vector3()).copy(camera.position);
     this.frame++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix);
     for (let k = 0; k < uploads && this.ready.length; k++) this.finish(this.ready.shift(), renderer);
