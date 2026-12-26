@@ -26,7 +26,7 @@ Outline 177653887 is 8.6 m across; ours lies on it; too small for the satellite 
 4. Grey-pink rubble, rougher than its fellows.
 5. A pale plinth, with grass and a low wall on the sea side.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. Too short: about 1.35 times its width, where the photograph gives 1.6 or a little more.
 2. Boxes: as on the shared page, with a brick arch.

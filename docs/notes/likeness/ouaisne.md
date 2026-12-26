@@ -34,7 +34,7 @@ Outline 177647664 is 9.4 m across; ours lies on it; no offset can be claimed. He
 4. Gorse and scrub up to its foot.
 5. Standing alone on the common behind the beach.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. Too short: over 1.41 times its foot is seen; ours is 1.2.
 2. Boxes: as on the shared page. The band below runs on underneath the box as a dark arch.

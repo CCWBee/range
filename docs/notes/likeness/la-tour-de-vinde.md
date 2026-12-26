@@ -22,13 +22,15 @@ Tower 177650031 is 10.7 m across, tagged 10 m high. Its rock 682942698 is 70 by 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Height | 1.13 to 1.16 from above and from the sea, 1.3 from below (M) | .93 as set, 1.05 as it shows, since its foot runs below the rock |
-| Head to foot | .87 to .90 (M) | .90 |
-| Bands from the top: black, white, black | .28 to .32, .32 to .34, .35 to .38 (M) | .29, .32, .39 |
-| Lantern above the roof | .2 cage, .3 with its spike (M) | .21 |
-| Lantern, width | .18 (M) | .22 its white drum, .09 the cage |
-| Rock, length | 6.5 to 8 (M) | 2.7 |
-| Platform beside the tower | .6 long, .28 high (M) | present, smaller |
+| Height | 1.13 to 1.16 from above and from the sea, 1.3 from below (M) | 1.08 |
+| Head to foot | .87 to .90 (M) | .89 |
+| Bands from the top: black, white, black | .28 to .32, .32 to .34, .35 to .38 (M) | .30, .335, .365 |
+| Lantern above the roof | .2 cage, .3 with its spike (M) | .23 cage, .33 with its spike |
+| Lantern, width | .18 (M) | .16 |
+| Rock, length | 6.5 to 8 (M) | 6.5 |
+| Platform beside the tower | .6 long, .28 high (M) | .67 long, .31 high |
+
+"Ours now" is after the rebuild. The rock at the tower is 4.9 m above the sea (E), so that 11.6 m of wall show and the light keeps its published height.
 
 The map's 10 m height and 10.7 m width (both R) do not agree with the photographs. The light's published height is 18 m above the sea (R, from the module's note), which holds the top. Working choice: keep the width and the top, and let about 12 m of wall show by lowering the rock.
 
@@ -40,7 +42,7 @@ The map's 10 m height and 10.7 m width (both R) do not agree with the photograph
 4. The squat, slightly leaning wall.
 5. The round stone platform and the ladder on the landward side.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. **The rock.** Ours is a small mound. It is a long low reddish ridge, 70 by 27 m, falling to a point in the sea on one side and broken down to the shore on the other. Dark at the foot. The drawn ground there is a scatter of lumps at sea level, so this is partly the ground agent's.
 2. A little squat: about 12 m of wall should show, against 11.4 now.

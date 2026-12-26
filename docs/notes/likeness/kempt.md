@@ -21,11 +21,13 @@ Ours and the outline (167176962) share a centre; no offset. Sizes disagree: the 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Height | .51 to .55 (M, far off, the view to trust); .65 (M, near, which stretches a height); .65 (R, 35 ft to 54 ft) | .65 to .68 |
-| Head to foot | .91, .92 (M) | .91 |
-| Window's centre, from the top | .57 (M) | .54 |
-| Coping standing out | none to speak of (M) | a ring .02 proud and pale |
-| Flagpole | .25 or more, from the roof's middle (M) | none |
+| Height | .51 to .55 (M, far off, the view to trust); .65 (M, near, which stretches a height); .65 (R, 35 ft to 54 ft) | .545 |
+| Head to foot | .91, .92 (M) | .915 |
+| Window's centre, from the top | .57 (M) | .57 |
+| Coping standing out | none to speak of (M) | none, a dark band flush with the wall |
+| Flagpole | .25 or more, from the roof's middle (M) | .3, from the middle |
+
+"Ours now" is after the rebuild. Which way each window looks is E; the door faces inland.
 
 ## What a local knows it by
 
@@ -35,7 +37,7 @@ Ours and the outline (167176962) share a centre; no offset. Sizes disagree: the 
 4. A thin tall flagpole.
 5. Standing by itself in the dunes.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 **Its proportion is not settled.** From far off it is squatter than the record and than ours. The record may count what is below the ground, or the dune may hide a metre or two; the openings at the foot are clear of the grass, so not three. Working choice: keep 16.5 m across and show 9 m above the ground (.55), and draw ours from the first photograph's side to check it.
 

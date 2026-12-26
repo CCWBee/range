@@ -22,12 +22,14 @@ The outline (257002697), tower and garage together, is 18.2 by 11.0 m, and ours 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Height | .87 (R, 33 ft to 38 ft); .74 to .80 above the turf (M, fairly near, so if anything too high) | .86 |
-| Head to foot | .90 to .92 (M) | .925, .94 across the ring |
-| Openings' centre, from the top | .65 to .70 (M) | .60 |
-| Garage, width | .45 to .5 (M, a little enlarged by nearness) | .29 as set (3.4 plan) |
-| Garage, height | .35 (M) | .35 with its roof |
-| Garage, length beyond the tower | .6 (M, map) | .6 |
+| Height | .87 (R, 33 ft to 38 ft); .74 to .80 above the turf (M, fairly near, so if anything too high) | .78 |
+| Head to foot | .90 to .92 (M) | .91 |
+| Openings' centre, from the top | .65 to .70 (M) | .52 |
+| Garage, width | .45 to .5 (M, a little enlarged by nearness) | .44 |
+| Garage, height | .35 (M) | .31 |
+| Garage, length beyond the tower | .6 (M, map) | .57 |
+
+"Ours now" is after the rebuild. Measured again, the centre of the openings is about .52 of the width below the top and not .65 to .70, so .52 is what is drawn. Which way each shutter looks is E.
 
 ## What a local knows it by
 
@@ -37,7 +39,7 @@ The outline (257002697), tower and garage together, is 18.2 by 11.0 m, and ours 
 4. The rough drum, narrower and taller than Kempt.
 5. The little chimney block on the rim.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. The garage has a hipped roof like a shed. It is one concrete barrel with a flat-arched top and front, about 5 m wide and 3.5 m high, with double red doors filling two thirds of the front.
 2. No red anywhere: the first-floor door faces inland beside the garage, two or three small shuttered openings elsewhere.

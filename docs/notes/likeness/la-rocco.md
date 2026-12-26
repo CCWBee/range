@@ -23,14 +23,16 @@ Tower 167176635 is 12 m across. The battery's wall 508026372 is 38 by 47 m, long
 
 | | Photograph | Ours now |
 |---|---|---|
-| Tower above the battery's wall | 1.09 (M) | 1.0 |
-| Across the boxes | 1.15 (M) | 1.12 |
-| Battery, width seen from land | 3.66 (M) | 3.3 to 3.4 |
-| Battery's wall, height to the rock | 1.05 (M) | 1.05 |
-| One box, width and height | .39 and .26 (M) | .33 and .24 |
-| A loop, side | .10 (M) | .05 |
-| Rock seen, against the battery's width | 3.3 to 3.75 (M, tide unknown) | 1.4 |
-| Boxes | 4, each doubled (R, and three seen at once) | 3 |
+| Tower above the battery's wall | 1.09 (M) | 1.03 to 1.07 |
+| Across the boxes | 1.15 (M) | 1.11 |
+| Battery, width seen from land | 3.66 (M) | 3.65 |
+| Battery's wall, height to the rock | 1.05 (M) | .55 on the landward side, where the drawn ground stands high; .9 to the water |
+| One box, width and height | .39 and .26 (M) | .39 and .26 |
+| A loop, side | .10 (M) | .08 |
+| Rock seen, against the battery's width | 3.3 to 3.75 (M, tide unknown) | about 1.7, with the drawn ground |
+| Boxes | 4, each doubled (R, and three seen at once) | 4 (R), each one box and not a pair |
+
+"Ours now" is after the rebuild. The shaft is now the mapped 12 m and not 10.1: seen from four sides the boxes are .29 to .32 of the battery's breadth (M), which a battery of 37 by 47 m allows only with the wider tower. Its top at 23.5 m and the wall's at 10.7 m above the sea are E. The rock lies against the east and the west ends; which compass sides they are is E. The full 105 by 55 m of rock is not modelled: the rest is left to the ground.
 
 With the battery's 37 m as the bar the shaft is 10.1 m and the tower stands 11 m above the wall (M).
 
@@ -42,7 +44,7 @@ With the battery's 37 m as the bar the shaft is 10.1 m and the tower stands 11 m
 4. The dark hump of rock against one side and reef on both.
 5. Standing alone in the bay with sea or sand all round.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 Ground: the rock should be a long dark ridge, about 105 by 55 m, on both sides of the battery, reaching half way up its wall on the landward side. It is an exception the map holds inside a bay that otherwise stays sand: keep to the outline 508026373.
 

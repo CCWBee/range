@@ -21,9 +21,11 @@ Outline 177647500 is 10.3 m across; ours lies on it; no offset can be claimed. H
 
 | | Photograph | Ours now |
 |---|---|---|
-| Balcony opening | .29 wide, .25 high, its middle at 1.0 below the top (M) | none |
-| Glass or wire rail on the roof | .65 wide, .10 high (M) | none |
-| Flagpole above the roof | .6 or more (M) | none |
+| Balcony opening | .29 wide, .25 high, its middle at 1.0 below the top (M) | .29 wide, .25 high, 1.0 below the top |
+| Glass or wire rail on the roof | .65 wide, .10 high (M) | .65 wide, .10 high |
+| Flagpole above the roof | .6 or more (M) | .6 |
+
+"Ours now" is after the rebuild. Only one good photograph was found, from the beach: the back is E.
 
 ## What a local knows it by
 
@@ -33,7 +35,7 @@ Outline 177647500 is 10.3 m across; ours lies on it; no offset can be claimed. H
 4. Standing above the promenade wall and cafes, trees rising behind.
 5. A box directly over the opening, with a drain pipe beside it.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. Too short, and the boxes: as on the shared page.
 2. The balcony opening is missing. It is below the seaward box, level with the lower loops.

@@ -21,12 +21,14 @@ Tower 166663089 is 8.8 m across, tagged 5.2 m high. The islet's coastline 295729
 
 | | Photograph | Ours now |
 |---|---|---|
-| Tower height | .60 to .64 far off, .72 near (M); .59 from the map's tag | .59 |
-| Head to foot | .93 (M) | .95 |
-| Steep islet, width | 6.6, about 58 m (M) | 4.6 to 5, 40 to 49 m |
-| With the low skirt | 10.7, about 94 m (M) | the drawn ground's edge, about 70 m |
-| Tower's foot above the water | 2.0 (M, tide unknown) | 1.4 above the page's sea |
-| Green | the top quarter to third (M) | a thick cap |
+| Tower height | .60 to .64 far off, .72 near (M); .59 from the map's tag | .69 as set, .6 as it shows from the sea |
+| Head to foot | .93 (M) | .94 |
+| Steep islet, width | 6.6, about 58 m (M) | 6.6 |
+| With the low skirt | 10.7, about 94 m (M) | 7.4 to 8, on the mapped shore |
+| Tower's foot above the water | 2.0 (M, tide unknown) | 1.7 |
+| Green | the top quarter to third (M) | a patch on the crown, north of the tower; less than the photographs show |
+
+"Ours now" is after the rebuild. The tower's foot is 15.3 m above the sea (E).
 
 ## What a local knows it by
 
@@ -36,7 +38,7 @@ Tower 166663089 is 8.8 m across, tagged 5.2 m high. The islet's coastline 295729
 4. Grass and scrub only on the crown.
 5. The sand spit joining it to the beach at low water.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. The islet is about a third too narrow and too regular, like a cut cone. Make it about 58 m wide at the foot of its steep part, higher by 2 to 3 m, long-sloped to the west and steep to the east, with vertical joints.
 2. Too much smooth green, in a flat cap with an edge. Thin it to grass that breaks into the rock.

@@ -25,13 +25,15 @@ The drawn shore bulges north of the straight quay by up to 25 m, and a separate 
 
 | | Photographs | Ours now |
 |---|---|---|
-| Keep above the ward's wall | .79 to .94 (M) | .76 |
-| Fort's length seen from the west | 5.8 (M) | 5.7 |
-| Ward's length seen across the harbour | 4.1 (M) | not measured |
-| Ward's wall above the quay | .56 (M) | .32 |
-| Quay above the harbour's bed | .57 (M) | not measured |
-| Pier head above the water | 1.0 (M) | .6 |
-| White paint on the pier head | 1.0 wide, .4 high (M) | none |
+| Keep above the ward's wall | .79 to .94 (M) | .87, and .97 on its round side |
+| Fort's length seen from the west | 5.8 (M) | about 5.7 |
+| Ward's length seen across the harbour | 4.1 (M) | 4.4 |
+| Ward's wall above the quay | .56 (M) | .60 |
+| Quay above the harbour's bed | .57 (M) | .6, to the drawn sand (E) |
+| Pier head above the water | 1.0 (M) | .87, tide unknown |
+| White paint on the pier head | 1.0 wide, .4 high (M) | .95 wide, .34 high |
+
+"Ours now" is after the rebuild. The keep is drawn 10.2 m across (E). Where it stands in the ward, and that its round side looks to the sea, come from drawing it beside three photographs and are E. All heights are E. The mapped low casemate at the west corner is drawn as one, and the high wall runs straight behind it.
 
 The keep's plan of 11.8 m is E in the module; the ratios hold whatever its true size.
 
@@ -43,7 +45,7 @@ The keep's plan of 11.8 m is E in the module; the ratios hold whatever its true 
 4. The long brown quay wall with dinghy masts behind it.
 5. The cobbled slip and causeway up to the gate from the town side.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 Ground:
 1. Draw the shore in to the quay's straight north wall, and remove the hummock beside the arm.

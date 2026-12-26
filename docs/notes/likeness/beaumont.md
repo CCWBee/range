@@ -24,7 +24,7 @@ Outline 177652405 is 10.3 m across; ours lies on it; no offset can be claimed. H
 4. Two rows of black square loops with brick sides.
 5. Weeds and an aerial on the parapet.
 
-## Faults in order
+## Faults in order, before the rebuild
 
 1. Too short: ours is 1.14 to 1.2 times its width; over 1.29 shows before the foot is hidden.
 2. Boxes: as on the shared page; here .24 wide and .31 high.
