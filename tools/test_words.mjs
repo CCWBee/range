@@ -13,7 +13,7 @@ const walk = (dir) => {
     if (e.isDirectory()) walk(at); else if (/\.(js|mjs|html|css|json)$/.test(e.name)) files.push(at);
   }
 };
-for (const dir of ['src', 'rebuild/game', 'rebuild/picture', 'rebuild/shared']) walk(dir);
+for (const dir of ['src', 'rebuild/game', 'rebuild/picture', 'rebuild/shared', 'rebuild/playtest']) walk(dir);
 
 const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
 const BANNED = {

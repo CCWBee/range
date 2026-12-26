@@ -1,0 +1,94 @@
+// The test version and its records, with no page and no server: only the test build carries the recorder; the receiving end keeps what is
+// right and refuses the rest; the recorder writes down what a flight did and gives up quietly; a session becomes a page.
+//   node tools/test_playtest.mjs      (chained from test_flight.mjs)
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { release } from './release.mjs';
+import { RECORDER, SAYS, withRecorder } from './release_playtest.mjs';
+import { faults } from './test_words.mjs';
+import { down, joined, pageOf } from './playtest.mjs';
+import { Recorder } from '../rebuild/playtest/recorder.js';
+import { MOST, read } from '../deploy/playtest/record.js';
+import worker from '../deploy/playtest/worker.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)), file = (n) => readFileSync(path.join(root, n), 'utf8');
+
+// ---- which build has it
+{
+  const live = await release({ write: false }), test = withRecorder(live), texts = (site) => [...site].filter(([n]) => /\.(html|js|mjs|json|svg|txt)$|^_headers$/.test(n)).map(([n, b]) => [n, b.toString('utf8')]), marks = /recorder|playtest|data-build|['"`]\/record|This test version|noindex|X-Robots-Tag/i;
+  assert.deepEqual(texts(live.site).filter(([n, t]) => marks.test(t) || marks.test(n)).map(([n]) => n), [], 'the live build carries something of the recorder');
+  assert(!live.modules.includes(RECORDER) && !Object.values(live.asked).flat().includes(RECORDER)); for (const n of ['deploy/site/worker.js', 'deploy/site/wrangler.toml']) assert(!marks.test(file(n)), n);
+  // The same marks are found in the test build, or their absence above would say nothing.
+  const found = texts(test.site).filter(([n, t]) => marks.test(t) || marks.test(n)).map(([n]) => n).sort(); assert.deepEqual(found, ['_headers', test.recorder, 'index.html', 'mobile.html'].sort());
+  for (const [n, b] of live.site) if (!['_headers', 'index.html', 'mobile.html'].includes(n) && !n.startsWith('social/')) assert(test.site.get(n)?.equals(b), `${n} is not the release's own`);
+  for (const n of ['index.html', 'mobile.html']) { const t = test.site.get(n).toString('utf8'); assert(t.includes(SAYS) && t.includes(`data-build="${live.version}"`) && /data-build/.test(t.match(/<script type=.module. [^>]*>/)[0])); assert(!/og:|twitter:/.test(t)); }
+  assert(![...test.site.keys()].some((n) => n.startsWith('social/'))); assert.deepEqual(texts(test.site).filter(([n]) => found.includes(n)).flatMap(([n, t]) => faults(t).map((f) => `${n}: ${f.text}`)), []); assert.deepEqual(['deploy/playtest/worker.js', 'deploy/playtest/record.js'].flatMap((n) => faults(file(n))), []);
+  const names = ['deploy/site', 'deploy/worker', 'deploy/playtest'].map((d) => file(`${d}/wrangler.toml`)), nameOf = (t) => t.match(/^name = "(.*)"/m)[1]; assert.notEqual(nameOf(names[2]), nameOf(names[0])); assert.notEqual(nameOf(names[2]), nameOf(names[1])); assert(!/^routes|custom_domain|pattern/m.test(names[2]), 'the test address must not touch the live one');
+  pass('only the test build carries the recorder, and the game in it is the release', { build: live.version, recorder: test.site.get(test.recorder).length });
+}
+
+// ---- the receiving end, over a database of the same kind
+const db = new DatabaseSync(':memory:'); db.exec(file('deploy/playtest/migrations/0001_records.sql'));
+const D1 = { prepare: (sql) => ({ go: db.prepare(sql.replace(/[?]([0-9]+)/g, ':p$1')), args: {}, bind(...a) { this.args = Object.fromEntries(a.map((v, i) => [`p${i + 1}`, v])); return this; }, async first() { return this.go.get(this.args) ?? null; }, async run() { return this.go.run(this.args); } }), async batch(list) { for (const s of list) await s.run(); } };
+let let_in = Infinity; const env = { RECORDS: D1, RATE: { limit: async ({ key }) => { assert.equal(key, '192.0.2.7'); return { success: let_in-- > 0 }; } }, ASSETS: { fetch: async () => new Response('page') } }, count = () => db.prepare('SELECT COUNT(*) AS n FROM records').get().n;
+const HOME = 'https://test.example', post = (body, { headers = {}, method = 'POST' } = {}) => worker.fetch(new Request(`${HOME}/record`, { method, ...(method === 'POST' ? { body, duplex: 'half' } : {}), headers: { origin: HOME, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.7', 'user-agent': 'a browser', ...headers } }), env);
+const good = () => ({ v: 1, id: '0123456789abcdef', seq: 0, sent: 12.5, about: { build: 'd5dbf5d7779c', screen: [844, 390, 3], touch: true }, rows: [{ t: 12, d: 5000, s: 'flying', n: 150, sum: 5000, mid: 33.3, slow: 40, most: 120, work: 12, size: [1266, 585], at: [1, 2, 3], speed: 200, calls: 300, tris: 900000, enemies: 3, smoke: 0, kb: 19000, worst: { t: 11, at: [1, 2, 3], way: 90, view: 'aircraft', calls: 301, tris: 900001 } }], events: [{ t: 9, k: 'gun', n: 30 }], errors: [{ t: 3, text: 'a fault' }] });
+{
+  assert.equal((await post(JSON.stringify(good()))).status, 204); assert.equal(count(), 1); assert.deepEqual(JSON.parse(db.prepare('SELECT body FROM records').get().body), good());
+  assert.equal((await post(JSON.stringify(good()))).status, 204); assert.equal(count(), 1, 'a record sent twice is kept once');
+  const spoil = (f) => { const g = good(); f(g); return JSON.stringify(g); }, refused = {
+    'not JSON': ['{', 400], nothing: ['', 400], 'a list': ['[]', 400], 'a name that is not known': [spoil((g) => { g.address = '192.0.2.7'; }), 400], 'one deeper in': [spoil((g) => { g.rows[0].email = 'a'; }), 400], 'a word off the list': [spoil((g) => { g.events[0].k = 'other'; }), 400], 'a number as text': [spoil((g) => { g.rows[0].n = '5'; }), 400],
+    'a number out of range': [spoil((g) => { g.rows[0].speed = 1e9; }), 400], 'too many rows': [spoil((g) => { g.rows = Array(21).fill(g.rows[0]); }), 400], 'too long an error': [spoil((g) => { g.errors[0].text = 'x'.repeat(241); }), 400], 'a session of its own making': [spoil((g) => { g.id = "' OR 1=1 --"; }), 400], 'a record too many': [spoil((g) => { g.seq = 1500; }), 400], 'a proto': ['{"__proto__":1,"v":1,"id":"0123456789abcdef","seq":0,"sent":1}', 400],
+    'too large': [JSON.stringify(good()) + ' '.repeat(MOST), 413], 'too large, and saying it is small': [new ReadableStream({ start(c) { for (let i = 0; i < 20; i++) c.enqueue(new Uint8Array(1024).fill(32)); c.close(); } }), 413, { 'content-length': '10' }], 'from another page': [JSON.stringify(good()), 403, { origin: 'https://elsewhere.example' }], 'another kind': [JSON.stringify(good()), 415, { 'content-type': 'text/plain' }],
+  };
+  for (const [what, [body, status, headers]] of Object.entries(refused)) assert.equal((await post(body, { headers })).status, status, what); assert.equal(count(), 1);
+  const a = await post('', { method: 'GET' }); assert.equal(a.status, 405); assert.equal(await a.text(), ''); assert.equal(a.headers.get('x-robots-tag'), 'noindex, nofollow'); const page = await worker.fetch(new Request(`${HOME}/`), env); assert.equal(page.status, 200); assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow'); assert.equal((await worker.fetch(new Request(`${HOME}/records`), env)).status, 404);
+  let_in = 2; const said = []; for (let i = 1; i < 5; i++) said.push((await post(spoil((g) => { g.seq = i; }))).status); assert.deepEqual(said, [204, 204, 429, 429]); assert.equal(count(), 3); let_in = Infinity;
+  // A day that is full takes no more, and the next day does.
+  const full = db.prepare('SELECT bytes FROM days').get().bytes; db.exec('UPDATE days SET bytes = 11999900'); assert.equal((await post(spoil((g) => { g.seq = 9; }))).status, 429); assert.equal(count(), 3); db.exec(`UPDATE days SET bytes = ${full}`);
+  // Nothing of the asker is in the database.
+  const held = JSON.stringify([db.prepare('SELECT * FROM records').all(), db.prepare('SELECT * FROM days').all()]); assert(!/192\.0\.2\.7|a browser|test\.example/.test(held));
+  pass('the receiving end keeps a right record and refuses the rest', { refused: Object.keys(refused).length, status: said });
+  const day = 86400000, now = Date.now(); db.prepare('INSERT INTO records VALUES (?, 0, ?, ?)').run('a'.repeat(16), now - 30 * day - 1000, '{}'); db.prepare('INSERT INTO records VALUES (?, 0, ?, ?)').run('b'.repeat(16), now - 29 * day, '{}'); db.prepare('INSERT INTO days VALUES (?, 5)').run(Math.floor(now / day) - 40);
+  await worker.scheduled({ scheduledTime: now }, env); assert.deepEqual(db.prepare('SELECT session FROM records WHERE seq = 0 ORDER BY session').all().map((r) => r.session[0]), ['0', 'b']); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM days').get().n, 1);
+  assert(/^crons = \["\d+ \d+ \* \* \*"\]/m.test(file('deploy/playtest/wrangler.toml'))); pass('a record goes after thirty days and not before');
+}
+
+// ---- the recorder over a pretended game
+const game = () => {
+  const V = (x, y, z) => ({ x, y, z, length: () => Math.hypot(x, y, z) }), target = { name: 'MIG-15', hp: 6, destroyed: false }, calls = [];
+  const flight = { position: V(3298, -40, -5206), velocity: V(200, 0, 0), rounds: 150, bombs: 4, crashed: false, crashReason: null, airborneTime: 0, onGround: true, impact: 0 }, view = Object.create({ draw(how) { calls.push(how); return 'drawn'; }, changed(anew) { calls.push(anew); } }), sizes = Object.create({ work(ms) { calls.push(ms); } });
+  view.mobile = true; view.fight = { enemies: { a: { root: { visible: true } } }, smoke: { geometry: { instanceCount: 7 } } };
+  return { calls, target, range: { view, flight, sizes, engagement: { airTargets: [target], remaining: 2 }, effects: { targets: [] }, input: { running: false, devCamera: false }, hud: { end: null }, renderer: { info: { render: { calls: 200, triangles: 5e5 } }, domElement: { width: 1266, height: 585 } }, bootTimes: { settle: 12000.4 }, contextLost: false, paused: false, followingMunition: null } };
+};
+const sent = [], answers = []; const recorder = (store = null) => { const r = new Recorder({ build: 'd5dbf5d7779c', store, send: async (body) => { sent.push(JSON.parse(body)); assert.deepEqual(read(body)[1], '', body); assert(body.length < MOST); const a = answers.shift() ?? 204; if (!a) throw new Error('no line'); return { status: a }; } }); let t = 1000; r.open({ innerWidth: 844, innerHeight: 390, devicePixelRatio: 3, document: { timeline: { get currentTime() { return t; } } } }); r.step = (ms) => { t += ms; }; return r; };
+{
+  const r = recorder(), { range, target, calls } = game(), { flight, engagement, view, sizes } = range, fly = (n, ms = 33) => { for (let i = 0; i < n; i++) { r.step(ms); assert.equal(view.draw('how'), 'drawn'); } };
+  await r.send(); assert(sent[0].about.build && !sent[0].ready); r.start(range, { gpu: 'Pretended \u00e9 chip' }); fly(3); range.input.running = true; fly(10);
+  flight.onGround = false; flight.airborneTime = 1.5; fly(1); flight.rounds = 140; fly(3); flight.rounds = 128; target.hp = 5; fly(2); target.hp = 3; fly(30); flight.bombs = 3; engagement.remaining = 1; fly(1); target.hp = 0; target.destroyed = true; fly(1, 180); sizes.work(14.5);
+  target.hp = 6; target.destroyed = false; fly(2); flight.onGround = true; flight.airborneTime = 0; flight.impact = 1.24; fly(2); flight.onGround = false; flight.airborneTime = 2; fly(2); flight.crashed = true; flight.crashReason = 'water'; range.hud.end = 'lost'; fly(2);
+  view.changed(true); flight.crashed = false; range.hud.end = null; flight.rounds = 150; flight.bombs = 4; flight.onGround = true; flight.airborneTime = 0; fly(4); r.error('Fault at https://192.0.2.7:8443/game/src/main.js?tier=phone:10:5'); r.error('Fault at https://192.0.2.7:8443/game/src/main.js?tier=phone:10:5'); r.close(); await r.send();
+  const s = joined(sent.map((b, i) => ({ seq: b.seq, at: Date.now() + i, body: JSON.stringify(b) }))); assert.deepEqual(s.events.map((e) => [e.k, e.what ?? e.n]), [['enter', undefined], ['take-off', undefined], ['gun', 22], ['hit', 'MIG-15'], ['bomb', undefined], ['missile', undefined], ['kill', 'MIG-15'], ['landing', 1.2], ['take-off', undefined], ['crash', 'water'], ['restart', undefined]]);
+  assert.deepEqual(s.events.filter((e) => ['hit', 'kill'].includes(e.k)).map((e) => e.n), [3, 3]); assert.deepEqual(s.rows.map((x) => [x.s, x.n]), [['menu', 2], ['flying', 54], ['over', 2], ['flying', 4]]); const flown = s.rows[1]; assert(flown.mid === 33 && flown.most === 180 && flown.work === 14.5 && flown.enemies === 1 && flown.smoke === 7 && flown.sum === 53 * 33 + 180 && flown.worst.calls === 200, JSON.stringify(flown));
+  assert.equal(s.errors.length, 1); assert.equal(s.errors[0].text, 'Fault at main.js:10:5'); assert.equal(s.ready.gpu, 'Pretended chip'); assert(calls.includes(14.5) && calls.includes(true));
+  // Out of sight for a minute is not a picture that took a minute.
+  r.shown = -1; r.clear(); fly(1, 60000); fly(5); r.close(); assert.equal(r.rows.at(-1).most, 33);
+  const page = pageOf(s); assert(page.includes('at Elizabeth Castle') && page.includes('MIG-15') && page.includes('180 ms') && !/undefined|NaN|\[object/.test(page)); const evil = { ...s, errors: [{ t: 1, text: '</script><img src=x onerror=alert(1)>' }] }; assert(!pageOf(evil).includes('<img')); pass('a pretended flight is written down as it went, and becomes a page', { events: s.events.length, rows: s.rows.length });
+
+  // Failed sending: kept, sent again as it was, and nothing reaches the game.
+  sent.length = 0; answers.push(0, 503, 429, 204); const n = r.seq; for (let i = 0; i < 4; i++) await r.send(); assert.deepEqual(sent.map((b) => b.seq), [n, n, n, n]); assert.equal(r.stuck, null); assert.equal(r.wait, 15000);
+  for (let i = 0; i < 400; i++) r.event('seen'); assert(r.events.length <= 240 && r.lost > 100); answers.push(400); await r.send(); assert(!r.over && r.lost > 0);
+  answers.push(404); await r.send(); assert(r.over && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'changed') && !Object.hasOwn(sizes, 'work')); const before = sent.length; r.event('seen'); await r.send(); fly(3); assert.equal(sent.length, before); pass('a record that fails waits, and an address that is gone ends the recording and gives the game back its own calls');
+}
+{
+  // How the page before ended, from what the tab kept.
+  const kept = new Map(), store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, a = recorder(store); assert.equal(a.about.after, undefined); const b = recorder(store); assert.deepEqual([b.about.after.id, b.about.after.how], [a.id, 'open']); b.mark('left'); assert.equal(recorder(store).about.after.how, 'left'); assert.notEqual(a.id, b.id);
+  kept.set('range.playtest', JSON.stringify({ id: a.id, how: 'open', at: Date.now() - 3600000 })); assert.equal(recorder(store).about.after, undefined); kept.set('range.playtest', 'rubbish'); assert.equal(recorder(store).about.after, undefined); pass('a page the browser ended is told from one that was left, for half an hour');
+}
+{
+  const ran = [], with_ = (...ok) => down((args) => { ran.push(args.join(' ')); return { ok: ok.shift() }; }); assert.equal(with_(true, true).ok, true); assert.deepEqual(ran, ['delete --force', 'd1 delete range-playtest --skip-confirmation']);
+  ran.length = 0; assert.equal(with_(false).ok, false); assert.equal(ran.length, 1); assert(/records are not/.test(with_(true, false).said)); pass('taking it down deletes the address and then the records, and says so if either stays');
+}

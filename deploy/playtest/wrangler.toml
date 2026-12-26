@@ -1,0 +1,33 @@
+# The rebuilt game with its recorder, at an address of its own that nothing links to. It shares nothing with range.charlesbee.org but the
+# code that serves the files. Build first: node tools/release_playtest.mjs. Putting it up, reading it and taking it down: MAINTENANCE.md.
+name = "range-playtest"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../../dist/playtest"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+run_worker_first = ["/index.html", "/mobile.html", "/credits.html", "/apple-touch-icon.png", "/record"]
+
+# Made by the first deploy, which needs no id here.
+[[d1_databases]]
+binding = "RECORDS"
+database_name = "range-playtest"
+migrations_dir = "migrations"
+
+# From one address in a minute. A page sends four to six.
+[[ratelimits]]
+name = "RATE"
+namespace_id = "2612"
+simple = { limit = 30, period = 60 }
+
+[triggers]
+crons = ["17 3 * * *"]
+
+# No request is written to a log.
+[observability]
+enabled = false

@@ -5,6 +5,7 @@
 // script on its way to the page, to show that a check fails on a broken game.
 // `over` is a folder in the tree whose files are served in place of the ones of the same name, so that two versions are compared.
 // `site` is a folder tools/release.mjs has written: the game is then opened from it as a server would give it, at the address `at`.
+// `address` is a server of the caller's own on this machine, which may have a certificate it made itself; `missing` and `bytes` then stay empty.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,21 +17,21 @@ import { serveRelease } from './release_serve.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, site = null, at = '/', absent = null } = {}) {
+export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, site = null, at = '/', absent = null, address: given = null } = {}) {
   const size = phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
-  const server = site ? await serveRelease(path.resolve(root, site), { missing, bytes, absent }) : createServer((q, r) => {
+  const server = given ? { address: () => ({}), close() {} } : site ? await serveRelease(path.resolve(root, site), { missing, bytes, absent }) : createServer((q, r) => {
     let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) { p = old; swapped++; } if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
     const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (rewrite && ext === '.js') body = Buffer.from(rewrite(path.relative(root, p).split(path.sep).join('/'), body.toString('utf8'))); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
     r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
   });
-  if (!site) await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = `http://127.0.0.1:${server.address().port}${site ? `${at}?${query.slice(1)}` : `/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`}`;
+  if (!site && !given) await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = given ? `${given}${at}?${query.slice(1)}` : `http://127.0.0.1:${server.address().port}${site ? `${at}?${query.slice(1)}` : `/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`}`;
   const { chromePath } = await import((process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href) + 'cdp.mjs');
   const GL = angle === 'd3d11' ? ['--use-gl=angle', '--use-angle=d3d11'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']; let child, exited, address;
   for (let go = 0; go < 4 && !address; go++) {
     const profile = mkdtempSync(path.join(tmpdir(), 'fight-')); exited = null;
     // A new profile makes Chrome try one logon with an empty password; ten of those lock the Windows account. This skips it.
     writeFileSync(path.join(profile, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '90000000000000000' } }));
-    child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.width},${size.height}`, '--no-first-run', '--no-default-browser-check', '--no-proxy-server', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--ignore-gpu-blocklist', '--enable-webgl', '--mute-audio', ...GL, 'about:blank'], { stdio: 'ignore' });
+    child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.width},${size.height}`, '--no-first-run', '--no-default-browser-check', '--no-proxy-server', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--ignore-gpu-blocklist', '--enable-webgl', '--mute-audio', ...(given ? ['--ignore-certificate-errors'] : []), ...GL, 'about:blank'], { stdio: 'ignore' });
     child.on('exit', (c) => { exited = c; });
     for (const stop = Date.now() + 90000; Date.now() < stop && !address && exited === null;) { try { const l = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); if (l[1]) address = `ws://127.0.0.1:${l[0].trim()}${l[1].trim()}`; } catch { /* not written yet */ } await sleep(100); }
     if (!address) await sleep(5000);

@@ -524,3 +524,4 @@ await import('./test_landmarks.mjs');
 await import('./test_words.mjs');
 await import('./test_refused.mjs');
 await import('./test_release.mjs');
+await import('./test_playtest.mjs');

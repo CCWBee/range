@@ -141,6 +141,45 @@ the page is reloaded; a miss is never cached, and the page waits longer each tim
 others by the device; `?tier=desktop` or `?tier=phone` chooses, and the older `?desktop=1` still works. `/RANGE.zip` is a 404: the new game has
 no offline file. The Wyvern and the heritage skin are not in the new game.
 
+## The test address and its recorder
+
+Prepared, not live. The rebuilt game at an address of its own that nothing links to, with a recorder that says how it ran. The live game has no recorder:
+`tools/release.mjs` knows nothing of it, and `tools/release_playtest.mjs` makes `dist/playtest` out of the finished release by adding one script, one line on the
+start screen and the `noindex` marks. Every other game file is the release's own, and the build number recorded is the release's.
+
+**Where.** `deploy/playtest`, a Worker named `range-playtest` on the account's `workers.dev` address, with a D1 database of the same name. No DNS record, no secret, and nothing shared
+with range.charlesbee.org except the code that serves files (`deploy/playtest/worker.js` imports `deploy/site/worker.js`). The address is unlisted, not locked: the name is in this
+repository, so once the branch is pushed to the public repository anyone who reads it can guess the address.
+
+**What is recorded**, every five seconds: frame times (middle, slowest twentieth, longest), the time to make a picture on a phone, the size drawn, where the aircraft was and what was on
+screen; once: build, level, window size, the browser's name for the graphics chip, load time and bytes; and play events, errors, a lost view, and a page the browser ended. A session is
+a number made afresh at each load. The tab keeps the last one for half an hour, so that a page the browser ended can be told from one that was left. No name, network address, browser
+name or place is kept. The network address is used for one minute to count requests and is written nowhere of ours; Cloudflare itself sees it, as for any site.
+
+**Limits.** 16 kB a record, 30 records a minute from one address (Cloudflare counts this at each of its places, so it is not exact), 12 MB a day over everybody, 1,500 records a session.
+Records older than 30 days are deleted at 3:17am UTC each day. D1 also keeps its own restore history, 7 days on the free plan and 30 on the paid one, so a deleted record can be brought
+back by the account's owner for that long. Requests to it count towards the account's daily Worker allowance.
+
+**Put it up**, logged into Cloudflare, once the owner has said yes:
+
+```powershell
+node tools/release_playtest.mjs
+npx wrangler deploy --cwd deploy/playtest
+npx wrangler d1 migrations apply range-playtest --remote --cwd deploy/playtest
+```
+
+The first deploy makes the database. Until the third line has run, records are refused and the page keeps them and tries again. Then open it, fly for a minute, and read the session.
+
+**Read it**: `node tools/playtest.mjs list`, then `node tools/playtest.mjs page SESSION`, which writes one page to `out/playtest/`. Nothing at the address can be read; this goes through
+the Cloudflare login on this machine.
+
+**Take it down**, one command: `node tools/playtest.mjs down --yes`. It deletes the address and then every record. Deleting the Worker alone would leave the records with
+nothing to delete them after 30 days. A page still open then stops recording and plays on.
+
+**Check it**, through the compute oracle: `node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out out/ptqa` serves it with `wrangler dev`, refuses bad, oversized and too
+frequent records, flies the sortie at phone size, holds what was recorded against what the page was seen to do, ends a page, weighs the recorder and cuts the line.
+`tools/test_playtest.mjs` is in the test chain.
+
 ## External dependencies & accounts
 
 | Service | Purpose | Account | Cost |

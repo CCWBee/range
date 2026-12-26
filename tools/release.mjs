@@ -32,7 +32,7 @@ export const SECURITY = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(self), gyroscope=(self)', 'Strict-Transport-Security': 'max-age=0',
 };
 
-const digest = (data, n = 10) => createHash('sha256').update(data).digest('hex').slice(0, n);
+export const digest = (data, n = 10) => createHash('sha256').update(data).digest('hex').slice(0, n);
 // a/roads.bin.gz becomes a/roads.<hash>.bin.gz
 export const renamed = (name, hash) => name.replace(/([^/.]*)(\.[^/]*)$/, `$1.${hash}$2`);
 // Text is sent with one kind of line end, so that a build is the same on any machine.
@@ -85,7 +85,7 @@ export async function gather(root = HERE, { absent = [] } = {}) {
   return { pages, modules, named, data: [...data].sort(), streamed: [...streamed].sort(), asked, read };
 }
 
-const inline = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+export const inline = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 // The scripts are the page's own files and the ones written in it; nothing is sent anywhere but home.
 const policy = (html) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' ${inline(html).join(' ')}; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'self'; form-action 'none'">`;
 
@@ -140,12 +140,16 @@ DefaultLoadingManager.setURLModifier(named);
   const bytes = [...site.values()].reduce((s, b) => s + b.length, 0), version = digest([...site].sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, b]) => `${n} ${digest(b, 64)}`).join('\n'), 12);
   const made = { version, files: site.size, bytes, scripts: g.modules.length, streamed: g.streamed.length, data: g.data.length, asked: g.asked, modules: g.modules, streams: g.streamed, site, at }; if (!write) return made;
 
-  // Only what changed is written, and what is left of the build before goes.
+  return { ...made, out: writeSite(site, out) };
+}
+
+// Only what changed is written, and what is left of the build before goes.
+export function writeSite(site, out) {
   const full = path.resolve(out), walk = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : []), old = walk(full).map((f) => path.relative(full, f).split(path.sep).join('/'));
   assert(!old.length || old.includes('_headers'), `${full} holds something that is not a build`);
   for (const n of old) if (!site.has(n)) rmSync(path.join(full, n));
   for (const [n, data] of site) { const f = path.join(full, n); if (existsSync(f) && readFileSync(f).equals(data)) continue; mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, data); }
-  return { ...made, out: full };
+  return full;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

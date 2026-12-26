@@ -20,4 +20,5 @@ screenshots/qa-before/*
 !screenshots/qa-before/contrast.md
 deploy/worker/.wrangler/
 deploy/site/.wrangler/
+deploy/playtest/.wrangler/
 out/
