@@ -299,11 +299,11 @@ def castle():
     with s.only(NEAR):
         rampart(s, densify(simpler(ward, .7), 9, True), upper, low, top, 1.3, OLD, batter=.5, cuts=(.4, .75, 1.))
     with s.only(AWAY):
-        rampart(s, simpler(ward, 1.4), upper, low, top, 1.5, OLD, batter=.4)
+        rampart(s, densify(simpler(ward, 1.4), 13, True), upper, low, top, 1.5, OLD, batter=.4)
     nub = Polygon([(134.4, 90), (150, 90), (150, 108.4), (134.4, 108.4)])
     floor(s, 'turf', Polygon(simpler(ward, 1.)).buffer(-.9, join_style=2).difference(nub), WARD, 40)
     floor(s, 'turf', Polygon(simpler(ward, 1.)).buffer(-.5, join_style=2).intersection(nub), 17.5, 40)
-    s.box(OLD[0], (134.4, 19.6, 102.5), (1.1, 5.4, 13.5), 0, bottom=False)
+    s.box(OLD[0], (134.4, 19.6, 103.5), (1.1, 5.4, 15.5), 0, bottom=False)
     terrace = Polygon([(118, 68.5), (128.6, 73), (136.8, 97), (133, 98), (126.2, 76.5), (119.5, 72)])
     s.walls(OLD[1], simpler([tuple(q) for q in terrace.exterior.coords], .1), 4.5, 16.4, .3)
     s.lid('turf', simpler([tuple(q) for q in terrace.buffer(-.25).exterior.coords], .1), 16.35)
