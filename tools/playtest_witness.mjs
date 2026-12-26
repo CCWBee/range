@@ -18,8 +18,9 @@ export function compare(s, w) {
   const checks = [], add = (name, ok, data) => checks.push({ name, ok: !!ok, data }), pick = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))], off = { frames: 0, mid: 0, slow: 0, most: 0, sum: 0 }; let windows = 0, frames = 0, seen = 0;
   const gaps = w.frames.slice(1).map((t, i) => [t, t - w.frames[i]]);
   for (const r of s.rows) {
+    // The first windows are older than the watch and the last one goes on after it.
     // A window's edges are written to a hundredth of a second, so a picture either way is allowed for.
-    const to = r.t * 1000, from = to - r.d; if (from < w.from + 200 || r.n < 8 || !['menu', 'flying', 'paused', 'over'].includes(r.s)) continue;
+    const to = r.t * 1000, from = to - r.d; if (from < w.from + 200 || to > w.to || r.n < 8 || !['menu', 'flying', 'paused', 'over'].includes(r.s)) continue;
     const mine = gaps.filter(([t]) => t > from - 1 && t <= to + 1).map(([, g]) => g).sort((a, b) => a - b); if (!mine.length) { off.frames = Infinity; continue; }
     windows++; frames += r.n; seen += mine.length; off.frames = Math.max(off.frames, Math.abs(mine.length - r.n)); off.mid = Math.max(off.mid, Math.abs(pick(mine, .5) - r.mid)); if (r.n > 60) off.slow = Math.max(off.slow, Math.min(...[-2, -1, 0, 1, 2].map((k) => Math.abs((mine[Math.min(mine.length - 1, Math.max(0, Math.floor(mine.length * .95) + k))]) - r.slow))));
     const near = gaps.filter(([t]) => t > from - 700 && t <= to + 700).map(([, g]) => g); off.most = Math.max(off.most, Math.min(...near.map((g) => Math.abs(g - r.most)))); off.sum = Math.max(off.sum, Math.abs(mine.reduce((a, b) => a + b, 0) - r.sum) / r.sum);
