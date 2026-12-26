@@ -116,13 +116,13 @@ def castle():
     p = s.outline(870242412, .2)
     low = s.foot(p)
     with s.only(NEAR):
-        s.curtain(STONE, p, low, 40.6, 1.2, closed=True, coping=TOP, batter=1.5)
+        s.curtain(STONE, p, low, 39.9, 1.2, closed=True, coping=TOP, batter=1.5)
     with s.only(AWAY):
-        s.walls(STONE, offset_loop(clockwise(p), 1.6), low, 40.6, 1.2)
+        s.walls(STONE, offset_loop(clockwise(p), 1.6), low, 39.9, 1.2)
     with s.only(NEAR):
-        s.lid('turf', offset_loop(clockwise(p), .3), 39.8)
+        s.lid('turf', offset_loop(clockwise(p), .3), 39.1)
     with s.only(AWAY):
-        s.lid('turf', offset_loop(clockwise(p), .4), 40.6)
+        s.lid('turf', offset_loop(clockwise(p), .4), 39.9)
 
     # ---- the west enclosure over the rock, with its round towers, and the ruins behind it.
     west = here((2164.6, -11834.2), (2177.2, -11829.6), (2179.4, -11843.), (2173.6, -11848.))
@@ -475,7 +475,7 @@ def quay():
             s.box(('render', (.26, .23, .20)), (q[0], eaves + rise + .45, q[1]), (.8, 2.7, 1.9), turn, bottom=False)
             with s.only(NEAR):
                 s.box('tile', (q[0], eaves + rise + 2.05, q[1]), (.3, .5, 1.4), turn, bottom=False)
-        with s.only(MOST):
+        with s.only(NEAR):
             for k in range(dormers):
                 u = (-.5 + (k + .5) / dormers) * (l - 1.4)
                 q = place(c, turn, u, side * w * .29)
@@ -488,7 +488,7 @@ def quay():
         for floor_ in range(storeys):
             for k in range(count):
                 q = place(c, turn, (-.5 + (k + .5) / count) * (l - .7), side * w / 2)
-                on = r.random() < (.42 if floor_ == 0 else .2)
+                on = r.random() < (.36 if floor_ == 0 else .10)
                 with s.only(MOST if on else NEAR):
                     s.window((q[0], y + 1.75 + 2.75 * floor_, q[1]), front, (1.7, 1.9) if floor_ == 0 else (.95, 1.45), lit=r.uniform(70, 130) if on else 0, surround=('render', (.74, .74, .72)))
     s.sources += ['OpenStreetMap: the thirteen houses named in the module', 'Photographs on Wikimedia Commons, looked at only']

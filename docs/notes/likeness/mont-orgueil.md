@@ -55,6 +55,8 @@ python tools/landmarks/overlay.py look "Gorey Pier" --from 20,330,45 --ground 26
 
 ## Ratios
 
+"Ours now" was read by eye off our drawings after the rebuild (E, good to about 5 per cent), but for the counts and the heights in metres, which are the module's own.
+
 | What | In life | Ours now |
 |---|---|---|
 | Keep's crest above the lowest round tower on the south wall, against the castle's whole length | .265 (`m19`) M | .30. By one reading of picture and drawing, to the top of the wall at its right end: .33 in life, .30 in ours |
@@ -66,7 +68,7 @@ python tools/landmarks/overlay.py look "Gorey Pier" --from 20,330,45 --ground 26
 | First to last of the three round heads on the keep | about 23 m (`m112`) M | 26 m |
 | Windows in the south-west front | about 14 in four rows, small, white-edged (`m112`) | 16 in four rows, white-edged but for the lowest |
 | Levels in the keep's skyline from the north | three: round end highest, then a step of about 2.5 m, then another of 2 m (`m75`) M | three: 59, 56.3, then 54.6 |
-| North-east bastion's top below the battery's | 7 m (`m75`) M | 6.3 m |
+| North-east bastion's top below the battery's | 7 m (`m75`) M | 7 m |
 
 The heights already hold to within about 10 per cent. It is the shapes that are wrong.
 
