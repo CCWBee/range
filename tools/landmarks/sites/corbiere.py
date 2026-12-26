@@ -302,7 +302,7 @@ def rocks(s, caps, run, f):
         d = np.hypot(peak[:, 0] - p[0], peak[:, 1] - p[1])
         want = float((peak[:, 2] - 2.1 * np.maximum(0, d - peak[:, 3])).max())
         q = Point(p)
-        want = max(want, level(*p) - .4 - 1.3 * max(0., ridge.distance(q) - 2.2), f - .6 - 2.4 * max(0., math.hypot(*p) - 9.))
+        want = max(want, level(*p) - .4 - 1.3 * max(0., ridge.distance(q) - 2.2), f - 1.3 - 2.4 * max(0., math.hypot(*p) - 9.))
         g = s.land(*p)
         if (d.min() < 13 and g[1] > 3.6) or g[1] > 8:
             want = max(want, g[1] + .7)
@@ -310,7 +310,8 @@ def rocks(s, caps, run, f):
             k = shape.distance(q)
             if k < 6:
                 want = min(want, (high(*p) if callable(high) else high) - .5 + 2. * max(0., k - .5 * step))
-        return want, g[0]
+        near = math.hypot(*p)
+        return min(want, f - .9 + .5 * max(0., near - 16.)), g[0]
 
     def skin(step, seed):
         r = np.random.default_rng(seed)
@@ -344,10 +345,10 @@ def rocks(s, caps, run, f):
             low = min(min((top[m] if stands[m] else T[m, 1]) for m in beside[k]), top[k], T[k, 1] + .4) - 1.6
             lean, z = r.uniform(-.24, .24, 2), len(P)
             # Here and there one is left standing as a tooth.
-            tooth = r.random() < .20 and top[k] > 8.5
+            tooth = r.random() < .20 and top[k] > 8.5 and np.hypot(*X[k]) > 15
             rise = r.uniform(.25, .6) * step if tooth and all(shape.distance(Point(X[k])) > 3 for shape, _ in caps) else 0.
             crown = X[k] + (ring - X[k]) * (r.uniform(.66, .88, (n, 1)) if not rise else r.uniform(.30, .50, (n, 1)))
-            P += [(x, low, y) for x, y in X[k] + (ring - X[k]) * 1.06] + [(x, top[k] + float((np.array((x, y)) - X[k]) @ lean) + rise + r.uniform(-.05, .05) * step, y) for x, y in crown]
+            P += [(x, low, y) for x, y in X[k] + (ring - X[k]) * 1.06] + [(x, min(top[k] + float((np.array((x, y)) - X[k]) @ lean) + rise + r.uniform(-.05, .05) * step, f - .5 + .5 * max(0., math.hypot(x, y) - 14.)), y) for x, y in crown]
             F.append((tuple(range(z + 2 * n - 1, z + n - 1, -1)), [(z + e, z + n + e, z + n + (e + 1) % n, z + (e + 1) % n) for e in range(n)], int(r.integers(3))))
         for tone in range(3):
             faces = [q for crown, sides, k in F if k == tone for q in [crown, *sides]]

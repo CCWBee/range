@@ -20,16 +20,16 @@ The outline (179749031, 13 m) and ours lie on each other. The search for an offs
 
 ## Ratios (width of the drum = 1)
 
-| | Photographs | Ours now |
-|---|---|---|
-| Drum height, landward | 1.39 (M) | |
-| Drum height, seaward | 1.57 (M) | 1.36 as set, with a skirt below |
-| Slits on the seaward face | 5 (M, three photographs) | 6 |
-| Rim to the first slit | .39 to .44 (M) | .18 |
-| Slit to slit | .24 to .25, about 3.2 m (M) | .19, 2.45 m |
-| Glazed room, height | .29 (M) | .28 |
-| Room's roof, width | .97 to 1.0 (M) | .81 to .90 |
-| Mast above the roof | .4 to .7 (M) | .3 |
+| | Photographs | Before | Ours now |
+|---|---|---|---|
+| Drum height, landward | 1.39 (M) | | 1.36 (17.8 m, the map's figure) |
+| Drum height, seaward | 1.57 (M) | 1.36 as set, with a skirt below | 1.36, then down to the ground as it falls |
+| Slits on the seaward face | 5 (M, three photographs) | 6 | 5 |
+| Rim to the first slit | .39 to .44 (M) | .18 | .39 |
+| Slit to slit | .24 to .25, about 3.2 m (M) | .19, 2.45 m | .23, 3.05 m |
+| Glazed room, height | .29 (M) | .28 | .28 |
+| Room's roof, width | .97 to 1.0 (M) | .81 to .90 | .94 to 1.0 |
+| Mast above the roof | .4 to .7 (M) | .3 | .43 |
 
 ## What a local knows it by
 
@@ -43,11 +43,8 @@ The outline (179749031, 13 m) and ours lie on each other. The search for an offs
 
 Ground: raise the headland by about 15 m at the tower and its cliff line with it (see above). This is the largest fault here.
 
-Shapes:
-1. Five slits, not six, with a blank upper part and wider spacing.
-2. The drum shows 10 to 15 per cent short on the seaward side. The map tags it 17.8 m high (R), which is what ours uses and agrees with the landward view; the seaward side runs down to about 20 m.
-3. The room should reach the drum's edge, eight or more sided, with a thick white roof edge, dark panes and a white balcony rail; a red door on the landward side.
-4. The stair cage is missing: open metal, from the block's roof to the balcony, on the inland side.
-5. The block behind is missing: rounded concrete, about 1.5 drum widths long and .35 high, with a flat pale garage beyond.
-6. Two short slits (.25 wide) on the landward face, at different heights.
-7. The concrete is brownish grey with rough board lines, darker under each slit.
+Shapes: rebuilt on 26 December 2026 with five slits, the wide room with its white roof edge and rail, a red door, the cage of ladders, the rounded block, the pale shed and the two short slits towards the land. Still wrong:
+1. The board lines and the dark streaks under each slit are not drawn; the page's concrete is plainer and, in the evening, bluer.
+2. The boarded sides of the room are white in the photographs and fall into shade under the roof here.
+3. The block (13.6 by 10.5 m) and the shed (8.8 by 6.2 m) are estimates against the drum's width.
+4. The drum keeps the map's 17.8 m, though the seaward view measures nearer 20.
