@@ -35,3 +35,8 @@ Report honestly what is missed. No figure is claimed from one run: two versions 
 ## Streams
 
 `perf/frame` (worktree `game`): what the card does in a frame. `perf/load` (worktree `camera`): the stop at take-off, script time, litter, memory, bytes and loading. Landmarks (`tools/landmarks`, `landmarks.js`, the landmark packs, `rebuild/picture/land`) belong to another pass at the same time.
+
+## Added at 7:30pm on 26 December
+
+- Two later commits, `7dda248` (rock buffers sized by shape, distant coastal blocks skipped) and `fcfa24d` (loading gauge driven by finished work), are merged into `rebuild/notes` and `perf/load`. The frame stream merges `rebuild/notes` before its first change. Figures are still compared with `a2ef09b`; say what these two commits gave apart from what you gave.
+- Another model is still editing `src/pace.js`, `tools/test_pace.mjs`, the pacing lines of `src/main.js`, `tools/bench_picture.mjs` and `tools/qa_game.mjs` in the worktree `mobile-flight` (read only for you). It lets a phone with room to spare draw faster than thirty, and drops to fifteen a second when the game is stopped. Do not build the same thing. The desktop's automatic drawing size goes in a file of its own, or waits until that work is committed.
