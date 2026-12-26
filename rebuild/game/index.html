@@ -96,8 +96,9 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
 #loadingSlot::before{content:"";position:absolute;inset:0;border-radius:inherit;
  background:repeating-linear-gradient(to right,var(--etch-dark) 0 1px,var(--etch-light) 1px 2px,transparent 2px 10%)}
-#loadingFill{position:relative;display:block;height:100%;width:0;border-radius:3px;background:var(--metal-face);
+#loadingFill{position:relative;display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;border-radius:3px;background:var(--metal-face);
  box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec)}
+@media (prefers-reduced-motion:no-preference){#loadingFill{transition:transform .22s ease-out}}
 /* The start-up failure box: the panel material, not an opaque square outside it. */
 #error{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(420px,calc(100vw - 36px));
  padding:24px;line-height:1.5;font-size:15px;color:var(--ink);border-radius:15px;background:var(--light-panel),var(--panel-tint-opaque);
@@ -718,9 +719,14 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
   window.RANGE_GAUGE = function (fraction, text) {
     var box = document.getElementById('loading');
     if (!box) return;
-    last = Math.min(1, Math.max(last, fraction || 0));
-    document.getElementById('loadingFill').style.width = (last * 100).toFixed(1) + '%';
-    box.setAttribute('aria-valuenow', String(Math.round(last * 100)));
+    var next = Math.min(1, Math.max(last, fraction || 0));
+    if (next > last) {
+      var fill = document.getElementById('loadingFill');
+      if (next === 1) fill.style.transition = 'none';
+      fill.style.transform = 'scaleX(' + next + ')';
+      box.setAttribute('aria-valuenow', String(Math.floor(next * 100)));
+      last = next;
+    }
     if (text && text !== box.getAttribute('data-stage')) { box.setAttribute('data-stage', text); console.info(text); }
   };
   function arrived(characters) { got += characters; window.RANGE_GAUGE(0.5 * got / total, 'LOADING · DATA'); }

@@ -72,7 +72,8 @@ const hud = new Hud();
 const gauge = (fraction, text) => window.RANGE_GAUGE?.(fraction, text);
 const chase = new ChaseCamera(innerWidth / innerHeight);
 const camera = chase.camera;
-await view.load({ camera, report: (fraction, text) => gauge(.5 + .36 * fraction, text) });
+const [startLoad, built, warm] = view.progress || [.5, .86, .88];
+await view.load({ camera, report: (fraction, text) => gauge(startLoad + (built - startLoad) * fraction, text) });
 const { library, scene, aircraft } = view;
 const effects = new Effects(library, scene, view.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
 const engagement = new Engagement(library,scene,effects,aircraft,audio);
@@ -761,7 +762,7 @@ function setAim(azimuth, elevation) {
 window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
 // The view gets everything ready to draw before ENTER lights. bootTimes keeps each phase's milliseconds.
-const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(.88 + .11 * fraction, text) });
+const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(warm + (.99 - warm) * fraction, text) });
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.
 gauge(.99, 'PREPARING · FIRST FRAME');

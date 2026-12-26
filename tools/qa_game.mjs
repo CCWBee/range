@@ -97,6 +97,15 @@ async function takeOff() {
 
 let failed = null;
 try {
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.gaugeSteps = [];
+    new MutationObserver(records => {
+      for (const { target } of records) if (target.id === 'loading') {
+        const v = Number(target.getAttribute('aria-valuenow'));
+        if (v !== gaugeSteps.at(-1)) gaugeSteps.push(v);
+      }
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-valuenow'] });
+  ` });
   // Some machines leave the first try unanswered, so the page is asked for again until its own document is there.
   let there = false; for (let k = 0; k < 6 && !there; k++) {
     await Promise.race([send('Page.navigate', { url: `${k % 2 ? page.replace('127.0.0.1', 'localhost') : page}?tier=${report.tier}&touch=${phone ? 1 : 0}` }), sleep(40000)]);
@@ -105,6 +114,9 @@ try {
   }
   assert(there, 'the page could not be opened');
   await until("!!window.range&&!document.getElementById('start').disabled", 'the page did not load', 420);
+  const steps = await run('window.gaugeSteps');
+  console.log('gauge', JSON.stringify(steps));
+  assert(steps.length >= 12 && steps[0] < 15 && steps.at(-1) === 100 && steps.every((v, i) => !i || v > steps[i - 1]), 'measured loading progress');
   report.load = await run('({...range.bootTimes,took:Math.round(performance.now()),mobile:range.view.mobile,paced:range.view.paced,ratio:range.renderer.getPixelRatio(),canvas:[range.renderer.domElement.width,range.renderer.domElement.height],gpu:(()=>{const g=range.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):""})()})');
   report.load.bytes = Object.values(bytes).reduce((a, b) => a + b, 0); report.load.library = Object.entries(bytes).filter(([n]) => /assets.library/.test(n)).reduce((a, [, b]) => a + b, 0); console.log('load', JSON.stringify(report.load)); assert.equal(report.load.mobile, phone);
   await picture('menu');
