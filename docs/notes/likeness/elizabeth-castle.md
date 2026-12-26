@@ -109,7 +109,7 @@ Weight, near / middle / far triangles and packed KB on desktop / phone: castle 6
 4. The red brick house with its slate roof and cluster of stacks above the gate, beside the blunt bastion of Fort Charles.
 5. The Hermitage rock standing apart at the end of its causeway, steep as a tooth, with the tiny chapel on its shoulder.
 
-## Faults in the model, worst first
+## Faults of the model before the rebuild
 
 Skyline first, as that is what shows from the air.
 

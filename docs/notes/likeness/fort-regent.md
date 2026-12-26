@@ -68,7 +68,7 @@ The roof is 252 m long from peak to peak (M, map); that is the scale.
 | Peaks of the edge between the two ends, west side | 4 or 5, unevenly spaced (`f47`) | 6, all alike | 4, uneven |
 | Signal mast above its foot | 21 to 22 m (`f111`) M | 21 m | 21 m |
 
-So the heights are right. What is wrong is the breadth of the dome, the shape of the two ends, and everything below the roof.
+Before the rebuild the heights were right; the breadth of the dome, the shape of the two ends and everything below the roof were wrong.
 
 "Now" is from our own shapes (heights are the ones built, widths are set back to life) and from drawings on the photographs' sides.
 
@@ -92,7 +92,7 @@ Weight, near / middle / far triangles and packed KB on desktop / phone: 5,183 / 
 4. The long level rampart of tan-pink granite with grass growing over the top.
 5. The brown rock face and the trees between the fort and the backs of the town.
 
-## Faults in the model, worst first
+## Faults of the model before the rebuild
 
 1. **The ends are horns, not peaks.** Ours sweeps up steadily over the last third of the roof and stops at a cut end, highest at the very tip. In life each end is its own pyramid: its peak stands in from the end, the roof drops from it on BOTH sides, and a wide triangle of dark glass faces outwards. In `f24` the southern peak is at .97 of the visible length and its glass runs on beyond it.
 2. **The dome is 15 per cent too wide**, and its edge floats. It should sit down in the roof, the wave of the roof crossing in front of its window band.
