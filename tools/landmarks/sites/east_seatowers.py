@@ -18,7 +18,7 @@ def archirondel():
     s.clear(ellipse(11, 10, 16, 0, (0, -2)), 0)
     away_from = lambda b, d, at=(0, 0): (at[0] + facing(b)[0] * d, at[1] + facing(b)[1] * d)
     stone, wall, top = ('rubble', (.40, .315, .245)), ('ashlar', (.40, .30, .23)), 8.4
-    red, white = ('ashlar', (.60, .075, .038)), ('ashlar', (.78, .78, .75))
+    red, white = ('render', (.60, .075, .038)), ('render', (.84, .84, .81))
     middle = (0, -2.3)
     # The battery: large brown blocks, battered, with a thick flat rim and a paved floor a step below it.
     for levels, n in ((NEAR, 30), (AWAY, 14)):
@@ -55,8 +55,8 @@ def archirondel():
     for levels, step, rough in ((NEAR, 2.1, 1.5), (AWAY, 5.5, .8)):
         with s.only(levels):
             s.rock(ellipse(14.5, 12.5, 22, math.pi / 2, (.6, -3)), lambda x, z: 3.9 + .9 * math.sin(x * .6 + z * .35), slope=.95, foot=-3., step=step, rough=rough, seed=31)
-    p = away_from(150, 13, middle)
-    s.flood((p[0], max(4., s.land(*p)[1] + 1.2), p[1]), (0, 13, 0), 900, 60)
+    p = away_from(150, 24, middle)
+    s.flood((p[0], max(6., s.land(*p)[1] + 2.), p[1]), (0, 15, 0), 2600, 40)
     p = away_from(236, 8.5, middle)
     s.lamp((p[0], top + 1.6, p[1]), 60)
     s.leave_bare(0, -2, 17)

@@ -100,16 +100,16 @@ def castle():
     # White streaks down the weather side.
     r = np.random.default_rng(5)
     with s.only(NEAR):
-        for a, b, count in ((line[3], line[2], 26), (line[4], line[3], 9)):
+        for a, b, count in ((line[3], line[2], 34), (line[4], line[3], 10)):
             a, b = np.array(a), np.array(b)
             e = (b - a) / math.dist(a, b)
             n = np.array([e[1], -e[0]])
             for _ in range(count):
-                u, w, y1 = r.uniform(2.5, math.dist(a, b) - 2.5), r.uniform(.14, .42), grand - r.uniform(1.2, 4.)
+                u, w, y1 = r.uniform(2.5, math.dist(a, b) - 2.5), r.uniform(.10, .28), grand - r.uniform(1.2, 4.)
                 y0 = y1 - r.uniform(2.2, 6.)
                 lean = lambda y: .85 + .06 + 1.5 * (grand - y) / (grand - 24.)
                 p = [a + e * (u + k * w * f) + n * lean(y) for y, f in ((y0, .5), (y1, 1.)) for k in (-1, 1)]
-                s.mesh(('rubble', (.60, .56, .51)), [(p[0][0], y0, p[0][1]), (p[1][0], y0, p[1][1]), (p[3][0], y1, p[3][1]), (p[2][0], y1, p[2][1])], [(3, 2, 1, 0)])
+                s.mesh(('rubble', (.52, .47, .42)), [(p[0][0], y0, p[0][1]), (p[1][0], y0, p[1][1]), (p[3][0], y1, p[3][1]), (p[2][0], y1, p[2][1])], [(3, 2, 1, 0)])
                 s.parts[-1]['thin'] = True
 
     # ---- the bastion at the seaward end of the battery, seven metres lower.
@@ -127,6 +127,9 @@ def castle():
     # ---- the west enclosure over the rock, with its round towers, and the ruins behind it.
     west = here((2164.6, -11834.2), (2177.2, -11829.6), (2179.4, -11843.), (2173.6, -11848.))
     wall(OLD, west, lambda x, z: min(27., land(x, z) - 1), 40.2, 1.2, .9, 7.)
+    wall(OLD, here((2157.4, -11842.6), (2162.4, -11837.4)), 27., 43.6, 1.1, .5, 9.)       # and the short walls that hold the middle court up
+    with s.only(MOST):
+        s.curtain(OLD, here((2162., -11839.6), (2166.8, -11849.)), 36., 43.2, 1.)
     with s.only(NEAR):
         s.merlons(OLD, west, 40.2, 1.1, .8, 2.2, .7)
         broken = here((2151.6, -11864.4), (2156., -11860.), (2159., -11857.), (2163., -11853.), (2166.8, -11849.))
@@ -310,10 +313,13 @@ def castle():
     # ---- the floodlights: warm, from the foot of the walls and the banks, stronger on the harbour side.
     aim = [((2212, -11792, 13), (2174, -11846, 36), 4200), ((2178, -11806, 20), (2160, -11850, 42), 3400), ((2150, -11812, 25), (2146, -11856, 42), 3400), ((2199, -11842, 19), (2166, -11874, 47), 7500), ((2207, -11850, 17), (2186, -11872, 40), 4200),
            ((2112, -11846, 23), (2136, -11868, 40), 9000), ((2112, -11885, 22), (2134, -11886, 38), 9000), ((2136, -11934, 8), (2150, -11904, 38), 11000), ((2196, -11906, 9), (2172, -11888, 42), 12000),
-           ((2240, -11842, 5), (2215, -11842, 16), 2200), ((2206, -11792, 7), (2208, -11815, 16), 1100), ((2146, -11866, 47.2), (2153, -11879, 54), 2600), ((2182, -11858, 35.6), (2166, -11874, 48), 2600)]
+           ((2240, -11842, 5), (2215, -11842, 16), 2200), ((2206, -11792, 7), (2208, -11815, 16), 1100), ((2141, -11869, 48.6), (2153, -11879, 55), 2200), ((2182, -11858, 35.6), (2166, -11874, 48), 2600)]
     for (x, z, y), (a, b, h), power in aim:
         x, z = here((x, z))[0]
-        s.flood((x, max(y, s.land(x, z)[1] + 1.5, crag(x, z)[0] + 2.), z), (a - s.x, h, b - s.z), power * .62, 58)
+        # Clear of the rock all round it, or it burns one patch white and leaves the wall dark.
+        near = [(x + 7 * i, z + 7 * j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+        y = max([y] + [max(s.land(*q)[1], crag(*q)[0]) + 3. for q in near])
+        s.flood((x, y, z), (a - s.x, max(h, y + 6.), b - s.z), power * .62, 46)
     for x, z, radius in ((2140, -11880, 48), (2180, -11850, 48), (2212, -11835, 34), (2200, -11880, 34)):
         s.leave_bare(x - s.x, z - s.z, radius)
     s.removes = ['landmark_2']
@@ -346,11 +352,11 @@ def pier():
                 s.mesh(kind, P, [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)])
             cuts = [2236, 2262, 2290, 2318, 2342, 2372, 2420] if levels == NEAR else [2236, 2318, 2342, 2420]
             for a, b in zip(cuts, cuts[1:]):
-                g = whole.buffer(-.7).intersection(box(a - s.x, -200, b - s.x, 200))
+                g = whole.buffer(-.6).intersection(box(a - s.x, -200, b - s.x, 200))
                 for q in getattr(g, 'geoms', [g]):
                     if q.geom_type == 'Polygon' and q.area > 1:
                         part = floor(s, ('paving', (.15, .14, .125)), q, 0., 30)
-                        part['P'][:, 1] = [deck(x, z) + .02 for x, _, z in part['P']]
+                        part['P'][:, 1] = [deck(x, z) - .012 for x, _, z in part['P']]
             # The sea wall itself, a man's height and more over the roadway, with a step to look over it from.
             sea = [here(2243.6, -11786.), here(2247.2, -11789.4), here(2342.4, -11675.9)]
             s.curtain(brown, densify(sea, {NEAR: 14, AWAY: 300}[levels]), lambda x, z: 2., 7.4, 1.5, coping=top, batter=.3)

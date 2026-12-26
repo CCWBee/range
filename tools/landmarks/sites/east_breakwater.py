@@ -46,7 +46,7 @@ def build():
 
     q, f = np.array(path[-1]), way(length)[1]              # the walk's end, closed behind the block
     side = np.array([-f[1], f[0]])
-    s.mesh(STONE, [(*(q + side * o), y) for o, y in ((-4.2, 6.), (-3.5, 12.75), (-2.6, 12.75), (-2.6, 11.6), (2.5, 11.6), (2.5, 6.))], [(3, 2, 1, 0), (5, 4, 3, 0)])
+    s.mesh(STONE, [(q[0] + side[0] * o, y, q[1] + side[1] * o) for o, y in ((-4.2, 6.), (-3.5, 12.75), (-2.6, 12.75), (-2.6, 11.6), (2.5, 11.6), (2.5, 6.))], [(0, 1, 2, 3), (0, 3, 4, 5)])
 
     # ---- the rounded head at the roadway's height, with the big square blocks tipped against its sea side.
     e = way(length - 3)[1]
@@ -75,7 +75,7 @@ def build():
             s.mesh(('concrete', (.26, .235, .20)), P, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
 
     # ---- the block: battered rough stone painted white, square with its outer corners rounded, a grey course round its top.
-    y0, y1, w = 8.6, 13.35, 1.98
+    y0, y1, w = 8.6, 13.4, 1.74
     at = lambda u, v, k=0.: (t[0] + e[0] * u + n[0] * v, t[1] + e[1] * u + n[1] * v)
 
     def plan(h, soft=.95, steps=3):
@@ -88,7 +88,7 @@ def build():
             for a in np.linspace(*turn, steps + 1):
                 got.append(at(i * (h - soft) + soft * math.cos(math.radians(a)), j * (h - soft) + soft * math.sin(math.radians(a))))
         return got
-    white = ('ashlar', (.80, .80, .78))
+    white = ('render', (.84, .84, .82))
     for levels, k in ((NEAR, 3), (AWAY, 1)):
         with s.only(levels):
             s.walls(white, plan(w * 1.10, steps=k), y0 - .1, y1 - .5, w * .10, crease=40)
@@ -100,28 +100,28 @@ def build():
         q = at(0, w * 1.03)
         s.pane(('concrete', (.26, .24, .21)), (q[0], y0 + 3.55, q[1]), n, (1.05, .75), .10)
     # The lattice on it: even in width from foot to platform, with a railed top and the lamp on it.
-    b, y2, m = .86, 17.45, at(-.55, 0)
+    b, y2, m = .66, 17.45, at(-.55, 0)
     corner = lambda k, h=b: (m[0] + h * (e[0] * (1, 1, -1, -1)[k % 4] + n[0] * (1, -1, -1, 1)[k % 4]), m[1] + h * (e[1] * (1, 1, -1, -1)[k % 4] + n[1] * (1, -1, -1, 1)[k % 4]))
     bar = lambda a, ya, c_, yb, thick, sides=3: s.rod(RAIL, (a[0], ya, a[1]), (c_[0], yb, c_[1]), thick, sides=sides)
     with s.only(MOST):
         for k in range(4):
             bar(corner(k), y1, corner(k), y2, .085, 4)
-        s.box(RAIL, (m[0], y2, m[1]), (2.25, .14, 2.25), math.degrees(math.atan2(e[1], e[0])))
+        s.box(RAIL, (m[0], y2, m[1]), (1.8, .14, 1.8), math.degrees(math.atan2(e[1], e[0])))
     with s.only(NEAR):
         for k in range(4):
             for j in range(4):
                 lo, hi = (y1 + (y2 - y1) * (j + f) / 4 for f in (0, 1))
                 bar(corner(k), lo, corner(k + 1), hi, .045)
                 bar(corner(k + 1), lo, corner(k), hi, .045)
-            bar(corner(k, 1.08), y2, corner(k, 1.08), y2 + 1.05, .035)
+            bar(corner(k, .86), y2, corner(k, .86), y2 + 1.05, .035)
             for up in (.55, 1.05):
-                bar(corner(k, 1.08), y2 + up, corner(k + 1, 1.08), y2 + up, .03)
-        s.box(RAIL, (m[0], y1 + .55, m[1]), (1.5, 1.1, 1.5), math.degrees(math.atan2(e[1], e[0])), bottom=False)
-        for u, v, y in ((-1.05, .7, 16.4), (-1.05, -.5, 15.7), (-1.1, .2, 17.3)):          # the aerials hung on one side
+                bar(corner(k, .86), y2 + up, corner(k + 1, .86), y2 + up, .03)
+        s.box(RAIL, (m[0], y1 + .55, m[1]), (1.15, 1.1, 1.15), math.degrees(math.atan2(e[1], e[0])), bottom=False)
+        for u, v, y in ((-.84, .5, 16.4), (-.84, -.4, 15.7), (-.88, .1, 17.3)):          # the aerials hung on one side
             q = (m[0] + e[0] * u + n[0] * v, y, m[1] + e[1] * u + n[1] * v)
             s.box(RAIL, q, (.22, 1.2, .34), math.degrees(math.atan2(e[1], e[0])))
     with s.only('mf'):                                     # from far off the bars run together into a pale upright
-        s.walls(('metal', (.50, .52, .54)), [corner(k, .62) for k in range(4)], y1, y2)
+        s.walls(('metal', (.50, .52, .54)), [corner(k, .48) for k in range(4)], y1, y2)
     s.revolve(RAIL, m, [(.24, y2), (.24, y2 + .55)], 7)
     s.revolve(('render', (.62, .06, .04)), m, [(.27, y2 + .55), (.27, y2 + .72), (.02, y2 + .92)], 7, cap=False)
     s.flood((t[0] + 7 * n[0] - 3 * e[0], 9.4, t[1] + 7 * n[1] - 3 * e[1]), (t[0], 13.5, t[1]), 260, 60)
@@ -196,5 +196,5 @@ def build():
         s.leave_bare(p[0] + 4, p[1], 17)
     s.removes = ['landmark_6']
     s.sources += ['OpenStreetMap: the footway 175072229, and the light at the head, white, 18 m above the sea', 'Jersey historic environment record: begun 1847, granite, of two levels', 'Photographs on Wikimedia Commons, looked at only']
-    s.estimates += ['The levels: walk 11.6 m above the sea, parapet 12.75, roadway 8.6, and the ramp at the root', 'The block, 4.75 m high, and the lattice, 4.1 m to its platform', "The slip's place and length", 'Its length is the map\'s, not the 2,665 ft in print']
+    s.estimates += ['The levels: walk 11.6 m above the sea, parapet 12.75, roadway 8.6, and the ramp at the root', 'The block, 4.8 m high, and the lattice, 4 m to its platform', "The slip's place and length", 'Its length is the map\'s, not the 2,665 ft in print']
     return [thrift(s)]

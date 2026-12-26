@@ -55,7 +55,7 @@ def white_tower():
     s.clear(s.outline(177655839), .3)
     ground = [s.land(c[0] + 3.7 * math.cos(a), c[1] + 3.7 * math.sin(a)) for a in np.linspace(0, math.tau, 12)]
     low, high = min(g[0] for g in ground), max(g[1] for g in ground)
-    base, stone, white = max((low + high) / 2, high - .8), ('rubble', (.47, .35, .275)), ('ashlar', (.78, .78, .75))
+    base, stone, white = max((low + high) / 2, high - 1.7), ('rubble', (.47, .35, .275)), ('render', (.84, .84, .81))
     at, turn, r = drum(s, c, base, 10.8, 3.66, 3.36, low - 1.2, (127, 91), stone, ((-1, 1.01, white),), (42, 132, 222, 312), (2.1, .42, 1.15),
                        ((6.75, 12, 172, .58), (2.95, 12, 190, .58)), ((8.1, 233, .55), (4.15, 233, .55), (9.0, 300, .5)))
     # The low sea wall and path in front of it, running along the shore.
