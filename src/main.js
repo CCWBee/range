@@ -54,7 +54,7 @@ try {
 }
 const { renderer } = view;
 const basePixelRatio = () => Math.min(devicePixelRatio, view.mostRatio);
-// A phone whose view asks for it draws at an even thirty, at a size that follows the work (pace.js).
+// A phone whose view asks for it paces frames and sizes them according to measured work (pace.js).
 const pace = view.paced ? new Pace({ cap: query.get('pace') !== 'off' }) : null;
 const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get('size')) || null }) : null;
 const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
@@ -522,7 +522,8 @@ function tick(now, given = 0) {
   // old order (draw, then adapt the ratio) handed the compositor a cleared buffer for that frame:
   // one black frame every time the ratio stepped, which is what the random black flashes were.
   // The decision reads the previous frames' times, so the order changes nothing else.
-  if (stepSim && sizes) { if (given && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
+  if (given && sizes) pace.budget(stepSim || input.devCamera, sizes, dt);
+  if (stepSim && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
   else if (stepSim) adaptResolution(dt);
   try { frame(dt, stepSim); frameErrors = 0; }
   catch (error) {
