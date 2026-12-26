@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from shapes import clockwise, offset_loop
 from landmarks.kit import FAR, MOST, NEAR, Site, plan
 from landmarks.sites._west import at, turned, unit
 from landmarks.sites.corbiere import wire
@@ -126,9 +127,9 @@ def block(s, base):
             ring.append(tuple(b + (u - b) / np.hypot(*(u - b)) * 1.5))
     s.walls(SHELL, ring, foot, top - 1.1)
     s.walls(SHELL, ring, top - 1.1, top - .3, batter=.5, crease=50)
-    inner = [tuple(m + (np.array(p) - m) * (1 - .5 / np.hypot(*(np.array(p) - m)))) for p in ring]
+    inner = clockwise(offset_loop(clockwise(ring), -.5))
     s.walls(SHELL, inner, top - .3, top, batter=.8, crease=50)
-    s.lid(SHELL, [tuple(m + (np.array(p) - m) * (1 - 1.25 / np.hypot(*(np.array(p) - m)))) for p in ring], top)
+    s.lid(SHELL, offset_loop(clockwise(inner), -.8), top)
     high = max(s.land(*p)[1] for p in ends[1]) + 2.9
     s.prism(SHED, ends[1], foot, high)
     return top

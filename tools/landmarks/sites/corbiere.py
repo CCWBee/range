@@ -97,7 +97,6 @@ def tower(s, f):
     with s.only(NEAR):
         # An open cage: the lens shows between its bars, and red panes stand towards the reefs.
         s.revolve('lantern', (0, 0), [(.30, f + 14.45), (.72, f + 14.8), (.86, f + 15.6), (.72, f + 16.4), (.30, f + 16.75)], 12, cap=False, crease=60)
-        s.lid(WHITE, [(1.44 * unit(a)[0], 1.44 * unit(a)[1]) for a in range(0, 360, 24)], f + 16.75, up=False)
         for i in range(12):
             wire(s, WHITE, at((0, 0), i * 30, 1.40, f + 14.45), at((0, 0), i * 30, 1.47, f + 16.75), .04)
             for y in (15.2, 16.):
@@ -119,6 +118,7 @@ def tower(s, f):
         for i in range(6):
             wire(s, WHITE, at((0, 0), i * 60, 1.36, f + 14.45), at((0, 0), i * 60, 1.40, f + 16.75), .06)
     with s.only(MOST):
+        s.lid(WHITE, [(1.58 * unit(a)[0], 1.58 * unit(a)[1]) for a in range(0, 360, 30)], f + 16.74, up=False)
         # The door stands in the foot drum over the stair, and a window above it.
         s.box(WHITE, off(112, 2.42, f + 3.95), (1.25, 2.9, .96), 112 + 270, bottom=False)
         s.pane(GREEN, off(112, 2.9, f + 3.8), way(112), (.92, 2.5))
@@ -423,7 +423,9 @@ def causeway():
                 keep.append(i - 1)
     keep.append(len(ds) - 1)
     p = [tuple(pts[i]) for i in keep]
-    s.curtain(SIDES, p, lambda x, z: height(x, z) - 2.6, lambda x, z: height(x, z), 3.4, coping=PATH, batter=1.35)
+    # The sides go down into the lower of the two grounds at their foot, which is wider than the deck.
+    foot = lambda x, z: min(height(x, z) - 2.6, min(s.land(x + 3.1 * c, z + 3.1 * d)[0] for c, d in map(unit, range(0, 360, 45))) - .5)
+    s.curtain(SIDES, p, foot, lambda x, z: height(x, z), 3.4, coping=PATH, batter=1.35)
     with s.only(NEAR):
         for a, b, side in ((3, 17, 1), (ds[-1] - 62, ds[-1] - 48, -1)):
             k = [int(np.argmin(abs(ds - d))) for d in np.linspace(a, b, 6)]
@@ -449,10 +451,10 @@ def keepers():
     (x0, z0), (x1, z1), base = g(2069.2, 2195.2), g(2077.6, 2200.9), y
     c, l, w = ((x0 + x1) / 2, (z0 + z1) / 2), x1 - x0, z1 - z0
     s.box(STONE, (c[0], base + 2.4, c[1]), (l, 5.8, w), bottom=False)
-    s.gable('slate', STONE, c, (l, w), 0, base + 5.2, 2.9, lap=.16)
+    s.gable('slate', STONE, c, (l, w), 0, base + 5.2, 2.9, lap=.03)
     e = g(2075, 2193)
     s.box(STONE, (e[0], base + 2.3, e[1]), (5., 5.6, 4.6), bottom=False)
-    s.gable('slate', STONE, e, (4.8, 4.8), 90, base + 5., 2.2, lap=.16, hip=1.6)
+    s.gable('slate', STONE, e, (4.8, 4.8), 90, base + 5., 2.2, lap=.03, hip=1.6)
     stacks = [((c[0] - 2.9, c[1]), (1.8, .8)), ((c[0] + 1.6, c[1] + 2.), (.95, .95)), ((e[0], e[1] - 1.2), (.8, 1.3))]
     for (x, z), (a, b) in stacks:
         s.box(('rubble', (.42, .39, .36)), (x, base + 7.2, z), (a, 3.6, b), bottom=False)

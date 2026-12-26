@@ -15,6 +15,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 | La Tour de Vinde, MP1 | `noirmont.py` | black and white tower with its platform and light, on its rock; concrete watch tower with four slits and its stair block |
 | St Aubin's Harbour | `aubin_harbour.py` | the two granite piers on their mapped lines, level decks, a parapet to the weather side, timber fenders |
 | Portelet Tower | `portelet.py` | the small drum on a green mound with rock sides |
+| La Corbière lighthouse, causeway, keepers' house | `corbiere.py` | white tower on its drum and plinth, with its rooms, stair, hut and jointed crags; the causeway and its slip; the house at its landward end. The lens has the sea light of `lights.js` in it |
 | La Corbière watch tower (MP2) | `mp2.py` | concrete drum with slits, gallery, lit glazed room, red mast |
 | Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 23 mapped outlines that the town had as houses of two storeys |
 | St Brelade's Church | `st_brelade_church.py` | twin roofs, saddleback tower, stair turret, porch, the Fishermen's Chapel beside it |
