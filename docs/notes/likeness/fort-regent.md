@@ -54,21 +54,35 @@ python tools/landmarks/overlay.py look "Fort Regent" --from 225,900,8 --to 3186,
 
 The roof is 252 m long from peak to peak (M, map); that is the scale.
 
-| What | In life | Ours now |
-|---|---|---|
-| Dome, width against the roof's length | .215 (253 to 1,173 px, `f24`): 54 m. `f47` gives 54 to 60 m. M | .247: 62 m |
-| Dome, rise of the shell against its width | .17 (`f24`) M | .15 |
-| Dome's crown above the lowest dip of the edge, against the roof's length | .059 (69 px): 14.9 m. M | .055: 13.9 m |
-| Dome's crown above the southern peak | 3.7 m (`f24`), 3.3 m (`f47`) M | 3.5 m |
-| Southern peak above the dip beside it | 11 m (`f24`), 9 m (`f47`) M | 10.4 m |
-| Turf above the rampart's coping | 3 to 3.5 m (`f47`) M | none: the coping is the top |
-| Height of rampart seen under the turf | 6.7 to 7 m (`f24`, `f47`) M | 12 to 14 m |
-| Rock face below the wall, on the town side | bare for about 16 m (`f47`) M | grass |
-| Depth of the white edge | about 2 to 2.5 m (E, by the doors in `f128`) | 1.4 m |
-| Peaks of the edge between the two ends, west side | 4 or 5, unevenly spaced (`f47`) | 6, all alike |
-| Signal mast above its foot | 21 to 22 m (`f111`) M | 21 m |
+| What | In life | Before the rebuild | Now |
+|---|---|---|---|
+| Dome, width against the roof's length | .215 (253 to 1,173 px, `f24`): 54 m. `f47` gives 54 to 60 m. M | .247: 62 m | .215: 54 m |
+| Dome, rise of the shell against its width | .17 (`f24`) M | .15 | .17 |
+| Dome's crown above the lowest dip of the edge, against the roof's length | .059 (69 px): 14.9 m. M | .055: 13.9 m | .058: 14.6 m |
+| Dome's crown above the southern peak | 3.7 m (`f24`), 3.3 m (`f47`) M | 3.5 m | 3.4 m |
+| Southern peak above the dip beside it | 11 m (`f24`), 9 m (`f47`) M | 10.4 m | 11.2 m |
+| Turf above the rampart's coping | 3 to 3.5 m (`f47`) M | none: the coping is the top | 3.1 m |
+| Height of rampart seen under the turf | 6.7 to 7 m (`f24`, `f47`) M | 12 to 14 m | about 9 m |
+| Rock face below the wall, on the town side | bare for about 16 m (`f47`) M | grass | bare in broken stretches, 6 to 14 m |
+| Depth of the white edge | about 2 to 2.5 m (E, by the doors in `f128`) | 1.4 m | 2 m |
+| Peaks of the edge between the two ends, west side | 4 or 5, unevenly spaced (`f47`) | 6, all alike | 4, uneven |
+| Signal mast above its foot | 21 to 22 m (`f111`) M | 21 m | 21 m |
 
 So the heights are right. What is wrong is the breadth of the dome, the shape of the two ends, and everything below the roof.
+
+"Now" is from our own shapes (heights are the ones built, widths are set back to life) and from drawings on the photographs' sides.
+
+## What was rebuilt, and what still differs
+
+Done: two end pyramids with their peaks inside the tips, dark glass to the town and dull sheet behind; a flat dome set down in the roof with a dark band of windows; a deep white edge that hangs from four uneven peaks a side; dark glass with fine
+bars, lit only under the dome; turf behind the coping; tan-pink granite on bare rock; the white pavilion with arches; mast with yard and stays. The swimming pool block is left out. Peaks, dome, edge and turf are in the middle and far levels.
+
+Still different: the wall shows about 9 m where life shows 7, because the drawn hill rounds off below its edge. The bare rock is broken by drawn grass along the middle of the town side, where life has an unbroken face. The dome's
+30 segments do not show as seams. The far side of each end is taken to be like the one end photographed. Whether the pavilion still stands was not checked.
+
+For the ground's owner: the hill is right on top and falls away 4 m within 4 m of the mapped edge; the wall now stands 3.6 m outside that edge to meet it. If the top ran out 4 m further before falling, the wall could go back to the map.
+
+Weight, near / middle / far triangles and packed KB on desktop / phone: 5,183 / 1,747 / 1,426 and 79.8 / 23.4 before, 5,371 / 1,863 / 1,620 and 90.5 / 27.2 now.
 
 ## Five things a local would know it by
 

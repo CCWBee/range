@@ -12,7 +12,7 @@ from shapes import clockwise, offset_loop
 
 SIDE = 'east'
 YARD, WARD = 7.2, 20.6                     # floors of the lower ward and of the upper ward on its crag
-LOW_KEEP, KEEP, TOWER = 28.5, 32.3, 35.    # crests of the keep's two steps, and the top of the wartime tower on it
+LOW_KEEP, KEEP, TOWER = 27.2, 32.3, 35.    # crests of the keep's two steps, and the top of the wartime tower on it
 
 # The curtain was built and mended over three hundred years, and no two lengths of it are of one colour.
 CURTAIN = [('rubble', (.375, .325, .275)), ('rubble', (.335, .305, .270)), ('rubble', (.41, .345, .28))]

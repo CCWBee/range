@@ -70,22 +70,36 @@ The concrete tower comes out about 4 m west of where ours stands (4 to 5 m in th
 
 ## Ratios
 
-| What | In life | Ours now |
-|---|---|---|
-| Keep, length seen from the north, against the concrete tower's width | 4.4 (130 to 29 px, `e25`) M | 1.7: a round drum 18.6 m across round the tower |
-| Concrete tower, width | 8 to 8.5 m (M, `e12`, `e25`) | 9.9 m at its widest |
-| Crest of the keep's left end below the tower's top | 8 m (30 px at 3.66 px a metre, `e25`) M | 3.8 m, level all round |
-| Highest natural rock below the tower's top | 8 to 9 m, right beside the keep (`e25`) M | about 15 m: all the rock is under the ward wall |
-| Tower's top above the outer wall's crest, against the castle's whole length | .080 (`e25`); .066 (`e12`) M | .068; .078. Not resolved, so leave the 35 m |
-| Brick house: eaves, ridge and stack tops | about 17, 20 and 22 m above the sea (M from the wall crest at 12.5 m, three pictures, give or take 1 m) | 13.6, 16.8 and about 18, on the wrong outline |
-| Long barracks: ridge above eaves | 5.7 m (`e43`) M | 3.6 m |
-| Long barracks: stacks above the ridge | 4 m (`e43`) M | about 1.5 m |
-| Long barracks: stacks | 8, in four pairs, over a double roof with two gables at each end | 7 single stacks on one ridge |
-| Second barracks block: stacks | 5 or 6 seen, tall, set in pairs (E) | 5 single, short |
-| Hermitage rock, height against width | .54 (60 to 112 px, `e43`) M; .74 from its foot (`h12`) | .30 |
-| Hermitage rock, top | 15 to 17 m above the sea (M, `e12`, `e43`) | 11.5 m |
-| Chapel's ridge above the top of the rock | .10 of the rock's height (`h12`), hardly seen from afar | .50: the chapel stands clear on top |
-| Blockhouse beside the rock | about 5.6 m wide and 5 m high, corners rounded (M, by people) | none |
+| What | In life | Before the rebuild | Now |
+|---|---|---|---|
+| Keep, length seen from the north, against the concrete tower's width | 4.4 (130 to 29 px, `e25`) M | 1.7: a round drum 18.6 m across round the tower | 4.4 (`e25`) |
+| Concrete tower, width | 8 to 8.5 m (M, `e12`, `e25`) | 9.9 m at its widest | 8.7 m |
+| Crest of the keep's left end below the tower's top | 8 m (30 px at 3.66 px a metre, `e25`) M | 3.8 m, level all round | 7.8 m, in two steps |
+| Highest natural rock below the tower's top | 8 to 9 m, right beside the keep (`e25`) M | about 15 m: all the rock is under the ward wall | 8.6 m, beside the tower |
+| Tower's top above the outer wall's crest, against the castle's whole length | .080 (`e25`); .066 (`e12`) M | .068; .078. Not resolved, so leave the 35 m | .068; .073 |
+| Brick house: eaves, ridge and stack tops | about 17, 20 and 22 m above the sea (M from the wall crest at 12.5 m, three pictures, give or take 1 m) | 13.6, 16.8 and about 18, on the wrong outline | 17, 20.2 and 22.2 m, on 211387417 |
+| Long barracks: ridge above eaves | 5.7 m (`e43`) M | 3.6 m | 4.4 m |
+| Long barracks: stacks above the ridge | 4 m (`e43`) M | about 1.5 m | 3.8 m |
+| Long barracks: stacks | 8, in four pairs, over a double roof with two gables at each end | 7 single stacks on one ridge | 8 in four pairs, double roof |
+| Second barracks block: stacks | 5 or 6 seen, tall, set in pairs (E) | 5 single, short | 6 in three pairs |
+| Hermitage rock, height against width | .54 (60 to 112 px, `e43`) M; .74 from its foot (`h12`) | .30 | about .58 (`e43`); about .4 (`h12`, by eye) |
+| Hermitage rock, top | 15 to 17 m above the sea (M, `e12`, `e43`) | 11.5 m | 17.6 m at the crown |
+| Chapel's ridge above the top of the rock | .10 of the rock's height (`h12`), hardly seen from afar | .50: the chapel stands clear on top | .07 to .10 |
+| Blockhouse beside the rock | about 5.6 m wide and 5 m high, corners rounded (M, by people) | none | 5.6 m wide, corners rounded |
+
+"Now" is from our own shapes (heights are the ones built, widths are set back to life) and from drawings on the photographs' sides.
+
+## What was rebuilt, and what still differs
+
+Done: the keep in two steps running east from the round tower, on rock and grass that climb to its foot; the tooth of rock beside the tower; the red seaward end; paired stacks; the brick house on 211387417;
+the bulky north bastion with its ring and flagstaff; domed sentry boxes; the gabled turret on the west wall; the Hermitage as a steep rock with the chapel on its shoulder, stair, blockhouse, broad deck, rails and
+striped end. All the skyline is in the middle and far levels.
+
+Still different: the Hermitage rock is less steep than in `h12`; its height was raised above the earlier estimate because people in `h12` give about 17 m from the
+deck to the chapel's ridge, and the two pictures from afar give less. The walls are patched in three tones without the lichen and white streaks of life. Broken wall tops on the keep are few and plain. The drawn ground still shows a green apron where
+the photographs show reef and shingle.
+
+Weight, near / middle / far triangles and packed KB on desktop / phone: castle 6,082 / 2,848 / 2,253 and 108.2 / 43.3 before, 7,533 / 3,650 / 2,850 and 149.2 / 60.0 now; Hermitage 1,178 / 232 / 232 and 16.3 / 3.4 before, 1,999 / 420 / 416 and 27.0 / 6.4 now.
 
 ## Five things a local would know it by
 
