@@ -1,4 +1,4 @@
-"""Models made for this page from plain geometry: La Corbiere lighthouse; the windsock; airfield buildings' roofs and clutter;
+"""Models made for this page from plain geometry: the windsock; airfield buildings' roofs and clutter;
 the range's targets; and broken granite. Each corner carries the open sky it can see.
 Writes made.json and made.bin. Run: python tools/picture_models.py OUTDIR [--look]"""
 import sys, json, os
@@ -56,25 +56,6 @@ def box(x0, y0, z0, x1, y1, z1, turn=0, at=None):
 def orient(P, T):
     """Faces of a closed part turned to look outwards."""
     v = np.einsum('ij,ij->i', P[T[:, 0]], np.cross(P[T[:, 1]], P[T[:, 2]])).sum(); return T if v > 0 else T[:, ::-1]
-
-# ---- La Corbiere: rock top is y 0, tower on the origin ------------------------------------------------------
-W, G, D, S, L = 'white', 'grey', 'dark', 'slate', 'glass'
-add('light', 'tint', *lathe([(6.2, -3), (6.2, 1.6), (6.45, 1.6), (6.45, 2.0), (0, 2.0)], 28), crease=30, colour=(.70, .69, .65))
-add('light', 'tint', *lathe([(3.55, 1.9), (3.5, 2.6), (3.28, 3.0), (3.0, 7.5), (2.78, 12), (2.62, 16.2), (2.70, 16.6), (3.25, 17.3), (3.62, 17.6), (3.62, 18.0), (0, 18.0)], 32), crease=32, colour=(.80, .79, .75))
-add('light', 'tint', *lathe([(1.95, 18.0), (1.95, 19.1), (2.05, 19.15), (2.05, 19.3), (1.8, 19.3)], 20), crease=30, colour=(.76, .75, .71))
-add('light', 'tint', *lathe([(2.12, 21.75), (2.15, 21.95), (1.75, 22.6), (1.05, 23.15), (.45, 23.4), (.42, 23.8), (.25, 24.1), (.05, 24.2), (.04, 25.6), (0, 25.6)], 20), crease=50, colour=(.27, .30, .30))
-add('light_glass', 'lantern', *lathe([(1.82, 19.3), (1.82, 21.8)], 20), crease=60)
-bars = [box(-.045, 19.3, -.045, .045, 21.8, .045, at=(1.86 * np.cos(q), 0, 1.86 * np.sin(q))) for q in np.arange(10) * .6283] + [lathe([(1.86, y), (1.90, y), (1.90, y + .08), (1.86, y + .08)], 20) for y in (20.1, 20.95)]
-rail = [box(-.03, 18, -.03, .03, 19.1, .03, at=(3.52 * np.cos(q), 0, 3.52 * np.sin(q))) for q in np.arange(24) * .2618] + [lathe([(3.49, y), (3.55, y), (3.55, y + .05), (3.49, y + .05), (3.49, y)], 28) for y in (18.55, 19.05)]
-add('light', 'tint', *join(*bars, *rail), crease=30, colour=(.10, .11, .115))
-house = [box(-10.5, -2, -4.2, -4.8, 4.4, 4.2), box(-14.5, -2, -3.2, -10.5, 3.6, 3.2)]; trim = [box(-10.8, 4.4, -4.5, -4.6, 4.75, 4.5), box(-14.8, 3.6, -3.5, -10.4, 3.9, 3.5)]
-add('light', 'tint', *join(*house), crease=20, colour=(.78, .77, .73)); add('light', 'tint', *join(*trim), crease=20, colour=(.50, .50, .48))
-holes = [box(x, 1.7, z - .03, x + .8, 3.1, z + .03) for x in (-9.8, -8.2, -6.6) for z in (-4.21, 4.21)] + [box(-14.53, 1.4, z, -14.47, 2.6, z + .8) for z in (-2.2, 1.2)] + [box(-13.4, 1.3, s * 3.21 - .03, -12.6, 2.5, s * 3.21 + .03) for s in (-1, 1)]
-for y, r in ((6, 3.06), (10, 2.87), (14, 2.70)):
-    for q in (.6, 3.7): p, t = box(-.06, y, -.32, .06, y + 1.05, .32); c, s = np.cos(q), np.sin(q); holes.append((p @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]) + [r * c, 0, r * s], t))
-add('light', 'tint', *join(*holes), crease=20, colour=(.035, .042, .05))
-walls = [lathe([(9.6, -3), (9.6, 1.0), (9.3, 1.0), (9.3, -3)], 30)] + [box(9.0 + i * 1.6, -2.6 - i * .55, -1.1, 10.6 + i * 1.6, .1 - i * .55, 1.1) for i in range(14)]
-add('light', 'tint', *join(*walls), crease=30, colour=(.44, .41, .37))
 
 # ---- airfield: windsock, roof plant and clutter, range targets -----------------------------------------------
 add('sock', 'tint', *join(lathe([(.09, 0), (.07, 7.6), (0, 7.62)], 10), box(-.5, 0, -.5, .5, .25, .5)), crease=30, colour=(.55, .56, .55))
@@ -217,15 +198,13 @@ def open_sky(P, N, A, E1, E2, dirs, reach, out):
             got += w * (1.0 if hit > reach else (hit / reach) ** .7)
         out[i] = got / max(tot, 1e-6)
 n = 140; k = np.arange(n) + .5; ph = np.arccos(1 - 2 * k / n); th = np.pi * (1 + 5 ** .5) * k; DIRS = np.c_[np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)]
-def family(p): return p['name'].replace('light_glass', 'light')
 groups = {}
-for p in parts: groups.setdefault(family(p), []).append(p)
+for p in parts: groups.setdefault(p['name'], []).append(p)
 for fam, list_ in groups.items():
     P, T, k = [], [], 0
     for p in list_:
-        if p['material'] == 'lantern': continue
         P.append(p['P']); T.append(p['T'] + k); k += len(p['P'])
-    P, T = np.vstack(P), np.vstack(T); A, E1, E2 = P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]; reach = dict(light=8, sock=1, yard=9, shelter=9, target=5).get(fam, .55)
+    P, T = np.vstack(P), np.vstack(T); A, E1, E2 = P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]; reach = dict(sock=1, yard=9, shelter=9, target=5).get(fam, .55)
     for p in list_: ao = np.zeros(len(p['P'])); open_sky(p['P'], p['N'], A, E1, E2, DIRS, float(reach), ao); p['ao'] = ao
     print(fam, len(T), 'faces')
 

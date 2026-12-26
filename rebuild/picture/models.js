@@ -123,7 +123,7 @@ void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a
 // ---- the airfield's buildings -----------------------------------------------------------------------
 export function buildAirfield(scene, kit, made, groundAt, { rows = [] } = {}) {
   const cache = {}, pick = (m) => cache[m] ||= m === 'tint' ? surface({ colour: [1, 1, 1], rough: .72, tinted: 1 }) : m === 'ribbed' ? surface({ colour: [1, 1, 1], metal: .25, rough: .5, tinted: 1 }) : m === 'cloth' ? surface({ colour: [1, 1, 1], rough: .95, tinted: 1 })
-    : m === 'lantern' ? surface({ colour: [.95, .80, .52], rough: .1, lamp: .9 }) : surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r });
+    : surface({ colour: kit.materials[m].c.map((v) => v * .8), metal: kit.materials[m].m * .4, rough: kit.materials[m].r });
   cache.render = surface({ colour: [1, 1, 1], rough: .8, tinted: 1, facade: 1 }); cache.glazed = surface({ colour: [1, 1, 1], rough: .3, tinted: 1, facade: 2 });
   // What stands still is joined by place and by material, so that a whole site costs a handful of draws.
   const sites = new Map(), put = (from, name, x, y, z, turn = 0, site = 'airfield') => {
@@ -131,7 +131,6 @@ export function buildAirfield(scene, kit, made, groundAt, { rows = [] } = {}) {
     for (const p of from.parts[name] || []) { if (!parts.has(p.material)) parts.set(p.material, []); parts.get(p.material).push([p.geometry, m]); }
   };
   for (const [name, x, z, turn] of [['fire_station', 153, -1050, 180], ['fuel_tank', 395, -850, 0], ['fuel_tank', 410, -850, 0]]) put(kit, name, x, 0, z, turn);
-  for (const name of ['light', 'light_glass']) put(made, name, 2224.4, -60.6, 2592.4, 35, 'light');
   put(made, 'sock', -30, 0, -520, 60); put(made, 'yard', 0, 0, 0); put(made, 'terminal', 0, 0, 0);
   for (const [x, z, turn] of [[-108, -1415, 84], [-110, -1500, 84], [-112, -1585, 84]]) put(made, 'shelter', x, groundAt(x, z) - .4, z, turn);
   for (const [x, z] of [[178, 74], [-272, 102], [-820, 150]]) put(made, 'target', x, groundAt(x, z), z, 6, 'range');

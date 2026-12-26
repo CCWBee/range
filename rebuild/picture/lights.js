@@ -70,7 +70,7 @@ export function buildTownLamps(scene, { lamps: spots, tones, rooms, sea }, point
   rooms.forEach((r, i) => { at.set(r.slice(0, 4), (n + i) * 4); tone.set([...r.slice(4, 7).map((v) => v * 255), 9], (n + i) * 4); });
   const first = n + m; sea.lights.forEach((l, i) => { at.set([...l.position, 0], (first + i) * 4); tone[(first + i) * 4 + 3] = 10; });
   // La Corbiere's row gives the rhythm; its lamp is in the lantern of the tower that is drawn.
-  const own = sea.lights.map((l) => (Math.hypot(l.position[0] - 2224.4, l.position[2] - 2592.4) < 60 ? { ...l, position: [2224.4, -40, 2592.4] } : l));
+  const own = sea.lights.map((l) => (Math.hypot(l.position[0] - 2224.4, l.position[2] - 2592.4) < 60 ? { ...l, position: [2224.4, -45, 2592.4] } : l));
   own.forEach((l, i) => at.set(l.position, (first + i) * 4));
   const g = QUAD(), places = inst(g, 'at', at, 4), colours = inst(g, 'tone', tone, 4, true); g.instanceCount = total;
   add(points, g, bulbs(scene, points, { vertexShader: `attribute vec4 at,tone;${SEEN}
