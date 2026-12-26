@@ -1,6 +1,6 @@
 # Mont Orgueil and Gorey Pier
 
-Module `tools/landmarks/sites/east_orgueil.py`, sites "Mont Orgueil" (middle 2176, -11854) and "Gorey Pier" (middle 2327, -11708).
+Module `tools/landmarks/sites/east_orgueil.py`, sites "Mont Orgueil" (middle 2176, -11854), "Gorey Pier" (middle 2327, -11708) and "Gorey quay", the thirteen painted houses along the quay.
 
 Figures are marked R (read from a source), M (measured, from a photograph with a mapped width as its scale or from the map) or E (estimated).
 Sides are named by where the camera stands: a camera to the south of the place has a bearing of 180. Bearings marked M come from fitting a camera to four or more
@@ -57,16 +57,16 @@ python tools/landmarks/overlay.py look "Gorey Pier" --from 20,330,45 --ground 26
 
 | What | In life | Ours now |
 |---|---|---|
-| Keep's crest above the lowest round tower on the south wall, against the castle's whole length | .265 (`m19`) M | .286 |
-| The same from the south-west, for the same lens | .124 (`m128`) M | .114 |
-| Grand Battery's crest below the keep's, against its width | .17 (`m75`); .077 of the length (`m19`) M | .19; .073 |
-| Keep and hall front, width against the whole length | .40 (`m19`), .48 (`m128`) M | .42, .45 |
-| Keep front: height of clear wall against its width | .53 (`m128`): about 25 m of wall. M | .37: 125 to 340 px, cut across by a lower block |
-| Lower wall under the front, height seen against the whole length | .06 (`m19`), .08 (`m128`) M | .17, .12 |
-| First to last of the three round heads on the keep | about 23 m (`m112`) M | 18 m |
-| Windows in the south-west front | about 14 in four rows, small, white-edged (`m112`) | 2 |
-| Levels in the keep's skyline from the north | three: round end highest, then a step of about 2.5 m, then another of 2 m (`m75`) M | one |
-| North-east bastion's top below the battery's | 7 m (`m75`) M | 7 m |
+| Keep's crest above the lowest round tower on the south wall, against the castle's whole length | .265 (`m19`) M | .30. By one reading of picture and drawing, to the top of the wall at its right end: .33 in life, .30 in ours |
+| The same from the south-west, for the same lens | .124 (`m128`) M | not measured the same way again; to the top of the wall at its right end over the castle's length: .38 in life, .33 in ours |
+| Grand Battery's crest below the keep's, against its width | .17 (`m75`); .077 of the length (`m19`) M | .17; .080 |
+| Keep and hall front, width against the whole length | .40 (`m19`), .48 (`m128`) M | .39, .38 (read the same way, `m128` gives .375) |
+| Keep front: height of clear wall against its width | .53 (`m128`): about 25 m of wall. M | .45: a clear wall down to the upper ward |
+| Lower wall under the front, height seen against the whole length | .06 (`m19`), .08 (`m128`) M | .04, .06 |
+| First to last of the three round heads on the keep | about 23 m (`m112`) M | 26 m |
+| Windows in the south-west front | about 14 in four rows, small, white-edged (`m112`) | 16 in four rows, white-edged but for the lowest |
+| Levels in the keep's skyline from the north | three: round end highest, then a step of about 2.5 m, then another of 2 m (`m75`) M | three: 59, 56.3, then 54.6 |
+| North-east bastion's top below the battery's | 7 m (`m75`) M | 6.3 m |
 
 The heights already hold to within about 10 per cent. It is the shapes that are wrong.
 
@@ -78,24 +78,22 @@ The heights already hold to within about 10 per cent. It is the shapes that are 
 4. Bare pinkish rock breaking out between the walls, and bushes and grass on the landward slopes.
 5. The row of painted houses along the quay at its foot, and the pier's long arm.
 
-## Faults in the model, worst first
+## Faults left in the model
 
-1. **The front has no face.** From the south and west ours shows a blank wall with a second blank block set before it and a wavy line where they cross. It should be one tall plane: smooth and rounded at the west end, then the long flat part with four rows of small windows, then the slender round turret and the square tower. `m128`, `m112`, `m115`.
-2. **The keep is a ring of flat facets with even battlements, like a toy.** Its west end is a true half round. Its top is broken into three levels. Merlons are few, wide and worn; most crests from the south are plain.
-3. **The crag does not show.** In life rock breaks out in pale pinkish grey faces between the lower wall and the middle ward, under the square tower, and down the whole eastern side. Ours has a dark collar under the battery only, and there the photographs show a green bank with bushes up to the wall's foot.
-4. **The lower wall is 1.5 to 3 times too tall** on the west and south, and too regular: a continuous battlemented band. In life it is low, plain, broken by rock, and climbs and drops with the ground. Bring its foot up, not its crest down.
-5. **The middle ward is missing its layers** seen from the south-west: the ruined tower with the bell gable at the left, the long plain wall under the keep with a strip of grass above it, the garden with its low walls, the small red-roofed house.
-6. The bell gable on the battery (a small open arch with a point) stands on the skyline in every view from the west and south. Ours has none.
-7. The stray building at the foot is probably the pair of red-roofed boxes in the outer wall's lower corner. In life there is a long low red-tiled roof just inside the wall there and a two-storey house above it, both half hidden.
-8. Colour: grey-brown to pinkish rubble, white streaks down the north wall, paler dressed work on the square tower. Ours is one even pink.
-9. The two flagpoles are right: one on the battery's west corner, one on the keep.
+The faults first listed here were put right when the place was rebuilt. What is left:
 
-### Gorey Pier
+1. The keep and the battery have no published height; theirs stay estimates. The castle stands a little low for its length by the readings from the south-west.
+2. The side to the open sea follows no photograph.
+3. The bushes on the banks are not drawn, and the banks are plain grass.
+4. The ruined walls of the middle ward are three blocks and one broken wall.
+5. The white streaks down the weather side are single strips, drawn from close by only.
 
-1. The sea wall is the thing seen: tall, slightly battered, warm brown, with no pale coping line, its top level from root to bend. Ours has a bright line along both edges and slopes.
-2. The head's cabin needs its storeys told apart: brown stone below with dark red doors, white cabin above with a flat overhanging roof and a railed walk, and beside it a separate white lattice, about as high as the cabin's roof, with a red lamp (`g39`).
-3. A tall crane stands on the roadway just before the bend (`g18`, `g42`). It is on the skyline from the sea. Not dated, so check before adding it.
-4. The row of houses along the quay is a mark of the place. I did not check whether the page draws it as part of the town: if it does not, this is a larger loss than anything else about the pier. They are three and four storeys, slate roofs, dormers, tall stacks, each front its own pale colour.
+### Gorey Pier and the quay
+
+1. The page's red light burns 8 m above the sea and the lattice stands on a head 6.7 m high, so its glow sits in the middle of the lattice and not at its top. The light is in the page's own table.
+2. The crane is drawn from photographs whose dates were not found.
+3. Storeys, colours, dormers and stacks of the houses are by eye from pictures of several years, and the houses change their paint. The town drew this row before as plain blocks; the new ones clear them.
+4. The row climbs to the north with the drawn ground. In life the quay in front of it is level.
 
 ## Faults in the ground, for the ground's owner
 

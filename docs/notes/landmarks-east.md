@@ -9,7 +9,7 @@ Built from `docs/notes/landmarks-survey.md`, list B, with the kit in `tools/land
 |---|---|---|
 | Elizabeth Castle, the Hermitage and its breakwater | `east_elizabeth` | 19 houses, `landmark_1` |
 | Fort Regent | `east_regent` | 6 houses, `landmark_5` |
-| Mont Orgueil, Gorey Pier | `east_orgueil` | 8 houses, `landmark_2`; the row at the pier's root stays |
+| Mont Orgueil, Gorey Pier, Gorey quay | `east_orgueil` | 9 houses under the castle, 2 on the pier, the 13 of the quay's row, `landmark_2` |
 | St Catherine's Breakwater | `east_breakwater` | nothing was drawn; `landmark_6` |
 | Archirondel Tower, Seymour Tower | `east_seatowers` | a house each |
 | Fort Henry and eight round towers | `east_towers` | a house each, `landmark_4` |
@@ -22,9 +22,11 @@ Sources and estimates are in each module and in the pack's head. No published he
   So on a phone the embrasures and most dark windows are missing at any distance, and Mont Orgueil's battlements are large single blocks (`teeth()`); lit windows, floodlights, chimneys, paint and outlines are there.
 - **Weight.** `thrift()` drops the surface coordinates of rock, metal and glass and rounds those of grass, which about halves what these shapes weigh. The page's material uses none for rock.
 - **Crags.** Mont Orgueil and the castle's keep stand on their own rock, as the drawn ground is far too low there. Elsewhere rock is only as wide as the footing.
-- **The breakwater's lamps.** The survey says its lamps are already drawn. They are not: the lamp table has none there, and the ones it means are Gorey Pier's. The breakwater brings its own.
+- **The breakwater's lamps.** The survey says its lamps are already drawn. They are not: the lamp table has none there, and the ones it means are Gorey Pier's. The photographs show one tall post by the root and no row along the wall, so the site brings that one.
 - **The lights at the two heads** are the page's own, from `rebuild/shared/town/sealights.json`: the breakwater's mast and Gorey's low frame stand at the charted places and carry no lamp of their own.
 - **Its length** is the map's 709 m, not the 2,665 ft in print.
+- **Floodlights** stand 3 m clear of the rock round them. Nearer, one burns a patch of rock white and leaves the wall above it dark.
+- **Painted stone** is given the `render` surface: `ashlar` draws dark joints through the white and it reads as grey stone at dusk.
 - **Grouville's towers** have houses built against them in life. Only the stand-in on each tower's own outline is cleared.
 
 ## After the shore changes
@@ -36,9 +38,7 @@ Gorey Pier and the breakwater, whose feet are in the tide.
 
 - On a phone, embrasures and most dark windows are missing, as above. The phone pack is 169.8 KB of 170: a new middle or far shape needs another taken out.
 - The drawn coast beside Archirondel Tower is a straight-edged wedge of grass with trees on it. It is the ground's own, so it is for the shore work.
-- The rocks along St Catherine's Breakwater are the ground's and the rock pack's; in life the mound is mostly under water. The same goes for the bare rock at the end of Gorey Pier.
 - `towers.py` draws its full-sided near drum at the far level; these modules work round it.
-- Lamps along the breakwater show as points only from some way off. Near by they are small lit boxes and light baked on the wall.
 
 ## Cost
 

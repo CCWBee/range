@@ -39,21 +39,21 @@ python tools/landmarks/overlay.py look "St Catherine's Breakwater" --from 30,150
 `python tools/landmarks/overlay.py plan "St Catherine's Breakwater"`, picture in `out/overlay/`. This is the surest fit of the six places, as it stands alone in water.
 
 - Our plan fits at high water with a move of 2 m west and 2 m north, the map's line with 6 m east and 2 m south (M). Both are inside the error: leave it where it is.
-- Seen from above our model is about twice as wide as the bright line, because the mound below the wall is drawn dry on both sides.
+- The mound is under water now, so the line seen from above is the wall and roadway alone.
 - **There is no reef.** At both tides the pictures show clear water along both sides from about 100 m out from the root to the head. The drawn ground has a bank up to 9 m high along and beside it (7.4 m at the middle, where the surface heights give 2.1 m, which is the breakwater itself averaged with the sea) and half a dozen islets north and south of it that are not there.
 
 ## Ratios
 
 | What | In life | Ours now |
 |---|---|---|
-| Head block, height against its width | 1.1 to 1.2 (380 to 335 px at the foot, `c0`) M | .95 |
-| Head block, height | 5 to 6 m (E, by its steps and door) | 3.4 m |
-| Head block, width at the foot | 4.5 to 5.5 m (E, the same way) | 3.6 m |
-| Lattice, height against the block's | .95 to the platform, 1.1 to the top of its rail (`c0`) M | .75 |
-| Lattice, width against its height | .35 (`c0`) M | .7 at its foot, drawn to a point |
-| Top of the light above the roadway | about 12 to 13 m (E) | 9.7 m |
+| Head block, height against its width | 1.1 to 1.2 (380 to 335 px at the foot, `c0`) M | 1.07 |
+| Head block, height | 5 to 6 m (E, by its steps and door) | 4.8 m |
+| Head block, width at the foot | 4.5 to 5.5 m (E, the same way) | 4.5 m |
+| Lattice, height against the block's | .95 to the platform, 1.1 to the top of its rail (`c0`) M | .84 to the platform, 1.06 to its rail |
+| Lattice, width against its height | .35 (`c0`) M | .38 |
+| Top of the light above the roadway | about 12 to 13 m (E) | 9.8 m to the lamp: the chart gives the light 18 m above the sea and the roadway is set at 8.6 |
 | Walk above the roadway | 2.5 to 3 m (E, by people in `c4`) | 3 m |
-| Parapet above the walk | about 1.1 m (E, `c4`) | 1.35 m |
+| Parapet above the walk | about 1.1 m (E, `c4`) | 1.15 m |
 | Ramps and offsets along it | straight from the bend near the root to the head | the same |
 
 The long section is right. What needs work is what stands at the end and what lies beside it.
@@ -66,15 +66,14 @@ The long section is right. What needs work is what stands at the end and what li
 4. White rails along every edge.
 5. Clear deep water on both sides.
 
-## Faults in the model, worst first
+## Faults left in the model
 
-1. **The mound shows as rock all along both sides.** Take it below the sea. A thin broken line of rubble may show at the foot on the bay side in low water (`c10`), and square concrete blocks lie heaped at the sea side of the head only (`c12`).
-2. **The head light is too small and the wrong shape.** It is a battered block, square with rounded outer corners, in rough stone painted white, a grey coping course round the top, a plain door and a date stone; on it an open white lattice of even width with a square railed platform, aerials on one side and a small lamp with a red top. Ours is a narrow drum with four rods drawn to a point.
-3. The block stands on the ROADWAY'S level, with the walk ending against its side and steps coming down from it (`c0`). Ours stands on top of the walk.
-4. The rails are white and run along the roadway's edge, the walk's inner edge and round the head. From the air they make the pale upper line in `c20`.
-5. The wall is pinkish brown and rough above, almost black with weed in its lower half; ours is one pale grey from top to bottom.
-6. There is one tall black lamp post by the root (`c4`), and nothing in these pictures shows a row of them along the wall.
-7. The slip at the root curves out from the wall on the bay side, about as wide as the roadway (`c3`, `c13`).
+The faults first listed here were put right when the place was rebuilt. What is left:
+
+1. The long wall is straight in plan as the map has it; stores and steps in it are placed by eye, three of each kind.
+2. The rails are thin ribbons drawn from close by only, so the pale line they make from the air is not there.
+3. The heap of big blocks at the head is placed by eye.
+4. The slip is by eye: 74 m long, meeting the wall 118 m along the walk.
 
 ## Faults in the ground, for the ground's owner
 

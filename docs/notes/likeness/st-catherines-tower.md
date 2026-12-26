@@ -40,17 +40,17 @@ The map draws the tower 7.5 m across (M), which the module's note already calls 
 
 | What | In life | Ours now |
 |---|---|---|
-| Height against the width of the foot | 1.26 (450 to 356 px, `s0`, from near) M | 1.05 |
-| Width of the foot, if it is 10.8 m high | about 8.6 m (M, from the ratio) | 10.2 m |
-| Width of the head without boxes against the foot | .92 (`s0`) M | .86 |
-| Boxes, height against the tower's | .18 to .20 (`s0`) M | .24 |
-| Boxes, how far they stand out against the tower's width | .05 to .08 (`s0`) M | .10 |
+| Height against the width of the foot | 1.26 (450 to 356 px, `s0`, from near) M | 1.24 on the land side to 1.45 on the sea side, as the drawn ground falls about 2 m across it |
+| Width of the foot, if it is 10.8 m high | about 8.6 m (M, from the ratio) | 8.6 m |
+| Width of the head without boxes against the foot | .92 (`s0`) M | .92 |
+| Boxes, height against the tower's | .18 to .20 (`s0`) M | .19 |
+| Boxes, how far they stand out against the tower's width | .05 to .08 (`s0`) M | .05 |
 | Boxes | 4, a quarter turn apart (`s0`, `s1`) | 4 |
-| Rows of openings | 2 full rows, and single openings one above another in the bare strip (`s0`) | 2 |
-| Openings, width against the tower's | .07, nearly square (`s0`) M | .04, upright |
-| Middle of the painted part | faces about 125 (E, from the edge of the paint in `s0`, `s1` and `j86`) | faces about 93 |
+| Rows of openings | 2 full rows, and single openings one above another in the bare strip (`s0`) | 2, with single ones in the bare strip |
+| Openings, width against the tower's | .07, nearly square (`s0`) M | .07, nearly square |
+| Middle of the painted part | faces about 125 (E, from the edge of the paint in `s0`, `s1` and `j86`) | faces 127 |
 
-In the page our 10.8 m by 8.7 m reads 1.24 for the same reason that everything there is 1.18 taller, so the tower as drawn happens to look right in height and breadth beside itself but is 18 per cent too wide against the page's plan. See "For the lead".
+It follows the plan at .85, as everything round it does, so in the page it reads 1.18 taller for its width than this.
 
 ## Five things a local would know it by
 
@@ -60,14 +60,13 @@ In the page our 10.8 m by 8.7 m reads 1.24 for the same reason that everything t
 4. Its place at the foot of the green slope by the slip, with a low sea wall and pink shingle in front.
 5. Stout and slightly tapered.
 
-## Faults in the model, worst first
+## Faults left in the model
 
-1. **The boxes are separate cubes hung on the tower.** In life their tops are level with the parapet and their faces carry on the same stonework, bending out from the wall, with a coping running unbroken round tower and boxes. They stand out little and rest on a slab and two brackets.
-2. **The white faces too far north.** Turn it about 30 degrees towards the south, so that from the path to the south all but a strip at the left is white. The seaward figure in `TOWERS` is -80 now; about -48 would do it. The paint should also go further round, about 180 degrees (E; at least 118 can be seen in `s0`), where `round_tower` paints 116.
-3. The bare strip is warm pinkish brown granite with brick round its openings, not grey.
-4. The openings are too narrow and there are too few in the strip.
-5. The foot shows about a metre of unpainted wall under the white all round; in life the paint goes to the ground.
-6. Width: see above.
+The faults first listed here were put right when the place was rebuilt. What is left:
+
+1. The drawn ground slopes under it, so its foot is lower to the sea than in the photographs.
+2. The land side is still an estimate.
+3. The bricks round the openings in the bare strip are not drawn.
 
 ## Faults in the ground, for the ground's owner
 
@@ -75,4 +74,4 @@ None that matters at flying height. The drawn coast is within one to three squar
 
 ## For the lead
 
-Whether round towers should follow the plan at .85 or keep their own proportion is your call; it touches all eight towers in this module. Made 8.6 m wide in life they would be 7.3 m wide in the page.
+This tower and Archirondel follow the plan at .85: 8.6 m wide in life is 7.3 m in the page. The other seven round towers in `east_towers.py` were not part of this work.

@@ -51,17 +51,17 @@ python tools/landmarks/overlay.py look Archirondel --from 85,90,5 --wide 34 --si
 
 | What | In life | Ours now |
 |---|---|---|
-| Tower, height seen above the battery against the width of the foot | 1.27 (`a5`), 1.32 (`a11`) M | .85 to .89 |
-| Whole height against the foot | 1.23 (12.65 m, R, over 10.3 m, M) | 1.17, but 4 m of it is hidden |
-| Battery's width against the tower's | 2.1 (`a5`) M; 2.2 by the map | 2.1 to 2.3 |
-| Battery wall down to the rock, against the tower's height | .45 (`a5`), .40 (`a11`) M: 5 to 6 m | 3 to 4 m seen |
-| Bands from the top: red, white, red | .26, .31, .43 (`a5`) M | .30, .25, .45, with most of the lowest hidden |
-| Boxes at the top | 4, a quarter turn apart, facing about 25, 125, 215 and 305 (E, from four pictures) | 3 |
-| Boxes' height against the tower's | .22 (`a5`) M | .21 |
-| Openings seen from one side | two rows of 4 or 5, and single ones between (`a5`, `a7`) | one row of 3 or 4 |
-| Openings, width against the tower's | .09 to .10, square, deep (`a5`) M | .03 |
-| How far round the paint goes | about 180 degrees (E, from its edge in five pictures) | 116 |
-| Middle of the painted half | faces about 135, give or take 15 (E) | faces 83 |
+| Tower, height seen above the battery against the width of the foot | 1.27 (`a5`), 1.32 (`a11`) M | 1.21 |
+| Whole height against the foot | 1.23 (12.65 m, R, over 10.3 m, M) | 1.21, all of it seen |
+| Battery's width against the tower's | 2.1 (`a5`) M; 2.2 by the map | 2.4 |
+| Battery wall down to the rock, against the tower's height | .45 (`a5`), .40 (`a11`) M: 5 to 6 m | .48 |
+| Bands from the top: red, white, red | .26, .31, .43 (`a5`) M | .26, .31, .43 |
+| Boxes at the top | 4, a quarter turn apart, facing about 25, 125, 215 and 305 (E, from four pictures) | 4, at 28, 118, 208 and 298 |
+| Boxes' height against the tower's | .22 (`a5`) M | .22 |
+| Openings seen from one side | two rows of 4 or 5, and single ones between (`a5`, `a7`) | two rows of 4 or 5, and single ones between |
+| Openings, width against the tower's | .09 to .10, square, deep (`a5`) M | .08 |
+| How far round the paint goes | about 180 degrees (E, from its edge in five pictures) | 180 |
+| Middle of the painted half | faces about 135, give or take 15 (E) | faces 135 |
 
 ## Five things a local would know it by
 
@@ -71,14 +71,13 @@ python tools/landmarks/overlay.py look Archirondel --from 85,90,5 --wide 34 --si
 4. The bare grey-brown back with its rows of square openings.
 5. The pale steps up through the battery wall from the beach.
 
-## Faults in the model, worst first
+## Faults left in the model
 
-1. **The tower is sunk 4 m into its battery**, so a third of it is lost and it looks like a pill box. Its foot should stand level with the battery's top, which puts the tower's head about 4 m higher: near 20 m above the sea if the battery stays at 7.4 m (E).
-2. **The paint faces too far north.** From the south, where most people see it, ours shows a sliver of colour. Turn it about 50 degrees towards the south: `SEAWARD` about -40 in place of -90. It also has to go half way round: `round_tower` paints only 116 degrees.
-3. **It needs four boxes, joined to the head.** They are level with the parapet and share its coping, and the red band covers those on the painted side.
-4. Openings: two rows, three times as wide, square.
-5. The battery should reach a further 2 m to the east, with a wall 5 to 6 m high in large coursed brown blocks, a flat stone top, a gap with steps on the south side and a small raised block with a railing by the tower's door.
-6. The rock is a smooth grey cone. It should be a low jagged spread of dark rock running south-east and east for 40 to 60 m, brown with weed below, orange with lichen above.
+The faults first listed here were put right when the place was rebuilt. What is left:
+
+1. The battery is one smooth round wall; in the photographs its big brown blocks and flat stone top read more strongly.
+2. The rock at its foot is a small skirt. The wide spread of dark rock to the south and east is the ground's.
+3. The orange lichen above the weed line is not drawn.
 
 ## Faults in the ground, for the ground's owner
 
