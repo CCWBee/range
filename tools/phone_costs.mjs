@@ -1,8 +1,10 @@
-// Where the phone level's time and memory go. Opens the picture in headless Chrome at a phone's size and writes report.json.
-//   node tools/phone_costs.mjs --out out/NAME [--card "GTX 1660"] [--do counts,times,bytes,blocks] [--angle d3d11|swiftshader]
+// Where a level's time and memory go. Opens the picture in headless Chrome, at a phone's size or with --tier desktop at 1920 x 1080, and writes report.json.
+// The game's own page, with its fight, script, litter and idle work, is tools/game_costs.mjs.
+//   node tools/phone_costs.mjs --out out/NAME [--card "GTX 1660"] [--tier phone|desktop] [--do counts,paced,over,times,split,script,bytes,blocks] [--angle d3d11|swiftshader]
 //     [--poses takeoff,landing] [--count 60] [--rounds 3] [--pause 4] [--only "clouds off;glow off"] [--query "&x=1"] [--width 932 --height 430 --dsf 3]
 // counts: calls, triangles, passes, programs, memory, bytes and stalls, with every drawing call watched, so no times are taken there.
-// times: the whole frame, each part off or halved, the frame cut into its stretches, and the page's own script.
+// times: the whole frame and each part off or halved, by the card's own timer, over a view that moves (--still holds it). split: the frame cut into its
+// stretches. paced: sixty frames a second, each waited for, which is what a budget for the page is set in. over: how often each part is drawn over. script: a minute's flight.
 // bytes: what the full level fetches, for comparison. blocks: packs the ground into blocks and compares it with the plain picture;
 // a software card takes ETC2, which most desktop cards do not. With --card, nothing is timed on any other graphics card.
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,7 +18,7 @@ import { watch, poses as all } from './phone_costs_page.js';
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(root, arg('--out', 'out/phone')); mkdirSync(out, { recursive: true });
-const jobs = arg('--do', 'counts,times,bytes').split(','), angle = arg('--angle', 'd3d11'), card = arg('--card'), width = +arg('--width', 932), height = +arg('--height', 430), dense = +arg('--dsf', 3);
+const jobs = arg('--do', 'counts,times,split,script,bytes').split(','), tier = arg('--tier', 'phone'), big = tier === 'desktop', angle = arg('--angle', 'd3d11'), card = arg('--card'), width = +arg('--width', big ? 1920 : 932), height = +arg('--height', big ? 1080 : 430), dense = +arg('--dsf', big ? 1 : 3);
 const poses = all.filter((p) => !arg('--poses') || arg('--poses').split(',').includes(p));
 
 // ---- the server ----
@@ -57,6 +59,12 @@ ws.onmessage = (ev) => {
   if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 900));
 };
 const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+
+// Another card is told at once, before anything is loaded.
+if (card) {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }), { result } = await send('Runtime.evaluate', { expression: "(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g&&g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'no graphics card'})()", returnByValue: true }, sessionId); await send('Target.closeTarget', { targetId });
+  if (!String(result.value).includes(card)) { console.log(`NOT TIMED: this is for ${card} and here is ${result.value}`); ws.close(); child.kill(); server.close(); process.exit(3); }
+}
 
 const report = { size: [width, height, dense], logs, lost }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); let failed = false;
 const jpg = (name, url) => writeFileSync(path.join(out, name.replace(/[^a-z0-9.-]+/gi, '-') + '.jpg'), Buffer.from(url.split(',')[1], 'base64'));
@@ -101,7 +109,7 @@ async function processes() {
 
 // The card's own clock and load, as its driver gives them, through the whole run.
 let clocks = null; const beats = [];
-if (jobs.includes('times')) {
+if (['times', 'paced', 'split'].some((j) => jobs.includes(j))) {
   clocks = spawn('nvidia-smi', ['--query-gpu=clocks.gr,clocks.mem,pstate,utilization.gpu,temperature.gpu,memory.used', '--format=csv,noheader,nounits', '-lms', '1000']); clocks.on('error', () => { clocks = null; });
   let rest = ''; clocks.stdout.on('data', (d) => { const lines = (rest + d).split('\n'); rest = lines.pop(); for (const l of lines) if (l.trim()) beats.push([Date.now(), ...l.split(',').map((v) => v.trim())]); });
 }
@@ -113,41 +121,47 @@ const clocked = (from) => {
 
 // ---- the jobs ----
 if (jobs.includes('counts')) await attempt('counts', async () => {
-  const p = await page('phone', { watched: true }), { run, ask } = p;
+  const p = await page(tier, { watched: true }), { run, ask } = p;
   report.phone = p.load; report.gpu = p.load.gpu; report.found = await run('costs.found'); report.atReady = await run('costs.memory()'); report.programsAtReady = await run('[watched.programs,watched.made]'); save();
   console.log('phone page', JSON.stringify({ first: p.load.first, ready: p.load.ready, gpu: p.load.gpu, found: report.found }));
   report.limits = await run('({extensions:slice.renderer.getContext().getSupportedExtensions(),squeeze:slice.land.squeeze&&slice.land.squeeze.format})');
   report.counts = [];
   for (const n of poses) await attempt('counts ' + n, async () => {
     const c = await run(`costs.counts('${n}')`); report.counts.push(c); jpg('pose-' + n, await run("slice.grab('image/jpeg',.9)"));
-    console.log('counts', n, JSON.stringify({ held: c.held, calls: c.calls, triangles: c.triangles, passes: c.passes.length, programs: c.programs, tex: c.textureMB, rb: c.renderbufferMB, buf: c.bufferMB }));
+    console.log('counts', n, JSON.stringify({ by: c.by, api: c.apiTotal, held: c.held, calls: c.calls, triangles: c.triangles, passes: c.passes.length, programs: c.programs, tex: c.textureMB, rb: c.renderbufferMB, buf: c.bufferMB }));
   });
   await ask('HeapProfiler.enable'); await ask('HeapProfiler.collectGarbage'); report.heap = await ask('Runtime.getHeapUsage'); report.processes = await processes(); save();
+  { const m = await run('costs.memory()'); console.log('named', JSON.stringify(m.named)); console.log('shapes', JSON.stringify(m.shapes)); console.log('images', JSON.stringify(m.images)); console.log('passes', JSON.stringify(report.counts[0]?.passes)); }
   if (process.argv.includes('--no-flight')) { report.slow = await run('watched.slow'); await p.close(); return; }
   const before = await run('[watched.made,Math.round(performance.now())]'), flown = await run("slice.fly(60,{path:'plain'})");
   report.flown = { made: await run('watched.made') - before[0], from: before[1], ...(await run('({peakMB:+(watched.peak/1048576).toFixed(1),programs:watched.programs})')), frames: flown.frames, over50: flown.over50 };
   report.slow = await run('watched.slow'); report.afterFlight = await run('costs.memory()'); report.processesAfter = await processes(); await p.close();
 });
 
-if (jobs.includes('times')) await attempt('times', async () => {
-  const p = await page('phone'), { run, ask } = p; report.gpu = p.load.gpu;
+if (['times', 'paced', 'over', 'split', 'script'].some((j) => jobs.includes(j))) await attempt('times', async () => {
+  const p = await page(tier), { run, ask } = p; report.gpu = p.load.gpu;
   if (card && !String(p.load.gpu).includes(card)) throw new Error(`these times are for ${card} only and this is ${p.load.gpu}`);
   report.plainLoad = { first: p.load.first, ready: p.load.ready }; report.timer = await run('costs.clock');
-  report.steps = await run("(async()=>{await costs.hold('landing');const r=await costs.frames(60);return r.gpu.slice(0,40)})()");
+  if (jobs.includes('times')) report.steps = await run("(async()=>{await costs.hold('landing');const r=await costs.frames(60);return r.gpu.slice(0,40)})()");
   report.times = []; report.split = []; report.held = [];
+  if (process.argv.includes('--still')) await run('slice.still=true');
+  report.paced = []; report.overdraw = []; if (jobs.includes('paced')) await attempt('floor', async () => { report.floor = await run('slice.blank(240)'); delete report.floor.slow; console.log('floor', JSON.stringify(report.floor)); });
+  if (jobs.includes('paced')) for (let k = 0; k < 2; k++) for (const n of k ? [...poses].reverse() : poses) await attempt('paced ' + n, async () => { const from = Date.now(), r = await run(`costs.paced('${n}')`); r.card = clocked(from); report.paced.push(r); console.log('paced', JSON.stringify(r)); });
   for (const n of poses) {
+    if (jobs.includes('over')) await attempt('over ' + n, async () => { const r = await run(`costs.overdraw('${n}')`); report.overdraw.push(r); jpg('over-' + n, await run("slice.grab('image/jpeg',.85)")); console.log('over', JSON.stringify(r)); });
     const from = Date.now(), shots = ['takeoff', 'coast-low'].includes(n), only = arg('--only');
-    await attempt('times ' + n, async () => {
+    if (jobs.includes('times')) await attempt('times ' + n, async () => {
       await run('window.shots={}');
-      const r = await run(`costs.costs('${n}',{count:${+arg('--count', 60)},rounds:${+arg('--rounds', 3)},pause:${+arg('--pause', 4)},only:${JSON.stringify(only ? only.split(';') : null)},seen:${shots ? "(k)=>{shots[k]=slice.grab('image/jpeg',.8)}" : 'null'}})`);
+      const r = await run(`costs.costs('${n}',{count:${+arg('--count', 60)},rounds:${+arg('--rounds', 3)},warm:${+arg('--warm', 16)},pause:${+arg('--pause', 4)},only:${JSON.stringify(only ? only.split(';') : null)},seen:${shots ? "(k)=>{shots[k]=slice.grab('image/jpeg',.8)}" : 'null'}})`);
       r.card = clocked(from); report.times.push(r); console.log('times', n, JSON.stringify({ whole: r.whole, drift: r.drift, card: r.card, same: r.sameCounts }));
       for (const k in r.rows) console.log('  ', k, JSON.stringify([r.rows[k].saves, r.rows[k].between, r.rows[k].gpu]));
       if (shots) for (const k of await run('Object.keys(shots)')) jpg(`${n}--${k}`, await run(`shots[${JSON.stringify(k)}]`));
     });
-    await attempt('split ' + n, async () => { report.split.push(await run(`costs.split('${n}')`)); console.log('split', JSON.stringify(report.split.at(-1))); });
+    if (jobs.includes('split')) await attempt('split ' + n, async () => { report.split.push(await run(`costs.split('${n}')`)); console.log('split', JSON.stringify(report.split.at(-1))); });
     // The same view at the page's own pace, sixty a second, as the older tables have it.
-    if (['takeoff', 'landing', 'coast-low', 'cloud'].includes(n)) await attempt('held ' + n, async () => { const h = await run(`slice.hold('${n}',240)`); delete h.slow; report.held.push(h); });
+    if (jobs.includes('held') && ['takeoff', 'landing', 'coast-low', 'cloud'].includes(n)) await attempt('held ' + n, async () => { const h = await run(`slice.hold('${n}',240)`); delete h.slow; report.held.push(h); });
   }
+  if (!jobs.includes('script')) { await p.close(); return; }
   await ask('Profiler.enable'); await ask('Profiler.setSamplingInterval', { interval: 200 }); await ask('Profiler.start');
   const f = await run("slice.fly(30,{path:'plain'})"), { profile: seen } = await ask('Profiler.stop'), by = {}, names = new Map(seen.nodes.map((n) => [n.id, n.callFrame]));
   seen.samples.forEach((s, i) => { const c = names.get(s), k = `${c.functionName || '(unnamed)'} ${c.url.split('/').slice(-2).join('/')}:${c.lineNumber + 1}`; by[k] = (by[k] || 0) + seen.timeDeltas[i] / 1000; });

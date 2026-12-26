@@ -3,6 +3,8 @@
 //   const p = await openGame({ phone, angle }); await p.run('range.renderOnce(1/60)'); await p.shot('out/a.jpg', 'code'); await p.close();
 // With `live` the page is left running for a tool that plays it: `p.send` gives real input, and `rewrite(path, text)` may change a
 // script on its way to the page, to show that a check fails on a broken game.
+// `size` is the page's size in place of the usual one, `before` a script run ahead of the page's own, `flags` more switches for the browser and
+// `dropped` some to leave out; `p.browser` speaks to the browser and not to the page. With `card` it stops at once on any other graphics card.
 // `over` is a folder in the tree whose files are served in place of the ones of the same name, so that two versions are compared.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -14,8 +16,8 @@ import { gzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null } = {}) {
-  const size = phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
+export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, size: asked = null, before = null, flags = [], dropped = [], card = null } = {}) {
+  const size = asked ? { dsf: 1, ...asked } : phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
   const server = createServer((q, r) => {
     let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) { p = old; swapped++; } if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
     const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (rewrite && ext === '.js') body = Buffer.from(rewrite(path.relative(root, p).split(path.sep).join('/'), body.toString('utf8'))); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
@@ -28,7 +30,7 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
     const profile = mkdtempSync(path.join(tmpdir(), 'fight-')); exited = null;
     // A new profile makes Chrome try one logon with an empty password; ten of those lock the Windows account. This skips it.
     writeFileSync(path.join(profile, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: '90000000000000000' } }));
-    child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.width},${size.height}`, '--no-first-run', '--no-default-browser-check', '--no-proxy-server', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--ignore-gpu-blocklist', '--enable-webgl', '--mute-audio', ...GL, 'about:blank'], { stdio: 'ignore' });
+    child = spawn(chromePath(), ['--headless=new', '--hide-scrollbars', '--force-color-profile=srgb', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.width},${size.height}`, '--no-first-run', '--no-default-browser-check', '--no-proxy-server', '--disable-background-networking', '--disable-sync', '--disable-renderer-backgrounding', '--ignore-gpu-blocklist', '--enable-webgl', '--mute-audio', ...GL, ...flags, 'about:blank'].filter((f) => !dropped.includes(f)), { stdio: 'ignore' });
     child.on('exit', (c) => { exited = c; });
     for (const stop = Date.now() + 90000; Date.now() < stop && !address && exited === null;) { try { const l = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); if (l[1]) address = `ws://127.0.0.1:${l[0].trim()}${l[1].trim()}`; } catch { /* not written yet */ } await sleep(100); }
     if (!address) await sleep(5000);
@@ -43,12 +45,15 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
     if (m.method === 'Page.javascriptDialogOpening') { logs.push('error: the page asked before leaving'); send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); }
   };
   const send = (method, params = {}) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params, sessionId: session })); });
+  const browser = (method, params = {}) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); ws.send(JSON.stringify({ id: n, method, params })); });
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' }); session = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId; for (const d of ['Page', 'Runtime']) await send(`${d}.enable`);
   await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.dsf, mobile: phone, ...(live && phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) });
   if (live) { await send('Log.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true }); if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
+  if (before) await send('Page.addScriptToEvaluateOnNewDocument', { source: before });
   const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const close = async () => { try { ws.close(); } catch { /* gone */ } spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(1500); server.close(); };
   const until = async (expression, seconds) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression).catch(() => false)) return true; await sleep(250); } return false; };
+  if (card) { const has = await run("(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g&&g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'no graphics card'})()"); if (!String(has).includes(card)) { await close(); console.log(`NOT TIMED: this is for ${card} and here is ${has}`); process.exit(3); } }
   let there = false; for (let k = 0; k < 6 && !there; k++) { await Promise.race([send('Page.navigate', { url: k % 2 ? page.replace('127.0.0.1', 'localhost') : page }), sleep(40000)]); there = await until("!!document.getElementById('start')", 25); }
   if (!there || !await until("!!window.range&&!document.getElementById('start').disabled", 420)) { const said = logs.slice(0, 6).join('\n'), text = await run('document.body.innerText.slice(0,300)').catch(() => ''); await close(); throw new Error(`the page did not load\n${text}\n${said}`); }
   if (over && !swapped) { await close(); throw new Error('nothing was served from ' + over); }
@@ -56,5 +61,5 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
   // The frame just drawn, taken before the browser clears it: `code` must end with a drawn frame.
   const shot = async (file, code) => { const [value, data] = await run(`(()=>{const v=(${code});return [v,range.renderer.domElement.toDataURL('image/jpeg',.92)]})()`); writeFileSync(file, Buffer.from(data.split(',')[1], 'base64')); return value; };
   const gpu = await run('(()=>{const g=range.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):""})()');
-  return { run, shot, close, send, size, logs, missing, bytes, gpu, root };
+  return { run, shot, close, send, browser, target: targetId, size, logs, missing, bytes, gpu, root };
 }
