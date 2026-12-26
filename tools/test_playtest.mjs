@@ -76,6 +76,7 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   assert.equal(s.errors.length, 1); assert.equal(s.errors[0].text, 'Fault at main.js:10:5'); assert.equal(s.ready.gpu, 'Pretended chip'); assert(calls.includes(14.5) && calls.includes(true));
   // Out of sight for a minute is not a picture that took a minute.
   r.shown = -1; r.clear(); fly(1, 60000); fly(5); r.close(); assert.equal(r.rows.at(-1).most, 33);
+  const { work, ...unworked } = s.rows[1], blind = pageOf({ ...s, rows: [...s.rows, { ...unworked, s: 'lost', t: s.rows.at(-1).t + 5, sum: 0, n: 1 }] }); assert(!/undefined|NaN|null|Infinity/.test(blind));
   const page = pageOf(s); assert(page.includes('at Elizabeth Castle') && page.includes('MIG-15') && page.includes('180 ms') && !/undefined|NaN|\[object/.test(page)); const evil = { ...s, errors: [{ t: 1, text: '</script><img src=x onerror=alert(1)>' }] }; assert(!pageOf(evil).includes('<img')); pass('a pretended flight is written down as it went, and becomes a page', { events: s.events.length, rows: s.rows.length });
 
   // Failed sending: kept, sent again as it was, and nothing reaches the game.

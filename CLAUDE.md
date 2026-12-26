@@ -466,6 +466,8 @@ no pill labels, no decorative dots, no emoji icons.
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in
   `src/view.js` resolves at once while `document.hidden`. The check: load the bundle in the
   automation tab and read `range.bootTimes` within seconds, not minutes.
+- `wrangler dev` answering 503 to a good request: the one before it had its body cut off while still being sent, and the next on that connection is lost with it. `deploy/playtest/worker.js` reads a body that is a little too long to its end
+  before refusing it. The check: the first line of `node tools/qa_playtest.mjs --parts refuse`, where the request after the long ones must get 403.
 - A `#define` spliced into a shader through a template string must start on a line of its own: the
   phone's `SPRITE_LO` first landed after `uniform vec3 tint;` and the smoke shader failed to compile.
   The boot's warm-up compiles every program, hidden sprite pools included, so this now shows as a

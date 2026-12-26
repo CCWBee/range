@@ -157,7 +157,7 @@ a number made afresh at each load. The tab keeps the last one for half an hour, 
 name or place is kept. The network address is used for one minute to count requests and is written nowhere of ours; Cloudflare itself sees it, as for any site.
 
 **Limits.** 16 kB a record, 30 records a minute from one address (Cloudflare counts this at each of its places, so it is not exact), 12 MB a day over everybody, 1,500 records a session.
-Records older than 30 days are deleted at 3:17am UTC each day. D1 also keeps its own restore history, 7 days on the free plan and 30 on the paid one, so a deleted record can be brought
+Records older than 30 days are deleted at 3:17am UTC each day. D1 is understood to keep its own restore history (7 days on the free plan and 30 on the paid one; check before relying on it), so a deleted record can be brought
 back by the account's owner for that long. Requests to it count towards the account's daily Worker allowance.
 
 **Put it up**, logged into Cloudflare, once the owner has said yes:
@@ -168,13 +168,13 @@ npx wrangler deploy --cwd deploy/playtest
 npx wrangler d1 migrations apply range-playtest --remote --cwd deploy/playtest
 ```
 
-The first deploy makes the database. Until the third line has run, records are refused and the page keeps them and tries again. Then open it, fly for a minute, and read the session.
+Not yet tried on the account: that the first deploy makes the database, and that the third line finds it by name; if either fails, make it with `npx wrangler d1 create range-playtest` and put its id in `wrangler.toml`. Until the third line has run, records are refused and the page keeps them and tries again. Then open it, fly for a minute, and read the session.
 
 **Read it**: `node tools/playtest.mjs list`, then `node tools/playtest.mjs page SESSION`, which writes one page to `out/playtest/`. Nothing at the address can be read; this goes through
 the Cloudflare login on this machine.
 
 **Take it down**, one command: `node tools/playtest.mjs down --yes`. It deletes the address and then every record. Deleting the Worker alone would leave the records with
-nothing to delete them after 30 days. A page still open then stops recording and plays on.
+nothing to delete them after 30 days. A page still open then stops recording and plays on. Tried only against stand-ins, never on the account.
 
 **Check it**, through the compute oracle: `node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out out/ptqa` serves it with `wrangler dev`, refuses bad, oversized and too
 frequent records, flies the sortie at phone size, holds what was recorded against what the page was seen to do, ends a page, weighs the recorder and cuts the line.
