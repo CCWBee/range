@@ -13,6 +13,21 @@ the wait before a refused tile or pavement page is asked for again (`rebuild/pic
 
 **Next:** the owner's yes and the choices listed with it; then the steps in `MAINTENANCE.md`.
 
+### The test address and its recorder, prepared and not live
+
+Items 3 and 4 of `docs/specs/2026-12-26-release.md`, 26 December 2026. What it is, its limits and the commands: `MAINTENANCE.md`, "The test address and its recorder". All of it is the agent's working choice until the owner says yes.
+Nothing under `src`, `rebuild/picture`, `rebuild/game` or `deploy/site` changed, and the live build is byte for byte what it was (`d5dbf5d7779c`).
+
+- Node chain, all PASS, at `be05851` (oracle `1226-221440-3e21`). The recorder and the page script changed slightly after; `tools/test_playtest.mjs` passes on the last version, the whole chain was not run again.
+- Phone sortie of 12.7 minutes against `wrangler dev` on the laptop's Iris Xe (`1226-221438-030b`): 20,005 pictures recorded against 20,004 seen apart from the recorder, over 150 windows; every shot, hit, kill, crash, take-off and landing matched.
+  That run first failed the match on two windows, one older than the watch and one that ended after it; they are now left out, and the match was worked out again from the same data, not from a new flight. The laptop drew 28 a second,
+  the sortie's own check on the first take-off failed there (348 ms), and stops near 500 ms in the page may be the sortie taking its pictures.
+- Cost: about 4 kB and 4 posts a minute; 3 microseconds a frame and at most 0.5 ms in one go. With and without it, the time to draw differed by less than the noise, but the noise on that laptop is 3 to 15 ms.
+- Refusals, the 30-day sweep, a page the browser ended, and the server gone and back: PASS (`1226-221438-030b`, `1226-225846-ac59`).
+- Not tried: the real address, its database, limits, schedule and take-down, and a real iPhone.
+
+**Next:** the owner's yes to the address and the wording; then the three commands in `MAINTENANCE.md`.
+
 ### Rebuilt flight performance · perf/rebuilt-flight
 
 Based on `rebuild/notes` at `35a7e7f`. The rebuilt picture overlaps independent loads and driver work, and groups uploads. All 41 desktop and 39 phone material kinds still warm before entry. No change to flight, resolution, scene detail or the published page. The terrain reuses visited branches. Pavement levels share mip generation across incoming pages and respond to a turn in place. I restored the original cloud code, game loading order and full real-frame warm-up after trials with mixed frame times.
