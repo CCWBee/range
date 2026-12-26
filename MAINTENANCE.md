@@ -134,7 +134,7 @@ video's ranges, the 404s and the refusals; `--pages` leaves the game's own files
   deleted a version over 30 days old, so do not count on a rollback for this.)
 
 After either, and after any release, a page already open may ask for a file the version now live does not have. That ground stays coarse until
-the page is reloaded; a miss is never cached.
+the page is reloaded; a miss is never cached, and the page waits longer each time before it asks again.
 
 **What is different for a visitor.** `/`, `/index.html` and `/mobile.html` open the new game, `/mobile.html` always at the phone's level and the
 others by the device; `?tier=desktop` or `?tier=phone` chooses, and the older `?desktop=1` still works. `/RANGE.zip` is a 404: the new game has

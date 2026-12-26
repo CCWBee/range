@@ -1,13 +1,14 @@
 // The pavement map: a picture of the whole field at 80 cm, and pages of 50 by 100 m at 20 and 10 cm that are
 // brought in round the eye as layers of two pairs of texture arrays.
 import * as THREE from '../../vendor/three.module.js';
+import { Refused } from './refused.js';
 
 const WIDE = 2, TALL = 4, EACH = WIDE * TALL;
 
 export class Paving {
   // `near` and `mid` are how many pages of 10 cm and 20 cm are held at once.
   constructor(base, { near = 5, mid = 12, half = false } = {}) {
-    Object.assign(this, { base, half }); this.active = 0; this.ready = []; this.bytes = 0; this.missing = 0; this.eye = new THREE.Vector3(1e9, 0, 0); this.ahead = new THREE.Vector2(); this.generation = 0;
+    Object.assign(this, { base, half }); this.active = 0; this.ready = []; this.bytes = 0; this.missing = 0; this.eye = new THREE.Vector3(1e9, 0, 0); this.ahead = new THREE.Vector2(); this.generation = 0; this.refused = new Refused();
     this.sets = [[10, near], [20, mid]].filter(([, n]) => n).map(([size, slots]) => ({ size, slots: Array.from({ length: slots }, () => ({ key: null, here: false, used: 0 })) }));
   }
 
@@ -57,10 +58,10 @@ export class Paving {
         const sheet = await createImageBitmap(await fetch(`${this.base}pave/${set.size}/${c}_${r}.${n}.webp`).then((q) => { if (!q.ok) throw new Error(`status ${q.status}`); return q.blob(); }), plain);
         const parts = await Promise.all(Array.from({ length: EACH }, (_, i) => createImageBitmap(sheet, (i % WIDE) * side, Math.floor(i / WIDE) * side, side, side, plain))); sheet.close(); return parts;
       }));
-      if (generation === this.generation && slot.key === k) this.ready.push({ set, slot, cells }); else cells.flat().forEach((b) => b.close());
+      if (generation === this.generation && slot.key === k) { this.ready.push({ set, slot, cells }); this.refused.came(`${set.size}/${k}`); } else cells.flat().forEach((b) => b.close());
     } catch (error) {
       if (generation !== this.generation) return;
-      slot.key = null; this.failed = (this.failed || 0) + 1; if (this.failed < 4) console.warn('pavement', k, error.message);
+      slot.key = null; this.refused.add(`${set.size}/${k}`); this.failed = (this.failed || 0) + 1; if (this.failed < 4) console.warn('pavement', k, error.message);
     } finally { this.active--; }
   }
 
@@ -115,7 +116,7 @@ export class Paving {
     for (const s of this.sets) {
       const want = near.slice(0, s.slots.length).filter(q => q.distance < (s.size === 10 ? 190 : 620)).map(q => q.k), has = new Set(s.slots.map(q => q.key));
       for (const k of want) {
-        if (has.has(k)) continue; if (this.active >= 3) { this.missing++; continue; }
+        if (has.has(k) || this.refused.waits(`${s.size}/${k}`)) continue; if (this.active >= 3) { this.missing++; continue; }
         const slot = s.slots.find((q) => q.key === null) || s.slots.find((q) => q.here && !want.includes(q.key)); if (!slot) { this.missing++; continue; }
         this.bring(s, slot, k); changed = true;
       }

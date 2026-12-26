@@ -2,6 +2,7 @@
 // view needs them. A tile stays on screen until every tile that replaces it has arrived.
 import * as THREE from '../../vendor/three.module.js';
 import { GRANITE, SHORE, material } from './glsl.js';
+import { Refused } from './refused.js';
 
 const N = 65, X0 = -7000, Z0 = -14000, SPAN = 20000;
 
@@ -153,7 +154,7 @@ export class Land {
   constructor(scene, base, { deepest = 7, keep = 190, coarse = false, detail = 1, round = 900 } = {}) {
     Object.assign(this, { base, deepest, keep, coarse, detail, round });
     this.group = new THREE.Group(); scene.add(this.group);
-    this.tiles = new Map(); this.active = 0; this.ready = []; this.spare = []; this.dropped = 0; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1;
+    this.tiles = new Map(); this.active = 0; this.ready = []; this.spare = []; this.dropped = 0; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1; this.refused = new Refused();
     const position = new Float32Array((N * N + 4 * N) * 3), edge = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 3; position[k] = i / (N - 1); position[k + 2] = j / (N - 1); }
     for (let i = 0; i < N; i++) edge.push(i);
@@ -198,7 +199,7 @@ export class Land {
 
   // Which tiles this view wants, and which it can draw now.
   choose(eye) {
-    const want = [], draw = [];
+    const want = [], draw = []; this.waiting = 0;
     const visit = (node) => {
       const { L, i, j, key, x, z, s, lo, hi } = node;
       const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
@@ -213,7 +214,7 @@ export class Land {
         }
       }
       if (tile) tile.used = this.frame;
-      else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
+      else if (this.refused.waits(key)) { if (!this.refused.lost(key)) this.waiting++; } else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
       if (split && node.children.length) {
         const mark = draw.length; let all = true;
         for (const child of node.children) if (!visit(child)) all = false;
@@ -247,9 +248,9 @@ export class Land {
         for (let i = 1; i < N; i++) { v = (v + d[j * N + i]) & 65535; h[j * N + i] = v / 256 - 100; }
       }
       this.edge.forEach((e, q) => { h[N * N + q] = h[e] - drop; });
-      this.ready.push({ tile, h, image, L });
+      this.ready.push({ tile, h, image, L }); this.refused.came(key);
     } catch (error) {
-      this.lastView = null; this.tiles.delete(key); this.failed = (this.failed || 0) + 1;
+      this.lastView = null; this.tiles.delete(key); this.refused.add(key); this.failed = (this.failed || 0) + 1;
       if (this.failed < 4) console.warn('tile', key, error.message);
     }
     this.active--;
@@ -300,7 +301,7 @@ export class Land {
     for (const [key] of want) { if (this.active >= 10) break; if (!this.tiles.has(key)) this.fetchTile(key); }
     for (const t of this.drawn || []) if (t.mesh) t.mesh.visible = false;
     for (const t of draw) t.mesh.visible = true;
-    this.drawn = draw; this.missing = want.length;
+    this.drawn = draw; this.missing = want.length + this.waiting;
     if (this.frame % 6 === 0) this.trim(60);
   }
 
