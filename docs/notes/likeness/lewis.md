@@ -1,0 +1,48 @@
+# Lewis Tower
+
+R read, M measured, E estimated. Widths are real metres; plan sizes are drawn at .85. Photographs are on `https://commons.wikimedia.org/wiki/File:` plus the name. Module: `tools/landmarks/sites/martellos.py`.
+
+## Photographs
+
+| Side | Name | What it shows |
+|---|---|---|
+| Inland end | `Lewis Tower 1.JPG` | garage front with red doors, stair, red door above |
+| South | `Lewis Tower St Ouen's Bay Jersey with German Occupation additions.jpg` | garage along its side, door with a name stone, one window |
+| Seaward | `Lewis Tower au nord-ouest de Jersey (août 2019).JPG` | plain drum, one shuttered opening, chimney block |
+| Seaward, another | `Jersey Lewis Tower.jpg` | two red shutters, stair, garage's end |
+| Air | `Lewis's Tower - Exterior Ariel.jpg` | open roof well with a very thick wall round it |
+
+Record: https://www.gov.je/citizen/Planning/Pages/HistoricEnvironmentDetail.aspx?r=OU0092
+
+## Plan and heights
+
+The outline (257002697), tower and garage together, is 18.2 by 11.0 m, and ours lies on it; no offset. Held surface 8.2 m, drawn ground 4.6 m; the first is raised by the tower and dunes.
+
+## Ratios (width at the foot = 1)
+
+| | Photographs | Ours now |
+|---|---|---|
+| Height | .87 (R, 33 ft to 38 ft); .74 to .80 seen above the turf (M) | .86 |
+| Head to foot | .90 to .92 (M) | .925, .94 across the ring |
+| Openings' centre, from the top | .65 to .70 (M) | .60 |
+| Garage, width | .45 to .5 (M, a little enlarged by nearness) | .29 as set (3.4 plan) |
+| Garage, height | .35 (M) | .35 with its roof |
+| Garage, length beyond the tower | .6 (M, map) | .6 |
+
+## What a local knows it by
+
+1. The red doors and shutters.
+2. The arched concrete garage stuck to its side.
+3. The open stair to the first-floor door.
+4. The rough drum, narrower and taller than Kempt.
+5. The little chimney block on the rim.
+
+## Faults in order
+
+1. The garage has a hipped roof like a shed. It is one concrete barrel with a flat-arched top and front, about 5 m wide and 3.5 m high, with double red doors filling two thirds of the front.
+2. No red anywhere: the first-floor door faces inland beside the garage, two or three small shuttered openings elsewhere.
+3. The stair: a straight timber or metal flight with a rail up to that door.
+4. The proud pale ring: take it out. The wall runs up to a thin flush coping.
+5. The roof: an open well about half the tower's width inside a very thick parapet, with a chimney block on the rim. It shows from the air.
+6. Turf should lap the foot by about 1 m on the seaward side, which the photographs' lower ratio comes from (E).
+7. Stone: mixed brown, grey and rust blocks.
