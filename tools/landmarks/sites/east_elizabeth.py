@@ -20,7 +20,7 @@ OLD = [('rubble', (.37, .315, .265)), ('rubble', (.325, .29, .255))]
 CAP, STACK, POT = ('rubble', (.47, .43, .37)), ('render', (.255, .225, .195)), ('tile', (.46, .33, .22))
 BRICK, SLATES = ('ashlar', (.345, .155, .105)), ('slate', (.125, .125, .125))
 GRAVEL, STAINED = ('render', (.33, .265, .18)), ('concrete', (.235, .215, .185))
-CRAG, RED_CRAG, SEA_ROCK = (.60, .50, .43), (.74, .47, .36), (.56, .52, .46)
+CRAG, RED_CRAG, SEA_ROCK = (.70, .55, .44), (.74, .47, .36), (.56, .52, .46)
 
 
 def tint(parts, colour):
@@ -255,7 +255,7 @@ def castle():
     range_of(s, mapped(193299238), b, 13.0, 2.6, 'granite', SLATES, stacks=2, rows=(9.3,), lit=(.4,), seed=7, white=True)
 
     # ---- the crag. The top of the rock at the wall's foot, read all the way round; it stands almost to the keep's crest beside the tower.
-    ROUND = np.array([(99, 72, 19.5), (92, 80, 23), (87, 89, 25.5), (87, 97, 27), (90, 105, 22.5), (96, 112, 17.5), (102, 120, 19), (103, 133, 18.5), (113, 139, 18), (126, 137, 17),
+    ROUND = np.array([(99, 72, 21.5), (92, 80, 24.5), (87, 89, 26), (87, 97, 27), (90, 105, 22.5), (96, 112, 17.5), (102, 120, 19), (103, 133, 18.5), (113, 139, 18), (126, 137, 17),
                       (134, 128, 11), (136, 112, 9), (143, 102, 8), (131, 88, 6.5), (124, 74, 6.5), (110, 72, 10)], float)
     # Knuckles of bare rock: where, how high, how far their crowns reach along x and z, and how steep they fall.
     LUMPS = ((82.8, 99., 26.4, 3., 5.2, 2.3), (73., 95., 14.5, 4., 5., 1.7), (77., 113., 12., 4., 5., 1.7), (92., 128., 15.5, 3., 4., 2.), (108., 144., 16., 6., 4., 2.2), (121., 142., 14., 6., 4., 2.), (68., 82., 8.5, 3., 4., 1.5))
@@ -269,8 +269,8 @@ def castle():
             return 19.5, .2
         w = 1 / ((ROUND[:, 0] - x) ** 2 + (ROUND[:, 1] - z) ** 2 + 4) ** 1.5
         h = float((w * ROUND[:, 2]).sum() / w.sum())
-        if outer.contains(p):                                 # cut back behind the parade
-            return h - 2.4 * d, .3
+        if outer.contains(p):                                 # rock and grass run down from the keep's foot to the back of the parade
+            return h - 1.15 * min(d, 7) - 2.6 * max(0, d - 7), .8
         # A steep face, a broken shelf, and a second face into the sea.
         h -= (1.5 if z < 114 else .75) * min(d, 5.5) + .45 * min(max(d - 5.5, 0), 6) + 1.6 * max(0, d - 11.5)
         for a, b_, top, rx, rz, fall in LUMPS:
@@ -400,8 +400,8 @@ def hermitage():
         p = Point(x, z)
         d, e = p.distance(tooth), tooth.exterior.distance(p)
         # Its crown is highest beside the chapel and falls away to the east. The green bank lies along the foot on the castle's side.
-        crown = 16.2 - .12 * max(0, -8 - z) - .035 * max(0, -z - 12) ** 2 - .05 * max(0, abs(x) - 5) ** 1.6
-        h = min(crown, 9.6 + 5.5 * e) if d == 0 else 9.6 - (3.2 if z < -4 else 1.9) * d
+        crown = 17.6 - .12 * max(0, -8 - z) - .05 * max(0, -z - 12) ** 2 - .05 * max(0, abs(x) - 5) ** 1.6
+        h = min(crown, 9.6 + 6.5 * e) if d == 0 else 9.6 - (3.2 if z < -4 else 1.9) * d
         bank = 8.2 - .9 * max(0, Polygon([(-23, 3), (-9, 1), (-8, -18), (-20, -19)]).distance(p)) if x < 0 else -9
         return max(h, bank), (1. if h > bank else .15) * min(1., .3 + e / 4)
     x0, z0, x1, z1 = tooth.buffer(13).bounds
@@ -413,17 +413,17 @@ def hermitage():
     tint([p for p in s.parts[k:] if p['crease'] == 28], SEA_ROCK)
     # The chapel, on masonry built up the flank of the rock.
     rect = [place(c, turn, u, v) for u, v in ((-l / 2, -w / 2), (l / 2, -w / 2), (l / 2, w / 2), (-l / 2, w / 2))]
-    s.walls(OLD[1], [place(c, turn, u, v) for u, v in ((-l / 2 - 1.6, -w / 2), (l / 2 + .8, -w / 2), (l / 2 + .8, w / 2 + 1.0), (-l / 2 - 1.6, w / 2 + 1.0))], 3., 11.6, 1.2)
-    s.walls(OLD[0], rect, 10.8, 14.9)
-    s.gable(('rubble', (.40, .33, .22)), OLD[0], c, (l, w), turn, 14.9, 2.4, .1)
+    s.walls(OLD[1], [place(c, turn, u, v) for u, v in ((-l / 2 - 1.6, -w / 2), (l / 2 + .8, -w / 2), (l / 2 + .8, w / 2 + 1.0), (-l / 2 - 1.6, w / 2 + 1.0))], 3., 12.8, 1.2)
+    s.walls(OLD[0], rect, 12., 16.1)
+    s.gable(('rubble', (.40, .33, .22)), OLD[0], c, (l, w), turn, 16.1, 2.4, .1)
     f = place((0, 0), turn, -1, 0)
     with s.only(MOST):
-        s.pane('dark', (c[0] + f[0] * l / 2, 13.2, c[1] + f[1] * l / 2), f, (.85, 1.9))
+        s.pane('dark', (c[0] + f[0] * l / 2, 14.4, c[1] + f[1] * l / 2), f, (.85, 1.9))
     with s.only(NEAR):
         # The stair up the bank and round the flank to its door.
         stair = [(-19., 6.8), (-13., 3.4), (-8.6, .9), (-5., -.5)]
         flight = LineString(stair)
-        climb = lambda k: (lambda x, z: 5.9 + k + 6.2 * flight.project(Point(x, z)) / flight.length)
+        climb = lambda k: (lambda x, z: 5.9 + k + 7.4 * flight.project(Point(x, z)) / flight.length)
         s.curtain('coping', stair, 3., climb(0), 1.5)
         for e in (-.85, .85):
             s.curtain(OLD[0], [(x + .4 * e, z + e) for x, z in stair], 3., climb(.55), .28)
