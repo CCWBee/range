@@ -2,6 +2,17 @@
 
 ## Where it stands
 
+### The release of the rebuilt game, prepared and not live
+
+Items 1, 2, 5 and 6 of `docs/specs/2026-12-26-release.md`, 26 December 2026. How it is built, released, checked and undone: `MAINTENANCE.md`, "The rebuilt game". Working choices, open to change: a Worker with static assets for the hosting, and
+the wait before a refused tile or pavement page is asked for again (`rebuild/picture/refused.js`, used in `land.js` and `paving.js`; one missing tile used to be asked for 30 times a second and held the page at its loading screen).
+
+- On `1230912`: the node chain, 312 PASS; the built page at all seven addresses with every request answered; one tile kept back is named and the page still opens; every file byte for byte from `wrangler dev`.
+- Sorties on the built files, every request answered in all of them. Before the wait was added, phone and desktop passed. After it, on slower or busy machines: desktop 1 of 2 passed, phone 0 of 2. Each failure was one check: a 645 ms
+  stop in the first take-off on a GTX 1660 (the open one below), and twice a missile hold read as 3.47 s against 4, on a laptop at about ten frames a second. **The short hold is not in earlier logs and is not explained.** Run the phone sortie again on a quick machine.
+
+**Next:** the owner's yes and the choices listed with it; then the steps in `MAINTENANCE.md`.
+
 ### Rebuilt flight performance · perf/rebuilt-flight
 
 Based on `rebuild/notes` at `35a7e7f`. The rebuilt picture overlaps independent loads and driver work, and groups uploads. All 41 desktop and 39 phone material kinds still warm before entry. No change to flight, resolution, scene detail or the published page. The terrain reuses visited branches. Pavement levels share mip generation across incoming pages and respond to a turn in place. I restored the original cloud code, game loading order and full real-frame warm-up after trials with mixed frame times.

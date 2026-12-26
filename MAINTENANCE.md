@@ -94,7 +94,7 @@ npx wrangler deploy
 Prepared, not live: until the first release below, everything above describes what is served.
 
 **What it is.** `node tools/release.mjs` writes `dist/site`: the pages `index.html`, `mobile.html` and `credits.html`, `social/`, the home-screen
-icon, and `game/` with every script and data file under a name that holds part of its hash (1,616 files, 82.6 MB, the largest 1.9 MB, on
+icon, and `game/` with every script and data file under a name that holds part of its hash (1,617 files, 82.6 MB, the largest 1.9 MB, on
 26 December 2026; before ENTER a visit loads 19 MB on the phone level and 33 MB on the desktop's, and more as it flies). No Python is
 needed. The files are found by what the page asks for (the head of the script says how), so new code or landmarks need no change to it; a
 missing file stops the build and is named. If a new kind of file is brought in during flight by a table of its own, add the table to `STREAMS`
@@ -129,7 +129,8 @@ video's ranges, the 404s and the refusals; `--pages` leaves the game's own files
 
 **Go back**, one command:
 
-- A bad release, to the one before it, files and all: `npx wrangler rollback --cwd deploy/site`.
+- A bad release, to the one before it, files and all: `npx wrangler rollback --cwd deploy/site`. Not yet tried on this Worker: after the first use, run
+  `release_check.mjs --pages` and reload the game. If a file is missing, check out the earlier commit, build and deploy it.
 - The older game, which is also the way back from the first release: `npx wrangler deploy --cwd deploy/worker`. (Cloudflare may have
   deleted a version over 30 days old, so do not count on a rollback for this.)
 
