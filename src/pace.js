@@ -112,6 +112,31 @@ export class Sizes {
   }
 }
 
+// The desktop draws on every refresh, so it has a sixtieth of a second and not a thirtieth. A frame that comes late there is as often the
+// browser's doing as the picture's, and a smaller picture would not help it: only the measured work can lower the size, and late frames
+// count where the work cannot be read. One step takes a tenth off each side, and a machine a long way behind takes two.
+const FULL = 18, SPARE = 12, LATE = 22, FEW = 15;
+export class DeskSizes extends Sizes {
+  constructor({ most = 1, least = .75, hold = null } = {}) {
+    super({ most, hold }); if (hold) return;
+    this.list = []; for (let s = most; s > least + .03; s *= .9) this.list.push(+s.toFixed(3)); this.list.push(Math.min(most, least)); this.failed = this.list.map(() => 0);
+  }
+  // `gap` is how long the frame before this one took, in seconds.
+  next(gap) {
+    gap = Math.min(gap, .1); this.since += gap; if (++this.drawn <= SETTLING) return null;
+    const late = gap * 1000 > LATE; this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
+    const read = this.works.length === READINGS, work = median(this.works);
+    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap;
+    if (this.since < REST) return null;
+    const slow = read ? work > FULL : !this.works.length && this.draws.length === DRAWS && this.draws.filter(Boolean).length >= FEW;
+    if (slow && this.at < this.list.length - 1) {
+      this.failed[this.at]++; this.at = Math.min(this.list.length - 1, this.at + (read && work > 1.5 * FULL ? 2 : 1)); this.clear(); return this.size;
+    }
+    if (this.good >= GOOD && this.at > 0 && this.failed[this.at - 1] < 2) { this.at--; this.clear(); return this.size; }
+    return null;
+  }
+}
+
 // Times one draw in fifteen, from its start until the graphics chip has finished it. The fence is looked at from messages, not
 // from the next frame, which would round the answer up to a refresh. Where it cannot be read nothing is reported.
 export class WorkClock {

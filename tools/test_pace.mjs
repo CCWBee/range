@@ -1,7 +1,7 @@
 // The phone's pace and drawing size (src/pace.js), driven by a pretended clock and a pretended amount of work.
 // Run: node tools/test_pace.mjs (chained from test_flight.mjs).
 import assert from 'node:assert/strict';
-import { Pace, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
+import { DeskSizes, Pace, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 
@@ -68,6 +68,26 @@ for (const rate of [30, 60, 80, 120]) for (let ms = 10; ms <= 60; ms += 2.5) { /
 }
 pass('no amount of work leaves it swinging between two sizes');
 assert.deepEqual(new Sizes({ most: 1 }).list, [1]); assert.deepEqual(new Sizes({ hold: 1.5 }).list, [1.5]); assert.deepEqual(new Sizes({ most: 3 }).list, SIZES); pass('a size can be held, and none is larger than the screen');
+
+// ---- the desktop's drawing size: a screen drawn to on every refresh, and `hitch` in so many frames held up by something other than the picture
+function desk({ rate = 60, cost, seconds = 120, hitch = 0, read = true, most = 1 }) {
+  const sizes = new DeskSizes({ most }), period = 1000 / rate, steps = []; let now = 0, gap = period, n = 0;
+  while (now < seconds * 1000) {
+    const from = sizes.size; if (sizes.next(gap / 1000)) steps.push({ at: +(now / 1000).toFixed(1), from, to: sizes.size });
+    const ms = cost(sizes.size, now / 1000); if (read && ++n % 15 === 0) sizes.work(ms); else if (!read) n++;
+    gap = Math.max(1, Math.ceil(ms / period - 1e-6)) * period + (hitch && n % hitch === 0 ? 40 : 0); now += gap;
+  }
+  return { steps, sizes };
+}
+assert.deepEqual(new DeskSizes({ most: 1 }).list, [1, .9, .81, .75]); assert.deepEqual(new DeskSizes({ most: .7 }).list, [.7]); assert.deepEqual(new DeskSizes({ hold: 1 }).list, [1]);
+for (const rate of [60, 75, 120, 144]) for (const ms of [5, 11, 14.5, 16.5]) for (const hitch of [0, 20, 7]) assert.deepEqual(desk({ rate, cost: () => ms, hitch, seconds: 300 }).steps, [], `${ms} ms at ${rate} with a hitch in ${hitch}`);
+pass('a desktop whose work fits a sixtieth never changes its size, whatever else holds a frame up');
+{ const { steps, sizes } = desk({ cost: (s) => 4 + 17 * s * s, seconds: 600 }); assert.equal(steps[0].to, .9); assert(steps[0].at < 8); assert.equal(sizes.size, .9); assert(steps.length <= 1, JSON.stringify(steps)); pass('a little behind takes one step and stays', { steps }); }
+{ const { steps, sizes } = desk({ cost: (s) => 45 * s * s, seconds: 60 }); assert.equal(steps[0].to, .81); assert.equal(sizes.size, .75); pass('a long way behind takes two at once', { steps }); }
+{ const { steps, sizes } = desk({ cost: (s, t) => (t > 10 && t < 40 ? 24 : 9) * s * s, seconds: 200 }); assert(Math.min(...steps.map((s) => s.to)) < 1); assert.equal(sizes.size, 1, JSON.stringify(steps)); pass('it comes back when the work does', { steps }); }
+{ const { steps } = desk({ cost: (s) => 30 * s * s, read: false, seconds: 60 }); assert(steps[0].to === .9); assert.deepEqual(desk({ cost: () => 12, read: false, hitch: 10 }).steps, []); pass('late frames decide only where the work cannot be read, and only when there are many'); }
+for (const rate of [60, 144]) for (let ms = 10; ms <= 60; ms += 2.5) { const { steps } = desk({ rate, cost: (s) => ms * s * s, seconds: 900, most: 1.5 }); assert(steps.every((s) => s.at < 500) && steps.length <= 14, `${rate} at ${ms}: ${JSON.stringify(steps.slice(-3))}`); }
+pass('and it settles whatever the work');
 
 { // The fence: pretended, signalled 18 ms after it is laid.
   let laid = 0, freed = 0, at = 0; const seen = [], real = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };

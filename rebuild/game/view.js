@@ -13,7 +13,7 @@ export class View {
     this.mostRatio = TIERS[mobile ? 'phone' : 'normal'].ratio; this.leastRatio = .75;
     // The rebuilt page streams assets itself. There is no embedded library download.
     this.progress = [.03, .34, .35];
-    this.paced = mobile;
+    this.paced = mobile; this.sized = !mobile; // the desktop's drawing size follows its measured work
     this.airframes = ['typhoon']; this.skins = false;
     // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
     this.scene = new THREE.Scene(); this.quadGeometry = new THREE.PlaneGeometry(1, 1);
