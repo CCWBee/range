@@ -222,7 +222,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const townReady = loadTown(data, town, TIER.town);
     // Let the driver build the sky and the airfield while the town arrives.
     if (renderer.extensions.has('KHR_parallel_shader_compile')) {
-      for (const s of [clouds.stage, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
+      for (const s of [clouds.stage, clouds.finding, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
     }
     const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
     const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([

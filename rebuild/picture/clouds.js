@@ -199,6 +199,7 @@ void main(){
 }`;
 
 const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
+const BLOCK = 16;
 export class Clouds {
   constructor(volume, { part = .5, steps = 112, near = 19, growth = .026, soft = .03 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
@@ -208,14 +209,24 @@ export class Clouds {
     this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
     this.sheet = new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
     [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture;
-    this.lay = new THREE.Mesh(g, material({
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...inCloud, solid: this.walk.material.uniforms.solid, corner: this.walk.material.uniforms.corner, ahead: this.walk.material.uniforms.ahead },
-      vertexShader: FULL,
+    // Which blocks of the small picture have any cloud in them. Each looks two pixels past its own edge, which is further than the laying over reads.
+    this.held = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    this.find = new THREE.Mesh(g, material({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { ...inCloud }, vertexShader: 'void main(){gl_Position=vec4(position.xy,1.,1.);}',
+      fragmentShader: `uniform highp sampler2D cloudSheet;void main(){vec2 n=vec2(textureSize(cloudSheet,0)),o=floor(gl_FragCoord.xy)*${BLOCK}.-1.;float m=0.;
+ for(int j=0;j<${BLOCK / 2 + 2};j++)for(int i=0;i<${BLOCK / 2 + 2};i++)m=max(m,textureLod(cloudSheet,(o+2.*vec2(i,j))/n,0.).a);gl_FragColor=vec4(m>0.?1.:0.);}` }));
+    this.find.frustumCulled = false; this.finding = new THREE.Scene(); this.finding.add(this.find);
+    const square = new THREE.InstancedBufferGeometry(); square.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); square.setIndex([0, 1, 2, 0, 2, 3]);
+    this.lay = new THREE.Mesh(square, material({
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...inCloud, held: { value: this.held.texture }, solid: this.walk.material.uniforms.solid, corner: this.walk.material.uniforms.corner, ahead: this.walk.material.uniforms.ahead },
+      // One square for each block of the small picture, and one with no cloud in it is folded away to nothing.
+      vertexShader: `varying vec3 ray;uniform mat4 corner;uniform highp sampler2D held;uniform sampler2D cloudSheet;void main(){
+ ivec2 n=textureSize(held,0),b=ivec2(gl_InstanceID%n.x,gl_InstanceID/n.x);vec2 at=min(vec2(1.),(vec2(b)+position.xy)*${BLOCK}./vec2(textureSize(cloudSheet,0)))*2.-1.;
+ vec4 p=corner*vec4(at,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=texelFetch(held,b,0).r>0.?vec4(at,1.,1.):vec4(2.,2.,2.,1.);}`,
       fragmentShader: `varying vec3 ray;uniform sampler2D cloudSheet,cloudReach;uniform highp sampler2D solid;uniform vec3 ahead;void main(){
- float z=min(17000.,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(ray),ahead));ivec2 most=textureSize(cloudSheet,0)-1;vec2 u=gl_FragCoord.xy/resolution*vec2(textureSize(cloudSheet,0))-.5,f=fract(u);ivec2 o=ivec2(floor(u));
+ float z=min(17000.,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(ray),ahead));ivec2 most=textureSize(cloudSheet,0)-1;vec2 u=gl_FragCoord.xy/resolution*vec2(textureSize(cloudSheet,0))-.5,o=floor(u+.5),f=u-o;
  // Nine small pixels round this one, each counted by how near it lies and by whether it stopped at the same thing.
  vec4 s=vec4(0.);float w=0.;
- for(int j=-1;j<3;j++)for(int i=-1;i<3;i++){ivec2 k=clamp(o+ivec2(i,j),ivec2(0),most);vec2 e=abs(vec2(i,j)-f);if(max(e.x,e.y)>=1.5)continue;float a=(1.5-e.x)*(1.5-e.y),l=texelFetch(cloudReach,k,0).b;a*=exp(-9.*abs(log2(max(z,1.)/max(l,1.))))+1e-4;s+=a*texelFetch(cloudSheet,k,0);w+=a;}
+ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ivec2 k=clamp(ivec2(o)+ivec2(i,j),ivec2(0),most);vec2 e=1.5-abs(vec2(i,j)-f);float a=e.x*e.y,l=texelFetch(cloudReach,k,0).b;a*=exp(-9.*abs(log2(max(z,1.)/max(l,1.))))+1e-4;s+=a*texelFetch(cloudSheet,k,0);w+=a;}
  s/=w;if(s.a<.002)discard;gl_FragColor=s;}`,
     }));
     this.lay.frustumCulled = false; this.over = new THREE.Scene(); this.over.add(this.lay); this.size = new THREE.Vector2();
@@ -224,8 +235,8 @@ export class Clouds {
   // Walks the rays for this view into the small picture, each as far as the first solid thing, and lays it over the world.
   render({ renderer, camera, depth, target, size }) {
     const u = this.walk.material.uniforms, w = Math.ceil(size.x * this.part), h = Math.ceil(size.y * this.part); u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    camera.getWorldDirection(u.ahead.value); u.solid.value = depth; u.share.value.set(size.x / w, size.y / h); if (this.sheet.width !== w || this.sheet.height !== h) this.sheet.setSize(w, h);
-    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
+    camera.getWorldDirection(u.ahead.value); u.solid.value = depth; u.share.value.set(size.x / w, size.y / h); if (this.sheet.width !== w || this.sheet.height !== h) { this.sheet.setSize(w, h); this.held.setSize(Math.ceil(w / BLOCK), Math.ceil(h / BLOCK)); this.lay.geometry.instanceCount = this.held.width * this.held.height; }
+    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(this.held); renderer.render(this.finding, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
   }
 
   // How thick the cloud is at a point, for the few metres of it that lie in front of the aircraft.
