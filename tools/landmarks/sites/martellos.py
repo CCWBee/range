@@ -116,7 +116,7 @@ def lewis():
     c = at((0, 0), inland, r + 2.1, 0)
     g = [s.land(*at((0, 0), inland + e, r + 4.8, 0)[::2]) for e in (-12, 0, 12)]
     floor = max(v[1] for v in g)
-    barrel(s, (c[0], c[2]), inland, 6.6, 4.3, min(floor - 2., min(v[0] for v in g) - 1.), floor + 3.6, CONCRETE, RED)
+    barrel(s, (c[0], c[2]), inland, 6.6, 4.3, min(floor - 2., min(v[0] for v in g) - 1.), floor + 4.05, CONCRETE, RED)
     s.clear([(x - 1.3, z - 2.3) for x, z in o], 3)
     s.leave_bare(0, 0, 14)
     s.sources += ['States of Jersey historic environment record OU0092: 38 ft across the foot', 'OpenStreetMap way 257002697: where the house joins it', 'Photographs on Wikimedia Commons, looked at only: red doors and shutters, the arched house, the open stair, the chimney block and the sunk roof']

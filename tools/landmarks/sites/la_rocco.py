@@ -97,7 +97,7 @@ def build():
     # The tower's foot spreads over the lowest three metres; from there it is all but upright. Door and steps face the beach.
     r, land = plan(12.) / 2, -62.
     skin = lambda y, a: LOW if y < deck + 2.6 else None
-    coast_tower(s, (0, 0), deck, top - deck, r * 1.02, r * .98, deck - .6, land, ((4.5, 12, 0), (8.4, 12, 1), (10.7, 4, 0)), (.84, .98), (land + 45, 3.9, .95, 2.1), (4., 3.1, 1.), (45, 135, 225, 315), STONE, PALE,
+    coast_tower(s, (0, 0), deck, top - deck, r * 1.02, r * .98, deck - .6, land, ((4.5, 12, 0), (8.4, 12, 1), (10.7, 4, 0)), (1., 1.18), (land + 45, 3.9, .95, 2.1), (4., 3.1, 1.), (45, 135, 225, 315), STONE, PALE,
                 skin, None, (deck + 2.6,), flare=(r * 1.27, 2.9), brackets=4, arch=.2, cheek=PALE)
     steps(s, r, deck, land + 45)
 

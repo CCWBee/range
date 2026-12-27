@@ -28,7 +28,7 @@ Tower 167176635 is 12 m across. The battery's wall 508026372 is 38 by 47 m, long
 | Battery, width seen from land | 3.66 (M) | 3.65 |
 | Battery's wall, height to the rock | 1.05 (M) | .55 on the landward side, where the drawn ground stands high; .9 to the water |
 | One box, width and height | .39 and .26 (M) | .39 and .26 |
-| A loop, side | .10 (M) | .08 |
+| A loop, side | .10 (M) | .10 |
 | Rock seen, against the battery's width | 3.3 to 3.75 (M, tide unknown) | about 1.7, with the drawn ground |
 | Boxes | 4, each doubled (R, and three seen at once) | 4 (R), each one box and not a pair |
 

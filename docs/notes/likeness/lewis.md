@@ -24,9 +24,9 @@ The outline (257002697), tower and garage together, is 18.2 by 11.0 m, and ours 
 |---|---|---|
 | Height | .87 (R, 33 ft to 38 ft); .74 to .80 above the turf (M, fairly near, so if anything too high) | .78 |
 | Head to foot | .90 to .92 (M) | .91 |
-| Openings' centre, from the top | .65 to .70 (M) | .52 |
+| Openings' centre, from the top | .52 (M again), first read as .65 to .70 | .52 |
 | Garage, width | .45 to .5 (M, a little enlarged by nearness) | .44 |
-| Garage, height | .35 (M) | .31 |
+| Garage, height | .35 (M) | .35 |
 | Garage, length beyond the tower | .6 (M, map) | .57 |
 
 "Ours now" is after the rebuild. Measured again, the centre of the openings is about .52 of the width below the top and not .65 to .70, so .52 is what is drawn. Which way each shutter looks is E.
