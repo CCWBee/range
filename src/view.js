@@ -103,6 +103,9 @@ export class View {
     this.world.update(dt, flight, camera, elapsed);
   }
 
+  // Whether the picture on the screen can stay there. This one's sea and lamps move while the simulation stands still.
+  still() { return false; }
+
   // Draws the frame. `stepped` says whether the simulation ran in it.
   draw({ elapsed, camera, stepped, hitFlash }) {
     const { renderer, shadowSeen } = this;
