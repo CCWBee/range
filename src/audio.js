@@ -3,7 +3,16 @@
 export class Audio {
   constructor() {
     this.context = null;
+    this.opened = null;
     this.muted = false;
+  }
+
+  // Making a context waits for the browser to start its sound service, up to half a second in which the page can do nothing. That
+  // wait belongs to loading and not to the first moment of a flight. What is made here is silent until a gesture resumes it.
+  open() {
+    if (this.context || this.opened) return;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (Context) try { this.opened = new Context(); } catch { /* asked for again at the gesture */ }
   }
 
   // Called from a user gesture, which is what browsers require before audio may start. iOS also
@@ -12,10 +21,10 @@ export class Audio {
   // suspended even inside the gesture.
   start() {
     if (this.context) { this.context.resume(); return; }
-    const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not offered */ }
-    const context = new Context();
+    this.open();
+    const context = this.opened;
+    if (!context) return;
     this.context = context;
     context.resume();
     this.master = context.createGain();

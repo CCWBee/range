@@ -94,7 +94,11 @@ function shotsOver(seconds, fps, period, firing = () => true) {
     createBufferSource() { return node(); } createPanner() { return node(); }
   } };
   const { Audio } = await import('../src/audio.js'), { SPECS } = await import('../src/airframes.js');
-  const audio = new Audio(); audio.start();
+  // The context is made while the page loads, since that holds the page; a gesture then only resumes it, however often it is asked.
+  let made = 0, woken = 0; const Real = globalThis.window.AudioContext; globalThis.window.AudioContext = class extends Real { constructor() { super(); made++; } resume() { woken++; } };
+  const audio = new Audio(); audio.open(); audio.open(); assert.deepEqual([made, woken, audio.context], [1, 0, null], 'loading makes the context and leaves it silent');
+  audio.start(); audio.start(); assert.deepEqual([made, woken], [1, 2], 'the gesture makes no other and wakes it');
+  console.log('PASS', 'the sound is opened while loading and only woken at ENTER', JSON.stringify({ made, woken }));
   const heard = {};
   for (const name of ['typhoon', 'wyvern', 'typhoon']) {
     audio.setGun(true, { spec: SPECS[name] });
