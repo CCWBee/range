@@ -13,20 +13,35 @@ export function refreshOf(gaps) {
   return Math.min(.05, Math.max(1 / 360, time / count / 1000));
 }
 
-const LEAST = 24, LONG_ENOUGH = 400, TOO_LONG = 1500;
+const LEAST = 24, STEADY = 45, LONG_ENOUGH = 400, TOO_LONG = 1500;
 export class Pace {
   // `rate` is what to come nearest to; `cap: false` draws on every refresh.
-  constructor({ rate = 30, cap = true } = {}) { this.rate = rate; this.cap = cap; this.refresh = 1 / 60; this.every = 2; this.missed = 0; this.owed = 0; this.recent = []; this.measure(); }
+  constructor({ rate = 30, cap = true } = {}) { this.rate = rate; this.cap = cap; this.refresh = 1 / 60; this.every = 2; this.missed = 0; this.owed = 0; this.recent = []; this.run = this.span = this.asked = 0; this.light = false; this.measure(); }
 
   // Counts the refreshes again, for which the picture is held still: at the start, and when the page comes back into view.
   measure() { this.boost = false; this.easy = 0; this.failures = 0; this.gaps = []; this.count = 0; this.drift = 0; this.owed = 0; this.last = null; }
 
   settle(gaps) { this.refresh = refreshOf(gaps); this.every = this.cap ? Math.max(1, Math.round(1 / this.refresh / this.rate)) : 1; this.drift = 0; }
 
+  // A screen that drops to a whole fraction of its old rate gives gaps that are all the same whole number of old refreshes, which is
+  // also what a phone too slow by a steady amount gives. The time the work took tells them apart, and only readings made since the
+  // gaps began count. Where an undrawn refresh lies between two draws its gap is as long as the rest, so work well inside one gap
+  // cannot have caused it; where every refresh is drawn on, the work must have been done a whole old refresh sooner. Low work with
+  // uneven gaps is something else holding the page, which the fence does not see: those draws go on counting as late.
+  // A page held up evenly by something else is taken for a slower screen, and a smaller picture would not have helped it.
+  screen(sizes) {
+    if (!this.run) this.asked = sizes.read;
+    const work = sizes.works[sizes.works.length - 1], most = this.span < this.every ? .75 * this.span : .9 * (this.span - 1);
+    this.light = work !== undefined && work < most * this.refresh * 1000;
+    if (this.run < STEADY || !this.light || sizes.read - this.asked < 2 || this.recent.length < STEADY) return;
+    this.settle(this.recent); this.recent = []; this.run = 0; this.missed = 0; sizes.clear();
+  }
+
   // Change only at a frame boundary. Use a whole number of refreshes and never trade
   // resolution for the faster cadence. A missed budget returns to the normal rate first.
   budget(active, sizes, dt) {
     if (!this.cap) return;
+    if (active) this.screen(sizes); else this.light = false;
     const hz = 1 / this.refresh, normal = Math.max(1, Math.round(hz / this.rate));
     const fast = Math.max(1, Math.ceil(hz / 61)), limit = fast * this.refresh * 1000;
     const work = sizes.works, recent = work[work.length - 1];
@@ -69,6 +84,7 @@ export class Pace {
     }
     const passed = Math.max(1, Math.round(gap / 1000 / this.refresh));
     this.owed += gap / 1000 - passed * this.refresh;
+    if (passed < 2 || passed !== this.span) this.run = 0; this.span = passed; if (passed > 1) this.run++;
     this.recent.push(gap); if (this.recent.length > 45) this.recent.shift();
     // A screen that has changed its rate, as one does to save power, shows as a count that runs away from the clock.
     this.drift = this.drift * .98 + gap / 1000 - passed * this.refresh;
@@ -77,7 +93,7 @@ export class Pace {
     if (this.count < this.every) return 0;
     // What rounding to whole refreshes leaves over on an uneven screen is paid back a little at a time, so that a second stays a second.
     const back = this.owed * .05; this.owed -= back;
-    const time = Math.max(.001, this.count * this.refresh + back); this.missed = this.count - this.every; this.count = 0;
+    const time = Math.max(.001, this.count * this.refresh + back); this.missed = this.run > 2 && this.light ? 0 : Math.max(0, this.count - this.every); this.count = 0;
     return time;
   }
 }
@@ -88,13 +104,13 @@ export class Sizes {
   // Pixels drawn to a point of the page. `most` is what the screen has; `hold` fixes one size for good.
   constructor({ most = 1.5, hold = null } = {}) {
     const fit = SIZES.filter((s) => s <= most + .001);
-    this.list = hold ? [hold] : fit.length ? fit : [most]; this.failed = this.list.map(() => 0); this.at = 0; this.clear();
+    this.list = hold ? [hold] : fit.length ? fit : [most]; this.failed = this.list.map(() => 0); this.at = 0; this.read = 0; this.clear();
   }
   get size() { return this.list[this.at]; }
   clear() { this.since = 0; this.good = 0; this.drawn = 0; this.draws = []; this.works = []; }
 
   // One reading, in milliseconds, from the start of a frame until the graphics chip had finished it.
-  work(ms) { if (this.drawn >= SETTLING) { this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); } }
+  work(ms) { if (this.drawn >= SETTLING) { this.read++; this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); } }
 
   // After each draw: whether it was late, and the seconds it stands for. Returns the new size, or null to stay.
   next(late, dt) {
