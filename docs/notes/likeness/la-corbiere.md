@@ -79,3 +79,7 @@ The tide in each photograph and what the page's sea stands for are not known, so
 4. The keepers' house is a likely match by place and size (210756952, its wing part of 210756953), not confirmed. In the photograph the white wing touches the house; ours stands a few metres off, on its mapped outline.
 5. The page draws the evening from the west, so the tower's landward side is in shade and does not read as white until its lamp is near.
 6. The causeway's height over the reef is an estimate: it lies .18 m or more over the higher of the two drawn grounds along its middle, with no place under it.
+
+## After the review of 27 December 2026
+
+Both crags are one broken surface of leaning blocks with the slender peaks standing up from it, and no longer upright crates. The second crag is a ridge of teeth, sharpest by the causeway and falling away to the sea, in the ground and in the site. The far level keeps the tallest teeth. On the phone the crags are still smoother than close to on the desktop.

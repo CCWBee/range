@@ -51,3 +51,7 @@ Shapes:
 3. The slits sweep the whole seaward half and end square at the shoulder, each with a thin dark ledge; ours are close to this.
 4. The rail returns down steps from the drum to the block.
 5. Bare orange soil and stone directly below it.
+
+## After the review of 27 December 2026
+
+The bank is the hill's own line, heaped 2.3 m where it meets the block and gone within about 7 m, and it is drawn close to only. The phone has the drawn hill alone: in its few large faces any bank was a smooth dark wedge.

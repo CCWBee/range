@@ -36,7 +36,7 @@ Gorey Pier and quay, and the breakwater, whose feet are in the tide.
 
 ## Faults known
 
-- On a phone, embrasures and most dark windows are missing, as above. The phone pack is 206 KB of 260, and the desktop's 657 of 900.
+- On a phone, embrasures and most dark windows are missing, as above. The phone pack is 210 KB of 260, and the desktop's 664 of 900.
 - Fort Regent's wall shows about 9 m where life shows about 7, because the drawn hill rounds off at the mapped edge; its bare rock on the town side is broken by drawn ground in the middle.
 - The Hermitage's rock is less steep than in the near photograph, and its height is uncertain.
 - Gorey quay's row climbs northwards with the drawn ground; in life the quay in front is level. The page's red light at the pier head burns inside the lattice, not on top of it.

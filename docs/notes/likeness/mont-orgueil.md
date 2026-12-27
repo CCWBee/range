@@ -106,3 +106,7 @@ The faults first listed here were put right when the place was rebuilt. What is 
 ## Not settled
 
 The heights of the keep (59 m) and battery (47.5 m) are still estimates; the pictures agree with them to about 10 per cent. Where the third round head stands on the roof is about 5 m further south-east than the map's small circle (M, four pictures), which may be the map's doing.
+
+## After the review of 27 December 2026
+
+The two lamps that burned white patches on the seaward side stand 20 m and more off the crag. The brightest rock there takes 14 lux where it took 36, and no patch shows from bearings 60 to 150 on either level.

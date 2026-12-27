@@ -36,7 +36,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 
 ## For whoever joins
 
-- The west's phone file is 259.7 KB of 260, so it is full: anything added needs something taken out. The lighthouse is the heaviest thing in it. The middle step of 4.9 in `rocks()` of `corbiere.py` sets most of that, and coarser blocks show for it.
+- The west's phone file is 258 KB of 260, so it is nearly full: anything of size added needs something taken out. The lighthouse is the heaviest thing in it. The middle step of 4.9 in `rocks()` of `corbiere.py` sets most of that, and coarser blocks show for it.
 - `kit.py` changed in one place, for both sides: a `lantern` shape now glows by itself. Before, it was drawn black. The east's breakwater lamps gain by it when that pack is built again.
 - `towers.py` changed in one place, for both sides: the brackets under a round tower's boxes are drawn close to only.
 - Done at the join: both packs were built again on the bays' ground, and the view of every site was looked at there.
