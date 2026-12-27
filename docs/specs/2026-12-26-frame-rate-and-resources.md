@@ -87,3 +87,18 @@ Both:
    - no draw is skipped or held while the rate is counted again.
 
    All of this is a pretended clock. Whether any phone does it has not been seen, and a 60 screen that drops to 30, as in a phone's power saving, is not affected.
+
+## Added on the morning of 27 December: for the join and the check
+
+From the other model's second review of the two streams (`STATE.md` on `rebuild/notes`, commit `8cde6cf`, "For the integration lead"). Its figures were checked against `camera/out/logs/gc-phone.log` and are right. They come from separate branches: do not add the two streams' savings together. Put these into the checks the join and the check already make; repeat only what the join can have changed. No release change.
+
+1. **Time to ENTER on the phone level is no better.** Lights at 20.5 and 18.4 s new against 18.9 and 19.2 s old, though litter fell from 295 to 123 KB a frame and bytes by 16%. Trace the last upload, the last shader and the first frame that can be played, all in one run, and say which one ENTER waits for. The longest waits have changed kind, from shader logs to `texSubImage2D` (up to 3.6 s in all). The review offers one trial: of the 21 surface files (2.83 MB), bring after ENTER only those shown to be unused on the runway, with a cold turn towards the town, a restart and a restored context as controls. The gauge never runs ahead of work that is done. If it cannot be had safely, report the target as missed.
+2. **Memory still peaks at 293 MB on the phone level** (target 200). Look first at how long the multisampled scene, the sharp sky reflection and the jet paint are held. The control is the picture as it is: the horizon, a low sun, the canopy, the hit camera.
+3. **A fixed drawing size first, then the size left to follow the work**, for the joined timings on both levels. This matters more since `7a90ff9`, which lets the desktop's size move: a smaller picture may never be reported as a faster one. Give the size beside every figure.
+4. **The kept cloud** (`b9588df`): after a camera cut, a pause, a restart, a change of window size and a restored context, compare the first frame and moving edges with a picture that keeps nothing. Name what resets it in each case. If the context is lost on both versions, that comparison does not count.
+5. **The tilt check** in `tools/qa_panel.mjs` (line 168) waits 900 ms of wall time and tests size only, so a wrong direction would pass and a slow machine fails (0.089 seen against 0.1). Measure the signed change from the bank it began with, after equal game time, for a tilt each way, with a limit on wall time. Do not lower the 0.1.
+6. **Exit codes.** `play2.log` holds FAIL lines and still ends with exit 0, since its stages were run one after another. Keep each stage's own exit code, and fail the job if any stage fails. Search every log for FAIL before calling a job passed.
+7. **Leaving the runway.** `play3.log` ends each take-off at nearly the same place (z about -1977), "Off the paved surface, too fast", on a slow laptop; later flights passed. Record speed, game time, touch state and the reason before blaming the gear or the physics, and run the same take-off on `a2ef09b` on the same machine.
+8. **The hit camera's hold**, from the release branch's desktop sortie: 3.42 and 3.47 s where 4 is asked, at 10 to 18 frames a second, not explained. If it comes back on the joined build on the GTX 1660, find the cause.
+
+A sustained flight on a real phone is the owner's to make, at the test address; nothing measured here stands in for it.
