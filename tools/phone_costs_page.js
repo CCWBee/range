@@ -217,5 +217,5 @@ export async function setup(slice) {
     return { MB: +([...seen.values()].reduce((a, b) => a + b, 0) / 1048576).toFixed(1), largest: [...seen].map(([t, b]) => [`${called.get(t)} ${[t.image].flat()[0]?.constructor?.name} ${t.image?.width}x${t.image?.height}${t.image?.depth ? 'x' + t.image.depth : ''}`, +(b / 1048576).toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, 12) };
   }
   const found = Object.fromEntries(Object.entries(parts).map(([k, l]) => [k, l.map((m) => m.name || m.renderOrder).slice(0, 12)]));
-  return { costs, split, paced, overdraw, counts, hold, memory, found, switches: Object.keys(switches), clock: !!clock, frames };
+  return { costs, split, paced, overdraw, counts, hold, memory, found, places: POSES, switches: Object.keys(switches), clock: !!clock, frames };
 }
