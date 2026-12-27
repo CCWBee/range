@@ -338,6 +338,7 @@ The library's own `setValueV3fArray`, which sends lists of three-part values, ac
 
 Script in the picture's frame is 2.2 to 2.6 ms at the median on the desktop. In a climb the whole of `tick` took 3.1 to 4.0 ms at the median and 4.4 to 5.8 at the 95th there, and 2.4 to 3.7 and 5.8 to 6.1 on the phone level.
 The largest single items on the desktop, ms a frame: the library's `updateMatrixWorld` and the products under it 0.52, the rocks chosen afresh 0.31, places and directions told to the sound 0.47 (`setTargetAtTime`, `setOrientation`, `setPosition`), uploads 0.12.
+The profile also shows 5.57 ms a frame of `readPixels` on the desktop and 4.03 on the phone level. That is this tool waiting for the card after each frame, and is no part of the script: read in the code, the page's own reads are one before ENTER and, on the phone level, the copy of each packed tile from one buffer on the card to another, which does not wait.
 
 ## Bytes before ENTER
 
@@ -412,20 +413,23 @@ shade put out with height (done); choosing tiles and pavement less often (done i
 
 ## What to do, best first
 
+The leads added to the spec on the night of 26 December are taken in here. Two later commits (`7dda248`, `d98d29f`) already size the rock buffers and draw a paused phone at fifteen a second; neither is in these figures.
+
 Saving against risk to the picture. "Measured" is the table's own figure for that switch; "expected" is worked out from one and has to be timed. The order is this pass's working choice.
 
 ### Drawing: `rebuild/picture`, `rebuild/shared/finish`, `stage.js`
 
 | | What | Saving | Risk to the picture |
 |---|---|---|---|
-| 1 | Beside and inside a bank, walk a quarter of the rays each frame and fill the rest from the picture the desktop already keeps; walk what is within about 150 m afresh | Measured ceiling 3.9 ms of 11.1 beside a bank (half the rays 2.5) | High: smears and crawls when turning. Outside cloud it saves .1 to .3 and must stay off |
+| 1 | Beside and inside a bank, first jump spans proved empty, which cannot change the picture, then walk a quarter of the rays each frame and fill the rest from the picture the desktop already keeps; walk what is within about 150 m afresh | Measured ceiling 3.9 ms of 11.1 beside a bank (half the rays 2.5) | High: smears and crawls when turning. Outside cloud it saves .1 to .3 and must stay off |
 | 2 | Leave out the cloud lay where the small picture is empty, and read one pixel for nine where all agree | Expected up to .5 ms in every desktop pose, .2 on the phone level. Not laying it at all gives back .57 to .90 | Low: a wrong test shows as a hard edge |
 | 3 | Distant rocks: a third, coarser cut, and near ones drawn first | Expected .5 to 1 of the 2.1 ms at coast low; 2.3 million triangles there | Middling: a change of shape at the join |
-| 4 | Ground: draw near tiles first, and give up its fine detail where the paint alone is all a pixel can show | Expected .4 to .8 of the 2.1 ms at coast low and 1.2 over the town. A depth pass gained .35 and .21 there and lost .4 elsewhere, so order and not a pass | Low for order, middling for detail |
-| 5 | Two samples for four on the desktop, whose running picture smooths edges already | Measured .85 ms at coast low, .50 over the town, .41 in the far view, nothing beside a bank; 47 MB | Middling: lamps, wires and wing edges in motion. The old finding against it was .1 to .2 ms in another renderer |
-| 6 | Blur: skip the smear where nothing moves enough to show | Expected .2 to .4 of the .6 ms smear at low level; the whole blur is .83 at coast low, .67 over the town and 1.6 beside fire | Low |
-| 7 | Sea: fewer waves where they are smaller than a pixel | Measured .17 to .48 ms for half of them; expected .2 | Middling: the sea's grain at distance |
-| 8 | Take the grass out of the draw above 48 m, where its own shader has already shrunk every blade to nothing; it is drawn up to 90 | 1,008,000 triangles a frame at take-off and landing for nothing seen. Time not measured there | None if the height is taken from the ground |
+| 4 | Ground: draw near tiles first (every tile's mesh stands at the origin, so today's order is the order they were made), and give up its fine detail where the paint alone is all a pixel can show | Expected .4 to .8 of the 2.1 ms at coast low and 1.2 over the town. A depth pass gained .35 and .21 there and lost .4 elsewhere, so order and not a pass | Low for order, middling for detail |
+| 5 | Smoke close by: fewer or smaller puffs where they lie many deep | Without it 1.12 ms of 8.9 comes back, and its stretch runs from .86 at the median to 3.86 at the 95th, so it makes the bad frames. It covers the picture 22 times over there | Middling: thin smoke |
+| 6 | Two samples for four on the desktop, whose running picture smooths edges already | Measured .85 ms at coast low, .50 over the town, .41 in the far view, nothing beside a bank; 47 MB | Middling: lamps, wires and wing edges in motion. The old finding against it was .1 to .2 ms in another renderer |
+| 7 | Blur: skip the smear where nothing moves enough to show | Expected .2 to .4 of the .6 ms smear at low level; the whole blur is .83 at coast low, .67 over the town and 1.6 beside fire | Low |
+| 8 | Sea: fewer waves where they are smaller than a pixel | Measured .17 to .48 ms for half of them; expected .2 | Middling: the sea's grain at distance |
+| 9 | Take the grass out of the draw above 48 m, where its own shader has already shrunk every blade to nothing; it is drawn up to 90 | 1,008,000 triangles a frame at take-off and landing for nothing seen. Time not measured there | None if the height is taken from the ground |
 
 ### Loading, script, memory and idle work
 
