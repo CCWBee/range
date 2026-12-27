@@ -132,7 +132,9 @@ try {
 
   if (phone) { // An even pace: every picture is up for the same number of refreshes.
     report.pace = await run(`new Promise(done=>{const at=[],tick=range.view.draw.bind(range.view);let n=0;range.view.draw=(o)=>{at.push([performance.now(),o.dt,range.pace.every]);return tick(o)};const f=()=>{n++;requestAnimationFrame(f)};f();setTimeout(()=>{range.view.draw=tick;const g=at.slice(1).map((a,i)=>a[0]-at[i][0]).sort((a,b)=>a-b);done({refreshes:n/6,draws:at.length/6,every:range.pace.every,expected:at.reduce((s,a)=>s+a[2],0)/6,flown:at.reduce((s,a)=>s+a[1],0),median:g[g.length>>1],p95:g[Math.floor(g.length*.95)],size:range.sizes.size})},6000)})`);
-    console.log('pace', JSON.stringify(report.pace)); if (angle === 'd3d11') { assert(Math.abs(report.pace.expected / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
+    console.log('pace', JSON.stringify(report.pace)); // The game counts at most a tenth of a second a draw, so where draws take longer its time falls behind on purpose.
+    const slow = report.pace.p95 > 95 || report.pace.draws < 24; if (slow) { report.unjudged = ['the pace']; console.log(`NOT JUDGED: the pace, on a machine that draws ${report.pace.draws.toFixed(1)} a second with one draw in twenty over ${Math.round(report.pace.p95)} ms (${report.load.gpu})`); }
+    if (angle === 'd3d11' && !slow) { assert(Math.abs(report.pace.expected / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
   }
   if (process.argv.includes('--time')) { report.times = await run('new Promise(done=>{const g=[];let l=performance.now(),n=0;const f=()=>{const t=performance.now();g.push(t-l);l=t;if(++n<400)requestAnimationFrame(f);else{g.sort((a,b)=>a-b);done({median:g[200],p95:g[380],worst:g[399],ratio:range.renderer.getPixelRatio()})}};requestAnimationFrame(f)})'); report.times.work = await run('range.benchmark(60)').catch((e) => String(e)); console.log('times', JSON.stringify(report.times)); }
 
@@ -170,4 +172,4 @@ const errors = logs.filter((l) => /^(error|assert)/.test(l)); report.errors = er
 console.log('console', JSON.stringify([...new Set(logs)].slice(0, 12))); console.log('missing', JSON.stringify(missing));
 try { ws.close(); } catch { /* gone */ } spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(1500); server.close();
 if (failed || errors.length || missing.length) { console.log('FAIL', failed ? failed.message : errors.concat(missing).join('\n')); process.exit(1); }
-console.log('PASS the shell flies the new picture', report.tier); process.exit(0);
+console.log('PASS the shell flies the new picture', report.tier, report.unjudged ? `(not judged: ${report.unjudged})` : ''); process.exit(0);
