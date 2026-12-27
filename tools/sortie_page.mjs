@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { upFromOrientation, PITCH_DEAD, PITCH_LIMIT, ROLL_DEAD, ROLL_LIMIT, AZIMUTH_MAX, ELEVATION_MAX, ELEVATION_DOWN } from '../src/touch.js';
+import { watchHold } from './sortie_pilot.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DEG = 180 / Math.PI;
 const CODES = { Shift: ['ShiftLeft', 16], Control: ['ControlLeft', 17], ' ': ['Space', 32], Alt: ['AltLeft', 18], x: ['KeyX', 88], u: ['KeyU', 85], g: ['KeyG', 71], l: ['KeyL', 76], p: ['KeyP', 80], 3: ['Digit3', 51], 5: ['Digit5', 53] };
@@ -16,7 +17,7 @@ export function tiltFor(roll, pitch) {
 
 export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
   const { run, send, size } = g, status = "document.getElementById('status').textContent";
-  await run(`window.__look=${snapshot.toString()};window.__gaps=[];{let last=performance.now();const f=()=>{const t=performance.now();window.__gaps.push(t-last);last=t;requestAnimationFrame(f)};requestAnimationFrame(f)}
+  await run(`window.__look=${snapshot.toString()};window.__gaps=[];window.__watch=${watchHold};window.__kept={};{let last=performance.now();const f=()=>{const t=performance.now();window.__gaps.push(t-last);last=t;__watch(range,__kept);requestAnimationFrame(f)};requestAnimationFrame(f)}
     // How far the mouse has to go for the aim to stand on a direction, by the sum the game does with it.
     window.__hand=(d)=>{const c=range.camera,k=2*Math.tan(c.fov*Math.PI/360)/innerHeight,q=c.quaternion.clone().invert(),V=c.position.constructor,a=(range.input.worldAim?range.input.worldAim.clone():c.getWorldDirection(new V())).applyQuaternion(q),b=new V(...d).applyQuaternion(q),wrap=(x)=>Math.atan2(Math.sin(x),Math.cos(x));return [wrap(Math.atan2(b.x,-b.z)-Math.atan2(a.x,-a.z))/k,-(Math.asin(Math.max(-1,Math.min(1,b.y)))-Math.asin(Math.max(-1,Math.min(1,a.y))))/k]};1`);
   const until = async (expression, what, seconds = 60) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression)) return true; await sleep(50); } throw new Error(`${what} (status "${await run(status)}")`); };
@@ -30,7 +31,7 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
   let last = null, lever = -1, view = false, tilt = '', gun = false, braking = false;
 
   const cockpit = {
-    look: async () => (last = await run('__look(range)')), tick: () => sleep(phone ? 40 : 30), picture,
+    look: async () => (last = await run('(__watch(range,__kept),{...__look(range),hold:{from:__kept.from,to:__kept.to}})')), tick: () => sleep(phone ? 40 : 30), picture,
     async steer(d) {
       if (phone) {
         const v = [...(Math.hypot(...last.v) >= 40 ? last.v : last.nose)], off = Math.atan2(d[0], -d[2]) - Math.atan2(v[0], -v[2]), az = clamp(Math.atan2(Math.sin(off), Math.cos(off)) / AZIMUTH_MAX, -1, 1), e = Math.asin(clamp(d[1], -1, 1)), el = clamp(e / (e < 0 ? ELEVATION_DOWN : ELEVATION_MAX), -1, 1);
