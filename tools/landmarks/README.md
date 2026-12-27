@@ -71,7 +71,7 @@ both packs, `test_bays.mjs`, `test_bays.py` and `test_landmarks.mjs`.
 ## Shapes
 
 `walls`, `lid`, `prism`, `curtain` (a wall along a line, with heights that may follow the ground), `merlons`, `box`, `revolve`, `rod`, `gable` (hipped with `hip`), `pane`, `window`, `rock`, and `mesh` for any faces wound anticlockwise from outside.
-`towers.py` has the round towers with their boxes, and the Martello towers.
+`towers.py` has the round towers with their boxes (`round_tower`, and `coast_tower` with loops cut in and boxes on brackets), the plain `martello`, a `flagpole`, and `drum` and `gun_box` that they are made of. `crag` in `sites/_west.py` is rock without the part under the ground.
 
 A surface is a name in `SURFACES` or a pair `(kind, (r, g, b))` in linear colour. The kinds are fixed, as the shader knows them by number: ashlar, rubble, rock, render, concrete, slate, tile, metal, paving, turf, timber, glass, dark, room, lantern.
 Courses, joints, weather, weed below the tide line and the shine of a wet roof come with them. For another colour, use a tint.
