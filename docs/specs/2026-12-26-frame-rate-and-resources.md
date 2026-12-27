@@ -63,3 +63,27 @@ Both:
 
 6. **Timing reads kept out of play.** `readPixels` is 5.57 ms a frame of script in the desktop fight run and 4.03 in the phone's. Show whether that is only the measuring tool waiting for the card. If any of it runs in ordinary play, it goes; if none does, leave it out of every script figure reported.
 7. **How it is judged.** Fixed drawing size, middle and 95th percentile, first take-off stops, memory, and pictures in motion. The phone setting on a GTX 1660 says nothing certain about a real phone: never report it as one. A change that slows any pose or alters flight or the picture comes out. No release change.
+
+8. **Load stream: a screen that slows down is taken for a phone that is late** (`src/pace.js`). Reported by the other model and reproduced at `3f285dc` with a pretended clock, called in the game's own order with 3 ms of work (`out/repace.mjs` in the `camera` worktree, git-ignored). When the screen drops to a whole fraction of its old rate, every gap is a whole number of old refreshes, so `drift` stays at nought and the rate is never counted again. If the new gap does not also divide `every`, each draw then counts as late, and the size is cut for no reason:
+
+   | Screen, from and to | Late draws in 12 s | Draws a second | Size at the end |
+   |---|---|---|---|
+   | 90 to 45 | 269 of 270 | 22.5 | 1.5 to 1 |
+   | 144 to 72 | 288 of 288 | 24 | 1.5 to 1 |
+   | 144 to 48 | 288 of 288 | 24 | 1.5 to 1 |
+   | 120 to 40 | 240 of 240 | 20 | 1.5 to 1 |
+   | 80 to 40 | 239 of 240 | 20 | 1.5 to 1 |
+   | 60 to 30, 120 to 60, 120 to 30, 90 to 30 | 0 to 3 | 30 or more | 1.5 |
+   | 45 or 72 throughout | 0 | 32 and 36 | 1.5 |
+
+   The first cut comes about 2.5 s after the change. With the faster cadence already on (10 s of warming), 144 to 72 and 120 to 40 still fail and 90 to 45 does not. The other model counted a smaller fall, to 1.15, probably because its sizes began only after the warming; the fault is the same. `tools/test_pace.mjs` tries only 60 to 30, 30 to 60, 60 to 120 and 120 to 60, so it cannot see this.
+
+   Wanted: a steady new gap of two or more old refreshes, held for a while, together with low measured work, is a new screen rate. Take it from the gaps already kept (`settle(this.recent)`), never through `measure()`, which holds the picture still. Then the count of late draws and the readings begin again. Guards, each with a test that fails on the present code or would fail on a careless fix:
+   - the pairs above, before and after the faster cadence is on, end at 1.5 with even draws and true time;
+   - the same gaps with 40 ms of work are a real overload: the size still falls, as it does now;
+   - no readings to be had: late draws alone still bring the size down, as the present test asks;
+   - low readings do not prove headroom by themselves, since the fence does not see other work that holds the page up: say what was decided there and why;
+   - a short run of slow frames is not a new rate, and a screen that speeds up again is noticed;
+   - no draw is skipped or held while the rate is counted again.
+
+   All of this is a pretended clock. Whether any phone does it has not been seen, and a 60 screen that drops to 30, as in a phone's power saving, is not affected.
