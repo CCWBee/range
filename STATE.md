@@ -2,6 +2,16 @@
 
 ## Where it stands
 
+### The landmarks to their photographs, branch `notes/likeness`
+
+27 December 2026, on `a2ef09b`. Brief: `docs/specs/2026-12-26-landmarks-likeness.md`. 21 places rebuilt from dossiers, both packs baked, not pushed. Choices, sizes and times: `rebuild/picture/PLAN.md`, "The landmarks' likeness".
+
+- The node chain passes with the new packs (oracle `1227-010540-3754`), and `test_landmarks` and `test_words` again after the last bake. Desktop times on the GTX 1660: no view more than .15 ms slower, La Corbière 2.3 ms faster. Phone level: within .2 ms with the card kept busy; at the phone's own size the card's clock wanders, and Archirondel close by read about 1 ms slower there, which is not settled.
+- Every place was looked at on the page on both levels beside `a2ef09b`, by the agent who joined them: `out/likeness/page-east.jpg`, `page-west.jpg`.
+- **Next:** someone who built none of it names each place from our pictures alone, then the owner's eye; then join with `perf/rebuilt-flight`'s later work.
+- Open: what still differs is at the end of each dossier. Most heights are estimates. Noirmont's headland is 15 to 20 m too low and Fort Regent's hill rounds off at the wall, both the ground's. The west's phone pack has 2 KB left. The aircraft still meets the older, simpler ground, so it can pass through the tops of rocks.
+- To paint the ground again needs the bake folder, then both packs: `tools/landmarks/README.md`.
+
 ### Rebuilt flight performance · perf/rebuilt-flight
 
 Based on `rebuild/notes` at `35a7e7f`. The rebuilt picture overlaps independent loads and driver work, and groups uploads. All 41 desktop and 39 phone material kinds still warm before entry. No change to flight, resolution, scene detail or the published page. The terrain reuses visited branches. Pavement levels share mip generation across incoming pages and respond to a turn in place. I restored the original cloud code, game loading order and full real-frame warm-up after trials with mixed frame times.
@@ -37,9 +47,7 @@ Open:
 - Merging changes the hit camera on both published pages too.
 - `tools/test_fight.mjs` failed once in 14 runs on `notes/camera`, on the earth thrown up by a Paveway (line 59). The cause was not found; it has passed in every chain since.
 - A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on. A hurt Tu-95 flying straight away is behind its own smoke at about 2.6 seconds and clear of it by the end.
-- The phone's landmark packs are full (166.7 and 169.8 KB of 170 a side): anything added needs something taken out. The kinds of room already taken are listed in PLAN.md.
-- The coast beside Archirondel Tower is a straight-edged wedge of grass, and rock the map does not have still crowds St Catherine's Breakwater and the end of Gorey Pier. They are outside the three bays.
-- Plain close by: the quay of St Aubin's Fort, and the pattern of the rock under Mont Orgueil. The piers' heights at St Aubin's Harbour are estimates.
+- The piers' heights at St Aubin's Harbour are estimates.
 - The green shallows are kept to the three bays. Whether the owner would like them on every sandy coast has not been asked.
 - To paint the ground again: `out/bake` in this worktree (not kept by git; `notes/bays` has the same in `out/bake_bays`), then both landmark packs.
 

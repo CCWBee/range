@@ -865,7 +865,7 @@ The owner's ruling, 25 December 2026: the camera is to be "stopping where the hi
 - **Three levels a site** by distance, near, middle and far; a phone's file has no near one. A site is one mesh and one draw, culled by itself, and gone past 16 km.
 - **What gives way is said by the pack and done at load**: ordinary houses by the place of their middle, plants and loose rocks by a circle. The town and the ground need no new bake.
 - **The weapon camera reads the packs' own roofs** (`openDrawnLibrary` in `rebuild/game/library.js`), in place of the older shape a pack names. `sim.json` is untouched, so its test against the packed library still holds. The older roofs that no pack names stay.
-- **Shares of the download**: 550 KB a side on the desktop level and 170 KB on the phone, packed, held by the build and by `tools/test_landmarks.mjs`. That leaves 0.4 MB and 0.16 MB of the round's 1.5 and 0.5 for the bays.
+- **Shares of the download** (raised since, see "The landmarks' likeness"): 550 KB a side on the desktop level and 170 KB on the phone, packed, held by the build and by `tools/test_landmarks.mjs`. That leaves 0.4 MB and 0.16 MB of the round's 1.5 and 0.5 for the bays.
 - Tall walls are cut so that shade stays at their foot, and doors and windows throw none.
 
 What stands on it, with each builder's choices, sources and estimates: `docs/notes/landmarks-west.md` (18 sites) and `docs/notes/landmarks-east.md` (17). What the whole of it costs is under "The three notes joined".
@@ -918,6 +918,21 @@ Working choices, all open to change by eye.
 Medians on the GTX 1660 in one job, two runs of `7ba16e2` and two of this, in ms. Desktop level: take-off 14.0, 14.0 and now 14.1, 14.1; landing 12.5, 12.6 and 12.6, 12.7; St Ouen's low 8.7, 8.8 and 8.8, 8.8; St Brelade's 10.1, 10.1 and 10.3, 10.3;
 St Aubin's 9.1, 9.1 and 9.1, 9.2; its harbour 9.4, 9.5 and 9.3, 9.3; Elizabeth Castle 9.8 in all four; Mont Orgueil 7.9, 8.0 and 7.9, 8.0. **The Hermitage close by costs more, 9.9, 10.0 and now 10.7, 10.7**, as sea has taken the place of a dry flat. On the phone level that view is 7.6 and now 8.0 to 8.1; the others
 are within 0.4 of each other. Before ENTER the page loads 29.6 MB on the desktop level and 18.0 MB on the phone's.
+
+### The landmarks' likeness
+
+26 and 27 December 2026, branch `notes/likeness`, to `docs/specs/2026-12-26-landmarks-likeness.md`. The owner liked everything about the game but the landmarks. The ground was set right under them once, then 21 places were rebuilt
+from a dossier each (`docs/notes/likeness/`): photographs by side, the plan over satellite and heights, ratios, faults. La Corbière left `made.*` and is a landmark site like the rest. All of it is the agents' working choice, open to change.
+
+- **Shares of the download** are 900 KB a side on the desktop level and 260 KB on the phone. The packs are 628 and 200 KB in the east, 519 and 258 in the west. **The west's phone pack is full.**
+- **Nothing was thinned at the join.** The fifteen or so places the owner did not name weigh little, and no view needed the time.
+- **Two lamps under Mont Orgueil** were lifted off the crag and turned down: on the phone's coarser rock they burned a white patch. **The earth bank at Noirmont's watch tower** is lower, wider and rougher; it stood up as a smooth cone.
+- **The town's own building stood inside La Corbière's brown block**, and a tree in Fort Regent's rock. Both are gone. No other house, plant or tree comes through a landmark; small loose rocks lie in La Corbière's crag, where they cannot be told apart.
+- **Times.** GTX 1660, 20 views near and from the air held for 300 frames, `a2ef09b` against this in one job, order reversed for the second round. Desktop level at 1920 x 1080: 18 views within 0.25 ms of before, the dearest .15 (the Hermitage and Archirondel close by), all of them 8 to 10 ms;
+  La Corbière, which had been crowded by rock the map does not have, went from 12.9 and 13.3 to 10.6 and 11.0. Phone level: with the card kept busy (2532 x 1170, nine views, 600 frames, two rounds) none is more than .2 ms slower, and La Corbière is 2.2 faster.
+  At the phone's own 1266 x 585 the card has so little to do that it drops its clock, and medians there jump by 1 to 3 ms between runs of one version. Most of the 20 views are level, but **Archirondel close by read .5 to 1.2 ms slower in all four runs** (6.6 to 6.7 before; 7.1 to 7.9 now) and .1 to .3 slower at four times the pixels. Four times the pixels taking about the same time says it is the clock, and does not prove it.
+  Timed before the last change to the two lamps and the bank, which moves no more than 20 triangles.
+- `out/likeness/page-east.jpg` and `page-west.jpg` show every place on the page on both levels, before and after (not kept by git).
 
 ### After a stranger's play-through
 
