@@ -114,3 +114,14 @@ A table in `docs/notes/frame-costs.md`, one line for each of the eight points ab
 13. **A real phone: heat, and the rate held over a long flight.** OUTSTANDING until the owner has flown it at the test address. No run on a desktop card closes it.
 
 **Targets missed stay in sight.** The summary opens with every target of this document that was missed, with target, before and after, even if all else passes. At the time of writing, on the load stream alone: memory on the card, litter and bytes before ENTER, all three on both levels, and time to ENTER on the phone level.
+
+### Runs known to be hidden or missing, 27 December, 10:45am
+
+Read in the logs. Put each in the results table.
+
+- **`v4` is OUTSTANDING.** Twenty goes, never on the GTX 1660, exit 3, and no report: `out/pf/v4/` does not exist. It was to time `7a90ff9` against the version before the smear change, by pose, and each part of the desktop frame. No figure may be drawn from it. `v1` (8 goes) and the load stream's `stopG` ended the same way; `stopH` was on its way there.
+- **`final1` of the load stream is a FAIL that was marked passed** (`1227-080248-9cbb`, exit 0). One stage in it crashed on take-off, "Off the paved surface, too fast", at z -1977, the place where `play2` and `play3` crash. So the crash is in the finished load stream too, on the laptop's Iris Xe. Point 7 above is open until it is explained, or shown to happen just the same on `a2ef09b` on that machine.
+- `play2` is a FAIL as well: seven FAIL lines under exit 0.
+- `out/pf/play.log` as it stands now holds a PASS for each level, with one page that did not open and was opened again. Both ran on an Intel UHD, so neither is a speed result.
+
+**How a run is judged from here.** Join stages with `&&`, never `&`: a single `&` gives the exit code of the last stage alone. `out/pf/go.sh` now makes three goes at most, keeps a log of each, ends with the job's own exit code, and calls a run failed if any stage printed FAIL. When it says OUTSTANDING, write it down as OUTSTANDING and do work that needs no card; do not start it again in a loop. Placement is the oracle's: do not name a machine. That a job cannot ask for a card has been reported to it.
