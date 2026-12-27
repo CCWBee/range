@@ -406,6 +406,57 @@ The card's percentage depends on how fast the card has chosen to run, so read th
 | paused | 56.7 | 5407 | 201 | 355 | 32.5 | 14.4 |
 | paused, tab hidden | 0 | 0 | 1 | 1 | 0 | 9.9 |
 
+## After the load stream
+
+"Before" is `f9dc6c4`, which already has the four earlier speed commits (`7dda248`, `fcfa24d`, `d98d29f`, `3f285dc`) in it; "after" is the head of `perf/load`. Where two figures stand together they are the two rounds, in one job, new, old, old, new.
+
+| Desktop, GTX 1660 | Before | After | Target |
+|---|---|---|---|
+| Pictures, targets and shapes on the card at their most, MB | 1,195 / 1,195 | 969 / 971 | about 800: missed |
+| KB before ENTER | 28,883 | 24,827 / 24,909 | 20% off 29,575: missed, 16% |
+| Waiting for shaders while loading, s | 12.7 / 13.9 | 1.8 / 1.7, and 1.1 / 1.0 for the block packer | |
+| Longest single stop while loading, s | 5.05 / 5.08 | 2.96 / 2.35 | |
+| ENTER lights, s | 24.2 / 23.6 | 24.1 / 21.0 | |
+| Start screen, draw calls a second and watts | 14,771 / 14,635 and 78.5 / 77.6 | 0 and 14.3 / 14.1 | next to none: met |
+| Paused, draw calls a second and watts | 14,542 / 14,623 and 40.2 / 40.1 | 0 and 10.1 / 10.0 | next to none: met |
+| Flying, watts | about 57 | about 57 | |
+
+Litter was taken on an integrated Iris Xe, old, new, new, old. Desktop: 202 and 202 KB a frame before, 135 and 147 after. Phone level: 158 before, 113 after, one run each. The target of 40 is missed. About 51 KB of what is left is three.js's own for each draw.
+
+| Phone level, GTX 1660 | Before | After | Target |
+|---|---|---|---|
+| On the card at their most, MB | 303 / 303 | 293 / 293 | 200: missed |
+| KB before ENTER | 17,458 / 17,458 | 14,991 / 14,963 | 20% off 17,876: missed, 16% |
+| Waiting for shaders while loading, s | 12.4 / 11.6 | 1.7 / 1.4 | |
+| Waiting for uploads while loading, s | .4 / .4 | 2.8 / 3.6: some of the shaders' wait has moved here | |
+| Longest single stop while loading, s | 5.4 / 4.9 | 1.6 / 1.1 | |
+| ENTER lights, s | 18.9 / 19.2 | 20.5 / 18.4: no quicker | |
+| Litter, KB a frame | 296 / 295 | 123 / 122 | 40: missed |
+| Start screen, draw calls a second and watts | 2,412 / 2,393 and 13.4 / 13.0 | 0 / 42 and 10.0 / 10.1 | next to none: met |
+| Paused, draw calls a second and watts | 2,736 / 2,717 and 13.3 / 13.2 | 71 / 95 and 10.6 / 10.6 | next to none: met |
+
+With nothing open but a hidden page the card takes 9.9 to 10 W.
+
+### The first take-off, again
+
+Three causes, by the browser's own record of a start:
+
+1. `new AudioContext` at ENTER held the page 60 to 110 ms on the GTX 1660's machine and 430 to 670 ms on the laptop, in every start of both versions. It is made while loading now.
+2. On the phone level the browser then built its own shaders for the blur, blending and shadow of the panels, and the picture waited behind it: .28 to .47 s on the GTX 1660, .8 to 1.2 s on the laptop, in every start. No call of the page's was slow, which is why it had no name before. The panels are drawn once while loading.
+3. Late paint sent whole held the page 150 to 660 ms on integrated chips. It goes up in strips.
+
+Longest stop of each start, ms, four starts of each version in one job, order reversed each time:
+
+| | Before | After |
+|---|---|---|
+| Desktop, GTX 1660, traced | 567, 792, 541, 208 | 211, 204, 196, 215 |
+| Phone level, GTX 1660, traced | 329, 473, 301, 369 | 180, 748, 267, 174 |
+| Desktop, Iris Xe, not traced | 732, 602, 731, 661 | 371, 336, 343, 405 |
+| Phone level, Iris Xe, not traced | 880, 849, 835, 1157 | 127, 557, 172, 246 |
+
+**The target of 100 ms is not met on either level.** What is left on the GTX 1660 is a stop of 130 to 215 ms about every 600 ms, in both versions, and in most of them no process of the browser is working: its own question to the driver for the
+screen's refresh does not come back until the stop is over. The 748 is the same thing, longer: the timers of three separate processes stood still together for 600 ms. That reads as the machine or its driver and not the page, but it was not proved.
+
 ## What was tried before
 
 Not to be offered again without a new reason: longer cloud steps, which weave; asking for the light at fewer steps (done); a depth pass for the landmarks; gating the light loops; fewer frames asked for; spray cut from 22 steps to 16 (done);
