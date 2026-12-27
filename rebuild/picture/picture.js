@@ -93,7 +93,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
 
   // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
   const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
-  land.squeeze = phone ? Squeeze.on(renderer) : null;
+  land.squeeze = Squeeze.on(renderer, { close: !phone });
   const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
   function arrive(tasks, report) {
     if (!report) return Promise.all(tasks);
@@ -290,8 +290,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   async function restore() {
     const mine = ++turn, stale = () => mine !== turn;
     try {
-      land.squeeze = phone ? Squeeze.on(renderer) : null; land.lost(); paving.lost(renderer);
-      for (const step of [() => light.restore(), () => ground.fill(), ...joined.map((p) => () => p.restore?.())]) { await step(); if (stale()) return false; }
+      land.squeeze = Squeeze.on(renderer, { close: !phone }); land.lost(); paving.lost(renderer);
+      for (const step of [() => light.restore(), () => ground.fill(), () => { for (const t of inBlocks.splice(0)) if (!packIn(t)) t.needsUpdate = true; }, ...joined.map((p) => () => p.restore?.())]) { await step(); if (stale()) return false; }
       const stop = performance.now() + 15000; camera.updateMatrixWorld();
       while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); if (land.settled && paving.settled) break; await new Promise((r) => setTimeout(r, 4)); if (stale()) return false; }
     } catch (error) { if (stale()) return false; throw error; }

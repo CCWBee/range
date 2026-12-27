@@ -1,6 +1,6 @@
 // The fight in the rebuilt game's page: each aircraft near and far, the weapons as the player and the weapon camera see them, every
 // kind of burst, and whole kills held by the hit camera, frame by frame. The weapons are released and flown by the game itself; only the start is placed.
-//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time] [--off] [--idle]
+//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time] [--off] [--idle] [--over DIR, an earlier version's files]
 // Browser job. Fails on a console error, a weapon that is not drawn, a hold that is not four seconds, or a shader first built in flight.
 // `--off` leaves the fight out of the page and `--idle` never fires, and both must fail.
 // `--time` draws one moment of each scene over and over with the fight shown and hidden by turns, and says what it adds in milliseconds.
@@ -50,7 +50,7 @@ window.__rounds = () => { if (!F.glints) return 0; const { tint, tail } = F.glin
 window.__cuts = 0; { const cut = r.view.picture.cut; r.view.picture.cut = () => { window.__cuts++; cut(); }; }
 window.__say = () => { const t = window.__target, fired = r.effects.shots.length, cuts = window.__cuts; window.__cuts = 0; return { fired, rounds: __rounds(), bombs: F.bodies?.bombs.filter((o) => o.visible).length || 0, missiles: F.bodies?.missiles.filter((o) => o.visible).length || 0, cuts, smoke: F.smoke?.geometry.instanceCount, flames: F.flames?.geometry.instanceCount, glints: F.glints?.geometry.instanceCount, level: t && F.enemies?.[t.route?.asset]?.shown, calls: r.renderer.info.render.calls, metres: t && +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), following: !!r.followingMunition }; };
 true`;
-const g = await openGame({ phone, angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '' }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
+const g = await openGame({ phone, over: flag('--over'), angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '' }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
 console.log(g.gpu); await g.run(HELPERS);
 const total = Object.values(g.bytes).reduce((a, b) => a + b, 0), ours = Object.entries(g.bytes).filter(([n]) => /assets.enemies|rebuild.game.data|game.(fight|smoke|enemies|bodies|library).js|assets.library/.test(n)); report.bytes = { total, fight: ours.reduce((a, [, b]) => a + b, 0), files: Object.fromEntries(ours) };
 report.textureMB = await g.run('+(range.view.picture.textures.filter(t=>/^(mig15|mi24|tu95)_/.test(t[0])).reduce((n,t)=>n+t[1],0)/1048576).toFixed(1)'); console.log('bytes', total, 'fight', report.bytes.fight, 'texture MB', report.textureMB);
