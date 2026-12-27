@@ -107,7 +107,7 @@ export class Sizes {
     this.list = hold ? [hold] : fit.length ? fit : [most]; this.failed = this.list.map(() => 0); this.at = 0; this.read = 0; this.clear();
   }
   get size() { return this.list[this.at]; }
-  clear() { this.since = 0; this.good = 0; this.drawn = 0; this.draws = []; this.works = []; }
+  clear() { this.since = 0; this.good = this.calm = 0; this.drawn = 0; this.draws = []; this.works = []; }
 
   // One reading, in milliseconds, from the start of a frame until the graphics chip had finished it.
   work(ms) { if (this.drawn >= SETTLING) { this.read++; this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); } }
@@ -129,9 +129,10 @@ export class Sizes {
 }
 
 // The desktop draws on every refresh, so it has a sixtieth of a second and not a thirtieth. A frame that comes late there is as often the
-// browser's doing as the picture's, and a smaller picture would not help it: only the measured work can lower the size, and late frames
-// count where the work cannot be read. One step takes a tenth off each side, and a machine a long way behind takes two.
-const FULL = 18, SPARE = 12, LATE = 22, FEW = 15;
+// browser's doing as the picture's, and a smaller picture would not help it. A reading of the work is no proof alone either: it holds the wait
+// behind the frame before, so a card that keeps up with every refresh can read well over one. The size goes down only where many frames are late
+// and the work reads long, or cannot be read; a minute with next to none late earns a try at the size above. One step takes a tenth off each side, and a machine a long way behind takes two.
+const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, CALM = 60;
 export class DeskSizes extends Sizes {
   constructor({ most = 1, least = .75, hold = null } = {}) {
     super({ most, hold }); if (hold) return;
@@ -141,14 +142,14 @@ export class DeskSizes extends Sizes {
   next(gap) {
     gap = Math.min(gap, .1); this.since += gap; if (++this.drawn <= SETTLING) return null;
     const late = gap * 1000 > LATE; this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
-    const read = this.works.length === READINGS, work = median(this.works);
-    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap;
+    const read = this.works.length === READINGS, work = median(this.works), behind = this.draws.filter(Boolean).length;
+    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap; this.calm = behind > ODD ? 0 : this.calm + gap;
     if (this.since < REST) return null;
-    const slow = read ? work > FULL : !this.works.length && this.draws.length === DRAWS && this.draws.filter(Boolean).length >= FEW;
+    const slow = this.draws.length === DRAWS && behind >= FEW && (read ? work > FULL : !this.works.length);
     if (slow && this.at < this.list.length - 1) {
       this.failed[this.at]++; this.at = Math.min(this.list.length - 1, this.at + (read && work > 1.5 * FULL ? 2 : 1)); this.clear(); return this.size;
     }
-    if (this.good >= GOOD && this.at > 0 && this.failed[this.at - 1] < 2) { this.at--; this.clear(); return this.size; }
+    if ((this.good >= GOOD || this.calm >= CALM) && this.at > 0 && this.failed[this.at - 1] < 2) { this.at--; this.clear(); return this.size; }
     return null;
   }
 }

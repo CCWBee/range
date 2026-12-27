@@ -82,6 +82,9 @@ function desk({ rate = 60, cost, seconds = 120, hitch = 0, read = true, most = 1
 assert.deepEqual(new DeskSizes({ most: 1 }).list, [1, .9, .81, .75]); assert.deepEqual(new DeskSizes({ most: .7 }).list, [.7]); assert.deepEqual(new DeskSizes({ hold: 1 }).list, [1]);
 for (const rate of [60, 75, 120, 144]) for (const ms of [5, 11, 14.5, 16.5]) for (const hitch of [0, 20, 7]) assert.deepEqual(desk({ rate, cost: () => ms, hitch, seconds: 300 }).steps, [], `${ms} ms at ${rate} with a hitch in ${hitch}`);
 pass('a desktop whose work fits a sixtieth never changes its size, whatever else holds a frame up');
+{ // As played on a card that keeps up: the readings hold the wait behind the frame before, one frame in twelve comes late, and a smaller picture changes neither.
+  const play = (from) => { const s = new DeskSizes(), reads = [17, 29, 18, 33, 14, 18, 31, 27]; s.at = from; s.clear(); for (let i = 1; i < 14000; i++) { s.next(i % 12 ? 1 / 60 : .0236); if (i % 15 === 0) s.work(reads[i / 15 % 8]); } return s.size; };
+  assert.equal(play(0), 1); assert.equal(play(3), 1); pass('a card that keeps up is not taken for one that is behind, however long its work reads, and gets its size back'); }
 { const { steps, sizes } = desk({ cost: (s) => 4 + 17 * s * s, seconds: 600 }); assert.equal(steps[0].to, .9); assert(steps[0].at < 8); assert.equal(sizes.size, .9); assert(steps.length <= 1, JSON.stringify(steps)); pass('a little behind takes one step and stays', { steps }); }
 { const { steps, sizes } = desk({ cost: (s) => 45 * s * s, seconds: 60 }); assert.equal(steps[0].to, .81); assert.equal(sizes.size, .75); pass('a long way behind takes two at once', { steps }); }
 { const { steps, sizes } = desk({ cost: (s, t) => (t > 10 && t < 40 ? 24 : 9) * s * s, seconds: 200 }); assert(Math.min(...steps.map((s) => s.to)) < 1); assert.equal(sizes.size, 1, JSON.stringify(steps)); pass('it comes back when the work does', { steps }); }
