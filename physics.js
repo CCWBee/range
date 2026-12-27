@@ -54,13 +54,16 @@ function pave() {
   // test (most of the island, and most of a terrain query's cost).
   const grow = (x0, z0, x1, z1) => { pavedBox[0] = Math.min(pavedBox[0], x0 - 120); pavedBox[1] = Math.min(pavedBox[1], z0 - 120); pavedBox[2] = Math.max(pavedBox[2], x1 + 120); pavedBox[3] = Math.max(pavedBox[3], z1 + 120); };
   paved = AIRPORT.pavement.map((p) => {
-    grow(...p.bounds); const [x0, z0, x1, z1] = p.bounds;
+    // Its box from its own corners, as one of them stands a little outside the box it came with.
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of p.points) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    grow(x0, z0, x1, z1);
     const rings = [p.points, ...p.holes].map((ring) => {
       const edges = new Float64Array(ring.length * 4), boxes = new Float64Array(ring.length * 4);
       ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; edges.set([a[0], a[1], b[0], b[1]], i * 4); boxes.set([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], i * 4); });
       return { edges, boxes };
     });
-    return { x0, z0, x1, z1, rings };
+    return { x0, z0, x1, z1, given: p.bounds, rings };
   });
   for (const r of PAVEMENT) grow(r.x0, r.z0, r.x1, r.z1);
 }
@@ -82,7 +85,7 @@ function insideAirport(x, z, p) {
 export function onPavement(x, z) {
   if (!paved) pave();
   for (let i = 0; i < PAVEMENT.length; i++) { const r = PAVEMENT[i]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true; }
-  for (let i = 0; i < paved.length; i++) { const p = paved[i]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && insideAirport(x, z, p)) return true; }
+  for (let i = 0; i < paved.length; i++) { const p = paved[i], b = p.given; if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && insideAirport(x, z, p)) return true; }
   return false;
 }
 
