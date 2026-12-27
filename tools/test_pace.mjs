@@ -101,6 +101,53 @@ pass('and it settles whatever the work');
   const s = new DeskSizes(); s.failed[0] = 4; s.at = 1; s.again(); assert.equal(s.failed[0], 0); assert.equal(s.size, .9);
   const { steps } = desk({ cost: (z, t) => (t > 60 && t < 64 ? 34 : 9), restart: 60, seconds: 90 }); assert.deepEqual(steps, []); pass('a new sortie begins afresh'); }
 
+// ---- every drop is a trial. Frames here take what they take or are held to whole refreshes (`whole`), the work wavers, and the readings are one to three gaps long, as played.
+function trial({ rate = 60, whole = false, ms, seconds, hitch = 0, most = 1, seed = 1, restart = null }) {
+  const sizes = new DeskSizes({ most }), period = 1000 / rate, steps = [], frames = []; let now = 0, gap = period, n = 0, k = seed, below = 0; const some = () => (k = k * 16807 % 2147483647) / 2147483647;
+  while (now < seconds * 1000) {
+    const from = sizes.size, at = +(now / 1000).toFixed(1); if (restart && now >= restart * 1000) { sizes.again(); restart = null; } if (sizes.next(gap / 1000)) steps.push({ at, from, to: sizes.size });
+    const took = ms(sizes.size, now / 1000) * (.94 + .12 * some()); gap = (whole ? Math.max(1, Math.ceil(took / period - 1e-6)) * period : Math.max(period, took)) + (hitch && ++n % hitch === 0 ? 40 : 0);
+    if (frames.length % 15 === 14) sizes.work(gap * (1 + 2 * some())); now += gap; frames.push({ at: now / 1000, gap, size: sizes.size }); if (sizes.size < most) below += gap / 1000;
+  }
+  return { steps, frames, below, size: sizes.size, last: steps.at(-1)?.at ?? 0 };
+}
+const card = (full) => (s) => full * (.15 + .85 * s * s), within = (from, to) => (t) => t > from && t < to, light = card(9);
+{ // The page's own script is slow, at any size, for two to fourteen seconds. The longest waits come of a spell that ends just as a size is being tried.
+  const back = [], below = []; for (const rate of [60, 75, 120, 144]) for (const whole of [false, true]) for (const hitch of [0, 41]) for (let long = 2; long <= 14; long += .5) for (const seed of [1, 2, 3]) {
+    const busy = within(20, 20 + long), r = trial({ rate, whole, hitch, seed, seconds: 80, ms: (s, t) => (busy(t) ? 34 : light(s)) }); assert.equal(r.size, 1, `${long} s at ${rate}: ${JSON.stringify(r.steps)}`); back.push(Math.max(0, r.last - 20 - long)); below.push(r.below);
+  }
+  for (const l of [back, below]) l.sort((a, b) => a - b); const nine = (l) => l[Math.floor(l.length * .9)];
+  assert(back.at(-1) < 9 && nine(back) < 3, `back after ${nine(back)} and ${back.at(-1)} s`); assert(below.at(-1) < 9 && nine(below) < 5, `below for ${nine(below)} and ${below.at(-1)} s`);
+  pass('a busy page has its full size again within seconds, and is seldom below it', { spells: back.length, back: [nine(back), back.at(-1)], below: [nine(below), below.at(-1)] });
+}
+{ const { steps, below, size } = trial({ seconds: 200, ms: (s, t) => (t > 20 && t < 140 ? 34 : light(s)) }); assert.equal(size, 1, JSON.stringify(steps)); assert(below < 6 && steps.length <= 6, JSON.stringify(steps)); pass('a page busy for two minutes is tried twice and otherwise left at full size', { below, steps: steps.map((s) => s.at) }); }
+{ // Two busy spells, from one to fifteen seconds apart.
+  let longest = 0; for (const rest of [1, 2, 3, 5, 8, 15]) for (let long = 3; long <= 9; long += .5) {
+    const one = within(20, 20 + long), two = within(20 + long + rest, 20 + 2 * long + rest), r = trial({ seconds: 100, ms: (s, t) => (one(t) || two(t) ? 34 : light(s)) }), back = r.last - 20 - 2 * long - rest;
+    assert(r.size === 1 && back < 9 && r.below < 12, `${long} s, ${rest} apart: ${JSON.stringify(r.steps)}`); longest = Math.max(longest, back);
+  }
+  pass('two busy spells close together are both got over within seconds', { longest });
+}
+{ // The card is what is slow: it ends at a smaller size with more frames than at full size, and each try upwards that fails is over in a second or so.
+  const seen = {}; for (const rate of [60, 144]) for (const full of [23, 26, 28, 32, 36, 45, 60]) {
+    const { steps, frames, size } = trial({ rate, seconds: 400, ms: card(full) }), end = frames.filter((f) => f.at > 200), mean = end.reduce((a, f) => a + f.gap, 0) / end.length, name = `${full} ms at ${rate}: ${JSON.stringify(steps)}`;
+    for (let i = 1; i < steps.length; i++) if (steps[i - 1].to > steps[i - 1].from && steps[i].to < steps[i].from) assert(steps[i].at - steps[i - 1].at < 1.6, `a failed try too long, ${name}`);
+    assert(size < 1 && mean < .87 * full, name); assert(steps.length <= 16 && steps.filter((s) => s.at > 200).length <= 2, name); seen[full] = size;
+  }
+  pass('a card truly behind settles at a smaller size, and a try that fails is short', seen);
+}
+{ // The card is behind only for a while: the early try gives the size back after a short one, and the usual climb after the rest.
+  const back = [], short = []; for (const full of [26, 32, 40]) for (let long = 4; long <= 60; long += 4) { const r = trial({ seconds: long + 200, seed: long, ms: (s, t) => (t > 20 && t < 20 + long ? card(full)(s) : light(s)) }); assert.equal(r.size, 1, `${full} ms for ${long} s: ${JSON.stringify(r.steps)}`); (long <= 8 ? short : back).push(Math.max(0, r.last - 20 - long)); }
+  back.sort((a, b) => a - b); const middle = back[back.length >> 1]; assert(Math.max(...short) < 8, `back after ${short} s`); assert(middle < 35, `back after ${middle} s`); pass('a card behind only for a while gets its size back', { short: Math.max(...short), middle, longest: back.at(-1) });
+}
+{ // The card falls behind while the page is busy, so the frames come no slower for it: the drop that was refused is tried again in time.
+  const { steps, size, frames } = trial({ seconds: 200, ms: (s, t) => (t < 20 ? light(s) : Math.max(t < 45 ? 34 : 0, card(34)(s))) }), end = frames.filter((f) => f.at > 150);
+  assert(steps[2]?.to === 1 && size < 1, JSON.stringify(steps)); assert(end.reduce((a, f) => a + f.gap, 0) / end.length < 25); pass('a refused drop is not refused for good', { steps });
+}
+{ const { steps } = trial({ seconds: 60, restart: 23, ms: (s, t) => (t > 20 && t < 23 ? 34 : light(s)) }); assert(steps.length === 2 && steps[0].at < 23 && steps[1].to === 1 && steps[1].at < 23.2, JSON.stringify(steps)); pass('a new sortie ends a trial at the size it began from', { steps }); }
+{ // A card on the edge of a size, where chance alone brings late frames now and then.
+  let most = 0; for (const whole of [false, true]) for (let full = 20; full <= 36; full++) for (const seed of [1, 5]) most = Math.max(most, trial({ whole, seed, most: 1.5, seconds: 900, ms: card(full) }).steps.length); assert(most <= 36, `${most} steps`); pass('and one on the edge of a size is not sent up and down', { most }); }
+
 { // The fence: pretended, signalled 18 ms after it is laid.
   let laid = 0, freed = 0, at = 0; const seen = [], real = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };
   const work = new WorkClock(gl, (ms) => { seen.push(ms); real.push(performance.now() - at);  /* a busy machine is late to ask */ }); for (let i = 0; i < 31; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, i % 15 ? 0 : 40)); }
