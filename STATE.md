@@ -2,11 +2,14 @@
 
 ## Where it stands
 
-### Loading, memory, litter and rest · perf/load, in progress
+### Loading, memory, litter and rest · perf/load, done and not landed
 
-Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`, load stream. Committed: the distance to pavement, the road map as two channels, a slower screen taken for a new rate, the sound told only what changed, the pace NOT JUDGED on a slow machine.
-In the tree and not yet judged by a browser: drawing at rest, ground tiles and paint in blocks on the desktop, shaders waited for all together, enemy and smoke pictures after ENTER, ground in sight first, the phone's own file of plants. None of these is to be landed before `qa_game` on both levels, a picture comparison and the costs job have passed.
-Copies for comparisons stand in the temp folder as `range-load-*` (detached worktrees, earlier files under `was/`); recycle them when the jobs are done.
+Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`, load stream. Commits `01a8d3f` to the head of `perf/load`; figures in `docs/notes/frame-costs.md`, "After the load stream". Not pushed.
+
+- Met: the long stops after ENTER have named causes and are gone, and a still picture is not drawn again. Better but short of target: memory, bytes and litter.
+- Files of the drawing stream that were touched: `rebuild/picture/models.js` (the phone's plants), `light.js` and `lights.js` (litter). Expect to merge by hand there.
+- Working choice of the agent, open to change: once the start screen or a pause has settled, its sea and cloud stand still.
+- Left to try: the rest of the litter is mostly three.js's own cost for each draw, so fewer draws is the way; the surface sets are the next bytes; building the block packer's program holds the page about 1 s behind the gauge on the desktop.
 
 ### Mobile pacing and loading · perf/rebuilt-flight
 

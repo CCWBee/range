@@ -218,6 +218,9 @@ no pill labels, no decorative dots, no emoji icons.
   a sheet of each, from before the hit to the last frame. It fails on an eye that moves after its stop, a target outside the middle half, a wrong length or a picture started afresh.
 - What the rebuilt page loads before ENTER, by kind: `node tools/qa_download.mjs --out DIR [--over DIR]`. `--over`, here and on `qa_holds.mjs` and `picture_shots.mjs`, serves an earlier version's files from a folder in the tree, so that two versions are compared in one job;
   the folder must still be there when the job runs, as a job on this machine reads the tree and not a copy.
+- Ground and paint in blocks on the card (`rebuild/picture/squeeze.js`: fine blocks on the desktop, plain ones on the phone level): `node tools/qa_blocks.mjs` (browser job, any card) packs real tiles and reads them back, whole and in strips;
+  `python tools/test_blocks.py` checks the packing arithmetic without a browser. `--over DIR` also works on `game_costs.mjs`, `qa_game.mjs`, `qa_fight.mjs` and `probe_takeoff.mjs`.
+- `rebuild/picture/data/plants_phone.bin` is cut from `plants.bin` by `node tools/phone_plants.mjs`. Run it again after `plants.bin`, `place.json` or the bare ground round a landmark changes.
 - The game over the rebuilt picture: serve the folder and open `/rebuild/game/index.html` (`?tier=desktop` or `?tier=phone`, `?touch=1`).
   `node tools/qa_game.mjs --out DIR [--tier phone] [--time]` plays it with real keys or taps, loses its graphics context twice, and changes level; through the oracle only, no build needed.
   Chained: `test_pace.mjs` (a pretended clock and work) and `test_game_view.mjs` (both views answer the same calls, and a sortie runs over the rebuilt aircraft).
@@ -455,6 +458,12 @@ no pill labels, no decorative dots, no emoji icons.
   a program at its first draw, and `Frame` makes its passes when they are first wanted, so compiling the scene is not enough. `picture.rehearse()` draws one of every kind and goes
   every way through the finish before ENTER. A new pass that depends on what is in view must be switched on there. The check is the 250 ms line in `tools/qa_sortie.mjs`
   (`--break warm` must fail; NOT JUDGED means the machine was too slow to say, so run it again on a quicker one); `node tools/probe_takeoff.mjs` names what was new in the slow frame.
+- A stop of half a second or more in the first second after ENTER, with no call to the graphics card to blame: it is the browser's own work. Two causes, each seen in every traced start: `new AudioContext`, which waits for the browser to start its
+  sound service (now made while loading, in `Audio.open`, and only resumed at ENTER), and the shaders the browser builds for the panels' blur, blending and shadow when they first show (now drawn once while loading, in `rehearseScreens`).
+  The check is `node tools/probe_takeoff.mjs --runs trace`, which names what every process was doing; anything new that a panel wears must be in what `rehearseScreens` shows.
+- Asking the card anything while it is busy (`isTexture`, `getError`, a read back) waits for everything sent before it: up to 800 ms on an integrated chip. Late work asks the page's own record of a lost context instead.
+- A shader's list of vectors handed over as `Vector3` objects makes text of its first element at every draw in three.js r160, which is litter. Give it one flat `Float32Array`.
+- Coarse blocks turned tarmac the colour of soil and showed in soft tones on the desktop, so it uses the fine kind. Never pack `shore_near`: it holds distances, not a picture.
 - A boot that crawls in a background tab: a hidden page gets no animation frames and its timers
   are throttled to about one a second, so a boot that waits for a frame between stages takes minutes
   there (the Claude-in-Chrome automation tab reports itself hidden and showed it). `nextFrame` in

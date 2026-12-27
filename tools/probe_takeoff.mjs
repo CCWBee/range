@@ -51,6 +51,8 @@ const all = []; let wrong = false;
 for (let start = 0; start < +arg('--starts', 1); start++) for (const kind of arg('--runs', 'plain,dry,draws,unfinished').split(',')) for (const over of start % 2 ? [...overs].reverse() : overs) {
   const record = [], hear = (m) => { if (m.method === 'Tracing.dataCollected') for (const e of m.params.value) record.push(e); if (m.method === 'Tracing.tracingComplete') record.done?.(); };
   const g = await openGame({ phone, angle: arg('--angle', 'd3d11'), live: true, before: CALLS, card: arg('--card'), over: over || null, query: (kind === 'unfinished' ? '&finish=off' : '') + arg('--query', ''), hear }), { run, send } = g;
+  // The start screen first, where next to nothing is drawn: stops there are the machine's own.
+  await sleep(3000); const before = await run(`new Promise(done=>{const from=performance.now(),l=[];let last=from;const go=t=>{t=performance.now();if(t-last>70)l.push(Math.round(last-from)+':'+Math.round(t-last));last=t;t-from<6000?requestAnimationFrame(go):done(l)};requestAnimationFrame(go)})`); console.log('before ENTER', over || 'tree', 'stops over 70 ms in 6 s:', before.join(' ') || 'none');
   await run(WATCH); if (kind === 'draws') await run(DRAWS);
   if (kind === 'trace') await g.browser('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: KINDS, excludedCategories: ['*'] } });
   await run("document.getElementById('start').click();1"); await sleep(400);
