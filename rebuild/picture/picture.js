@@ -222,7 +222,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const townReady = loadTown(data, town, TIER.town);
     // Let the driver build the sky and the airfield while the town arrives.
     if (renderer.extensions.has('KHR_parallel_shader_compile')) {
-      for (const s of [clouds.stage, clouds.finding, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
+      for (const s of [clouds.stage, clouds.filling, clouds.finding, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
     }
     const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
     const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([
@@ -273,7 +273,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const tile = 512 * 512 * (land.squeeze ? 1 : 4) * 4 / 3, tiles = [...land.tiles.values()].filter((t) => t.mesh).length;
     return {
       size: [renderer.domElement.width, renderer.domElement.height], triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, tiles, drawn: land.drawn?.length,
-      textureMB: +((textures.reduce((n, t) => n + t[1], 0) + (land.made || 0) * tile + (land.squeeze ? 1.6e6 : 0) + clouds.sheet.width * clouds.sheet.height * 16 + weight()) / 1048576).toFixed(1),
+      textureMB: +((textures.reduce((n, t) => n + t[1], 0) + (land.made || 0) * tile + (land.squeeze ? 1.6e6 : 0) + clouds.sheet.width * clouds.sheet.height * 36 + weight()) / 1048576).toFixed(1),
     };
   }
 
