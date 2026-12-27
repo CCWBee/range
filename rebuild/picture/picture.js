@@ -227,7 +227,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
     const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([
       townReady, loadLandmarks(data, { phone }), binary('plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
-      picture(data + 'plants.webp'), phone ? null : picture(data + 'lanes.webp', { mip: false }),
+      picture(data + 'plants.webp'), phone ? null : picture(data + 'lanes.webp', { mip: false, two: true }),
       loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }),
       townReady.then(({ all, head }) => loadTraffic(data, town, all, head)),
     ], report);
