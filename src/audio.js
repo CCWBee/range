@@ -81,10 +81,17 @@ export class Audio {
     return this.muted;
   }
 
+  // Sends a value on its way, unless it is already going there: the curve is the same, and each new one is work for the sound's own
+  // thread. `least` is a difference nobody hears.
+  toward(param,value,now,time,least=0){
+    const to=(this.targets||=new Map()).get(param);if(to!==undefined&&Math.abs(to-value)<=least)return;
+    this.targets.set(param,value);param.setTargetAtTime(value,now,time);
+  }
+
   seeker(enabled,locked,acquiring){
     if(!this.context)return;const t=this.context.currentTime;
-    this.seekerTone.frequency.setTargetAtTime(locked?870:acquiring?620:380,t,.06);
-    this.seekerGain.gain.setTargetAtTime(enabled?(locked?.019:(Math.sin(t*14)>0?.007:0)):0,t,.03);
+    this.toward(this.seekerTone.frequency,locked?870:acquiring?620:380,t,.06);
+    this.toward(this.seekerGain.gain,enabled?(locked?.019:(Math.sin(t*14)>0?.007:0)):0,t,.03);
   }
 
   update(flight, paused) {
@@ -92,9 +99,9 @@ export class Audio {
     const now = this.context.currentTime;
     if (paused || flight.crashed) this.setGun(false);
     const speed = flight.velocity.length();
-    this.engine.frequency.setTargetAtTime(28 + flight.spool * 68 + speed * 0.06, now, 0.2);
-    this.engineGain.gain.setTargetAtTime(paused || flight.crashed ? 0 : 0.012 + flight.spool * 0.045, now, 0.15);
-    this.noiseGain.gain.setTargetAtTime(paused || flight.crashed ? 0 : 0.04 + flight.spool * 0.18 + speed * 0.0003, now, 0.2);
+    this.toward(this.engine.frequency, 28 + flight.spool * 68 + speed * 0.06, now, 0.2, 0.03);
+    this.toward(this.engineGain.gain, paused || flight.crashed ? 0 : 0.012 + flight.spool * 0.045, now, 0.15, 0.00005);
+    this.toward(this.noiseGain.gain, paused || flight.crashed ? 0 : 0.04 + flight.spool * 0.18 + speed * 0.0003, now, 0.2, 0.0002);
   }
 
   gun() {
@@ -114,6 +121,9 @@ export class Audio {
   setGun(firing, flight, camera) {
     if (!this.context) return;
     const now=this.context.currentTime;
+    // Only the gun has a place in the world, so nobody hears where anything is while it is silent. It is put there before it starts.
+    if (firing) this.gunHeard=now+.1;
+    if (flight && camera && now<(this.gunHeard??0)) this.place(flight,camera);
     if (firing !== this.gunActive) {
       if (firing) {
         this.cannon.stop();this.cannon.disconnect();
@@ -124,7 +134,9 @@ export class Audio {
       this.cannonGain.gain.setTargetAtTime(firing ? .48 : 0,now,.006);
       this.gunActive=firing;
     }
-    if (!flight || !camera) return;
+  }
+
+  place(flight, camera) {
     const position=flight.position.clone().addScaledVector(flight.basis().forward,8);
     this.cannonPanner.setPosition(position.x,position.y,position.z);
     const forward=camera.getWorldDirection(position), up=camera.up;
