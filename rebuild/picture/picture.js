@@ -70,8 +70,10 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     t.image = dot; t.needsUpdate = true; renderer.initTexture(t);
     late.push(async () => {
       const image = await fetched(); while (waiting) await nap(100);
+      const by = land.squeeze; let sent = pack && packs(image) ? await by.send(image, async () => { await nap(30); return !waiting && land.squeeze === by; }) : null;
+      while (waiting) await nap(100); if (land.squeeze !== by) sent = null;
       // The place on the card was made for one pixel.
-      t.dispose(); t.image = image; const packed = pack && packIn(t); if (!packed) { t.needsUpdate = true; renderer.initTexture(t); }
+      t.dispose(); t.image = image; const packed = pack && packIn(t, sent); if (!packed) { t.needsUpdate = true; renderer.initTexture(t); }
       if (name) textures.push([name, image.width * image.height * (packed ? 1 : part) * 4 / 3]);
     });
     return t;
@@ -85,10 +87,10 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
   // Paint is kept in blocks, a quarter of the size, on a large screen's card where it reads them. The picture is held on to, to
   // pack it again after a lost context. False where it has to go up as it came.
-  const inBlocks = [];
-  function packIn(t) {
-    const { width, height } = t.image; if (phone || !land.squeeze || width !== height || width & (width - 1)) return false;
-    land.squeeze.fill(t, t.image); if (width !== 512) land.squeeze.clear(width); inBlocks.push(t); return true;
+  const inBlocks = [], packs = ({ width, height }) => !phone && land.squeeze && width === height && !(width & (width - 1));
+  function packIn(t, sent = null) {
+    const { width } = t.image; if (!packs(t.image)) return false;
+    land.squeeze.fill(t, t.image, sent); if (width !== 512) land.squeeze.clear(width); inBlocks.push(t); return true;
   }
 
   // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.

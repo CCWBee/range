@@ -136,11 +136,24 @@ precision highp float;uniform sampler2D map;out vec4 seen;void main(){seen=texel
     const r = this.rooms.get(side), { gl } = this; if (!r) return; this.rooms.delete(side);
     r.source.image = null; r.source.dispose(); gl.deleteTexture(r.blocks); gl.deleteFramebuffer(r.frame); gl.deleteBuffer(r.buffer); this.renderer.resetState();
   }
-  // Fills `texture`, which must be square and a power of two, from a decoded picture of the same size.
-  fill(texture, image) {
+  // For a picture that comes while the game is played: it goes up in strips with a `rest` after each, since a large one sent whole
+  // holds the page for as long as the card is busy. Gives back what `fill` may pack from, or null once `rest` says
+  // that the context has gone. The card itself is not asked: an answer from it waits for everything sent before.
+  async send(image, rest, rows = Math.max(4, Math.floor(262144 / image.width))) {
+    const { gl, renderer } = this, { state } = renderer, side = image.width, sent = gl.createTexture();
+    state.bindTexture(gl.TEXTURE_2D, sent); gl.texStorage2D(gl.TEXTURE_2D, Math.log2(side) + 1, gl.RGBA8, side, side); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (let y = 0; y < side; y += rows) {
+      state.bindTexture(gl.TEXTURE_2D, sent); for (const k of [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL]) gl.pixelStorei(k, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, side, Math.min(rows, side - y), gl.RGBA, gl.UNSIGNED_BYTE, image); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      if (await rest() === false) return null;
+    }
+    state.bindTexture(gl.TEXTURE_2D, sent); gl.generateMipmap(gl.TEXTURE_2D); return await rest() === false ? null : sent;
+  }
+  // Fills `texture`, which must be square and a power of two, from a decoded picture of the same size, or from what was `sent` of it.
+  fill(texture, image, sent = null) {
     const { gl, renderer } = this, side = image.width, levels = Math.log2(side) - 1, state = renderer.state, slots = renderer.properties.get(texture);
     const { source, buffer, frame } = this.room(side);
-    source.flipY = texture.flipY; source.image = image; source.needsUpdate = true; renderer.initTexture(source);
+    if (!sent) { source.flipY = texture.flipY; source.image = image; source.needsUpdate = true; renderer.initTexture(source); } const from = sent || renderer.properties.get(source).__webglTexture;
     if (!slots.squeezed) {
       const t = slots.squeezed = gl.createTexture(); state.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, this.format, side, side);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -149,13 +162,13 @@ precision highp float;uniform sampler2D map;out vec4 seen;void main(){seen=texel
       slots.__webglTexture = t; slots.__webglInit = true; slots.__version = texture.version;
     }
     state.setBlending(THREE.NoBlending); state.disable(gl.DEPTH_TEST); state.disable(gl.CULL_FACE); state.disable(gl.SCISSOR_TEST); state.buffers.color.setMask(true); state.useProgram(this.program); gl.bindVertexArray(this.array);
-    state.bindFramebuffer(gl.FRAMEBUFFER, frame); state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(source).__webglTexture, gl.TEXTURE0); gl.uniform1i(this.map, 0);
+    state.bindFramebuffer(gl.FRAMEBUFFER, frame); state.bindTexture(gl.TEXTURE_2D, from, gl.TEXTURE0); gl.uniform1i(this.map, 0);
     for (let l = 0; l < levels; l++) {
       const n = Math.max(1, side >> l + 2); gl.viewport(0, 0, n, n); gl.uniform1i(this.level, l); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.readPixels(0, 0, n, n, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer); state.bindTexture(gl.TEXTURE_2D, slots.squeezed, gl.TEXTURE1); gl.compressedTexSubImage2D(gl.TEXTURE_2D, l, 0, 0, side >> l, side >> l, this.format, n * n * 16, 0); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
-      state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(source).__webglTexture, gl.TEXTURE0);
+      state.bindTexture(gl.TEXTURE_2D, from, gl.TEXTURE0);
     }
-    gl.bindVertexArray(null); renderer.resetState();
+    gl.bindVertexArray(null); if (sent) gl.deleteTexture(sent); renderer.resetState();
   }
 }

@@ -17,7 +17,8 @@ window.blocks = async (names) => {
     const t0 = performance.now(), squeeze = Squeeze.on(renderer, { close }), row = { kind: close ? 'fine' : 'plain', on: !!squeeze, made: Math.round(performance.now() - t0), format: squeeze?.format.toString(16), check: squeeze?.off, tiles: [] }; out.push(row); if (!squeeze) continue;
     for (const name of names) {
       const data = await fetch('../../rebuild/picture/land/' + name + '.tile').then((r) => r.arrayBuffer()), image = await createImageBitmap(new Blob([new Uint8Array(data, 12 + new DataView(data).getUint32(0, true))], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-      const plain = new THREE.Texture(image), packed = new THREE.Texture(); plain.flipY = packed.flipY = false; plain.needsUpdate = true; plain.colorSpace = packed.colorSpace = THREE.NoColorSpace; const t = performance.now(); squeeze.fill(packed, image); gl.finish(); const ms = performance.now() - t; read(plain, want); read(packed, got);
+      const plain = new THREE.Texture(image), packed = new THREE.Texture(); plain.flipY = packed.flipY = false; plain.needsUpdate = true; plain.colorSpace = packed.colorSpace = THREE.NoColorSpace; const t = performance.now(); squeeze.fill(packed, image); gl.finish(); const ms = performance.now() - t; read(plain, want); if (out.length === 1 && name === names[0]) { const slow = new THREE.Texture(); slow.flipY = false; const sent = await squeeze.send(image, () => new Promise((r) => setTimeout(r, 1)), 100); squeeze.fill(slow, image, sent); read(slow, got); let off = 0; for (let k = 0; k < got.length; k++) off += Math.abs(got[k] - want[k]) / got.length; row.strips = +off.toFixed(2); }
+      read(packed, got);
       const off = [0, 0, 0, 0]; let most = 0; for (let k = 0; k < got.length; k++) { const d = Math.abs(got[k] - want[k]); off[k & 3] += d / 262144; most = Math.max(most, d); } row.tiles.push([name, off.map((v) => +v.toFixed(2)), most, +ms.toFixed(1)]); plain.dispose();
     }
   }
@@ -26,7 +27,7 @@ window.blocks = async (names) => {
 const g = await openGame({ angle, card, rewrite: (file, text) => (file === 'src/main.js' ? stub : text) }); let failed = false, fine = false;
 try {
   const { out, error } = await g.run(`blocks(${JSON.stringify(tiles)})`); console.log(g.gpu); if (error) failed = true; console.log('error', error);
-  fine = out[0].on; for (const r of out) { console.log(JSON.stringify(r)); if (r.tiles.some(([, off]) => Math.max(...off) > 5)) { failed = true; console.log(`FAIL the ${r.kind} blocks are drawn wrong`); } }
+  fine = out[0].on; for (const r of out) { console.log(JSON.stringify(r)); if (r.strips > 5) { failed = true; console.log('FAIL a picture sent in strips is drawn wrong'); } if (r.tiles.some(([, off]) => Math.max(...off) > 5)) { failed = true; console.log(`FAIL the ${r.kind} blocks are drawn wrong`); } }
   if (g.logs.length) console.log(g.logs.slice(0, 6));
 } finally { await g.close(); }
 console.log(failed ? 'FAIL' : 'PASS blocks as painted'); process.exit(failed ? 1 : process.argv.includes('--must') && !fine ? 3 : 0);
