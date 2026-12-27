@@ -1,6 +1,6 @@
 // The test version proved on this machine: built, served by `wrangler dev` with its database, flown at phone size by the scripted pilot, and its
 // records read back and held against what the page was seen to do.
-//   node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out DIR [--parts refuse,sortie,ended,cost,cut] [--sortie-parts vehicle,mig,crash,landing]
+//   node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out DIR [--parts refuse,link,sortie,ended,cost,cut] [--sortie-parts vehicle,mig,crash,landing]
 // Browser job, about fifteen minutes. Nothing leaves this machine: the database and the limits are wrangler's own local ones. Writes
 // report.json, session.html (tools/playtest.mjs) and the sortie's pictures. The sortie's own checks are told apart from the recorder's.
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { openGame } from './game_page.mjs';
 import { ask, CONFIG, ENV, joined, pageOf, recordsOf, WRANGLER, wrangler } from './playtest.mjs';
 import { compare } from './playtest_witness.mjs';
 
-const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(flag('--out', 'out/playtest-qa')), parts = flag('--parts', 'refuse,sortie,ended,cost,cut').split(','), angle = flag('--angle', 'd3d11'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(flag('--out', 'out/playtest-qa')), parts = flag('--parts', 'refuse,link,sortie,ended,cost,cut').split(','), angle = flag('--angle', 'd3d11'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEY = 'c0ffee00'.repeat(4), PORT = 8790 + Math.floor(Math.random() * 200), HOME = `https://127.0.0.1:${PORT}`, state = path.join(out, 'state'), local = { local: state }, report = { checks: [] }; let failed = 0; mkdirSync(out, { recursive: true }); rmSync(state, { recursive: true, force: true });
 const check = (name, ok, data = {}) => { if (!ok) failed++; report.checks.push({ name, ok: !!ok, data }); console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 700)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); };
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; process.removeAllListeners('warning');
@@ -59,6 +59,13 @@ async function ended() {
   const after = (id) => joined(recordsOf(id, local)).about?.after, a = after(second), b = after(third); check('a page the browser ended is told from one that was left', a?.id === first && a.how === 'open' && b?.id === second && b.how === 'left', { afterACrash: a, afterLeaving: b });
 }
 
+// The key as it stands in a link: without it nothing is recorded and the page says so, and it outlives the address being filled in.
+async function link() {
+  const before = count(), look = "({text:document.getElementById('recorded').textContent,recorder:!!window.playtest,at:location.pathname+location.search})", bare = await openGame({ phone: true, angle, live: true, address: HOME, query: '&tier=phone&touch=1' }), said = await bare.run(look), shot = await bare.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, 'no-key.png'), Buffer.from(shot.data, 'base64')); await sleep(17000); await bare.close();
+  check('without the key nothing is recorded, and the start screen says so', !said.recorder && said.text === 'Nothing is being recorded.' && count() === before, { ...said, records: count() - before });
+  const g = await open({ at: '/mobile.html', query: '' }), kept = await g.run(look); await sleep(2000); await g.close(); check('the link records at an address that fills in its level', kept.recorder && /tier=phone/.test(kept.at) && count() > before, { at: kept.at, records: count() - before });
+}
+
 // The recorder's price: the same views drawn with it and without it in turn, and its own time apart.
 async function cost() {
   const g = await open(); await g.run('window.__raf=requestAnimationFrame;window.requestAnimationFrame=()=>0;1'); await sleep(500);
@@ -79,6 +86,6 @@ async function cut() {
 setTimeout(() => { console.log('FAIL no end after 40 minutes'); if (server) spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F']); process.exit(1); }, 2400000).unref();
 try {
   const made = wrangler(['d1', 'migrations', 'apply', 'range-playtest', '--local', '--persist-to', state]); if (!made.ok) throw new Error(`no database: ${(made.said + made.out).slice(-600)}`); await serve();
-  for (const [name, go] of Object.entries({ refuse, sortie, ended, cost, cut })) if (parts.includes(name)) { console.log('--', name); try { await go(); } catch (error) { check(name, false, { error: String(error.stack || error).slice(0, 900) }); if (!server) await serve(); } }
+  for (const [name, go] of Object.entries({ refuse, link, sortie, ended, cost, cut })) if (parts.includes(name)) { console.log('--', name); try { await go(); } catch (error) { check(name, false, { error: String(error.stack || error).slice(0, 900) }); if (!server) await serve(); } }
 } catch (error) { check('the server', false, { error: String(error.stack || error).slice(0, 1200) }); }
 await stop(); console.log(failed ? `FAIL the test version, ${failed} of ${report.checks.length}` : `PASS the test version, ${report.checks.length} checks`); process.exit(failed ? 1 : 0);
