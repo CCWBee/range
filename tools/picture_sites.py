@@ -15,7 +15,7 @@ from picture_bays import sst
 SEA = -82.6
 # x0, z0, x1, z1. The finer tiles that go with them are FINE.
 BOXES = dict(corbiere=(1880, 2180, 2560, 2960), breakwater=(-560, -13060, 560, -12180), archirondel=(820, -12010, 1122, -11600),
-             orgueil=(2040, -12010, 2480, -11560), elizabeth=(3180, -5420, 4320, -4640), aubin=(2300, -3140, 2670, -2740), regent=(2980, -6530, 3390, -6160), rocco=(540, 1290, 690, 1480))
+             orgueil=(2040, -12010, 2480, -11560), elizabeth=(3180, -5420, 4320, -4640), aubin=(2300, -3140, 2670, -2740), regent=(2980, -6530, 3390, -6160), rocco=(540, 1290, 690, 1480), portelet=(3470, -2020, 4290, -1290))
 # Crags and narrow banks need squares of five metres, where the land about them is drawn in squares of ten.
 FINE = [(905, -11800, 1000, -11690), (2130, -11930, 2400, -11640), (3520, -5000, 3600, -4925), (3770, -5070, 3840, -5015)]
 UPPER = [(3573, -4992), (3580, -4971), (3588, -4967), (3581, -4954), (3576, -4943), (3579, -4934), (3553, -4932), (3554, -4941), (3538, -4961), (3535, -4973), (3538, -4984), (3546, -4995), (3567, -4992)]
@@ -24,6 +24,10 @@ KEEP = [(2126, -11898), (2142, -11860), (2168, -11854), (2190, -11868), (2184, -
 CAUSEWAY = [(2243, 2557), (2242, 2541), (2231, 2516), (2225, 2502), (2212, 2465), (2189, 2427), (2183, 2419), (2143, 2359), (2107, 2304), (2101, 2280)]
 ROCCO = [(592, 1407), (593, 1384), (599, 1358), (616, 1338), (636, 1343), (644, 1356), (641, 1374), (639, 1388), (637, 1410), (624, 1422), (607, 1427), (596, 1419)]
 CORBIERE = 2957285
+# Portelet at low water: its sand with the spit out to the islet, the open water in front, and the one reef that shows there.
+SAND = [(3556, -1526), (3511, -1562), (3494, -1638), (3521, -1701), (3529, -1767), (3556, -1843), (3591, -1906), (3625, -1931), (3691, -1906), (3710, -1870), (3703, -1845), (3681, -1828), (3682, -1800), (3694, -1782), (3692, -1756), (3668, -1744), (3632, -1734), (3601, -1704), (3583, -1667), (3594, -1632), (3586, -1602), (3580, -1540)]
+CLEAR = [(3778, -1435), (3718, -1506), (3663, -1603), (3623, -1635), (3588, -1663), (3601, -1704), (3681, -1828), (3696, -1906), (3798, -1913), (3843, -1947), (3893, -1977), (3940, -1981), (3989, -1942), (4050, -1901), (4108, -1834), (4222, -1786), (4255, -1728), (4208, -1361), (4069, -1312), (3913, -1345), (3825, -1383)]
+LEDGES = [[(3773, -1640), (3790, -1645), (3797, -1624), (3780, -1612)], [(3745, -1772), (3762, -1770), (3764, -1748), (3748, -1742)]]
 
 @functools.lru_cache(None)
 def shapes():
@@ -83,7 +87,9 @@ def corbiere(x, z, y, sd, rk):
     islets = [p for i, (p, closed, t) in shapes().items() if t == 'coastline' and closed and i != CORBIERE and (p.min(0) > (1900, 2200)).all() and (p.max(0) < (2540, 2940)).all()]
     d = away(x, z, *islets); new = np.maximum(new, np.where(d < 0, np.minimum(5.5, 1.6 - .55 * d) + 2.2 * n, 1.6 - .55 * d + 1.5 * n))
     d = away(x, z, line(CORBIERE)); low = np.where(d < 0, 1.8 - .26 * np.maximum(d, -22), 1.8 - .5 * d) + 2.6 * n
-    top = crest(x, z, [(2224.4, 2592.4, 22), (2231, 2577, 17), (2243, 2559, 10.5), (2254, 2543, 13), (2264, 2532, 21), (2274, 2520, 18), (2282, 2509, 9)], 4.5, 1.25)
+    top = crest(x, z, [(2224.4, 2592.4, 22), (2231, 2577, 17), (2243, 2559, 10.5)], 4.5, 1.25)
+    # The second crag is a ridge of teeth, sharp at the end by the causeway and falling away to the sea.
+    top = np.maximum(top, crest(x, z, [(2243, 2559, 10.5), (2254, 2543, 12), (2262, 2534, 18.5), (2272, 2521, 13), (2284, 2508, 6)], 2.5, 1.5))
     top = np.maximum(top, crest(x, z, [(2224.4, 2592.4, 22), (2222, 2612, 17), (2225, 2632, 10), (2232, 2652, 8), (2238, 2664, 5)], 5, 1.15))
     top = np.maximum(top, 22 - 1.5 * np.maximum(0, rl - 8)) + 3.4 * n * sst(8, 16, rl)
     new = np.maximum(new, np.maximum(low, np.minimum(top, 3.5 - 1.9 * d)))
@@ -160,12 +166,25 @@ def rocco(x, z, y, sd, rk):
     d = away(x, z, ROCCO); n = blocks(x, z, 9, 691); c = np.hypot(x - 615, z - 1398); up = np.where(d < 0, np.minimum(5.6, .9 - .42 * d), .9 - .75 * d) + 1.9 * n * sst(6, 18, c)
     y = mix(y, np.minimum(y, np.maximum(-5., .9 - .75 * d)), 1 - sst(24, 44, d)); on = up > y; return np.where(on, up, y), sd, np.maximum(rk, 1 - sst(1, 9, d))
 
+def portelet(x, z, y, sd, rk):
+    """A small sandy bay: a crescent of sand at its head with a spit out to the islet, the islet's low skirt of rock, and clear water
+    before it. The rock along both its sides stays as the painter has it."""
+    shore = sd; n = blocks(x, z, 8, 701); isle = away(x, z, line(2957293)); s = away(x, z, SAND, line(179424363)); inner = rim(x, z, BOXES['portelet'], 40)
+    k = np.maximum(1 - sst(-4, 26, away(x, z, CLEAR)), 1 - sst(4, 30, s)) * inner * (shore < 3); bed = np.maximum(-7., -.4 - .045 * np.maximum(0, s) - .0006 * np.maximum(0, s) ** 2)
+    y = mix(y, bed, k); rk = rk * (1 - k); sd = np.where((k > .5) & (shore < 3), np.minimum(sd, -np.clip(s, 3, 60)), sd)
+    # Sand, dry from the foot of the bank to the islet and sloping to the water.
+    on = (1 - sst(-3, 3, s)) * inner * (z < -1530); dry = np.minimum(3.6, .25 - .052 * s) + .10 * n; y = np.where((shore < 12) & (on > 0), mix(y, np.where(shore < 0, dry, np.maximum(np.minimum(y, dry + .12 * np.maximum(0, shore)), dry)), on), y)
+    sand = (on > .5) & (shore < 14); rk = np.where(sand, 0., rk); sd = np.where(sand, np.minimum(sd, -4.), sd)
+    # The islet's skirt, broken and low, and the two reefs that show at this tide.
+    e = isle + 5 * n; low = np.where(isle < 0, 1.9 - .22 * np.maximum(isle, -9), 1.9 - .20 * np.maximum(0, isle)) + 1.7 * n; up = np.where(e < 21, low, -9.)
+    f = away(x, z, *LEDGES) + 6 * n; up = np.maximum(up, np.where(f < 14, .9 - .16 * f + 1.6 * n, -9.)); rock = (up > y) & ((s > 1) | (isle < 5)); y = np.where(rock, up, y); rk = np.where(rock, 1., rk); return y, np.where(rock, np.where(isle < 0, 6., 2.), sd), rk
+
 @njit(cache=True)
 def _n2v(xs, zs, seed, out):
     for k in range(xs.size): out.flat[k] = n2(xs.flat[k], zs.flat[k], seed)
 def n2v(x, z, seed): out = np.zeros(x.shape); _n2v(x, z, seed, out); return out
 
-PLACES = dict(corbiere=corbiere, breakwater=breakwater, archirondel=archirondel, orgueil=orgueil, elizabeth=elizabeth, aubin=aubin, regent=regent, rocco=rocco)
+PLACES = dict(corbiere=corbiere, breakwater=breakwater, archirondel=archirondel, orgueil=orgueil, elizabeth=elizabeth, aubin=aubin, regent=regent, rocco=rocco, portelet=portelet)
 
 def settle(xs, zs, h, sd, rk):
     """The drawn heights, shore distances and rockiness with every place put right."""
