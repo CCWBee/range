@@ -136,30 +136,95 @@ export class Sizes {
 // for two seconds on end and the work reads long, or cannot be read. One step takes a tenth off each side, and a machine a long way behind takes two.
 // Twenty seconds with next to none late earn a try at the size above, whatever the work reads. After a try that failed the wait is twice as long each time, so a
 // machine that is truly behind is hardly troubled and one that was only busy gets its picture back.
+// Every drop is a trial, judged by the time between frames and not by the readings, which cannot tell a slow card from a busy page. A gain at the smaller size can also
+// mean that the load has gone, so the old size is put back for a moment: only if the frames then slow down again was it the picture, and the smaller size stays. Where the first step gains
+// nothing the least size is tried as well, since refreshes round the times up and can hide what one step gave. If that gains nothing either, the picture was not to blame:
+// the old size comes back and is left alone until frames have come on time for a while, or come at a plainly different rate, or a long time has gone by. Each trial in vain makes those longer.
+// Once the picture has been to blame, a gain is believed without that second look for five minutes, or a card on the edge of a size would be sent up and down for it.
+// A try upwards is judged in the same way, so one that fails lasts about a second. The first comes soon after a drop, straight to the size left, for a load that was only passing.
 // The first seconds of a sortie are not judged: files still arrive and the ground is brought in, which a smaller picture would not hasten.
-const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, SLOW_FOR = 2, WAIT = 20, DOUBLED = 5, PROVEN = 60, OPENING = 4, LONGEST = 12;
+const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, SLOW_FOR = 2, WAIT = 20, DOUBLED = 5, PROVEN = 60, OPENING = 4, LONGEST = 12, LOOK = .8, LOOKED = 12, GAIN = .92, OTHER = 1.25, SOON = 5, KNOWN = 300;
+// The usual time between frames: the mean, since a card a little behind is late only now and then, without the longest tenth, which are stops. `doubt` is the square of how far off it may be.
+const usual = (gaps) => {
+  const s = [...gaps].sort((a, b) => a - b).slice(0, Math.ceil(gaps.length * .9)), n = s.length, gap = s.reduce((a, b) => a + b, 0) / n;
+  return { gap, doubt: s.reduce((a, b) => a + (b - gap) ** 2, 0) / n / n };
+};
+// Whether one time between frames is shorter than another by enough to be worth having, and by more than chance gives.
+const shorter = (a, b) => a.gap < b.gap * GAIN && b.gap - a.gap > 3 * Math.sqrt(a.doubt + b.doubt);
 export class DeskSizes extends Sizes {
   constructor({ most = 1, least = .75, hold = null } = {}) {
-    super({ most, hold }); this.opened = 0; if (hold) return;
+    super({ most, hold }); this.opened = 0; this.forget(); if (hold) return;
     this.list = []; for (let s = most; s > least + .03; s *= .9) this.list.push(+s.toFixed(3)); this.list.push(Math.min(most, least)); this.failed = this.list.map(() => 0);
   }
-  again() { super.again(); this.opened = 0; }
+  clear() { super.clear(); this.gaps = []; this.looked = 0; }
+  // `card` says the picture has been shown to be what holds the frames up, `vain` counts the trials that gained nothing, `left` holds the size after one, `first` is the size to try soon,
+  // and `known` the seconds for which a gain is believed at once.
+  forget() { this.left = this.first = null; this.vain = this.quiet = this.known = 0; this.card = false; }
+  again() { super.again(); this.opened = 0; this.forget(); }
+  to(at) { this.at = at; this.clear(); return this.size; }
+
   // `gap` is how long the frame before this one took, in seconds, and `arriving` says that files for the first minutes are still on their way.
   next(gap, arriving = false) {
-    gap = Math.min(gap, .1); this.opened += gap; if (this.opened < OPENING || (arriving && this.opened < LONGEST)) { this.clear(); this.since = REST; return null; }
-    if (!arriving) this.opened = LONGEST;
-    this.since += gap; if (++this.drawn <= SETTLING) return null;
-    const late = gap * 1000 > LATE; this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
-    const read = this.works.length === READINGS, work = median(this.works), behind = this.draws.filter(Boolean).length;
-    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap; this.calm = Math.max(0, this.calm + (behind > ODD ? -gap : gap));
-    if (this.since > PROVEN) this.failed[this.at] = 0;
-    this.slow = this.draws.length === DRAWS && behind >= FEW && (read ? work > FULL : !this.works.length) ? this.slow + gap : 0;
-    if (this.since < REST) return null;
-    if (this.slow >= SLOW_FOR && this.at < this.list.length - 1) {
-      this.failed[this.at]++; this.at = Math.min(this.list.length - 1, this.at + (read && work > 1.5 * FULL ? 2 : 1)); this.clear(); return this.size;
+    const whole = Math.min(gap, 1); gap = Math.min(gap, .1); this.opened += gap;
+    if (this.opened < OPENING || (arriving && this.opened < LONGEST)) {
+      const { trial } = this; this.trial = null; this.clear(); this.since = REST;
+      if (!trial || trial.up || this.at === trial.from) return null;
+      this.at = trial.from; return this.size;
     }
-    if (this.at > 0 && Math.max(this.good, this.calm) >= WAIT * 2 ** Math.min(DOUBLED, Math.max(0, this.failed[this.at - 1] - 1))) { this.at--; this.clear(); return this.size; }
+    if (!arriving) this.opened = LONGEST;
+    this.since += gap; this.known -= gap; if (++this.drawn <= SETTLING) return null;
+    // The gaps to compare are kept whole: on a card so slow that every frame takes over a tenth of a second, a cut one would hide what a smaller size gave.
+    this.gaps.push(whole); if (this.gaps.length > DRAWS) this.gaps.shift();
+    if (this.trial) return this.judge(gap);
+    const late = gap * 1000 > LATE; this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
+    const read = this.works.length === READINGS, work = median(this.works), behind = this.draws.filter(Boolean).length, full = this.draws.length === DRAWS;
+    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap; this.calm = Math.max(0, this.calm + (behind > ODD ? -gap : gap));
+    this.quiet = full && behind <= ODD ? this.quiet + gap : 0; if (this.quiet) this.card = false; if (this.quiet > PROVEN) this.vain = 0;
+    if (this.since > PROVEN) this.failed[this.at] = 0;
+    this.slow = full && behind >= FEW && (read ? work > FULL : !this.works.length) ? this.slow + gap : 0;
+    if (this.left) this.wait(gap);
+    if (this.since < REST) return null;
+    if (this.slow >= SLOW_FOR && this.at < this.list.length - 1 && !this.left) {
+      const from = this.at, to = Math.min(this.list.length - 1, from + (read && work > 1.5 * FULL ? 2 : 1));
+      if (this.card) this.failed[from]++; else this.trial = { from, to, before: usual(this.gaps.slice(-DRAWS / 2)), sure: this.known > 0 };
+      return this.to(to);
+    }
+    if (this.first !== null && this.quiet >= SOON) {
+      const to = this.first; this.first = null; if (to < this.at) { this.trial = { from: this.at, up: true, before: usual(this.gaps), calm: this.calm }; return this.to(to); }
+    }
+    if (this.at > 0 && Math.max(this.good, this.calm) >= WAIT * 2 ** Math.min(DOUBLED, Math.max(0, this.failed[this.at - 1] - 1))) {
+      this.trial = { from: this.at, up: true, before: usual(this.gaps) }; return this.to(this.at - 1);
+    }
     return null;
+  }
+
+  // After a trial in vain: whether the load has changed enough for another.
+  wait(gap) {
+    const { left } = this, now = usual(this.gaps.slice(-DRAWS / 2)).gap, more = 2 ** Math.min(DOUBLED, this.vain - 1);
+    left.other = now > left.gap * OTHER || now * OTHER < left.gap ? left.other + gap : 0; left.time += gap;
+    if (this.quiet >= REST * more || (this.slow && left.other >= SLOW_FOR * more) || left.time >= 2 * WAIT * more) this.left = null;
+  }
+
+  // One more frame of a trial. Returns the new size, or null to stay.
+  judge(gap) {
+    this.looked += gap; if (this.looked < LOOK || this.gaps.length < LOOKED) return null;
+    const { trial } = this, { from, to, before } = trial, now = usual(this.gaps); this.trial = null;
+    if (trial.up) { // A size that brings late frames back is left at once, and that drop is a trial too: something else may have begun.
+      if (!shorter(before, now) || this.gaps.filter((g) => g * 1000 > LATE).length * 4 < this.gaps.length) return null;
+      this.trial = { from: this.at, to: from, before: now, sure: true, calm: trial.calm }; return this.to(from);
+    }
+    if (trial.small) { // The old size again: were the frames any slower for it?
+      if (!shorter(trial.small, now)) { this.clear(); return null; }
+      this.card = true; this.first = from; this.known = KNOWN; this.failed[from]++; return this.to(to);
+    }
+    if (shorter(now, before)) {
+      if (trial.sure) { // The try made soon is one more than the usual, so it neither counts as a failure nor starts the wait again.
+        this.card = true; this.clear(); if (trial.calm === undefined) this.failed[from]++; else this.calm = trial.calm; return null;
+      }
+      this.trial = { ...trial, small: now }; return this.to(from);
+    }
+    if (this.at < this.list.length - 1) { this.trial = trial; return this.to(this.list.length - 1); }
+    this.vain++; this.left = { gap: now.gap, other: 0, time: 0 }; return this.to(from);
   }
 }
 

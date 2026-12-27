@@ -13,6 +13,38 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
   It is drawn first and seems to carry what the card does when a frame's first target is opened. Do not work on the aircraft for speed.
 - The view moves while it is timed, a quarter of a second either way along the flight path, so the running picture and the blur do their ordinary work.
 
+## The desktop's drawing size: every drop is a trial
+
+`2457e27` and `6e74668`. It replaces the 41 s of the table below ("Desktop size fell and stayed down"). `src/pace.js`, the note over `DeskSizes`; held by `tools/test_pace.mjs`.
+
+- **What it does.** The size still goes down only after two seconds of late frames with long readings. The time between frames is then compared before and after, over about .8 s; the clock's readings take no part, since they hold waits.
+  No gain: the least size is tried once, since refreshes round the times up and can hide what one step gave, and if that gains nothing either the old size is back about 2 s after the drop. It is then left until frames have come on time for 4 s, or have come at a rate a quarter different for 2 s, or 40 s have gone by. Each trial in vain doubles those.
+- **A gain is looked at twice.** A spell that ends just as the size is tried looks like a gain. The old size is put back for about a second, and the smaller one is kept only if the frames slow down again. This is once in five minutes, so a card on the edge of a size is not sent up and down for it. Within those five minutes a spell that ends during a trial can still cost 20 s or more a step.
+- **Climbing back** is as it was, 20 s a step and longer after a failure, with one early try straight to the old size after 5 s on time. A try that fails is left after about a second, where it took over four.
+- These are working choices of the agent's, open to change.
+
+On the pretended clock, the old code and this one:
+
+| | Before | Now |
+|---|---|---|
+| Page busy for 2 to 14 s, at 60 to 144 Hz: full size back after the spell | 41 s at the middle; 1 in 10 not back when the flight ended | 9 in 10 within .9 s, the longest 8 |
+| The same: time spent below full size | 46 s at the middle | 2.1 s at the middle, the most 7.8 |
+| Page busy for two minutes: time below full size | 157 s of 180 | 4.1 s |
+| Card behind for 4 to 8 s: full size back | 35 to 60 s | 6.4 s at the most |
+| Card behind for 12 to 60 s: full size back, middle and longest | 59 and 80 s | 29 and 79 s |
+| Card on the edge of a size, 15 minutes from 1.5: changes, at the most | 22 | 32, **more than before** |
+
+A card that is only just behind for a minute can wait longer than before for its last step: 76 s against 27 in one case tried.
+
+**Not seen on the GTX 1660: OUTSTANDING.** The one browser job (`1227-215826-2dd5`, at `2457e27`) landed on an Iris Xe that other work was sharing, so its figures are no timings, and the recovery after a busy spell in the real page has not been seen: that card is behind all the time, and the probe says NOT JUDGED. What it did show:
+
+- In the plain page the size went 1, .9, 1, .9, .81, .75 in one run and by way of .75 in the other, then stayed at .75 to the end, with 12.7 and 16.1 frames a second after the spell against 7.7 and 9.1 at a fixed 1. That is a card that is behind, settling and staying.
+- **In a page of 3840 x 2160 the probe FAILED, both runs, and rightly.** At three frames a second the least size took a frame from about 360 to 267 ms and from 421 to 247, yet the size was put back: gaps were cut to 100 ms before they were compared. `6e74668` compares them whole. A test fails without it, and the gaps recorded in that job, drawn at random by size, end below full size in 183 flights of 200 against 2.
+  The page itself has not been flown again since.
+
+The node chain passes at `6e74668` (`1227-225659-3b8c`). To finish: `node tools/probe_size.mjs --out DIR --rounds 2 --runs free,held,wide,wide-held --card "GTX 1660"`, about 25 minutes. It prints the seconds below full size and the late frames beside the fixed size, and keeps every frame in `report.json`.
+
+
 ## After the independent check, against `a2ef09b`
 
 An independent check of the joined build found five faults. The code is `a029c4f`; `0110464` then takes out one trial that never came on. These figures stand over those of the join, further down, wherever both give one.
@@ -38,7 +70,7 @@ The picture differs from `a2ef09b` by at most .18 of 255 in the mean (desktop, c
 
 | The five | Now | |
 |---|---|---|
-| Desktop size fell and stayed down | **PASS.** Left to move, full size through the take-off and the flying in both runs. A busy spell put on by hand at 65 to 72 s took it to .81 as it should; .9 at 93 s and full at 113 s, both runs. `a2ef09b` came back sooner, about 9 s after the spell where this takes 41. On a card that really is slow the first step down comes late as well: on an Iris Xe at 21.8 s after ENTER, then one about every 8 s (`1227-205650-83fd`) | The size is not judged in the first 4 s, nor up to 12 while files arrive; it falls only after 2 s of late frames; a size that failed is tried again after 20 s, then ever longer waits; a restart forgets. `tools/probe_size.mjs` |
+| Desktop size fell and stayed down | **PASS.** Left to move, full size through the take-off and the flying in both runs. A busy spell put on by hand at 65 to 72 s took it to .81 as it should; .9 at 93 s and full at 113 s, both runs. `a2ef09b` came back sooner, about 9 s after the spell where this takes 41. On a card that really is slow the first step down comes late as well: on an Iris Xe at 21.8 s after ENTER, then one about every 8 s (`1227-205650-83fd`). **Changed since: the section above** | The size is not judged in the first 4 s, nor up to 12 while files arrive; it falls only after 2 s of late frames; a size that failed is tried again after 20 s, then ever longer waits; a restart forgets. `tools/probe_size.mjs` |
 | No smoke for 6 to 13 s after ENTER | **PASS.** Here .1 s after ENTER on both levels at no limit, 20 and 8 Mbit/s (`1227-175824-84a9`, RTX 5070 Ti) | The two sheets load before ENTER. `qa_fight --break smoke` fails, as it must |
 | Stops of about 600 ms, phone level, refresh limit off | **Not the game's, with the limit off.** They come on both builds, 18 and 16 in six flights each, and as often with the game's drawing stopped | See below |
 | Land behind arrives late | **Better, not cured.** On the desktop level a look back straight after ENTER is whole after 6.0 s, 6.5 before this change and 1.8 at `a2ef09b`; phone level 2.6 s and .4 (`1227-175824-84a9`). For the first instants 4 coarse tiles stand there where 1 did | Tiles in sight go ahead of every other late file, and the coarse tiles behind the eye load before ENTER. The whole cure is to fetch all of them first, 3.1 MB more. No late file waits more than a second for ground (`2717e01`; the first form let each wait 8 s, and there are up to 21): on a line of 8 Mbit/s the last is here 10.1 s after ENTER on the desktop and 2.6 on the phone level (`1227-210749-1a77`, GTX 1660) |
