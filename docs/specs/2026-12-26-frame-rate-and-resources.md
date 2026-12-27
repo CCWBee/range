@@ -113,4 +113,4 @@ A table in `docs/notes/frame-costs.md`, one line for each of the eight points ab
 12. **The picture after a restored context**, measured against the same pose before the loss, on both levels, the kept cloud, reflections, jet paint and ground included.
 13. **A real phone: heat, and the rate held over a long flight.** OUTSTANDING until the owner has flown it at the test address. No run on a desktop card closes it.
 
-**Targets missed stay in sight.** The summary opens with every target of this document that was missed, with target, before and after, even if all else passes. At the time of writing, on the load stream alone: phone memory, litter, bytes before ENTER on both levels, and time to ENTER.
+**Targets missed stay in sight.** The summary opens with every target of this document that was missed, with target, before and after, even if all else passes. At the time of writing, on the load stream alone: memory on the card, litter and bytes before ENTER, all three on both levels, and time to ENTER on the phone level.
