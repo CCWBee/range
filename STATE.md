@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-27 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass (`perf/frame` at `c369175`) and the tool for frame times by phase (`qa/frame-times` at `9e24a9e`).
+27 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
 **Nothing is pushed or deployed.** range.charlesbee.org still serves the older game, which runs from `src/` on `master`. What each choice was and why: `rebuild/picture/PLAN.md`. Times: `docs/notes/frame-costs.md`. This file as it was before the join, with the older game's branches in full: the end of `docs/notes/state-history.md`.
 
 ### What has to be settled before either goes live
@@ -32,6 +32,8 @@ Both sides had changed what is fetched and when. All of this is the agent's work
 
 - **The phone level's sortie: 63 of 64** on an Intel UHD (`1227-215237-0d96`): a stop of 486 ms in the first take-off, over the 250 line. The rest of it passed. The same sortie passed 64 of 64 inside the test version's check, on an RTX 5070 Ti, with a longest frame of 160 ms. It failed the same line before the join (797 ms on a GTX 1660, 297 on a UHD); it is the stop under "Speed", still open.
 
+**Checked again** after the second join (`09bbf44`: the size trial and the pilot's mends), 27 December 2026. No text clashed. The node chain passed (`1227-232137-78d9`). The build is version `a22e9bf2d9f1`, 1,636 files and 92,152,740 bytes, and opened at all seven addresses with nothing missing, on a GTX 1660 (`1227-232219-a4a6`). The test version built from it (1,635 files, 91,047,494 bytes) was not put up. On this build no sortie has been flown, and the files-taken-away and recorder checks have not been run: those above are from `344ba08`.
+
 ### The landmarks
 
 21 places were rebuilt from photographs, and a review's eleven faults worked on. Dossiers: `docs/notes/likeness/`.
@@ -49,15 +51,17 @@ Measured before the join, `a2ef09b` against `a029c4f`, on a GTX 1660, and not re
 - **Missed:** 11 ms on the desktop at take-off, landing, hard turn, coast low and in cloud; 3.55 ms on the phone level at take-off; the 100 ms stop, memory, litter and bytes on both.
 - **A stop of 300 to 870 ms comes now and then**, in the first take-off or in flight, and did at `a2ef09b` as well. With the refresh limit off such stops come even with the game's drawing stopped, so those are most likely the runner's limit on processor time. The ones seen with the limit on are not explained; a run outside the runner would tell. The desktop's stops of about 200 ms come mostly with the sound.
 - **For the owner's eye:** cloud is a little softer near a bank, for 4 to 8 ms a frame; and a look back in the first 6 s after ENTER shows coarse land, which only 3.1 MB more before ENTER would cure.
-- Left to try: fewer draws, for litter; the surface sets, for bytes. To take the desktop's size and pace on a GTX 1660 again: `node tools/probe_size.mjs --out DIR --card "GTX 1660"`.
+- **The desktop's drawing size: every drop is now a trial** (`2457e27`, `6e74668`). On the pretended clock a busy spell gives full size back within a second in 9 cases of 10, where it took about 41 s; it is worse in places: `docs/notes/frame-costs.md`. **OUTSTANDING:** the recovery has not been seen in the page on a GTX 1660, and the page has not been flown at `6e74668`: `node tools/probe_size.mjs --out DIR --rounds 2 --runs free,held,wide,wide-held --card "GTX 1660"`, about 25 minutes, through the oracle.
+- Left to try: fewer draws, for litter; the surface sets, for bytes.
 
 ## Open threads
 
 The rebuilt game:
 
 - **Never run on a real phone or in Safari.** Tilt, sound, the notch, heat, the even thirty a second, start to first control, and memory (296 MB on the phone level, target 200) all wait for one.
-- **A missile's hold read short or long on slow machines**: 3.42 to 3.47 s against 4 at 10 to 18 frames a second, and 4.84 once on an Intel UHD. Not explained.
-- On integrated graphics the played sortie can lose the aircraft in a pull out (desktop level at 8 frames a second), run off the runway's end (Iris Xe), and fail to lift off under the tools' drags (`qa_game`, phone level).
+- **Holds that read long or short and losses in a pull out on slow machines were the test pilot's own**: it read the page late. The game's hold was 3.90 to 3.99 s wherever 4.84, 4.88 or 3.2 had been read; the 3.42 to 3.47 s readings are taken to be the same (inferred). The mended pilot is still unreliable with readings half a second or more late, and often misses the vehicle from a quarter second; its last mend has been proved on the bare simulation only.
+- **The runway's end on the Iris Xe laptop** is the phone level's take-off in `tools/qa_game.mjs`: the nose never comes up. Likely (inferred, not observed): the laptop's motion sensor hands the steering to tilt, so the tool's drags only look round. The tool would have to send a tilt or switch the sensors off first, as `tools/qa_panel.mjs` does; until then that run will probably keep failing there.
+- **Banked past about 105 degrees with the aim above the horizon, the aircraft holds itself inverted** at about -2.2 g instead of rolling upright: from a 20 degree dive at 212 m/s it loses about 275 m, against 81 with wings level. Found on the bare simulation; not shown to be met in ordinary play. A fix would go in the `bodyAim` block of `control.js`; it changes handling, so it wants its own tests and a decision.
 - The gauge after a refused file has not been looked at in a browser. FLY AGAIN on the phone shows the crash for a frame or two. A sortie begun far from the runway shows coarse ground for about a second.
 - Proposals nobody has approved: MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL, the phone's RESUME, and LAUNCH INHIBITED for a bomb on the ground.
 - For the owner's eye: the runway is drier at rolling speed, the flame from behind, dark ramp and cloud skies, the ends of the bays, and whether the green shallows belong on every sandy coast.
