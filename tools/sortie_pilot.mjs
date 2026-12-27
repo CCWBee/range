@@ -4,6 +4,7 @@
 //
 // A cockpit gives it: look() where everything is now; steer([x,y,z]) a direction in the world; lever(0 to 1.12); brake(on); trigger(on);
 // press(name) with gear, laser, seeker, missile or bomb; hold(on) the weapon view; tick() a short wait; picture(name).
+// look() also gives `hold`, kept by watchHold after every frame of the game, as a reading may come many frames after what it tells of.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
 
@@ -12,11 +13,22 @@ const flat = (v) => new THREE.Vector3(v.x, 0, v.z).normalize(), under = (p) => M
 const up = (heading, degrees) => { const e = degrees * Math.PI / 180; return flat(heading).multiplyScalar(Math.cos(e)).setY(Math.sin(e)); };
 const across = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// When the last weapon went off and when its view was given back, by the simulation's own time. Runs in the page, so it stands alone.
+export function watchHold(r, kept) {
+  const weapon = r.effects.lastMunition, now = r.engagement.elapsed; if (weapon !== kept.weapon) Object.assign(kept, { weapon, from: null, to: null });
+  if (weapon?.expired) kept.from ??= now; if (kept.from !== null && kept.to === null && !r.followingMunition) kept.to = now;
+}
+
+// Seconds a gun run is left early for readings that come late: a target gone by turns the aircraft on its back, too low to come out of it.
+const early = (late) => 3 * Math.max(0, late - .1);
+
 export class Pilot {
-  constructor(cockpit, { check, phone = false, say = () => {} }) { Object.assign(this, { c: cockpit, check, phone, say }); }
+  constructor(cockpit, { check, phone = false, say = () => {} }) { Object.assign(this, { c: cockpit, check, phone, say, gaps: [] }); }
 
   // What is seen, with vectors in it.
-  async look() { const s = await this.c.look(); s.p = V(s.p); s.v = V(s.v); s.nose = V(s.nose); s.agl = s.p.y - under(s.p); s.speed = s.v.length(); for (const t of s.targets) { t.p = V(t.p); t.v = V(t.v); } this.s = s; return s; }
+  async look() { const s = await this.c.look(); s.p = V(s.p); s.v = V(s.v); s.nose = V(s.nose); s.agl = s.p.y - under(s.p); s.speed = s.v.length(); if (this.s) { this.gaps.push(s.time - this.s.time); if (this.gaps.length > 12) this.gaps.shift(); } for (const t of s.targets) { t.p = V(t.p); t.v = V(t.v); } this.s = s; return s; }
+  // The longest the simulation ran on between two of the last readings.
+  get late() { return Math.max(0, ...this.gaps); }
   target(name) { const all = this.s.targets.filter((t) => (name === 'vehicle' ? !t.air && !t.ship : name === 'ship' ? t.ship : t.name.includes(name)) && !t.destroyed); return all.sort((a, b) => a.p.distanceTo(this.s.p) - b.p.distanceTo(this.s.p))[0]; }
   // One look, one answer. `way` gives the direction; whatever it says, the ground ahead comes first unless `low` says it is meant.
   async fly(way, { speed = 230, low = false, power = null, trim = .62 } = {}) {
@@ -54,13 +66,13 @@ export class Pilot {
     to.normalize(); const shot = s.v.clone().addScaledVector(s.nose, 1020).normalize(), off = to.clone().sub(shot); return { off: off.clone(), miss: off.length() * t.p.distanceTo(s.p), way: s.v.clone().normalize().add(off.multiplyScalar(1.15)) };
   }
   async gun(name, { passes = 12, picture } = {}) {
-    let passed = 0, first, fired = null, spent = false, drawn = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
+    let passed = 0, first, fired = null, spent = false, drawn = 0, asked = 0, last = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
     for (let k = 0; k < passes; k++) {
       await this.lineUp(at, { far: at().air ? 2300 : 2700, high: at().air ? 160 : 420, speed: 200 }); first ??= at().hp; const lean = new THREE.Vector3(), reach = at().ship ? 1500 : at().air ? 900 : 1150, near = at().ship ? 520 : at().air ? 240 : 380;
-      await this.until((s) => at().destroyed || s.p.distanceTo(at().p) < near || s.agl < 70, (s) => {
-        const { off, miss, way } = this.shotAt(s, at()); if (off.length() < .06) lean.addScaledVector(off, .09).clampLength(0, .05); way.add(lean); const open = s.p.distanceTo(at().p) < reach && miss < (at().ship ? 16 : 7) && s.rounds > 0; this.pull = open; if (open) fired ??= s.rounds; spent ||= s.rounds < fired; return way;
+      await this.until((s) => at().destroyed || s.p.distanceTo(at().p) < Math.min(reach * .8, near + s.speed * early(this.late)) || s.agl < 70 + Math.max(0, -s.v.y) * early(this.late), (s) => {
+        const { off, miss, way } = this.shotAt(s, at()); if (off.length() < .06) lean.addScaledVector(off, .09).clampLength(0, .05); way.add(lean); const open = s.p.distanceTo(at().p) < reach && miss < (at().ship ? 16 : 7) && s.rounds > 0; if (this.pull) asked += s.time - last; last = s.time; this.pull = open; if (open) fired ??= s.rounds; spent ||= s.rounds < fired; return way;
       }, `the gun run on ${name}`, { speed: 185, low: true, seconds: 40 }).catch(async (e) => { this.pull = false; await this.c.trigger(false); throw e; });
-      await this.c.trigger(false); this.pull = false; drawn = Math.max(drawn, this.most || 0); passed++; if (at().destroyed || fired !== null && !spent) break;   // nor go on with a gun that fires nothing when asked
+      await this.c.trigger(false); this.pull = false; drawn = Math.max(drawn, this.most || 0); passed++; if (at().destroyed || asked > .5 && !spent) break;   // nor go on with a gun that fires nothing when asked for half a second
       await this.until((s) => s.v.y > 15, (s) => up(s.v, 20), 'pulling out', { speed: 260, low: true });
       if (this.s.rounds < 20) { this.pull = true; await this.until((s) => s.rounds === 0, (s) => up(s.v, 5), 'firing off the last rounds', { seconds: 5 }); this.pull = false; await this.c.trigger(false); await this.until((s) => s.rounds > 0, (s) => up(s.v, 5), 'the gun reload', { seconds: 20 }); }
     }
@@ -107,7 +119,7 @@ export class Pilot {
       if (s.weapon && !s.weapon.gone) { followed ||= s.following; seen = Math.max(seen, s.drawn ? drawn(s.drawn) : 1); if (followed && !pictured && s.weapon.age > .8) { pictured = true; await this.c.picture(`${picture}-away`); } return; }
       if (strike === null) { strike = s.time; struck = s.weapon; } const held = s.time - strike; burst = Math.max(burst, s.drawn ? s.drawn.smoke + s.drawn.flames : 1); if (s.weapon?.destroyed) struck = s.weapon;
       if (keep !== null && held >= keep && over === null) { await this.c.hold(false); await this.c.tick(); await this.look(); over = this.s.time - strike; this.check(`${what}: letting go gives the view back`, !this.s.following, { held }); return; }
-      if (s.following) { for (const [i, t] of [.25, 1, 2.5].entries()) if (taken === i && held >= t) { taken++; await this.c.picture(`${picture}-${i + 1}`); break; } } else if (over === null) over = held;
+      if (s.following) { for (const [i, t] of [.25, 1, 2.5].entries()) if (taken === i && held >= t) { taken++; await this.c.picture(`${picture}-${i + 1}`); break; } } else if (over === null) over = s.hold.to - s.hold.from;
     };
     const from = this.s.time; for (;;) { const s = await this.fly(way, { speed: 230 }); if (s.crashed) throw new Error(`${what}: the aircraft was lost while watching (${s.reason})`); await each(s); if (over !== null) break; if (s.time - from > 60) throw new Error(`${what}: nothing came of it in 60 s (${this.where(s)})`); await this.c.tick(); }
     this.check(`${what}: the view follows it`, followed); this.check(`${what}: it is drawn`, seen > 0); this.check(`${what}: it strikes what it should`, !!struck && hit(struck), struck); this.check(`${what}: its burst is drawn`, burst > 0, { burst });
