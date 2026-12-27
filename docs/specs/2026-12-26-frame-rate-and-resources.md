@@ -139,4 +139,7 @@ Read in the logs. Put each in the results table.
 - `play2` is a FAIL as well: seven FAIL lines under exit 0.
 - `out/pf/play.log` as it stands now holds a PASS for each level, with one page that did not open and was opened again. Both ran on an Intel UHD, so neither is a speed result.
 
+- **`stops` of the independent check is NOT TIMED so far**, 27 December, 5:45pm. Its goes landed on an Intel UHD and ended with exit 3 (`1227-171755-1473`, `1227-172101-9f90`, `1227-173434-522f`); `1227-173906-cd84` was left in the queue. The keeper of the queue has asked for no more repeated goes, so the loop was stopped. OUTSTANDING unless a run holds figures from the GTX 1660.
+- **From here one go for each timed job**, not three, until a job can ask for a card (`cdba51`). Keep the guard on the card's name, and keep going through the oracle. After a NOT TIMED, write OUTSTANDING and go on to work that needs no card.
+
 **How a run is judged from here.** Join stages with `&&`, never `&`: a single `&` gives the exit code of the last stage alone. `out/pf/go.sh` now makes three goes at most, keeps a log of each, ends with the job's own exit code, and calls a run failed if any stage printed FAIL. When it says OUTSTANDING, write it down as OUTSTANDING and do work that needs no card; do not start it again in a loop. Placement is the oracle's: do not name a machine. That a job cannot ask for a card has been reported to it.
