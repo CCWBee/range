@@ -45,7 +45,10 @@ for (const side of PACKS) {
     }
     // The page's own build of them, without a card: levels follow the distance and end at the last reach.
     const scene = new THREE.Scene(), built = buildLandmarkSites(scene, { packs: [{ head, data: raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) }], tier }); assert.equal(built.sites.length, head.sites.length);
-    for (const s of built.sites) { const [x, y, z] = s.middle, drawn = []; for (const d of [0, ...s.reach.map((r) => r + 1)]) { built.update(new THREE.Vector3(x + d, y, z)); drawn.push(s.mesh.visible ? s.mesh.geometry.drawRange.count : 0); } assert.deepEqual(drawn, [...s.ranges.map((r) => r[1]), 0]); }
+    for (const s of built.sites) { const [x, y, z] = s.middle, drawn = []; for (const d of [0, ...s.reach.map((r) => r + 1)]) { built.update(new THREE.Vector3(x + d, y, z)); drawn.push(s.mesh.visible ? s.mesh.geometry.drawRange.count : 0); } assert.deepEqual(drawn, [...s.ranges.map((r) => r[1]), 0]); 
+      // Coming back, a level is held a little inside the reach where it began, and the finer one is drawn again soon after.
+      const at = (d) => { built.update(new THREE.Vector3(x + d, y, z)); return s.level; };
+      for (const [k, r] of s.reach.entries()) { assert.equal(at(r + 1), k + 1); assert.equal(at(r * .97), k + 1, 'held just inside'); assert.equal(at(r * .92), k, 'let go further in'); assert.equal(at(r - 1), k, 'and not taken again before the reach'); } }
     pass(`landmarks, ${side}, ${tier}`, { sites: head.sites.length, kB: Math.round(bytes / 1000) });
   }
 }
