@@ -90,10 +90,10 @@ def watch_tower():
     # The slope buries the back and sides of it, and in front is worn earth. The ground's own hill is lower here than the real one.
     away = Polygon(block).union(Point(middle).buffer(radius))
     axis = lambda x, z: (x - middle[0]) * unit(sea)[0] + (z - middle[1]) * unit(sea)[1]
-    bank = lambda x, z: min(30.6, 26.4 - .55 * axis(x, z)) - .75 * max(0., away.distance(Point(x, z)) - .6)
-    for level, step in ((NEAR, 2.4), ('m', 5.5), (FAR, 8.)):
+    bank = lambda x, z: min(29.2, 25.2 - .55 * axis(x, z)) - .5 * max(0., away.distance(Point(x, z)) - .6)
+    for level, step in ((NEAR, 2.6), ('m', 6.4), (FAR, 9.)):
         with s.only(level):
-            crag(s, list(away.buffer(12).exterior.coords)[::4], bank, 6., 12., step, .5, 12, ('turf', (.125, .108, .046)))
+            crag(s, list(away.buffer(17).exterior.coords)[::4], bank, 6., 12., step, 1.15, 12, ('turf', (.125, .108, .046)))
     # The rail round the roof, and down the steps to the block.
     with s.only(NEAR):
         for i in range(4):
