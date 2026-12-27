@@ -7,7 +7,7 @@ from landmarks.towers import coast_tower, flagpole
 
 SIDE = 'west'
 HEIGHT = 13.5
-PALE, BRICK, FILLED = ('ashlar', (.52, .48, .42)), ('rubble', (.32, .13, .085)), ('render', (.30, .29, .27))
+PALE, BRICK, FILLED = ('ashlar', (.52, .48, .42)), ('rubble', (.32, .13, .085)), ('render', (.15, .145, .135))
 WHITE, RED = ('render', (.76, .76, .74)), ('render', (.52, .022, .022))
 PLINTH, PIPE = ('concrete', (.48, .46, .42)), ('metal', (.05, .05, .05))
 
@@ -46,7 +46,7 @@ def build():
     made.append(s)
 
     # Beaumont: the reddest, plain stone to the ground, weeds and an aerial on its head.
-    s, base, wide = tower('Beaumont Tower', 177652405, 4.5, 15., ('rubble', (.30, .175, .125)), ((.50, 12, 0), (.92, 12, 1)), (.25, .30, .08), cheek=('rubble', (.40, .23, .165)), trim=('ashlar', (.42, .30, .24)))
+    s, base, wide = tower('Beaumont Tower', 177652405, 4.5, 15., ('rubble', (.43, .27, .20)), ((.50, 12, 0), (.92, 12, 1)), (.25, .30, .08), cheek=('rubble', (.40, .23, .165)), trim=('ashlar', (.42, .30, .24)))
     pipe(s, base, 4.5, 38, 11)
     s.rod('metal_grey', (1.6, base + HEIGHT - 1.2, .8), (1.6, base + HEIGHT + 2.2, .8), .04, sides=3)
     with s.only(NEAR):
@@ -58,7 +58,7 @@ def build():
 
     # St Brelade's: neat squared blocks, the great glazed opening under the seaward box, a see-through rail and a flag.
     sea, foot = 40., 4.4
-    s, base, wide = tower("St Brelade's Tower", 177647500, foot, sea, ('ashlar', (.41, .335, .285)), ((.50, 12, 0), (.96, 12, 1)), (.28, .30, .08), boxes=(0, 90, 180, 270), door=(sea, 13.5 - 1.0 * 9.99, 1., .1), trim=PALE)
+    s, base, wide = tower("St Brelade's Tower", 177647500, foot, sea, ('ashlar', (.52, .43, .37)), ((.50, 12, 0), (.96, 12, 1)), (.28, .30, .08), boxes=(0, 90, 180, 270), door=(sea, 13.5 - 1.0 * 9.99, 1., .1), trim=PALE)
     y, n, r = base + HEIGHT - 1.0 * wide / .85, unit(sea), foot * .955 * math.cos(math.radians(15))
     w, h = .29 * wide, .25 * wide / .85
     c = lambda u, v, d: (n[0] * (r + d) + n[1] * u, y + v, n[1] * (r + d) - n[0] * u)
@@ -86,7 +86,7 @@ def build():
     paint = lambda y, a: (WHITE, RED, WHITE, RED)[int((ground['top'] - y) / 2.72)] if abs((a - sea + 180) % 360 - 180) < 91 and ground['top'] - y < 2.72 * 4 else None
     probe = Site('Ouaisné Tower', 177647664)
     ground['top'] = sorted(probe.land(foot * unit(a)[0], foot * unit(a)[1])[1] for a in range(0, 360, 20))[9] + HEIGHT
-    s, base, wide = tower('Ouaisné Tower', 177647664, foot, sea, ('rubble', (.36, .25, .165)), ((.47, 12, 0), (.955, 12, 1)), (.25, .27, .09), skin=paint, box_skin=lambda a: WHITE if math.cos(math.radians(a - sea)) > 0 else None,
+    s, base, wide = tower('Ouaisné Tower', 177647664, foot, sea, ('rubble', (.46, .34, .24)), ((.47, 12, 0), (.955, 12, 1)), (.25, .27, .09), skin=paint, box_skin=lambda a: WHITE if math.cos(math.radians(a - sea)) > 0 else None,
                           breaks=[ground['top'] - 2.72 * k for k in (1, 2, 3, 4)], sweep_far=12)
     made.append(s)
     return made

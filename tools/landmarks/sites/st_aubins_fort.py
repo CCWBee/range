@@ -11,7 +11,7 @@ from shapes import offset_loop
 
 SIDE = 'west'
 FORT, JAGER, CASEMATE = 179257893, 296679994, 296680244
-STONE, KEEP, QUAY, RIM = ('rubble', (.385, .275, .195)), ('rubble', (.40, .27, .19)), ('ashlar', (.33, .235, .165)), ('ashlar', (.42, .33, .25))
+STONE, KEEP, QUAY, RIM = ('rubble', (.53, .395, .29)), ('rubble', (.56, .40, .29)), ('ashlar', (.46, .34, .25)), ('ashlar', (.56, .45, .35))
 CAST, SCRUB, IVY = ('concrete', (.17, .16, .145)), ('turf', (.13, .13, .05)), ('turf', (.045, .085, .018))
 WHITE, SLIT = ('render', (.74, .74, .71)), 'dark'
 WARD, CREST, DECK, PIER = 11.3, 13., 6.9, 7.4
@@ -214,7 +214,7 @@ def build():
         for f, up in (((i, i + 1, i + 5, i + 4), (0, 1, 0)), ((i, i + 1, i + 9, i + 8), (*(-side[i])[:1], 0, -side[i][1])), ((i + 4, i + 5, i + 13, i + 12), (side[i][0], 0, side[i][1]))):
             u, v = np.subtract(P[f[1]], P[f[0]]), np.subtract(P[f[2]], P[f[0]])
             F.append((f if np.cross(u, v) @ np.array(up) > 0 else f[::-1], up[1]))
-    s.mesh(('paving', (.26, .19, .135)), P, [f for f, up in F if up])
+    s.mesh(('paving', (.36, .28, .21)), P, [f for f, up in F if up])
     s.mesh(QUAY, P, [f for f, up in F if not up])
 
     pier(s, here)

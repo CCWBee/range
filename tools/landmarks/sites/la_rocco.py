@@ -10,8 +10,8 @@ from landmarks.towers import coast_tower
 
 SIDE = 'west'
 TOWER = 167176635
-STONE, LOW, PALE = ('ashlar', (.47, .335, .26)), ('ashlar', (.33, .265, .17)), ('ashlar', (.58, .52, .45))
-WALL, TOP, FLOOR = ('ashlar', (.43, .315, .25)), ('ashlar', (.50, .39, .31)), ('paving', (.30, .225, .18))
+STONE, LOW, PALE = ('ashlar', (.66, .50, .40)), ('ashlar', (.47, .39, .27)), ('ashlar', (.74, .68, .60))
+WALL, TOP, FLOOR = ('ashlar', (.60, .46, .375)), ('ashlar', (.70, .57, .47)), ('paving', (.30, .225, .18))
 # The battery's wall as the map has it, from the tower: an open line, whose ends pass each other at the gateway.
 SEAWARD = [(9.6, -12.4), (11., -8.8), (15.8, -4.1), (15.1, 6.3), (12., 13.9), (5., 18.), (-3.6, 16.9), (-10.5, 13.3), (-15.5, 5.3), (-15.6, -5.8), (-13.6, -16.8), (-6.6, -23.8), (1.3, -21.9), (6.4, -14.7), (7., -11.8)]
 

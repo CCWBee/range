@@ -55,7 +55,7 @@ def vinde():
         return max(1.2, 5.7 - (.075 if along > 0 else .09) * max(0., abs(along) - 5) - .15 * max(0., d - 2.5))
     for level, step in ((NEAR, 2.3), ('m', 5.2), (FAR, 8.)):
         with s.only(level):
-            crag(s, list(RIDGE.buffer(1.5).exterior.coords)[::4], ridge, 1.1, -3., step, 1.05, 3, ('rock', (1.12, .74, .58)))
+            crag(s, list(RIDGE.buffer(1.5).exterior.coords)[::4], ridge, 1.1, -3., step, 1.05, 3, ('rock', (1.0, .82, .71)))
     s.clear(s.outline(VINDE), 3)
     s.leave_bare(0, 0, 32)
     s.removes = ['landmark_7']
