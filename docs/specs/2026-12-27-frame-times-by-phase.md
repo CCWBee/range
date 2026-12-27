@@ -34,8 +34,15 @@ Named in the report, in this order: start (opening the page to the first frame t
 - 50th, 75th, 95th and 99th percentile in ms, number of frames, frames over 22 ms, the worst, and how many over 33, 50 and 100 ms.
 - **Fewer than 300 frames: no 99th percentile.** Print the five longest in its place, and the number of frames.
 - **Budget** is the time the version means to leave between draws: one refresh on the desktop, two on the phone at thirty a second (read from `range.pace` where there is one). The refresh is measured before ENTER.
-- **Excess**: the sum of the gap less the budget, over frames that took at least one and a half budgets, so that the clock's jitter is not counted. Give it as ms per minute of that phase and as ms in all, over the time really flown.
-- A table ranked by total lost time, and a second ranked by the longest stops. Where both versions ran, old and new side by side, with whether every pair leans the same way. Two pairs leaning one way is a lead, not proof: print the number of pairs.
+- **Time lost, corrected at 7:45pm.** The first wording counted only frames of one and a half budgets or more. That was the spec's mistake: a minute of 24 ms frames at 60 a second came out as nothing lost and a minute of 25 ms frames as 20 s, so a phase that is always a little slow vanished from the ranking. Three sums now, each named in the output, in ms a minute of the phase and in ms in all:
+  - **Behind**: time lost by being slow. Cut each unbroken stretch of the phase into windows of one second; in each, add up gap less budget over every frame that is not a stop, and count the window only where the sum is above nothing. Early and late frames cancel inside a window.
+  - **Stops**: a frame of two and a half budgets or more that is also at least twice the middle gap of its own window. Its gap less the budget goes here and nowhere else.
+  - **Hitch excess**: the old sum, kept under that name. It counts hitches and is never the ranking.
+  - Print beside them the whole deficit, the phase's time less its budgets and never below nothing, as a check on the sums.
+- The first table is ranked by behind and stops together, with the two shown apart. The second is ranked by the longest stop. The verdict between two versions uses the 75th, the 99th, and behind and stops together, not hitch excess.
+- Jitter leaves a little behind (about 0.1 s a minute at 1 ms either way, 0.4 s at 4 ms), so a small figure is not a finding. Say so in the output.
+- The tests hold these, each a minute of play, in ms as hitch excess / whole deficit / behind / stops. At a budget of 16.7: constant 20, 0/10000/10000/0; constant 24, 0/18333/18333/0; constant 25, 20000/20000/20000/0; 8.3 and 25 in turns, 15000/0/0/0; on time with one stop of 800, 783/783/0/783; constant 24 with one stop of 800, 783/19109/18326/783. At a budget of 33.3: constant 33.3, all 0; constant 48, 0/18333/18333/0; constant 50, 20000/20000/20000/0. The tests for constant 24 and 48 must be shown failing on the first version of the sums.
+- Two tables: old and new side by side where both ran, with whether every pair leans the same way. Two pairs leaning one way is a lead, not proof: print the number of pairs.
 
 ### Running
 
@@ -50,7 +57,7 @@ Named in the report, in this order: start (opening the page to the first frame t
 
 ## Done when
 
-- The tests pass, and fail when a sum is broken on purpose: jitter alone gives no excess; a single 800 ms stop gives one worst frame and the right excess; a phase of 120 frames gives no 99th; paused frames change nothing; a phone drawing evenly every 33.3 ms loses nothing; two versions at different scales give no verdict.
+- The tests pass, and fail when a sum is broken on purpose: jitter alone gives no hitch excess and next to nothing behind; a single 800 ms stop gives one worst frame and the right stops; a phase of 120 frames gives no 99th; paused frames change nothing; a phone drawing evenly every 33.3 ms loses nothing; two versions at different scales give no verdict.
 - One run on each level through the compute oracle, with no `--card`, proves that it flies and records. These are proofs that the tool works: their times are never reported as findings. One go each; if a go fails, find out why before sending another.
 - The 800 ms stop is also proved in the page: a stop of known length put in through `rewrite` in take-off comes out in the right phase, at its length within 20 ms.
 - `tools/test_words.mjs` passes: no names, machines, paths, quotes or dates in the tools.
