@@ -278,7 +278,9 @@ export class Clouds {
       renderer.setRenderTarget(this.few); renderer.render(this.stage, camera);
       [this.sheet, this.last] = [this.last, this.sheet]; [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture; [f.old.value, f.oldReach.value] = this.last.texture;
       renderer.setRenderTarget(this.sheet); renderer.render(this.filling, camera);
-    } else { u.lane.value.set(1, 0, 0); u.grid.value.set(1, 1, 0, 0); renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); }
+    }
+    // With `all` both ways are drawn, so that every shader is built; of a picture that keeps nothing the whole walk is what shows.
+    if (fresh || !(all || this.sparing)) { u.lane.value.set(1, 0, 0); u.grid.value.set(1, 1, 0, 0); renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); }
     this.before.multiplyMatrices(P, camera.matrixWorldInverse); this.stood.copy(camera.matrixWorld); this.lens.set(P.elements[0], P.elements[5]);
     renderer.setRenderTarget(this.held); renderer.render(this.finding, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
   }
