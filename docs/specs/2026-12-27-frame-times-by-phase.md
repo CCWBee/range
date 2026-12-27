@@ -62,3 +62,10 @@ Named in the report, in this order: start (opening the page to the first frame t
 - The 800 ms stop is also proved in the page: a stop of known length put in through `rewrite` in take-off comes out in the right phase, at its length within 20 ms.
 - `tools/test_words.mjs` passes: no names, machines, paths, quotes or dates in the tools.
 - **No timed comparison is run as part of this.** That is one job at the next normal pass, after the speed work has been joined.
+
+## The clock's own slack (added after the check)
+
+A headless browser keeps time by a timer, not a screen: with nothing drawn it was counted at 17.6 to 18.0 ms on three cards, never 16.7, and a little slower
+under the old version than the new. Working choice: every run of a job shares the middle count for its budget; a lean in time lost must hold by the least count and by the most;
+a lean in a frame time must be more than the two are apart; otherwise it is "too close to call". Counts more than 5 per cent apart are not one screen, and time lost gets no verdict.
+Absolute rates from these runs are therefore a few per cent below what a real 60 Hz screen would show at best.

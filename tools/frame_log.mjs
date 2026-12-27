@@ -12,7 +12,9 @@ export const FLAG = { view: 1, back: 2, paused: 4, hidden: 8, lost: 16, ground: 
 const OUT = FLAG.paused | FLAG.hidden | FLAG.lost;
 export const FIRST = 2000, FEW = 300, SCALE_APART = .02;
 // Time lost rests on the budget: no verdict on it where the counts of the refresh, or what two versions meant, are this share apart.
-export const REFRESH_APART = .01, BUDGET_APART = .01;
+// A browser with no screen keeps time by a timer that runs a few per cent slow, by an amount that moves with the work it is given,
+// so counts nearer than this are one screen, and how far apart they are is the least difference that means anything.
+export const REFRESH_APART = .05, BUDGET_APART = .01;
 // A hitch is a frame of a budget and a half or more. A stop is one of two and a half budgets or more that is also twice the middle
 // gap of its window. A window is a second of an unbroken stretch, and holds frames enough to have a middle.
 export const HITCH = 1.5, STOP = 2.5, OUT_OF_STEP = 2, WINDOW = 1000, WINDOW_FRAMES = 5;
@@ -29,7 +31,8 @@ const rank = (sorted, q) => sorted[Math.max(0, Math.ceil(q * sorted.length - 1e-
 export const middle = (list) => { const s = [...list].sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : null; };
 // One refresh for every run of a job: each run counts its own, and two counts of one screen would give two budgets.
 export const refreshFor = (runs) => middle(runs.map((r) => r.refresh));
-const countsApart = (runs) => { const counts = runs.map((r) => r.refresh); return Math.max(...counts) - Math.min(...counts) > REFRESH_APART * middle(counts); };
+const ends = (runs) => { const counts = runs.map((r) => r.refresh); return [Math.min(...counts), Math.max(...counts)]; };
+const countsApart = (runs) => { const [least, most] = ends(runs); return most - least > REFRESH_APART * refreshFor(runs); };
 
 // Time lost over one unbroken stretch: `behind` is what being slow cost, early and late frames cancelling inside a window, and
 // `stops` what the frames that stood far out from their window cost, which goes there and nowhere else.
@@ -144,24 +147,34 @@ const stallOf = (r) => r.stall || (r.stalled >= 0 ? 'put in' : 0);
 export const mixed = (runs) => new Set(runs.map((r) => JSON.stringify([r.tier, r.card, r.size || null, !!r.why, stallOf(r)]))).size > 1;
 // Whether a version's runs held the drawing scale asked for, in every frame that counts.
 export const holds = (run, size) => run.frames.scale.every((scale, i) => run.frames.flags[i] & OUT || Math.abs(scale - size) <= .005);
-const lean = (differences) => {
+// `slack` is the difference, pair by pair, that the browser's own clock could have made.
+const CLOSE = 'too close to call';
+const lean = (differences, slack = []) => {
+  const over = (k) => (slack[k] || 0) + NEARLY;
   if (!differences.length) return 'no pair';
-  if (differences.every((d) => d < -NEARLY)) return 'new lower in every pair';
-  if (differences.every((d) => d > NEARLY)) return 'new higher in every pair';
-  return differences.every((d) => Math.abs(d) <= NEARLY) ? 'the same in every pair' : 'mixed';
+  if (differences.every((d, k) => d < -over(k))) return 'new lower in every pair';
+  if (differences.every((d, k) => d > over(k))) return 'new higher in every pair';
+  if (differences.every((d) => Math.abs(d) <= NEARLY)) return 'the same in every pair';
+  return differences.every((d, k) => Math.abs(d) <= over(k)) ? CLOSE : 'mixed';
 };
 
 // Old beside new, row by row, with which way each pair leans. Lower is better for every measure: the 75th, the 99th, and behind
 // and stops together. `job` is every run of the job, which gives the one refresh and says whether verdicts can be given at all.
 // There is none where the runs are mixed or the two were drawn at different scales, and none on time lost where the counts of the
-// refresh disagree or the two meant different times between draws.
+// refresh disagree or the two meant different times between draws. A lean in time lost must be there by the least count and by the
+// most, and a lean in a frame time must be more than those two are apart.
 export function compare(oldRuns, newRuns, job = [...oldRuns, ...newRuns]) {
   const pairs = [...new Set(oldRuns.map((r) => r.pair))].filter((p) => newRuns.some((r) => r.pair === p)).sort((a, b) => a - b);
-  const refresh = refreshFor(job), unlike = mixed(job), unsure = countsApart(job);
-  const of = (runs, pair) => rowsOf(runs.filter((r) => r.pair === pair), refresh);
+  const refresh = refreshFor(job), unlike = mixed(job), unsure = countsApart(job), [least, most] = ends(job);
+  const of = (runs, pair, by = refresh) => rowsOf(runs.filter((r) => r.pair === pair), by);
   const olds = rowsOf(oldRuns.filter((r) => pairs.includes(r.pair)), refresh), news = rowsOf(newRuns.filter((r) => pairs.includes(r.pair)), refresh);
   const each = pairs.map((p) => [of(oldRuns, p), of(newRuns, p)]), named = (rows, name) => rows.find((r) => r.name === name) || { frames: 0 };
   const names = [...new Set([...olds, ...news].map((r) => r.name))];
+  const byEnds = [least, most].map((by) => pairs.map((p) => [of(oldRuns, p, by), of(newRuns, p, by)]));
+  const lost = (name) => {
+    const [one, other] = byEnds.map((sets) => lean(sets.map(([o, n]) => [named(o, name), named(n, name)]).filter(([o, n]) => o.frames && n.frames).map(([o, n]) => n.lostMin - o.lostMin)));
+    return one === other ? one : CLOSE;
+  };
   return names.map((name) => {
     const old = named(olds, name), fresh = named(news, name), both = each.map(([o, n]) => [named(o, name), named(n, name)]).filter(([o, n]) => o.frames && n.frames);
     const like = alike(old, fresh) && both.every(([o, n]) => alike(o, n)), row = { name, old, new: fresh, pairs: both.length, like, mixed: unlike, verdict: null, noLost: null };
@@ -170,8 +183,8 @@ export function compare(oldRuns, newRuns, job = [...oldRuns, ...newRuns]) {
     else if (![[old, fresh], ...both].every(([o, n]) => sameBudget(o, n))) row.noLost = 'the two meant different times between draws';
     // A pair too short for a 99th percentile is held to its longest frame.
     const full = both.every(([o, n]) => o.p99 !== null && n.p99 !== null), tail = full ? 'p99' : 'worst';
-    const way = (key) => lean(both.map(([o, n]) => n[key] - o[key]));
-    row.verdict = { p75: way('p75'), [tail]: way(tail), lost: row.noLost ? null : way('lostMin') }; row.stop = way('worst');
+    const slack = both.map(([o, n]) => (most - least) * Math.max(o.budget, n.budget) / refresh), way = (key) => lean(both.map(([o, n]) => n[key] - o[key]), slack);
+    row.verdict = { p75: way('p75'), [tail]: way(tail), lost: row.noLost ? null : lost(name) }; row.stop = way('worst');
     return row;
   });
 }
@@ -245,6 +258,7 @@ export function tables(runs) {
   const held = !head.size ? 'left free' : runs.every((r) => holds(r, head.size)) ? `held at ${head.size}` : `asked for ${head.size}, and not every run held it`;
   say(`Drawing scale ${held}. The scale column is what was seen, weighted by time.`);
   say(`Budgets are counted in one refresh for all the runs: ${refresh.toFixed(2)} ms, the median of ${runs.length} count${runs.length === 1 ? '' : 's'}. Each run's own count is listed with it.`);
+  say(`The counts run from ${ends(runs).map((v) => v.toFixed(2)).join(' to ')} ms. A frame time that differs by less than that, or time lost that leans one way by the least count and not by the most, is ${CLOSE}.`);
   if (countsApart(runs)) say(`The counts are more than ${REFRESH_APART * 100} per cent apart, so no verdict is given on time lost.`);
   say('The local server sends no-store, so files are fetched again in a warm start too; what a warm start keeps is the compiled shaders.');
   const reads = runs.flatMap((r) => (r.read ? r.read.all || [r.read.ms] : []));

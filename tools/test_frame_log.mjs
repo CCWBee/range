@@ -154,10 +154,19 @@ const TESTS = {
     const found = (one, other) => sums.compare([at('old', 1, one), at('old', 2, one)], [at('new', 1, other), at('new', 2, other)]).find((r) => r.name === 'gun');
     // The same frames against two counts of one screen.
     const near = found(18.044, 17.99); close(near.old.lostMin, near.new.lostMin, 'one budget for both'); assert.equal(near.verdict.lost, 'the same in every pair');
-    const far = found(18.044, 17.597); close(far.old.lostMin, far.new.lostMin, 'one budget for both, counts apart'); assert.equal(far.verdict.lost, null); assert.equal(far.verdict.p75, 'the same in every pair');
-    const lines = sums.tables([at('old', 1, 18.044), at('new', 1, 17.597)]).join('\n');
+    const far = found(18.044, 16); close(far.old.lostMin, far.new.lostMin, 'one budget for both, counts apart'); assert.equal(far.verdict.lost, null); assert.equal(far.verdict.p75, 'the same in every pair');
+    const lines = sums.tables([at('old', 1, 18.044), at('new', 1, 16)]).join('\n');
     assert.match(lines, /no verdict on time lost: the counts of the refresh disagree/); assert.match(lines, /behind and stops: no verdict, the counts/); assert.doesNotMatch(lines, /lost a minute|behind and stops new/);
-    assert.match(lines, /refresh 18\.0;[\s\S]*refresh 17\.6;/);
+    assert.match(lines, /refresh 18\.0;[\s\S]*refresh 16\.0;/);
+  },
+  'what the clock alone could have done is too close to call, and more than that is a lean'(sums) {
+    const at = (version, pair, refresh, gap) => made(sums, even(600, gap), { version, pair, refresh });
+    const found = (old, fresh) => sums.compare([at('old', 1, 18.04, old), at('old', 2, 17.99, old)], [at('new', 1, 17.6, fresh), at('new', 2, 17.7, fresh)]).find((r) => r.name === 'gun').verdict;
+    // Each version drawing on every refresh its own browser gave it.
+    assert.deepEqual(found(18.04, 17.6), { p75: 'too close to call', p99: 'too close to call', lost: 'too close to call' });
+    assert.deepEqual(found(24, 20), { p75: 'new lower in every pair', p99: 'new lower in every pair', lost: 'new lower in every pair' });
+    assert.deepEqual(found(20, 24), { p75: 'new higher in every pair', p99: 'new higher in every pair', lost: 'new higher in every pair' });
+    assert.match(sums.tables([at('old', 1, 18.04, 18.04), at('new', 1, 17.6, 17.6)]).join('\n'), /from 17\.60 to 18\.04 ms[\s\S]*too close to call/);
   },
   'where the two mean different times between draws there is no verdict on time lost'(sums) {
     const old = made(sums, even(300, 2 * SIXTIETH, { every: 2 }), { version: 'old' }), fresh = made(sums, even(500, 20));
@@ -222,13 +231,13 @@ const BREAKS = [
   ['a long frame is a stop only where it is out of step with its second', 'OUT_OF_STEP = 2,', 'OUT_OF_STEP = 1,'],
   ['8.3 and 25 in turns are hitches that lose no time', 'if (sum > NEARLY) behind += sum;', 'for (let i = a; i < b; i++) behind += Math.max(0, gaps[i] - budgets[i]);'],
   ['late in one stretch does not cancel early in another', 'k > 0 && k < n', 'false'],
-  ['the verdict and the ranking go by behind and stops, not by hitches', "way('lostMin')", "way('hitchMin')"],
+  ['the verdict and the ranking go by behind and stops, not by hitches', 'n.lostMin - o.lostMin', 'n.hitchMin - o.hitchMin'],
   ['the percentiles are times that were seen', 'sorted.length - 1e-9) - 1)', 'sorted.length - 1e-9))'],
   ['under 300 frames there is no 99th percentile, and the five longest stand in its place', 'FEW = 300,', 'FEW = 100,'],
   ['paused, hidden and lost frames change nothing', 'const OUT = FLAG.paused | FLAG.hidden | FLAG.lost;', 'const OUT = 0;'],
   ['a phone drawing evenly every 33.3 ms loses nothing', 'run.frames.every[i] * refresh', 'refresh'],
   ['two versions at different scales give no verdict', 'SCALE_APART = .02;', 'SCALE_APART = 9;'],
-  ['a lead needs every pair to lean the same way', 'differences.every((d) => d < -NEARLY)) return', 'differences.some((d) => d < -NEARLY)) return'],
+  ['a lead needs every pair to lean the same way', 'differences.every((d, k) => d < -over(k))) return', 'differences.some((d, k) => d < -over(k))) return'],
   ['the two seconds after a first use are their own row, beside the rest', 'FIRST = 2000,', 'FIRST = 3000,'],
   ['weapon view, look back and turn are cut from every stage and stay in their stages', 'CUT[name] ? run.frames.flags[i] & CUT[name] :', ''],
   ['the scale is weighted by time', 'scaled += scales[i] * gap;', 'scaled += scales[i] * time / (i + 1);'],
@@ -237,7 +246,9 @@ const BREAKS = [
   ['the frame in which a first use happens is in its first-use row, whatever the fraction of a millisecond', 'tenth(t) >= tenth(from)', 'tenth(t) > tenth(from)'],
   ['a long stop straight after a first use is in its row', 't - gap < from + FIRST - NEARLY', 't < from + FIRST'],
   ['every run is held to one refresh, and time lost has no verdict where the counts of it disagree', 'run.frames.every[i] * refresh', 'run.frames.every[i] * run.refresh'],
-  ['every run is held to one refresh, and time lost has no verdict where the counts of it disagree', 'REFRESH_APART = .01,', 'REFRESH_APART = 9,'],
+  ['every run is held to one refresh, and time lost has no verdict where the counts of it disagree', 'REFRESH_APART = .05,', 'REFRESH_APART = 9,'],
+  ['what the clock alone could have done is too close to call, and more than that is a lean', '(slack[k] || 0) + NEARLY', 'NEARLY'],
+  ['what the clock alone could have done is too close to call, and more than that is a lean', 'one === other ? one : CLOSE', 'one === other ? one : other === CLOSE ? one : [one, other].find((x) => x !== CLOSE && !x.startsWith("the same")) || one'],
   ['where the two mean different times between draws there is no verdict on time lost', 'BUDGET_APART = .01;', 'BUDGET_APART = 9;'],
   ['a scale that changes part way through a phase is not like for like, and one stray frame is', 'apart(a, b) <= SCALE_APART', 'Math.abs(a.scale - b.scale) <= SCALE_APART'],
   ['mixed runs are marked on every line and given no verdict, whichever of them is the odd one', 'why: watched,', 'why: head.why,'],
