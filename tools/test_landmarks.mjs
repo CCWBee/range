@@ -11,7 +11,7 @@ import * as THREE from '../vendor/three.module.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 const data = new URL('../rebuild/picture/data/', import.meta.url), read = (n) => readFileSync(new URL(n, data));
-const SEA = -82.6, KINDS = 15, SHARE = { desktop: 550e3, phone: 170e3 }, heads = [];
+const SEA = -82.6, KINDS = 15, SHARE = { desktop: 900e3, phone: 260e3 }, heads = [];
 
 // The ground as the page draws it, read out of its tiles down to a level.
 const tiles = new Map();

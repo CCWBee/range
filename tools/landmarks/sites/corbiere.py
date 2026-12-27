@@ -386,6 +386,7 @@ def lighthouse():
     caps = [(run[0].buffer(1.1), run[1]), (head.buffer(2.2), lambda x, z: s.land(x, z)[0]), (Polygon(s.outline(STORE)).buffer(.6), f - 3.4), (Point(0, 0).buffer(4.6), f),
             (LineString([(0, 0), off(262, 7.)]).buffer(1.9), f - .4), (LineString([(0, 0), off(150, 6.)]).buffer(1.9), f - .3), (LineString([(0, 0), off(112, 9.)]).buffer(1.2), f)] + spots
     rocks(s, caps, run, f)
+    s.clear([(-3, 9), (5, 9), (5, 17), (-3, 17)])     # the map's own building where the brown block stands
     s.leave_bare(0, 0, 24)
     s.leave_bare(18, -32, 17)
     s.leave_bare(45, -66, 24)

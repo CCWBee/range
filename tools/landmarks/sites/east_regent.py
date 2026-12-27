@@ -276,7 +276,7 @@ def build():
     for k in range(6):
         a = k * math.tau / 6
         s.flood((c[0] + 31 * math.cos(a), DECK + 11., c[1] + 31 * math.sin(a)), (c[0] + 11 * math.cos(a), DECK + 15, c[1] + 11 * math.sin(a)), 300, 70)
-    for x, z, r in ((3230, -6290, 70), (3165, -6350, 62), (3110, -6400, 48), (3240, -6385, 48)):
+    for x, z, r in ((3230, -6290, 70), (3165, -6350, 62), (3110, -6400, 48), (3240, -6385, 48), (3307, -6277, 6)):
         s.leave_bare(x - s.x, z - s.z, r)
     s.removes = ['landmark_5']
     s.sources += ['OpenStreetMap: the fort by name, its roof 499634006', 'Jersey historic environment record HE1917: ramparts 1806 to 1814, the roof 1974', 'Photographs on Wikimedia Commons, looked at only: the roof is measured from them against its mapped length']

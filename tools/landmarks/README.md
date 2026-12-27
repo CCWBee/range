@@ -87,7 +87,7 @@ Courses, joints, weather, weed below the tide line and the shine of a wet roof c
 `with s.only(NEAR):` for what matters only close to (loopholes, gun platforms), `MOST` for close and middle, `ALL` (the default) for every distance, `FAR` for a plain stand-in. A phone has the middle and far levels and never the near one.
 Every site needs something in the far level. Distances follow the size of the site and can be given to `Site(near=, middle=, far=)`.
 
-A side may take 550 KB packed on the desktop level and 170 KB on the phone; the build and the test both stop past that. A corner costs about 11 bytes packed.
+A side may take 900 KB packed on the desktop level and 260 KB on the phone (628 and 200 are used in the east, 519 and 258 in the west); the build and the test both stop past that. A corner costs about 11 bytes packed.
 
 ## What gives way
 
