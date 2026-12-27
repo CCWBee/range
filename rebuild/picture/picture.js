@@ -80,10 +80,10 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
   async function linger() {
     land.first = false; land.lastView = null;
-    // The ground goes before the rest: all of it once, and after that whatever has come into sight.
-    const ground = async (here) => { for (const stop = performance.now() + 8000; !here() && performance.now() < stop;) await nap(50); }; await nap(50); await ground(() => land.settled);
+    // The ground goes before the rest: all of it once, and after that whatever has come into sight, but no file waits long for it on a slow line.
+    const ground = async (here, most) => { for (const stop = performance.now() + most; !here() && performance.now() < stop;) await nap(50); }; await nap(50); await ground(() => land.settled, 8000);
     while (late.length) {
-      await ground(() => !land.lacking);
+      await ground(() => !land.lacking, 1000);
       for (let go = 0; go < 4; go++) try { await late[0](); break; } catch (error) { if (go === 3) console.warn('a late picture did not arrive', error.message); else await nap(1500 * 2 ** go); }
       late.shift(); await nap(60);
     }
