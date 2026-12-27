@@ -83,7 +83,7 @@ The concrete tower comes out about 4 m west of where ours stands (4 to 5 m in th
 | Long barracks: stacks | 8, in four pairs, over a double roof with two gables at each end | 7 single stacks on one ridge | 8 in four pairs, double roof |
 | Second barracks block: stacks | 5 or 6 seen, tall, set in pairs (E) | 5 single, short | 6 in three pairs |
 | Hermitage rock, height against width | .54 (60 to 112 px, `e43`) M; .74 from its foot (`h12`) | .30 | about .58 (`e43`); about .4 (`h12`, by eye) |
-| Hermitage rock, top | 15 to 17 m above the sea (M, `e12`, `e43`) | 11.5 m | 17.6 m at the crown |
+| Hermitage rock, top | 15 to 17 m above the sea (M, `e12`, `e43`) | 11.5 m | about 16 m at the crown |
 | Chapel's ridge above the top of the rock | .10 of the rock's height (`h12`), hardly seen from afar | .50: the chapel stands clear on top | .07 to .10 |
 | Blockhouse beside the rock | about 5.6 m wide and 5 m high, corners rounded (M, by people) | none | 5.6 m wide, corners rounded |
 
@@ -95,7 +95,9 @@ Done: the keep in two steps running east from the round tower, on rock and grass
 the bulky north bastion with its ring and flagstaff; domed sentry boxes; the gabled turret on the west wall; the Hermitage as a steep rock with the chapel on its shoulder, stair, blockhouse, broad deck, rails and
 striped end. All the skyline is in the middle and far levels.
 
-Still different: the Hermitage rock is less steep than in `h12`; its crown was raised to 17.6 m because, scaled by the people in `h12`, the chapel's ridge could stand well over the 12.7 m above the deck that ours has. That scale is loose, and the two pictures from afar give less. The walls are patched in three tones without the lichen and white streaks of life. Broken wall tops on the keep are few and plain. The drawn ground still shows a green apron where
+After the review of 27 December 2026: the Hermitage is a craggy stack with ledges and upright joints, its crown let down to about 16 m and the chapel raised by .9 m, so that the ridge shows over the rock from the open sea; the stair stands on the phone too. The castle's south face is one rock from end to end, laid over the drawn ground's.
+
+Still different: the Hermitage rock is less steep than in `h12`; its crown was first raised to 17.6 m because, scaled by the people in `h12`, the chapel's ridge could stand well over the 12.7 m above the deck that ours has. That scale is loose, and the two pictures from afar give less. The walls are patched in three tones without the lichen and white streaks of life. Broken wall tops on the keep are few and plain. The drawn ground still shows a green apron where
 the photographs show reef and shingle.
 
 Weight, near / middle / far triangles and packed KB on desktop / phone: castle 6,082 / 2,848 / 2,253 and 108.2 / 43.3 before, 7,533 / 3,650 / 2,850 and 149.2 / 60.0 now; Hermitage 1,178 / 232 / 232 and 16.3 / 3.4 before, 1,999 / 420 / 416 and 27.0 / 6.4 now.

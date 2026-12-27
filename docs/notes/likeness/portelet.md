@@ -24,11 +24,13 @@ Tower 166663089 is 8.8 m across, tagged 5.2 m high. The islet's coastline 295729
 | Tower height | .60 to .64 far off, .72 near (M); .59 from the map's tag | .69 as set, .6 as it shows from the sea |
 | Head to foot | .93 (M) | .94 |
 | Steep islet, width | 6.6, about 58 m (M) | 6.6 |
-| With the low skirt | 10.7, about 94 m (M) | 7.4 to 8, on the mapped shore |
+| With the low skirt | 10.7, about 94 m (M) | about 9 by eye: the mapped shore and a low tail to the west |
 | Tower's foot above the water | 2.0 (M, tide unknown) | 1.7 |
-| Green | the top quarter to third (M) | a patch on the crown, north of the tower; less than the photographs show |
+| Green | the top quarter to third (M) | the crown, down to about a third on the seaward side and further to the land, ending raggedly in the rock |
 
-"Ours now" is after the rebuild. The tower's foot is 15.3 m above the sea (E).
+"Ours now" is after the rebuild. The tower's foot is 15.9 m above the sea (E).
+
+The ground round it, set again on 27 December 2026 from the low water picture: a crescent of sand with a spit running out to the islet, clear water in the bay, two small reefs, and no rock where the picture has none. It is `portelet` in `tools/picture_sites.py`.
 
 ## What a local knows it by
 

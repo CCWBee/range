@@ -924,7 +924,7 @@ are within 0.4 of each other. Before ENTER the page loads 29.6 MB on the desktop
 26 and 27 December 2026, branch `notes/likeness`, to `docs/specs/2026-12-26-landmarks-likeness.md`. The owner liked everything about the game but the landmarks. The ground was set right under them once, then 21 places were rebuilt
 from a dossier each (`docs/notes/likeness/`): photographs by side, the plan over satellite and heights, ratios, faults. La Corbière left `made.*` and is a landmark site like the rest. All of it is the agents' working choice, open to change.
 
-- **Shares of the download** are 900 KB a side on the desktop level and 260 KB on the phone. The packs are 628 and 200 KB in the east, 519 and 258 in the west. **The west's phone pack is full.**
+- **Shares of the download** are 900 KB a side on the desktop level and 260 KB on the phone. The packs were 628 and 200 KB in the east, 519 and 258 in the west, and are 657 and 206, 517 and 259.6 after the review below. **The west's phone pack is full.**
 - **Nothing was thinned at the join.** The fifteen or so places the owner did not name weigh little, and no view needed the time.
 - **Two lamps under Mont Orgueil** were lifted off the crag and turned down: on the phone's coarser rock they burned a white patch. **The earth bank at Noirmont's watch tower** is lower, wider and rougher; it stood up as a smooth cone.
 - **The town's own building stood inside La Corbière's brown block**, and a tree in Fort Regent's rock. Both are gone. A count of every house, plant and loose rock against the new shapes found nothing else standing through one: two of the town's buildings touch the rock below Fort Regent and one the foot of Mont Orgueil, and four bushes and some loose rocks lie inside the crags at La Corbière and the Hermitage.
@@ -932,7 +932,18 @@ from a dossier each (`docs/notes/likeness/`): photographs by side, the plan over
   La Corbière, which had been crowded by rock the map does not have, went from 12.9 and 13.3 to 10.6 and 11.0. Phone level: with the card kept busy (2532 x 1170, nine views, 600 frames, two rounds) none is more than .2 ms slower, and La Corbière is 2.2 faster.
   At the phone's own 1266 x 585 the card has so little to do that it drops its clock, and medians there jump by 1 to 3 ms between runs of one version. Most of the 20 views are level, but **Archirondel close by read .5 to 1.2 ms slower in all four runs** (6.6 to 6.7 before; 7.1 to 7.9 now) and .1 to .3 slower at four times the pixels. Four times the pixels taking about the same time says it is the clock, and does not prove it.
   The 20-view runs came before the last change to the lamps and the bank, which moves no more than 20 triangles; the nine-view runs came after it.
-- `out/likeness/page-east.jpg` and `page-west.jpg` show every place on the page on both levels, before and after (not kept by git).
+- **After a review of the pictures** (27 December 2026; the agent's working choices):
+  - Bare landmark rock has a shader of its own, `CRAG` in `landmarks.js`: upright blocks of uneven size, whose joints are dark lines only from a few steps off. The ground's and the loose rocks' `granite` is as it was, so a landmark's rock is a little warmer than the ground's beside it.
+  - Broken rock is made in one place now, `tools/landmarks/sites/_rock.py`. Portelet's islet, both crags of La Corbière, the Hermitage and the slope at Noirmont's watch tower use it. The castle's south face carries the site's rock from end to end.
+  - Portelet's bay has its sand, spit and clear water from the low water picture, in the ground (`portelet` in `tools/picture_sites.py`).
+  - La Corbière keeps its tallest teeth at every distance, and every landmark holds its coarser level until the eye is 6% nearer than where it took over.
+  - Mont Orgueil's two seaward lamps stand 20 m and more off the crag. The brightest rock there takes 14 lux where it took 36.
+  - The cafe and the store in front of St Brelade's Tower are one storey, as in the photograph, and no longer hide its lower half.
+- **Times after it.** GTX 1660, 12 close and far views, 300 frames each, two runs each way with the order reversed, the card's clock logged. The west's pack and Portelet's bank changed slightly after these runs (under 3 KB of pack).
+  - Desktop, 1920 x 1080, card at 1,905 MHz: no view more than .25 ms slower (the castle's south face); Archirondel .15 and .20, the Hermitage .15; La Corbière 2.45 and 2.25 faster.
+  - Phone level at 2532 x 1170, 1,905 MHz: **Archirondel .40 and .50 ms slower, over the .3 limit**; its landmark is small there, so the likely cause is the rock and sand the ground now has where there was open sea. Mont Orgueil and the Hermitage .20. La Corbière 2.35 and 2.00 faster.
+  - Phone level at its own 1266 x 585: **the .3 ms limit is not met.** La Corbière close by read 1.20 slower and from 1.5 km 1.65, Archirondel .40 and .75, Mont Orgueil .30. The card ran at about 950 MHz there (half its full clock) and moved between 480 and 1,920. La Corbière draws half the triangles it did and is 2.35 faster at full clock, so its figure is the clock's. Archirondel's is at least partly real. The clock was logged and not held, and no real phone has been timed.
+- `out/likeness/final-east.jpg` and `final-west.jpg` show every place on the page on both levels, `a2ef09b` against this (not kept by git).
 
 ### After a stranger's play-through
 

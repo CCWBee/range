@@ -25,7 +25,7 @@ Sources and estimates are in each module and in the pack's head. No published he
 - **The breakwater's lamps.** The survey says its lamps are already drawn. They are not: the lamp table has none there, and the ones it means are Gorey Pier's. The photographs show one tall post by the root and no row along the wall, so the site brings that one.
 - **The lights at the two heads** are the page's own, from `rebuild/shared/town/sealights.json`: the breakwater's mast and Gorey's low frame stand at the charted places and carry no lamp of their own.
 - **Its length** is the map's 709 m, not the 2,665 ft in print.
-- **Floodlights** stand 3 m clear of the rock round them, and the three over Mont Orgueil's bare crag 5.5 m, as the phone's rock is coarser. Nearer, one burns a patch of rock white and leaves the wall above it dark.
+- **Floodlights** stand 3 m clear of the rock round them, and the three over Mont Orgueil's bare crag 5.5 m, as the phone's rock is coarser. Nearer, one burns a patch of rock white and leaves the wall above it dark. The two on the seaward side stand 20 m and more off the crag for the same reason.
 - **Painted stone** is given the `render` surface: `ashlar` draws dark joints through the white and it reads as grey stone at dusk.
 - **Grouville's towers** have houses built against them in life. Only the stand-in on each tower's own outline is cleared.
 
@@ -36,7 +36,7 @@ Gorey Pier and quay, and the breakwater, whose feet are in the tide.
 
 ## Faults known
 
-- On a phone, embrasures and most dark windows are missing, as above. The phone pack is 200 KB of 260, and the desktop's 628 of 900.
+- On a phone, embrasures and most dark windows are missing, as above. The phone pack is 206 KB of 260, and the desktop's 657 of 900.
 - Fort Regent's wall shows about 9 m where life shows about 7, because the drawn hill rounds off at the mapped edge; its bare rock on the town side is broken by drawn ground in the middle.
 - The Hermitage's rock is less steep than in the near photograph, and its height is uncertain.
 - Gorey quay's row climbs northwards with the drawn ground; in life the quay in front is level. The page's red light at the pier head burns inside the lattice, not on top of it.

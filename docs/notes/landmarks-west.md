@@ -14,7 +14,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 | Kempt and Lewis towers | `martellos.py` | low plain drums; Lewis with red shutters, an open stair and its garage, Kempt with a flagpole |
 | La Tour de Vinde, MP1 | `noirmont.py` | black and white tower with its platform and light, on its rock; concrete watch tower with four slits and a lower rounded block behind |
 | St Aubin's Harbour | `aubin_harbour.py` | the two granite piers on their mapped lines, level decks, a parapet to the weather side, timber fenders |
-| Portelet Tower | `portelet.py` | a squat tower on a wide hump of bare rock, green on the crown |
+| Portelet Tower | `portelet.py` | a squat tower on a humped islet: turf on the crown breaking into jointed rock, with a low tail to the west |
 | La Corbière lighthouse, causeway, keepers' house | `corbiere.py` | white tower on its drum and plinth, with its rooms, stair, hut and jointed crags; the causeway and its slip; the house at its landward end. The lens has the sea light of `lights.js` in it |
 | La Corbière watch tower (MP2) | `mp2.py` | concrete drum with five slits to seaward, a wide glazed room, a cage of ladders, the block and shed |
 | Noirmont, Kempt, Lewis and La Corbière bunkers | `bunkers.py` | low concrete roofs on 23 mapped outlines that the town had as houses of two storeys |
@@ -36,7 +36,7 @@ Sources and estimates for each are in its module and in `rebuild/picture/data/la
 
 ## For whoever joins
 
-- The west's phone file is 258 KB of 260, so it is full again: anything added needs something taken out. The lighthouse is the heaviest thing in it (53 KB). `skin(8.6, 8)` at 9.8 in `rocks()` of `corbiere.py` saves about 5, and coarser blocks show for it.
+- The west's phone file is 259.7 KB of 260, so it is full: anything added needs something taken out. The lighthouse is the heaviest thing in it. The middle step of 4.9 in `rocks()` of `corbiere.py` sets most of that, and coarser blocks show for it.
 - `kit.py` changed in one place, for both sides: a `lantern` shape now glows by itself. Before, it was drawn black. The east's breakwater lamps gain by it when that pack is built again.
 - `towers.py` changed in one place, for both sides: the brackets under a round tower's boxes are drawn close to only.
 - Done at the join: both packs were built again on the bays' ground, and the view of every site was looked at there.

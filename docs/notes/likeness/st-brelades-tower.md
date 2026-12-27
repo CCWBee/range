@@ -27,6 +27,8 @@ Outline 177647500 is 10.3 m across; ours lies on it; no offset can be claimed. H
 
 "Ours now" is after the rebuild. Only one good photograph was found, from the beach: the back is E.
 
+The two buildings in front, 1113694139 (the cafe) and 1113694140, were drawn with two storeys and hid the lower half from the beach. The photograph has them low, so they are one storey here (3.0 and 2.8 m to the eaves, E). The stone is tinted a warmer pinkish brown.
+
 ## What a local knows it by
 
 1. The big glazed opening in the seaward face, under a flat stone arch.
