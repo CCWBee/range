@@ -2,6 +2,12 @@
 
 ## Where it stands
 
+### Loading, memory, litter and rest · perf/load, in progress
+
+Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`, load stream. Committed: the distance to pavement, the road map as two channels, a slower screen taken for a new rate, the sound told only what changed, the pace NOT JUDGED on a slow machine.
+In the tree and not yet judged by a browser: drawing at rest, ground tiles and paint in blocks on the desktop, shaders waited for all together, enemy and smoke pictures after ENTER, ground in sight first, the phone's own file of plants. None of these is to be landed before `qa_game` on both levels, a picture comparison and the costs job have passed.
+Copies for comparisons stand in the temp folder as `range-load-*` (detached worktrees, earlier files under `was/`); recycle them when the jobs are done.
+
 ### Mobile pacing and loading · perf/rebuilt-flight
 
 Three independent commits on `a2ef09b`. `7dda248` sizes buffers by rock type and skips distant blocks. `fcfa24d` reports completed work on the loading gauge. `d98d29f` uses measured spare time to try a faster whole-refresh cadence at full size. The last change goes back to the normal cadence on missed frames before lowering resolution. Menus and pauses aim for 15 draws a second. The existing `?pace=off` remains available.
