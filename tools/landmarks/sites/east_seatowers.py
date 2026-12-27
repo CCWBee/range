@@ -4,40 +4,64 @@ import math
 import numpy as np
 
 from landmarks.kit import FAR, MOST, NEAR, Site
-from landmarks.sites._east_shared import AWAY, away, floor, plain_wall, thrift
-from landmarks.towers import round_tower
+from landmarks.sites._east_drum import drum, facing
+from landmarks.sites._east_shared import AWAY, floor, place, plain_wall, thrift
 from shapes import offset_loop
 
 SIDE = 'east'
-SEAWARD = -90.
 ellipse = lambda a, b, n, turn=0., at=(0, 0): [(at[0] + a * math.cos(t) * math.cos(turn) - b * math.sin(t) * math.sin(turn), at[1] + a * math.cos(t) * math.sin(turn) + b * math.sin(t) * math.cos(turn)) for t in np.linspace(0, math.tau, n, endpoint=False)]
 
 
 def archirondel():
-    s = Site('Archirondel Tower', 177655837, near=500, middle=2400)
-    s.clear(ellipse(8, 9, 16), 0)
-    for levels, step in ((NEAR, 2.2), (AWAY, 5.)):
+    """A tall banded drum standing on a broad low battery, out on dark rock at the end of its neck of land."""
+    s = Site('Archirondel Tower', 177655837, near=560, middle=2600)
+    s.clear(ellipse(11, 10, 16, 0, (0, -2)), 0)
+    away_from = lambda b, d, at=(0, 0): (at[0] + facing(b)[0] * d, at[1] + facing(b)[1] * d)
+    stone, wall, top = ('rubble', (.40, .315, .245)), ('ashlar', (.40, .30, .23)), 8.4
+    red, white = ('render', (.60, .075, .038)), ('render', (.84, .84, .81))
+    middle = (0, -2.3)
+    # The battery: large brown blocks, battered, with a thick flat rim and a paved floor a step below it.
+    for levels, n in ((NEAR, 30), (AWAY, 14)):
+        ring = ellipse(10., 8.9, n, math.pi / 2, middle)
+        low = min(s.land(*q)[0] for q in ring) - 1.2
         with s.only(levels):
-            s.rock(ellipse(14, 15, 24, at=(1, -4)), 3.3, slope=.9, foot=-9., step=step, rough=1.5, seed=31)
-    base, wall = 3.3, 7.4
-    # The battery round its foot: an oval, with a plain parapet.
-    for levels, n in ((NEAR, 26), (AWAY, 12)):
-        with s.only(levels):
-            s.curtain('granite', ellipse(9.4, 8.2, n, math.pi / 2, (0, -.8)), -1.5, wall, 1.2, closed=True, coping='coping', batter=.5)
-    floor(s, 'paving', ellipse(8.8, 7.6, 20, math.pi / 2, (0, -.8)), 6.2, 4.5)
-    n = len(s.parts)
+            plain_wall(s, wall, ring, low, top, 1.5, ('ashlar', (.44, .37, .31)), .7, (.4, .75, 1.) if levels == NEAR else (1.,))
+    floor(s, 'paving', ellipse(9.5, 8.4, 20, math.pi / 2, middle), top - .6, 5.)
+    foot = top - .6
+    # Red, white and red to the sea, bare stone to the land.
+    at, turn, r = drum(s, (0, 0), foot, 12.65, 4.45, 4.02, foot - .3, (135, 90), stone, ((-1, .43, red), (.43, .74, white), (.74, 1.01, red)), (28, 118, 208, 298), (2.75, .55, 1.45),
+                       ((6.75, 14, 178, .72), (3.0, 14, 166, .72)), ((8.75, 198, .7), (4.9, 198, .7), (8.75, 22, .7), (4.9, 22, .7), (8.6, 247, .7)))
+    # The raised block by the door, its rail and stair, and the pale steps up from the beach.
+    c, a = away_from(222, 5.9), math.degrees(math.atan2(*facing(222)[::-1]))
+    s.box(wall, (c[0], foot + .7, c[1]), (2.6, 1.7, 5.6), a, bottom=False)
+    q = at(turn(240), r(foot + 2.7) + .02, foot + 2.7)
+    with s.only(MOST):
+        s.pane('dark', q, facing(240), (1., 1.9), .08)
     with s.only(NEAR):
-        round_tower(s, (0, 0), base, 12.65, 4.6, 3.95, sunk=2., seaward=SEAWARD, boxes=3, bands=((3.1, 5.6, 'red'), (5.6, 8.8, 'white'), (8.8, 12.6, 'red')), door=90., sides=22, loops=(6.2,))
-    away(s.parts[n:])
-    with s.only(AWAY):
-        for k in range(3):
-            a = math.radians(SEAWARD + 120 * k)
-            s.box('red' if k == 0 else 'granite', (4.35 * math.cos(a), base + 11.3, 4.35 * math.sin(a)), (1.25, 2.7, 2.1), math.degrees(a), bottom=False)
-    s.flood((-3.5, 6.6, -7.6), (0, 11, -3), 420, 60)
-    s.lamp((0, 9.2, 5.4), 60)
-    s.leave_bare(0, 0, 15)
-    s.sources += ['OpenStreetMap 177655837', 'Published height 41 ft 6 in, 12.65 m; built 1793 to 1794, the first with a battery round its foot', 'Photographs on Wikimedia Commons, looked at only']
-    s.estimates += ['The battery, 19 x 16 m and 4 m high, and the outcrop', 'The heights of the red and white bands', 'The lights']
+        rail = [place(c, a, 1.2, v) for v in (-2.7, -.9, .9, 2.7)]
+        for p in rail:
+            s.rod('metal_grey', (p[0], foot + 1.5, p[1]), (p[0], foot + 2.6, p[1]), .04, sides=3)
+        s.rod('metal_grey', (rail[0][0], foot + 2.6, rail[0][1]), (rail[-1][0], foot + 2.6, rail[-1][1]), .04, sides=3)
+    head = away_from(236, 9.4, middle)
+    for k in range(8):
+        p = away_from(236, 9.3 + k * .62, middle)
+        y = top - .5 - k * .62
+        if y > s.land(*p)[1] - .3:
+            with s.only(NEAR):
+                s.box(('ashlar', (.52, .43, .35)), (p[0], y - .9, p[1]), (.68, 1.8, 1.7), math.degrees(math.atan2(*facing(236)[::-1])), bottom=False)
+    with s.only(NEAR):
+        s.pane('dark', (head[0], top - 1.3, head[1]), facing(236), (1.5, 1.9), .75)
+    # The jagged rock it stands on, only as wide as it needs to be: the reef beyond is the ground's.
+    for levels, step, rough in ((NEAR, 2.1, 1.5), (AWAY, 5.5, .8)):
+        with s.only(levels):
+            s.rock(ellipse(14.5, 12.5, 22, math.pi / 2, (.6, -3)), lambda x, z: 3.9 + .9 * math.sin(x * .6 + z * .35), slope=.95, foot=-3., step=step, rough=rough, seed=31)
+    p = away_from(150, 24, middle)
+    s.flood((p[0], max(6., s.land(*p)[1] + 2.), p[1]), (0, 15, 0), 2600, 40)
+    p = away_from(236, 8.5, middle)
+    s.lamp((p[0], top + 1.6, p[1]), 60)
+    s.leave_bare(0, -2, 17)
+    s.sources += ['OpenStreetMap 177655837, and its battery wall', 'Published height 41 ft 6 in, 12.65 m; built 1793 to 1794, the first with a battery round its foot', 'Photographs on Wikimedia Commons, looked at only']
+    s.estimates += ['The battery, 23.7 x 21 m in life by the map, 8.4 m above the sea, which shows as much wall as the photographs do', 'The heights of the bands, the openings and how far round the paint goes, from photographs', 'The lights']
     return s
 
 

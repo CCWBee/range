@@ -427,13 +427,14 @@ def flood_light(P, N, lift, A, E1, E2, at, way, candela, edge, out):
 
 def bake(site, rays=72):
     """All the corners of a site, once each, with their light, and the triangles of each level."""
-    C, N, U, K, L, thin = [], [], [], [], [], []
+    C, N, U, K, L, thin, off = [], [], [], [], [], [], []
     for p in site.parts:
         c, n, u = corners(p)
         C.append(c); N.append(n); U.append(u)
         K.append(np.tile([p['kind'], *p['tint'], p['glow']], (len(c), 1)))
         L += [p['levels']] * (len(c) // 3)
         thin += [p.get('thin', False)] * (len(c) // 3)
+        off += [p.get('lift', .45)] * (len(c) // 3)
     C, N, U, K = map(np.vstack, (C, N, U, K))
     _, first, inv = np.unique(np.round(np.c_[C * 500, N * 60, U * 64, K * 255]).astype('i8'), axis=0, return_index=True, return_inverse=True)
     P, N, U, K, T = C[first], N[first], U[first], K[first], inv.ravel().reshape(-1, 3)
@@ -449,8 +450,9 @@ def bake(site, rays=72):
     k = np.arange(rays) + .5
     ph, th = np.arccos(1 - 2 * k / rays), math.pi * (1 + 5 ** .5) * k
     dirs = np.c_[np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)]
-    # A far stand-in may lie a little inside the shape it stands for.
-    lift = np.full(len(P), .45)
+    # A far stand-in may lie a little inside the shape it stands for; a part may say how far, as its `lift`.
+    lift = np.zeros(len(P))
+    np.maximum.at(lift, T.ravel(), np.repeat(off, 3))
     lift[T[np.array(['n' in l for l in L])]] = .05
     # A buried foot takes the light of the place where it leaves the ground, or the dark would creep up the whole wall.
     soil = np.array([max(0., ground.height(x + site.x, z + site.z) - SEA) for x, _, z in P])

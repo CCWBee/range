@@ -9,7 +9,7 @@
 The owner decides:
 
 1. Yes or no to the new game taking the place of the old one at range.charlesbee.org. The Wyvern, the heritage skin and the offline zip go with the old one. For up to four hours recent visitors may still get the old game.
-2. Yes or no to the test address, and to the wording of its start screen (`SAYS` in `tools/release_playtest.mjs`).
+2. The test address is approved (26 December 2026, "1 yes", to an unlisted test address first). Still open: the wording of its start screen (`SAYS` in `tools/release_playtest.mjs`).
 3. The new words: the credits page and its map data download, and NEW VERSION OUT · RELOAD THE PAGE. None has been past another model.
 4. Whether the public repository may name the test address when the branch is pushed. Without the key nobody can record there.
 
@@ -59,6 +59,17 @@ Nothing under `src`, `rebuild/picture`, `rebuild/game` or `deploy/site` changed,
 
 **Next:** the list at the top; then the four commands in `MAINTENANCE.md`.
 
+### The landmarks to their photographs, branch `notes/likeness`
+
+27 December 2026, on `a2ef09b`. Brief: `docs/specs/2026-12-26-landmarks-likeness.md`. 21 places rebuilt from dossiers, both packs baked, not pushed. Choices, sizes and times: `rebuild/picture/PLAN.md`, "The landmarks' likeness".
+
+- A review of the pictures found eleven faults and all have been worked on: Portelet's bay and islet, the paving look of bare rock, Mont Orgueil's hot spots, Noirmont's bank, the Hermitage, the castle's south face, La Corbière's shape and its far level, and the building before St Brelade's Tower. The timing one is recorded, not solved, and the Hermitage as it is now was not timed.
+- The node chain passes on the packs and ground as committed (oracle `1227-094144-7eb1`, 311 PASS lines). Every changed place was photographed on both levels beside `a2ef09b`: `out/likeness/final-east.jpg`, `final-west.jpg`.
+- **Times, GTX 1660.** Desktop: no view more than .25 ms slower, La Corbière over 2 ms faster. **The .3 ms limit is not met on the phone level.** At the phone's own 1266 x 585 La Corbière reads 1.2 to 1.65 ms slower, Archirondel .4 to .75 and Mont Orgueil .3, with the card at about half its clock. At full clock and four times the pixels only Archirondel is over (.4 to .5); La Corbière is 2 ms faster.
+- **Next:** someone who built none of it names each place from our pictures alone, then the owner's eye; then join with `perf/rebuilt-flight`'s later work. A real phone at Archirondel would settle the time.
+- Open: what still differs is at the end of each dossier. Most heights are estimates. Noirmont's headland is 15 to 20 m too low and Fort Regent's hill rounds off at the wall, both the ground's. The west's phone pack is full (258 KB of 260). The aircraft still meets the older, simpler ground, so it can pass through the tops of rocks.
+- To paint the ground again needs the bake folder, then both packs: `tools/landmarks/README.md`.
+
 ### Rebuilt flight performance · perf/rebuilt-flight
 
 Based on `rebuild/notes` at `35a7e7f`. The rebuilt picture overlaps independent loads and driver work, and groups uploads. All 41 desktop and 39 phone material kinds still warm before entry. No change to flight, resolution, scene detail or the published page. The terrain reuses visited branches. Pavement levels share mip generation across incoming pages and respond to a turn in place. I restored the original cloud code, game loading order and full real-frame warm-up after trials with mixed frame times.
@@ -94,9 +105,7 @@ Open:
 - Merging changes the hit camera on both published pages too.
 - `tools/test_fight.mjs` failed once in 14 runs on `notes/camera`, on the earth thrown up by a Paveway (line 59). The cause was not found; it has passed in every chain since.
 - A hit that cannot be foreseen, such as a cap first held in the last third of a second, stops the eye at once, without the run-on. A hurt Tu-95 flying straight away is behind its own smoke at about 2.6 seconds and clear of it by the end.
-- The phone's landmark packs are full (166.7 and 169.8 KB of 170 a side): anything added needs something taken out. The kinds of room already taken are listed in PLAN.md.
-- The coast beside Archirondel Tower is a straight-edged wedge of grass, and rock the map does not have still crowds St Catherine's Breakwater and the end of Gorey Pier. They are outside the three bays.
-- Plain close by: the quay of St Aubin's Fort, and the pattern of the rock under Mont Orgueil. The piers' heights at St Aubin's Harbour are estimates.
+- The piers' heights at St Aubin's Harbour are estimates.
 - The green shallows are kept to the three bays. Whether the owner would like them on every sandy coast has not been asked.
 - To paint the ground again: `out/bake` in this worktree (not kept by git; `notes/bays` has the same in `out/bake_bays`), then both landmark packs.
 

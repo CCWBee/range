@@ -97,18 +97,20 @@ from picture_land import World
 import scipy.ndimage as nd
 w = World(BAKE)
 from picture_land import quay
+from picture_sites import walls, broken
 def shore(x0, z0, span, n, scale, name, rim=0):
     # `rim` cells more are worked out on every side and cut off again, so that land just beyond the map counts.
     px = span / n; x0 -= rim * px; z0 -= rim * px; span += 2 * rim * px; n += 2 * rim
     c = (np.arange(n) + .5) * span / n; xs, zs = np.meshgrid(x0 + c, z0 + c); px = span / n
-    h, sd, rk = w.heights(xs, zs); wet = h < SEA
+    h, sd, rk = w.heights(xs, zs); wet = (h < SEA) & ~walls(xs, zs, px)
     d = np.where(wet, nd.distance_transform_edt(wet), -nd.distance_transform_edt(~wet)) * px
     v = np.sign(d) * np.sqrt(np.minimum(np.abs(d) / scale, 1)) * 127 + 128
     # Second channel: how rocky the shore is, third: how much shelter a cove gives.
     # Nothing of the swell gets into the walled harbour.
     open_ = cv2.GaussianBlur(wet.astype('f4'), (0, 0), 160 / px) * cv2.GaussianBlur(np.where((xs > 2850) & (xs < 4015) & (zs > -6180) & (zs < -5475), 0, 1).astype('f4'), (0, 0), 26 / px) * w.sample(w.swell, xs, zs)
     # Round an island in a bay the sea breaks as it does on rock, and not in rings as it would on a beach.
-    rk = np.maximum(rk, w.sample(w.isle, xs, zs) * wet)
+    rk = np.minimum(1, np.maximum(rk, w.sample(w.isle, xs, zs) * wet))
+    rk = np.maximum(rk, broken(xs, zs) * wet)
     cut = np.s_[rim:n - rim, rim:n - rim]
     Image.fromarray(np.dstack([v, np.clip(rk, 0, 1) * 255, np.clip(open_, 0, 1) * 255])[cut].round().astype('u1')).save(f'{OUT}/{name}.webp', lossless=True, method=6)
 shore(-7000, -14000, 20000, 2048, 600, 'shore_far'); shore(-4200, -1000, 8192, 4096, 260, 'shore_near', 200)

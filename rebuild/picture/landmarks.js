@@ -7,6 +7,7 @@ import { LAMPLIGHT } from './land.js';
 import { unpack } from './town.js';
 
 export const PACKS = ['west', 'east'];
+const STAY = .94;
 const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return r.json(); };
 export const loadLandmarkHeads = (data) => Promise.all(PACKS.map((p) => get(`${data}landmarks_${p}.json`)));
 export async function loadLandmarks(data, { phone = false } = {}) {
@@ -36,14 +37,33 @@ export function rocksLeft(data, bare) {
 
 const VERTEX = `attribute vec4 kind;attribute vec3 tint;varying vec3 wp,wn,base,light;varying vec2 u;flat varying int what;
 void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;wn=normal;u=uv/64.;base=tint*tint;what=int(kind.x+.5);light=kind.yzw/255.;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const FRAGMENT = `${GRANITE}${LAMPLIGHT}varying vec3 wp,wn,base,light;varying vec2 u;flat varying int what;uniform float flood;
+// A crag seen close to: upright joints with ledges across them, blocks of uneven size with worn edges, and stains that run down. The joints
+// themselves are dark lines only from a few steps off; further away the leaning faces tell the blocks apart. It bends the shape's normal,
+// gives the bare colour, and in the fourth number how wet it is, as the ground's own granite does.
+const CRAG = `
+vec4 crag(vec3 p,inout vec3 n,float foot){
+ vec3 a=abs(n),across,along;vec2 u,s0,s1;
+ if(a.y>.72){across=vec3(1,0,0);along=vec3(0,0,1);u=mat2(.86,.51,-.51,.86)*p.xz;s0=vec2(6.8,2.7);s1=vec2(2.2,.95);}
+ else{along=vec3(0,1,0);if(a.x>a.z){across=vec3(0,0,1);u=p.zy;}else{across=vec3(1,0,0);u=p.xy;}u.x+=.22*u.y;s0=vec2(2.9,9.);s1=vec2(1.05,2.7);}
+ float big=fbmOver(p.xz*.11+p.y*.07,3,foot*.11),grain=fbmOver(u*2.6,3,foot*2.6),run=noise(u*vec2(.55,.10)/s1+3.);vec2 bent=u+vec2(big+.5*run,2.6*noise(u*.17+9.))*1.2;
+ float k0=1.-smoothstep(.35,1.6,foot),k1=1.-smoothstep(.07,.32,foot),lines=1.-smoothstep(.02,.10,foot);vec4 b0=vec4(.5),b1=vec4(.5);
+ if(k0>0.)b0=blocks(bent/s0);if(k1>0.)b1=blocks((bent+31.)/s1);
+ float worn0=smoothstep(0.,.30,b0.w),worn1=smoothstep(0.,.34,b1.w),crack=(1.-.16*k0*(1.-worn0))*(1.-.20*k1*(1.-worn1))*(1.-.42*lines*(1.-smoothstep(.0,.07,min(b0.w,b1.w+.02)))),high=p.y-SEA+2.2*big+.8*grain;
+ vec3 c=mix(vec3(.120,.112,.108),vec3(.200,.176,.160),sat(.5+big*1.2))*(1.+.40*grain)*(1.+(b0.z-.5)*.34*k0+(b1.z-.5)*.26*k1+.20*run);
+ c=mix(c,vec3(.150,.135,.078),smoothstep(.05,.40,grain+.5*big)*smoothstep(6.,10.,high)*sat(n.y)*.55);
+ float wet=1.-smoothstep(3.2,6.2,high),near_=1.-smoothstep(.18,1.0,foot);c=mix(c,mix(vec3(.046,.044,.043),vec3(.100,.098,.097),near_)*(1.+.6*grain),wet*.90);c=mix(c,mix(vec3(.036,.032,.016),vec3(.076,.070,.046),near_)*(1.+.8*grain),(1.-smoothstep(1.0,2.6,high))*.85);
+ c*=crack*1.62;
+ vec2 t=(b0.xy-.5)*vec2(1.25,.8)*k0*(.35+.65*worn0)+(b1.xy-.5)*vec2(.85,.55)*k1*(.35+.65*worn1)+vec2(grain,-grain)*.30*sat(1.4-foot*3.);n=normalize(n+across*t.x+along*t.y);
+ return vec4(c,wet*(.6+.4*grain));}
+`;
+const FRAGMENT = `${GRANITE}${CRAG}${LAMPLIGHT}varying vec3 wp,wn,base,light;varying vec2 u;flat varying int what;uniform float flood;
 // The sky's light on weathered stone, slate and turf: all of it scattered, with no lobe looked up for a mirror this dull. A castle can fill the view.
 DayLight matt(vec3 c,vec3 N,float open_){vec3 fall=dayFall(N)*open_;DayLight o;o.diffuse=c*.94*fall;o.specular=.05*fall;return o;}
 void main(){
  vec3 N=normalize(wn),V=wp-cameraPosition;float d=length(V),foot=d*pixel,y=wp.y-SEA,near=sat(1.5-foot*4.);V/=d;vec2 dx=dFdx(u),dy=dFdy(u);
  if(what==14){gl_FragColor=sent(vec3(0.),base*3.*light.z,wp);return;}
  vec3 n=N,c=base,own=vec3(0.),pane=vec3(0.);float ao=light.x,rough=.85,glass=0.,damp=0.;int set=MAT_RENDER;
- if(what==2){vec4 g=granite(wp,n,foot);c=g.rgb*2.1*base;damp=g.a;}
+ if(what==2){vec4 g=crag(wp,n,foot);c=g.rgb*2.1*base;damp=g.a;}
  else if(what>=11){
   vec3 R=reflect(V,N);glass=what==12?0.:.9;pane=skyAt(normalize(vec3(R.x,abs(R.y)+.12,R.z)),4.)*.30+vec3(.006);rough=.4;
   if(what==13){c=vec3(.03);float h=hash(floor(u*vec2(.8,.5))+floor(wp.xz*.2));own=base*light.z*1.5*(.55+.6*h)*(.75+.35*noise(u*vec2(2.3,1.6)))*(1.-smoothstep(520.,1000.,d));}
@@ -91,8 +111,9 @@ export function buildLandmarkSites(scene, { packs, tier }, { lit = {} } = {}) {
     }
   }
   scene.add(group);
+  // A coarser level, once taken, is kept until the eye is a little nearer than where it took over, so that flying along the edge does not flicker.
   return { group, sites, update(eye) { for (const s of sites) {
-    const d = Math.hypot(eye.x - s.middle[0], eye.y - s.middle[1], eye.z - s.middle[2]); let k = 0; while (k < s.reach.length && d > s.reach[k]) k++;
+    const d = Math.hypot(eye.x - s.middle[0], eye.y - s.middle[1], eye.z - s.middle[2]); let k = 0; while (k < s.reach.length && d > s.reach[k] * (k < s.level ? STAY : 1)) k++;
     if (k === s.level) continue; s.level = k; s.mesh.visible = k < s.ranges.length; if (s.mesh.visible) s.mesh.geometry.setDrawRange(...s.ranges[k]);
   } } };
 }

@@ -9,6 +9,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n2, fbm2, ridge2, r2, sst
 from picture_bays import masks, moat, haven, skerry, ROCCO
+import picture_sites
 
 SEA = -82.6; X0, Z0, SPAN = -7000.0, -14000.0, 20000.0
 N = 4097; STEP = SPAN / 4096
@@ -291,7 +292,7 @@ def paint(xs, zs, px, h, kind, pid, ang, sd, rocky, slope, dh, hd, dr, wr, dt, w
                 t = 1 + .22 * mid + .16 * fbm2((x + z) / 60, (x - z) / 9, 292, 4.0) - .25 * sst(.25, .5, n2(x / 70, z / 70, 293) + .5 * e); r = (108 - 50 * f + 16 * fin) * t; g = (95 - 39 * f + 14 * fin) * t; b = (77 - 19 * f + 12 * fin) * t; m = .05 * fin * (1 - f)
                 w = .22 + .55 * f + .3 * sst(.2, .5, e) * f
             e = 0.0
-            if rk > .05 and k != 6 and (d < 52 + 16 * abs(mid) or slope[j, i] > .62) and -640 < d < 260:
+            if rk > .05 and (k != 6 or rk > 1.1) and (d < 52 + 16 * abs(mid) or slope[j, i] > .62) and -640 < d < 260:
                 e = fbm2(x / 22, z / 22, 311, 4.0); c = fbm2(x / 13, z / 13, 301, 4.6 + lo * .9, .62) - .55 * max(0.0, 1 - abs(n2((x + .6 * z) / 5.2 + e, (z - .6 * x) / 13, 302)) * 7) - .3 * max(0.0, 1 - abs(n2((x - .5 * z) / 11, (z + .5 * x) / 4.6 + e, 303)) * 7)
                 t = max(sst(50, 24, d + 14 * mid), sst(.62, .95, slope[j, i] + .2 * e)) * min(1.0, rk * 2.4) * (1 - town * sst(7, 11, d))
                 q = sst(5.2, 1.6, y + 1.8 * e)
@@ -393,7 +394,7 @@ class World:
             da = nd.distance_transform_edt(air == 0) * STEP
             w = np.clip((da - 160) / 200, 0, 1) * np.clip((sd - 20) / 60, 0, 1)
             np.savez(cache, h=(h + (sm - h) * w).astype('f4'), sd=sd, rocky=rocky.astype('f4'))
-        g = np.load(cache); s.h, s.sd, s.rocky = g['h'], g['sd'], g['rocky']
+        g = np.load(cache); s.h, s.sd, s.rocky = g['h'], g['sd'], g['rocky']; s.sites = bays
         # The made ground is level fill behind a bank of stone: no rock stands up through it.
         m = np.zeros((N, N), 'u1'); cv2.fillPoly(m, [np.round((np.array(MADE) - [X0, Z0]) / STEP * 16).astype('i4')], 1, shift=4); s.made = np.where(m > 0, sst_np(4, 14, s.sd), 0).astype('f4'); s.rocky = s.rocky * (1 - s.made)
         # The three open bays lose the rock that is only a guess, on the sea's side of the shore.
@@ -409,7 +410,7 @@ class World:
         if not os.path.exists(reef):
             f = np.zeros((N, N), bool); c = np.arange(N) * STEP
             for a in range(0, N, 512):
-                xs, zs = np.meshgrid(X0 + c, Z0 + c[a:a + 512]); hh, sd, rk = s.heights(xs, zs); f[a:a + 512] = (hh > SEA - .6) & (sd < 0)
+                xs, zs = np.meshgrid(X0 + c, Z0 + c[a:a + 512]); hh, _, _ = s.heights(xs, zs); f[a:a + 512] = (hh > SEA - .6) & (s.sd[a:a + 512] < 0)
             np.save(reef, f)
         s.reef = np.load(reef)
         # How closely built a place is, and how far it lies under or over the land about it.
@@ -468,7 +469,7 @@ class World:
         return cv2.remap(a, ((xs - X0) / STEP).astype('f4'), ((zs - Z0) / STEP).astype('f4'), cv2.INTER_CUBIC if cubic else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     def heights(s, xs, zs):
         base = s.sample(s.h, xs, zs).astype('f8'); sd = s.sample(s.sd, xs, zs).astype('f8'); rk = s.sample(s.rocky, xs, zs).astype('f8')
-        bay, strand = (s.sample(a, xs, zs).astype('f8') for a in (s.open, s.strand)); out = np.zeros(xs.shape); ground(xs, zs, base, sd, rk, bay, strand, out); return out, sd, rk
+        bay, strand = (s.sample(a, xs, zs).astype('f8') for a in (s.open, s.strand)); out = np.zeros(xs.shape); ground(xs, zs, base, sd, rk, bay, strand, out); return picture_sites.settle(xs, zs, out, sd, rk) if s.sites else (out, sd, rk)
     def raster(s, x0, z0, px, n):
         """Lit colour and wetness for an n by n square."""
         M = 28; q = n + 2 * M; ox, oz = x0 - M * px, z0 - M * px; ex, ez = ox + q * px, oz + q * px
@@ -543,7 +544,7 @@ def hit(L, i, j, b):
 def leaf_level(L, i, j):
     """How deep the tree goes under this tile."""
     if any(hit(L, i, j, b) for b in FINE7): return 7
-    return 6 if hit(L, i, j, FINE6) or hit(L, i, j, FINE6T) else 5
+    return 6 if hit(L, i, j, FINE6) or hit(L, i, j, FINE6T) or any(hit(L, i, j, b) for b in picture_sites.FINE) else 5
 def dry(w, L, i, j):
     x, z, s = rect(L, i, j); a, b = int((x - X0) / STEP), int((z - Z0) / STEP); n = int(s / STEP) + 2
     r, d = w.rocky[max(0, b - 1):b + n, max(0, a - 1):a + n], w.sd[max(0, b - 1):b + n, max(0, a - 1):a + n]
@@ -561,19 +562,41 @@ def save(w, out, L, i, j, im):
     f = io.BytesIO(); Image.fromarray(np.clip(a, 0, 255).astype('u1'), 'RGBA').save(f, 'WEBP', quality=74 if L >= 5 else 80, alpha_quality=60, method=4, exact=True)
     open(f'{out}/{L}_{i}_{j}.tile', 'wb').write(struct.pack('<Iff', len(hz), float(h.min()), float(h.max())) + hz + f.getvalue())
 
-def build(w, out, L, i, j, made):
-    """Returns the tile's own picture, making everything under it first."""
-    if not dry(w, L, i, j): return None
+def kept(out, L, i, j):
+    f = f'{out}/{L}_{i}_{j}.tile'
+    if not os.path.exists(f): return None
+    b = open(f, 'rb').read(); a = np.asarray(Image.open(io.BytesIO(b[12 + struct.unpack('<I', b[:4])[0]:])).convert('RGBA')).astype('f4') / 255; return np.dstack([a[..., :3] ** 2.2, a[..., 3:]])
+
+def moved(w, L, i, j):
+    """Whether the places in picture_sites change the ground of this tile, or just beside it."""
+    x, z, s = rect(L, i, j); x0, z0, x1, z1 = x - 12, z - 12, x + s + 12, z + s + 12
+    if not any(a < x1 and c > x0 and b < z1 and d > z0 for a, b, c, d in picture_sites.BOXES.values()): return False
+    xs, zs = np.meshgrid(np.linspace(x0, x1, 257), np.linspace(z0, z1, 257)); h, sd, rk = w.heights(xs, zs); w.sites = False; a, b, c = w.heights(xs, zs); w.sites = True
+    # Only what can be seen counts: the bed under deep water is dark either way.
+    return bool(((np.maximum(h, a) > SEA - 9) & (np.abs(h - a) > .03) | (np.maximum(h, a) > SEA - 5) & ((np.abs(rk - c) > .02) | (np.sign(sd) != np.sign(b)))).any())
+
+def build(w, out, L, i, j, made, touched=None):
+    """Returns the tile's own picture, making everything under it first. With `touched`, tiles that are not in it stay as they are."""
+    if touched is not None and (L, i, j) not in touched and (os.path.exists(f'{out}/{L}_{i}_{j}.tile') or L <= 5): return kept(out, L, i, j)
+    if not dry(w, L, i, j):
+        if touched is not None and os.path.exists(f'{out}/{L}_{i}_{j}.tile'): os.remove(f'{out}/{L}_{i}_{j}.tile'); print('gone', L, i, j)
+        return None
     if L >= leaf_level(L, i, j):
         x, z, s = rect(L, i, j); im = w.raster(x, z, s / 512, 512)
     else:
         big = np.zeros((1024, 1024, 4), 'f4'); big[..., :3] = SEABED; big[..., 3] = 1
         for a in range(2):
             for b in range(2):
-                c = build(w, out, L + 1, i * 2 + a, j * 2 + b, made)
+                c = build(w, out, L + 1, i * 2 + a, j * 2 + b, made, touched)
                 if c is not None: big[b * 512:b * 512 + 512, a * 512:a * 512 + 512] = c
         im = cv2.resize(big, (512, 512), interpolation=cv2.INTER_AREA)
     save(w, out, L, i, j, im); made.append((L, i, j)); return im
+def index(out):
+    idx = {f[:-5]: 0 for f in sorted(os.listdir(out)) if f.endswith('.tile')}
+    for k in idx:
+        b = open(f'{out}/{k}.tile', 'rb').read(12); _, lo, hi = struct.unpack('<Iff', b); idx[k] = [round(lo, 1), round(hi, 1)]
+    json.dump(idx, open(f'{out}/index.json', 'w'), separators=(',', ':'))
+    return idx
 SEABED = (.012, .016, .02)
 
 _w = None
@@ -590,19 +613,20 @@ if __name__ == '__main__':
         im = w.raster(x - span / 2, z - span / 2, span / n, n); print(round(time.time() - t, 1), 's')
         Image.fromarray((np.clip(im[..., :3], 0, 1) ** (1 / 2.2) * 255).astype('u1')).save(sys.argv[6]); sys.exit()
     out = sys.argv[2]; os.makedirs(out, exist_ok=True); w = World(bake)
+    if '--sites' in sys.argv:
+        # Paints only the tiles that picture_sites changes, and the coarser ones over them.
+        touched = {(L, i, j) for L in (5, 6, 7) for i in range(1 << L) for j in range(1 << L) if (L == 5 or leaf_level(L - 1, i // 2, j // 2) >= L) and moved(w, L, i, j)}
+        touched |= {(L, i >> 5 - L, j >> 5 - L) for q, i, j in touched if q == 5 for L in range(5)}
+        made = []; build(w, out, 0, 0, 0, made, touched); index(out); print(len(made), 'tiles:', ' '.join('_'.join(map(str, m)) for m in sorted(made))); sys.exit()
     # --blocks 2,4 3,4: paints only these blocks of 2.5 km again and keeps every other tile.
     only = [tuple(map(int, b.split(','))) for b in sys.argv[sys.argv.index('--blocks') + 1:]] if '--blocks' in sys.argv else None
-    def kept(L, i, j):
-        f = f'{out}/{L}_{i}_{j}.tile'
-        if not os.path.exists(f): return None
-        b = open(f, 'rb').read(); a = np.asarray(Image.open(io.BytesIO(b[12 + struct.unpack('<I', b[:4])[0]:])).convert('RGBA')).astype('f4') / 255; return np.dstack([a[..., :3] ** 2.2, a[..., 3:]])
     if only is None:
       for f in os.listdir(out):
           if f.endswith('.tile'): os.remove(f'{out}/{f}')
     from multiprocessing import Pool
     from picture_land import job  # by its own name, so that what is compiled can be read back by the other scripts
     t = time.time(); made = []; top = {}
-    if only: top = {(i, j): kept(3, i, j) for i in range(8) for j in range(8) if (i, j) not in only}
+    if only: top = {(i, j): kept(out, 3, i, j) for i in range(8) for j in range(8) if (i, j) not in only}
     with Pool(int(sys.argv[3]) if len(sys.argv) > 3 else 6) as p:
         for k, im, m in p.imap_unordered(job, [(bake, out, i, j) for i in range(8) for j in range(8) if not only or (i, j) in only]):
             made += m; top[k] = im
@@ -618,9 +642,6 @@ if __name__ == '__main__':
                 if not got: nxt[i, j] = None; continue
                 im = cv2.resize(big, (512, 512), interpolation=cv2.INTER_AREA); nxt[i, j] = im; save(w, out, L, i, j, im); made.append((L, i, j))
         top = nxt
-    idx = {f[:-5]: 0 for f in sorted(os.listdir(out)) if f.endswith('.tile')}
-    for k in idx:
-        b = open(f'{out}/{k}.tile', 'rb').read(12); _, lo, hi = struct.unpack('<Iff', b); idx[k] = [round(lo, 1), round(hi, 1)]
-    json.dump(idx, open(f'{out}/index.json', 'w'), separators=(',', ':'))
+    idx = index(out)
     size = sum(os.path.getsize(f'{out}/{k}.tile') for k in idx)
     print(len(made), 'tiles', np.bincount([m[0] for m in made]), round(size / 1e6, 1), 'MB', round(time.time() - t), 's')

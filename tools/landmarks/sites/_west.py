@@ -97,3 +97,12 @@ def slitted(s, centre, radius, top, bottom, seaward, cuts, gap=.62, arc=200., si
         s.revolve(surface, centre, [(radius, bottom), (radius, top)], 12, cap=False)
         for y in cuts:
             s.revolve('dark', centre, [(radius + .15, y - gap), (radius + .15, y)], round(arc / 30), 30 * round(start / 30), 30 * round(arc / 30), cap=False)
+
+
+def crag(s, *rock):
+    """`Site.rock`, without the faces that lie wholly under the ground: those weigh as much as the ones in the air."""
+    part = s.rock(*rock)
+    P, T = part['P'], part['T']
+    under = [y < s.land(x, z)[0] - .7 for x, y, z in P]
+    part['T'] = np.array([t for t in T if not all(under[i] for i in t)], int).reshape(-1, 3)
+    return part

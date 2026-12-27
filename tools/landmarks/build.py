@@ -23,7 +23,7 @@ from landmarks.kit import SEA, bake  # noqa: E402
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'rebuild/picture/data'
 SIDES, LEVELS, CELL = ('west', 'east'), 'nmf', 6
-MOST = {'desktop': 550e3, 'phone': 170e3}   # packed bytes a side may take, the head shared between the two
+MOST = {'desktop': 900e3, 'phone': 260e3}   # packed bytes a side may take, the head shared between the two
 LUX = 400.
 
 
