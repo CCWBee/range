@@ -466,8 +466,8 @@ Three of the old desktop's traced starts on the GTX 1660 also had a stop of 541 
 
 **The target of 100 ms is met in three plain starts of four on the phone level and in none on the desktop.** What is left on the desktop level of a GTX 1660, in both versions, is two to four stops of 130 to 250 ms about 600 ms apart, all in the first 2.5 s after ENTER:
 
-- The browser is idle inside them and its wait for the screen's next refresh does not come back. The start screen of the old version, which draws as much, has none in 20 loads.
-- The panels hidden, the throttle never opened, or the cannon's panner made plain: still there. **With no sound at all, one start of five had it; as it ships, five of six.** So starting the sound makes it likely and is not all of it. Asking the sound for its longer buffer (`latencyHint: 'playback'`)
+- The browser is idle inside them and its wait for the screen's next refresh does not come back. The start screen of the old version, which draws as much, had none in four loads of six seconds each.
+- The panels hidden, the throttle never opened, or the cannon's panner made plain: still there. **With no sound at all, one start of five had it; as it ships, six of seven.** So starting the sound makes it likely and is not all of it. Asking the sound for its longer buffer (`latencyHint: 'playback'`)
   had it in one start of three: too few to act on, and it would put the gun's sound later. That is the next thing to try, with ten starts or more of each.
 - A first stop of 75 to 165 ms at about .15 s is the card waking: its memory goes from 405 to 4,001 MHz there. **That one is a price of the start screen's rest,** which lets the card sleep. The old version had the sound's 105 to 125 ms in that place.
 - The traced 748 was the machine: the timers of three separate processes stood still together for 600 ms. On the laptop an empty page has stops of 60 to 82 ms, 590 ms apart or a multiple of it, so small ones there are not the game's.
