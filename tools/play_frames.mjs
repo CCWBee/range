@@ -7,15 +7,17 @@
 // take turns in the opposite order every second pair. A `cold` start is a new browser profile; a `warm` one is the same page opened again in
 // it. Each run writes DIR/frames-<version>-<pair>-<start>.json.gz as it ends; the tables are printed and written to DIR/tables.txt.
 // `--why` also notes long tasks, slow calls to the graphics card, files arriving and sounds starting, lists them beside the longest gaps and
-// stamps every line NOT A TIMING. `--stall` puts a stop of that many ms into the first take-off through the page's own script, and fails
-// unless it comes out in take-off: the gap that holds it, less the wait from the draw before to the moment it began, is its length
-// within 20 ms. With `--card` it stops with exit 3 on any other graphics card.
+// stamps every line NOT A TIMING. `--stall` puts a stop of that many ms into the first take-off through the page's own script, fails
+// unless it comes out in take-off (the gap that holds it, less the wait from the draw before to the moment it began, is its length
+// within 20 ms, and it is counted among take-off's stops) and stamps every line with it. With `--card` it stops with exit 3 on any
+// other graphics card. With `--size` the drawing scale is held there, also in a version that would step it by its frame times, and the
+// run fails if any frame is drawn at another. `--out` must not already hold frames.
 // Fails where the pilot fails a check of the sortie, on a console error and on a missing file; the frames up to there are kept.
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { FLAG, PHASES, rowsOf, stamp, tables } from './frame_log.mjs';
+import { FLAG, PHASES, holds, middle, stallFound, stamp, tables } from './frame_log.mjs';
 
 const args = process.argv.slice(2), arg = (n, d = null) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; }, has = (n) => args.includes(n), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wrong = (why) => { console.log(`FAIL ${why}`); process.exit(2); };
@@ -25,8 +27,9 @@ function report(runs, dir) {
   const lines = ['desktop', 'phone'].flatMap((tier) => { const set = runs.filter((r) => r.tier === tier); return set.length ? [...tables(set), ''] : []; });
   writeFileSync(path.join(dir, 'tables.txt'), lines.join('\n')); console.log(lines.join('\n'));
 }
+const framesIn = (dir) => readdirSync(dir).filter((f) => /^frames-.*\.json\.gz$/.test(f)).sort();
 if (has('--sum')) {
-  const dir = path.resolve(arg('--sum')), files = readdirSync(dir).filter((f) => /^frames-.*\.json\.gz$/.test(f)).sort();
+  const dir = path.resolve(arg('--sum')), files = framesIn(dir);
   if (!files.length) wrong(`no frames in ${dir}`);
   report(files.map((f) => JSON.parse(gunzipSync(readFileSync(path.join(dir, f))))), dir); process.exit(0);
 }
@@ -37,8 +40,10 @@ const phone = arg('--tier') === 'phone', tier = phone ? 'phone' : 'desktop', ove
 const asked = arg('--parts', 'take-off,vehicle,strafe-ship,mig,town,crash,again,landing').split(','), wanted = new Set(['take-off', ...asked, ...(asked.includes('landing') ? ['crash', 'again'] : [])]);
 for (const name of wanted) if (!PARTS[name]) wrong(`no such part: ${name}`);
 if (!starts.length || starts.some((s) => s !== 'cold' && s !== 'warm')) wrong('--starts takes cold, warm or both');
+if (size !== null && !(+size > 0)) wrong('--size takes a drawing scale');
 if (!arg('--out')) wrong('--out DIR is wanted');
 const out = path.resolve(arg('--out')); mkdirSync(out, { recursive: true });
+if (framesIn(out).length) wrong(`${out} already holds the frames of another run, which would be summed with these`);
 
 // In the page, before ENTER. One entry for each drawn frame goes into arrays that are already there; nothing is said to the browser
 // for a frame, and the arrays are read out once, at the end.
@@ -46,7 +51,7 @@ function recorder(cfg) {
   const r = window.range, flight = r.flight, engagement = r.engagement, effects = r.effects, view = r.view, input = r.input, renderer = r.renderer, { room, flag, stage } = cfg;
   const R = window.__rec = { n: 0, dropped: 0, enter: 0, phase: stage.start, answered: -1, held: 0, stalled: -1, lead: 0, rays: !!r.rays, events: [],
     t: new Float64Array(room), gap: new Float64Array(room), scale: new Float32Array(room), phases: new Uint8Array(room), flags: new Uint8Array(room), every: new Uint8Array(room),
-    uses: new Float64Array(5).fill(-1), booms: new Float64Array(512), boomCount: 0 };
+    uses: new Float64Array(6).fill(-1), booms: new Float64Array(512), boomCount: 0, again: 0 };
   // The running figures: 0 the draw before, 1 the height at the start, 2 to 4 the way flown a quarter of a second ago, 5 when that was, 6 the rate of turn.
   const K = new Float64Array(7); K[5] = -1;
   let rounds = flight.rounds, bombs = flight.bombs, missiles = engagement.remaining, boom = null;
@@ -80,9 +85,13 @@ function recorder(cfg) {
     if (R.uses[4] < 0 && viewed) R.uses[4] = t;
     const newest = effects.blasts[effects.blasts.length - 1];
     if (newest && newest !== boom && newest.age < .25) { boom = newest; if (R.boomCount < R.booms.length) R.booms[R.boomCount++] = t; }
-    // The stages that no one has to call: the start ends with the first frame the controls answer, and take-off with the climb.
-    if (R.phase === stage.start) { if (input.locked && !r.paused) { R.answered = t; R.phase = stage.takeOff; K[1] = flight.position.y; } }
-    else if (R.phase === stage.takeOff) { if (R.uses[0] < 0 && flight.throttle > .05) R.uses[0] = t; if (!flight.onGround && flight.position.y > K[1] + 45) R.phase = stage.climb; }
+    // The stages that no one has to call: the start ends with the first frame the controls answer, the second take-off begins when the
+    // new sortie has them, and each take-off ends with its climb, at the same height.
+    const up = () => !flight.onGround && flight.position.y > K[1] + 45;
+    if (R.again && !flight.crashed && flight.onGround && input.locked && !r.paused) { R.again = 0; R.phase = stage.second; K[1] = flight.position.y; }
+    else if (R.phase === stage.start) { if (input.locked && !r.paused) { R.answered = t; R.phase = stage.takeOff; K[1] = flight.position.y; } }
+    else if (R.phase === stage.takeOff) { if (R.uses[0] < 0 && flight.throttle > .05) R.uses[0] = t; if (up()) R.phase = stage.climb; }
+    else if (R.phase === stage.second) { if (R.uses[5] < 0 && flight.throttle > .05) R.uses[5] = t; if (up()) R.phase = stage.secondClimb; }
   }
   const draw = view.draw; view.draw = function (seen) { const done = draw.call(this, seen); if (input.running) record(); return done; };
 
@@ -97,10 +106,11 @@ function recorder(cfg) {
   }
   return true;
 }
-const READ_OUT = `(()=>{const R=__rec,n=R.n,some=(a,d)=>Array.from(a.subarray(0,n),(v)=>Math.round(v*d)/d),use=(k)=>R.uses[k]<0?null:R.uses[k],since=(at)=>Math.round((at-R.enter)*10)/10;
+// The time of a use is rounded as the time of its frame is, so that the two stay equal.
+const READ_OUT = `(()=>{const R=__rec,n=R.n,tenth=(v)=>Math.round(v*10)/10,some=(a,d)=>Array.from(a.subarray(0,n),(v)=>Math.round(v*d)/d),use=(k)=>R.uses[k]<0?null:tenth(R.uses[k]),since=(at)=>tenth(at-R.enter);
   const events=[...R.events.map(e=>({...e,at:since(e.at)})),...(window.__calls||[]).map(c=>({at:since(c.at),ms:c.ms,what:'call '+c.call+(c.size?' '+c.size+' px':'')})),...(window.__sounds||[]).map(s=>({at:since(s.at),ms:0,what:'sound started ('+s.kind+')'}))].filter(e=>e.at+e.ms>=0);
   return {frames:{t:some(R.t,10),gap:some(R.gap,100),scale:some(R.scale,1000),phase:some(R.phases,1),flags:some(R.flags,1),every:some(R.every,1)},
-    uses:{takeoff:use(0),gun:use(1),bomb:use(2),missile:use(3),view:use(4),explosion:Array.from(R.booms.subarray(0,R.boomCount))},
+    uses:{takeoff:use(0),gun:use(1),bomb:use(2),missile:use(3),view:use(4),takeoff2:use(5),explosion:Array.from(R.booms.subarray(0,R.boomCount),tenth)},
     answered:R.answered<0?null:R.answered,dropped:R.dropped,stalled:R.stalled,lead:Math.round(R.lead*100)/100,rays:R.rays,events:window.__calls?events:[]}})()`;
 
 // The watcher of the graphics card's calls and the reading the pilot is given are each taken from the tool that has them, so that
@@ -117,17 +127,24 @@ const before = READY + (why ? taken('./probe_takeoff.mjs', /^const CALLS = (`[\s
 
 const { openGame } = await import('./game_page.mjs'), { pageCockpit } = await import('./sortie_page.mjs'), { Pilot } = await import('./sortie_pilot.mjs'), { refreshOf } = await import('../src/pace.js');
 const scratch = mkdtempSync(path.join(tmpdir(), 'frames-')), runs = []; let failed = 0, gpu = '';
-const say = (...words) => console.log(words.join(' ') + stamp({ tier, card: gpu, why }));
+const say = (...words) => console.log(words.join(' ') + stamp({ tier, card: gpu, why, stall }));
 const check = (name, ok, data) => { if (!ok) failed++; say(ok ? 'PASS' : 'FAIL', name, data === undefined ? '' : JSON.stringify(data).slice(0, 420)); };
 
-// The stop goes in at the head of the game's frame, in whichever version is served.
-let changed = false;
-const rewrite = stall ? (file, text) => (file.endsWith('src/main.js') ? text.replace(/function frame\(dt, stepSim[^)]*\) \{/, (head) => { changed = true; return `${head} window.__stallNow?.();`; }) : text) : null;
+// The stop goes in at the head of the game's frame, in whichever version is served. A drawing scale asked for is put where the game
+// would otherwise size itself by the screen and step by its frame times.
+const HOLDS = [['let pixelRatio = sizes ? sizes.size : basePixelRatio();', `let pixelRatio = sizes ? sizes.size : ${+size};`], ['function adaptResolution(dt) {', 'function adaptResolution(dt) { return;']];
+let changed = false; const held = new Set();
+const rewrite = stall || size ? (file, text) => {
+  if (!file.endsWith('src/main.js')) return text;
+  if (size) HOLDS.forEach(([from, to], k) => { text = text.replace(from, () => { held.add(k); return to; }); });
+  return stall ? text.replace(/function frame\(dt, stepSim[^)]*\) \{/, (head) => { changed = true; return `${head} window.__stallNow?.();`; }) : text;
+} : null;
 
 async function open(version) {
-  changed = false;
+  changed = false; held.clear();
   const g = await openGame({ phone, live: true, over: version === 'old' ? over : null, query: size ? `&size=${size}` : '', card, before, rewrite });
   if (stall && !changed) { await g.close(); throw new Error('there is no frame to put the stop in'); }
+  if (size && held.size < HOLDS.length) { await g.close(); throw new Error('there is no drawing scale to hold'); }
   // A screenshot holds the page up: the sortie's are answered without one being taken. Where the mouse is, is noted for the look back.
   const send = g.send; g.mouse = { x: g.size.width / 2, y: g.size.height / 2 };
   g.send = (method, params) => {
@@ -163,18 +180,22 @@ async function lookBack(g, cockpit, where) {
 
 // The parts of tools/qa_sortie.mjs, flown by the same pilot on the same cockpit.
 async function sortie(g, cockpit, page, notes) {
-  const pilot = new Pilot(cockpit, { check, phone }), stage = (name) => g.run(`__rec.phase=${PHASES.indexOf(name)};1`);
+  const pilot = new Pilot(cockpit, { check, phone });
+  // The script that reads the game for the pilot, timed alone: fifty readings back to back. The frame they hold up is left out.
+  const sample = async () => {
+    const got = await g.run(`(()=>{__rec.held|=${FLAG.paused};const from=performance.now();let bytes=0;for(let k=0;k<50;k++)bytes=JSON.stringify(__look(range)).length;return{ms:(performance.now()-from)/50,bytes}})()`);
+    notes.read ||= { all: [] }; notes.read.all.push(got.ms); notes.read.bytes = got.bytes; notes.read.ms = middle(notes.read.all);
+  };
   const part = async (name, go) => {
     if (!wanted.has(name)) return;
-    // The first take-off follows on from the start by itself.
-    if (name !== 'take-off') await stage(PARTS[name]);
+    // The first take-off follows on from the start by itself, and the second begins when the new sortie has the controls.
+    if (name === 'again') await g.run('__rec.again=1;1');
+    else if (name !== 'take-off') await g.run(`__rec.again=0;__rec.phase=${PHASES.indexOf(PARTS[name])};1`);
     try { await go(); } catch (error) { check(name, false, String(error.message || error)); if ((await pilot.look()).crashed) throw new Error('lost before its time'); }
+    await sample();
   };
   await part('take-off', async () => {
     await pilot.takeOff();
-    // What one of the pilot's readings costs the page. The frame it holds up is left out.
-    notes.read = await g.run(`(()=>{__rec.held|=${FLAG.paused};const from=performance.now();let bytes=0;for(let k=0;k<50;k++)bytes=JSON.stringify(__look(range)).length;return{ms:(performance.now()-from)/50,bytes}})()`);
-    say(`one of the pilot's readings costs ${notes.read.ms.toFixed(2)} ms in the page, ${notes.read.bytes} bytes; it reads every 30 to 40 ms`);
     await lookBack(g, cockpit, 'in the climb');
   });
   await part('vehicle', () => pilot.bomb('vehicle', { picture: 'paveway-vehicle' }));
@@ -204,7 +225,7 @@ async function fly(g, version, pair, start) {
   // The screen's refresh, counted on the start screen with nothing drawn: a card busy with the picture would be read as a slow screen.
   const refresh = refreshOf(await g.run('new Promise(done=>{const view=range.view,draw=view.draw;view.draw=()=>{};const gaps=[];let last=0;const go=(t)=>{if(last)gaps.push(t-last);last=t;if(gaps.length<90){requestAnimationFrame(go);return}view.draw=draw;view.changed?.();done(gaps)};requestAnimationFrame(go)})')) * 1000;
   const ready = await g.run('window.__ready');
-  await g.run(`(${recorder})(${JSON.stringify({ room: 200000, flag: FLAG, stage: { start: PHASES.indexOf('start'), takeOff: PHASES.indexOf('take-off'), climb: PHASES.indexOf('climb') }, stall, why, refresh })})`);
+  await g.run(`(${recorder})(${JSON.stringify({ room: 200000, flag: FLAG, stage: { start: PHASES.indexOf('start'), takeOff: PHASES.indexOf('take-off'), climb: PHASES.indexOf('climb'), second: PHASES.indexOf('second take-off'), secondClimb: PHASES.indexOf('second climb') }, stall, why, refresh })})`);
   try {
     const { cockpit, page } = await pageCockpit(g, { snapshot, phone, out: scratch, check, report: { checks: [], pictures: [], stages: {} } });
     // The cockpit's own list of frame times is not used here, and would grow with every refresh.
@@ -214,14 +235,14 @@ async function fly(g, version, pair, start) {
   // Whatever was flown is kept.
   const got = await g.run(READ_OUT), errors = [...new Set(g.logs.slice(from.logs).filter((l) => /^(error|assert)/.test(l)))].concat(g.missing.slice(from.missing));
   check('no console error and no missing file', !errors.length, errors.slice(0, 6));
-  const run = { version, pair, start, tier, card: g.gpu, size: size ? +size : null, why, refresh, ready, seconds: Math.round((Date.now() - began) / 1000), ...notes, ...got };
+  const run = { version, pair, start, tier, card: g.gpu, size: size ? +size : null, why, stall: stall || null, refresh, ready, seconds: Math.round((Date.now() - began) / 1000), ...notes, ...got };
   writeFileSync(path.join(out, `frames-${version}-${pair}-${start}.json.gz`), gzipSync(JSON.stringify(run))); runs.push(run);
   say(`${version} pair ${pair} ${start}: took ${run.seconds} s, ${run.frames.gap.length} frames kept, refresh ${refresh.toFixed(1)} ms, open to ENTER ready ${Math.round(ready)} ms, ENTER to the first frame answering a control ${run.answered === null ? 'never' : `${Math.round(run.answered)} ms`}`);
+  if (notes.read) say(`the script of one of the pilot's readings takes ${notes.read.ms.toFixed(2)} ms in the page (median of ${notes.read.all.length}), ${notes.read.bytes} bytes; the browser's own part of a reading is on top`);
+  if (size) check(`every frame is drawn at the scale asked for, ${size}`, holds(run, +size), { seen: [...new Set(run.frames.scale)] });
   if (stall) {
-    const i = run.stalled, f = run.frames, row = rowsOf([run]).find((r) => r.name === 'take-off'), found = i >= 0 && i < f.gap.length;
-    // The wait before it began is measured in the page: an ordinary gap is no guide to it, as the card catches up while the page is held.
-    const seen = found ? { gap: f.gap[i], waited: run.lead, stage: PHASES[f.phase[i]], usual: row.p50, worstOfTakeOff: row.worst } : { stalled: i };
-    check(`a stop of ${stall} ms put into the page comes out in take-off at its length within 20 ms`, found && seen.stage === 'take-off' && Math.abs(seen.gap - seen.waited - stall) <= 20 && row.worst >= seen.gap, seen);
+    const { ok, seen } = stallFound(run, stall);
+    check(`a stop of ${stall} ms put into the page comes out in take-off at its length within 20 ms, and among its stops`, ok, seen);
   }
 }
 
