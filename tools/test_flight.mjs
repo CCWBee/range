@@ -515,6 +515,7 @@ await import('./test_sim.mjs');
 await import('./test_tiers.mjs');
 await import('./test_typhoon_model.mjs');
 await import('./test_picture_jet.mjs');
+await import('./test_clouds.mjs');
 await import('./test_enemies.mjs');
 await import('./test_pace.mjs');
 await import('./test_game_view.mjs');
