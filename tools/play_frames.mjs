@@ -8,7 +8,8 @@
 // it. Each run writes DIR/frames-<version>-<pair>-<start>.json.gz as it ends; the tables are printed and written to DIR/tables.txt.
 // `--why` also notes long tasks, slow calls to the graphics card, files arriving and sounds starting, lists them beside the longest gaps and
 // stamps every line NOT A TIMING. `--stall` puts a stop of that many ms into the first take-off through the page's own script, and fails
-// unless it comes out in take-off at its length within 20 ms. With `--card` it stops with exit 3 on any other graphics card.
+// unless it comes out in take-off: the gap that holds it, less the wait from the draw before to the moment it began, is its length
+// within 20 ms. With `--card` it stops with exit 3 on any other graphics card.
 // Fails where the pilot fails a check of the sortie, on a console error and on a missing file; the frames up to there are kept.
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,7 +44,7 @@ const out = path.resolve(arg('--out')); mkdirSync(out, { recursive: true });
 // for a frame, and the arrays are read out once, at the end.
 function recorder(cfg) {
   const r = window.range, flight = r.flight, engagement = r.engagement, effects = r.effects, view = r.view, input = r.input, renderer = r.renderer, { room, flag, stage } = cfg;
-  const R = window.__rec = { n: 0, dropped: 0, enter: 0, phase: stage.start, answered: -1, held: 0, stalled: -1, rays: !!r.rays, events: [],
+  const R = window.__rec = { n: 0, dropped: 0, enter: 0, phase: stage.start, answered: -1, held: 0, stalled: -1, lead: 0, rays: !!r.rays, events: [],
     t: new Float64Array(room), gap: new Float64Array(room), scale: new Float32Array(room), phases: new Uint8Array(room), flags: new Uint8Array(room), every: new Uint8Array(room),
     uses: new Float64Array(5).fill(-1), booms: new Float64Array(512), boomCount: 0 };
   // The running figures: 0 the draw before, 1 the height at the start, 2 to 4 the way flown a quarter of a second ago, 5 when that was, 6 the rate of turn.
@@ -69,7 +70,9 @@ function recorder(cfg) {
     if (r.paused) bits |= flag.paused; if (document.hidden) bits |= flag.hidden; if (r.contextLost) bits |= flag.lost;
     if (viewed) bits |= flag.view; if (look.x * look.x + look.y * look.y > .01) bits |= flag.back; if (flight.onGround) bits |= flag.ground;
     if (K[6] > 8 * Math.PI / 180) bits |= flag.turn; if (r.rays && r.rays.on) bits |= flag.rays;
-    R.flags[i] = bits; R.scale[i] = renderer.getPixelRatio(); R.every[i] = r.pace ? r.pace.every : 1; R.phases[i] = R.phase; R.n = i + 1;
+    // How many of the screen's refreshes the version means to leave between draws, by its own count of them where it paces.
+    const meant = r.pace ? Math.max(1, Math.round(r.pace.every * r.pace.refresh * 1000 / cfg.refresh)) : 1;
+    R.flags[i] = bits; R.scale[i] = renderer.getPixelRatio(); R.every[i] = meant; R.phases[i] = R.phase; R.n = i + 1;
     // First uses, seen in the frame they happen.
     if (R.uses[1] < 0 && flight.rounds < rounds) R.uses[1] = t; rounds = flight.rounds;
     if (R.uses[2] < 0 && flight.bombs < bombs) R.uses[2] = t; bombs = flight.bombs;
@@ -86,7 +89,7 @@ function recorder(cfg) {
   // The stop of known length, put in ahead of one drawn frame of the take-off roll.
   window.__stallNow = () => {
     if (!cfg.stall || R.stalled >= 0 || R.phase !== stage.takeOff || flight.velocity.length() < 30) return;
-    R.stalled = R.n; const until = performance.now() + cfg.stall; while (performance.now() < until);
+    const from = performance.now(), until = from + cfg.stall; R.stalled = R.n; R.lead = from - (K[0] || from); while (performance.now() < until);
   };
   if (cfg.why) {
     new PerformanceObserver((list) => { for (const e of list.getEntries()) R.events.push({ at: e.startTime, ms: e.duration, what: 'long task' }); }).observe({ type: 'longtask' });
@@ -98,7 +101,7 @@ const READ_OUT = `(()=>{const R=__rec,n=R.n,some=(a,d)=>Array.from(a.subarray(0,
   const events=[...R.events.map(e=>({...e,at:since(e.at)})),...(window.__calls||[]).map(c=>({at:since(c.at),ms:c.ms,what:'call '+c.call+(c.size?' '+c.size+' px':'')})),...(window.__sounds||[]).map(s=>({at:since(s.at),ms:0,what:'sound started ('+s.kind+')'}))].filter(e=>e.at+e.ms>=0);
   return {frames:{t:some(R.t,10),gap:some(R.gap,100),scale:some(R.scale,1000),phase:some(R.phases,1),flags:some(R.flags,1),every:some(R.every,1)},
     uses:{takeoff:use(0),gun:use(1),bomb:use(2),missile:use(3),view:use(4),explosion:Array.from(R.booms.subarray(0,R.boomCount))},
-    answered:R.answered<0?null:R.answered,dropped:R.dropped,stalled:R.stalled,rays:R.rays,events:window.__calls?events:[]}})()`;
+    answered:R.answered<0?null:R.answered,dropped:R.dropped,stalled:R.stalled,lead:Math.round(R.lead*100)/100,rays:R.rays,events:window.__calls?events:[]}})()`;
 
 // The watcher of the graphics card's calls and the reading the pilot is given are each taken from the tool that has them, so that
 // there is one of each. Those tools run as soon as they are imported, so their text is read instead.
@@ -198,10 +201,10 @@ async function sortie(g, cockpit, page, notes) {
 
 async function fly(g, version, pair, start) {
   const began = Date.now(), from = { logs: g.logs.length, missing: g.missing.length }, notes = {};
-  // The screen's refresh, counted on the start screen.
-  const refresh = refreshOf(await g.run('new Promise(done=>{const gaps=[];let last=0;const go=(t)=>{if(last)gaps.push(t-last);last=t;gaps.length<90?requestAnimationFrame(go):done(gaps)};requestAnimationFrame(go)})')) * 1000;
+  // The screen's refresh, counted on the start screen with nothing drawn: a card busy with the picture would be read as a slow screen.
+  const refresh = refreshOf(await g.run('new Promise(done=>{const view=range.view,draw=view.draw;view.draw=()=>{};const gaps=[];let last=0;const go=(t)=>{if(last)gaps.push(t-last);last=t;if(gaps.length<90){requestAnimationFrame(go);return}view.draw=draw;view.changed?.();done(gaps)};requestAnimationFrame(go)})')) * 1000;
   const ready = await g.run('window.__ready');
-  await g.run(`(${recorder})(${JSON.stringify({ room: 200000, flag: FLAG, stage: { start: PHASES.indexOf('start'), takeOff: PHASES.indexOf('take-off'), climb: PHASES.indexOf('climb') }, stall, why })})`);
+  await g.run(`(${recorder})(${JSON.stringify({ room: 200000, flag: FLAG, stage: { start: PHASES.indexOf('start'), takeOff: PHASES.indexOf('take-off'), climb: PHASES.indexOf('climb') }, stall, why, refresh })})`);
   try {
     const { cockpit, page } = await pageCockpit(g, { snapshot, phone, out: scratch, check, report: { checks: [], pictures: [], stages: {} } });
     // The cockpit's own list of frame times is not used here, and would grow with every refresh.
@@ -216,8 +219,9 @@ async function fly(g, version, pair, start) {
   say(`${version} pair ${pair} ${start}: took ${run.seconds} s, ${run.frames.gap.length} frames kept, refresh ${refresh.toFixed(1)} ms, open to ENTER ready ${Math.round(ready)} ms, ENTER to the first frame answering a control ${run.answered === null ? 'never' : `${Math.round(run.answered)} ms`}`);
   if (stall) {
     const i = run.stalled, f = run.frames, row = rowsOf([run]).find((r) => r.name === 'take-off'), found = i >= 0 && i < f.gap.length;
-    const seen = found ? { gap: f.gap[i], usual: row.p50, stage: PHASES[f.phase[i]], worstOfTakeOff: row.worst } : { stalled: i };
-    check(`a stop of ${stall} ms put into the page comes out in take-off at its length within 20 ms`, found && seen.stage === 'take-off' && Math.abs(seen.gap - seen.usual - stall) <= 20 && row.worst >= seen.gap, seen);
+    // The wait before it began is measured in the page: an ordinary gap is no guide to it, as the card catches up while the page is held.
+    const seen = found ? { gap: f.gap[i], waited: run.lead, stage: PHASES[f.phase[i]], usual: row.p50, worstOfTakeOff: row.worst } : { stalled: i };
+    check(`a stop of ${stall} ms put into the page comes out in take-off at its length within 20 ms`, found && seen.stage === 'take-off' && Math.abs(seen.gap - seen.waited - stall) <= 20 && row.worst >= seen.gap, seen);
   }
 }
 
