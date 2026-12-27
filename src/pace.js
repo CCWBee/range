@@ -107,7 +107,9 @@ export class Sizes {
     this.list = hold ? [hold] : fit.length ? fit : [most]; this.failed = this.list.map(() => 0); this.at = 0; this.read = 0; this.clear();
   }
   get size() { return this.list[this.at]; }
-  clear() { this.since = 0; this.good = this.calm = 0; this.drawn = 0; this.draws = []; this.works = []; }
+  clear() { this.since = 0; this.good = this.calm = this.slow = 0; this.drawn = 0; this.draws = []; this.works = []; }
+  // A new sortie: the size stays, and what was tried before counts no more.
+  again() { this.failed.fill(0); this.clear(); }
 
   // One reading, in milliseconds, from the start of a frame until the graphics chip had finished it.
   work(ms) { if (this.drawn >= SETTLING) { this.read++; this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); } }
@@ -131,26 +133,51 @@ export class Sizes {
 // The desktop draws on every refresh, so it has a sixtieth of a second and not a thirtieth. A frame that comes late there is as often the
 // browser's doing as the picture's, and a smaller picture would not help it. A reading of the work is no proof alone either: it holds the wait
 // behind the frame before, so a card that keeps up with every refresh can read well over one. The size goes down only where many frames are late
-// and the work reads long, or cannot be read; a minute with next to none late earns a try at the size above. One step takes a tenth off each side, and a machine a long way behind takes two.
-const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, CALM = 60;
+// for two seconds on end and the work reads long, or cannot be read. One step takes a tenth off each side, and a machine a long way behind takes two.
+// Twenty seconds with next to none late earn a try at the size above, whatever the work reads. After a try that failed the wait is twice as long each time, so a
+// machine that is truly behind is hardly troubled and one that was only busy gets its picture back.
+// The first seconds of a sortie are not judged: files still arrive and the ground is brought in, which a smaller picture would not hasten.
+const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, SLOW_FOR = 2, WAIT = 20, DOUBLED = 5, PROVEN = 60, OPENING = 4, LONGEST = 12;
 export class DeskSizes extends Sizes {
   constructor({ most = 1, least = .75, hold = null } = {}) {
-    super({ most, hold }); if (hold) return;
+    super({ most, hold }); this.opened = 0; if (hold) return;
     this.list = []; for (let s = most; s > least + .03; s *= .9) this.list.push(+s.toFixed(3)); this.list.push(Math.min(most, least)); this.failed = this.list.map(() => 0);
   }
-  // `gap` is how long the frame before this one took, in seconds.
-  next(gap) {
-    gap = Math.min(gap, .1); this.since += gap; if (++this.drawn <= SETTLING) return null;
+  again() { super.again(); this.opened = 0; }
+  // `gap` is how long the frame before this one took, in seconds, and `arriving` says that files for the first minutes are still on their way.
+  next(gap, arriving = false) {
+    gap = Math.min(gap, .1); this.opened += gap; if (this.opened < OPENING || (arriving && this.opened < LONGEST)) { this.clear(); this.since = REST; return null; }
+    if (!arriving) this.opened = LONGEST;
+    this.since += gap; if (++this.drawn <= SETTLING) return null;
     const late = gap * 1000 > LATE; this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
     const read = this.works.length === READINGS, work = median(this.works), behind = this.draws.filter(Boolean).length;
-    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap; this.calm = behind > ODD ? 0 : this.calm + gap;
+    this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap; this.calm = Math.max(0, this.calm + (behind > ODD ? -gap : gap));
+    if (this.since > PROVEN) this.failed[this.at] = 0;
+    this.slow = this.draws.length === DRAWS && behind >= FEW && (read ? work > FULL : !this.works.length) ? this.slow + gap : 0;
     if (this.since < REST) return null;
-    const slow = this.draws.length === DRAWS && behind >= FEW && (read ? work > FULL : !this.works.length);
-    if (slow && this.at < this.list.length - 1) {
+    if (this.slow >= SLOW_FOR && this.at < this.list.length - 1) {
       this.failed[this.at]++; this.at = Math.min(this.list.length - 1, this.at + (read && work > 1.5 * FULL ? 2 : 1)); this.clear(); return this.size;
     }
-    if ((this.good >= GOOD || this.calm >= CALM) && this.at > 0 && this.failed[this.at - 1] < 2) { this.at--; this.clear(); return this.size; }
+    if (this.at > 0 && Math.max(this.good, this.calm) >= WAIT * 2 ** Math.min(DOUBLED, Math.max(0, this.failed[this.at - 1] - 1))) { this.at--; this.clear(); return this.size; }
     return null;
+  }
+}
+
+// In and beside cloud one ray in four is walked each frame and the rest are kept, which softens the cloud a little. Where the work shows that the card has
+// room for all of them, all are walked. They at most double a frame, so it takes work under a third of the time there is, and it ends at two thirds.
+const ROOM = 1 / 3, TIGHT = 2 / 3;
+export class Plenty {
+  constructor() { this.on = false; this.frame = 1 / 60; this.works = []; this.rest = 0; this.failed = 0; }
+  // Only work done near cloud says anything about cloud.
+  work(ms) { this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); }
+  // After each draw: the seconds it took, whether cloud is near, and whether the picture has its full size. Returns whether every ray is to be walked.
+  next(gap, near, whole) {
+    if (!this.on) this.frame += (Math.min(gap, 1 / 60) - this.frame) * .05; this.rest = Math.max(0, this.rest - gap);
+    if (!near) { this.works.length = 0; return this.on; }
+    const share = this.works.length === READINGS ? median(this.works) / 1000 / this.frame : null;
+    if (this.on && (!whole || share > TIGHT)) { this.on = false; this.rest = 30 * 2 ** Math.min(5, this.failed++); this.works.length = 0; }
+    else if (!this.on && whole && !this.rest && share !== null && share < ROOM) { this.on = true; this.works.length = 0; }
+    return this.on;
   }
 }
 

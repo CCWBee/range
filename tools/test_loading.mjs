@@ -24,6 +24,10 @@ for (const [tier, options] of [['desktop', { deepest: 7, detail: 1, round: 900 }
     const first = land(), whole = land(); first.first = true; const drawn = fill(first, camera); assert.deepEqual(drawn, fill(whole, camera), 'what is in sight is drawn as finely without the rest'); seen += drawn.length;
     some += first.tiles.size; every += whole.tiles.size; first.first = false; assert(look(first, camera).want.length === whole.tiles.size - first.tiles.size, 'and the rest is asked for afterwards');
     assert.deepEqual(look(first, camera).draw.map((t) => t.key).sort(), drawn, 'without the picture going coarse meanwhile');
+    // The eye turns round before the rest has come: the coarse ground stands in for it, and what is now in sight goes first.
+    camera.rotateY(Math.PI); camera.updateMatrixWorld(); const { want, draw } = look(first, camera); assert(draw.length && (y > 20 || draw.every((t) => +t.key[0] >= 2)), 'on the runway no tile of ten kilometres stands in for the land behind');
+    assert(first.lacking > 0); const sent = []; first.finish = ({ tile }) => { sent.push(tile.key); tile.mesh = {}; }; const [ahead] = want, last = want.at(-1), tiles = [last, ahead].map(([key]) => ({ tile: { key, mesh: null, seen: key === ahead[0] } }));
+    for (const t of tiles) first.tiles.set(t.tile.key, t.tile); first.ready = tiles; first.active = 10; first.matrix = new THREE.Matrix4(); first.trim = () => {}; first.group = null; first.update(camera, null, 1); assert.deepEqual(sent, [ahead[0]], 'the card gets what is in sight first');
   }
   assert(seen > 60 && some < every * .75); pass(`the ground in sight comes first, ${tier}`, { some, every });
 }

@@ -5,11 +5,11 @@ import { COVER, inCloud } from './clouds.js';
 import { puffsAt, lastsOf } from '../shared/ground/smoke.mjs';
 
 const MOST = 260;
-export async function loadBlasts(scene, field, { half = false, share = 1, later = async (t, tone, open) => { t.image = await open(); t.needsUpdate = true; return t; } } = {}) {
-  const sheet = (n) => {
-    const t = new THREE.Texture(); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter;
-    // Nothing burns in the first moments. Until the sheets are here a puff is as thick as nothing.
-    return later(t, '0,0,0,0', async () => { const r = await fetch(`${field}smoke/${n}${half ? '.half' : ''}.webp`); if (!r.ok) throw new Error(`${n}.webp: status ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); });
+export async function loadBlasts(scene, field, { half = false, share = 1 } = {}) {
+  // Both sheets are here before the game can be entered: something may burn in its first seconds, and without them there is nothing to see.
+  const sheet = async (n) => {
+    const r = await fetch(`${field}smoke/${n}${half ? '.half' : ''}.webp`); if (!r.ok) throw new Error(`${n}.webp: status ${r.status}`);
+    const t = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
   };
   const [info, a, b] = await Promise.all([fetch(field + 'smoke.json').then((r) => r.json()), sheet('a'), sheet('b')]);
   const g = new THREE.InstancedBufferGeometry(), made = {};

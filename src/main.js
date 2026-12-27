@@ -13,7 +13,7 @@ import { Audio } from './audio.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
-import { DeskSizes, Pace, Sizes, WorkClock } from './pace.js';
+import { DeskSizes, Pace, Plenty, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
@@ -58,7 +58,7 @@ const basePixelRatio = () => Math.min(devicePixelRatio, view.mostRatio);
 const pace = view.paced ? new Pace({ cap: query.get('pace') !== 'off' }) : null;
 const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get('size')) || null })
   : view.sized ? new DeskSizes({ most: basePixelRatio(), least: view.leastRatio, hold: Number(query.get('size')) || null }) : null;
-const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
+const plenty = sizes ? new Plenty() : null, work = sizes ? new WorkClock(renderer.getContext(), (ms) => { sizes.work(ms); if (view.cloudy) plenty.work(ms); }) : null;
 let pixelRatio = sizes ? sizes.size : basePixelRatio();
 const fit = () => view.resize(innerWidth, innerHeight, pixelRatio);
 fit();
@@ -163,6 +163,7 @@ function adaptResolution(dt) {
 function start() {
   // ENTER lights only once the warm-up is done; Enter on the keyboard must not start sooner.
   if (running || $('start').disabled) return;
+  sizes?.again();
   running = true;
   input.running = true;
   $('intro').classList.add('hidden');
@@ -184,7 +185,7 @@ function launch() {
 }
 
 function reset() {
-  view.changed(true);
+  view.changed(true); sizes?.again();
   flight.reset();
   instructor.mode = 'assist';
   instructor.stallLatched = false;
@@ -527,9 +528,10 @@ function tick(now, given = 0) {
   // one black frame every time the ratio stepped, which is what the random black flashes were.
   // The decision reads the previous frames' times, so the order changes nothing else.
   if (given && sizes) pace.budget(stepSim || input.devCamera, sizes, dt);
-  if (stepSim && sizes && !pace) { if (!stressed && sizes.next(raw)) { pixelRatio = sizes.size; fit(); } }
+  if (stepSim && sizes && !pace) { if (!stressed && sizes.next(raw, view.arriving)) { pixelRatio = sizes.size; fit(); } }
   else if (stepSim && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
   else if (stepSim) adaptResolution(dt);
+  if (stepSim && plenty) view.plenty(plenty.next(dt, view.cloudy, !sizes.at));
   try { frame(dt, stepSim, true); frameErrors = 0; }
   catch (error) {
     // Logged once, not sixty times a second; a run of failures says so on screen.
@@ -808,7 +810,7 @@ requestAnimationFrame(loop);
 // Assigned last, once every await has settled, so a headless --eval that runs the moment the page
 // loads either finds the whole object or none of it.
 window.range = {
-  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes,
+  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes, rays: plenty,
   targets: effects.targets, bombs: effects.bombs,
   start, reset, stage, metrics, renderOnce, benchmark, stress, setAim, touchDemo, setSkin, setAircraft, tick, bootTimes, returnToMenu,
   dropBomb: () => effects.dropBomb(flight, aircraft),

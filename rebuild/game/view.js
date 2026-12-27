@@ -45,6 +45,12 @@ export class View {
   // With `anew`, a new sortie or a staged view: nothing is left of the one before. A pause changes nothing here.
   changed(anew = false) { this.same = 0; if (anew) { this.picture.begin(); this.fight.reset(); } }
 
+  // Files wanted in the first minutes, or the ground of a new sortie, are still on their way.
+  get arriving() { return !!this.picture?.arriving; }
+  // Cloud fills enough of the view to be what the frame costs, and whether the card has room for all of it.
+  get cloudy() { return !!this.picture?.clouds.near; }
+  plenty(on) { this.picture.clouds.plenty = on; }
+
   // Puts the aircraft where this moment has it, before the HUD reads where it is.
   place({ flight }) { this.aircraft.update(0, flight); }
 

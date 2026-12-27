@@ -80,7 +80,10 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
   async function linger() {
     land.first = false; land.lastView = null;
+    // The ground goes before the rest: all of it once, and after that whatever has come into sight.
+    const ground = async (here) => { for (const stop = performance.now() + 8000; !here() && performance.now() < stop;) await nap(50); }; await nap(50); await ground(() => land.settled);
     while (late.length) {
+      await ground(() => !land.lacking);
       for (let go = 0; go < 4; go++) try { await late[0](); break; } catch (error) { if (go === 3) console.warn('a late picture did not arrive', error.message); else await nap(1500 * 2 ** go); }
       late.shift(); await nap(60);
     }
@@ -265,7 +268,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([
       townReady, loadLandmarks(data, { phone }), binary(phone ? 'plants_phone' : 'plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
       picture(data + 'plants.webp'), phone ? null : picture(data + 'lanes.webp', { mip: false, two: true }),
-      loadBlasts(aloft, field, { later, half: phone, share: phone ? .3 : 1 }),
+      loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }),
       townReady.then(({ all, head }) => loadTraffic(data, town, all, head)),
     ], report);
     const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight, gone: clearing(marks.clear) }), lamplight = lightMap(built.light);
@@ -322,7 +325,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
 
   return { packIn, later, linger, renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
-    resize, draw, begin, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; },
+    resize, draw, begin, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; }, get arriving() { return late.length > 0 || hurry || anew; },
     // Everything this view asked for is here and on the card.
     get rested() { return complete && !waiting && !anew && !hurry && !queue.length && !late.length && land.settled && paving.settled; } };
 }
