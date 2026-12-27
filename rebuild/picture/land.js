@@ -202,7 +202,7 @@ export class Land {
     const want = [], draw = [];
     const visit = (node) => {
       const { L, i, j, key, x, z, s, lo, hi } = node;
-      const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
+      const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), dy = Math.max(lo - eye.y, 0, eye.y - hi), d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
       this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
       const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
       const split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);

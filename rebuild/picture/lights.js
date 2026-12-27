@@ -111,13 +111,14 @@ void main(){vec3 e=cameraPosition,o=mix(from.xyz,vec3(to.x,from.y,to.y),position
     fragmentShader: `varying vec2 q;varying vec3 c,wp;varying float own;void main(){float t=q.y*.5+.5,foot=wp.y*pixel,g=noise(wp.xz*.55+vec2(time*.5,own*40.))+.6*noise(wp.xz*1.7-vec2(own*9.,time*.9))*sat(1.5-foot);
  float x=q.x+.5*noise(vec2(t*17.+own*30.,time*.7)),a=exp(-x*x*3.4)*smoothstep(0.,.12,t)*pow(1.-t,.6+1.8*own)*smoothstep(mix(-.7,.15,t),mix(.2,.75,t),g+.25)*(.35+.95*own*own);gl_FragColor=glowing(shine(c*a));}`,
   }), 4.2);
-  const was = new THREE.Vector3(1e9, 0, 0);
+  const was = new THREE.Vector3(1e9, 0, 0), e = [0, 0, 0], found = { point: [0, 0, 0], from: 0, to: 0 };
   return { update(eye) {
     const near = Math.hypot(eye.x - 3000, eye.z + 5000) < 9000; mesh.visible = near && eye.y - SEA < 900; if (!mesh.visible || was.distanceToSquared(eye) < 9) return; was.copy(eye);
-    let k = 0; const e = eye.toArray();
+    let k = 0; eye.toArray(e);
     for (const s of rows) {
-      const p = streakAt(s, SEA, e); if (!p) continue; const dx = e[0] - s.x, dz = e[2] - s.z, l = Math.hypot(dx, dz), d = Math.hypot(l, eye.y - SEA), light = Math.pow(s.intensity * 1500 / Math.max(d * d, 60), .52) * .5 * Math.max(0, 1 - (eye.y - SEA) / 900); if (light < .02) continue;
-      from.set([s.x + dx / l * p.from, SEA, s.z + dz / l * p.from, light], k * 4); to.set([s.x + dx / l * p.to, s.z + dz / l * p.to, s.colour[2] > .5 ? 1 : 0, 0], k * 4); k++;
+      const p = streakAt(s, SEA, e, found); if (!p) continue; const dx = e[0] - s.x, dz = e[2] - s.z, l = Math.sqrt(dx * dx + dz * dz), up = eye.y - SEA, d = Math.sqrt(l * l + up * up), light = Math.pow(s.intensity * 1500 / Math.max(d * d, 60), .52) * .5 * Math.max(0, 1 - (eye.y - SEA) / 900); if (light < .02) continue;
+      const i = k++ * 4; from[i] = s.x + dx / l * p.from; from[i + 1] = SEA; from[i + 2] = s.z + dz / l * p.from; from[i + 3] = light;
+      to[i] = s.x + dx / l * p.to; to[i + 1] = s.z + dz / l * p.to; to[i + 2] = s.colour[2] > .5 ? 1 : 0; to[i + 3] = 0;
     }
     g.instanceCount = k; mesh.visible = k > 0; a.needsUpdate = b.needsUpdate = true;
   } };
