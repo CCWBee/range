@@ -97,6 +97,15 @@ async function takeOff() {
 
 let failed = null;
 try {
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.gaugeSteps = [];
+    new MutationObserver(records => {
+      for (const { target } of records) if (target.id === 'loading') {
+        const v = Number(target.getAttribute('aria-valuenow'));
+        if (v !== gaugeSteps.at(-1)) gaugeSteps.push(v);
+      }
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-valuenow'] });
+  ` });
   // Some machines leave the first try unanswered, so the page is asked for again until its own document is there.
   let there = false; for (let k = 0; k < 6 && !there; k++) {
     await Promise.race([send('Page.navigate', { url: `${k % 2 ? page.replace('127.0.0.1', 'localhost') : page}?tier=${report.tier}&touch=${phone ? 1 : 0}` }), sleep(40000)]);
@@ -105,6 +114,9 @@ try {
   }
   assert(there, 'the page could not be opened');
   await until("!!window.range&&!document.getElementById('start').disabled", 'the page did not load', 420);
+  const steps = await run('window.gaugeSteps');
+  console.log('gauge', JSON.stringify(steps));
+  assert(steps.length >= 12 && steps[0] < 15 && steps.at(-1) === 100 && steps.every((v, i) => !i || v > steps[i - 1]), 'measured loading progress');
   report.load = await run('({...range.bootTimes,took:Math.round(performance.now()),mobile:range.view.mobile,paced:range.view.paced,ratio:range.renderer.getPixelRatio(),canvas:[range.renderer.domElement.width,range.renderer.domElement.height],gpu:(()=>{const g=range.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):""})()})');
   report.load.bytes = Object.values(bytes).reduce((a, b) => a + b, 0); report.load.library = Object.entries(bytes).filter(([n]) => /assets.library/.test(n)).reduce((a, [, b]) => a + b, 0); console.log('load', JSON.stringify(report.load)); assert.equal(report.load.mobile, phone);
   await picture('menu');
@@ -119,8 +131,8 @@ try {
   await until('range.flight.bombs===3&&range.view.picture.jet.stores.filter(s=>!s.visible).length===1', 'no bomb left the wing', 10); await sleep(1500); await picture('flight'); report.steps.flight.state = await state();
 
   if (phone) { // An even pace: every picture is up for the same number of refreshes.
-    report.pace = await run(`new Promise(done=>{const at=[],tick=range.view.draw.bind(range.view);let n=0;range.view.draw=(o)=>{at.push([performance.now(),o.dt]);return tick(o)};const f=()=>{n++;requestAnimationFrame(f)};f();setTimeout(()=>{range.view.draw=tick;const g=at.slice(1).map((a,i)=>a[0]-at[i][0]).sort((a,b)=>a-b);done({refreshes:n/6,draws:at.length/6,every:range.pace.every,flown:at.reduce((s,a)=>s+a[1],0),median:g[g.length>>1],p95:g[Math.floor(g.length*.95)],size:range.sizes.size})},6000)})`);
-    console.log('pace', JSON.stringify(report.pace)); if (angle === 'd3d11') { assert(Math.abs(report.pace.draws * report.pace.every / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
+    report.pace = await run(`new Promise(done=>{const at=[],tick=range.view.draw.bind(range.view);let n=0;range.view.draw=(o)=>{at.push([performance.now(),o.dt,range.pace.every]);return tick(o)};const f=()=>{n++;requestAnimationFrame(f)};f();setTimeout(()=>{range.view.draw=tick;const g=at.slice(1).map((a,i)=>a[0]-at[i][0]).sort((a,b)=>a-b);done({refreshes:n/6,draws:at.length/6,every:range.pace.every,expected:at.reduce((s,a)=>s+a[2],0)/6,flown:at.reduce((s,a)=>s+a[1],0),median:g[g.length>>1],p95:g[Math.floor(g.length*.95)],size:range.sizes.size})},6000)})`);
+    console.log('pace', JSON.stringify(report.pace)); if (angle === 'd3d11') { assert(Math.abs(report.pace.expected / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
   }
   if (process.argv.includes('--time')) { report.times = await run('new Promise(done=>{const g=[];let l=performance.now(),n=0;const f=()=>{const t=performance.now();g.push(t-l);l=t;if(++n<400)requestAnimationFrame(f);else{g.sort((a,b)=>a-b);done({median:g[200],p95:g[380],worst:g[399],ratio:range.renderer.getPixelRatio()})}};requestAnimationFrame(f)})'); report.times.work = await run('range.benchmark(60)').catch((e) => String(e)); console.log('times', JSON.stringify(report.times)); }
 

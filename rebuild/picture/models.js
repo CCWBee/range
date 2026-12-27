@@ -162,17 +162,37 @@ void main(){
  DayLight day=dayLight(min(g.rgb*2.1,vec3(.95)),n,N,-V,mix(.8,.3,sat(g.a)),0.,mix(.16,1.,ao*ao));
  gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}`,
   }), sets = [];
+  // Each rock belongs to one shape. Either detail level can hold all rocks of that shape.
+  const counts = new Uint32Array(8), blocks = [];
+  for (let i = 0; i < n; i += 64) {
+    const end = Math.min(i + 64, n);
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (let j = i * 6; j < end * 6; j += 6) {
+      counts[f[j + 5]]++;
+      left = Math.min(left, f[j]); right = Math.max(right, f[j]);
+      top = Math.min(top, f[j + 2]); bottom = Math.max(bottom, f[j + 2]);
+    }
+    blocks.push({ start: i * 6, end: end * 6, left: left - reach, right: right + reach, top: top - reach, bottom: bottom + reach });
+  }
   for (let k = 0; k < 8; k++) for (const tag of ['a', 'b']) {
     const from = made.parts[`rock${k}${tag}`][0].geometry, g = new THREE.InstancedBufferGeometry(); g.setIndex(from.index); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, from.attributes[a]);
-    const spot = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), turn = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); spot.setUsage(THREE.DynamicDrawUsage); turn.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', spot); g.setAttribute('turn', turn); g.instanceCount = 0;
+    const capacity = Math.max(1, counts[k]);
+    const spot = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4), turn = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1); spot.setUsage(THREE.DynamicDrawUsage); turn.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', spot); g.setAttribute('turn', turn); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 1.5; scene.add(mesh); sets.push({ g, mesh, spot, turn, n: 0 });
   }
   const was = V3(1e9), look = V3();
   return { update(eye, forward) {
     if (was.distanceToSquared(eye) < 400 && look.dot(forward) > .985) return; was.copy(eye); look.copy(forward); for (const s of sets) s.n = 0;
-    for (let i = 0; i < n; i++) {
-      const o = i * 6, x = f[o] - eye.x, y = f[o + 1] - eye.y, z = f[o + 2] - eye.z, size = f[o + 3], d = Math.hypot(x, y, z); if (d > reach * Math.min(1, size / 6) || (x * forward.x + y * forward.y + z * forward.z) < d * .30 - 40) continue;
-      const s = sets[f[o + 5] * 2 + (d < close * Math.min(1.2, size / 6) ? 0 : 1)]; s.spot.array.set([f[o], f[o + 1], f[o + 2], size], s.n * 4); s.turn.array[s.n++] = f[o + 4];
+    for (const block of blocks) {
+      if (eye.x < block.left || eye.x > block.right || eye.z < block.top || eye.z > block.bottom) continue;
+      for (let o = block.start; o < block.end; o += 6) {
+        const x = f[o] - eye.x, z = f[o + 2] - eye.z, size = f[o + 3], limit = reach * Math.min(1, size / 6);
+        if (Math.abs(x) > limit || Math.abs(z) > limit) continue;
+        const y = f[o + 1] - eye.y, d = Math.hypot(x, y, z);
+        if (d > limit || x * forward.x + y * forward.y + z * forward.z < d * .30 - 40) continue;
+        const s = sets[f[o + 5] * 2 + (d < close * Math.min(1.2, size / 6) ? 0 : 1)];
+        s.spot.setXYZW(s.n, f[o], f[o + 1], f[o + 2], size); s.turn.array[s.n++] = f[o + 4];
+      }
     }
     for (const s of sets) { s.g.instanceCount = s.n; s.mesh.visible = s.n > 0; for (const [a, k] of [[s.spot, 4], [s.turn, 1]]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * k); a.needsUpdate = true; } }
   } };

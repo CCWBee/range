@@ -38,10 +38,10 @@ function choose(land, camera) {
   land.frustum.setFromProjectionMatrix(land.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   return land.choose(camera.position);
 }
-function time(run) {
+function time(run, samples = views) {
   const ms = [];
   for (let i = 0; i < 7; i++) {
-    const start = performance.now(); for (const camera of views) run(camera);
+    const start = performance.now(); for (const camera of samples) run(camera);
     ms.push(performance.now() - start);
   }
   return +ms.sort((a, b) => a - b)[3].toFixed(2);
@@ -100,3 +100,43 @@ camera.rotateY(Math.PI); camera.updateMatrixWorld();
 paving.update(camera, gpu);
 assert(before.distanceTo(paving.ahead) > 90);
 console.log('PASS stationary camera, lens, turn, context loss and batched mipmaps');
+
+// Compare every visible instance in source order, including both detail levels.
+const original = await previous('models'), current = await import('../rebuild/picture/models.js');
+const data = new Float32Array(new Uint8Array(readFileSync('rebuild/picture/data/rocks.bin')).buffer);
+const geometry = new THREE.BufferGeometry(), parts = {};
+for (let k = 0; k < 8; k++) for (const tag of ['a', 'b']) parts['rock' + k + tag] = [{ geometry }];
+for (const phone of [false, true]) {
+  const runs = [original, current].map(module => {
+    const scene = new THREE.Scene(), look = new THREE.Vector3();
+    const rocks = module.buildRocks(scene, { parts }, data, phone ? { reach: 1300, close: 130 } : {});
+    const update = camera => rocks.update(camera.position, camera.getWorldDirection(look));
+    const bytes = scene.children.reduce((sum, mesh) => {
+      const { spot, turn } = mesh.geometry.attributes;
+      return sum + spot.array.byteLength + turn.array.byteLength;
+    }, 0);
+    return { scene, update, bytes };
+  });
+  // Follow the coast rather than the runway. Close and distant models must both be exercised.
+  const coast = views.map((view, i) => {
+    const camera = view.clone(), offset = (i * 137 % (data.length / 6)) * 6;
+    const rock = new THREE.Vector3().fromArray(data, offset);
+    camera.position.copy(rock).add(new THREE.Vector3(0, 10, i % 2 ? 30 : 460));
+    camera.lookAt(rock);
+    return camera;
+  });
+  let seen = 0;
+  for (const camera of coast) {
+    for (const run of runs) run.update(camera);
+    for (let k = 0; k < 16; k++) {
+      const [a, b] = runs.map(run => run.scene.children[k].geometry);
+      assert.equal(a.instanceCount, b.instanceCount); seen += b.instanceCount;
+      for (const key of ['spot', 'turn']) {
+        const n = a.instanceCount * a.attributes[key].itemSize;
+        assert.deepEqual(a.attributes[key].array.subarray(0, n), b.attributes[key].array.subarray(0, n));
+      }
+    }
+  }
+  assert(seen > 0);
+  console.log('PASS rocks', { phone, seen, results: runs.map(r => ({ bytes: r.bytes, ms: time(r.update, coast) })) });
+}

@@ -41,7 +41,7 @@ export function openRenderer(canvas) {
 
 // `camera` is the caller's own and is only read. `finish` names how much of the finish is drawn, or `off` for the plain grade.
 // What comes back can draw everything near the aircraft; `rest()` brings the town, the plants, the rocks and the traffic.
-export async function openPicture(renderer, { camera, phone = false, finish: asked = null }) {
+export async function openPicture(renderer, { camera, phone = false, finish: asked = null, progress = null }) {
   const TIER = TIERS[phone ? 'phone' : 'normal'], canvas = renderer.domElement;
   const scene = new THREE.Scene(), aloft = new THREE.Scene(), points = new THREE.Scene();
   scene.matrixWorldAutoUpdate = true;
@@ -67,12 +67,21 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   const land = new Land(scene, new URL('./land/', import.meta.url).href, TIER.land);
   land.squeeze = phone ? Squeeze.on(renderer) : null;
   const town = new URL('../shared/town/', import.meta.url).href, field = new URL('../shared/ground/', import.meta.url).href, paving = new Paving(field, TIER.paving);
-  const [light, ground, baked, kit, made, craft, far, near, place, volume, verge, fieldLamps] = await Promise.all([
+  function arrive(tasks, report) {
+    if (!report) return Promise.all(tasks);
+    let done = 0;
+    const count = tasks.filter(Boolean).length;
+    return Promise.all(tasks.map(task => task && task.then(value => {
+      report(++done / count * .85);
+      return value;
+    })));
+  }
+  const [light, ground, baked, kit, made, craft, far, near, place, volume, verge, fieldLamps] = await arrive([
     loadLight(renderer, { phone }), Materials.load(renderer, { size: TIER.sets }), picture(new URL('./data/shade.png', import.meta.url).href),
     loadKit(data), loadKit(data, 'made'), loadJet(data, picture, { phone }),
     picture(data + 'shore_far.webp', { mip: false }), picture(data + 'shore_near.webp', { mip: false, most: TIER.most && TIER.most * 2 }),
     fetch(data + 'place.json').then((r) => r.json()), loadVolume(data + 'volume.webp'), picture(data + 'verge.png', { mip: false }), fetch(field + 'lights.json').then((r) => r.json()), land.start(), paving.start(renderer, picture),
-  ]);
+  ], progress);
   const level = asked || TIER.level, plainly = level === 'off', shade = new Shade({ level: plainly || !renderer.extensions.has('EXT_color_buffer_float') ? 'off' : level });
   Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
   Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
@@ -136,9 +145,22 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     } finally { renderer.setRenderTarget(target); }
   }
   const enlist = () => { for (const s of [scene, aloft, points]) s.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group) queue.push(o); }); };
-  async function settle(limit = 90000) {
-    const stop = performance.now() + limit; camera.updateMatrixWorld();
-    while (performance.now() < stop) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(64); if (land.settled && paving.settled && complete && !queue.length) { land.trim(1); return true; } await new Promise((r) => setTimeout(r, 4)); }
+  async function settle(limit = 90000, report = null) {
+    const stop = performance.now() + limit, total = queue.length; camera.updateMatrixWorld();
+    let last = -1;
+    while (performance.now() < stop) {
+      land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(64);
+      if (land.settled && paving.settled && complete && !queue.length) {
+        land.trim(1); report?.(1); return true;
+      }
+      if (report) {
+        const pending = land.active + land.ready.length + land.missing;
+        const terrain = land.settled ? 1 : land.loaded / Math.max(1, land.loaded + pending);
+        const value = .65 * (1 - queue.length / Math.max(1, total)) + .25 * terrain + (paving.settled ? .09 : 0);
+        if (value > last + .003) { report(value); last = value; }
+      }
+      await new Promise(r => setTimeout(r, 4));
+    }
     return false;
   }
 
@@ -157,15 +179,38 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
   async function rehearse({ flight, report = null }) {
     const all = kinds(), gl = renderer.getContext(), pixel = new Uint8Array(4); let slowest = 0;
-    const one = async (also) => { const t = performance.now(); draw({ flight, dt: 1 / 60, also }); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); slowest = Math.max(slowest, performance.now() - t); await new Promise((r) => setTimeout(r, 0)); };
-    for (let i = 0; i < all.length; i += 4) { await one(all.slice(i, i + 4)); report?.(Math.min(1, i / all.length)); }
+    const one = async (also, first = false) => {
+      const t = performance.now();
+      draw({ flight, dt: 1 / 60, also }); renderer.setRenderTarget(null);
+      // On the longest draw let the gauge paint between submission and GPU completion.
+      if (first) {
+        report?.(.24);
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (fence) {
+          try {
+            gl.flush();
+            while (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - t < 15000)
+              await new Promise(r => setTimeout(r, 12));
+          } finally { gl.deleteSync(fence); }
+        }
+      }
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      slowest = Math.max(slowest, performance.now() - t);
+      await new Promise(r => setTimeout(r, 0));
+    };
+    // The first draw also builds the full-screen passes. Keep room for reflections and the final clean frame.
+    for (let i = 0; i < all.length; i += 4) {
+      await one(all.slice(i, i + 4), i === 0);
+      report?.(.48 + .34 * Math.min(1, (i + 4) / all.length));
+    }
     // And the frame's own ways through: everything it follows or mirrors at once, then nothing wet in view, in which no
     // reflection is looked for. The search for reflections alone is a second's work, and the first wet ground in view asks for it.
     if (!plainly) {
       finish.all = true; try { await one([]); await one([]); } finally { finish.all = false; }
+      report?.(.90);
       if (finish.on.reflect) { finish.on.reflect = false; try { await one([]); await one([]); } finally { finish.on.reflect = true; } }
     }
-    await one([]); finish.cut(); return { kinds: all.length, slowest: Math.round(slowest) };
+    report?.(.96); await one([]); finish.cut(); return { kinds: all.length, slowest: Math.round(slowest) };
   }
 
   // What the first frame needs: every tile in view, if only coarsely.
@@ -173,19 +218,19 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     const stop = performance.now() + limit; camera.updateMatrixWorld();
     while (performance.now() < stop) { land.update(camera, renderer, 4); if (land.drawn.length && land.drawn.every((t) => +t.key[0] >= 3 || !t.used)) break; if (land.settled) break; await new Promise((r) => setTimeout(r, 5)); }
   }
-  async function rest() {
+  async function rest(report) {
     const townReady = loadTown(data, town, TIER.town);
     // Let the driver build the sky and the airfield while the town arrives.
     if (renderer.extensions.has('KHR_parallel_shader_compile')) {
       for (const s of [clouds.stage, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
     }
     const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
-    const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await Promise.all([
+    const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([
       townReady, loadLandmarks(data, { phone }), binary('plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
       picture(data + 'plants.webp'), phone ? null : picture(data + 'lanes.webp', { mip: false }),
       loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }),
       townReady.then(({ all, head }) => loadTraffic(data, town, all, head)),
-    ]);
+    ], report);
     const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight, gone: clearing(marks.clear) }), lamplight = lightMap(built.light);
     land.lit(lamplight, built.light.meta); textures.push(['light on the ground', lamplight.bytes], ['rooms', built.rooms.byteLength]);
     buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight); moving.push(buildLandmarkSites(scene, marks, { lit: land.lamplight }));

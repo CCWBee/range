@@ -2,6 +2,14 @@
 
 ## Where it stands
 
+### Mobile pacing and loading · perf/rebuilt-flight
+
+Three independent commits on `a2ef09b`. `7dda248` sizes buffers by rock type and skips distant blocks. `fcfa24d` reports completed work on the loading gauge. `d98d29f` uses measured spare time to try a faster whole-refresh cadence at full size. The last change goes back to the normal cadence on missed frames before lowering resolution. Menus and pauses aim for 15 draws a second. The existing `?pace=off` remains available.
+
+- `node tools/bench_picture.mjs --live` and the played phone check, oracle `1226-183947-2918`, GTX 1660. In the ten second airborne sample, 28.6 to 42.5 draws a second at ratio 1.5. The runway stayed at 28.5 and the menu went from 28.7 to 14.5. In the separate played sortie the phone setting used 1.3 and 28.5 draws a second. No measured power figure. Check on a physical phone for heat, sustained rate and changes of pace.
+- `1226-172243-0952` played both levels with graphics recovery and checked the gauge from 3 to 100, before the last tuning of the faster cadence. Flight chain `1226-171047-d9be`, then all 19 final timing checks `1226-184024-5108`. Check the loading transition in Brave, including reduced motion.
+- `node tools/bench_streaming.mjs`, oracle `1226-172259-2f0c`. For the full rock file the two sets of instance buffers together fell from 4,265,280 to 533,160 bytes. Across 360 coastal views per tier, 4,358,600 visible instances matched. Median selection times (ms per 360) were 399 to 261 desktop and 389 to 216 phone. Check cliffs in motion in Brave.
+
 ### Rebuilt flight performance · perf/rebuilt-flight
 
 Based on `rebuild/notes` at `35a7e7f`. The rebuilt picture overlaps independent loads and driver work, and groups uploads. All 41 desktop and 39 phone material kinds still warm before entry. No change to flight, resolution, scene detail or the published page. The terrain reuses visited branches. Pavement levels share mip generation across incoming pages and respond to a turn in place. I restored the original cloud code, game loading order and full real-frame warm-up after trials with mixed frame times.
