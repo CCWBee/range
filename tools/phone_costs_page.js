@@ -153,6 +153,8 @@ export async function setup(slice) {
 
   async function hold(name) { from = null; if (gl.isContextLost()) throw new Error('the graphics context is lost'); const p = POSES[name], said = typeof p === 'string' ? await slice.pose(p) : await slice.follow(p); beat = 0; from = [slice.flight.position.clone(), slice.camera.position.clone()]; return { ...said, inside: +clouds.thickness(slice.camera.position).toFixed(4), height: Math.round(slice.camera.position.y + 82.6) }; }
 
+  // Of an even number of rounds the middle is between two, and not the larger.
+  const middle = (l) => { const s = [...l].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
   // Each switch between two runs of the whole picture, several times over. `drift` is how far those two runs lay apart.
   async function costs(name, { count = 60, rounds = 3, only = null, seen = null, pause = 4, warm = 16 } = {}) {
     rest = pause;
@@ -163,7 +165,7 @@ export async function setup(slice) {
       row.runs.push(r); row.less.push(base - mid(r.gpu.length ? r.gpu : r.ms)); row.lessFrame.push((mid(before.ms) + mid(later.ms)) / 2 - mid(r.ms)); all.push(later); before = later;
     }
     const join = (l) => ({ gpu: l.flatMap((r) => r.gpu), ms: l.flatMap((r) => r.ms), cpu: l.flatMap((r) => r.cpu), calls: l[0].calls, triangles: l[0].triangles }), whole = sum(join(all)), out = {};
-    for (const n in rows) { const r = rows[n], s = sum(join(r.runs)); out[n] = { ...s, saves: +at(r.less, .5).toFixed(2), between: [Math.min(...r.less), Math.max(...r.less)].map((v) => +v.toFixed(2)), savesFrame: +at(r.lessFrame, .5).toFixed(2), fewerCalls: whole.calls - s.calls, fewerTriangles: whole.triangles - s.triangles }; if (s.calls === whole.calls && s.triangles === whole.triangles) empty.push(n); }
+    for (const n in rows) { const r = rows[n], s = sum(join(r.runs)); out[n] = { ...s, saves: +middle(r.less).toFixed(2), between: [Math.min(...r.less), Math.max(...r.less)].map((v) => +v.toFixed(2)), savesFrame: +middle(r.lessFrame).toFixed(2), fewerCalls: whole.calls - s.calls, fewerTriangles: whole.triangles - s.triangles }; if (s.calls === whole.calls && s.triangles === whole.triangles) empty.push(n); }
     return { name, clock: !!clock, held, whole, drift: of(drifts), rows: out, sameCounts: empty };
   }
 
