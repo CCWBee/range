@@ -6,6 +6,9 @@ import { openDrawnLibrary } from './library.js';
 import { Airframe } from './airframe.js';
 import { loadFight } from './fight.js';
 
+// How many frames a view that stands still goes on being drawn, so that the running picture has settled.
+const SETTLED = 48;
+
 export class View {
   // Throws where the browser has no WebGL 2 to give.
   constructor(canvas, { mobile = false } = {}) {
@@ -13,20 +16,20 @@ export class View {
     this.mostRatio = TIERS[mobile ? 'phone' : 'normal'].ratio; this.leastRatio = .75;
     // The rebuilt page streams assets itself. There is no embedded library download.
     this.progress = [.03, .34, .35];
-    this.paced = mobile;
+    this.paced = mobile; this.sized = !mobile; // the desktop's drawing size follows its measured work
     this.airframes = ['typhoon']; this.skins = false;
     // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
     this.scene = new THREE.Scene(); this.quadGeometry = new THREE.PlaneGeometry(1, 1);
     // What the old world took from an explosion.
     this.world = { blastImpulse: { value: new THREE.Vector4() } };
-    this.post = null; this.hidden = false; this.size = null; this.seen = null;
+    this.post = null; this.hidden = false; this.size = null; this.seen = null; this.same = 0; this.shown = new Float64Array(41);
   }
 
   async load({ camera, report }) {
     this.camera = camera; camera.near = NEAR; camera.far = FAR; camera.updateProjectionMatrix();
     await report(0, 'LOADING · PICTURE');
     const [library, picture] = await Promise.all([openDrawnLibrary(), openPicture(this.renderer, { camera, progress: k => report(.43 * k), phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
-    this.library = library; this.picture = picture; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
+    this.library = library; this.picture = picture; picture.land.first = true; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
     await report(.45, 'LOADING · FIGHT');
     this.fight = picture.join(await loadFight(picture, { phone: this.mobile }));
     await report(.61, 'BUILDING · ISLAND');
@@ -40,18 +43,34 @@ export class View {
   begin(game) { this.fight.begin({ ...game, aircraft: this.aircraft }); }
 
   // Always before a draw: a canvas that changes size is wiped.
-  resize(width, height, ratio) { this.size = [width, height, ratio]; this.picture?.resize(width, height, ratio); }
+  resize(width, height, ratio) { this.size = [width, height, ratio]; this.same = 0; this.picture?.resize(width, height, ratio); }
 
   // With `anew`, a new sortie or a staged view: nothing is left of the one before. A pause changes nothing here.
-  changed(anew = false) { if (anew) { this.picture.begin(); this.fight.reset(); } }
+  changed(anew = false) { this.same = 0; if (anew) { this.picture.begin(); this.fight.reset(); } }
+
+  // Files wanted in the first minutes, or the ground of a new sortie, are still on their way.
+  get arriving() { return !!this.picture?.arriving; }
 
   // Puts the aircraft where this moment has it, before the HUD reads where it is.
   place({ flight }) { this.aircraft.update(0, flight); }
 
+  // Whether the picture on the screen can stay there: nothing flies, the eye and the aircraft are where they were for the last
+  // frames, and all that this view wants has arrived. The shell asks before each frame in which the simulation did not step.
+  still({ camera, flight }) {
+    const now = this.next ||= new Float64Array(41), { shown, picture } = this; let moved = false;
+    now.set(camera.matrixWorld.elements); now.set(camera.projectionMatrix.elements, 16);
+    now[32] = flight.position.x; now[33] = flight.position.y; now[34] = flight.position.z; now[35] = flight.attitude.x; now[36] = flight.attitude.y; now[37] = flight.attitude.z; now[38] = flight.attitude.w; now[39] = flight.gearPosition; now[40] = flight.crashed ? 1 : 0;
+    for (let i = 0; i < now.length; i++) if (Math.abs(now[i] - shown[i]) > 1e-5) { moved = true; break; }
+    if (moved) { shown.set(now); this.same = 0; }
+    return this.same >= SETTLED && !this.hidden && picture.rested;
+  }
+
   draw({ dt, elapsed, flight, stepped, lag, hitFlash }) {
     this.fight.frame({ stepped, lag, hitFlash });
     this.scene.updateMatrixWorld(); this.follow(dt, flight);
-    if (this.picture.draw({ flight, dt, clock: elapsed }) && this.hidden) { this.hidden = false; this.picture.show(); }
+    // Only a frame that reached the screen counts towards a settled picture.
+    const drawn = this.picture.draw({ flight, dt, clock: elapsed }); this.same = stepped || !drawn ? 0 : this.same + 1;
+    if (drawn && this.hidden) { this.hidden = false; this.picture.show(); }
   }
 
   // A view that changes over, to a weapon, the map or the start screen, may land close by. What the last one saw must not show
@@ -70,10 +89,10 @@ export class View {
     times.settled = await this.picture.settle(90000, k => report(.48 * k, 'COMPILING · SHADERS'));
     times.settle = Math.round(performance.now() - t0); t0 = performance.now();
     times.rehearsed = await this.picture.rehearse({ flight, report: (k) => report(.48 + .52 * k, 'COMPILING · SHADERS') });
-    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
+    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); times.fetched = Math.round(performance.now()); this.picture.linger(); return times;
   }
 
-  lost() { this.hidden = true; this.picture?.lost(); }
+  lost() { this.hidden = true; this.same = 0; this.picture?.lost(); }
   // True once the picture can be drawn, false when another loss got in first. The canvas shows again with the first frame.
   async restore() { return this.picture ? this.picture.restore() : false; }
 }

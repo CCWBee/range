@@ -94,7 +94,11 @@ function shotsOver(seconds, fps, period, firing = () => true) {
     createBufferSource() { return node(); } createPanner() { return node(); }
   } };
   const { Audio } = await import('../src/audio.js'), { SPECS } = await import('../src/airframes.js');
-  const audio = new Audio(); audio.start();
+  // The context is made while the page loads, since that holds the page; a gesture then only resumes it, however often it is asked.
+  let made = 0, woken = 0; const Real = globalThis.window.AudioContext; globalThis.window.AudioContext = class extends Real { constructor() { super(); made++; } resume() { woken++; } };
+  const audio = new Audio(); audio.open(); audio.open(); assert.deepEqual([made, woken, audio.context], [1, 0, null], 'loading makes the context and leaves it silent');
+  audio.start(); audio.start(); assert.deepEqual([made, woken], [1, 2], 'the gesture makes no other and wakes it');
+  console.log('PASS', 'the sound is opened while loading and only woken at ENTER', JSON.stringify({ made, woken }));
   const heard = {};
   for (const name of ['typhoon', 'wyvern', 'typhoon']) {
     audio.setGun(true, { spec: SPECS[name] });
@@ -105,4 +109,22 @@ function shotsOver(seconds, fps, period, firing = () => true) {
     audio.setGun(false);
   }
   console.log('PASS', 'the gun is heard at its own rate and at one pitch', JSON.stringify(heard));
+}
+{
+  // The sound's own thread is told only what changed. Every value is followed as the browser would play it, against one told at every frame.
+  let now = 0; const order = [], follow = () => { const p = { from: 0, to: 0, at: 0, time: 1, sent: 0 }; p.setTargetAtTime = (to, at, time) => { p.from = p.heard(at); Object.assign(p, { to, at, time }); p.sent++; }; p.heard = (t) => p.to + (p.from - p.to) * Math.exp(-(t - p.at) / p.time); p.setValueAtTime = () => {}; return p; };
+  const node = (name) => ({ connect(to) { return to; }, disconnect() {}, start() { order.push('start'); }, stop() {}, setPosition() { order.push(name); }, setOrientation() {}, gain: follow(), frequency: follow(), Q: {} });
+  globalThis.window = { AudioContext: class { constructor() { Object.assign(this, { sampleRate: 8000, destination: node(), listener: node('listener') }); } get currentTime() { return now; } resume() {}
+    createBuffer(c, length) { const d = new Float32Array(length); return { getChannelData: () => d }; } createGain() { return node(); } createOscillator() { return node(); } createBiquadFilter() { return node(); } createBufferSource() { return node(); } createPanner() { return node('gun'); } } };
+  const THREE = await import('../vendor/three.module.js'), { Audio } = await import('../src/audio.js'), { SPECS } = await import('../src/airframes.js'), audio = new Audio(); audio.start(); order.length = 0;
+  const plain = [follow(), follow(), follow()], flight = { spool: 0, crashed: false, velocity: new THREE.Vector3(), position: new THREE.Vector3(), basis: () => ({ forward: new THREE.Vector3(0, 0, -1) }), spec: SPECS.typhoon }, camera = new THREE.PerspectiveCamera(); let worst = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    now = i / 60; flight.spool = Math.min(1, now / 6); flight.velocity.z = -Math.min(220, now * 14); if (i === 2300) flight.crashed = true; const v = flight.velocity.length(), off = flight.crashed;
+    audio.update(flight, false); plain[0].setTargetAtTime(28 + flight.spool * 68 + v * .06, now, .2); plain[1].setTargetAtTime(off ? 0 : .012 + flight.spool * .045, now, .15); plain[2].setTargetAtTime(off ? 0 : .04 + flight.spool * .18 + v * .0003, now, .2);
+    [audio.engine.frequency, audio.engineGain.gain, audio.noiseGain.gain].forEach((p, k) => { if (i > 90) worst = Math.max(worst, Math.abs(p.heard(now) - plain[k].heard(now)) / [100, .057, .286][k]); });
+    audio.setGun(false, flight, camera); if (i === 1800) audio.sentBefore = audio.engine.frequency.sent; if (i === 2200) assert.equal(audio.engine.frequency.sent, audio.sentBefore, 'steady flight sends nothing');
+  }
+  assert(worst < .002, `the engine is ${worst} off`); assert.deepEqual(order, [], 'a silent gun is not placed');
+  audio.setGun(true, flight, camera); assert.deepEqual(order.slice(0, 3), ['gun', 'listener', 'start'], 'the gun is placed before it is heard'); order.length = 0; now += .05; audio.setGun(false, flight, camera); assert.equal(order.length, 2, 'and until it has died away'); now += .2; audio.setGun(false, flight, camera); assert.equal(order.length, 2);
+  console.log('PASS', 'the sound is told only what changed', JSON.stringify({ worst: +worst.toFixed(5), sent: audio.engine.frequency.sent, frames: 2400 }));
 }

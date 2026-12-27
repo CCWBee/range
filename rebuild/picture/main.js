@@ -190,4 +190,4 @@ flight.reset(); chase(0); camera.updateMatrixWorld();
 await picture.opening();
 draw(); window.slice.first = { ms: Math.round(performance.now()), bytes: bytes(), tiles: land.loaded };
 say(''); $('read').hidden = false; requestAnimationFrame(tick);
-await picture.rest(); window.slice.ready = true;
+await picture.rest(); await picture.linger(); window.slice.ready = true;

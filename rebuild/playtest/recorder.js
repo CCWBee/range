@@ -1,7 +1,7 @@
 // The test version's recorder: how fast the game draws and what happens in a flight, sent a little at a time to the address the page
 // came from. Only the build for the test address carries it; nothing in the game knows it is there.
 //
-// It stands round two calls the shell makes to its view, `draw` and `changed`, and reads. In a frame it writes a few numbers into places
+// It stands round three calls the shell makes to its view, `draw`, `still` and `changed`, and reads. In a frame it writes a few numbers into places
 // made beforehand; sums, text and sending are done between frames. A record that cannot be sent waits, and in the end is thrown away.
 const TO = '/record', WINDOW = 5000, EVERY = 15000, ROWS = 20, EVENTS = 40, ERRORS = 5, KEEP = 240, LAST = 1500, SOON = 1800000, NOTE = 'range.playtest';
 // A fault in something the browser has been given to run beside the game is not the game's, and could tell what that is.
@@ -34,12 +34,14 @@ export class Recorder {
 
   // ---- the game, once it can be flown
   start(range, { gpu = '' } = {}) {
-    this.range = range; const { view, flight, engagement, effects, sizes } = range, r = this, draw = view.draw, changed = view.changed, work = sizes?.work;
+    this.range = range; const { view, flight, engagement, effects, sizes } = range, r = this, draw = view.draw, still = view.still, changed = view.changed, work = sizes?.work;
     this.ready = { t: seconds(), level: view.mobile ? 'phone' : 'desktop', gpu: plain(gpu, 160), kb: round(this.bytes / 1024), files: this.files, boot: Object.fromEntries(['settle', 'draws', 'firstFrame'].filter((k) => Number.isFinite(range.bootTimes?.[k])).map((k) => [k, round(range.bootTimes[k])])) };
     this.targets = [...engagement.airTargets, ...effects.targets]; this.health = Float32Array.from(this.targets, (t) => t.hp); this.hurt = new Float32Array(this.targets.length); this.hurtAt = new Float64Array(this.targets.length);
     this.held = { rounds: flight.rounds, bombs: flight.bombs, missiles: engagement.remaining, up: false, crashed: false, burst: 0, burstAt: 0 }; this.shown = -1; this.clear(); this.state = this.now();
-    this.undo = () => { if (Object.hasOwn(view, 'draw')) delete view.draw; if (Object.hasOwn(view, 'changed')) delete view.changed; if (sizes && Object.hasOwn(sizes, 'work')) delete sizes.work; };
+    this.undo = () => { if (Object.hasOwn(view, 'draw')) delete view.draw; if (Object.hasOwn(view, 'still')) delete view.still; if (Object.hasOwn(view, 'changed')) delete view.changed; if (sizes && Object.hasOwn(sizes, 'work')) delete sizes.work; };
     view.draw = function (how) { const out = draw.call(view, how); try { r.frame(); } catch (error) { r.undo(); r.error(`recorder: ${error.message}`); } return out; };
+    // A picture that is left on the screen, as in a pause, is not one that took that long.
+    if (still) view.still = function (how) { const stays = still.call(view, how); if (stays) r.shown = -1; return stays; };
     view.changed = function (anew) { if (anew) r.anew(); return changed.call(view, anew); };
     if (work) sizes.work = function (ms) { if (r.worked < r.works.length) r.works[r.worked++] = ms; return work.call(sizes, ms); };
   }

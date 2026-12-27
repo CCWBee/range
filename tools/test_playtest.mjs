@@ -64,7 +64,7 @@ const good = () => ({ v: 1, id: '0123456789abcdef', seq: 0, sent: 12.5, about: {
 // ---- the recorder over a pretended game
 const game = () => {
   const V = (x, y, z) => ({ x, y, z, length: () => Math.hypot(x, y, z) }), target = { name: 'MIG-15', hp: 6, destroyed: false }, calls = [];
-  const flight = { position: V(3298, -40, -5206), velocity: V(200, 0, 0), rounds: 150, bombs: 4, crashed: false, crashReason: null, airborneTime: 0, onGround: true, impact: 0 }, view = Object.create({ draw(how) { calls.push(how); return 'drawn'; }, changed(anew) { calls.push(anew); } }), sizes = Object.create({ work(ms) { calls.push(ms); } });
+  const flight = { position: V(3298, -40, -5206), velocity: V(200, 0, 0), rounds: 150, bombs: 4, crashed: false, crashReason: null, airborneTime: 0, onGround: true, impact: 0 }, view = Object.create({ still: (how) => how === 'stays', draw(how) { calls.push(how); return 'drawn'; }, changed(anew) { calls.push(anew); } }), sizes = Object.create({ work(ms) { calls.push(ms); } });
   view.mobile = true; view.fight = { enemies: { a: { root: { visible: true } } }, smoke: { geometry: { instanceCount: 7 } } };
   return { calls, target, range: { view, flight, sizes, engagement: { airTargets: [target], remaining: 2 }, effects: { targets: [] }, input: { running: false, devCamera: false }, hud: { end: null }, renderer: { info: { render: { calls: 200, triangles: 5e5 } }, domElement: { width: 1266, height: 585 } }, bootTimes: { settle: 12000.4 }, contextLost: false, paused: false, followingMunition: null } };
 };
@@ -83,13 +83,16 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
     ...['chrome-extension://nkbihfbe/inpage.js:1:2', 'moz-extension://1-2/a.js', 'safari-web-extension://A-B/a.js', 'webkit-masked-url://hidden/', `${'x'.repeat(300)} chrome-extension://a/b.js`].map((a) => [`Error: x at ${a}`, undefined])]) assert.equal(said(e)?.trim(), want, e);
   // Out of sight for a minute is not a picture that took a minute.
   r.shown = -1; r.clear(); fly(1, 60000); fly(5); r.close(); assert.equal(r.rows.at(-1).most, 33);
+  // Nor is a picture that stayed on the screen through a pause; one that did not stay is timed as ever.
+  range.paused = true; fly(5); r.step(120000); assert.equal(view.still('stays'), true); range.paused = false; fly(5); r.close(); assert.deepEqual(r.rows.slice(-2).map((x) => [x.s, x.most]), [['paused', 33], ['flying', 33]]);
+  fly(2); r.step(400); assert.equal(view.still('moves'), false); fly(2); r.close(); assert.equal(r.rows.at(-1).most, 433);
   const { work, ...unworked } = s.rows[1], blind = pageOf({ ...s, rows: [...s.rows, { ...unworked, s: 'lost', t: s.rows.at(-1).t + 5, sum: 0, n: 1 }] }); assert(!/undefined|NaN|null|Infinity/.test(blind));
   const page = pageOf(s); assert(page.includes('at Elizabeth Castle') && page.includes('MIG-15') && page.includes('180 ms') && !/undefined|NaN|\[object/.test(page)); const evil = { ...s, errors: [{ t: 1, text: '</script><img src=x onerror=alert(1)>' }] }; assert(!pageOf(evil).includes('<img')); pass('a pretended flight is written down as it went, and becomes a page', { events: s.events.length, rows: s.rows.length });
 
   // Failed sending: kept, sent again as it was, and nothing reaches the game.
   sent.length = 0; answers.push(0, 503, 429, 204); const n = r.seq; for (let i = 0; i < 4; i++) await r.send(); assert.deepEqual(sent.map((b) => b.seq), [n, n, n, n]); assert.equal(r.stuck, null); assert.equal(r.wait, 15000);
   for (let i = 0; i < 400; i++) r.event('seen'); assert(r.events.length <= 240 && r.lost > 100); answers.push(400); await r.send(); assert(!r.over && r.lost > 0);
-  let ended = 0; r.ended = () => { ended++; }; answers.push(404); await r.send(); assert(r.over && ended === 1 && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'changed') && !Object.hasOwn(sizes, 'work')); const before = sent.length; r.event('seen'); await r.send(); fly(3); assert.equal(sent.length, before); pass('a record that fails waits, and an address that is gone ends the recording and gives the game back its own calls');
+  let ended = 0; r.ended = () => { ended++; }; answers.push(404); await r.send(); assert(r.over && ended === 1 && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'still') && !Object.hasOwn(view, 'changed') && !Object.hasOwn(sizes, 'work')); const before = sent.length; r.event('seen'); await r.send(); fly(3); assert.equal(sent.length, before); pass('a record that fails waits, and an address that is gone ends the recording and gives the game back its own calls');
 }
 {
   // How the page before ended, from what the tab kept.

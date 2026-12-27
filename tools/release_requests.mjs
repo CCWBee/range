@@ -28,6 +28,7 @@ globalThis.createImageBitmap = async (from, ...rest) => {
   const cut = typeof rest[0] === 'number', how = cut ? {} : rest[0] || {}, [w, h] = cut ? [rest[2], rest[3]] : from instanceof Blob ? sizeOf(Buffer.from(await from.arrayBuffer())) : [from.width, from.height];
   return { width: how.resizeWidth || w, height: how.resizeHeight || h, close() {} };
 };
+globalThis.ImageData = class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
 class Picture extends EventTarget {
   set src(url) { busy++; this.url = url; queueMicrotask(() => { const b = read(url); busy--; if (b) [this.width, this.height] = [this.naturalWidth, this.naturalHeight] = sizeOf(b); this.dispatchEvent(new Event(b ? 'load' : 'error')); }); }
   get src() { return this.url; }
@@ -58,6 +59,9 @@ const at = (p) => import(new URL(p, base).href), THREE = await at('vendor/three.
 const view = new View(canvas, { mobile: phone }), camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 95000); view.resize(1600, 900, 1); camera.position.set(0, 4, 20);
 await view.load({ camera, report: async () => {} });
 // The ground near the runway, asked for as a frame would, so that what is streamed shows itself too.
-const { land, paving } = view.picture; for (let i = 0; i < 12; i++) { camera.position.z -= 5; camera.updateMatrixWorld(); land?.update(camera, view.renderer, 6); paving?.update(camera, view.renderer, 4); await new Promise((r) => setTimeout(r, 15)); }
+const { land, paving } = view.picture, frame = async () => { camera.updateMatrixWorld(); land?.update(camera, view.renderer, 6); paving?.update(camera, view.renderer, 4); await new Promise((r) => setTimeout(r, 15)); };
+for (let i = 0; i < 12; i++) { camera.position.z -= 5; await frame(); }
+// And what the page leaves until the game can be entered, such as the enemies' paint.
+let late = true; view.picture.linger().then(() => { late = false; }); while (late) await frame();
 while (busy || Date.now() - last < 700) await new Promise((r) => setTimeout(r, 50));
 process.stdout.write(JSON.stringify({ asked: [...asked].sort(), missing: [...missing].sort() }) + '\n', () => process.exit(0));

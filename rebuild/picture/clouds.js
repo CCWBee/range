@@ -104,28 +104,34 @@ export const inCloud = { cloudSheet: { value: null }, cloudReach: { value: null 
 export const COVER = `uniform sampler2D cloudSheet,cloudReach;
 float unclouded(float t){vec2 q=gl_FragCoord.xy/resolution,r=textureLod(cloudReach,q,0.).rg;return 1.-textureLod(cloudSheet,q,0.).a*smoothstep(r.x,max(r.x+1.,2.*r.y-r.x),t);}`;
 
+// How far a ray may go: four pixels of the picture lie under this one. Take the nearest solid thing in them and the furthest by turns, so that
+// along an edge there is always one of each to lay the cloud back from.
+const STOP = `uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
+float stop(vec2 spot,vec3 d){
+ vec2 most=vec2(textureSize(solid,0))-1.,at=spot*share;float z=0.;bool near=mod(floor(spot.x)+floor(spot.y),2.)<1.;if(near)z=1e9;
+ for(int i=0;i<4;i++){float s=texelFetch(solid,ivec2(min(at+(vec2(i&1,i>>1)-.5)*share*.5,most)),0).r;z=near?min(z,s):max(z,s);}
+ return min(17000.,z/dot(d,ahead));}`;
+
 const WALK = (steps) => `precision highp sampler3D;
 layout(location=0) out highp vec4 sheet;layout(location=1) out highp vec4 far_;
-varying vec3 ray;uniform sampler3D grid,volume;uniform vec3 rough;uniform highp sampler2D solid;uniform vec3 ahead;uniform vec2 share;
+varying vec3 ray;uniform sampler3D bank,volume;uniform vec3 rough,lane;uniform float still,begin;${STOP}
 const vec3 LO=vec3(${ORIGIN.map((v) => v.toFixed(1)).join()}),SIZE=vec3(${[NX * CELL, NY * RISE, NZ * CELL].map((v) => v.toFixed(1)).join()});
 const mat3 T1=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60),T2=mat3(.36,.48,-.80,-.80,.60,0.,.48,.64,.60);
-float shape(vec3 p,float lod){float k=textureLod(grid,(p-LO)/SIZE,0.).r*1.25;return k<.03?0.:sat((k*1.34-(1.-textureLod(volume,T1*p/1310.+vec3(time*.0006),lod).r)*.95-(1.-textureLod(volume,T2*p/610.,lod+1.).r)*.62)*1.7);}
+float shape(vec3 p,float lod){float k=textureLod(bank,(p-LO)/SIZE,0.).r*1.25;return k<.03?0.:sat((k*1.34-(1.-textureLod(volume,T1*p/1310.+vec3(time*.0006),lod).r)*.95-(1.-textureLod(volume,T2*p/610.,lod+1.).r)*.62)*1.7);}
 void main(){
  vec3 d=normalize(ray),e=cameraPosition;vec3 inv=1./(abs(d)+1e-6)*mix(vec3(-1.),vec3(1.),step(0.,d));vec3 a=(LO-e)*inv,b=(LO+SIZE-e)*inv,n=min(a,b),f=max(a,b);
  float t0=max(max(n.x,n.y),max(n.z,0.)),t1=min(min(f.x,f.y),min(f.z,17000.));
- // Four pixels of the picture lie under this one: take the nearest solid thing in them and the furthest by turns, so that
- // along an edge there is always one of each to lay the cloud back from.
- vec2 most=vec2(textureSize(solid,0))-1.,at=gl_FragCoord.xy*share;float z=0.;bool near=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.;if(near)z=1e9;
- for(int i=0;i<4;i++){float s=texelFetch(solid,ivec2(min(at+(vec2(i&1,i>>1)-.5)*share*.5,most)),0).r;z=near?min(z,s):max(z,s);}
- z=min(17000.,z/dot(d,ahead));t1=min(t1,z);sheet=vec4(0.);far_=vec4(17000.,17000.,z,0.);if(t1<=t0)return;
+ vec2 spot=floor(gl_FragCoord.xy)*lane.x+lane.yz+.5;float z=stop(spot,d);t1=min(t1,z);sheet=vec4(0.);far_=vec4(17000.,17000.,z,0.);if(t1<=t0)return;
  vec3 warm=skyAt(normalize(vec3(${SUNWARD[0].toFixed(3)},.035,${SUNWARD[1].toFixed(3)})),4.6),west=skyAt(normalize(vec3(${WESTWARD[0].toFixed(3)},.035,${WESTWARD[1].toFixed(3)})),4.6),over=fill(vec3(0.,1.,0.))*vec3(.73,.78,.81),under=fill(vec3(d.x,-.5,d.z))*vec3(1.16,1.32,1.46);
  float cw=dot(d,vec3(${SUNWARD[0].toFixed(3)},0.,${SUNWARD[1].toFixed(3)})),ce=dot(d,vec3(${WESTWARD[0].toFixed(3)},0.,${WESTWARD[1].toFixed(3)}));
  // Cloud passes light on mostly forwards, so an edge between the eye and the slot glows.
  float pw=.085+.55*pow(sat(cw),8.),pe=.085+.55*pow(sat(ce),8.);
  vec3 aim=normalize(vec3(${(SUNWARD[0] * .7 + WESTWARD[0] * .3).toFixed(3)},.16,${(SUNWARD[1] * .7 + WESTWARD[1] * .3).toFixed(3)}));
- float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ // The starts are scattered over the pixels that are walked together, since every second one of a finer scatter falls into stripes; each of the four turns begins a quarter step on, and each four somewhere new.
+ // A view that stands still is filled in completely, and has the finer scatter as before.
+ bool spread=lane.x>1.&&still<.5;float jitter=fract(fract(52.9829189*fract(dot(spread?gl_FragCoord.xy:spot,vec2(.06711056,.00583715))))+(spread?dot(lane.yz,vec2(.5,.25))+begin:0.));
  // Deep in a bank its rooms reach further off and stand wider open; from outside the same bank stays closed.
- float deep=smoothstep(.25,.9,textureLod(grid,(e-LO)/SIZE,0.).r*1.25);
+ float deep=smoothstep(.25,.9,textureLod(bank,(e-LO)/SIZE,0.).r*1.25);
  // What hangs from the deck to the sides is gone before the eye is level with it and could see round it.
  float under_=1.-smoothstep(900.,1500.,e.y);
  // In the thick of it the sky is a few hundred metres of cloud away on every side, and what reaches the eye is slate.
@@ -135,7 +141,7 @@ void main(){
   if(u>=t1||T<.06)break;
   // A step stands for its own stretch of the ray and for no more of it than there is before the solid thing.
   float s=max(rough.x*mix(1.,.8,deep),u*rough.y)*care,t=min(u+s*jitter,t1),run=min(s,t1-u);
-  vec3 p=e+d*t;vec4 m=textureLod(grid,(p-LO)/SIZE,0.);float k=m.r*1.25;
+  vec3 p=e+d*t;vec4 m=textureLod(bank,(p-LO)/SIZE,0.);float k=m.r*1.25;
   if(k<.03){care=1.;past=s*2.4;u+=past;continue;}
   // Out to the sides there is nothing for an eye that is up beside the deck.
   vec2 off=(p.xz-vec2(0.,7400.))/vec2(5800.,4200.);float ours=1.-smoothstep(.85,1.15,dot(off,off));
@@ -198,34 +204,99 @@ void main(){
  sheet=vec4(c,sum)*smoothstep(0.,.02,sum);far_=vec4(front,reach/sum,z,0.);
 }`;
 
-const FULL = 'varying vec3 ray;uniform mat4 corner;void main(){vec4 p=corner*vec4(position.xy,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
+const FULL = 'varying vec3 ray;uniform mat4 corner;uniform vec4 grid;void main(){vec4 p=corner*vec4(position.xy*grid.xy+grid.zw,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=vec4(position.xy,1.,1.);}';
+// Near a bank most rays meet cloud from their first step to their last. There one in four is walked each frame, and the others are what the last
+// frame had at that place in the air, held within what the new rays beside them show. A view that stands still ends as every ray would have it.
+const FILL = `layout(location=0) out highp vec4 sheet;layout(location=1) out highp vec4 far_;
+varying vec3 ray;uniform sampler2D few,fewReach,old,oldReach;uniform vec3 lane;uniform mat4 before;uniform float still;${STOP}
+float same(float a,float b){return exp(-9.*abs(log2(max(a,1.)/max(b,1.))));}
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),k=p-ivec2(lane.yz),most=textureSize(few,0)-1;
+ if(still>.5&&(k.x&1)==0&&(k.y&1)==0){sheet=texelFetch(few,k>>1,0);far_=texelFetch(fewReach,k>>1,0);return;}
+ vec3 d=normalize(ray);float z=stop(gl_FragCoord.xy,d);
+ if(still>.5){sheet=texelFetch(old,p,0);far_=texelFetch(oldReach,p,0);if(same(z,far_.z)>.5)return;}
+ vec2 u=vec2(k)*.5,o=floor(u+.5);vec4 s=vec4(0.),lo=vec4(1e9),hi=vec4(-1e9);vec3 r=vec3(1e-6);float w=0.;
+ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
+  ivec2 n=clamp(ivec2(o)+ivec2(i,j),ivec2(0),most);vec2 e=1.5-abs(o+vec2(i,j)-u);vec4 c=texelFetch(few,n,0),f=texelFetch(fewReach,n,0);float like=same(z,f.z),a=e.x*e.y*(like+1e-4);
+  s+=a*c;w+=a;r+=vec3(f.xy,1.)*a*(c.a+1e-5);if(like>.3){lo=min(lo,c);hi=max(hi,c);}}
+ s/=w;r.xy/=r.z;sheet=s;far_=vec4(r.xy,z,0.);if(lo.a>1e8)return;
+ vec4 q=before*vec4(cameraPosition+d*min(r.y,z),1.);if(q.w<=0.)return;vec2 at=q.xy/q.w*.5+.5;if(min(min(at.x,at.y),min(1.-at.x,1.-at.y))<0.)return;
+ if(same(z,texelFetch(oldReach,ivec2(at*vec2(textureSize(oldReach,0))),0).z)<.3)return;
+ // In motion a new ray is never shown bare, since the scatter is regular and shows as stripes: every pixel is the nine rays about it and what was kept.
+ sheet=mix(clamp(textureLod(old,at,0.),lo,hi),s,.4);}`;
+const ORDER = [[0, 0], [1, 1], [1, 0], [0, 1]], BLOCK = 16;
 export class Clouds {
   constructor(volume, { part = .5, steps = 112, near = 19, growth = .026, soft = .03 } = {}) {
     const { m, out } = gridOf(layBanks()); this.m = m; this.part = part;
     const grid = new THREE.Data3DTexture(out, NX, NY, NZ); grid.format = THREE.RGBAFormat; grid.magFilter = grid.minFilter = THREE.LinearFilter; grid.needsUpdate = true; this.grid = grid;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3));
-    this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, grid: { value: grid }, volume: { value: volume }, rough: { value: new THREE.Vector3(near, growth, soft) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
+    this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, bank: { value: grid }, grid: { value: new THREE.Vector4(1, 1, 0, 0) }, lane: { value: V3(1) }, begin: { value: 0 }, still: { value: 0 }, volume: { value: volume }, rough: { value: new THREE.Vector3(near, growth, soft) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
     this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
-    this.sheet = new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    const two = () => new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.sheet = two(); this.last = two(); this.few = two(); this.turn = 0; this.sparing = false; this.before = new THREE.Matrix4(); this.stood = new THREE.Matrix4(); this.lens = new THREE.Vector2();
+    const of = this.walk.material.uniforms;
+    this.fill = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: FULL, fragmentShader: FILL,
+      uniforms: { few: { value: this.few.texture[0] }, fewReach: { value: this.few.texture[1] }, old: { value: null }, oldReach: { value: null }, before: { value: this.before }, still: of.still, corner: of.corner, grid: { value: new THREE.Vector4(1, 1, 0, 0) }, lane: of.lane, solid: of.solid, ahead: of.ahead, share: of.share } }));
+    this.fill.frustumCulled = false; this.filling = new THREE.Scene(); this.filling.add(this.fill);
     [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture;
-    this.lay = new THREE.Mesh(g, material({
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...inCloud, solid: this.walk.material.uniforms.solid, corner: this.walk.material.uniforms.corner, ahead: this.walk.material.uniforms.ahead },
-      vertexShader: FULL,
+    // Which blocks of the small picture have any cloud in them. Each looks two pixels past its own edge, which is further than the laying over reads.
+    this.held = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    this.find = new THREE.Mesh(g, material({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { ...inCloud }, vertexShader: 'void main(){gl_Position=vec4(position.xy,1.,1.);}',
+      fragmentShader: `uniform highp sampler2D cloudSheet;void main(){vec2 n=vec2(textureSize(cloudSheet,0)),o=floor(gl_FragCoord.xy)*${BLOCK}.-1.;float m=0.;
+ for(int j=0;j<${BLOCK / 2 + 2};j++)for(int i=0;i<${BLOCK / 2 + 2};i++)m=max(m,textureLod(cloudSheet,(o+2.*vec2(i,j))/n,0.).a);gl_FragColor=vec4(m>0.?1.:0.);}` }));
+    this.find.frustumCulled = false; this.finding = new THREE.Scene(); this.finding.add(this.find);
+    const square = new THREE.InstancedBufferGeometry(); square.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); square.setIndex([0, 1, 2, 0, 2, 3]);
+    this.lay = new THREE.Mesh(square, material({
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...inCloud, held: { value: this.held.texture }, solid: this.walk.material.uniforms.solid, corner: this.walk.material.uniforms.corner, ahead: this.walk.material.uniforms.ahead },
+      // One square for each block of the small picture, and one with no cloud in it is folded away to nothing.
+      vertexShader: `varying vec3 ray;uniform mat4 corner;uniform highp sampler2D held;uniform sampler2D cloudSheet;void main(){
+ ivec2 n=textureSize(held,0),b=ivec2(gl_InstanceID%n.x,gl_InstanceID/n.x);vec2 at=min(vec2(1.),(vec2(b)+position.xy)*${BLOCK}./vec2(textureSize(cloudSheet,0)))*2.-1.;
+ vec4 p=corner*vec4(at,1.,1.);ray=p.xyz/p.w-cameraPosition;gl_Position=texelFetch(held,b,0).r>0.?vec4(at,1.,1.):vec4(2.,2.,2.,1.);}`,
       fragmentShader: `varying vec3 ray;uniform sampler2D cloudSheet,cloudReach;uniform highp sampler2D solid;uniform vec3 ahead;void main(){
- float z=min(17000.,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(ray),ahead));ivec2 most=textureSize(cloudSheet,0)-1;vec2 u=gl_FragCoord.xy/resolution*vec2(textureSize(cloudSheet,0))-.5,f=fract(u);ivec2 o=ivec2(floor(u));
+ float z=min(17000.,texelFetch(solid,ivec2(gl_FragCoord.xy),0).r/dot(normalize(ray),ahead));ivec2 most=textureSize(cloudSheet,0)-1;vec2 u=gl_FragCoord.xy/resolution*vec2(textureSize(cloudSheet,0))-.5,o=floor(u+.5),f=u-o;
  // Nine small pixels round this one, each counted by how near it lies and by whether it stopped at the same thing.
  vec4 s=vec4(0.);float w=0.;
- for(int j=-1;j<3;j++)for(int i=-1;i<3;i++){ivec2 k=clamp(o+ivec2(i,j),ivec2(0),most);vec2 e=abs(vec2(i,j)-f);if(max(e.x,e.y)>=1.5)continue;float a=(1.5-e.x)*(1.5-e.y),l=texelFetch(cloudReach,k,0).b;a*=exp(-9.*abs(log2(max(z,1.)/max(l,1.))))+1e-4;s+=a*texelFetch(cloudSheet,k,0);w+=a;}
+ for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){ivec2 k=clamp(ivec2(o)+ivec2(i,j),ivec2(0),most);vec2 e=1.5-abs(vec2(i,j)-f);float a=e.x*e.y,l=texelFetch(cloudReach,k,0).b;a*=exp(-9.*abs(log2(max(z,1.)/max(l,1.))))+1e-4;s+=a*texelFetch(cloudSheet,k,0);w+=a;}
  s/=w;if(s.a<.002)discard;gl_FragColor=s;}`,
     }));
     this.lay.frustumCulled = false; this.over = new THREE.Scene(); this.over.add(this.lay); this.size = new THREE.Vector2();
   }
 
   // Walks the rays for this view into the small picture, each as far as the first solid thing, and lays it over the world.
-  render({ renderer, camera, depth, target, size }) {
-    const u = this.walk.material.uniforms, w = Math.ceil(size.x * this.part), h = Math.ceil(size.y * this.part); u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    camera.getWorldDirection(u.ahead.value); u.solid.value = depth; u.share.value.set(size.x / w, size.y / h); if (this.sheet.width !== w || this.sheet.height !== h) this.sheet.setSize(w, h);
-    renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
+  render({ renderer, camera, depth, target, size, fresh = true, all = false }) {
+    const u = this.walk.material.uniforms, w = Math.ceil(size.x * this.part), h = Math.ceil(size.y * this.part), P = camera.projectionMatrix; u.corner.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    camera.getWorldDirection(u.ahead.value); u.solid.value = depth; u.share.value.set(size.x / w, size.y / h);
+    if (this.sheet.width !== w || this.sheet.height !== h) {
+      for (const t of [this.sheet, this.last]) t.setSize(w, h); this.few.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); fresh = true;
+      this.held.setSize(Math.ceil(w / BLOCK), Math.ceil(h / BLOCK)); this.lay.geometry.instanceCount = this.held.width * this.held.height;
+    }
+    this.sparing = this.crowd(camera) > (this.sparing ? .16 : .24);
+    if (all || (this.sparing && !fresh)) {
+      const [x, y] = ORDER[this.turn++ % 4], { width: a, height: b } = this.few, f = this.fill.material.uniforms;
+      u.still.value = this.stood.equals(camera.matrixWorld) && this.lens.x === P.elements[0] && this.lens.y === P.elements[5] ? 1 : 0;
+      u.lane.value.set(2, x, y); u.begin.value = (this.turn - 1 >> 2) % 16 * .6180339887 % 1; u.grid.value.set(2 * a / w, 2 * b / h, 2 * a / w + (2 * x - 1) / w - 1, 2 * b / h + (2 * y - 1) / h - 1);
+      renderer.setRenderTarget(this.few); renderer.render(this.stage, camera);
+      [this.sheet, this.last] = [this.last, this.sheet]; [inCloud.cloudSheet.value, inCloud.cloudReach.value] = this.sheet.texture; [f.old.value, f.oldReach.value] = this.last.texture;
+      renderer.setRenderTarget(this.sheet); renderer.render(this.filling, camera);
+    }
+    // With `all` both ways are drawn, so that every shader is built; of a picture that keeps nothing the whole walk is what shows.
+    if (fresh || !(all || this.sparing)) { u.lane.value.set(1, 0, 0); u.grid.value.set(1, 1, 0, 0); renderer.setRenderTarget(this.sheet); renderer.render(this.stage, camera); }
+    this.before.multiplyMatrices(P, camera.matrixWorldInverse); this.stood.copy(camera.matrixWorld); this.lens.set(P.elements[0], P.elements[5]);
+    renderer.setRenderTarget(this.held); renderer.render(this.finding, camera); renderer.setRenderTarget(target); renderer.render(this.over, camera);
+  }
+
+  // How much of the view has cloud within a kilometre or so, from nought to one: the measure of what the rays will cost.
+  crowd(camera) {
+    const e = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, wide = .8 / P[0], high = .8 / P[5]; let met = 0;
+    for (let n = 0; n < 35; n++) {
+      const a = (n % 7 / 3 - 1) * wide, b = ((n / 7 | 0) / 2 - 1) * high, x = e[0] * a + e[4] * b - e[8], y = e[1] * a + e[5] * b - e[9], z = e[2] * a + e[6] * b - e[10]; let thick = 0;
+      for (let t = 80; t < 1300; t *= 1.6) {
+        const i = Math.floor((e[12] + x * t - ORIGIN[0]) / CELL), j = Math.floor((e[13] + y * t - ORIGIN[1]) / RISE), k = Math.floor((e[14] + z * t - ORIGIN[2]) / CELL);
+        if (i >= 0 && j >= 0 && k >= 0 && i < NX && j < NY && k < NZ) thick = Math.max(thick, this.m[(k * NY + j) * NX + i]);
+      }
+      met += Math.min(1, thick * 2);
+    }
+    return met / 35;
   }
 
   // How thick the cloud is at a point, for the few metres of it that lie in front of the aircraft.

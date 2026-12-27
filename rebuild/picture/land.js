@@ -197,12 +197,13 @@ export class Land {
     return { L, i, j, key, x, z, s, lo, hi, children: null };
   }
 
-  // Which tiles this view wants, and which it can draw now.
+  // Which tiles this view wants, and which it can draw now. With `first` set only those in sight are fetched, so that the game can
+  // be entered sooner; the ones behind the eye come after, all but the coarsest, which stand in for them.
   choose(eye) {
-    const want = [], draw = []; this.waiting = 0;
+    const want = [], draw = []; let lacking = 0; this.waiting = 0;
     const visit = (node) => {
       const { L, i, j, key, x, z, s, lo, hi } = node;
-      const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
+      const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), dy = Math.max(lo - eye.y, 0, eye.y - hi), d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
       this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
       const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
       const split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
@@ -213,8 +214,12 @@ export class Land {
           if (child) node.children.push(child);
         }
       }
-      if (tile) tile.used = this.frame;
-      else if (this.refused.waits(key)) { if (!this.refused.lost(key)) this.waiting++; } else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
+      // Nothing is held up for one that the server goes on refusing.
+      if (seen && !tile?.mesh && !this.refused.lost(key)) lacking++;
+      if (tile) { tile.used = this.frame; tile.seen = seen; }
+      else if (seen || !this.first || L < 4) {
+        if (this.refused.waits(key)) { if (!this.refused.lost(key)) this.waiting++; } else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
+      }
       if (split && node.children.length) {
         const mark = draw.length; let all = true;
         for (const child of node.children) if (!visit(child)) all = false;
@@ -222,12 +227,13 @@ export class Land {
         if (tile?.mesh) { draw.length = mark; if (seen) draw.push(tile); return true; }
         return false;
       }
-      if (!tile?.mesh) return false;
+      // One that is out of sight draws nothing, so its neighbours need not wait for it.
+      if (!tile?.mesh) return !seen;
       if (seen) draw.push(tile);
       return true;
     };
     this.root ||= this.node(0, 0, 0);
-    if (this.root) visit(this.root);
+    if (this.root) visit(this.root); this.lacking = lacking;
     want.sort((a, b) => b[1] - a[1]);
     return { want, draw };
   }
@@ -256,6 +262,9 @@ export class Land {
     this.active--;
   }
 
+  // Only the uniforms differ between tiles, so they share one program.
+  stuff(map = null, place = new THREE.Vector3()) { return material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: place } } }); }
+
   finish({ tile, h, image, L }, renderer) {
     const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j);
     const face = L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough, k = this.spare.findIndex((m) => m.geometry.index === face);
@@ -269,8 +278,7 @@ export class Land {
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; this.send(map, image, renderer);
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
-    // Only the uniforms differ between tiles, so they share one program.
-    const m = material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const m = this.stuff(map, new THREE.Vector3(x, z, s));
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }
@@ -296,7 +304,8 @@ export class Land {
     (this.lastEye ||= new THREE.Vector3()).copy(camera.position);
     this.frame++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix);
-    for (let k = 0; k < uploads && this.ready.length; k++) this.finish(this.ready.shift(), renderer);
+    // What is in sight goes to the card first.
+    for (let k = 0; k < uploads && this.ready.length; k++) this.finish(this.ready.splice(Math.max(0, this.ready.findIndex((r) => r.tile.seen)), 1)[0], renderer);
     const { want, draw } = this.choose(camera.position);
     for (const [key] of want) { if (this.active >= 10) break; if (!this.tiles.has(key)) this.fetchTile(key); }
     for (const t of this.drawn || []) if (t.mesh) t.mesh.visible = false;

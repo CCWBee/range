@@ -210,9 +210,10 @@ void main(){
  ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(from,p,0);vec2 v=texelFetch(around,ivec2(gl_FragCoord.xy/tile),0).rg;float l=length(v);
  gl_FragColor=c;if(l<.5||texelFetch(f_motion,p,0).z>.5)return;
  float zc=texelFetch(f_depth,p,0).r,lc=length(textureLod(speed,q,0.).rg)*bare(c.a),j=f_dither(gl_FragCoord.xy,turn)-.5;
- float w0=1./max(1.,min(l,lc+1.))*float(TAPS)*.5;vec3 sum=c.rgb*w0;float n=w0;
- for(int i=0;i<TAPS;i++){
-  float t=(float(i)+.5+j)/float(TAPS)*2.-1.;vec2 uv=q+v*t/f_size;if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
+ // A short smear needs fewer looks: they still stand no further apart than a pixel and a half.
+ int taps=l<4.5?TAPS/2:TAPS;float w0=1./max(1.,min(l,lc+1.))*float(taps)*.5;vec3 sum=c.rgb*w0;float n=w0;
+ for(int i=0;i<taps;i++){
+  float t=(float(i)+.5+j)/float(taps)*2.-1.;vec2 uv=q+v*t/f_size;if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
   ivec2 o=ivec2(uv*f_size);if(texelFetch(f_motion,o,0).z>.5)continue;
   float z=texelFetch(f_depth,o,0).r,far_=abs(t)*l;vec4 s=textureLod(from,uv,0.);float ls=length(textureLod(speed,uv,0.).rg)*bare(texelFetch(from,o,0).a);
   float soft=.1+.02*min(z,zc),front=clamp(1.+(zc-z)/soft,0.,1.),back=clamp(1.+(z-zc)/soft,0.,1.);

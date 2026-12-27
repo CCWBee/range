@@ -1,8 +1,8 @@
 // The fight in the rebuilt game's page: each aircraft near and far, the weapons as the player and the weapon camera see them, every
 // kind of burst, and whole kills held by the hit camera, frame by frame. The weapons are released and flown by the game itself; only the start is placed.
-//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time] [--off] [--idle]
-// Browser job. Fails on a console error, a weapon that is not drawn, a hold that is not four seconds, or a shader first built in flight.
-// `--off` leaves the fight out of the page and `--idle` never fires, and both must fail.
+//   node tools/qa_fight.mjs --out DIR [--tier desktop|phone] [--scenes a,b] [--angle d3d11|swiftshader] [--time] [--off] [--idle] [--over DIR, an earlier version's files] [--break smoke]
+// Browser job. Fails on a console error, a weapon that is not drawn, smoke whose picture is not there when the game can be entered, a hold that is not four seconds, or a shader first built in flight.
+// `--off` leaves the fight out of the page, `--idle` never fires and `--break smoke` sends smoke with an empty picture, and all three must fail.
 // `--time` draws one moment of each scene over and over with the fight shown and hidden by turns, and says what it adds in milliseconds.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -50,8 +50,10 @@ window.__rounds = () => { if (!F.glints) return 0; const { tint, tail } = F.glin
 window.__cuts = 0; { const cut = r.view.picture.cut; r.view.picture.cut = () => { window.__cuts++; cut(); }; }
 window.__say = () => { const t = window.__target, fired = r.effects.shots.length, cuts = window.__cuts; window.__cuts = 0; return { fired, rounds: __rounds(), bombs: F.bodies?.bombs.filter((o) => o.visible).length || 0, missiles: F.bodies?.missiles.filter((o) => o.visible).length || 0, cuts, smoke: F.smoke?.geometry.instanceCount, flames: F.flames?.geometry.instanceCount, glints: F.glints?.geometry.instanceCount, level: t && F.enemies?.[t.route?.asset]?.shown, calls: r.renderer.info.render.calls, metres: t && +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), following: !!r.followingMunition }; };
 true`;
-const g = await openGame({ phone, angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '' }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
+const g = await openGame({ phone, over: flag('--over'), angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '', rewrite: flag('--break') === 'smoke' ? (file, text) => { if (!file.endsWith('picture/blast.js')) return text; const cut = 'createImageBitmap(await r.blob(), '; if (!text.includes(cut)) throw new Error('nothing was broken'); return text.replace(cut, cut + '0, 0, 1, 1, '); } : null }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
 console.log(g.gpu); await g.run(HELPERS);
+// Puffs can be counted and still show nothing, so the picture they are cut from is asked for as well, before anything else is done.
+if (!args.includes('--off')) { report.smoke = await g.run('(()=>{const u=F.smoke.mesh.material.uniforms,b=r.view.picture.blasts.mesh.material.uniforms;return [u.a.value,u.b.value,b.a.value,b.b.value].map((t)=>t?.image?.width||0)})()'); console.log('smoke pictures, pixels across', report.smoke.join()); if (report.smoke.slice(2).some((w) => w < 64)) fail('smoke', 'its picture is not there when the game can be entered'); }
 const total = Object.values(g.bytes).reduce((a, b) => a + b, 0), ours = Object.entries(g.bytes).filter(([n]) => /assets.enemies|rebuild.game.data|game.(fight|smoke|enemies|bodies|library).js|assets.library/.test(n)); report.bytes = { total, fight: ours.reduce((a, [, b]) => a + b, 0), files: Object.fromEntries(ours) };
 report.textureMB = await g.run('+(range.view.picture.textures.filter(t=>/^(mig15|mi24|tu95)_/.test(t[0])).reduce((n,t)=>n+t[1],0)/1048576).toFixed(1)'); console.log('bytes', total, 'fight', report.bytes.fight, 'texture MB', report.textureMB);
 // Milliseconds with the picture shown and hidden, by turns, at one moment of the scene.

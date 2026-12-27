@@ -45,50 +45,76 @@ export const RANGE_PADS = [[-950, -3900], [-1090, -4050], [-800, -4170], [-1040,
 export const PAVEMENT = RANGE_PADS
   .map(([x, z], i) => rect(`range hardstand ${i + 1}`, x - 17.5, z - 22.5, x + 17.5, z + 22.5));
 
-function insideRing(x,z,points){
-  let inside=false;
-  for(let i=0,j=points.length-1;i<points.length;j=i++){
-    const a=points[i],b=points[j];
-    if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+// Every pavement as plain numbers, worked out at the first question: its box and its rings, the outline before the holes, each a row of
+// edges, and beside them each edge's own box. The simulation asks many times in a step, so nothing here makes an object.
+let paved = null, pavedBox = null;
+function pave() {
+  pavedBox = [Infinity, Infinity, -Infinity, -Infinity];
+  // One box round them all, 120 m wider: terrainHeight only uses a distance under 120 m, so a point outside it skips every
+  // test (most of the island, and most of a terrain query's cost).
+  const grow = (x0, z0, x1, z1) => { pavedBox[0] = Math.min(pavedBox[0], x0 - 120); pavedBox[1] = Math.min(pavedBox[1], z0 - 120); pavedBox[2] = Math.max(pavedBox[2], x1 + 120); pavedBox[3] = Math.max(pavedBox[3], z1 + 120); };
+  paved = AIRPORT.pavement.map((p) => {
+    // Its box from its own corners, as one of them stands a little outside the box it came with.
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of p.points) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    grow(x0, z0, x1, z1);
+    const rings = [p.points, ...p.holes].map((ring) => {
+      const edges = new Float64Array(ring.length * 4), boxes = new Float64Array(ring.length * 4);
+      ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; edges.set([a[0], a[1], b[0], b[1]], i * 4); boxes.set([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], i * 4); });
+      return { edges, boxes };
+    });
+    return { x0, z0, x1, z1, given: p.bounds, rings };
+  });
+  for (const r of PAVEMENT) grow(r.x0, r.z0, r.x1, r.z1);
+}
+
+function insideRing(x, z, edges) {
+  let inside = false;
+  for (let i = 0; i < edges.length; i += 4) {
+    const bz = edges[i + 1], az = edges[i + 3];
+    if ((az > z) !== (bz > z)) { const bx = edges[i], ax = edges[i + 2]; if (x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; }
   }
   return inside;
 }
-
-function insideAirport(x,z,p){return insideRing(x,z,p.points)&&!p.holes.some(h=>insideRing(x,z,h));}
+function insideAirport(x, z, p) {
+  if (!insideRing(x, z, p.rings[0].edges)) return false;
+  for (let i = 1; i < p.rings.length; i++) if (insideRing(x, z, p.rings[i].edges)) return false;
+  return true;
+}
 
 export function onPavement(x, z) {
-  for (const r of PAVEMENT) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true;
-  for(const p of AIRPORT.pavement){const [x0,z0,x1,z1]=p.bounds;if(x>=x0&&x<=x1&&z>=z0&&z<=z1&&insideAirport(x,z,p))return true;}
+  if (!paved) pave();
+  for (let i = 0; i < PAVEMENT.length; i++) { const r = PAVEMENT[i]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true; }
+  for (let i = 0; i < paved.length; i++) { const p = paved[i], b = p.given; if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && insideAirport(x, z, p)) return true; }
   return false;
 }
 
-// Distance from (x, z) to the nearest pavement edge, 0 when inside a rectangle.
-// Every pavement's bounds in one box, 120 m wider: terrainHeight only uses a distance under 120 m,
-// so a point outside it skips the polygon and rectangle tests (most of the island, and most of a
-// terrain query's cost).
-let pavedBox = null;
+// Metres from (x, z) to the nearest pavement edge, 0 when on the pavement. Exact under 120 m; further off it is only some
+// number that is not under 120, which is all terrainHeight asks.
 function pavementDistance(x, z) {
-  if (!pavedBox) {
-    pavedBox = [Infinity, Infinity, -Infinity, -Infinity];
-    const grow = (x0, z0, x1, z1) => { pavedBox[0] = Math.min(pavedBox[0], x0 - 120); pavedBox[1] = Math.min(pavedBox[1], z0 - 120); pavedBox[2] = Math.max(pavedBox[2], x1 + 120); pavedBox[3] = Math.max(pavedBox[3], z1 + 120); };
-    for (const p of AIRPORT.pavement) grow(...p.bounds);
-    for (const r of PAVEMENT) grow(r.x0, r.z0, r.x1, r.z1);
-  }
+  if (!paved) pave();
   if (x < pavedBox[0] || z < pavedBox[1] || x > pavedBox[2] || z > pavedBox[3]) return Infinity;
-  let best = Infinity;
-  for(const p of AIRPORT.pavement){
-    const [x0,z0,x1,z1]=p.bounds;
-    if(Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1))>120)continue;
-    if(insideAirport(x,z,p))return 0;
-    for(const ring of [p.points,...p.holes])for(let i=0;i<ring.length;i++){
-      const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1];
-      const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/Math.max(1e-9,dx*dx+dz*dz),0,1);
-      best=Math.min(best,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));
+  // An edge is measured in full only where its square could still be the least, with a little over for rounding.
+  let best = Infinity, near = 14400.001;
+  for (let k = 0; k < paved.length; k++) {
+    const p = paved[k], px = x < p.x0 ? p.x0 - x : x > p.x1 ? x - p.x1 : 0, pz = z < p.z0 ? p.z0 - z : z > p.z1 ? z - p.z1 : 0;
+    if (px * px + pz * pz > 14400.001) continue;
+    if (insideAirport(x, z, p)) return 0;
+    for (let n = 0; n < p.rings.length; n++) {
+      const { edges, boxes } = p.rings[n];
+      for (let i = 0; i < edges.length; i += 4) {
+        const ex = x < boxes[i] ? boxes[i] - x : x > boxes[i + 2] ? x - boxes[i + 2] : 0, ez = z < boxes[i + 1] ? boxes[i + 1] - z : z > boxes[i + 3] ? z - boxes[i + 3] : 0;
+        if (ex * ex + ez * ez > near) continue;
+        const ax = edges[i], az = edges[i + 1], dx = edges[i + 2] - ax, dz = edges[i + 3] - az;
+        const t = clamp(((x - ax) * dx + (z - az) * dz) / Math.max(1e-9, dx * dx + dz * dz), 0, 1);
+        const gx = x - ax - dx * t, gz = z - az - dz * t; if (gx * gx + gz * gz > near) continue;
+        const d = Math.hypot(gx, gz); if (d < best) { best = d; near = Math.min(near, d * d * (1 + 1e-9) + 1e-6); }
+      }
     }
   }
-  for (const r of PAVEMENT) {
-    const dx = Math.max(r.x0 - x, 0, x - r.x1);
-    const dz = Math.max(r.z0 - z, 0, z - r.z1);
+  for (let i = 0; i < PAVEMENT.length; i++) {
+    const r = PAVEMENT[i], dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1);
+    if (dx * dx + dz * dz > near) continue;
     const d = Math.hypot(dx, dz);
     if (d < best) best = d;
     if (best === 0) return 0;

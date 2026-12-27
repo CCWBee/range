@@ -6,9 +6,10 @@ import { puffsAt, lastsOf } from '../shared/ground/smoke.mjs';
 
 const MOST = 260;
 export async function loadBlasts(scene, field, { half = false, share = 1 } = {}) {
+  // Both sheets are here before the game can be entered: something may burn in its first seconds, and without them there is nothing to see.
   const sheet = async (n) => {
-    const image = await fetch(`${field}smoke/${n}${half ? '.half' : ''}.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
-    const t = new THREE.Texture(image); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
+    const r = await fetch(`${field}smoke/${n}${half ? '.half' : ''}.webp`); if (!r.ok) throw new Error(`${n}.webp: status ${r.status}`);
+    const t = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
   };
   const [info, a, b] = await Promise.all([fetch(field + 'smoke.json').then((r) => r.json()), sheet('a'), sheet('b')]);
   const g = new THREE.InstancedBufferGeometry(), made = {};

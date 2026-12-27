@@ -96,7 +96,7 @@ npx wrangler deploy
 Prepared, not live: until the first release below, everything above describes what is served.
 
 **What it is.** `node tools/release.mjs` writes `dist/site`: the pages `index.html`, `mobile.html` and `credits.html`, `social/`, the home-screen
-icon, and `game/` with every script and data file under a name that holds part of its hash (1,618 files, 90.9 MB, the largest the 8.3 MB of map data that only the credits page links to, on
+icon, and `game/` with every script and data file under a name that holds part of its hash (1,636 files, 92.1 MB, the largest the 8.3 MB of map data that only the credits page links to, on
 27 December 2026; before ENTER a visit loads 19 MB on the phone level and 33 MB on the desktop's, and more as it flies). No Python is
 needed. The files are found by what the page asks for (the head of the script says how), so new code or landmarks need no change to it; a
 missing file stops the build and is named. If a new kind of file is brought in during flight by a table of its own, add the table to `STREAMS`
@@ -163,7 +163,7 @@ repository, so once the branch is pushed to the public repository anyone who rea
 opened, and the recorder sends it with each record. Without it, or with an old one, the start screen says that nothing is being recorded. Whoever is given the link can record, so it goes only to people who are meant to test. The key is held
 by Cloudflare as the Worker's secret `KEY` and in `out/playtest/link.txt` on this machine, which git ignores.
 
-**What is recorded**, every five seconds: frame times (middle, slowest twentieth, longest), the time to make a picture on a phone, the size drawn, where the aircraft was and what was on
+**What is recorded**, every five seconds: frame times (middle, slowest twentieth, longest; none while a pause or the start screen stands still), the time to make a picture, the size drawn, where the aircraft was and what was on
 screen; once: build, level, window size, the browser's name for the graphics chip, load time and bytes; and play events, errors, a lost view, and a page the browser ended. A session is
 a number made afresh at each load. The tab keeps the last one for half an hour and the next session names it, so that a page the browser ended can be told from one that was left. No name, network address, browser
 name or place is kept. Of an error's text, an address is cut to its last name and whatever follows a `?` or `#` goes; an error from a browser extension is not recorded at all. The start screen names all of this (`SAYS` in `tools/release_playtest.mjs`); change it with what is recorded. The network address is used for one minute to count requests and is written nowhere of ours; Cloudflare itself sees it, as for any site.

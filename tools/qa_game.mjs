@@ -1,7 +1,7 @@
 // The real shell over the rebuilt picture (rebuild/game/index.html), driven as a player does: ENTER, take off, weapons, pause,
 // resume, a lost graphics context while paused and while flying, a turned or resized window, a new sortie, the menu and the
 // other level. Real keys, mouse, taps and drags; nothing is staged.
-//   node tools/qa_game.mjs --out DIR [--tier desktop|phone] [--angle d3d11|swiftshader] [--time]
+//   node tools/qa_game.mjs --out DIR [--tier desktop|phone] [--angle d3d11|swiftshader] [--time] [--over DIR, an earlier version's files]
 // Browser job; writes a picture of each step and report.json, and fails on any console error. `--time` adds the frame times of a
 // straight flight, which mean something only on a real graphics card.
 import assert from 'node:assert/strict';
@@ -18,8 +18,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), o
 const phone = arg('--tier', 'desktop') === 'phone', angle = arg('--angle', 'd3d11'), size = phone ? { width: 844, height: 390, dsf: 3 } : { width: 1600, height: 900, dsf: 1 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-const missing = [], bytes = {}; const server = createServer((q, r) => {
-  const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+const over = arg('--over', null) && path.resolve(root, arg('--over')), missing = [], bytes = {}; const server = createServer((q, r) => {
+  const asked = decodeURIComponent(new URL(q.url, 'http://x').pathname), was = over && path.join(over, asked), p = was && existsSync(was) && path.extname(was) ? was : path.join(root, asked);
   if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
   const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (zip) body = gzipSync(body); bytes[path.relative(root, p)] = body.length;
   r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
@@ -64,7 +64,7 @@ await shape(size.width, size.height); if (phone) await send('Emulation.setTouchE
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 
 const report = { tier: phone ? 'phone' : 'desktop', angle, steps: {}, logs, missing }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-const until = async (expression, what, seconds = 60) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression)) return; await sleep(50); } assert.fail(`${what} (status "${await run("document.getElementById('status').textContent")}", ${JSON.stringify(await run('window.range&&range.flight&&{y:range.flight.position.y,v:range.flight.velocity.length(),paused:range.paused,crashed:range.flight.crashed}'))})`); };
+const until = async (expression, what, seconds = 60) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression)) return; await sleep(50); } assert.fail(`${what} (status "${await run("document.getElementById('status').textContent")}", ${JSON.stringify(await run('window.range&&range.flight&&{at:range.flight.position.toArray().map(Math.round),size:range.renderer.getPixelRatio(),frames:range.renderer.info.render.frame,y:range.flight.position.y,v:range.flight.velocity.length(),paused:range.paused,crashed:range.flight.crashed}'))})`); };
 // The picture, and its mean brightness and spread, so that a black or empty one fails by itself.
 async function picture(name) {
   const { data } = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, name + '.png'), Buffer.from(data, 'base64'));
@@ -132,9 +132,11 @@ try {
 
   if (phone) { // An even pace: every picture is up for the same number of refreshes.
     report.pace = await run(`new Promise(done=>{const at=[],tick=range.view.draw.bind(range.view);let n=0;range.view.draw=(o)=>{at.push([performance.now(),o.dt,range.pace.every]);return tick(o)};const f=()=>{n++;requestAnimationFrame(f)};f();setTimeout(()=>{range.view.draw=tick;const g=at.slice(1).map((a,i)=>a[0]-at[i][0]).sort((a,b)=>a-b);done({refreshes:n/6,draws:at.length/6,every:range.pace.every,expected:at.reduce((s,a)=>s+a[2],0)/6,flown:at.reduce((s,a)=>s+a[1],0),median:g[g.length>>1],p95:g[Math.floor(g.length*.95)],size:range.sizes.size})},6000)})`);
-    console.log('pace', JSON.stringify(report.pace)); if (angle === 'd3d11') { assert(Math.abs(report.pace.expected / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
+    console.log('pace', JSON.stringify(report.pace)); // The game counts at most a tenth of a second a draw, so where draws take longer its time falls behind on purpose.
+    const slow = report.pace.p95 > 95 || report.pace.draws < 24; if (slow) { report.unjudged = ['the pace']; console.log(`NOT JUDGED: the pace, on a machine that draws ${report.pace.draws.toFixed(1)} a second with one draw in twenty over ${Math.round(report.pace.p95)} ms (${report.load.gpu})`); }
+    if (angle === 'd3d11' && !slow) { assert(Math.abs(report.pace.expected / report.pace.refreshes - 1) < .08, `one in ${report.pace.every} refreshes: ${JSON.stringify(report.pace)}`); assert(Math.abs(report.pace.flown - 6) < .3, `time stays true: ${report.pace.flown}`); }
   }
-  if (process.argv.includes('--time')) { report.times = await run('new Promise(done=>{const g=[];let l=performance.now(),n=0;const f=()=>{const t=performance.now();g.push(t-l);l=t;if(++n<400)requestAnimationFrame(f);else{g.sort((a,b)=>a-b);done({median:g[200],p95:g[380],worst:g[399],ratio:range.renderer.getPixelRatio()})}};requestAnimationFrame(f)})'); report.times.work = await run('range.benchmark(60)').catch((e) => String(e)); console.log('times', JSON.stringify(report.times)); }
+  if (process.argv.includes('--time')) { report.times = await run('new Promise(done=>{const g=[];let l=performance.now(),n=0;const f=()=>{const t=performance.now();g.push(t-l);l=t;if(++n<400)requestAnimationFrame(f);else{g.sort((a,b)=>a-b);done({median:g[200],p95:g[380],worst:g[399],ratio:range.renderer.getPixelRatio()})}};requestAnimationFrame(f)})'); report.times.gpu = await run("(()=>{const g=range.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()"); report.times.sizes = await run('({size:range.sizes?.size,of:range.sizes?.list,works:range.sizes?.works.map(Math.round)})'); report.times.work = await run('range.benchmark(60)').catch((e) => String(e)); console.log('times', JSON.stringify(report.times)); }
 
   const pause = async () => { if (phone) await press('pauseTouch'); else await key('p'); await until(`range.paused&&${status}.startsWith('PAUSED')`, 'no pause screen'); };
   const resume = async () => { if (phone) await at(420, 80); else await press('resume'); await take(); };
@@ -170,4 +172,4 @@ const errors = logs.filter((l) => /^(error|assert)/.test(l)); report.errors = er
 console.log('console', JSON.stringify([...new Set(logs)].slice(0, 12))); console.log('missing', JSON.stringify(missing));
 try { ws.close(); } catch { /* gone */ } spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(1500); server.close();
 if (failed || errors.length || missing.length) { console.log('FAIL', failed ? failed.message : errors.concat(missing).join('\n')); process.exit(1); }
-console.log('PASS the shell flies the new picture', report.tier); process.exit(0);
+console.log('PASS the shell flies the new picture', report.tier, report.unjudged ? `(not judged: ${report.unjudged})` : ''); process.exit(0);

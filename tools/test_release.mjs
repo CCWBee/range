@@ -19,6 +19,9 @@ for (const n of r.modules) for (const s of importsOf(text(`game/${r.at.get(n)}`)
 const named = new Function('document', 'DefaultLoadingManager', 'globalThis', `${text([...r.site.keys()].find((n) => /^game\/names\./.test(n))).replace(/^import .*$/m, '').replace('export function', 'function').replace('import.meta.url', "'https://x.test/game/names.js'")}\nreturn named;`)({ baseURI: 'https://x.test/game/' }, { setURLModifier() {} }, { fetch() {} });
 for (const level of Object.keys(r.asked)) for (const n of [...r.asked[level], ...r.streams]) { const to = named(`https://x.test/game/${n}`); assert(r.site.has(new URL(to).pathname.slice(1)), `${level} asks for ${n}`); }
 for (const u of ['https://x.test/game/nothing.webp', 'https://elsewhere.test/game/a.webp', 'data:image/png;base64,AA']) assert.equal(named(u), u);
+// The enemies' paint is left until the game can be entered, so a build that only watched the page load would miss it.
+for (const [level, half] of [['desktop', ''], ['phone', '_half']]) for (const n of ['mig15', 'tu95', 'mi24'].flatMap((e) => [`${e}_colour${half}`, `${e}_normal${half}`, `${e}_orm_wet${half}`, `${e}_glow`, `${e}_scorched`])) assert(r.asked[level].includes(`assets/enemies/${n}.webp`), `${level} never asked for ${n}`);
+for (const [level, has, not] of [['desktop', 'plants.bin', 'plants_phone.bin'], ['phone', 'plants_phone.bin', 'plants.bin']]) assert(r.asked[level].includes(`rebuild/picture/data/${has}`) && !r.asked[level].includes(`rebuild/picture/data/${not}`), level);
 for (const p of pages) for (const m of text(p).matchAll(/\b(?:src|href|poster)="(?!https:|data:|#|game\/")([^"]+)"/g)) assert(r.site.has(path.posix.join('game', m[1])), `${p} names ${m[1]}`);
 for (const n of ['og:image', 'og:video', 'twitter:image']) assert(text('index.html').slice(0, 4000).includes(`"${n}"`)); assert(!text('credits.html').includes('og:'));
 pass('every script, picture and data file either level asks for is in the build', { files: r.files, bytes: r.bytes, scripts: r.scripts, desktop: r.asked.desktop.length, phone: r.asked.phone.length, streamed: r.streamed });
@@ -41,10 +44,10 @@ for (const p of pages) assert(/connect-src 'self'/.test(text(p)) && !/unsafe-eva
   pass('the credits page offers the map data, whole and under its licence', { files: held.size, bytes: z.length });
 }
 
-// One of each kind gone: a script, a picture the markup names, a face, a page, a file one level alone asks for, a tile, a sheet of the pavement.
+// One of each kind gone: a script, a picture the markup names, a face, a page, a file one level alone asks for, a picture that comes late, a tile, a sheet of the pavement.
 const deep = r.streams.find((n) => /land\/6_/.test(n)), sheet = r.streams.find((n) => /pave\/10\//.test(n));
 for (const gone of ['src/pace.js', 'rebuild/game/loading.webp', 'assets/fonts/BarlowCondensed-Medium.woff2', 'rebuild/game/credits.html', 'vendor/THREE-LICENSE.txt']) await assert.rejects(gather(undefined, { absent: [gone] }), (e) => e.message.includes(gone), gone);
-await assert.rejects(gather(undefined, { absent: ['rebuild/picture/data/lanes.webp', 'rebuild/picture/data/jet_paint_half.webp', deep, sheet] }), (e) => ['lanes.webp (the desktop', 'jet_paint_half.webp (the phone', deep, sheet].every((n) => e.message.includes(n)));
+await assert.rejects(gather(undefined, { absent: ['rebuild/picture/data/lanes.webp', 'rebuild/picture/data/jet_paint_half.webp', 'assets/enemies/tu95_scorched.webp', deep, sheet] }), (e) => ['lanes.webp (the desktop', 'jet_paint_half.webp (the phone', 'tu95_scorched.webp', deep, sheet].every((n) => e.message.includes(n)));
 pass('a missing file of any kind stops the build and is named');
 assert.equal((await release({ write: false })).version, r.version); pass('the same tree gives the same build', { version: r.version });
 

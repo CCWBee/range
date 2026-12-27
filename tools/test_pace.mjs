@@ -1,7 +1,7 @@
 // The phone's pace and drawing size (src/pace.js), driven by a pretended clock and a pretended amount of work.
 // Run: node tools/test_pace.mjs (chained from test_flight.mjs).
 import assert from 'node:assert/strict';
-import { Pace, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
+import { DeskSizes, Pace, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 
@@ -69,6 +69,38 @@ for (const rate of [30, 60, 80, 120]) for (let ms = 10; ms <= 60; ms += 2.5) { /
 pass('no amount of work leaves it swinging between two sizes');
 assert.deepEqual(new Sizes({ most: 1 }).list, [1]); assert.deepEqual(new Sizes({ hold: 1.5 }).list, [1.5]); assert.deepEqual(new Sizes({ most: 3 }).list, SIZES); pass('a size can be held, and none is larger than the screen');
 
+// ---- the desktop's drawing size: a screen drawn to on every refresh, and `hitch` in so many frames held up by something other than the picture
+function desk({ rate = 60, cost, seconds = 120, hitch = 0, read = true, most = 1, arriving = () => false, restart = null }) {
+  const sizes = new DeskSizes({ most }), period = 1000 / rate, steps = [], spent = {}; let now = 0, gap = period, n = 0;
+  while (now < seconds * 1000) {
+    const from = sizes.size; if (restart && now >= restart * 1000) { sizes.again?.(); restart = null; } if (sizes.next(gap / 1000, arriving(now / 1000))) steps.push({ at: +(now / 1000).toFixed(1), from, to: sizes.size });
+    const ms = cost(sizes.size, now / 1000); if (read && ++n % 15 === 0) sizes.work(ms); else if (!read) n++;
+    gap = Math.max(1, Math.ceil(ms / period - 1e-6)) * period + (hitch && n % hitch === 0 ? 40 : 0); now += gap; spent[sizes.size] = (spent[sizes.size] || 0) + gap / 1000;
+  }
+  return { steps, sizes, spent };
+}
+assert.deepEqual(new DeskSizes({ most: 1 }).list, [1, .9, .81, .75]); assert.deepEqual(new DeskSizes({ most: .7 }).list, [.7]); assert.deepEqual(new DeskSizes({ hold: 1 }).list, [1]);
+for (const rate of [60, 75, 120, 144]) for (const ms of [5, 11, 14.5, 16.5]) for (const hitch of [0, 20, 7]) assert.deepEqual(desk({ rate, cost: () => ms, hitch, seconds: 300 }).steps, [], `${ms} ms at ${rate} with a hitch in ${hitch}`);
+pass('a desktop whose work fits a sixtieth never changes its size, whatever else holds a frame up');
+{ // As played on a card that keeps up: the readings hold the wait behind the frame before, one frame in twelve comes late, and a smaller picture changes neither.
+  const play = (from) => { const s = new DeskSizes(), reads = [17, 29, 18, 33, 14, 18, 31, 27]; s.at = from; s.clear(); for (let i = 1; i < 14000; i++) { s.next(i % 12 ? 1 / 60 : .0236); if (i % 15 === 0) s.work(reads[i / 15 % 8]); } return s.size; };
+  assert.equal(play(0), 1); assert.equal(play(3), 1); pass('a card that keeps up is not taken for one that is behind, however long its work reads, and gets its size back'); }
+{ const { steps, sizes, spent } = desk({ cost: (s) => 4 + 17 * s * s, seconds: 600 }); assert.equal(steps[0].to, .9); assert(steps[0].at < 12); assert.equal(sizes.size, .9); assert(spent[1] < 45 && steps.length <= 11, JSON.stringify(steps)); pass('a little behind takes one step, and tries the size above ever more seldom', { steps: steps.map((s) => s.at), spent }); }
+{ const { steps, sizes } = desk({ cost: (s) => 45 * s * s, seconds: 60 }); assert.equal(steps[0].to, .81); assert.equal(sizes.size, .75); pass('a long way behind takes two at once', { steps }); }
+{ const { steps, sizes } = desk({ cost: (s, t) => (t > 10 && t < 40 ? 24 : 9) * s * s, seconds: 200 }); assert(Math.min(...steps.map((s) => s.to)) < 1); assert.equal(sizes.size, 1, JSON.stringify(steps)); pass('it comes back when the work does', { steps }); }
+{ const { steps } = desk({ cost: (s) => 30 * s * s, read: false, seconds: 60 }); assert(steps[0].to === .9); assert.deepEqual(desk({ cost: () => 12, read: false, hitch: 10 }).steps, []); pass('late frames decide only where the work cannot be read, and only when there are many'); }
+for (const rate of [60, 144]) for (let ms = 10; ms <= 60; ms += 2.5) { const { steps } = desk({ rate, cost: (s) => ms * s * s, seconds: 900, most: 1.5 }); assert(steps.length <= 24 && steps.filter((s) => s.at > 500).length <= 4, `${rate} at ${ms}: ${JSON.stringify(steps)}`); }
+pass('and it settles whatever the work');
+{ // A machine kept busy by something else for a while, twice: the readings and the gaps are both long, and nothing is left of it afterwards.
+  const busy = (t) => (t > 20 && t < 26) || (t > 90 && t < 96), { steps, sizes, spent } = desk({ cost: (s, t) => busy(t) ? 34 : 9, seconds: 300 }), back = steps.at(-1);
+  assert(steps.some((s) => s.to < 1), 'it was behind'); assert.equal(sizes.size, 1, JSON.stringify(steps)); assert(back.at < 190, JSON.stringify(steps)); assert(spent[1] > 180, JSON.stringify(spent)); pass('two busy spells do not cost the size for good', { steps }); }
+{ // The first seconds after the start, while files arrive: long frames there are not judged, but a card that is behind all along still is, and files that never come do not hide it.
+  const start = (t) => (t < 9 ? 30 : 9); assert.deepEqual(desk({ cost: (s, t) => start(t), arriving: (t) => t < 9.5, seconds: 60 }).steps, []);
+  const { steps } = desk({ cost: (s) => 45 * s * s, arriving: () => true, seconds: 60 }); assert(steps.length && steps[0].at > 14 && steps[0].at < 22, JSON.stringify(steps)); pass('the first seconds are not judged, and no longer than that', { steps }); }
+{ // A new sortie: the opening is let pass again and what failed before is forgotten.
+  const s = new DeskSizes(); s.failed[0] = 4; s.at = 1; s.again(); assert.equal(s.failed[0], 0); assert.equal(s.size, .9);
+  const { steps } = desk({ cost: (z, t) => (t > 60 && t < 64 ? 34 : 9), restart: 60, seconds: 90 }); assert.deepEqual(steps, []); pass('a new sortie begins afresh'); }
+
 { // The fence: pretended, signalled 18 ms after it is laid.
   let laid = 0, freed = 0, at = 0; const seen = [], real = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };
   const work = new WorkClock(gl, (ms) => { seen.push(ms); real.push(performance.now() - at);  /* a busy machine is late to ask */ }); for (let i = 0; i < 31; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, i % 15 ? 0 : 40)); }
@@ -127,3 +159,34 @@ for (const hz of [60, 90, 120, 144]) {
   assert(pace.rest > 29);
   pass('a faster trial falls back on missed frames before changing resolution');
 }
+
+// ---- a screen that drops to a whole fraction of its rate in flight, in the game's own order: every gap is a whole number of old refreshes
+function live({ parts, every = 15 }) {
+  const pace = new Pace(), sizes = new Sizes(), draws = [], cuts = []; let now = 0, n = 0;
+  for (const { hz, seconds, ms = 3, read = ms, uneven = false } of parts) for (let i = 0, end = now + seconds * 1000; now < end; i++) {
+    now += (uneven && i % 3 ? 2 : 1) * 1000 / hz; const dt = pace.next(now); if (!dt) continue;
+    pace.budget(true, sizes, dt); draws.push({ at: now, dt, late: pace.missed > 0 });
+    if (!pace.boost && sizes.next(pace.missed > 0, dt)) cuts.push(sizes.size); if (read !== null && ++n % every === 0) sizes.work(read);
+  }
+  const from = (t) => draws.filter((d) => d.at > t * 1000); return { pace, sizes, draws, cuts, from };
+}
+const ratios = [[90, 45], [144, 72], [144, 48], [120, 40], [80, 40], [60, 30], [120, 60], [120, 30], [90, 30]];
+for (const warm of [2, 6, 12]) for (const [hz, to] of ratios) { // Before the faster cadence is on, and after.
+  const { pace, sizes, cuts, from } = live({ parts: [{ hz, seconds: warm }, { hz: to, seconds: 60 }] }), name = `${hz} to ${to} after ${warm} s`, late = from(warm + 50), all = from(warm);
+  assert.deepEqual(cuts, [], `${name}: the size was cut`); assert.equal(sizes.size, 1.5); assert(Math.abs(1 / pace.refresh - to) < .5, `${name}: ${1 / pace.refresh} believed`); assert(late.every((d) => !d.late), name);
+  assert.equal(new Set(late.slice(1).map((d, i) => Math.round((d.at - late[i].at) * to / 1000))).size, 1, `${name}: uneven draws`);
+  const flown = all.slice(1).reduce((s, d) => s + d.dt, 0), real = (all.at(-1).at - all[0].at) / 1000; assert(Math.abs(flown - real) / real < .01, `${name}: ${flown} s flown in ${real}`);
+  assert(all.slice(1).every((d, i) => d.at - all[i].at < 101), `${name}: a picture was held back while the rate was counted`);
+}
+pass('a screen that drops to a whole fraction of its rate keeps its size, with even draws and true time', { pairs: ratios.length });
+for (const [hz, to] of [[90, 45], [144, 72], [144, 48], [120, 40], [80, 40]]) {
+  assert(live({ parts: [{ hz, seconds: 2 }, { hz: to, seconds: 12, ms: 40 }] }).sizes.size < 1.5, `${hz} to ${to}: 40 ms of work is too much, not a slower screen`);
+  assert(live({ parts: [{ hz, seconds: 2, read: null }, { hz: to, seconds: 12, read: null }] }).sizes.size < 1.5, `${hz} to ${to}: with nothing read, late draws decide`);
+}
+pass('the same gaps from too much work, or with nothing read, still bring the size down');
+{ // Something beside the picture holds the page up: the readings are low, the gaps uneven, and draws come late.
+  assert(live({ parts: [{ hz: 90, seconds: 2 }, { hz: 45, seconds: 20, uneven: true }] }).sizes.size < 1.5); pass('low readings alone are no proof of room');
+}
+for (const seconds of [.3, .7]) { const { pace, sizes, from } = live({ parts: [{ hz: 90, seconds: 6 }, { hz: 45, seconds }, { hz: 90, seconds: 10 }] }); assert(Math.abs(1 / pace.refresh - 90) < 1); assert.equal(sizes.size, 1.5); assert(from(8 + seconds).every((d) => !d.late)); }
+{ const { pace, sizes } = live({ parts: [{ hz: 90, seconds: 4 }, { hz: 45, seconds: 20 }, { hz: 90, seconds: 20 }] }); assert(Math.abs(1 / pace.refresh - 90) < 1, `${1 / pace.refresh}`); assert.equal(sizes.size, 1.5); }
+pass('a few slow frames are no new rate, and a screen that speeds up again is noticed');

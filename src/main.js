@@ -13,7 +13,7 @@ import { Audio } from './audio.js';
 import { Engagement } from './engagement.js';
 import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
-import { Pace, Sizes, WorkClock } from './pace.js';
+import { DeskSizes, Pace, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
@@ -56,7 +56,8 @@ const { renderer } = view;
 const basePixelRatio = () => Math.min(devicePixelRatio, view.mostRatio);
 // A phone whose view asks for it paces frames and sizes them according to measured work (pace.js).
 const pace = view.paced ? new Pace({ cap: query.get('pace') !== 'off' }) : null;
-const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get('size')) || null }) : null;
+const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get('size')) || null })
+  : view.sized ? new DeskSizes({ most: basePixelRatio(), least: view.leastRatio, hold: Number(query.get('size')) || null }) : null;
 const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
 let pixelRatio = sizes ? sizes.size : basePixelRatio();
 const fit = () => view.resize(innerWidth, innerHeight, pixelRatio);
@@ -73,7 +74,8 @@ const gauge = (fraction, text) => window.RANGE_GAUGE?.(fraction, text);
 const chase = new ChaseCamera(innerWidth / innerHeight);
 const camera = chase.camera;
 const [startLoad, built, warm] = view.progress || [.5, .86, .88];
-await view.load({ camera, report: (fraction, text) => gauge(startLoad + (built - startLoad) * fraction, text) });
+const loading = view.load({ camera, report: (fraction, text) => gauge(startLoad + (built - startLoad) * fraction, text) });
+audio.open(); await loading;
 const { library, scene, aircraft } = view;
 const effects = new Effects(library, scene, view.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
 const engagement = new Engagement(library,scene,effects,aircraft,audio);
@@ -161,6 +163,7 @@ function adaptResolution(dt) {
 function start() {
   // ENTER lights only once the warm-up is done; Enter on the keyboard must not start sooner.
   if (running || $('start').disabled) return;
+  sizes?.again();
   running = true;
   input.running = true;
   $('intro').classList.add('hidden');
@@ -184,7 +187,7 @@ function launch() {
 let told = false;
 function reset() {
   told = false;
-  view.changed(true);
+  view.changed(true); sizes?.again();
   flight.reset();
   instructor.mode = 'assist';
   instructor.stallLatched = false;
@@ -420,7 +423,8 @@ window.addEventListener('resize', () => {
 
 // One frame of everything the loop does. The animation loop and renderOnce both come through
 // here, so a benchmark measures exactly what the game draws.
-function frame(dt, stepSim) {
+// With `rest`, a picture in which nothing has changed is left on the screen, and its clock stands still with it.
+function frame(dt, stepSim, rest = false) {
   if (touch) touch.update(dt, flight);
   const aim = input.aim(camera);
   const steer = (step) => { touch.steer(step, flight); if (aim.active) aim.direction = input.worldAim; };
@@ -439,10 +443,10 @@ function frame(dt, stepSim) {
 
   // Everything below draws, from where things are at this moment between two steps.
   sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
-  try { drawFrame(dt, stepSim, aim); } finally { sim.restore(flight); }
+  try { drawFrame(dt, stepSim, aim, rest); } finally { sim.restore(flight); }
 }
 
-function drawFrame(dt, stepSim, aim) {
+function drawFrame(dt, stepSim, aim, rest) {
   if (stepSim) effects.draw(dt, flight, camera, (1 - sim.blend) * STEP);
   // A pause or a lost view holds the picture still. Before the first click nothing steps either, but V still answers.
   chase.update(stepSim || !(input.paused || contextLost) ? dt : 0, flight, aim, running, false, input);
@@ -483,6 +487,7 @@ function drawFrame(dt, stepSim, aim) {
     hud.update(flight, camera, input, instructor, effects, hudOptions());
   }
 
+  if (rest && !stepSim && view.still({ camera, flight })) { elapsed -= dt; return; }
   view.draw({ dt, elapsed, flight, camera, stepped: stepSim, lag: (1 - sim.blend) * STEP, hitFlash: effects.hitFlash });
 }
 
@@ -503,8 +508,8 @@ function loop(now) {
   const dt = pace.next(now);
   if (dt) tick(now, dt);
 }
-// Coming back into view, a phone may have changed how often it refreshes its screen.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pace?.measure(); });
+// Coming back into view, a phone may have changed how often it refreshes its screen, and a picture left standing is drawn afresh.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { pace?.measure(); view.changed(); } });
 
 // One animation frame's work, apart from scheduling the next. Separate so tools/qa_black_frames.mjs
 // can drive the real per-frame order with synthetic timestamps: headless Chrome throttles
@@ -525,9 +530,10 @@ function tick(now, given = 0) {
   // one black frame every time the ratio stepped, which is what the random black flashes were.
   // The decision reads the previous frames' times, so the order changes nothing else.
   if (given && sizes) pace.budget(stepSim || input.devCamera, sizes, dt);
-  if (stepSim && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
+  if (stepSim && sizes && !pace) { if (!stressed && sizes.next(raw, view.arriving)) { pixelRatio = sizes.size; fit(); } }
+  else if (stepSim && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
   else if (stepSim) adaptResolution(dt);
-  try { frame(dt, stepSim); frameErrors = 0; }
+  try { frame(dt, stepSim, true); frameErrors = 0; }
   catch (error) {
     // Logged once, not sixty times a second; a run of failures says so on screen.
     if (frameErrors++ === 0) console.error(error);
@@ -700,7 +706,7 @@ function benchmark(frames = 240, dt = 1 / 60) {
 // Pixel ratio 2 with the post targets resized: four times the pixels, to see how much time is left over.
 function stress(on = true) {
   stressed = !!on;
-  pixelRatio = stressed ? 2 : basePixelRatio();
+  pixelRatio = stressed ? 2 : sizes ? sizes.size : basePixelRatio();
   fit();
   return renderer.getPixelRatio();
 }
@@ -761,6 +767,18 @@ function setAim(azimuth, elevation) {
   return direction;
 }
 
+// The blur, blending and shadows of the panels are drawn with shaders of the browser's own, which it builds when it first needs them,
+// and the picture waits behind that. They are drawn once here, too faint to see, so that ENTER finds them built.
+async function rehearseScreens() {
+  if (document.hidden) return;
+  const shown = [$('hud'), $('buttons'), touch && $('touch')].filter((e) => e?.classList.contains('hidden')); if (!shown.length) return;
+  for (const e of shown) { e.inert = true; e.style.opacity = '.004'; e.classList.remove('hidden'); }
+  const wake = () => new Promise((done) => { const go = () => { clearTimeout(late); done(performance.now()); }, late = setTimeout(go, 500); requestAnimationFrame(go); });
+  // Until a few frames in a row come at their usual pace again.
+  for (let last = await wake(), even = 0, n = 0; even < 4 && n < 60 && !document.hidden; n++) { const now = await wake(); even = now - last < 40 ? even + 1 : 0; last = now; }
+  for (const e of shown) { e.classList.add('hidden'); e.style.opacity = ''; e.inert = false; }
+}
+
 // ------------------------------------------------------------------------------- go
 
 // The window may have been resized or turned while the island was built, before the listener existed.
@@ -768,6 +786,7 @@ window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
 // The view gets everything ready to draw before ENTER lights. bootTimes keeps each phase's milliseconds.
 const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(warm + (.99 - warm) * fraction, text) });
+await rehearseScreens();
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.
 gauge(.99, 'PREPARING · FIRST FRAME');

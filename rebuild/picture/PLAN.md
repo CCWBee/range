@@ -968,3 +968,28 @@ Twelve faults came back from someone else playing both levels. All are fixed her
 - **The coaster and what is left of a vehicle** are made in code (`rebuild/game/shapes.js`), so they are not downloaded: `things.bin` went from 71 to 15 kB. The coaster keeps the length, beam and draught the simulation hits. The whole vehicle is still the old plain shape.
 - **No words of ours in what ships.** `tools/test_words.mjs` (chained) holds `src/`, `rebuild/` and both pages to no owner's name, tool, run, path of a document or dated decision.
 - `tools/qa_awkward.mjs` does by real input what the sortie does not: stops in the hit view, restarts with keys down, marks at three window sizes, taps and keys on the lost screen, and a crash on land and at sea.
+
+### The frame rate pass
+
+27 December 2026, against `a2ef09b`, one job on a GTX 1660 with the order reversed. Desktop paced at 60, phone level on the card's timer, middle of the frames in ms, mean of two rounds. Every pose, the 95ths, what was missed and what was not run: `docs/notes/frame-costs.md`, "The two streams joined".
+
+| | Desktop: target | Before | After | Phone level: target | Before | After |
+|---|---|---|---|---|---|---|
+| Take-off | 11 | 14.7 | 14.1, missed | 3.55 | 3.78 | 3.79, missed |
+| Landing | 11 | 13.0 | 12.0, missed | 3.55 | 2.97 | 2.95 |
+| Hard turn | 11 | 14.1 | 13.2, missed | 3.55 | 3.61 | 3.42 |
+| Coast low | 11 | 14.0 | 13.1, missed | 3.55 | 3.67 | 3.48 |
+| Over the town | 11 | 10.3 | 9.6 | 3.55 | 2.76 | 2.30 |
+| Beside a bank | 11 | 13.8 | 9.7 | 3.55 | 2.39 | 2.08 |
+| In cloud | 11 | 19.8 | 11.6, missed | 3.55 | 2.90 | 2.20 |
+| Longest stop, worst of four starts | 100 | 776 | 758, missed | 100 | 730 | 174, missed |
+| Memory on the card, MB | about 800 | 1,199 | 934, missed | 200 | 307 | 296, missed |
+| Litter, KB a frame | 40 | 355 | 138, missed | 40 | 417 | 123, missed |
+| KB before ENTER | 23,660 | 29,575 | 25,258, missed | 14,300 | 17,876 | 15,334, missed |
+
+Working choices of the agents, open to change:
+
+- **One cloud ray in four a frame, beside or inside a bank**, the rest kept from the frame before. A cut, a jump, a new size and a new context clear it, and the first frame after walks every ray. A pause keeps it.
+- **A desktop's picture gets smaller only when many frames are late and the work reads long.** Either alone is no proof: a late frame may be the browser's doing, and a reading holds the wait behind the frame before. A minute with next to none late earns a try at the size above.
+- **A picture that stands still is not drawn again**, so the sea and cloud stop once the start screen or a pause has settled.
+- **Tried and taken out**: rocks and ground tiles near ones first, no grass from 48 m up, a coarser or moving scatter for the kept cloud. Figures in the notes.

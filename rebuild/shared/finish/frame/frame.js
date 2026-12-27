@@ -91,7 +91,7 @@ export class Frame {
     if (on.temporal) { const [x, y] = this.shift = SHIFTS[this.count % SHIFTS.length]; P[8] += 2 * x / this.size.x; P[9] += 2 * y / this.size.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     now.lens.set(P[0], P[5], P[8], P[9]); now.step.multiplyMatrices(was.view, camera.matrixWorld);
     u.f_view.value = camera.matrixWorldInverse; u.turn.value = on.temporal ? this.count % 64 : 0;
-    const view = Object.assign(this.view, { camera, dt, clock, colour: made.scene.texture, depth: made.distance.texture, solid: made.depth, sky: this.far });
+    const view = Object.assign(this.view, { camera, dt, clock, colour: made.scene.texture, depth: made.distance.texture, solid: made.depth, sky: this.far, fresh: this.fresh, all: this.all });
     try {
       r.autoClear = false;
       // 1. Everything solid, in one go, since a target with several samples keeps nothing between two.
