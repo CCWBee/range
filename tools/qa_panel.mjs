@@ -165,7 +165,12 @@ async function controls(page) {
   if (phone) { await page.at(page.width / 2, page.height * .22); await page.until(`!range.paused&&${state}===''`, 'a tap does not resume'); }
   else { await page.press('resume'); await page.until('!range.paused&&!!document.pointerLockElement', 'RESUME does not take the controls'); await page.run('document.exitPointerLock()'); await page.until('range.paused', 'giving up the pointer does not pause'); }
   if (phone) { // A tilt to the right banks to the right, and the caps answer a finger.
-    await put(page, 'sky'); await page.run('hold(false);range.touch.recentre();range.touch.simulate(0,-50);range.touch.simulate(20,-50)'); await sleep(900); const bank = await page.run('({azimuth:range.touch.azimuth,right:range.flight.basis().right.y})'); report.checks.tilt = bank; console.log('  tilt', JSON.stringify(bank)); assert(Math.abs(bank.azimuth) > .1 && Math.abs(bank.right) > .1, 'a tilt does not bank the aircraft');
+    // Each way is given the same time by the game's own clock, and judged by how far the wings went from where they began.
+    report.checks.tilt = {}; for (const [way, beta] of [['right', 20], ['left', -20]]) {
+      await put(page, 'sky'); const look = '({azimuth:range.touch.azimuth,wing:range.flight.basis().right.y,time:range.engagement.elapsed})', was = await page.run(look); await page.run(`hold(false);range.touch.recentre();range.touch.simulate(0,-50);range.touch.simulate(${beta},-50)`);
+      await page.until(`range.engagement.elapsed>=${was.time}+.9`, `nine tenths of a second of the game did not pass in 20 with a tilt to the ${way}`, 20); const now = await page.run(look), sign = beta > 0 ? 1 : -1, banked = sign * (was.wing - now.wing); report.checks.tilt[way] = { was, now, banked }; console.log('  tilt', way, JSON.stringify(report.checks.tilt[way]));
+      assert(sign * now.azimuth > .1 && banked > .1, `a tilt to the ${way} does not bank the aircraft that way`);
+    }
     await page.run('range.touch.sensors=false;range.touch.sample=null'); const shots = await page.run('range.flight.rounds'), g = await page.box('gunButton'); await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g.x + 30, y: g.y + 30 }] }); await sleep(500); await cell(page, 'firing'); await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); assert(await page.run('range.flight.rounds') < shots, 'the gun cap does not fire'); await page.run('hold(false)');
     await page.press('pauseTouch'); await page.until('range.paused', 'PAUSE does not pause');
   }
