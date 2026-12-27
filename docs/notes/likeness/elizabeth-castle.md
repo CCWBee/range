@@ -95,8 +95,7 @@ Done: the keep in two steps running east from the round tower, on rock and grass
 the bulky north bastion with its ring and flagstaff; domed sentry boxes; the gabled turret on the west wall; the Hermitage as a steep rock with the chapel on its shoulder, stair, blockhouse, broad deck, rails and
 striped end. All the skyline is in the middle and far levels.
 
-Still different: the Hermitage rock is less steep than in `h12`; its height was raised above the earlier estimate because people in `h12` give about 17 m from the
-deck to the chapel's ridge, and the two pictures from afar give less. The walls are patched in three tones without the lichen and white streaks of life. Broken wall tops on the keep are few and plain. The drawn ground still shows a green apron where
+Still different: the Hermitage rock is less steep than in `h12`; its crown was raised to 17.6 m because, scaled by the people in `h12`, the chapel's ridge could stand well over the 12.7 m above the deck that ours has. That scale is loose, and the two pictures from afar give less. The walls are patched in three tones without the lichen and white streaks of life. Broken wall tops on the keep are few and plain. The drawn ground still shows a green apron where
 the photographs show reef and shingle.
 
 Weight, near / middle / far triangles and packed KB on desktop / phone: castle 6,082 / 2,848 / 2,253 and 108.2 / 43.3 before, 7,533 / 3,650 / 2,850 and 149.2 / 60.0 now; Hermitage 1,178 / 232 / 232 and 16.3 / 3.4 before, 1,999 / 420 / 416 and 27.0 / 6.4 now.

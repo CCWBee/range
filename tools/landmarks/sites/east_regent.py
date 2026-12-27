@@ -268,8 +268,11 @@ def build():
         t = (b - a) / np.hypot(*(b - a))
         m, n = (a + b) / 2, np.array([t[1], -t[0]])
         n = -n if main.contains(Point(*(m + n * 2))) else n
-        e = m + n * 11
-        s.flood((e[0], max(42., s.land(*e)[1] + 1.5), e[1]), (m[0], 48., m[1]), 1500, 72)
+        # Aimed at the upper wall, in a beam narrow enough to leave the rock beside the lamp dark.
+        e = m + n * 13
+        if min(main.distance(Point(*e)), tail.distance(Point(*e))) < 8:                # in a corner it would burn the wall beside it
+            continue
+        s.flood((e[0], max(43., s.land(*e)[1] + 1.5, bank(*e)[0] + 3), e[1]), (m[0], 50., m[1]), 2000, 40)
     for k in range(6):
         a = k * math.tau / 6
         s.flood((c[0] + 31 * math.cos(a), DECK + 11., c[1] + 31 * math.sin(a)), (c[0] + 11 * math.cos(a), DECK + 15, c[1] + 11 * math.sin(a)), 300, 70)
