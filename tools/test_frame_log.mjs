@@ -1,0 +1,119 @@
+// The sums of tools/frame_log.mjs on made-up frames. Each sum is then broken on purpose, in a copy, and the same tests must fail on it.
+// Run: node tools/test_frame_log.mjs (chained from test_flight.mjs).
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as real from './frame_log.mjs';
+
+const SIXTIETH = 1000 / 60;
+// A made-up run: each frame is [gap, { phase, flags, scale, every }]. The clock runs on by the gaps.
+function made(sums, frames, rest = {}) {
+  const columns = { t: [], gap: [], scale: [], phase: [], flags: [], every: [] }; let t = 0;
+  for (const [gap, { phase = 'gun', flags = 0, scale = 1, every = 1 } = {}] of frames) {
+    t += gap; columns.t.push(t); columns.gap.push(gap); columns.scale.push(scale); columns.phase.push(sums.PHASES.indexOf(phase)); columns.flags.push(flags); columns.every.push(every);
+  }
+  return { version: 'new', pair: 1, start: 'cold', tier: 'desktop', card: 'ANGLE (Maker, Card Nine Direct3D11 vs_5_0, D3D11)', refresh: SIXTIETH, uses: {}, events: [], frames: columns, ...rest };
+}
+const even = (n, gap = SIXTIETH, of = {}) => Array.from({ length: n }, () => [gap, of]);
+const row = (sums, runs, name) => sums.rowsOf(runs).find((r) => r.name === name);
+const close = (a, b, say) => assert(Math.abs(a - b) < 1e-6, `${say}: ${a} is not ${b}`);
+
+const TESTS = {
+  'jitter alone gives no excess'(sums) {
+    const gaps = Array.from({ length: 600 }, (_, i) => SIXTIETH + [-4, 0, 4, 8, -8][i % 5]), r = row(sums, [made(sums, gaps.map((g) => [g]))], 'gun');
+    assert.equal(r.excess, 0); assert.equal(r.perMinute, 0); assert(r.worst > 24);
+  },
+  'a single 800 ms stop is one worst frame and its own length of excess'(sums) {
+    const frames = even(599); frames.splice(300, 0, [800, {}]);
+    const r = row(sums, [made(sums, frames)], 'gun');
+    close(r.worst, 800, 'worst'); close(r.excess, 800 - SIXTIETH, 'excess'); close(r.perMinute, (800 - SIXTIETH) * 60000 / (599 * SIXTIETH + 800), 'a minute');
+    assert.deepEqual([r.over22, r.over33, r.over50, r.over100], [1, 1, 1, 1]); close(r.p99, SIXTIETH, 'the 99th');
+  },
+  'the percentiles are times that were seen'(sums) {
+    const frames = Array.from({ length: 400 }, (_, i) => [i + 1]), r = row(sums, [made(sums, frames)], 'gun');
+    assert.deepEqual([r.p50, r.p75, r.p95, r.p99, r.worst, r.frames], [200, 300, 380, 396, 400, 400]);
+    assert.deepEqual([r.over22, r.over33, r.over50, r.over100], [378, 367, 350, 300]);
+  },
+  'under 300 frames there is no 99th percentile, and the five longest stand in its place'(sums) {
+    const r = row(sums, [made(sums, Array.from({ length: 120 }, (_, i) => [i + 1]))], 'gun');
+    assert.equal(r.p99, null); assert.deepEqual(r.longest, [120, 119, 118, 117, 116]); assert.equal(r.frames, 120);
+    const full = row(sums, [made(sums, even(300))], 'gun'); assert.notEqual(full.p99, null); assert.equal(full.longest, null);
+    assert.match(sums.tables([made(sums, even(120, 20))]).join('\n'), /120 frames, five longest: 20\.0 20\.0 20\.0 20\.0 20\.0/);
+  },
+  'paused, hidden and lost frames change nothing'(sums) {
+    const frames = even(400, SIXTIETH, {}), noisy = [...frames];
+    for (const flags of [sums.FLAG.paused, sums.FLAG.hidden, sums.FLAG.lost]) noisy.splice(100, 0, [5000, { flags }], [5000, { flags: flags | sums.FLAG.view }]);
+    assert.deepEqual(sums.rowsOf([made(sums, noisy)]), sums.rowsOf([made(sums, frames)]));
+  },
+  'a phone drawing evenly every 33.3 ms loses nothing'(sums) {
+    const r = row(sums, [made(sums, even(400, 2 * SIXTIETH, { every: 2 }), { tier: 'phone' })], 'gun');
+    assert.equal(r.excess, 0); close(r.budget, 2 * SIXTIETH, 'budget');
+    // The same frames where one refresh was meant have lost half their time.
+    close(row(sums, [made(sums, even(400, 2 * SIXTIETH))], 'gun').excess, 400 * SIXTIETH, 'one refresh meant');
+  },
+  'two versions at different scales give no verdict'(sums) {
+    const at = (version, pair, scale, gap) => made(sums, even(400, gap, { scale }), { version, pair });
+    const apart = sums.compare([at('old', 1, 1, 20), at('old', 2, 1, 20)], [at('new', 1, .9, 17), at('new', 2, .9, 17)]).find((r) => r.name === 'gun');
+    assert.equal(apart.like, false); assert.equal(apart.verdict, null);
+    assert.match(sums.tables([at('old', 1, 1, 20), at('new', 1, .9, 17)]).join('\n'), /gun\n.*\n.*\n\s+NOT LIKE FOR LIKE/);
+    const near = sums.compare([at('old', 1, 1, 20), at('old', 2, 1, 20)], [at('new', 1, .99, 17), at('new', 2, .99, 17)]).find((r) => r.name === 'gun');
+    assert.equal(near.like, true); assert.equal(near.pairs, 2); assert.equal(near.verdict.p99, 'new lower in every pair');
+  },
+  'a lead needs every pair to lean the same way'(sums) {
+    const at = (version, pair, gap) => made(sums, even(100, gap), { version, pair });
+    const row = sums.compare([at('old', 1, 30), at('old', 2, 30)], [at('new', 1, 40), at('new', 2, 20)]).find((r) => r.name === 'gun');
+    assert.equal(row.verdict.p75, 'mixed'); assert.equal(row.verdict.worst, 'mixed'); assert.equal(row.verdict.perMinute, 'mixed'); assert.equal(row.verdict.p99, undefined);
+  },
+  'the two seconds after a first use are their own row, beside the rest'(sums) {
+    // A second of climbing, then the gun: 100 ms frames for three seconds, the first use one second in.
+    const frames = [...even(10, 100, { phase: 'climb' }), ...even(30, 100)], run = made(sums, frames, { uses: { gun: 1050 } });
+    assert.equal(row(sums, [run], 'gun · first use').frames, 20); assert.equal(row(sums, [run], 'gun · rest').frames, 10);
+    assert.equal(row(sums, [run], 'gun').frames, 30); assert.equal(row(sums, [run], 'climb').frames, 10);
+  },
+  'explosions: the first apart from the later ones'(sums) {
+    const run = made(sums, even(100, 100), { uses: { explosion: [50, 5050] } });
+    assert.equal(row(sums, [run], 'explosion · first use').frames, 20); assert.equal(row(sums, [run], 'explosion · rest').frames, 20);
+  },
+  'weapon view, look back and turn are cut from every stage and stay in their stages'(sums) {
+    const { view, back, turn } = sums.FLAG;
+    const run = made(sums, [...even(5, 20, { phase: 'climb', flags: back }), ...even(3, 20, { phase: 'bomb', flags: view }), ...even(2, 20, { phase: 'missile', flags: view | turn }), ...even(4, 20, { phase: 'landing', flags: turn })]);
+    for (const [name, frames] of [['climb', 5], ['bomb', 3], ['missile', 2], ['landing', 4], ['weapon view', 5], ['look back', 5], ['turn', 6]]) assert.equal(row(sums, [run], name).frames, frames, name);
+  },
+  'the scale is weighted by time'(sums) {
+    close(row(sums, [made(sums, [[10, { scale: 1 }], [30, { scale: .8 }]])], 'gun').scale, .85, 'scale');
+  },
+  'every line of a phone level, and of a watched run, says so'(sums) {
+    const phone = sums.tables([made(sums, even(10), { tier: 'phone' })]).filter(Boolean);
+    assert(phone.every((l) => l.endsWith(' · phone level on Card Nine, not a phone')), phone.join('\n'));
+    const watched = made(sums, [...even(10), [500, {}]], { why: true, events: [{ at: 300, ms: 400, what: 'long task' }] }), lines = sums.tables([watched]).filter(Boolean);
+    assert(lines.every((l) => l.endsWith(' · NOT A TIMING'))); assert.match(lines.join('\n'), /500\.0 ms ending {4}0\.67 s, gun: long task 400 ms/);
+  },
+};
+
+for (const [name, test] of Object.entries(TESTS)) { test(real); console.log('PASS', name); }
+
+// One line of the sums spoiled at a time. Each spoiled copy must fail the test named for it.
+const BREAKS = [
+  ['jitter alone gives no excess', 'FULL = 1.5,', 'FULL = 1,'],
+  ['a single 800 ms stop is one worst frame and its own length of excess', 'excess += gap - budget;', 'excess += gap;'],
+  ['the percentiles are times that were seen', 'sorted.length - 1e-9) - 1)', 'sorted.length - 1e-9))'],
+  ['under 300 frames there is no 99th percentile, and the five longest stand in its place', 'FEW = 300,', 'FEW = 100,'],
+  ['paused, hidden and lost frames change nothing', 'const OUT = FLAG.paused | FLAG.hidden | FLAG.lost;', 'const OUT = 0;'],
+  ['a phone drawing evenly every 33.3 ms loses nothing', 'run.frames.every[i] * run.refresh', 'run.refresh'],
+  ['two versions at different scales give no verdict', 'SCALE_APART = .02;', 'SCALE_APART = 9;'],
+  ['a lead needs every pair to lean the same way', "differences.every((d) => d < 0)) return", "differences.some((d) => d < 0)) return"],
+  ['the two seconds after a first use are their own row, beside the rest', 'FIRST = 2000,', 'FIRST = 3000,'],
+  ['weapon view, look back and turn are cut from every stage and stay in their stages', 'CUT[name] ? run.frames.flags[i] & CUT[name] :', ''],
+  ['the scale is weighted by time', 'scaled += scales[i] * gap;', 'scaled += scales[i] * time / (i + 1);'],
+];
+const source = readFileSync(new URL('./frame_log.mjs', import.meta.url), 'utf8'), folder = mkdtempSync(path.join(tmpdir(), 'sums-'));
+for (const [k, [name, line, spoiled]] of BREAKS.entries()) {
+  assert(source.includes(line), `there is no line to break for: ${name}`);
+  const file = path.join(folder, `broken-${k}.mjs`); writeFileSync(file, source.replace(line, () => spoiled));
+  const broken = await import(pathToFileURL(file).href);
+  assert.throws(() => TESTS[name](broken), assert.AssertionError, `a broken sum went unnoticed: ${name}`);
+  console.log('PASS fails when broken:', name);
+}
+rmSync(folder, { recursive: true, force: true });

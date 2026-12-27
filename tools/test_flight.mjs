@@ -524,4 +524,5 @@ await import('./test_sortie.mjs');
 await import('./test_landmarks.mjs');
 await import('./test_pavement.mjs');
 await import('./test_loading.mjs');
+await import('./test_frame_log.mjs');
 await import('./test_words.mjs');
