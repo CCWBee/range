@@ -85,6 +85,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   const level = asked || TIER.level, plainly = level === 'off', shade = new Shade({ level: plainly || !renderer.extensions.has('EXT_color_buffer_float') ? 'off' : level });
   Object.assign(shared, light.uniforms); textures.push(['light', light.bytes]);
   Object.assign(sets, { glsl: ground.glsl, uniforms: ground.uniforms }); textures.push(['surface sets', ground.bytes]);
+  // The ground's shader takes the longest of all to build and is on no tile yet, so it is begun as soon as it can be written.
+  const overlaps = renderer.extensions.has('KHR_parallel_shader_compile'); if (overlaps) renderer.compile(new THREE.Mesh(new THREE.BufferGeometry(), land.stuff()), camera, scene);
   const finish = plainly ? new PlainFrame(renderer) : new Frame(renderer, { level, look: { from: .75, strength: .3 }, sky: { code: `${LIGHT}\nvec3 frameSky(vec3 n,vec3 d,float r,float foot){return daySeen(n,d,r,foot);}`, uniforms: light.uniforms } });
   // Towards the middle of the bright quarter beyond the runway.
   shade.opening.set(Math.sin(rad(28)), .14, -Math.cos(rad(28)));
@@ -145,9 +147,16 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     } finally { renderer.setRenderTarget(target); }
   }
   const enlist = () => { for (const s of [scene, aloft, points]) s.traverse((o) => { if ((o.isMesh || o.isPoints) && o.parent !== land.group) queue.push(o); }); };
+  // Shaders are started all together, for the driver to build side by side, and none is used until all are ready: asking for one
+  // that is not holds the page until it is. Where the browser cannot say, they are built one by one as they are first drawn.
+  function start() { if (overlaps) for (const s of [clouds.stage, clouds.over, scene, aloft, points, finish.movers, finish.mirrors]) if (s) renderer.compile(s, camera); }
+  async function allBuilt(stop, tell) {
+    if (overlaps) for (let left; performance.now() < stop && (left = renderer.info.programs.filter((p) => !p.isReady()).length); tell(1 - left / renderer.info.programs.length)) { land.update(camera, renderer, 6); paving.update(camera, renderer, 4); await new Promise((r) => setTimeout(r, 12)); }
+  }
   async function settle(limit = 90000, report = null) {
     const stop = performance.now() + limit, total = queue.length; camera.updateMatrixWorld();
     let last = -1;
+    if (total) { start(); await allBuilt(Math.min(stop, performance.now() + 30000), (k) => { if (report && .3 * k > last) report(last = .3 * k); }); }
     while (performance.now() < stop) {
       land.update(camera, renderer, 6); paving.update(camera, renderer, 4); ready(64);
       if (land.settled && paving.settled && complete && !queue.length) {
@@ -220,10 +229,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
   async function rest(report) {
     const townReady = loadTown(data, town, TIER.town);
-    // Let the driver build the sky and the airfield while the town arrives.
-    if (renderer.extensions.has('KHR_parallel_shader_compile')) {
-      for (const s of [clouds.stage, clouds.over, scene, aloft, points]) renderer.compile(s, camera);
-    }
+    // Let the driver build the ground, the sky and the airfield while the town arrives.
+    start();
     const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
     const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([
       townReady, loadLandmarks(data, { phone }), binary('plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
@@ -242,7 +249,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
     // These move inside their own shaders, so while the camera stands still the frame has to be told.
     if (!plainly) for (const mesh of [boats.mesh, cars.body, sea]) finish.add(mesh, { stirs: true });
-    enlist(); complete = true;
+    start(); enlist(); complete = true;
   }
 
   // ---- a lost graphics card --------------------------------------------------------------------------

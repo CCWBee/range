@@ -255,6 +255,9 @@ export class Land {
     this.active--;
   }
 
+  // Only the uniforms differ between tiles, so they share one program.
+  stuff(map = null, place = new THREE.Vector3()) { return material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: place } } }); }
+
   finish({ tile, h, image, L }, renderer) {
     const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j);
     const face = L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough, k = this.spare.findIndex((m) => m.geometry.index === face);
@@ -268,8 +271,7 @@ export class Land {
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; this.send(map, image, renderer);
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
-    // Only the uniforms differ between tiles, so they share one program.
-    const m = material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const m = this.stuff(map, new THREE.Vector3(x, z, s));
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }
