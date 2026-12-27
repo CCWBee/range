@@ -2,6 +2,15 @@
 
 ## Where it stands
 
+### For the integration lead · 27 December 2026
+
+Review leads for the join of `perf/load` and `perf/frame`. The measurements below are from separate branches on a GTX 1660. Repeat only the comparisons affected by the join. Do not add the savings together.
+
+- Phone preset, `camera/out/logs/gc-phone.log`, new, old, old, new. Temporary allocations fell from 295 to 123 KB per frame. Ready took 20.534 and 18.425 seconds against 18.921 and 19.178. The worst waits fell, but the page still takes about as long to start. Trace the last required upload, shader and first playable frame together. The 21 surface files total 2.83 MB. Test deferring only those proved unused on the runway, with a cold turn towards town, a restart and a context restore as controls. Do not advance the gauge before usable work completes.
+- Memory still peaks at 293 MB on the phone preset. Inspect the lifetime of the multisampled scene, sharp sky reflection map and jet paint first. Keep the existing image as the control, especially the horizon, low sun, canopy and hit camera. Compare the joined timing at fixed drawing size, then with adaptive size, and check a sustained flight on a physical phone. Avoid trading resolution for an apparent frame gain.
+- The earlier `play2` chain returned success despite failed stages. `play3` crashed at nearly the same runway position on both builds. Later separate flights passed. Keep individual exit codes and capture speed, simulated time, touch state and crash reason before blaming gear or physics. In `tools/qa_panel.mjs` the tilt check after 900 ms tests magnitude only. Compare signed change from the initial bank after equal simulated time with opposite tilts and a wall timeout. The slow runner saw 0.089 against a 0.1 threshold. Do not relax it on this evidence.
+- Check the joined cloud history across a camera cut, pause, restart, resize and a restored graphics context. Compare moving edges and the first frame after each change. A context loss on both builds invalidates that comparison.
+
 ### Mobile pacing and loading · perf/rebuilt-flight
 
 Three independent commits on `a2ef09b`. `7dda248` sizes buffers by rock type and skips distant blocks. `fcfa24d` reports completed work on the loading gauge. `d98d29f` uses measured spare time to try a faster whole-refresh cadence at full size. The last change goes back to the normal cadence on missed frames before lowering resolution. Menus and pauses aim for 15 draws a second. The existing `?pace=off` remains available.
