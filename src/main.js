@@ -760,6 +760,18 @@ function setAim(azimuth, elevation) {
   return direction;
 }
 
+// The blur, blending and shadows of the panels are drawn with shaders of the browser's own, which it builds when it first needs them,
+// and the picture waits behind that. They are drawn once here, too faint to see, so that ENTER finds them built.
+async function rehearseScreens() {
+  if (document.hidden) return;
+  const shown = [$('hud'), $('buttons'), touch && $('touch')].filter((e) => e?.classList.contains('hidden')); if (!shown.length) return;
+  for (const e of shown) { e.inert = true; e.style.opacity = '.004'; e.classList.remove('hidden'); }
+  const wake = () => new Promise((done) => { const go = () => { clearTimeout(late); done(performance.now()); }, late = setTimeout(go, 500); requestAnimationFrame(go); });
+  // Until a few frames in a row come at their usual pace again.
+  for (let last = await wake(), even = 0, n = 0; even < 4 && n < 60 && !document.hidden; n++) { const now = await wake(); even = now - last < 40 ? even + 1 : 0; last = now; }
+  for (const e of shown) { e.classList.add('hidden'); e.style.opacity = ''; e.inert = false; }
+}
+
 // ------------------------------------------------------------------------------- go
 
 // The window may have been resized or turned while the island was built, before the listener existed.
@@ -767,6 +779,7 @@ window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
 // The view gets everything ready to draw before ENTER lights. bootTimes keeps each phase's milliseconds.
 const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(warm + (.99 - warm) * fraction, text) });
+await rehearseScreens();
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.
 gauge(.99, 'PREPARING · FIRST FRAME');
