@@ -461,6 +461,7 @@ no pill labels, no decorative dots, no emoji icons.
 - A stop of half a second or more in the first second after ENTER, with no call to the graphics card to blame: it is the browser's own work. Two causes, each seen in every traced start: `new AudioContext`, which waits for the browser to start its
   sound service (now made while loading, in `Audio.open`, and only resumed at ENTER), and the shaders the browser builds for the panels' blur, blending and shadow when they first show (now drawn once while loading, in `rehearseScreens`).
   The check is `node tools/probe_takeoff.mjs --runs trace`, which names what every process was doing; anything new that a panel wears must be in what `rehearseScreens` shows.
+  A shorter stop about every 590 ms is not the game's: an empty page in the same headless browser has it too.
 - Asking the card anything while it is busy (`isTexture`, `getError`, a read back) waits for everything sent before it: up to 800 ms on an integrated chip. Late work asks the page's own record of a lost context instead.
 - A shader's list of vectors handed over as `Vector3` objects makes text of its first element at every draw in three.js r160, which is litter. Give it one flat `Float32Array`.
 - Coarse blocks turned tarmac the colour of soil and showed in soft tones on the desktop, so it uses the fine kind. Never pack `shore_near`: it holds distances, not a picture.

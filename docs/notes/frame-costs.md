@@ -437,25 +437,33 @@ Litter was taken on an integrated Iris Xe, old, new, new, old. Desktop: 202 and 
 
 With nothing open but a hidden page the card takes 9.9 to 10 W.
 
+The desktop table was taken at `08158f8`, before the three take-off commits below, so its "ENTER lights" does not hold what they add to the wait (not timed on their own); the phone level's was taken with them.
+
 ### The first take-off, again
 
-Three causes, by the browser's own record of a start:
+What held the page, by the browser's own record of a start:
 
-1. `new AudioContext` at ENTER held the page 60 to 110 ms on the GTX 1660's machine and 430 to 670 ms on the laptop, in every start of both versions. It is made while loading now.
-2. On the phone level the browser then built its own shaders for the blur, blending and shadow of the panels, and the picture waited behind it: .28 to .47 s on the GTX 1660, .8 to 1.2 s on the laptop, in every start. No call of the page's was slow, which is why it had no name before. The panels are drawn once while loading.
-3. Late paint sent whole held the page 150 to 660 ms on integrated chips. It goes up in strips.
+1. `new AudioContext` at ENTER: 60 to 110 ms on the GTX 1660's machine and 430 to 670 ms on the laptop, in every start but a few that were already warm. It is made while loading now (`c2d1ebc`).
+2. On the phone level the browser then built its own shaders for the blur, blending and shadow of the panels, and the picture waited behind it. No call of the page's was slow, which is why it had no name before. The panels are drawn once while loading (`6d633a6`).
+3. Late paint sent whole, on integrated chips. It goes up in strips (`7baa954`).
 
-Longest stop of each start, ms, four starts of each version in one job, order reversed each time:
+Longest stop that began after ENTER, ms, each start of four in one job, order reversed each time:
 
 | | Before | After |
 |---|---|---|
-| Desktop, GTX 1660, traced | 567, 792, 541, 208 | 211, 204, 196, 215 |
-| Phone level, GTX 1660, traced | 329, 473, 301, 369 | 180, 748, 267, 174 |
-| Desktop, Iris Xe, not traced | 732, 602, 731, 661 | 371, 336, 343, 405 |
-| Phone level, Iris Xe, not traced | 880, 849, 835, 1157 | 127, 557, 172, 246 |
+| Phone level, GTX 1660, traced | 329, 473, 279, 349 | 180, 748, 198, 174 |
+| Desktop, GTX 1660, traced | 196, 213, 195, 208 | 211, 204, 196, 215: **no gain** |
+| Phone level, Iris Xe | 880, 849, 835, 1157 | 127, 557, 172, 246 |
+| Desktop, Iris Xe | 732, 602, 731, 661 | 371, 336, 343, 405 |
+| Phone level, Iris Xe, the panels' commit alone | 1130, 989, 824, 880 | 576, 200, 326, 400 |
+| Desktop, Iris Xe, the strips alone | 283, 270, 300, 281 | 236, 298, 299, 279: no gain |
 
-**The target of 100 ms is not met on either level.** What is left on the GTX 1660 is a stop of 130 to 215 ms about every 600 ms, in both versions, and in most of them no process of the browser is working: its own question to the driver for the
-screen's refresh does not come back until the stop is over. The 748 is the same thing, longer: the timers of three separate processes stood still together for 600 ms. That reads as the machine or its driver and not the page, but it was not proved.
+The strips stay for the time lost, not for the longest stop: stops over 100 ms came to 3.3, 5.6, 6.9 and 5.1 s of a start without them and 1.6, 4.0, 4.3 and 2.7 s with them.
+Three of the old desktop's traced starts on the GTX 1660 also had a stop of 541 to 792 ms that began up to .46 s before ENTER, with 60 to 110 of it the sound's context. The recorder is switched on at that moment, so the rest may be the recorder's.
+
+**The target of 100 ms is not met on either level.** What is left on the GTX 1660 is mostly a stop of 130 to 215 ms about every 600 ms, in both versions, in most of which no process of the browser is working: its own question to the driver for the
+screen's refresh does not come back until the stop is over. The start screen has the same beat, and so has an empty page in the same browser (laptop, stops of 60 to 82 ms, 590 ms apart or a multiple of it), so the beat is the browser's or the machine's and not the game's;
+why it is longer in flight is not known. The 748 was the machine: the timers of three separate processes stood still together for 600 ms.
 
 ## What was tried before
 
