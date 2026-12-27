@@ -66,13 +66,13 @@ export class Pilot {
     to.normalize(); const shot = s.v.clone().addScaledVector(s.nose, 1020).normalize(), off = to.clone().sub(shot); return { off: off.clone(), miss: off.length() * t.p.distanceTo(s.p), way: s.v.clone().normalize().add(off.multiplyScalar(1.15)) };
   }
   async gun(name, { passes = 12, picture } = {}) {
-    let passed = 0, first, fired = null, spent = false, drawn = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
+    let passed = 0, first, fired = null, spent = false, drawn = 0, asked = 0, last = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
     for (let k = 0; k < passes; k++) {
       await this.lineUp(at, { far: at().air ? 2300 : 2700, high: at().air ? 160 : 420, speed: 200 }); first ??= at().hp; const lean = new THREE.Vector3(), reach = at().ship ? 1500 : at().air ? 900 : 1150, near = at().ship ? 520 : at().air ? 240 : 380;
       await this.until((s) => at().destroyed || s.p.distanceTo(at().p) < Math.min(reach * .8, near + s.speed * early(this.late)) || s.agl < 70 + Math.max(0, -s.v.y) * early(this.late), (s) => {
-        const { off, miss, way } = this.shotAt(s, at()); if (off.length() < .06) lean.addScaledVector(off, .09).clampLength(0, .05); way.add(lean); const open = s.p.distanceTo(at().p) < reach && miss < (at().ship ? 16 : 7) && s.rounds > 0; this.pull = open; if (open) fired ??= s.rounds; spent ||= s.rounds < fired; return way;
+        const { off, miss, way } = this.shotAt(s, at()); if (off.length() < .06) lean.addScaledVector(off, .09).clampLength(0, .05); way.add(lean); const open = s.p.distanceTo(at().p) < reach && miss < (at().ship ? 16 : 7) && s.rounds > 0; if (this.pull) asked += s.time - last; last = s.time; this.pull = open; if (open) fired ??= s.rounds; spent ||= s.rounds < fired; return way;
       }, `the gun run on ${name}`, { speed: 185, low: true, seconds: 40 }).catch(async (e) => { this.pull = false; await this.c.trigger(false); throw e; });
-      await this.c.trigger(false); this.pull = false; drawn = Math.max(drawn, this.most || 0); passed++; if (at().destroyed || fired !== null && !spent) break;   // nor go on with a gun that fires nothing when asked
+      await this.c.trigger(false); this.pull = false; drawn = Math.max(drawn, this.most || 0); passed++; if (at().destroyed || asked > .5 && !spent) break;   // nor go on with a gun that fires nothing when asked for half a second
       await this.until((s) => s.v.y > 15, (s) => up(s.v, 20), 'pulling out', { speed: 260, low: true });
       if (this.s.rounds < 20) { this.pull = true; await this.until((s) => s.rounds === 0, (s) => up(s.v, 5), 'firing off the last rounds', { seconds: 5 }); this.pull = false; await this.c.trigger(false); await this.until((s) => s.rounds > 0, (s) => up(s.v, 5), 'the gun reload', { seconds: 20 }); }
     }

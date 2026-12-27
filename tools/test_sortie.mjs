@@ -39,3 +39,9 @@ for (const phone of [false, true]) for (const name of ['vehicle', 'HIND']) for (
   await pilot.gun(name, { passes: 3 }); ends[`${phone ? 'phone' : 'desktop'} ${name} ${(wait / 30 + 1 / 15).toFixed(1)}`] = Math.round(pilot.s.agl);
 }
 console.log('PASS read as seldom as every second of the game, no gun run ends in the ground', JSON.stringify(ends));
+
+for (const [wait, dead] of [[2, false], [10, false], [2, true], [10, true]]) {
+  let gun; const cockpit = await dryCockpit(snapshot, { wait }), pilot = new Pilot(cockpit, { check: (name, ok, data) => { if (/^gun on/.test(name)) gun = { ok, passes: data.passes }; } }); if (dead) cockpit.trigger = async () => {};
+  await pilot.takeOff(); await pilot.gun('vehicle'); assert.equal(gun.ok, !dead, `a ${dead ? 'dead' : 'good'} gun read ${wait} frames late: ${JSON.stringify(gun)}`); if (dead) assert(gun.passes < 12, 'a dead gun is given up on');
+}
+console.log('PASS a gun asked to fire for less than half a second is not taken for a dead one, and a dead one still fails');
