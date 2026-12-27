@@ -47,7 +47,7 @@ export function watch() {
 }
 
 // ---- in the page ----
-const POSES = { climb: { at: [11.3, 62, -2100], heading: 1, pitch: 10, bank: 0, speed: 125, gear: 0, power: 1.12, swing: 0 }, takeoff: 'takeoff', landing: 'landing', turn: { at: [2300, 40, 2900], heading: -46, pitch: 6, bank: -65, speed: 180, gear: 0, power: 1.12, swing: 0 }, 'coast-low': 'coast-low', 'in-cloud': { at: [-900, 890, 8540], heading: 8, pitch: 2, bank: 0, speed: 200, gear: 0, power: 1.12, swing: 0 }, cloud: 'cloud',
+const POSES = { 'cloud-turn': { at: [-900, 890, 8540], heading: 8, pitch: 4, bank: -55, speed: 200, gear: 0, power: 1.12, swing: 0, turning: 14 }, climb: { at: [11.3, 62, -2100], heading: 1, pitch: 10, bank: 0, speed: 125, gear: 0, power: 1.12, swing: 0 }, takeoff: 'takeoff', landing: 'landing', turn: { at: [2300, 40, 2900], heading: -46, pitch: 6, bank: -65, speed: 180, gear: 0, power: 1.12, swing: 0 }, 'coast-low': 'coast-low', 'in-cloud': { at: [-900, 890, 8540], heading: 8, pitch: 2, bank: 0, speed: 200, gear: 0, power: 1.12, swing: 0 }, cloud: 'cloud',
   town: { at: [2500, 95, -4900], heading: 16, pitch: 0, bank: 0, speed: 180, gear: 0, power: .85, swing: 0 }, 'town-far': 'town-far', kill: 'kill', smoke: 'smoke' };
 // The last two are staged by the game's page alone (tools/game_costs.mjs).
 export const poses = Object.keys(POSES).slice(0, -2);
