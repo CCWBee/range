@@ -136,6 +136,10 @@ const card = (full) => (s) => full * (.15 + .85 * s * s), within = (from, to) =>
   }
   pass('a card truly behind settles at a smaller size, and a try that fails is short', seen);
 }
+for (const full of [130, 360]) { // A card so slow that every frame takes over a tenth of a second.
+  const { steps, frames, size } = trial({ seconds: 600, ms: card(full) }), end = frames.filter((f) => f.at > 300), mean = end.reduce((a, f) => a + f.gap, 0) / end.length;
+  assert(size === .75 && mean < .7 * full && steps.length <= 6, `${full} ms: ${JSON.stringify(steps)}`); pass('a card a very long way behind gets the smallest size', { full, mean });
+}
 { // The card is behind only for a while: the early try gives the size back after a short one, and the usual climb after the rest.
   const back = [], short = []; for (const full of [26, 32, 40]) for (let long = 4; long <= 60; long += 4) { const r = trial({ seconds: long + 200, seed: long, ms: (s, t) => (t > 20 && t < 20 + long ? card(full)(s) : light(s)) }); assert.equal(r.size, 1, `${full} ms for ${long} s: ${JSON.stringify(r.steps)}`); (long <= 8 ? short : back).push(Math.max(0, r.last - 20 - long)); }
   back.sort((a, b) => a - b); const middle = back[back.length >> 1]; assert(Math.max(...short) < 8, `back after ${short} s`); assert(middle < 35, `back after ${middle} s`); pass('a card behind only for a while gets its size back', { short: Math.max(...short), middle, longest: back.at(-1) });

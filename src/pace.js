@@ -165,7 +165,7 @@ export class DeskSizes extends Sizes {
 
   // `gap` is how long the frame before this one took, in seconds, and `arriving` says that files for the first minutes are still on their way.
   next(gap, arriving = false) {
-    gap = Math.min(gap, .1); this.opened += gap;
+    const whole = Math.min(gap, 1); gap = Math.min(gap, .1); this.opened += gap;
     if (this.opened < OPENING || (arriving && this.opened < LONGEST)) {
       const { trial } = this; this.trial = null; this.clear(); this.since = REST;
       if (!trial || trial.up || this.at === trial.from) return null;
@@ -173,7 +173,8 @@ export class DeskSizes extends Sizes {
     }
     if (!arriving) this.opened = LONGEST;
     this.since += gap; this.known -= gap; if (++this.drawn <= SETTLING) return null;
-    this.gaps.push(gap); if (this.gaps.length > DRAWS) this.gaps.shift();
+    // The gaps to compare are kept whole: on a card so slow that every frame takes over a tenth of a second, a cut one would hide what a smaller size gave.
+    this.gaps.push(whole); if (this.gaps.length > DRAWS) this.gaps.shift();
     if (this.trial) return this.judge(gap);
     const late = gap * 1000 > LATE; this.draws.push(late); if (this.draws.length > DRAWS) this.draws.shift();
     const read = this.works.length === READINGS, work = median(this.works), behind = this.draws.filter(Boolean).length, full = this.draws.length === DRAWS;
