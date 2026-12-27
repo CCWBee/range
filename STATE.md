@@ -4,13 +4,13 @@
 
 ### The frame rate pass, both streams joined · perf/frame
 
-27 December 2026. Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`. `perf/load` is merged in `2ce325d`; the last commits that change the game are `001369b` and `d58e4b6`. Not pushed. The full table of target, before and after, each point of the brief marked, and the jobs: `docs/notes/frame-costs.md`, "The two streams joined, against `a2ef09b`".
+27 December 2026. Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`. `perf/load` is merged in `2ce325d`; the last commits that change the game are `001369b` and `d58e4b6`. Not pushed. Five faults of an independent check were then put right in `a029c4f` and `0110464`. The figures and jobs: `docs/notes/frame-costs.md`, "After the independent check"; each point of the brief is marked in the section after it.
 
-- Desktop, GTX 1660, paced at 60: in cloud 19.8 to 11.6 ms, beside a bank 13.8 to 9.7, everything else .2 to 1.2 ms better. Memory 22% less, litter 60% less on the desktop and 70% on the phone level, bytes before ENTER 15% and 14% less, nothing drawn while paused.
+- Desktop, GTX 1660, paced at 60: in cloud 19.8 to 11.6 ms, beside a bank 13.8 to 9.7, everything else .2 to 1.2 ms better. Memory 22% less, litter 60% less on the desktop and 70% on the phone level, bytes before ENTER 11% and 12% less (15 and 14 until the smoke was loaded there again), nothing drawn while paused.
 - **Missed:** desktop 11 ms at take-off, landing, hard turn, coast low and in cloud, and 14 at the 95th at take-off; phone level 3.55 ms at take-off; the 100 ms stop, memory, litter and bytes on both levels.
-- **`qa_sortie --tier phone` fails one check of 64** on the GTX 1660: a stop of about 790 ms in the first take-off in two starts of three. `a2ef09b` does the same (601 and 286 ms). `probe_takeoff` does not show it on the new build (45, 174, 46, 44), so the next look is at what the two do differently in the first two seconds.
-- The desktop's drawing size used to fall to three quarters on a card that kept up; `d58e4b6` cures it by test. Waits for the GTX 1660: `node tools/qa_game.mjs --time --out DIR` must end at size 1. Three goes landed on another card.
-- In hand: the independent check's five findings (the size that did not come back, smoke missing after ENTER, stops of 600 ms on the phone level, land behind arriving late, softer cloud). Code and tests are in; jobs `fixT`, `fixU`, `fixS` and `fixC` are out, logs in `out/pf/`.
+- **A stop of 600 to 800 ms comes now and then on both levels**, in the first take-off or in flight, on `a2ef09b` as well; cause not found. The last `qa_sortie` passed on both levels on the GTX 1660 (174 and 209 ms), after one start in two or so had failed.
+- The desktop's drawing size holds full on the GTX 1660 and comes back about 41 s after a busy spell: `node tools/probe_size.mjs --out DIR --card "GTX 1660"`.
+- **For the owner's eye:** cloud is a little softer near a bank, for 4 to 8 ms a frame; and a look back in the first 6 s after ENTER shows coarse land, which only 3.2 MB more before ENTER would cure.
 - Outstanding besides: a real phone; start to first control, cold and again; the gauge after a refused file; the crash off the runway's end seen only on an Iris Xe; what each part of the take-off, landing and turn costs now.
 - Left to try: the desktop's stops of about 200 ms come mostly with the sound (a longer sound buffer, ten starts or more of each); fewer draws, for litter; the surface sets, for bytes.
 - Working choices of the agents, open to change: once the start screen or a pause has settled, its sea and cloud stand still; a desktop's picture shrinks only when many frames are late and the work reads long.
