@@ -5,6 +5,7 @@
 // script on its way to the page, to show that a check fails on a broken game.
 // `size` is the page's size in place of the usual one, `before` a script run ahead of the page's own, `flags` more switches for the browser and
 // `dropped` some to leave out; `p.browser` speaks to the browser and not to the page. With `card` it stops at once on any other graphics card.
+// `hear` is given everything the browser says.
 // `over` is a folder in the tree whose files are served in place of the ones of the same name, so that two versions are compared.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -16,7 +17,7 @@ import { gzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, size: asked = null, before = null, flags = [], dropped = [], card = null } = {}) {
+export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, hear = null, size: asked = null, before = null, flags = [], dropped = [], card = null } = {}) {
   const size = asked ? { dsf: 1, ...asked } : phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
   const server = createServer((q, r) => {
     let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) { p = old; swapped++; } if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
@@ -38,7 +39,7 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
   if (!address) throw new Error('no browser');
   const ws = new WebSocket(address); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; }); let id = 0, session; const pending = new Map();
   ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(`${m.error.message}${m.error.data ? `: ${m.error.data}` : ''}`)) : res(m.result); return; }
+    const m = JSON.parse(ev.data); hear?.(m); if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(`${m.error.message}${m.error.data ? `: ${m.error.data}` : ''}`)) : res(m.result); return; }
     if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 1500));
     if (m.method === 'Runtime.exceptionThrown') logs.push('error: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 1500));
     if (live && m.method === 'Log.entryAdded' && m.params.entry.level === 'error') logs.push('error: ' + m.params.entry.text + ' ' + (m.params.entry.url || ''));

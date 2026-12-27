@@ -90,25 +90,28 @@ const LEVELS = ['near', 'middle', 'far'];
 // Which of a model's parts another flies with: a wing takes its propellers along.
 export const stem = (name) => name.replace(/^(mid|far)_/, '');
 
-export async function loadEnemies(renderer, { phone = false, textures = [], base = new URL('../../assets/enemies/', import.meta.url).href, small = new URL('./data/', import.meta.url).href } = {}) {
+// Paint, then how open, rough and metallic, on the whole of each.
+const TONES = { mig15: ['172,172,172', '226,50,162'], tu95: ['158,159,160', '217,55,136'], mi24: ['111,112,96', '192,65,27'] };
+
+export async function loadEnemies(renderer, { phone = false, textures = [], later = null, base = new URL('../../assets/enemies/', import.meta.url).href, small = new URL('./data/', import.meta.url).href } = {}) {
   const half = phone ? '_half' : '';
   // Sheets with no half of their own are halved as they are opened: light and soot are soft, and it is a quarter of the memory.
-  const sheet = async (name, { two = false, soft = false } = {}) => {
+  const open = async (name, soft) => {
     const r = await fetch(`${base}${name}.webp`); if (!r.ok) throw new Error(`${name}.webp did not arrive (${r.status})`);
-    const file = await r.blob(), plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let image = await createImageBitmap(file, plain);
-    if (phone && soft) {
-      const source = image;
-      try { image = await createImageBitmap(source, { ...plain, resizeWidth: source.width / 2, resizeHeight: source.height / 2, resizeQuality: 'medium' }); }
-      finally { source.close?.(); }
-    }
-    const t = new THREE.Texture(image);
-    t.flipY = false; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; renderer.initTexture(t);
+    const file = await r.blob(), plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, image = await createImageBitmap(file, plain); if (!phone || !soft) return image;
+    try { return await createImageBitmap(image, { ...plain, resizeWidth: image.width / 2, resizeHeight: image.height / 2, resizeQuality: 'medium' }); } finally { image.close?.(); }
+  };
+  // `tone` is the sheet's usual colour, worn until it comes: the nearest of these aircraft is minutes off when the game is entered.
+  const sheet = async (name, { two = false, soft = false, pack = false, tone = null } = {}) => {
+    const t = new THREE.Texture(); t.flipY = false; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+    if (later && tone) return later(t, tone, () => open(name, soft), { pack, name, part: two ? 2 : 4 });
+    const image = t.image = await open(name, soft); t.needsUpdate = true; renderer.initTexture(t);
     textures.push([name, image.width * image.height * (two ? 2 : 4) * 4 / 3]); return t;
   };
   return Object.fromEntries(await Promise.all(Object.entries(FILES).map(async ([asset, file]) => {
     const { manifest, parts } = await openModel(phone ? small : base, phone ? `${file}_phone` : file), names = new Set(Object.values(manifest.materials).map((m) => m.map).filter(Boolean)), own = `${file}_colour`;
     const [paint, bent, worn, glow, paint2, worn2, glow2, ...blades] = await Promise.all([
-      sheet(own + half), sheet(`${file}_normal${half}`, { two: true }), sheet(`${file}_orm_wet${half}`), sheet(`${file}_glow`, { soft: true }), sheet(`${file}_scorched`, { soft: true }), sheet(`${file}_scorched_orm`, { soft: true }), sheet(`${file}_scorched_glow`, { soft: true }),
+      sheet(own + half, { pack: true, tone: TONES[file][0] }), sheet(`${file}_normal${half}`, { two: true, tone: '128,128,255' }), sheet(`${file}_orm_wet${half}`, { pack: true, tone: TONES[file][1] }), sheet(`${file}_glow`, { soft: true, tone: '0,0,0' }), sheet(`${file}_scorched`, { soft: true, pack: true, tone: '57,55,53' }), sheet(`${file}_scorched_orm`, { soft: true, pack: true, tone: '212,220,7' }), sheet(`${file}_scorched_glow`, { soft: true, tone: '0,0,0' }),
       ...[...names].filter((n) => n !== own).map((n) => sheet(n).then((t) => [n, t])),
     ]);
     return [asset, { manifest, parts, maps: { paint, bent, worn, glow, paint2, worn2, glow2 }, blades: Object.fromEntries(blades) }];

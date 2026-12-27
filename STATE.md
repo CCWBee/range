@@ -10,6 +10,15 @@ Ten commits on `29bbd17`, not pushed: five that ship (`57f056b`, `b9588df`, `7a9
 - `climb` and `cloud-turn` are new views in `tools/phone_costs_page.js` and are in its default list.
 - For the join with `perf/load`: both changed `src/pace.js`, `src/main.js`, `rebuild/game/view.js`, `rebuild/picture/picture.js`, `rebuild/picture/models.js`, `tools/test_pace.mjs`, `tools/qa_game.mjs`, `tools/test_flight.mjs` and the notes. `light.js` was left to that stream, whose `8e73a6f` does the same.
 
+### Loading, memory, litter and rest · perf/load, done and not landed
+
+Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`, load stream. Commits `01a8d3f` to the head of `perf/load`; figures in `docs/notes/frame-costs.md`, "After the load stream". Not pushed.
+
+- Met: a still picture is not drawn again. Better but short of target: the first take-off (its long stops have named causes and are cured; the desktop level on a GTX 1660 gained nothing), memory, bytes and litter.
+- Files of the drawing stream that were touched: `rebuild/picture/models.js` (the phone's plants), `light.js` and `lights.js` (litter). Expect to merge by hand there.
+- Working choice of the agent, open to change: once the start screen or a pause has settled, its sea and cloud stand still.
+- Left to try: the desktop's stops of about 200 ms in the first 2.5 s on a GTX 1660 come mostly with the sound (a longer sound buffer is the next test, ten starts or more of each); the rest of the litter is mostly three.js's own cost for each draw, so fewer draws is the way; the surface sets are the next bytes; building the block packer's program holds the page about 1 s behind the gauge on the desktop.
+
 ### Mobile pacing and loading · perf/rebuilt-flight
 
 Three independent commits on `a2ef09b`. `7dda248` sizes buffers by rock type and skips distant blocks. `fcfa24d` reports completed work on the loading gauge. `d98d29f` uses measured spare time to try a faster whole-refresh cadence at full size. The last change goes back to the normal cadence on missed frames before lowering resolution. Menus and pauses aim for 15 draws a second. The existing `?pace=off` remains available.

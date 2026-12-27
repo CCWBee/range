@@ -143,7 +143,7 @@ export function buildHouses(scene, town, { chimneys = true, lit = {}, gone = () 
   }
   const tall = Math.ceil(count / 128), bits = new Uint32Array(128 * tall * 4); bits.set(town.rooms.subarray(0, count * 4));
   const map = new THREE.DataTexture(bits, 128, tall, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); map.internalFormat = 'RGBA32UI'; map.needsUpdate = true;
-  const coats = Object.values(town.districts.walls).map((v) => new THREE.Vector3(...v));
+  const coats = new Float32Array(Object.values(town.districts.walls).flat());
   const m = material({ surfaced: true, vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide, uniforms: { ...lit, rooms: { value: map }, walls: { value: coats } } }), group = new THREE.Group();
   for (const o of cells.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(o.n), 3, true));

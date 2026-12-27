@@ -147,3 +147,34 @@ for (const hz of [60, 90, 120, 144]) {
   assert(pace.rest > 29);
   pass('a faster trial falls back on missed frames before changing resolution');
 }
+
+// ---- a screen that drops to a whole fraction of its rate in flight, in the game's own order: every gap is a whole number of old refreshes
+function live({ parts, every = 15 }) {
+  const pace = new Pace(), sizes = new Sizes(), draws = [], cuts = []; let now = 0, n = 0;
+  for (const { hz, seconds, ms = 3, read = ms, uneven = false } of parts) for (let i = 0, end = now + seconds * 1000; now < end; i++) {
+    now += (uneven && i % 3 ? 2 : 1) * 1000 / hz; const dt = pace.next(now); if (!dt) continue;
+    pace.budget(true, sizes, dt); draws.push({ at: now, dt, late: pace.missed > 0 });
+    if (!pace.boost && sizes.next(pace.missed > 0, dt)) cuts.push(sizes.size); if (read !== null && ++n % every === 0) sizes.work(read);
+  }
+  const from = (t) => draws.filter((d) => d.at > t * 1000); return { pace, sizes, draws, cuts, from };
+}
+const ratios = [[90, 45], [144, 72], [144, 48], [120, 40], [80, 40], [60, 30], [120, 60], [120, 30], [90, 30]];
+for (const warm of [2, 6, 12]) for (const [hz, to] of ratios) { // Before the faster cadence is on, and after.
+  const { pace, sizes, cuts, from } = live({ parts: [{ hz, seconds: warm }, { hz: to, seconds: 60 }] }), name = `${hz} to ${to} after ${warm} s`, late = from(warm + 50), all = from(warm);
+  assert.deepEqual(cuts, [], `${name}: the size was cut`); assert.equal(sizes.size, 1.5); assert(Math.abs(1 / pace.refresh - to) < .5, `${name}: ${1 / pace.refresh} believed`); assert(late.every((d) => !d.late), name);
+  assert.equal(new Set(late.slice(1).map((d, i) => Math.round((d.at - late[i].at) * to / 1000))).size, 1, `${name}: uneven draws`);
+  const flown = all.slice(1).reduce((s, d) => s + d.dt, 0), real = (all.at(-1).at - all[0].at) / 1000; assert(Math.abs(flown - real) / real < .01, `${name}: ${flown} s flown in ${real}`);
+  assert(all.slice(1).every((d, i) => d.at - all[i].at < 101), `${name}: a picture was held back while the rate was counted`);
+}
+pass('a screen that drops to a whole fraction of its rate keeps its size, with even draws and true time', { pairs: ratios.length });
+for (const [hz, to] of [[90, 45], [144, 72], [144, 48], [120, 40], [80, 40]]) {
+  assert(live({ parts: [{ hz, seconds: 2 }, { hz: to, seconds: 12, ms: 40 }] }).sizes.size < 1.5, `${hz} to ${to}: 40 ms of work is too much, not a slower screen`);
+  assert(live({ parts: [{ hz, seconds: 2, read: null }, { hz: to, seconds: 12, read: null }] }).sizes.size < 1.5, `${hz} to ${to}: with nothing read, late draws decide`);
+}
+pass('the same gaps from too much work, or with nothing read, still bring the size down');
+{ // Something beside the picture holds the page up: the readings are low, the gaps uneven, and draws come late.
+  assert(live({ parts: [{ hz: 90, seconds: 2 }, { hz: 45, seconds: 20, uneven: true }] }).sizes.size < 1.5); pass('low readings alone are no proof of room');
+}
+for (const seconds of [.3, .7]) { const { pace, sizes, from } = live({ parts: [{ hz: 90, seconds: 6 }, { hz: 45, seconds }, { hz: 90, seconds: 10 }] }); assert(Math.abs(1 / pace.refresh - 90) < 1); assert.equal(sizes.size, 1.5); assert(from(8 + seconds).every((d) => !d.late)); }
+{ const { pace, sizes } = live({ parts: [{ hz: 90, seconds: 4 }, { hz: 45, seconds: 20 }, { hz: 90, seconds: 20 }] }); assert(Math.abs(1 / pace.refresh - 90) < 1, `${1 / pace.refresh}`); assert.equal(sizes.size, 1.5); }
+pass('a few slow frames are no new rate, and a screen that speeds up again is noticed');

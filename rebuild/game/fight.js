@@ -39,7 +39,7 @@ export async function loadFight(picture, { phone = false } = {}) {
   const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fight') === 'off';
   // With no graphics card behind the picture there is nothing to draw to, and the simulation wants none of this.
   if (!picture.renderer || off) return new Fight(picture, { phone });
-  const [enemies, things, info] = await Promise.all([loadEnemies(picture.renderer, { phone, textures: picture.textures }), openThings(), loadSmoke(new URL('../shared/ground/', import.meta.url).href)]);
+  const [enemies, things, info] = await Promise.all([loadEnemies(picture.renderer, { phone, textures: picture.textures, later: picture.later }), openThings(), loadSmoke(new URL('../shared/ground/', import.meta.url).href)]);
   return new Fight(picture, { phone, enemies, things, info: { ...info, blasts: { ...near(info.blasts), air: AIR } } });
 }
 

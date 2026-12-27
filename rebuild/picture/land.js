@@ -196,12 +196,13 @@ export class Land {
     return { L, i, j, key, x, z, s, lo, hi, children: null };
   }
 
-  // Which tiles this view wants, and which it can draw now.
+  // Which tiles this view wants, and which it can draw now. With `first` set only those in sight are fetched, so that the game can
+  // be entered sooner; the ones behind the eye come after.
   choose(eye) {
     const want = [], draw = [];
     const visit = (node) => {
       const { L, i, j, key, x, z, s, lo, hi } = node;
-      const d = Math.max(1, Math.hypot(Math.max(x - eye.x, 0, eye.x - x - s), Math.max(z - eye.z, 0, eye.z - z - s), Math.max(lo - eye.y, 0, eye.y - hi)));
+      const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), dy = Math.max(lo - eye.y, 0, eye.y - hi), d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
       this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
       const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
       const split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
@@ -213,7 +214,7 @@ export class Land {
         }
       }
       if (tile) tile.used = this.frame;
-      else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
+      else if (seen || !this.first) want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
       if (split && node.children.length) {
         const mark = draw.length; let all = true;
         for (const child of node.children) if (!visit(child)) all = false;
@@ -221,7 +222,8 @@ export class Land {
         if (tile?.mesh) { draw.length = mark; if (seen) draw.push(tile); return true; }
         return false;
       }
-      if (!tile?.mesh) return false;
+      // One that is out of sight draws nothing, so its neighbours need not wait for it.
+      if (!tile?.mesh) return !seen;
       if (seen) draw.push(tile);
       return true;
     };
@@ -255,6 +257,9 @@ export class Land {
     this.active--;
   }
 
+  // Only the uniforms differ between tiles, so they share one program.
+  stuff(map = null, place = new THREE.Vector3()) { return material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: place } } }); }
+
   finish({ tile, h, image, L }, renderer) {
     const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j);
     const face = L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough, k = this.spare.findIndex((m) => m.geometry.index === face);
@@ -268,8 +273,7 @@ export class Land {
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; this.send(map, image, renderer);
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
-    // Only the uniforms differ between tiles, so they share one program.
-    const m = material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: new THREE.Vector3(x, z, s) } } });
+    const m = this.stuff(map, new THREE.Vector3(x, z, s));
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;
     tile.mesh = mesh; this.group.add(mesh); this.loaded++; this.made = (this.made || 0) + 1;
   }

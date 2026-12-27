@@ -55,3 +55,14 @@ assert.equal(aircraft.setType('wyvern'), false); assert.equal(aircraft.setType('
   count(); for (let i = 0; i < 20; i++) { view.camera.position.z -= 10; view.camera.position.x += .5; view.camera.rotateY(.1); assert.equal(count(), 0); }
   assert.equal(count(), 0, 'a pause is no change of view'); view.camera.position.x += 20; assert.equal(count(), 1); view.camera.rotateY(.5); assert.equal(count(), 1); pass('a view that changes over starts the picture afresh');
 }
+
+{ // Standing still, the picture is drawn until it has settled and then left alone, until something asks for it again.
+  const view = Object.create(View.prototype), picture = { rested: true, draws: 0, draw() { this.draws++; return true; }, cut() {}, begin() {}, resize() {}, show() {}, lost() {} }, camera = new THREE.PerspectiveCamera(), own = new Flight();
+  Object.assign(view, { picture, camera, scene: new THREE.Scene(), fight: { frame() {}, reset() {} }, same: 0, shown: new Float64Array(41), hidden: false, seen: null });
+  const frame = (stepped = false) => { const was = picture.draws; if (stepped || !view.still({ camera, flight: own })) view.draw({ dt: 1 / 60, elapsed: 0, flight: own, stepped, lag: 0, hitFlash: 0 }); return picture.draws - was; };
+  const count = (n) => { let d = 0; for (let i = 0; i < n; i++) d += frame(); return d; };
+  const settled = count(400); assert(settled > 16 && settled < 60, `${settled} draws to settle`); assert.equal(count(400), 0, 'nothing is drawn after that');
+  const asks = { 'the eye moved': () => { camera.position.x += .01; camera.updateMatrixWorld(); }, 'the lens closed': () => { camera.fov -= .1; camera.updateProjectionMatrix(); }, 'the aircraft moved': () => { own.position.x += .01; }, 'the wheels moved': () => { own.gearPosition -= .1; }, 'another size': () => view.resize(800, 600, 1), 'a pause or a new sortie': () => view.changed(), 'a lost card': () => { view.lost(); }, 'a step flown': () => frame(true) };
+  for (const [what, ask] of Object.entries(asks)) { ask(); assert(count(400) >= settled - 1, what); assert.equal(count(50), 0, `${what}, then settled`); }
+  picture.rested = false; assert.equal(count(100), 100, 'ground still arriving is drawn'); picture.rested = true; assert.equal(count(9), 0); pass('a picture in which nothing changes is not drawn again', { settled, asks: Object.keys(asks).length });
+}

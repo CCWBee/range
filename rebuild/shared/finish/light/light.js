@@ -139,7 +139,7 @@ export async function loadLight(renderer, { phone = false, base = new URL('./', 
   open(await decode()); renderer.initTexture(cube); renderer.initTexture(split);
   const uniforms = {
     daySky: { value: sky }, dayTable: { value: split }, dayLobe: { value: cube }, dayWide: { value: wide }, dayReflect: { value: 1 },
-    dayHarmonics: { value: facts.harmonics.map((c) => new THREE.Vector3(...c)) },
+    dayHarmonics: { value: new Float32Array(facts.harmonics.flat()) },
   };
   return {
     uniforms, facts, bytes: Math.round(wide * wide / 4 * 4 * 4 / 3 + levels.reduce((n, l) => n + l.size ** 2 * 48, 0) + table.length * 2),
