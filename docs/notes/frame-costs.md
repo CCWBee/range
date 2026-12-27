@@ -28,6 +28,8 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
 
 One job on the GTX 1660 (`1227-075131-69fe`), each version on its own page, two rounds in reversed order, the drawing size fixed at 1920 x 1080 and 1398 x 645. "Before" is `29bbd17`, which holds the other model's `7dda248`, `fcfa24d` and `d98d29f`; what those three gave the frame was not timed apart.
 "After" is the last version in that job. It also held the two trials taken out below, worth .07 ms at most, so it is a hair better than the branch. "With the wait" is frames one after another. **Paced at 60, which is what the desktop's targets are in, was not run.**
+`29bbd17` reads within .1 ms of the figures for `a2ef09b` further down at the low coast, over the town and beside a bank. Those were other jobs, so this only suggests that the three commits took nothing off the card; their gains are in script and in how often a phone draws.
+The cloud changed once more after that job, in `3528c1d`. Timed against the version before it in `1227-123203-7e2d`, it costs nothing: in cloud 9.00 against 9.03, turning in cloud 9.05 against 9.10 (16.82 with every ray walked), beside a bank 7.04 against 7.05.
 
 | Desktop, middle / 95th, mean of two rounds | Card before | Card after | With the wait before | With the wait after |
 |---|---|---|---|---|
@@ -54,16 +56,19 @@ One job on the GTX 1660 (`1227-075131-69fe`), each version on its own page, two 
 | | What | Commit | Gave |
 |---|---|---|---|
 | Kept | The cloud laid over only where there is any, from nine texels and not sixteen | `57f056b` | .46 to 1.2 ms in every desktop view |
-| Kept | One cloud ray in four a frame, beside or inside a bank | `b9588df` | 3.3 and 6.6 ms. A test names all that must clear it; how the first frames after a clearing look has not been compared |
+| Kept | One cloud ray in four a frame, beside or inside a bank | `b9588df` | 3.3 and 6.6 ms. It left faint stripes in motion, which `3528c1d` takes out. A test names all that must clear it; how the first frames after a clearing look has not been compared |
 | Kept | Half the looks for a short smear | `c2af3f0` | .1 to .2 ms outside cloud, desktop only |
 | Kept | The desktop's drawing size follows the measured work | `7a90ff9` | Nothing on a machine that keeps up. **Hold the size (`?size=1`) before timing anything on the game page** |
 | Taken out | Rocks near ones first, and cut to the picture's corners | not committed | .06 ms in the turn and at the low coast, no more than the noise, though 448,000 fewer triangles in the turn. More script at each sorting |
 | Taken out | Ground tiles near ones first | not committed | Nothing steady: better by .1 in one round and worse in the next |
-| OUTSTANDING | No grass from 48 m up | not committed | Three goes (and twenty before) never reached the right card. The `climb` view was added to time it |
-| OUTSTANDING | What each part of the take-off, landing and turn costs now | | The same job |
+| Taken out | No grass from 48 m up | not committed | Nothing at 62 m in the climb: 5.75 and 5.75 against 5.74 and 5.76 (`1227-123203-7e2d`) |
+| Not kept | Fewer new objects in `frame.js` each frame, perhaps 12 KB | not committed | Not measured |
+| OUTSTANDING | Paced at 60 on the desktop, the phone level again, and the size held in play on the GTX 1660 | | Three goes, never on the right card. The size is right there if `qa_game.mjs --time` shows it at its largest and the middle of `works` under 18 |
+| OUTSTANDING | What each part of the take-off, landing and turn costs now | | Three goes, never on the right card |
+| OUTSTANDING | The first flight into cloud, against the 250 ms line of `qa_sortie.mjs` | `b9588df` | Not run. The new pass is drawn once in the rehearsal before ENTER |
 
 Not tried: two samples, fewer waves, smoke close by, coarser rocks or ground far off.
-**A mean difference under one level does not find a weave.** The first quarter-ray version was .61 from the original in motion, passed, and had regular stripes, seen once the fine texture was raised forty times. The scatter of the rays' starts has to be laid over the pixels that are walked together.
+**A mean difference under one level does not find a weave.** The first two quarter-ray versions were .60 from the original in motion, passed, and had regular stripes; the second was committed so. They show at natural size and contrast if two films are laid side by side **unscaled**: halving a picture hides them. Use `--films in-cloud,cloud-turn,cloud`. What cured it was never showing a new ray bare. A coarser scatter, noise in its place, one that moves, or a looser hold on what was kept did not.
 `readPixels` in what ships: once a step in the rehearsal before ENTER (`picture.js`), and in play as the phone level packs a ground tile (`squeeze.js`), there into a buffer on the card, which does not make the script wait. The frame itself never calls it. Read from the code, not traced.
 
 ## Desktop: what each part gives back, ms on the graphics card

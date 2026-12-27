@@ -2,6 +2,14 @@
 
 ## Where it stands
 
+### Frame stream of the frame rate pass · perf/frame
+
+Ten commits on `29bbd17`, not pushed: five that ship (`57f056b`, `b9588df`, `7a90ff9`, `c2af3f0`, `3528c1d`), the rest tools, a test and notes. Figures, targets missed, what came out and what is outstanding: `docs/notes/frame-costs.md`, "What the frame stream changed".
+
+- Waits for the GTX 1660, from this tree: `node tools/phone_costs.mjs --tier desktop --out DIR --card "GTX 1660" --do paced --poses takeoff,landing,turn,coast-low,town,cloud,in-cloud`, then the same with `--do times --poses takeoff,landing,turn` for the parts, then `node tools/qa_game.mjs --out DIR --time`. Take-off, landing, turn and the low coast are still over 11 ms; the parts say where to look next.
+- `climb` and `cloud-turn` are new views in `tools/phone_costs_page.js` and are in its default list.
+- For the join with `perf/load`: both changed `src/pace.js`, `src/main.js`, `rebuild/game/view.js`, `rebuild/picture/picture.js`, `rebuild/picture/models.js`, `tools/test_pace.mjs`, `tools/qa_game.mjs`, `tools/test_flight.mjs` and the notes. `light.js` was left to that stream, whose `8e73a6f` does the same.
+
 ### Mobile pacing and loading · perf/rebuilt-flight
 
 Three independent commits on `a2ef09b`. `7dda248` sizes buffers by rock type and skips distant blocks. `fcfa24d` reports completed work on the loading gauge. `d98d29f` uses measured spare time to try a faster whole-refresh cadence at full size. The last change goes back to the normal cadence on missed frames before lowering resolution. Menus and pauses aim for 15 draws a second. The existing `?pace=off` remains available.
