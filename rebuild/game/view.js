@@ -26,7 +26,7 @@ export class View {
     this.camera = camera; camera.near = NEAR; camera.far = FAR; camera.updateProjectionMatrix();
     await report(0, 'LOADING · PICTURE');
     const [library, picture] = await Promise.all([openDrawnLibrary(), openPicture(this.renderer, { camera, progress: k => report(.43 * k), phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
-    this.library = library; this.picture = picture; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
+    this.library = library; this.picture = picture; picture.land.first = true; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
     await report(.45, 'LOADING · FIGHT');
     this.fight = picture.join(await loadFight(picture, { phone: this.mobile }));
     await report(.61, 'BUILDING · ISLAND');
@@ -67,7 +67,7 @@ export class View {
     times.settled = await this.picture.settle(90000, k => report(.48 * k, 'COMPILING · SHADERS'));
     times.settle = Math.round(performance.now() - t0); t0 = performance.now();
     times.rehearsed = await this.picture.rehearse({ flight, report: (k) => report(.48 + .52 * k, 'COMPILING · SHADERS') });
-    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
+    times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); times.fetched = Math.round(performance.now()); this.picture.linger(); return times;
   }
 
   lost() { this.hidden = true; this.picture?.lost(); }

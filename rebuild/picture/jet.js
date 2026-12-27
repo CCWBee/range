@@ -93,7 +93,7 @@ export async function loadJet(base, picture, { phone = false } = {}) {
   const [kit, near, paint, bent, worn, glow] = await Promise.all([
     loadKit(base, 'jet'), phone ? null : loadKit(base, 'jet_near'),
     // It has been raining, so the wet set. Two numbers are enough for the way the skin leans.
-    picture(`${base}jet_paint${half}.webp`), picture(`${store}typhoon_normal${half}.webp`, { two: true }), picture(`${store}typhoon_orm_wet${half}.webp`), picture(`${store}typhoon_glow.webp`),
+    picture(`${base}jet_paint${half}.webp`, { pack: true }), picture(`${store}typhoon_normal${half}.webp`, { two: true }), picture(`${store}typhoon_orm_wet${half}.webp`, { pack: true }), picture(`${store}typhoon_glow.webp`),
   ]);
   if (near) Object.assign(kit.parts, near.parts);
   return { kit, skin: { paint, bent, worn, glow } };

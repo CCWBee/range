@@ -196,7 +196,8 @@ export class Land {
     return { L, i, j, key, x, z, s, lo, hi, children: null };
   }
 
-  // Which tiles this view wants, and which it can draw now.
+  // Which tiles this view wants, and which it can draw now. With `first` set only those in sight are fetched, so that the game can
+  // be entered sooner; the ones behind the eye come after.
   choose(eye) {
     const want = [], draw = [];
     const visit = (node) => {
@@ -213,7 +214,7 @@ export class Land {
         }
       }
       if (tile) tile.used = this.frame;
-      else want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
+      else if (seen || !this.first) want.push([key, (seen ? 1 : .12) * s / d * (L < 4 ? 6 : 1)]);
       if (split && node.children.length) {
         const mark = draw.length; let all = true;
         for (const child of node.children) if (!visit(child)) all = false;
@@ -221,7 +222,8 @@ export class Land {
         if (tile?.mesh) { draw.length = mark; if (seen) draw.push(tile); return true; }
         return false;
       }
-      if (!tile?.mesh) return false;
+      // One that is out of sight draws nothing, so its neighbours need not wait for it.
+      if (!tile?.mesh) return !seen;
       if (seen) draw.push(tile);
       return true;
     };

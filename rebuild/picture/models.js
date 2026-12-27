@@ -80,7 +80,26 @@ const cleared = (x, z, kind, dice) => {
   return dice % 1000 > (off < 1 ? 6 : off < 300 ? 14 + off * .10 : 44 + (off - 300) * 1.5) || (kind < 4 && off < 420 && dice % 7 > 0);
 };
 
-export function buildPlants(scene, index, data, atlas, { share = 1, reach = [5200, 1900], bare = () => false } = {}) {
+// The plants of each cell that still stand once the field and the landmarks have their room, in the order that thinning goes by.
+export function standing(index, data, bare = () => false) {
+  return index.map(([i, j, first, count]) => {
+    // Stored as x, z, y, code; read as x, y, z, code.
+    const s = new Uint16Array(data, first * 8, count * 4), t = new Uint16Array(count * 4), X = -7000 + i * 1250, Z = -14000 + j * 1250; let kept = 0;
+    for (let k = 0; k < count; k++) {
+      const px = X + s[k * 4] / 65535 * 1250, pz = Z + s[k * 4 + 1] / 65535 * 1250; if (cleared(px, pz, s[k * 4 + 3] >> 12, s[k * 4]) || bare(px, pz)) continue;
+      t[kept * 4] = s[k * 4]; t[kept * 4 + 1] = s[k * 4 + 2]; t[kept * 4 + 2] = s[k * 4 + 1]; t[kept * 4 + 3] = s[k * 4 + 3]; kept++;
+    }
+    return t.subarray(0, kept * 4);
+  });
+}
+// A phone draws a share of them, and its file holds those and no others: how many stand in each cell, then the plants.
+export function thinned(cells, share) {
+  const kept = cells.map((c) => c.subarray(0, Math.floor(c.length / 4 * share) * 4)), out = new Uint16Array(kept.length + kept.reduce((n, c) => n + c.length, 0)); let at = kept.length;
+  kept.forEach((c, i) => { out[i] = c.length / 4; out.set(c, at); at += c.length; }); return out;
+}
+export function unthinned(data, cells) { const all = new Uint16Array(data); let at = cells; return Array.from({ length: cells }, (_, i) => all.subarray(at, at += all[i] * 4)); }
+
+export function buildPlants(scene, index, all, atlas, { reach = [5200, 1900] } = {}) {
   const corner = new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3), group = new THREE.Group(), cells = [];
   const m = (place) => material({
     uniforms: { atlas: { value: atlas }, place, reach: { value: new THREE.Vector2(...reach) } }, side: THREE.DoubleSide, alphaToCoverage: true,
@@ -104,18 +123,12 @@ void main(){vec4 t=texture2D(atlas,q.xy);float a=t.a*fade;a=(a-.42)/max(fwidth(a
  c=mix(vec3(g),c,mix(.50,.66,step(.968,tint)))*mix(vec3(.50,.55,.50),vec3(.68,.66,.58),fract(tint*7.3))*(.56+.40*fract(tint*13.));
  gl_FragColor=vec4(air(c,wp),sat(a));}`,
   });
-  for (const [i, j, first, count, lo, hi] of index) {
+  index.forEach(([i, j, , , lo, hi], cell) => {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', corner); g.setIndex([0, 1, 2, 0, 2, 3]);
-    // Stored as x, z, y, code; read as x, y, z, code.
-    const s = new Uint16Array(data, first * 8, count * 4), t = new Uint16Array(count * 4), X = -7000 + i * 1250, Z = -14000 + j * 1250; let kept = 0;
-    for (let k = 0; k < count; k++) {
-      const px = X + s[k * 4] / 65535 * 1250, pz = Z + s[k * 4 + 1] / 65535 * 1250; if (cleared(px, pz, s[k * 4 + 3] >> 12, s[k * 4]) || bare(px, pz)) continue;
-      t[kept * 4] = s[k * 4]; t[kept * 4 + 1] = s[k * 4 + 2]; t[kept * 4 + 2] = s[k * 4 + 1]; t[kept * 4 + 3] = s[k * 4 + 3]; kept++;
-    }
-    g.setAttribute('spot', new THREE.InstancedBufferAttribute(t, 4, true)); g.instanceCount = Math.floor(kept * share);
+    g.setAttribute('spot', new THREE.InstancedBufferAttribute(all[cell], 4, true)); g.instanceCount = all[cell].length / 4;
     const x = -7000 + i * 1250, z = -14000 + j * 1250; g.boundingSphere = new THREE.Sphere(V3(x + 625, (lo + hi) / 2, z + 625), 900);
     const mesh = new THREE.Mesh(g, m({ value: new THREE.Vector2(x, z) })); mesh.matrixAutoUpdate = false; mesh.renderOrder = 2.5; group.add(mesh); cells.push({ mesh, x: x + 625, z: z + 625, count: g.instanceCount });
-  }
+  });
   scene.add(group);
   return { group, update(eye) { for (const c of cells) { const d = Math.max(0, Math.hypot(c.x - eye.x, c.z - eye.z, eye.y + 40) - 884); c.mesh.visible = d < reach[0]; c.mesh.geometry.instanceCount = Math.floor(c.count * (d < 1500 ? 1 : clamp(1.35 - d / reach[0], .35, 1))); } } };
 }

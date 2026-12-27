@@ -12,7 +12,7 @@ import { Land } from './land.js';
 import { wetWork } from './stage.js';
 import { buildSky, buildSea } from './sea.js';
 import { Jet, loadJet } from './jet.js';
-import { loadKit, buildPlants, buildAirfield, buildRocks, buildWalls } from './models.js';
+import { loadKit, buildPlants, standing, unthinned, buildAirfield, buildRocks, buildWalls } from './models.js';
 import { buildPavement, buildGrass } from './ground.js';
 import { loadTown, loadTraffic, lightMap, buildHouses, buildLandmarks, buildHarbour } from './town.js';
 import { loadLandmarks, buildLandmarkSites, clearing, bareAt, rocksLeft } from './landmarks.js';
@@ -26,8 +26,8 @@ import { loadBlasts } from './blast.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = THREE.MathUtils.degToRad;
 export const NEAR = 1.2, FAR = 95000;
 export const TIERS = {
-  phone: { level: 'phone', sets: 512, ratio: 1.5, most: 1024, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { share: .45, reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05, soft: .16 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 },
-  normal: { level: 'normal', sets: 512, ratio: 1.5, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { share: 1, reach: [5200, 1900] }, cloud: { part: .48, steps: 112 }, grass: 48000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 },
+  phone: { level: 'phone', sets: 512, ratio: 1.5, most: 1024, land: { deepest: 6, keep: 48, coarse: true, detail: .62, round: 220 }, waves: 13, plants: { reach: [2600, 900] }, cloud: { part: .4, steps: 44, near: 40, growth: .05, soft: .16 }, grass: 0, chimneys: false, paving: { near: 0, mid: 6, half: true }, town: { step: 8 }, cars: 1500 },
+  normal: { level: 'normal', sets: 512, ratio: 1.5, land: { deepest: 7, keep: 190, detail: 1 }, waves: 24, plants: { reach: [5200, 1900] }, cloud: { part: .48, steps: 112 }, grass: 48000, chimneys: true, paving: { near: 5, mid: 12 }, town: { step: 4 }, cars: 3000 },
 };
 
 // The page's own WebGL 2, or an error marked `missing` where the browser has none to give.
@@ -53,14 +53,42 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
 
   // ---- loading ---------------------------------------------------------------------------------------
   const data = new URL('./data/', import.meta.url).href, textures = [];
-  async function picture(url, { repeat = false, mip = true, flip = false, most = 8192, two = false } = {}) {
+  async function picture(url, { repeat = false, mip = true, flip = false, most = 8192, two = false, pack = false } = {}) {
     let image = await new THREE.ImageLoader().loadAsync(url);
     // A phone holds the larger maps at half their width.
     if (image.width > most) image = await createImageBitmap(image, { resizeWidth: most, resizeHeight: Math.round(image.height * most / image.width), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const t = new THREE.Texture(image);
     t.flipY = flip; if (two) t.format = THREE.RGFormat; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
-    t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; renderer.initTexture(t);
-    textures.push([url.split('/').pop(), image.width * image.height * (two ? 2 : 4) * (mip ? 4 / 3 : 1)]); return t;
+    t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; const packed = pack && packIn(t); if (!packed) { t.needsUpdate = true; renderer.initTexture(t); }
+    textures.push([url.split('/').pop(), image.width * image.height * (packed ? 1 : two ? 2 : 4) * (mip ? 4 / 3 : 1)]); return t;
+  }
+  // What is not wanted in the first moments of a flight comes once the game can be entered, a piece at a time and never two in a frame.
+  // Until then a picture is one pixel of its own usual colour, in the same texture, so that no material or shader has to know.
+  const late = [], nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  function later(t, tone, fetched, { pack = false, name = '', part = 4 } = {}) {
+    const dot = document.createElement('canvas'); dot.width = dot.height = 1; const c = dot.getContext('2d'); c.fillStyle = `rgba(${tone})`; c.fillRect(0, 0, 1, 1);
+    t.image = dot; t.needsUpdate = true; renderer.initTexture(t);
+    late.push(async () => {
+      const image = await fetched(); while (waiting) await nap(100);
+      // The place on the card was made for one pixel.
+      t.dispose(); t.image = image; const packed = pack && packIn(t); if (!packed) { t.needsUpdate = true; renderer.initTexture(t); }
+      if (name) textures.push([name, image.width * image.height * (packed ? 1 : part) * 4 / 3]);
+    });
+    return t;
+  }
+  async function linger() {
+    land.first = false; land.lastView = null;
+    while (late.length) {
+      for (let go = 0; go < 4; go++) try { await late[0](); break; } catch (error) { if (go === 3) console.warn('a late picture did not arrive', error.message); else await nap(1500 * 2 ** go); }
+      late.shift(); await nap(60);
+    }
+  }
+  // Paint is kept in blocks, a quarter of the size, on a large screen's card where it reads them. The picture is held on to, to
+  // pack it again after a lost context. False where it has to go up as it came.
+  const inBlocks = [];
+  function packIn(t) {
+    const { width, height } = t.image; if (phone || !land.squeeze || width !== height || width & (width - 1)) return false;
+    land.squeeze.fill(t, t.image); if (width !== 512) land.squeeze.clear(width); inBlocks.push(t); return true;
   }
 
   // The finish: how much of it is drawn, or `finish=off` for the plain grade alone.
@@ -233,9 +261,9 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     start();
     const binary = (name) => fetch(`${data}${name}.bin`).then((r) => r.arrayBuffer());
     const [built, marks, plantData, rockData, wallData, harbourData, atlas, lanes, smoke, traffic] = await arrive([
-      townReady, loadLandmarks(data, { phone }), binary('plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
+      townReady, loadLandmarks(data, { phone }), binary(phone ? 'plants_phone' : 'plants'), binary('rocks'), phone ? null : binary('walls'), binary('harbour'),
       picture(data + 'plants.webp'), phone ? null : picture(data + 'lanes.webp', { mip: false, two: true }),
-      loadBlasts(aloft, field, { half: phone, share: phone ? .3 : 1 }),
+      loadBlasts(aloft, field, { later, half: phone, share: phone ? .3 : 1 }),
       townReady.then(({ all, head }) => loadTraffic(data, town, all, head)),
     ], report);
     const houses = buildHouses(scene, built, { chimneys: TIER.chimneys, lit: land.lamplight, gone: clearing(marks.clear) }), lamplight = lightMap(built.light);
@@ -243,7 +271,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     buildLandmarks(scene, built, { detail: !phone }); buildHarbour(scene, harbourData, land.lamplight); moving.push(buildLandmarkSites(scene, marks, { lit: land.lamplight }));
     if (!phone) land.roads(lanes, [-2700, -2700, 4096 * 1.6, 3840 * 1.6]);
     buildMasts(scene, built); const boats = buildBoats(scene, built.berths); moving.push(buildTownLamps(scene, { ...built, rooms: houses.rooms.concat(marks.lamps) }, lit), buildStreaks(scene, built.streaks), boats);
-    plants = buildPlants(scene, place.plants, plantData, atlas, { ...TIER.plants, bare: bareAt(marks.bare) });
+    plants = buildPlants(scene, place.plants, phone ? unthinned(plantData, place.plants.length) : standing(place.plants, plantData, bareAt(marks.bare)), atlas, TIER.plants);
     rocks = buildRocks(scene, made, rocksLeft(rockData, marks.bare), phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
     blasts = smoke; textures.push(['smoke', blasts.bytes]);
     textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
@@ -291,6 +319,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     return all.reduce((n, t) => n + each(t), 0) + w * h * 4;
   }
 
-  return { renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
-    resize, draw, begin, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; } };
+  return { packIn, later, linger, renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
+    resize, draw, begin, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; },
+    // Everything this view asked for is here and on the card.
+    get rested() { return complete && !waiting && !anew && !hurry && !queue.length && !late.length && land.settled && paving.settled; } };
 }
