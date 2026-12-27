@@ -6,7 +6,7 @@
 
 27 December 2026, on `a2ef09b`. Brief: `docs/specs/2026-12-26-landmarks-likeness.md`. 21 places rebuilt from dossiers, both packs baked, not pushed. Choices, sizes and times: `rebuild/picture/PLAN.md`, "The landmarks' likeness".
 
-- The node chain passes with the new packs (oracle `1227-010540-3754`), and `test_landmarks` and `test_words` again after the last bake. Desktop times on the GTX 1660: no view more than .15 ms slower, La Corbière 2.3 ms faster. Phone level: within .2 ms with the card kept busy; at the phone's own size the card's clock wanders, and Archirondel close by read about 1 ms slower there, which is not settled.
+- The node chain passes with the packs as committed (oracle `1227-045823-d28e`, 305 PASS lines). Desktop times on the GTX 1660: no view more than .15 ms slower, La Corbière 2.3 ms faster. Phone level: within .2 ms with the card kept busy; at the phone's own size the card's clock wanders, and Archirondel close by read about 1 ms slower there, which is not settled.
 - Every place was looked at on the page on both levels beside `a2ef09b`, by the agent who joined them: `out/likeness/page-east.jpg`, `page-west.jpg`.
 - **Next:** someone who built none of it names each place from our pictures alone, then the owner's eye; then join with `perf/rebuilt-flight`'s later work.
 - Open: what still differs is at the end of each dossier. Most heights are estimates. Noirmont's headland is 15 to 20 m too low and Fort Regent's hill rounds off at the wall, both the ground's. The west's phone pack has 2 KB left. The aircraft still meets the older, simpler ground, so it can pass through the tops of rocks.

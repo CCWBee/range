@@ -25,7 +25,7 @@ Sources and estimates are in each module and in the pack's head. No published he
 - **The breakwater's lamps.** The survey says its lamps are already drawn. They are not: the lamp table has none there, and the ones it means are Gorey Pier's. The photographs show one tall post by the root and no row along the wall, so the site brings that one.
 - **The lights at the two heads** are the page's own, from `rebuild/shared/town/sealights.json`: the breakwater's mast and Gorey's low frame stand at the charted places and carry no lamp of their own.
 - **Its length** is the map's 709 m, not the 2,665 ft in print.
-- **Floodlights** stand 3 m clear of the rock round them. Nearer, one burns a patch of rock white and leaves the wall above it dark.
+- **Floodlights** stand 3 m clear of the rock round them, and the three over Mont Orgueil's bare crag 5.5 m, as the phone's rock is coarser. Nearer, one burns a patch of rock white and leaves the wall above it dark.
 - **Painted stone** is given the `render` surface: `ashlar` draws dark joints through the white and it reads as grey stone at dusk.
 - **Grouville's towers** have houses built against them in life. Only the stand-in on each tower's own outline is cleared.
 

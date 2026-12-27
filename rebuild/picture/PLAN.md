@@ -927,11 +927,11 @@ from a dossier each (`docs/notes/likeness/`): photographs by side, the plan over
 - **Shares of the download** are 900 KB a side on the desktop level and 260 KB on the phone. The packs are 628 and 200 KB in the east, 519 and 258 in the west. **The west's phone pack is full.**
 - **Nothing was thinned at the join.** The fifteen or so places the owner did not name weigh little, and no view needed the time.
 - **Two lamps under Mont Orgueil** were lifted off the crag and turned down: on the phone's coarser rock they burned a white patch. **The earth bank at Noirmont's watch tower** is lower, wider and rougher; it stood up as a smooth cone.
-- **The town's own building stood inside La Corbière's brown block**, and a tree in Fort Regent's rock. Both are gone. No other house, plant or tree comes through a landmark; small loose rocks lie in La Corbière's crag, where they cannot be told apart.
+- **The town's own building stood inside La Corbière's brown block**, and a tree in Fort Regent's rock. Both are gone. A count of every house, plant and loose rock against the new shapes found nothing else standing through one: two of the town's buildings touch the rock below Fort Regent and one the foot of Mont Orgueil, and four bushes and some loose rocks lie inside the crags at La Corbière and the Hermitage.
 - **Times.** GTX 1660, 20 views near and from the air held for 300 frames, `a2ef09b` against this in one job, order reversed for the second round. Desktop level at 1920 x 1080: 18 views within 0.25 ms of before, the dearest .15 (the Hermitage and Archirondel close by), all of them 8 to 10 ms;
   La Corbière, which had been crowded by rock the map does not have, went from 12.9 and 13.3 to 10.6 and 11.0. Phone level: with the card kept busy (2532 x 1170, nine views, 600 frames, two rounds) none is more than .2 ms slower, and La Corbière is 2.2 faster.
   At the phone's own 1266 x 585 the card has so little to do that it drops its clock, and medians there jump by 1 to 3 ms between runs of one version. Most of the 20 views are level, but **Archirondel close by read .5 to 1.2 ms slower in all four runs** (6.6 to 6.7 before; 7.1 to 7.9 now) and .1 to .3 slower at four times the pixels. Four times the pixels taking about the same time says it is the clock, and does not prove it.
-  Timed before the last change to the two lamps and the bank, which moves no more than 20 triangles.
+  The 20-view runs came before the last change to the lamps and the bank, which moves no more than 20 triangles; the nine-view runs came after it.
 - `out/likeness/page-east.jpg` and `page-west.jpg` show every place on the page on both levels, before and after (not kept by git).
 
 ### After a stranger's play-through
