@@ -8,6 +8,7 @@ from shapely.geometry import LineString, Point, Polygon
 from castle_models import PARADE, UPPER_WARD
 from landmarks.kit import MOST, NEAR, Site
 from landmarks.sites._east_shared import AWAY, densify, floor, heights, place, plain_wall, range_of, seat, simpler, strip, thrift
+from landmarks.sites._rock import joints, outcrop
 from shapes import clockwise, offset_loop
 
 SIDE = 'east'
@@ -20,7 +21,7 @@ OLD = [('rubble', (.37, .315, .265)), ('rubble', (.325, .29, .255))]
 CAP, STACK, POT = ('rubble', (.47, .43, .37)), ('render', (.255, .225, .195)), ('tile', (.46, .33, .22))
 BRICK, SLATES = ('ashlar', (.345, .155, .105)), ('slate', (.125, .125, .125))
 GRAVEL, STAINED = ('render', (.33, .265, .18)), ('concrete', (.235, .215, .185))
-CRAG, RED_CRAG, SEA_ROCK = (.70, .55, .44), (.74, .47, .36), (.56, .52, .46)
+CRAG, RED_CRAG, SEA_ROCK = (.68, .56, .46), (.70, .52, .42), (.56, .52, .46)
 
 
 def tint(parts, colour):
@@ -34,6 +35,8 @@ def finish(s):
     for p in s.parts:
         if 'own' in p:
             p['tint'] = p['own']
+        if 'sharp' in p:                                      # broken rock keeps its edges
+            p['crease'] = p['sharp']
     return s
 
 
@@ -276,6 +279,9 @@ def castle():
         for a, b_, top, rx, rz, fall in LUMPS:
             off = math.hypot((x - a) / rx, (z - b_) / rz)
             h = max(h, top - .8 * off - fall * (rx + rz) / 2 * max(0, off - 1))
+        ground = s.land(x, z)[1]
+        if ground > 1.6:                                      # the whole of the south face is this rock, and not the drawn ground's beside it
+            h = max(h, ground + 2.6 - 2.8 * max(0, d - 20) / 8)
         return h, min(1., .3 + d / 6)
     x0, z0, x1, z1 = upper.buffer(32).bounds
     # Grass holds on the north flank under the keep and on the ledges, and nowhere on the seaward end.
@@ -397,36 +403,47 @@ def hermitage():
     tooth = Polygon([(-8, -2.6), (-10, -6), (-9, -13), (-5, -20), (3, -22), (10, -19), (13, -12), (12, -4), (7.5, .4), (4., -1.8)])
 
     def rock(x, z):
-        p = Point(x, z)
-        d, e = p.distance(tooth), tooth.exterior.distance(p)
-        # Its crown is highest beside the chapel and falls away to the east. The green bank lies along the foot on the castle's side.
-        crown = 17.6 - .12 * max(0, -8 - z) - .05 * max(0, -z - 12) ** 2 - .05 * max(0, abs(x) - 5) ** 1.6
-        h = min(crown, 9.6 + 6.5 * e) if d == 0 else 9.6 - (3.2 if z < -4 else 1.9) * d
-        bank = 8.2 - .9 * max(0, Polygon([(-23, 3), (-9, 1), (-8, -18), (-20, -19)]).distance(p)) if x < 0 else -9
-        return max(h, bank), (1. if h > bank else .15) * min(1., .3 + e / 4)
+        """A leaning stack, steepest to the open sea, cleft by upright joints and stepped in ledges, lowest where the chapel stands on
+        its shoulder; and the green bank along its foot on the castle's side."""
+        h, loose = np.empty(x.shape), np.empty(x.shape)
+        whole = joints(x, z, 4.6, 31, 74., 1.5)
+        for i, (a, b) in enumerate(zip(x.ravel(), z.ravel())):
+            p = Point(a, b)
+            d, e = p.distance(tooth), tooth.exterior.distance(p)
+            e = e - 2 * d + 2.6 * (whole[0].flat[i] - .5)          # whole blocks stand out of the face, or have gone from it
+            crown = 16.1 - .085 * max(0, -b - 11) ** 2 - .10 * max(0, a - 3) ** 1.7 - .06 * max(0, -3 - a) ** 1.8 - 1.5 * max(0, 1 - abs(b + 8.5 - .5 * a) / 2.2)
+            face = 11.6 + 3.6 * e if e > .6 else 13.8 - .35 * (.6 - e) if e > -.4 else 13.45 + 3.3 * (e + .4)
+            face = face if face > 7.8 or b > -4 else 7.8 - .75 * (-2.1 - e if e < -2.1 else 0)
+            bank = 8.2 - .9 * max(0, Polygon([(-23, 3), (-9, 1), (-8, -18), (-20, -19)]).distance(p)) if a < 0 else -9
+            top = min(crown, face)
+            h.flat[i], loose.flat[i] = max(top, bank), 1. if top > bank else .12
+        return h, loose
     x0, z0, x1, z1 = tooth.buffer(13).bounds
     box = (x0 - 12, z0, x1, z1 + 2)
-    green = lambda x, z, up, y: up > .8 and x < -8 and y < 9.4 or up > .93 and y > 14.5
+    green = lambda x, z, y, up: (up > .8) & (x < -7.5) & (y < 9.6)
     k = len(s.parts)
-    heights(s, rock, box, 2.0, .95, 11, green, levels=NEAR)
-    heights(s, rock, box, 4.2, .6, 11, green, levels=AWAY)
-    tint([p for p in s.parts[k:] if p['crease'] == 28], SEA_ROCK)
+    for levels, step in ((NEAR, 1.55), (AWAY, 2.9)):
+        outcrop(s, box, rock, step, 11, 1.05, 'rock', green, levels=levels, sizes=((4.6, 2.2), (2.2, .8)), turn=74., long=1.5)
+    for p in s.parts[k:]:
+        if p['kind'] == 2:
+            p['own'], p['sharp'] = SEA_ROCK, 20
     # The chapel, on masonry built up the flank of the rock.
     rect = [place(c, turn, u, v) for u, v in ((-l / 2, -w / 2), (l / 2, -w / 2), (l / 2, w / 2), (-l / 2, w / 2))]
     s.walls(OLD[1], [place(c, turn, u, v) for u, v in ((-l / 2 - 1.6, -w / 2), (l / 2 + .8, -w / 2), (l / 2 + .8, w / 2 + 1.0), (-l / 2 - 1.6, w / 2 + 1.0))], 3., 12.8, 1.2)
-    s.walls(OLD[0], rect, 12., 16.1)
-    s.gable(('rubble', (.40, .33, .22)), OLD[0], c, (l, w), turn, 16.1, 2.4, .1)
+    s.walls(OLD[0], rect, 12., 17.)
+    s.gable(('rubble', (.40, .33, .22)), OLD[0], c, (l, w), turn, 17., 2.9, .1)
     f = place((0, 0), turn, -1, 0)
     with s.only(MOST):
-        s.pane('dark', (c[0] + f[0] * l / 2, 14.4, c[1] + f[1] * l / 2), f, (.85, 1.9))
-    with s.only(NEAR):
+        s.pane('dark', (c[0] + f[0] * l / 2, 14.6, c[1] + f[1] * l / 2), f, (.85, 1.9))
+    with s.only(MOST):
         # The stair up the bank and round the flank to its door.
         stair = [(-19., 6.8), (-13., 3.4), (-8.6, .9), (-5., -.5)]
         flight = LineString(stair)
         climb = lambda k: (lambda x, z: 5.9 + k + 7.4 * flight.project(Point(x, z)) / flight.length)
         s.curtain('coping', stair, 3., climb(0), 1.5)
-        for e in (-.85, .85):
-            s.curtain(OLD[0], [(x + .4 * e, z + e) for x, z in stair], 3., climb(.55), .28)
+        with s.only(NEAR):
+            for e in (-.85, .85):
+                s.curtain(OLD[0], [(x + .4 * e, z + e) for x, z in stair], 3., climb(.55), .28)
 
     # ---- the way out to the rock and the arm beyond it: a broad concrete deck between battered faces, with rails and no parapet.
     DECK, HALF, WAY = 5.8, 4.3, 5.2

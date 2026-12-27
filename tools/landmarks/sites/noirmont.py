@@ -1,9 +1,11 @@
 """Noirmont Point: the black and white tower on its long low rock, and the concrete watch tower on the slope behind."""
 import math
 
+import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 
 from landmarks.kit import FAR, MOST, NEAR, Site
+from landmarks.sites._rock import outcrop, ragged
 from landmarks.sites._west import CONCRETE, TAN, at, crag, enclosure, oval, slitted, unit
 from landmarks.towers import drum
 from shapes import offset_loop
@@ -87,13 +89,20 @@ def watch_tower():
         shoulder(s, block, foot, top - 2.3)
     with s.only(FAR):
         s.prism(CONCRETE, block, foot, top - 2.4, batter=.5)
-    # The slope buries the back and sides of it, and in front is worn earth. The ground's own hill is lower here than the real one.
+    # The slope runs up against the back and sides of it, and is worn down in front. It is the hill's own line, only heaped a little where it
+    # meets the concrete, with rock breaking through close to: no mound.
     away = Polygon(block).union(Point(middle).buffer(radius))
     axis = lambda x, z: (x - middle[0]) * unit(sea)[0] + (z - middle[1]) * unit(sea)[1]
-    bank = lambda x, z: min(29.2, 25.2 - .55 * axis(x, z)) - .5 * max(0., away.distance(Point(x, z)) - .6)
-    for level, step in ((NEAR, 2.6), ('m', 6.4), (FAR, 9.)):
-        with s.only(level):
-            crag(s, list(away.buffer(17).exterior.coords)[::4], bank, 6., 12., step, 1.15, 12, ('turf', (.125, .108, .046)))
+
+    def heap(x, z):
+        d = np.array([away.distance(Point(p)) for p in zip(x.ravel(), z.ravel())]).reshape(x.shape)
+        hill = np.array([s.land(*p)[1] for p in zip(x.ravel(), z.ravel())]).reshape(x.shape)
+        high = np.where(axis(x, z) < 0, 2.3, .7)
+        return hill + high * (1 - d / 6.5) + .5 * ragged(x, z, 4, 5.), np.full(x.shape, .5)
+    x0, z0, x1, z1 = away.buffer(9).bounds
+    everywhere = lambda x, z, h, up: np.ones(np.shape(x), bool)
+    for level, step, grass in ((NEAR, 2., lambda x, z, h, up: ragged(x, z, 14, 4.) > -.62), ('m', 4.5, everywhere), (FAR, 9., everywhere)):
+        outcrop(s, (x0, z0, x1, z1), heap, step, 12, .8, ('rock', (.86, .72, .60)), grass, ('turf', (.105, .125, .045)), level, sizes=((5., 1.4),))
     # The rail round the roof, and down the steps to the block.
     with s.only(NEAR):
         for i in range(4):

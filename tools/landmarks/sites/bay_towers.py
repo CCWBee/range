@@ -1,9 +1,13 @@
 """The round towers behind the south coast's beaches: First Tower, Beaumont, St Brelade's and Ouaisné."""
 import math
 
+import numpy as np
+from shapely.geometry import Point, Polygon
+
 from landmarks.kit import FAR, MOST, NEAR, Site
 from landmarks.sites._west import at, unit
 from landmarks.towers import coast_tower, flagpole
+from shapes import offset_loop
 
 SIDE = 'west'
 HEIGHT = 13.5
@@ -58,7 +62,7 @@ def build():
 
     # St Brelade's: neat squared blocks, the great glazed opening under the seaward box, a see-through rail and a flag.
     sea, foot = 40., 4.4
-    s, base, wide = tower("St Brelade's Tower", 177647500, foot, sea, ('ashlar', (.52, .43, .37)), ((.50, 12, 0), (.96, 12, 1)), (.28, .30, .08), boxes=(0, 90, 180, 270), door=(sea, 13.5 - 1.0 * 9.99, 1., .1), trim=PALE)
+    s, base, wide = tower("St Brelade's Tower", 177647500, foot, sea, ('ashlar', (.60, .395, .30)), ((.50, 12, 0), (.96, 12, 1)), (.28, .30, .08), boxes=(0, 90, 180, 270), door=(sea, 13.5 - 1.0 * 9.99, 1., .1), trim=PALE)
     y, n, r = base + HEIGHT - 1.0 * wide / .85, unit(sea), foot * .955 * math.cos(math.radians(15))
     w, h = .29 * wide, .25 * wide / .85
     c = lambda u, v, d: (n[0] * (r + d) + n[1] * u, y + v, n[1] * (r + d) - n[0] * u)
@@ -75,6 +79,23 @@ def build():
     with s.only(MOST):
         s.revolve('glass', (0, 0), [(wide * .325, top - 1.2), (wide * .325, top + 1.)], 12, cap=False)
         s.revolve('glass', (0, 0), [(wide * .32, top + 1.), (wide * .32, top - 1.2)], 12, cap=False)
+    # The cafe and the store before it, one storey each: in front of the tower is the side the beach knows.
+    for i, roof, up in ((1113694139, 'slate', 3.), (1113694140, ('slate', (.12, .13, .125)), 2.8)):
+        o = s.outline(i)
+        level = max(s.land(*p)[1] for p in o) + up
+        s.walls(WHITE, o, s.foot(o, .6), level)
+        with s.only(MOST):
+            s.walls(PLINTH, offset_loop(o, .35), level, level + .22)
+            s.lid(roof, offset_loop(o, .35), level + .22)
+            for a, b in zip(o, o[1:] + o[:1]):
+                n, long = np.array([b[1] - a[1], a[0] - b[0]]), math.dist(a, b)
+                if n @ np.array(unit(sea)) > .5 * long and long > 7:
+                    for k in range(round(long / 4.2)):
+                        q = np.array(a) + (np.array(b) - a) * (k + .5) / round(long / 4.2)
+                        s.window((float(q[0]), level - 1.45, float(q[1])), n if not Polygon(o).contains(Point(q + n / long)) else -n, (2.4, 1.5), 60 if k % 2 else 0)
+        with s.only(FAR):
+            s.lid(roof, o, level)
+        s.clear(o, .5)
     flagpole(s, (-.6, top - 1.2, -.6), 7.4, (1.7, 1., RED), (-.3, -1.))
     pipe(s, base, foot, sea - 24, 10)
     made.append(s)

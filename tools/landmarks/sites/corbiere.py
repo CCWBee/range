@@ -4,10 +4,10 @@ import math
 
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
-from scipy.spatial import Voronoi
 
 from shapes import clockwise, offset_loop
 from landmarks.kit import ALL, FAR, MOST, NEAR, Site, plan
+from landmarks.sites._rock import outcrop
 from landmarks.sites._west import at, turned, unit
 
 SIDE = 'west'
@@ -281,8 +281,8 @@ def saddle(s, run):
 # ---- the rock --------------------------------------------------------------------------------------------------------
 # Peaks that a photograph shows: x, z, height, half widths, turn.
 SPIRES = [
-    (37, -57, 23.4, 2.4, 1.9, 20), (41, -62, 21.6, 3.2, 2.4, 60), (33, -62, 19.5, 3., 2.6, 10), (36, -51, 17.5, 3.4, 2.6, 80), (45, -69, 20.2, 2.2, 1.8, 35), (50, -73, 18.6, 3.2, 2.6, 15), (47, -64, 17.5, 3.6, 2.8, 70),
-    (55, -79, 17.2, 2.2, 1.7, 50), (59, -84, 14.5, 3.4, 2.6, 5), (52, -67, 14.8, 3.6, 3., 30), (41, -74, 15.2, 3.4, 2.8, 55), (29, -55, 13.5, 3.6, 2.8, 25), (66, -80, 9.5, 4., 3., 40), (71, -72, 8.2, 3.6, 2.8, 75),
+    (37, -57, 24.0, 2.5, 1.9, 20), (41, -62.5, 19.6, 2.4, 1.9, 60), (32, -62, 15.0, 2.8, 2.2, 10), (35, -50.5, 14.2, 3.0, 2.2, 80), (45.5, -69, 18.4, 2.2, 1.7, 35), (50.5, -74, 15.2, 2.5, 1.9, 15), (47.5, -63, 12.6, 3.2, 2.4, 70),
+    (55.5, -80, 14.2, 2.2, 1.6, 50), (60, -85.5, 10.8, 2.8, 2.1, 5), (54, -67, 9.8, 3.2, 2.6, 30), (40, -74, 11.4, 2.9, 2.3, 55), (28, -55, 11.5, 3.2, 2.4, 25), (66, -80, 9.5, 4., 3., 40), (71, -72, 8.2, 3.6, 2.8, 75),
     (3.2, -19.5, 21.2, 1.9, 1.5, 25), (1.0, -23.5, 18.4, 2.4, 1.9, 60), (10.5, -30.6, 17.2, 1.3, 1.1, 15), (12.6, -26.8, 15.6, 1.8, 1.4, 70), (8.5, -33, 13.8, 2.2, 1.6, 40),
     (-12.6, 6.5, 19.4, 4., 3.2, 20), (-11.2, -4, 19.8, 4., 3.4, 75), (-9.5, -11.5, 18.8, 3.6, 3., 45), (-6.5, 12.5, 18.6, 3.8, 3.2, 10), (-18.5, 2.5, 13.6, 3.6, 3., 65), (-17, -8.5, 12.8, 3.8, 3., 30), (-24, 8, 10.4, 1.9, 1.6, 15), (-17, 13, 12., 3.6, 3., 50),
     (11.8, 6, 19.6, 3.8, 3., 60), (9.6, 11.2, 18.6, 3.4, 2.8, 25), (13.6, -2.5, 18.4, 3.8, 3., 15), (12.6, -10.5, 16.4, 3.8, 3., 80), (18.5, 2, 13.2, 3.6, 3., 35), (17.5, 11, 12.4, 3.8, 3., 70), (3.5, 20.5, 17.6, 3.6, 2.8, 30), (-4, 20, 15.4, 3.8, 3., 55),
@@ -293,86 +293,58 @@ SPIRES = [
 
 
 def rocks(s, caps, run, f):
-    """The rock as jointed blocks standing side by side: each has a leaning crown and sides that go down to its neighbours."""
-    r = np.random.default_rng(40)
+    """Both crags as one broken surface over the ground, parted into leaning blocks, with the slender peaks standing up from it."""
     peak = np.array([(x, z, top, (a + b) / 2) for x, z, top, a, b, _ in SPIRES])
     ridge, level = run
 
-    def target(p, step=4.):
-        d = np.hypot(peak[:, 0] - p[0], peak[:, 1] - p[1])
-        want = float((peak[:, 2] - 2.1 * np.maximum(0, d - peak[:, 3])).max())
-        q = Point(p)
-        want = max(want, level(*p) - .4 - 1.3 * max(0., ridge.distance(q) - 2.2), f - 1.3 - 2.4 * max(0., math.hypot(*p) - 9.))
-        g = s.land(*p)
-        if (d.min() < 13 and g[1] > 3.6) or g[1] > 8:
-            want = max(want, g[1] + .7)
-        for shape, high in caps:
-            k = shape.distance(q)
-            if k < 6:
-                want = min(want, (high(*p) if callable(high) else high) - .5 + 2. * max(0., k - .5 * step))
-        near = math.hypot(*p)
-        return min(want, f - .9 + .5 * max(0., near - 16.)), g[0]
+    def mass(x, z):
+        """The mean face of the rock: down from every peak, up to the stair and round the tower, and never lower than the ground is."""
+        out, loose = np.empty(x.shape), np.empty(x.shape)
+        for i, p in enumerate(zip(x.ravel(), z.ravel())):
+            d, q, near, g = np.hypot(peak[:, 0] - p[0], peak[:, 1] - p[1]), Point(p), math.hypot(*p), s.land(*p)
+            want = float((peak[:, 2] - .8 - (2.6 if p[1] < -44 else 1.75) * np.maximum(0, d - .8 * peak[:, 3])).max())
+            want = max(want, level(*p) - .4 - 1.3 * max(0., ridge.distance(q) - 2.2), f - 1.3 - 2.2 * max(0., near - 9.))
+            if (d.min() < 13 and g[1] > 3.6) or g[1] > 8:
+                want = max(want, g[1] + 1.1)
+            out.flat[i], loose.flat[i] = want, min(1., .25 + max(0., near - 7) / 9)
+        return out, loose
 
-    def skin(step, seed):
-        r = np.random.default_rng(seed)
-        c, d = unit(24)
-        i, j = np.meshgrid(np.arange(-40, 41), np.arange(-40, 41), indexing='ij')
-        u, v = (i + (j % 2) * .5 + r.uniform(-.27, .27, i.shape)) * step * 1.22, (j + r.uniform(-.27, .27, i.shape)) * step * .86
-        X = np.c_[(u * c - v * d).ravel(), (u * d + v * c).ravel()]
-        X = X[(X[:, 0] > -74) & (X[:, 0] < 84) & (X[:, 1] > -98) & (X[:, 1] < 78)]
-        T = np.array([target(p, step) for p in X])
-        top = T[:, 0] + r.uniform(-.09, .16, len(X)) * step
-        stands = (top > T[:, 1] - .2) & (top > 6.2)
-        vor = Voronoi(X)
-        beside = {}
-        for m, n in vor.ridge_points:
-            beside.setdefault(m, []).append(n)
-            beside.setdefault(n, []).append(m)
-        # A block whose cell runs off the edge is left out, and its neighbours reach the ground instead.
-        for k in np.nonzero(stands)[0]:
-            cell = vor.regions[vor.point_region[k]]
-            stands[k] = -1 not in cell and len(cell) > 2 and np.hypot(*(vor.vertices[cell] - X[k]).T).max() < 2.4 * step
-        P, F = [], []
-        for k in np.nonzero(stands)[0]:
-            ring = vor.vertices[vor.regions[vor.point_region[k]]]
-            a = np.argsort(np.arctan2(*(ring - X[k]).T[::-1]))
-            ring = ring[a]
-            # Corners nearer than a stride are one corner.
-            ring = np.array([q for e, q in enumerate(ring) if math.dist(q, ring[e - 1]) > .42 * step])
-            n = len(ring)
-            if n < 3:
-                continue
-            low = min(min((top[m] if stands[m] else T[m, 1]) for m in beside[k]), top[k], T[k, 1] + .4) - 1.6
-            lean, z = r.uniform(-.24, .24, 2), len(P)
-            # Here and there one is left standing as a tooth.
-            tooth = r.random() < .20 and top[k] > 8.5 and np.hypot(*X[k]) > 15
-            rise = r.uniform(.25, .6) * step if tooth and all(shape.distance(Point(X[k])) > 3 for shape, _ in caps) else 0.
-            crown = X[k] + (ring - X[k]) * (r.uniform(.66, .88, (n, 1)) if not rise else r.uniform(.30, .50, (n, 1)))
-            P += [(x, low, y) for x, y in X[k] + (ring - X[k]) * 1.06] + [(x, min(top[k] + float((np.array((x, y)) - X[k]) @ lean) + rise + r.uniform(-.05, .05) * step, f - .5 + .5 * max(0., math.hypot(x, y) - 14.)), y) for x, y in crown]
-            F.append((tuple(range(z + 2 * n - 1, z + n - 1, -1)), [(z + e, z + n + e, z + n + (e + 1) % n, z + (e + 1) % n) for e in range(n)], int(r.integers(3))))
-        for tone in range(3):
-            faces = [q for crown, sides, k in F if k == tone for q in [crown, *sides]]
-            s.mesh(('rock', ROSE[tone]), P, faces, uv=np.zeros((sum(len(q) - 2 for q in faces), 3, 2)), crease=26)
-    with s.only(NEAR):
-        skin(5.5, 7)
-    with s.only('m'):
-        skin(8.6, 8)
+    def most(x, z):
+        """What stands there must stay clear of the rock: the stair, the rooms, the path, and the tower's own platform."""
+        out = np.empty(x.shape)
+        for i, p in enumerate(zip(x.ravel(), z.ravel())):
+            q = Point(p)
+            top = f - .9 + .5 * max(0., math.hypot(*p) - 15.)
+            for shape, high in caps:
+                k = shape.distance(q)
+                if k < 7:
+                    top = min(top, (high(*p) if callable(high) else high) - .5 + 2. * max(0., k - .5 * step))
+            out.flat[i] = top
+        return out
+    box, tones = (-74, -98, 84, 78), [('rock', c) for c in ROSE[:3]]
+    # Slabs beside slivers, every one leaning its own way.
+    for grade, step, rough in ((NEAR, 2.3, 1.), ('m', 4.9, 1.)):
+        outcrop(s, box, mass, step, 7, rough, tones, levels=grade, most=most, crease=16 if grade == NEAR else 22, sizes=((9.5, 5.2), (4.3, 2.8)), turn=24., long=1.5)
     with s.only(MOST):
         for i, (x, z, top, a, b, turn) in enumerate(SPIRES):
-            if a < 2.7:
-                boulder(s, x, z, max(-2.5, s.land(x, z)[0] - 1.5), top + .8, (a, b), turn, 100 + i, 5, ROSE[i % 5])
-    # From far off the ground is drawn in larger squares, so the whole of both crags stands here.
+            if a < 2.6:
+                boulder(s, x, z, max(-2.5, s.land(x, z)[0] - 1.5), top + .9, (a * 1.25, b * 1.25), turn, 100 + i, 5, ROSE[i % 5], .22)
+    # From far off the ground is drawn in larger squares, so the whole of both crags stands here, with the tallest teeth on them: the outline
+    # against the sky is what the place is known by at that distance.
     with s.only(FAR):
-        X, Z = np.meshgrid(np.arange(-72, 84, 8.), np.arange(-96, 76, 8.), indexing='ij')
-        H = np.array([max(-3., t if t > g else g - .6) for t, g in map(target, zip(X.ravel(), Z.ravel()))]).reshape(X.shape)
-        n = X.shape[1]
-        F = []
-        for i in range(X.shape[0] - 1):
-            for j in range(n - 1):
-                if H[i:i + 2, j:j + 2].max() > 5.5:
-                    a, b, c, d = i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j
-                    F += [(a, b, c), (a, c, d)] if abs(H[i, j] - H[i + 1, j + 1]) < abs(H[i, j + 1] - H[i + 1, j]) else [(a, b, d), (b, c, d)]
-        s.mesh(('rock', ROSE[2]), np.c_[X.ravel(), H.ravel(), Z.ravel()], F, uv=np.zeros((len(F), 3, 2)), crease=180)
+        step = 7.
+        for i, (x, z, top, a, b, turn) in enumerate(SPIRES):
+            if top > 13.8 and (z < -44 or math.hypot(x, z) > 14):
+                tooth(s, x, z, top - 5.5, top + .9, (a * 1.15, b * 1.15), turn, i)
+    outcrop(s, box, lambda x, z: (mass(x, z)[0] + .5, mass(x, z)[1]), step, 7, .8, tones[2], levels=FAR, most=most, crease=24, sizes=((11., 5.2),), turn=24., long=1.5)
+
+
+def tooth(s, x, z, foot, top, size, turn, seed):
+    """One peak in four faces, for the outline alone."""
+    r, (c, d) = np.random.default_rng(300 + seed), unit(turn)
+    P = [(x + u * c - v * d, foot, z + u * d + v * c) for u, v in ((-size[0] * 1.5, -size[1] * 1.4), (size[0] * 1.5, -size[1] * 1.4), (size[0] * 1.5, size[1] * 1.4), (-size[0] * 1.5, size[1] * 1.4))]
+    P.append((x + r.uniform(-.5, .5), top, z + r.uniform(-.5, .5)))
+    s.mesh(('rock', ROSE[seed % 5]), P, [(i, 4, (i + 1) % 4) for i in range(4)], uv=np.zeros((4, 3, 2)), crease=20)['lift'] = 1.8
 
 
 def lighthouse():
