@@ -96,6 +96,13 @@ From the other model's second review of the two streams (`STATE.md` on `rebuild/
 2. **Memory still peaks at 293 MB on the phone level** (target 200). Look first at how long the multisampled scene, the sharp sky reflection and the jet paint are held. The control is the picture as it is: the horizon, a low sun, the canopy, the hit camera.
 3. **A fixed drawing size first, then the size left to follow the work**, for the joined timings on both levels. This matters more since `7a90ff9`, which lets the desktop's size move: a smaller picture may never be reported as a faster one. Give the size beside every figure.
 4. **The kept cloud** (`b9588df`): after a camera cut, a pause, a restart, a change of window size and a restored context, compare the first frame and moving edges with a picture that keeps nothing. Name what resets it in each case. If the context is lost on both versions, that comparison does not count.
+   **Added at 1:25pm: show that reuse happened.** `--clear` in `tools/frame_versions.mjs` (at `6b81847`) passes on the mean difference alone. `sparing` does not say what was drawn: `clouds.js` walks one ray in four only when `sparing && !fresh`, so two pictures with every ray walked can pass as identical. `turn` goes up only on a quarter walk, so record how much it rises on each drawn frame, for both versions:
+   - the control rises by 0 on every frame;
+   - the other rises by 0 on the first frame after each event that must clear the kept cloud, and by 1 a frame after that, in a view heavy enough for it (`in-cloud`, `cloud`). Count draws, not film steps, since the pause draws sixty times. If a pause or another event is not meant to clear it, say so and expect 1;
+   - a view that never rises is UNVERIFIED, not PASS, and a wrong rise is FAIL;
+   - prove the check once by suppressing the clearing after a cut: it must then fail.
+   The same goes for `--lost`: show reuse before the loss, a full walk on the first frame back, and reuse again after it.
+   Keep crops at actual size of moving cloud edges, flying straight and turning, and look at them. The mean passed the regular stripes that `3528c1d` later cured. No fault in the game is claimed here; it is the check that proves too little.
 5. **The tilt check** in `tools/qa_panel.mjs` (line 168) waits 900 ms of wall time and tests size only, so a wrong direction would pass and a slow machine fails (0.089 seen against 0.1). Measure the signed change from the bank it began with, after equal game time, for a tilt each way, with a limit on wall time. Do not lower the 0.1.
 6. **Exit codes.** `play2.log` holds FAIL lines and still ends with exit 0, since its stages were run one after another. Keep each stage's own exit code, and fail the job if any stage fails. Search every log for FAIL before calling a job passed.
 7. **Leaving the runway.** `play3.log` ends each take-off at nearly the same place (z about -1977), "Off the paved surface, too fast", on a slow laptop; later flights passed. Record speed, game time, touch state and the reason before blaming the gear or the physics, and run the same take-off on `a2ef09b` on the same machine.
@@ -114,6 +121,8 @@ A table in `docs/notes/frame-costs.md`, one line for each of the eight points ab
 13. **A real phone: heat, and the rate held over a long flight.** OUTSTANDING until the owner has flown it at the test address. No run on a desktop card closes it.
 
 **Targets missed stay in sight.** The summary opens with every target of this document that was missed, with target, before and after, even if all else passes. At the time of writing, on the load stream alone: memory on the card, litter and bytes before ENTER, all three on both levels, and time to ENTER on the phone level.
+
+From the two streams' final reports, before the join: the desktop's 11 ms is missed at take-off (14.3), landing (12.2), hard turn (13.3), coast low (13.3) and in cloud (12.3), all run one after another and none yet paced at 60; the phone level's 3.55 ms is missed at take-off (3.62); the 100 ms stop is missed on the desktop (180 to 253) with no gain, and in one of four starts on the phone level (181).
 
 ### Runs known to be hidden or missing, 27 December, 10:45am
 
