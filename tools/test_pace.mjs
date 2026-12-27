@@ -1,7 +1,7 @@
 // The phone's pace and drawing size (src/pace.js), driven by a pretended clock and a pretended amount of work.
 // Run: node tools/test_pace.mjs (chained from test_flight.mjs).
 import assert from 'node:assert/strict';
-import { DeskSizes, Pace, Plenty, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
+import { DeskSizes, Pace, Sizes, WorkClock, refreshOf, SIZES } from '../src/pace.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 
@@ -100,16 +100,6 @@ pass('and it settles whatever the work');
 { // A new sortie: the opening is let pass again and what failed before is forgotten.
   const s = new DeskSizes(); s.failed[0] = 4; s.at = 1; s.again(); assert.equal(s.failed[0], 0); assert.equal(s.size, .9);
   const { steps } = desk({ cost: (z, t) => (t > 60 && t < 64 ? 34 : 9), restart: 60, seconds: 90 }); assert.deepEqual(steps, []); pass('a new sortie begins afresh'); }
-
-// ---- whether every ray of cloud is walked: `few` and `all` are the milliseconds of a frame each way, on a screen of `rate`
-function cloudy({ rate = 60, few, all, seconds = 60, whole = true, near = () => true }) {
-  const p = new Plenty(), turns = []; let now = 0; for (let n = 1; now < seconds; n++) { const ms = p.on ? all : few, gap = Math.ceil(ms * rate / 1000 - 1e-6) / rate, was = p.on, by = near(now); now += gap; if (by && n % 15 === 0) p.work(ms); if (p.next(gap, by, whole) !== was) turns.push(+now.toFixed(1)); }
-  return { on: p.on, turns };
-}
-{ const quick = cloudy({ few: 3, all: 5 }); assert(quick.on && quick.turns.length === 1 && quick.turns[0] < 3, JSON.stringify(quick));
-  assert.deepEqual(cloudy({ few: 11.6, all: 19.8 }).turns, []); assert.deepEqual(cloudy({ few: 6, all: 10 }).turns, []); assert.deepEqual(cloudy({ rate: 144, few: 3, all: 5 }).turns, [], 'a quick screen leaves less time');
-  assert(cloudy({ rate: 144, few: 2, all: 3.5 }).on); assert.deepEqual(cloudy({ few: 3, all: 5, whole: false }).turns, []); assert.deepEqual(cloudy({ few: 3, all: 5, near: () => false }).turns, []);
-  const wrong = cloudy({ few: 5, all: 14, seconds: 600 }); assert(wrong.turns.length <= 10 && !wrong.on, JSON.stringify(wrong)); pass('every ray is walked only where there is plenty of time for it', { quick, wrong }); }
 
 { // The fence: pretended, signalled 18 ms after it is laid.
   let laid = 0, freed = 0, at = 0; const seen = [], real = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };

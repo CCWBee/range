@@ -233,7 +233,7 @@ export class Clouds {
     this.walk = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { corner: { value: new THREE.Matrix4() }, bank: { value: grid }, grid: { value: new THREE.Vector4(1, 1, 0, 0) }, lane: { value: V3(1) }, begin: { value: 0 }, still: { value: 0 }, volume: { value: volume }, rough: { value: new THREE.Vector3(near, growth, soft) }, solid: { value: null }, ahead: { value: V3() }, share: { value: new THREE.Vector2(2, 2) } }, vertexShader: FULL, fragmentShader: WALK(steps) }));
     this.walk.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.add(this.walk);
     const two = () => new THREE.WebGLMultipleRenderTargets(4, 4, 2, { depthBuffer: false, type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
-    this.sheet = two(); this.last = two(); this.few = two(); this.turn = 0; this.sparing = this.near = this.plenty = false; this.before = new THREE.Matrix4(); this.stood = new THREE.Matrix4(); this.lens = new THREE.Vector2();
+    this.sheet = two(); this.last = two(); this.few = two(); this.turn = 0; this.sparing = false; this.before = new THREE.Matrix4(); this.stood = new THREE.Matrix4(); this.lens = new THREE.Vector2();
     const of = this.walk.material.uniforms;
     this.fill = new THREE.Mesh(g, material({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: FULL, fragmentShader: FILL,
       uniforms: { few: { value: this.few.texture[0] }, fewReach: { value: this.few.texture[1] }, old: { value: null }, oldReach: { value: null }, before: { value: this.before }, still: of.still, corner: of.corner, grid: { value: new THREE.Vector4(1, 1, 0, 0) }, lane: of.lane, solid: of.solid, ahead: of.ahead, share: of.share } }));
@@ -270,8 +270,7 @@ export class Clouds {
       for (const t of [this.sheet, this.last]) t.setSize(w, h); this.few.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); fresh = true;
       this.held.setSize(Math.ceil(w / BLOCK), Math.ceil(h / BLOCK)); this.lay.geometry.instanceCount = this.held.width * this.held.height;
     }
-    // With `plenty` the card has room, and every ray is walked near cloud as well.
-    this.near = this.crowd(camera) > (this.near ? .16 : .24); this.sparing = this.near && !this.plenty;
+    this.sparing = this.crowd(camera) > (this.sparing ? .16 : .24);
     if (all || (this.sparing && !fresh)) {
       const [x, y] = ORDER[this.turn++ % 4], { width: a, height: b } = this.few, f = this.fill.material.uniforms;
       u.still.value = this.stood.equals(camera.matrixWorld) && this.lens.x === P.elements[0] && this.lens.y === P.elements[5] ? 1 : 0;

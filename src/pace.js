@@ -163,24 +163,6 @@ export class DeskSizes extends Sizes {
   }
 }
 
-// In and beside cloud one ray in four is walked each frame and the rest are kept, which softens the cloud a little. Where the work shows that the card has
-// room for all of them, all are walked. They at most double a frame, so it takes work under a third of the time there is, and it ends at two thirds.
-const ROOM = 1 / 3, TIGHT = 2 / 3;
-export class Plenty {
-  constructor() { this.on = false; this.frame = 1 / 60; this.works = []; this.rest = 0; this.failed = 0; }
-  // Only work done near cloud says anything about cloud.
-  work(ms) { this.works.push(ms); if (this.works.length > READINGS) this.works.shift(); }
-  // After each draw: the seconds it took, whether cloud is near, and whether the picture has its full size. Returns whether every ray is to be walked.
-  next(gap, near, whole) {
-    if (!this.on) this.frame += (Math.min(gap, 1 / 60) - this.frame) * .05; this.rest = Math.max(0, this.rest - gap);
-    if (!near) { this.works.length = 0; return this.on; }
-    const share = this.works.length === READINGS ? median(this.works) / 1000 / this.frame : null;
-    if (this.on && (!whole || share > TIGHT)) { this.on = false; this.rest = 30 * 2 ** Math.min(5, this.failed++); this.works.length = 0; }
-    else if (!this.on && whole && !this.rest && share !== null && share < ROOM) { this.on = true; this.works.length = 0; }
-    return this.on;
-  }
-}
-
 // Times one draw in fifteen, from its start until the graphics chip has finished it. The fence is looked at from messages, not
 // from the next frame, which would round the answer up to a refresh. Where it cannot be read nothing is reported.
 export class WorkClock {
