@@ -67,7 +67,7 @@ The aircraft still meets the older, simpler ground: about 4 at La Corbière, 18 
 
 To change the ground: edit `tools/picture_sites.py`; `python tools/picture_sites.py BAKE out.png NAME` draws the place before and after from above. Delete `reef.npy` from the bake folder. Put the tiles
 as they were before the change in a folder and run `python tools/picture_land.py BAKE FOLDER --sites`, which paints only the tiles that a place touches and prints their names. Then `picture_kit.py`, `picture_town.py` and `picture_place.py`, in that order,
-both packs, `test_bays.mjs`, `test_bays.py` and `test_landmarks.mjs`.
+both packs, `node tools/phone_plants.mjs`, `test_bays.mjs`, `test_bays.py` and `test_landmarks.mjs`. The phone's plants also have to be cut again after a pack alone changes what it clears; `test_loading.mjs` says when.
 
 ## Shapes
 

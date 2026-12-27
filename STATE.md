@@ -28,7 +28,9 @@ Both sides had changed what is fetched and when. All of this is the agent's work
 - **The recorder** leaves out the time a picture stood still in a pause, which it would have written down as one very long frame.
 - `rebuild/picture/data/plants_phone.bin` was cut again for the landmarks' new ground. It is made from `plants.bin` and needs no credit of its own.
 
-**Checked:** nothing yet since the join.
+**Checked** on the join (`344ba08`), 27 December 2026, through the oracle: the node chain; the build (1,636 files, 92.1 MB) opened at all seven addresses with nothing missing, on a GTX 1660; the files taken away under an open page; the test version and its recorder; the desktop sortie, 66 of 66, GTX 1660.
+
+- **The phone level's sortie: 63 of 64** on an Intel UHD (`1227-215237-0d96`): a stop of 486 ms in the first take-off, over the 250 line. The rest of it passed. The same sortie passed 64 of 64 inside the test version's check, on an RTX 5070 Ti, with a longest frame of 160 ms. It failed the same line before the join (797 ms on a GTX 1660, 297 on a UHD); it is the stop under "Speed", still open.
 
 ### The landmarks
 

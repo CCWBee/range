@@ -97,7 +97,7 @@ Prepared, not live: until the first release below, everything above describes wh
 
 **What it is.** `node tools/release.mjs` writes `dist/site`: the pages `index.html`, `mobile.html` and `credits.html`, `social/`, the home-screen
 icon, and `game/` with every script and data file under a name that holds part of its hash (1,636 files, 92.1 MB, the largest the 8.3 MB of map data that only the credits page links to, on
-27 December 2026; before ENTER a visit loads 19 MB on the phone level and 33 MB on the desktop's, and more as it flies). No Python is
+27 December 2026; before ENTER a visit loaded 19 MB on the phone level and 33 MB on the desktop's before the frame rate pass, which cut it by about a tenth and has not been measured since; more comes as it flies). No Python is
 needed. The files are found by what the page asks for (the head of the script says how), so new code or landmarks need no change to it; a
 missing file stops the build and is named. If a new kind of file is brought in during flight by a table of its own, add the table to `STREAMS`
 there. `tools/test_release.mjs` is in the test chain.
