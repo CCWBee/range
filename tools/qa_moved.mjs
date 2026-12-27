@@ -16,8 +16,8 @@ for (const phone of [true, false]) {
     g = await openGame({ phone, angle: flag('--angle', 'd3d11'), live: true, site, at: '/', query: phone ? '' : '&touch=0' });
     const shot = async (n) => { const { data } = await g.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, `${level}-${n}.png`), Buffer.from(data, 'base64')); };
     const [x, y] = await g.run("(()=>{const b=document.getElementById('start').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()");
-    if (phone) { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
-    await sleep(3000); const go = (p) => g.run(`(()=>{const f=range.flight;f.position.set(${p});f.velocity.set(0,0,-150);f.onGround=false;f.crashed=false;return true})()`);
+    if (phone) { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else { const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(1000); }; await click(x, y); for (let k = 0; k < 5 && !await g.run('!!document.pointerLockElement'); k++) await click(g.size.width / 2, g.size.height * .8); }
+    await sleep(2000); check(`${level}: it is being flown`, await g.run('range.input.running&&!range.paused&&range.input.locked')); const go = (p) => g.run(`(()=>{const f=range.flight;f.position.set(${p});f.velocity.set(0,0,-150);f.onGround=false;f.crashed=false;return true})()`);
     // What is said, each time it is said.
     await g.run("(()=>{const e=range.engagement,m=e.message;window.__said=[];e.message=function(t){window.__said.push(t);return m.call(this,t)};return true})()");
     renameSync(game, away); const from = g.missing.length, seen = []; let pictured = false;
