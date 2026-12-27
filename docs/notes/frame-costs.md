@@ -24,6 +24,48 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
 6. **Memory is mostly pictures kept unpacked.** The desktop's ground tiles are 287 MB of 1,199 at ENTER; the phone level packs its own into a quarter.
 7. **Litter is 358 KB a frame on the desktop and 387 on the phone level, against a target of 40.** Four places make three quarters of the desktop's: the rocks (mended since, in `7dda248`), the distance to pavement, the library under the finish, and the lamps.
 
+## What the frame stream changed
+
+One job on the GTX 1660 (`1227-075131-69fe`), each version on its own page, two rounds in reversed order, the drawing size fixed at 1920 x 1080 and 1398 x 645. "Before" is `29bbd17`, which holds the other model's `7dda248`, `fcfa24d` and `d98d29f`; what those three gave the frame was not timed apart.
+"After" is the last version in that job. It also held the two trials taken out below, worth .07 ms at most, so it is a hair better than the branch. "With the wait" is frames one after another. **Paced at 60, which is what the desktop's targets are in, was not run.**
+
+| Desktop, middle / 95th, mean of two rounds | Card before | Card after | With the wait before | With the wait after |
+|---|---|---|---|---|
+| Take-off | 10.91 / 13.20 | 10.31 / 12.29 | 14.6 | 14.3 |
+| Landing | 9.55 / 11.16 | 8.63 / 10.50 | 13.1 | 12.2 |
+| Hard turn | 10.57 / 12.31 | 9.74 / 11.42 | 14.2 | 13.3 |
+| Coast low | 10.47 / 12.33 | 9.70 / 11.59 | 14.2 | 13.3 |
+| Over the town | 7.27 / 8.34 | 6.56 / 7.82 | 10.5 | 9.9 |
+| Beside a bank | 11.04 / 12.08 | 7.07 / 8.14 | 13.9 | 9.9 |
+| In cloud | 16.82 / 20.28 | 9.07 / 10.38 | 21.1 | 12.3 |
+
+| Phone level, card, middle | Before | After |
+|---|---|---|
+| Take-off | 3.77 | 3.62 |
+| Landing | 2.95 | 2.74 |
+| Hard turn | 3.61 | 3.38 |
+| Coast low | 3.67 | 3.43 |
+| Over the town | 2.43 | 2.23 |
+| Beside a bank | 2.38 | 1.97 |
+| In cloud | 2.97 | 2.35 |
+
+**Targets missed.** Desktop 11 ms: by the wait, take-off, landing, hard turn, coast low and in cloud are over; over the town and beside a bank are under. Phone 3.55 ms: take-off, by .07.
+
+| | What | Commit | Gave |
+|---|---|---|---|
+| Kept | The cloud laid over only where there is any, from nine texels and not sixteen | `57f056b` | .46 to 1.2 ms in every desktop view |
+| Kept | One cloud ray in four a frame, beside or inside a bank | `b9588df` | 3.3 and 6.6 ms. A test names all that must clear it; how the first frames after a clearing look has not been compared |
+| Kept | Half the looks for a short smear | `c2af3f0` | .1 to .2 ms outside cloud, desktop only |
+| Kept | The desktop's drawing size follows the measured work | `7a90ff9` | Nothing on a machine that keeps up. **Hold the size (`?size=1`) before timing anything on the game page** |
+| Taken out | Rocks near ones first, and cut to the picture's corners | not committed | .06 ms in the turn and at the low coast, no more than the noise, though 448,000 fewer triangles in the turn. More script at each sorting |
+| Taken out | Ground tiles near ones first | not committed | Nothing steady: better by .1 in one round and worse in the next |
+| OUTSTANDING | No grass from 48 m up | not committed | Three goes (and twenty before) never reached the right card. The `climb` view was added to time it |
+| OUTSTANDING | What each part of the take-off, landing and turn costs now | | The same job |
+
+Not tried: two samples, fewer waves, smoke close by, coarser rocks or ground far off.
+**A mean difference under one level does not find a weave.** The first quarter-ray version was .61 from the original in motion, passed, and had regular stripes, seen once the fine texture was raised forty times. The scatter of the rays' starts has to be laid over the pixels that are walked together.
+`readPixels` in what ships: once a step in the rehearsal before ENTER (`picture.js`), and in play as the phone level packs a ground tile (`squeeze.js`), there into a buffer on the card, which does not make the script wait. The frame itself never calls it. Read from the code, not traced.
+
 ## Desktop: what each part gives back, ms on the graphics card
 
 |  | Coast low | Over the town | Town, far | Beside a bank |
@@ -461,6 +503,7 @@ The byte targets are 5.9 MB on the desktop and 3.6 on the phone level. Items 7 t
 
     node tools/phone_costs.mjs --tier desktop|phone --out DIR --card "GTX 1660" --do counts,paced,over,times,split [--poses takeoff,...] [--count 24 --rounds 2]
     node tools/game_costs.mjs --tier desktop|phone --out DIR --card "GTX 1660" [--do boot,named,fight,script,litter,idle]
+    node tools/frame_versions.mjs --out DIR --card "GTX 1660" --versions FOLDER,.  [--tier phone] [--films takeoff,in-cloud]
     node tools/probe_takeoff.mjs [--tier phone] --runs plain,plain,plain,plain
 
 With `--card` a tool stops at once on any other graphics card. Leave it off for counts, memory, bytes and litter, which do not depend on the card.
