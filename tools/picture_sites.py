@@ -170,11 +170,11 @@ def portelet(x, z, y, sd, rk):
     """A small sandy bay: a crescent of sand at its head with a spit out to the islet, the islet's low skirt of rock, and clear water
     before it. The rock along both its sides stays as the painter has it."""
     shore = sd; n = blocks(x, z, 8, 701); isle = away(x, z, line(2957293)); s = away(x, z, SAND, line(179424363)); inner = rim(x, z, BOXES['portelet'], 40)
-    k = np.maximum(1 - sst(-4, 26, away(x, z, CLEAR)), 1 - sst(4, 30, s)) * inner * (shore < 3); bed = np.maximum(-7., -.4 - .045 * np.maximum(0, s) - .0006 * np.maximum(0, s) ** 2)
+    k = np.maximum(1 - sst(-4, 26, away(x, z, CLEAR)), 1 - sst(4, 30, s)) * inner * (1 - sst(-16, 3, shore)); bed = np.maximum(-7., -.4 - .045 * np.maximum(0, s) - .0006 * np.maximum(0, s) ** 2)
     y = mix(y, bed, k); rk = rk * (1 - k); sd = np.where((k > .5) & (shore < 3), np.minimum(sd, -np.clip(s, 3, 60)), sd)
-    # Sand, dry from the foot of the bank to the islet and sloping to the water.
-    on = (1 - sst(-3, 3, s)) * inner * (z < -1530); dry = np.minimum(3.6, .25 - .052 * s) + .10 * n; y = np.where((shore < 12) & (on > 0), mix(y, np.where(shore < 0, dry, np.maximum(np.minimum(y, dry + .12 * np.maximum(0, shore)), dry)), on), y)
-    sand = (on > .5) & (shore < 14); rk = np.where(sand, 0., rk); sd = np.where(sand, np.minimum(sd, -4.), sd)
+    # Sand, dry from the foot of the bank to the islet and sloping to the water. The bank behind leans back, so that it is no wall of a square's width.
+    on = (1 - sst(-3, 3, s)) * inner * (1 - sst(-1560, -1515, z)); dry = np.minimum(3.6, .25 - .052 * s) + .10 * n; up = np.maximum(0, shore); y = np.where((shore < 60) & (on > 0), mix(y, np.where(shore < 0, dry, np.maximum(np.minimum(y, dry + .12 * up + 1.05 * np.maximum(0, up - 5) + .5 * n * (up > 5)), dry)), on), y)
+    sand = (on > .5) & (shore < 6); rk = np.where(sand, 0., rk); sd = np.where(sand, np.minimum(sd, -4.), sd)
     # The islet's skirt, broken and low, and the two reefs that show at this tide.
     e = isle + 5 * n; low = np.where(isle < 0, 1.9 - .22 * np.maximum(isle, -9), 1.9 - .20 * np.maximum(0, isle)) + 1.7 * n; up = np.where(e < 21, low, -9.)
     f = away(x, z, *LEDGES) + 6 * n; up = np.maximum(up, np.where(f < 14, .9 - .16 * f + 1.6 * n, -9.)); rock = (up > y) & ((s > 1) | (isle < 5)); y = np.where(rock, up, y); rk = np.where(rock, 1., rk); return y, np.where(rock, np.where(isle < 0, 6., 2.), sd), rk
