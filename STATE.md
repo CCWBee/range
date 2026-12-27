@@ -9,7 +9,7 @@ Brief: `docs/specs/2026-12-26-frame-rate-and-resources.md`, load stream. Commits
 - Met: a still picture is not drawn again. Better but short of target: the first take-off (its long stops have named causes and are cured; the desktop level on a GTX 1660 gained nothing), memory, bytes and litter.
 - Files of the drawing stream that were touched: `rebuild/picture/models.js` (the phone's plants), `light.js` and `lights.js` (litter). Expect to merge by hand there.
 - Working choice of the agent, open to change: once the start screen or a pause has settled, its sea and cloud stand still.
-- Left to try: the rest of the litter is mostly three.js's own cost for each draw, so fewer draws is the way; the surface sets are the next bytes; building the block packer's program holds the page about 1 s behind the gauge on the desktop.
+- Left to try: the desktop's stops of about 200 ms in the first 2.5 s on a GTX 1660 come mostly with the sound (a longer sound buffer is the next test, ten starts or more of each); the rest of the litter is mostly three.js's own cost for each draw, so fewer draws is the way; the surface sets are the next bytes; building the block packer's program holds the page about 1 s behind the gauge on the desktop.
 
 ### Mobile pacing and loading · perf/rebuilt-flight
 

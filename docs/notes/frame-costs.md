@@ -451,6 +451,9 @@ Longest stop that began after ENTER, ms, each start of four in one job, order re
 
 | | Before | After |
 |---|---|---|
+| **Phone level, GTX 1660** | 318, 339, 347, 312 | 88, 181, 88, 46 |
+| Phone level, GTX 1660, the panels' commit alone | 349, 312, 333, 323 | 88, 181, 88, 46 |
+| **Desktop, GTX 1660** | 180, 200, 217, 201 | 180, 253, 222, 216: **no gain** |
 | Phone level, GTX 1660, traced | 329, 473, 279, 349 | 180, 748, 198, 174 |
 | Desktop, GTX 1660, traced | 196, 213, 195, 208 | 211, 204, 196, 215: **no gain** |
 | Phone level, Iris Xe | 880, 849, 835, 1157 | 127, 557, 172, 246 |
@@ -461,9 +464,13 @@ Longest stop that began after ENTER, ms, each start of four in one job, order re
 The strips stay for the time lost, not for the longest stop: stops over 100 ms came to 3.3, 5.6, 6.9 and 5.1 s of a start without them and 1.6, 4.0, 4.3 and 2.7 s with them.
 Three of the old desktop's traced starts on the GTX 1660 also had a stop of 541 to 792 ms that began up to .46 s before ENTER, with 60 to 110 of it the sound's context. The recorder is switched on at that moment, so the rest may be the recorder's.
 
-**The target of 100 ms is not met on either level.** What is left on the GTX 1660 is mostly a stop of 130 to 215 ms about every 600 ms, in both versions, in most of which no process of the browser is working: its own question to the driver for the
-screen's refresh does not come back until the stop is over. The start screen has the same beat, and so has an empty page in the same browser (laptop, stops of 60 to 82 ms, 590 ms apart or a multiple of it), so the beat is the browser's or the machine's and not the game's;
-why it is longer in flight is not known. The 748 was the machine: the timers of three separate processes stood still together for 600 ms.
+**The target of 100 ms is met in three plain starts of four on the phone level and in none on the desktop.** What is left on the desktop level of a GTX 1660, in both versions, is two to four stops of 130 to 250 ms about 600 ms apart, all in the first 2.5 s after ENTER:
+
+- The browser is idle inside them and its wait for the screen's next refresh does not come back. The start screen of the old version, which draws as much, has none in 20 loads.
+- The panels hidden, the throttle never opened, or the cannon's panner made plain: still there. **With no sound at all, one start of five had it; as it ships, five of six.** So starting the sound makes it likely and is not all of it. Asking the sound for its longer buffer (`latencyHint: 'playback'`)
+  had it in one start of three: too few to act on, and it would put the gun's sound later. That is the next thing to try, with ten starts or more of each.
+- A first stop of 75 to 165 ms at about .15 s is the card waking: its memory goes from 405 to 4,001 MHz there. **That one is a price of the start screen's rest,** which lets the card sleep. The old version had the sound's 105 to 125 ms in that place.
+- The traced 748 was the machine: the timers of three separate processes stood still together for 600 ms. On the laptop an empty page has stops of 60 to 82 ms, 590 ms apart or a multiple of it, so small ones there are not the game's.
 
 ## What was tried before
 
