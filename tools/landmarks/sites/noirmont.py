@@ -100,9 +100,8 @@ def watch_tower():
         high = np.where(axis(x, z) < 0, 2.3, .7)
         return hill + high * (1 - d / 6.5) + .5 * ragged(x, z, 4, 5.), np.full(x.shape, .5)
     x0, z0, x1, z1 = away.buffer(9).bounds
-    everywhere = lambda x, z, h, up: np.ones(np.shape(x), bool)
-    for level, step, grass in ((NEAR, 2., lambda x, z, h, up: ragged(x, z, 14, 4.) > -.62), ('m', 4.5, everywhere), (FAR, 9., everywhere)):
-        outcrop(s, (x0, z0, x1, z1), heap, step, 12, .8, ('rock', (.86, .72, .60)), grass, ('turf', (.105, .125, .045)), level, sizes=((5., 1.4),))
+    # Close to only: in the few large faces of the plainer levels it is a smooth dark wedge, and the drawn hill does better.
+    outcrop(s, (x0, z0, x1, z1), heap, 2., 12, .8, ('rock', (.86, .72, .60)), lambda x, z, h, up: ragged(x, z, 14, 4.) > -.62, ('turf', (.105, .125, .045)), NEAR, sizes=((5., 1.4),))
     # The rail round the roof, and down the steps to the block.
     with s.only(NEAR):
         for i in range(4):

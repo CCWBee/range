@@ -406,12 +406,13 @@ def hermitage():
         """A leaning stack, steepest to the open sea, cleft by upright joints and stepped in ledges, lowest where the chapel stands on
         its shoulder; and the green bank along its foot on the castle's side."""
         h, loose = np.empty(x.shape), np.empty(x.shape)
-        whole = joints(x, z, 4.6, 31, 74., 1.5)
+        whole, stacks = joints(x, z, 4.6, 31, 74., 1.5), joints(x, z, 7., 35, 20., 1.1)
         for i, (a, b) in enumerate(zip(x.ravel(), z.ravel())):
             p = Point(a, b)
             d, e = p.distance(tooth), tooth.exterior.distance(p)
             e = e - 2 * d + 2.6 * (whole[0].flat[i] - .5)          # whole blocks stand out of the face, or have gone from it
-            crown = 16.1 - .085 * max(0, -b - 11) ** 2 - .10 * max(0, a - 3) ** 1.7 - .06 * max(0, -3 - a) ** 1.8 - 1.5 * max(0, 1 - abs(b + 8.5 - .5 * a) / 2.2)
+            # Split from top to foot into three or four stacks, each with its own height, all of them below the gable.
+            crown = 16.4 - .06 * max(0, -b - 11) ** 2 - .07 * max(0, a - 3) ** 1.7 - .06 * max(0, -3 - a) ** 1.8 - 4.6 * stacks[0].flat[i] - 2.6 * max(0, max(abs(stacks[2].flat[i]), abs(stacks[3].flat[i])) - .3) / .3
             face = 11.6 + 3.6 * e if e > .6 else 13.8 - .35 * (.6 - e) if e > -.4 else 13.45 + 3.3 * (e + .4)
             face = face if face > 7.8 or b > -4 else 7.8 - .75 * (-2.1 - e if e < -2.1 else 0)
             bank = 8.2 - .9 * max(0, Polygon([(-23, 3), (-9, 1), (-8, -18), (-20, -19)]).distance(p)) if a < 0 else -9
@@ -422,7 +423,7 @@ def hermitage():
     box = (x0 - 12, z0, x1, z1 + 2)
     green = lambda x, z, y, up: (up > .8) & (x < -7.5) & (y < 9.6)
     k = len(s.parts)
-    for levels, step in ((NEAR, 1.55), (AWAY, 2.9)):
+    for levels, step in ((NEAR, 1.55), (AWAY, 2.2)):
         outcrop(s, box, rock, step, 11, 1.05, 'rock', green, levels=levels, sizes=((4.6, 2.2), (2.2, .8)), turn=74., long=1.5)
     for p in s.parts[k:]:
         if p['kind'] == 2:
