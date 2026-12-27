@@ -102,3 +102,15 @@ From the other model's second review of the two streams (`STATE.md` on `rebuild/
 8. **The hit camera's hold**, from the release branch's desktop sortie: 3.42 and 3.47 s where 4 is asked, at 10 to 18 frames a second, not explained. If it comes back on the joined build on the GTX 1660, find the cause.
 
 A sustained flight on a real phone is the owner's to make, at the test address; nothing measured here stands in for it.
+
+### How the join's results are set down
+
+A table in `docs/notes/frame-costs.md`, one line for each of the eight points above and each line below, marked PASS, FAIL or OUTSTANDING, with the figure, the commit and the job behind it. The check agent marks its own, and the fix agent brings the table up to date. An item nobody ran is OUTSTANDING, never left out. Fill gaps only: a result that the join cannot have changed is carried over with its commit, not run again.
+
+9. **Start to the first frame that can be flown**, cold (empty browser store) and again straight after, on both levels: when the lights come on, and when a control first moves the aircraft.
+10. **The gauge never goes back**, on a first load, after a file is refused and asked for again, and on a second try after a failure. It reaches 100 only when ENTER can be pressed.
+11. **Middle and 95th percentile in pairs**, old and new in one job with the order reversed: at a fixed drawing size, then with the size left to move, the size beside each.
+12. **The picture after a restored context**, measured against the same pose before the loss, on both levels, the kept cloud, reflections, jet paint and ground included.
+13. **A real phone: heat, and the rate held over a long flight.** OUTSTANDING until the owner has flown it at the test address. No run on a desktop card closes it.
+
+**Targets missed stay in sight.** The summary opens with every target of this document that was missed, with target, before and after, even if all else passes. At the time of writing, on the load stream alone: phone memory, litter, bytes before ENTER on both levels, and time to ENTER.
