@@ -76,3 +76,54 @@ assert.deepEqual(new Sizes({ most: 1 }).list, [1]); assert.deepEqual(new Sizes({
   gl.clientWaitSync = () => 4; const count = seen.length; for (let i = 0; i < 90; i++) { work.begin(); work.end(); await new Promise((r) => setTimeout(r, 0)); }
   assert.equal(seen.length, count); assert.equal(laid, 5); work.bell.port1.close(); pass('one draw in fifteen is timed, and a fence that cannot be read is given up', { ms: seen.map(Math.round) });
 }
+
+// Exercise the same sequence as the live loop, including idle, acceleration and falling back.
+for (const hz of [60, 90, 120, 144]) {
+  const pace = new Pace(), sizes = new Sizes(), normal = Math.round(hz / 30);
+  let time = 0, flown = 0, draws = 0;
+  function play(seconds, active, ms) {
+    const begin = draws;
+    for (let i = 0; i < hz * seconds; i++) {
+      const dt = pace.next(time += 1000 / hz);
+      if (!dt) continue;
+      draws++; flown += dt;
+      pace.budget(active, sizes, dt);
+      if (active && !pace.boost) sizes.next(pace.missed > 0, dt);
+      if (active && draws % 15 === 0) sizes.work(ms);
+    }
+    return (draws - begin) / seconds;
+  }
+  const idle = play(3, false, 0); assert(idle <= 16);
+  play(10, true, 5);
+  const rate = play(3, true, 5);
+  assert(pace.boost && Math.abs(rate - hz / Math.ceil(hz / 61)) < 1);
+  play(1, true, 36);
+  assert(!pace.boost && pace.every === normal && sizes.size === 1.5);
+  play(12, true, 5); assert(!pace.boost);
+  assert(Math.abs(flown - time / 1000) < .65);
+  pass('idle savings and faster flight with headroom, then fallback before resizing', { hz, idle, rate });
+}
+{
+  const pace = new Pace(), sizes = new Sizes();
+  for (let i = 0; i < 500; i++) pace.budget(true, sizes, 1 / 30);
+  assert(!pace.boost);
+  sizes.works = Array(8).fill(5); sizes.at = 1;
+  for (let i = 0; i < 500; i++) pace.budget(true, sizes, 1 / 30);
+  assert(!pace.boost);
+  pass('no faster cadence with missing timings or reduced resolution');
+}
+
+{
+  const pace = new Pace(), sizes = new Sizes();
+  sizes.works = [17, 18, 16, 21, 17, 18, 16, 20];
+  for (let i = 0; i < 100; i++) pace.budget(true, sizes, 1 / 30);
+  assert.equal(pace.every, 1);
+  for (const missed of [1, 0, 1, 0, 1]) {
+    pace.missed = missed;
+    pace.budget(true, sizes, 1 / 60);
+  }
+  assert.equal(pace.every, 2);
+  assert.equal(sizes.size, 1.5);
+  assert(pace.rest > 29);
+  pass('a faster trial falls back on missed frames before changing resolution');
+}

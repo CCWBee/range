@@ -1,5 +1,5 @@
 // How often a phone draws, and how large. A screen of any refresh rate is drawn to on every nth refresh, as near thirty a
-// second as whole refreshes allow, so every picture stays up for the same time; the drawing size follows how long the work
+// second as whole refreshes allow, so every picture stays up for the same time. With headroom it can draw faster. The drawing size follows how long the work
 // takes. The decisions are here, away from the page, so that a pretended clock can drive them (tools/test_pace.mjs).
 
 const median = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null; };
@@ -19,9 +19,43 @@ export class Pace {
   constructor({ rate = 30, cap = true } = {}) { this.rate = rate; this.cap = cap; this.refresh = 1 / 60; this.every = 2; this.missed = 0; this.owed = 0; this.recent = []; this.measure(); }
 
   // Counts the refreshes again, for which the picture is held still: at the start, and when the page comes back into view.
-  measure() { this.gaps = []; this.count = 0; this.drift = 0; this.owed = 0; this.last = null; }
+  measure() { this.boost = false; this.easy = 0; this.failures = 0; this.gaps = []; this.count = 0; this.drift = 0; this.owed = 0; this.last = null; }
 
   settle(gaps) { this.refresh = refreshOf(gaps); this.every = this.cap ? Math.max(1, Math.round(1 / this.refresh / this.rate)) : 1; this.drift = 0; }
+
+  // Change only at a frame boundary. Use a whole number of refreshes and never trade
+  // resolution for the faster cadence. A missed budget returns to the normal rate first.
+  budget(active, sizes, dt) {
+    if (!this.cap) return;
+    const hz = 1 / this.refresh, normal = Math.max(1, Math.round(hz / this.rate));
+    const fast = Math.max(1, Math.ceil(hz / 61)), limit = fast * this.refresh * 1000;
+    const work = sizes.works, recent = work[work.length - 1];
+    if (!active) {
+      this.every = Math.max(normal, Math.round(hz / 15));
+      this.rest = this.failures = 0; this.boost = false; this.easy = 0;
+      return;
+    }
+    if (this.every > normal) { sizes.clear(); this.missed = 0; }
+    this.rest = Math.max(0, (this.rest || 0) - dt);
+    if (this.boost) {
+      // The fence includes queueing and the delay before the browser polls it.
+      // Once drawing faster, judge actual missed refreshes as well as excessive queueing.
+      this.failures = this.missed || recent > Math.min(32, 1.75 * limit) ? this.failures + 1 : Math.max(0, this.failures - .1);
+      if (this.failures >= 2 || sizes.at || fast >= normal || !work.length) {
+        this.boost = false; this.rest = 30; this.easy = 0; sizes.clear();
+      }
+    } else {
+      // Try the next cadence only when most recent samples leave headroom at this one.
+      const budget = Math.min(limit * 1.2, normal * this.refresh * 650);
+      let good = 0;
+      for (const ms of work) if (ms < budget) good++;
+      const fits = fast < normal && !sizes.at && !this.rest && !this.missed &&
+        work.length === READINGS && good >= READINGS - 2;
+      this.easy = fits ? (this.easy || 0) + dt : 0;
+      if (this.easy >= 3) { this.boost = true; this.failures = 0; }
+    }
+    this.every = this.boost ? fast : normal;
+  }
 
   // Called on every animation frame with its time in milliseconds. Returns 0, or the seconds the picture drawn now stands for:
   // whole refreshes, never the clock's own jitter. `missed` is then how many refreshes late it is.
@@ -95,7 +129,7 @@ export class WorkClock {
   look() {
     const { gl, fence } = this; if (!fence) return;
     const state = gl.clientWaitSync(fence, 0, 0), took = performance.now() - this.start;
-    if (state === gl.TIMEOUT_EXPIRED && took < 250) { this.bell.port2.postMessage(0); return; }
+    if (state === gl.TIMEOUT_EXPIRED && took < 250) { setTimeout(() => { if (this.fence === fence) this.look(); }, 2); return; }
     gl.deleteSync(fence); this.fence = null;
     if (state === gl.ALREADY_SIGNALED || state === gl.CONDITION_SATISFIED) { this.broken = 0; this.seen(took); } else this.broken++;
   }

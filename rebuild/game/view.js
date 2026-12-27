@@ -11,7 +11,8 @@ export class View {
   constructor(canvas, { mobile = false } = {}) {
     this.mobile = mobile; this.renderer = openRenderer(canvas);
     this.mostRatio = TIERS[mobile ? 'phone' : 'normal'].ratio; this.leastRatio = .75;
-    // A phone draws at an even thirty, at a size that follows the work (src/pace.js).
+    // The rebuilt page streams assets itself. There is no embedded library download.
+    this.progress = [.03, .34, .35];
     this.paced = mobile;
     this.airframes = ['typhoon']; this.skins = false;
     // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
@@ -24,12 +25,12 @@ export class View {
   async load({ camera, report }) {
     this.camera = camera; camera.near = NEAR; camera.far = FAR; camera.updateProjectionMatrix();
     await report(0, 'LOADING · PICTURE');
-    const [library, picture] = await Promise.all([openDrawnLibrary(), openPicture(this.renderer, { camera, phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
+    const [library, picture] = await Promise.all([openDrawnLibrary(), openPicture(this.renderer, { camera, progress: k => report(.43 * k), phone: this.mobile, finish: new URLSearchParams(location.search).get('finish') })]);
     this.library = library; this.picture = picture; this.aircraft = new Airframe(picture.jet); this.resize(...this.size);
-    await report(.4, 'LOADING · FIGHT');
+    await report(.45, 'LOADING · FIGHT');
     this.fight = picture.join(await loadFight(picture, { phone: this.mobile }));
-    await report(.5, 'BUILDING · ISLAND');
-    await picture.rest();
+    await report(.61, 'BUILDING · ISLAND');
+    await picture.rest(k => report(.61 + .38 * k));
     await report(1, 'BUILDING · AIRCRAFT');
   }
 
@@ -66,10 +67,9 @@ export class View {
   // Everything in view arrives, every part is sent to the graphics card and every shader is built, before ENTER lights.
   async warm({ flight, report }) {
     const times = {}; let t0 = performance.now();
-    const say = setInterval(() => report(.6 * Math.min(1, (performance.now() - t0) / 20000), 'COMPILING · SHADERS'), 100);
-    try { times.settled = await this.picture.settle(); } finally { clearInterval(say); }
+    times.settled = await this.picture.settle(90000, k => report(.48 * k, 'COMPILING · SHADERS'));
     times.settle = Math.round(performance.now() - t0); t0 = performance.now();
-    times.rehearsed = await this.picture.rehearse({ flight, report: (k) => report(.6 + .4 * k, 'COMPILING · SHADERS') });
+    times.rehearsed = await this.picture.rehearse({ flight, report: (k) => report(.48 + .52 * k, 'COMPILING · SHADERS') });
     times.draws = Math.round(performance.now() - t0); await report(1, 'COMPILING · SHADERS'); return times;
   }
 

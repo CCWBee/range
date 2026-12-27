@@ -54,7 +54,7 @@ try {
 }
 const { renderer } = view;
 const basePixelRatio = () => Math.min(devicePixelRatio, view.mostRatio);
-// A phone whose view asks for it draws at an even thirty, at a size that follows the work (pace.js).
+// A phone whose view asks for it paces frames and sizes them according to measured work (pace.js).
 const pace = view.paced ? new Pace({ cap: query.get('pace') !== 'off' }) : null;
 const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get('size')) || null }) : null;
 const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
@@ -72,7 +72,8 @@ const hud = new Hud();
 const gauge = (fraction, text) => window.RANGE_GAUGE?.(fraction, text);
 const chase = new ChaseCamera(innerWidth / innerHeight);
 const camera = chase.camera;
-await view.load({ camera, report: (fraction, text) => gauge(.5 + .36 * fraction, text) });
+const [startLoad, built, warm] = view.progress || [.5, .86, .88];
+await view.load({ camera, report: (fraction, text) => gauge(startLoad + (built - startLoad) * fraction, text) });
 const { library, scene, aircraft } = view;
 const effects = new Effects(library, scene, view.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
 const engagement = new Engagement(library,scene,effects,aircraft,audio);
@@ -523,7 +524,8 @@ function tick(now, given = 0) {
   // old order (draw, then adapt the ratio) handed the compositor a cleared buffer for that frame:
   // one black frame every time the ratio stepped, which is what the random black flashes were.
   // The decision reads the previous frames' times, so the order changes nothing else.
-  if (stepSim && sizes) { if (given && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
+  if (given && sizes) pace.budget(stepSim || input.devCamera, sizes, dt);
+  if (stepSim && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
   else if (stepSim) adaptResolution(dt);
   try { frame(dt, stepSim); frameErrors = 0; }
   catch (error) {
@@ -765,7 +767,7 @@ function setAim(azimuth, elevation) {
 window.dispatchEvent(new Event('resize'));
 chase.update(1 / 60, flight, null, false, true);
 // The view gets everything ready to draw before ENTER lights. bootTimes keeps each phase's milliseconds.
-const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(.88 + .11 * fraction, text) });
+const bootTimes = await view.warm({ flight, camera, report: (fraction, text) => gauge(warm + (.99 - warm) * fraction, text) });
 // The first frame draws here, behind the full gauge, so what is left of its cost (the shadow passes'
 // own programs, the first buffer uploads) is paid before ENTER rather than after it.
 gauge(.99, 'PREPARING · FIRST FRAME');
