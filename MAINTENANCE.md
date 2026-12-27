@@ -39,7 +39,8 @@ RANGE, the self-contained three.js flight demo over Jersey, as a live site.
   HTML at the edge for 600 s, matching Pages' own `max-age=600` (`cacheEverything: true`, because
   Cloudflare treats `.html` as uncacheable by default: before this a visit fetched the whole file
   from GitHub again, and a second request is now `CF-Cache-Status: HIT`). The zone's Browser Cache TTL raises non-HTML files (the zip,
-  the touch icon) to `max-age=14400` in the browser; HTML keeps 600.
+  the touch icon) to `max-age=14400` in the browser, and the page as well: a GET of `/` on 27 December 2026 answered `Cache-Control: max-age=14400`, not the 600 the
+  Worker is sent. `https://ccwbee.github.io/range/` is not behind the zone.
 - The Worker is on the same Cloudflare account and `charlesbee.org` zone as the hub and Caesar.
   `custom_domain = true` in `deploy/worker/wrangler.toml` makes wrangler own the DNS record and
   the certificate.
@@ -73,7 +74,8 @@ check it in Brave with the console open before deploying.
 ## Deploy
 
 - The demo: push to `master`. CI tests, builds and publishes; both addresses serve the new build
-  within about ten minutes (the Worker's edge copy expires after 600 s).
+  within about ten minutes (the Worker's edge copy expires after 600 s). A browser that opened range.charlesbee.org in the last four hours
+  may go on showing its own copy until those are up, or until the page is reloaded.
 - The proxy (only when `deploy/worker/` changes), logged into Cloudflare:
 
 ```powershell
@@ -94,15 +96,15 @@ npx wrangler deploy
 Prepared, not live: until the first release below, everything above describes what is served.
 
 **What it is.** `node tools/release.mjs` writes `dist/site`: the pages `index.html`, `mobile.html` and `credits.html`, `social/`, the home-screen
-icon, and `game/` with every script and data file under a name that holds part of its hash (1,617 files, 82.6 MB, the largest 1.9 MB, on
-26 December 2026; before ENTER a visit loads 19 MB on the phone level and 33 MB on the desktop's, and more as it flies). No Python is
+icon, and `game/` with every script and data file under a name that holds part of its hash (1,618 files, 90.9 MB, the largest the 8.3 MB of map data that only the credits page links to, on
+27 December 2026; before ENTER a visit loads 19 MB on the phone level and 33 MB on the desktop's, and more as it flies). No Python is
 needed. The files are found by what the page asks for (the head of the script says how), so new code or landmarks need no change to it; a
 missing file stops the build and is named. If a new kind of file is brought in during flight by a table of its own, add the table to `STREAMS`
 there. `tools/test_release.mjs` is in the test chain.
 
 **Where it goes.** `deploy/site` is a Worker with static assets, chosen over GitHub Pages behind the proxy: one part in place of two, no
 wait for a second cache, files under `/game/` go out without running a script (free and not counted) and are kept a year by the browser,
-pages are asked about on every visit so a release is seen at once, and one command goes back. Pages could hold the files too, but would
+pages are asked about on every visit (`no-cache`) so a release is seen at once, all but the first, and one command goes back. Pages could hold the files too, but would
 still need the Worker for the headers, the video's ranges and the address. It has the same Worker name as `deploy/worker`, so whichever folder
 was deployed last serves range.charlesbee.org. A push to `master` still builds the older game for GitHub Pages and changes nothing at
 range.charlesbee.org once the new one is there.
@@ -119,13 +121,20 @@ npx wrangler deploy --cwd deploy/site
 node tools/release_check.mjs https://range.charlesbee.org
 ```
 
+**The first change-over is slower.** The page live now tells browsers to keep it for four hours (above), so whoever opened it shortly before may go on getting the older game for up to four hours. A reload
+brings the new one. Nothing at the server can shorten that. `release_check.mjs` shows whether the zone leaves the new pages' `no-cache` alone; if it does not, the same four hours hold for every release, and the zone's Browser Cache TTL has to be set to respect the site's own headers.
+
 Before a release that changes the game, also play it through the compute oracle (the job builds it itself):
 `node tools/release.mjs && node tools/qa_release.mjs --out out/release` opens every address on both levels, and
-`node tools/release.mjs && node tools/qa_sortie.mjs --out DIR --site dist/site [--tier phone]` flies a whole sortie on the built files.
+`node tools/release.mjs && node tools/qa_sortie.mjs --out DIR --site dist/site [--tier phone]` flies a whole sortie on the built files. `node tools/release.mjs && node tools/qa_moved.mjs --out DIR` takes the game's files away under an open page.
 
 **Check.** `release_check.mjs` reads every file from the address and compares it byte for byte with the build in `dist/site`, then the headers, the
 video's ranges, the 404s and the refusals; `--pages` leaves the game's own files out. The zone's Browser Cache TTL may raise a cache time: a
 `FAIL` that shows another `cache-control` is that. Then open it on a phone, allow the tilt sensors and take off.
+
+**The map data.** The credits page offers `game/rebuild/game/map-data.<hash>.zip`, made in each build by `tools/map_data.mjs` from the OpenStreetMap extract and the tables worked out from it, with a README that gives the licence. The Open
+Database Licence 1.0, 4.6, asks that whoever gets the game can have the derived database, or a file of the changes, free and in a form a program can read. A new file made from the map goes in the list in that script. This is the agent's
+reading of the licence and not legal advice.
 
 **Go back**, one command:
 
@@ -134,8 +143,9 @@ video's ranges, the 404s and the refusals; `--pages` leaves the game's own files
 - The older game, which is also the way back from the first release: `npx wrangler deploy --cwd deploy/worker`. (Cloudflare may have
   deleted a version over 30 days old, so do not count on a rollback for this.)
 
-After either, and after any release, a page already open may ask for a file the version now live does not have. That ground stays coarse until
-the page is reloaded; a miss is never cached, and the page waits longer each time before it asks again.
+After either, and after any release, a page already open may ask for a file the version now live does not have. After six such files it stops asking for new ones, but for a few after a minute, a few more after two and so
+on up to every five, and the flight shows NEW VERSION OUT · RELOAD THE PAGE once a sortie. Ground it had not fetched stays coarse until the page is reloaded. A miss is never cached. Each one runs the
+Worker and counts towards the account's daily allowance (100,000 requests a day on the free plan, shared by all its Workers), which is why the page stops.
 
 **What is different for a visitor.** `/`, `/index.html` and `/mobile.html` open the new game, `/mobile.html` always at the phone's level and the
 others by the device; `?tier=desktop` or `?tier=phone` chooses, and the older `?desktop=1` still works. `/RANGE.zip` is a 404: the new game has
@@ -147,18 +157,21 @@ Prepared, not live. The rebuilt game at an address of its own that nothing links
 `tools/release.mjs` knows nothing of it, and `tools/release_playtest.mjs` makes `dist/playtest` out of the finished release by adding one script, one line on the
 start screen and the `noindex` marks. Every other game file is the release's own, and the build number recorded is the release's.
 
-**Where.** `deploy/playtest`, a Worker named `range-playtest` on the account's `workers.dev` address, with a D1 database of the same name. No DNS record, no secret, and nothing shared
+**Where.** `deploy/playtest`, a Worker named `range-playtest` on the account's `workers.dev` address, with a D1 database of the same name. No DNS record, one secret (the key below), and nothing shared
 with range.charlesbee.org except the code that serves files (`deploy/playtest/worker.js` imports `deploy/site/worker.js`). The address is unlisted, not locked: the name is in this
-repository, so once the branch is pushed to the public repository anyone who reads it can guess the address.
+repository, so once the branch is pushed to the public repository anyone who reads it can guess the address and play. **Only the link with the key records.** The link ends in `#key=` and 32 letters and figures; what follows a `#` is not sent when a page is
+opened, and the recorder sends it with each record. Without it, or with an old one, the start screen says that nothing is being recorded. Whoever is given the link can record, so it goes only to people who are meant to test. The key is held
+by Cloudflare as the Worker's secret `KEY` and in `out/playtest/link.txt` on this machine, which git ignores.
 
 **What is recorded**, every five seconds: frame times (middle, slowest twentieth, longest), the time to make a picture on a phone, the size drawn, where the aircraft was and what was on
 screen; once: build, level, window size, the browser's name for the graphics chip, load time and bytes; and play events, errors, a lost view, and a page the browser ended. A session is
-a number made afresh at each load. The tab keeps the last one for half an hour, so that a page the browser ended can be told from one that was left. No name, network address, browser
-name or place is kept. The network address is used for one minute to count requests and is written nowhere of ours; Cloudflare itself sees it, as for any site.
+a number made afresh at each load. The tab keeps the last one for half an hour and the next session names it, so that a page the browser ended can be told from one that was left. No name, network address, browser
+name or place is kept. Of an error's text, an address is cut to its last name and whatever follows a `?` or `#` goes; an error from a browser extension is not recorded at all. The start screen names all of this (`SAYS` in `tools/release_playtest.mjs`); change it with what is recorded. The network address is used for one minute to count requests and is written nowhere of ours; Cloudflare itself sees it, as for any site.
 
-**Limits.** 16 kB a record, 30 records a minute from one address (Cloudflare counts this at each of its places, so it is not exact), 12 MB a day over everybody, 1,500 records a session.
-Records older than 30 days are deleted at 3:17am UTC each day. D1 is understood to keep its own restore history (7 days on the free plan and 30 on the paid one; check before relying on it), so a deleted record can be brought
-back by the account's owner for that long. Requests to it count towards the account's daily Worker allowance.
+**Limits.** 16 kB a record, 30 records a minute from one address, or one /64 block of IPv6 (Cloudflare counts this at each of its places, so it is not exact), 12 MB a day over everybody who has the link, 1,500 records a session.
+A record sent twice is kept and charged once. Without the key nothing is read, counted or stored, so finding the address is not enough to fill the day; someone who has the link still could, and a new key shuts them out.
+Records older than 30 days are deleted at 3:17am UTC each day. D1 keeps its own restore history, 7 days on the free plan and 30 on the paid one (Cloudflare's Time Travel page, read 27 December 2026), so a deleted record can be brought
+back by the account's owner for that long. The start screen says up to 30. Requests to it count towards the account's daily Worker allowance.
 
 **Put it up**, logged into Cloudflare, once the owner has said yes:
 
@@ -166,9 +179,10 @@ back by the account's owner for that long. Requests to it count towards the acco
 node tools/release_playtest.mjs
 npx wrangler deploy --cwd deploy/playtest
 npx wrangler d1 migrations apply range-playtest --remote --cwd deploy/playtest
+node tools/playtest.mjs key https://ADDRESS-THE-DEPLOY-PRINTED
 ```
 
-Not yet tried on the account: that the first deploy makes the database, and that the third line finds it by name; if either fails, make it with `npx wrangler d1 create range-playtest` and put its id in `wrangler.toml`. Until the third line has run, records are refused and the page keeps them and tries again. Then open it, fly for a minute, and read the session.
+Not yet tried on the account: that the first deploy makes the database, and that the third line finds it by name; if either fails, make it with `npx wrangler d1 create range-playtest` and put its id in `wrangler.toml`. The fourth line makes the key, gives it to the Worker and writes the link to `out/playtest/link.txt`; it does not print it, and running it again makes a new key and ends the old link. It has been tried only against a stand-in. Until the last two lines have run, records are refused and the page keeps them and tries again. Then open the link in that file, fly for a minute, and read the session.
 
 **Read it**: `node tools/playtest.mjs list`, then `node tools/playtest.mjs page SESSION`, which writes one page to `out/playtest/`. Nothing at the address can be read; this goes through
 the Cloudflare login on this machine.

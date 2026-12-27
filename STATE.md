@@ -2,6 +2,38 @@
 
 ## Where it stands
 
+### What has to be settled before either goes live
+
+27 December 2026. The steps are in `MAINTENANCE.md`: "The rebuilt game", **Release**, and "The test address and its recorder", **Put it up**. Nothing has been pushed, deployed or changed at any account.
+
+The owner decides:
+
+1. Yes or no to the new game taking the place of the old one at range.charlesbee.org. The Wyvern, the heritage skin and the offline zip go with the old one. For up to four hours recent visitors may still get the old game.
+2. Yes or no to the test address, and to the wording of its start screen (`SAYS` in `tools/release_playtest.mjs`).
+3. The new words: the credits page and its map data download, and NEW VERSION OUT · RELOAD THE PAGE. None has been past another model.
+4. Whether the public repository may name the test address when the branch is pushed. Without the key nobody can record there.
+
+The owner does: logs in to Cloudflare, or says that an agent may use the login already on this machine; opens the link in `out/playtest/link.txt` and flies; tries the new game on a real phone.
+
+### A review's five findings, put right
+
+27 December 2026. All choices are the agent's, open to change.
+
+- **Filling the day at the test address.** A record is taken only with the key in the test link, a repeated one is charged once, and an IPv6 household counts as one. A key was chosen over a limit for each network address, since that would have meant
+  keeping the address for a day, which the playtest spec rules out. Anyone who has the link can still fill the day.
+- **What the start screen says.** It names all that is sent, and that deleted records can be restored for up to 30 days. Errors from browser extensions are dropped, and whatever follows a `?` or `#`.
+- **The map data** can be had from the credits page (`tools/map_data.mjs`), 8.3 MB, made with each build.
+- **A page open over a release** stops asking for new ground after six missing files and says so (`rebuild/picture/refused.js`). In a browser, with every file taken away and five places flown to: 10 to 15 refused requests on the phone and 10 on the desktop, where a review counted
+  510 and 760; a lost view then came back with its ground and none more.
+- **The live page's cache time** is four hours, not ten minutes; `MAINTENANCE.md` now says so.
+
+Checked: the node chain, 323 PASS (oracle `1227-010410-2ff1`); the release at all seven addresses with the credits and the download (`1227-010412-4c63`); the open page (`1227-012559-c052`); every file byte for byte from `wrangler dev`; the test
+address's refusals, repeats, limits, sweep, notice, lost line (`1227-010414-9a7d`) and its key (`1227-014520-ac3d`); a phone sortie on the built files, 64 of 64 (`1227-012602-da95`). The build is `f71a2d921b48`.
+**The desktop sortie failed one of 65** (`1227-012601-4f8e`): the short missile hold listed below, 3.42 s against 4, on the laptop at about 18 frames a second. It has not been run on a quick machine since.
+Not run again: the whole recorded sortie and the recorder's cost, last done on `f26a11c`. Not tried: anything on the account, the `key` command among it.
+
+Files of the picture and the shell that changed, for the passes on other branches: `rebuild/picture/refused.js`, one line each in `rebuild/picture/land.js` and `paving.js` where a refusal is noted (two places), a getter in `rebuild/game/view.js`, a line in `rebuild/game/credits.html`, and two places in `src/main.js`.
+
 ### The release of the rebuilt game, prepared and not live
 
 Items 1, 2, 5 and 6 of `docs/specs/2026-12-26-release.md`, 26 December 2026. How it is built, released, checked and undone: `MAINTENANCE.md`, "The rebuilt game". Working choices, open to change: a Worker with static assets for the hosting, and
@@ -11,12 +43,12 @@ the wait before a refused tile or pavement page is asked for again (`rebuild/pic
 - Sorties on the built files, every request answered in all of them. Before the wait was added, phone and desktop passed. After it, on slower or busy machines: desktop 1 of 2 passed, phone 0 of 2. Each failure was one check: a 645 ms
   stop in the first take-off on a GTX 1660 (the open one below), and twice a missile hold read as 3.47 s against 4, on a laptop at about ten frames a second. **The short hold is not in earlier logs and is not explained.** Run the phone sortie again on a quick machine.
 
-**Next:** the owner's yes and the choices listed with it; then the steps in `MAINTENANCE.md`.
+**Next:** the list at the top; then the steps in `MAINTENANCE.md`.
 
 ### The test address and its recorder, prepared and not live
 
 Items 3 and 4 of `docs/specs/2026-12-26-release.md`, 26 December 2026. What it is, its limits and the commands: `MAINTENANCE.md`, "The test address and its recorder". All of it is the agent's working choice until the owner says yes.
-Nothing under `src`, `rebuild/picture`, `rebuild/game` or `deploy/site` changed, and the live build is byte for byte what it was (`d5dbf5d7779c`).
+Nothing under `src`, `rebuild/picture`, `rebuild/game` or `deploy/site` changed, and the live build is byte for byte what it was (`d5dbf5d7779c`) at that point.
 
 - On `f26a11c`: the node chain, 319 PASS (oracle `1226-230948-5423`), and a phone sortie of 16.1 minutes against `wrangler dev` (`1226-230947-017d`): 25,054 pictures recorded against 25,059 seen apart from the recorder, over 190 windows;
   every shot, hit, kill, crash, take-off and landing matched. The sortie's own checks failed one of 64: a single 503 on `/record`, which `wrangler dev` does not list among the Worker's answers; it was sent again and nothing was missing.
@@ -25,7 +57,7 @@ Nothing under `src`, `rebuild/picture`, `rebuild/game` or `deploy/site` changed,
 - Refusals, the 30-day sweep, a page the browser ended, and the server gone and back: PASS (`1226-221438-030b`, `1226-225846-ac59`).
 - Not tried: the real address, its database, limits, schedule and take-down, and a real iPhone.
 
-**Next:** the owner's yes to the address and the wording; then the three commands in `MAINTENANCE.md`.
+**Next:** the list at the top; then the four commands in `MAINTENANCE.md`.
 
 ### Rebuilt flight performance · perf/rebuilt-flight
 

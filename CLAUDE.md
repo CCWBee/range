@@ -242,11 +242,12 @@ no pill labels, no decorative dots, no emoji icons.
   `dist/mobile.html`; `--tier desktop|mobile` writes one; prints the byte counts, asserts the size
   budgets and no external references; packs the library first when the Blender export is newer).
 - Release of the rebuilt game: `node tools/release.mjs` writes `dist/site` (what goes in is found by what the page asks for; its head says how), `tools/test_release.mjs` is chained, `node tools/qa_release.mjs --out DIR` opens it
-  at every address and `qa_sortie.mjs --site dist/site` plays it, both through the oracle as `node tools/release.mjs && node ...`, since the build needs no Python. `node tools/release_check.mjs URL` compares a served copy with the build. Hosting is `deploy/site`; steps are in
+  at every address and `qa_sortie.mjs --site dist/site` plays it, both through the oracle as `node tools/release.mjs && node ...`, since the build needs no Python. `node tools/release_check.mjs URL` compares a served copy with the build, and `node tools/qa_moved.mjs --out DIR` (oracle) takes the files away under an open page.
+  `tools/map_data.mjs` lists the map files the credits page offers; a new file made from the map goes there. Hosting is `deploy/site`; steps are in
   `MAINTENANCE.md`. Every built page has a policy with the hash of each script written in it, so an inline handler (`onclick="..."` in markup) never runs there.
 - The test version, which records how it runs: `node tools/release_playtest.mjs` writes `dist/playtest` from the release and adds `rebuild/playtest/recorder.js`; nothing in the game may import that file, or the live build would carry it.
   `deploy/playtest` serves it and takes the records, `deploy/playtest/record.js` is the list of what a record may hold (a new field goes there and in the recorder, or every record is refused), `tools/playtest.mjs` turns a session into a page.
-  `node tools/qa_playtest.mjs --out DIR [--parts refuse,sortie,ended,cost,cut]` proves it against `wrangler dev`, through the oracle; `tools/test_playtest.mjs` is chained. Steps are in `MAINTENANCE.md`.
+  `node tools/qa_playtest.mjs --out DIR [--parts refuse,link,sortie,ended,cost,cut]` proves it against `wrangler dev`, through the oracle; `tools/test_playtest.mjs` is chained. Only a page opened with `#key=` and the Worker's `KEY` records; opened without, `window.playtest` is not there. Steps are in `MAINTENANCE.md`.
 - Library: `python tools/pack_library.py` packs the Blender export into `assets/library.json` and
   `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
   whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py
