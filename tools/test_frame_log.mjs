@@ -20,16 +20,53 @@ const even = (n, gap = SIXTIETH, of = {}) => Array.from({ length: n }, () => [ga
 const row = (sums, runs, name) => sums.rowsOf(runs).find((r) => r.name === name);
 const close = (a, b, say) => assert(Math.abs(a - b) < 1e-6, `${say}: ${a} is not ${b}`);
 
+// A minute of play: every frame the same, or two by turns, with or without one of them standing for a stop.
+const minute = (sums, gaps, { every = 1, stop = 0 } = {}) => {
+  const n = Math.round(60000 * gaps.length / gaps.reduce((a, b) => a + b, 0)), frames = Array.from({ length: n }, (_, i) => [gaps[i % gaps.length], { every }]);
+  if (stop) frames[n >> 1] = [stop, { every }];
+  return row(sums, [made(sums, frames)], 'gun');
+};
+// Hitch excess, whole deficit, behind and stops, to the ms.
+const lost = (r) => [r.hitch, r.deficit, r.behind, r.stops].map((v) => Math.round(v) + 0);
+const MINUTES = {
+  'constant 20 is behind by what it is slow': [[20], {}, [0, 10000, 10000, 0]],
+  'constant 24 is behind, though no frame of it is a hitch': [[24], {}, [0, 18333, 18333, 0]],
+  'constant 25 is behind and all hitches': [[25], {}, [20000, 20000, 20000, 0]],
+  '8.3 and 25 in turns are hitches that lose no time': [[SIXTIETH / 2, 25], {}, [15000, 0, 0, 0]],
+  'on time with one stop of 800 loses it to stops': [[SIXTIETH], { stop: 800 }, [783, 783, 0, 783]],
+  'constant 24 with one stop of 800 keeps the two apart': [[24], { stop: 800 }, [783, 19109, 18326, 783]],
+  'constant 33.3 at two refreshes loses nothing': [[2 * SIXTIETH], { every: 2 }, [0, 0, 0, 0]],
+  'constant 48 at two refreshes is behind': [[48], { every: 2 }, [0, 18333, 18333, 0]],
+  'constant 50 at two refreshes is behind and all hitches': [[50], { every: 2 }, [20000, 20000, 20000, 0]],
+};
+
 const TESTS = {
-  'jitter alone gives no excess'(sums) {
-    const gaps = Array.from({ length: 600 }, (_, i) => SIXTIETH + [-4, 0, 4, 8, -8][i % 5]), r = row(sums, [made(sums, gaps.map((g) => [g]))], 'gun');
-    assert.equal(r.excess, 0); assert.equal(r.perMinute, 0); assert(r.worst > 24);
+  ...Object.fromEntries(Object.entries(MINUTES).map(([name, [gaps, how, want]]) => [name, (sums) => assert.deepEqual(lost(minute(sums, gaps, how)), want, name)])),
+  'jitter alone gives no hitch excess and next to nothing behind'(sums) {
+    // Each gap up to so many ms either side of a sixtieth, from a fixed seed.
+    for (const [either, least, most] of [[1, 40, 200], [4, 200, 700]]) {
+      let seed = 7; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const r = row(sums, [made(sums, Array.from({ length: 3600 }, () => [SIXTIETH + either * (2 * chance() - 1)]))], 'gun');
+      assert.equal(r.hitch, 0); assert.equal(r.stops, 0); assert(r.behindMin > least && r.behindMin < most, `${either} ms either way left ${r.behindMin} behind`);
+    }
   },
-  'a single 800 ms stop is one worst frame and its own length of excess'(sums) {
+  'a single 800 ms stop is one worst frame and the right stops'(sums) {
     const frames = even(599); frames.splice(300, 0, [800, {}]);
     const r = row(sums, [made(sums, frames)], 'gun');
-    close(r.worst, 800, 'worst'); close(r.excess, 800 - SIXTIETH, 'excess'); close(r.perMinute, (800 - SIXTIETH) * 60000 / (599 * SIXTIETH + 800), 'a minute');
+    close(r.worst, 800, 'worst'); close(r.stops, 800 - SIXTIETH, 'stops'); close(r.stopsMin, (800 - SIXTIETH) * 60000 / (599 * SIXTIETH + 800), 'a minute'); assert.equal(Math.round(r.behind), 0);
     assert.deepEqual([r.over22, r.over33, r.over50, r.over100], [1, 1, 1, 1]); close(r.p99, SIXTIETH, 'the 99th');
+  },
+  'a long frame is a stop only where it is out of step with its second'(sums) {
+    // Short of two and a half budgets is not a stop, and a second of frames all as long is being slow.
+    const near = row(sums, [made(sums, [...even(100), [40, {}], ...even(100)])], 'gun'); assert.equal(near.stops, 0);
+    const slow = row(sums, [made(sums, even(100, 100))], 'gun'); assert.equal(slow.stops, 0); close(slow.behind, 100 * (100 - SIXTIETH), 'all behind');
+    // A stop of more than a second is still a stop, with the frames after it for its neighbours.
+    const long = row(sums, [made(sums, [[2000, {}], ...even(100)])], 'gun'); close(long.stops, 2000 - SIXTIETH, 'a long stop');
+  },
+  'late in one stretch does not cancel early in another'(sums) {
+    // Ten late frames of the gun, a bomb between, ten early frames of the gun: two stretches.
+    const frames = [...even(10, 20), ...even(5, 20, { phase: 'bomb' }), ...even(10, SIXTIETH * 2 - 20)];
+    close(row(sums, [made(sums, frames)], 'gun').behind, 10 * (20 - SIXTIETH), 'behind');
   },
   'the percentiles are times that were seen'(sums) {
     const frames = Array.from({ length: 400 }, (_, i) => [i + 1]), r = row(sums, [made(sums, frames)], 'gun');
@@ -49,9 +86,9 @@ const TESTS = {
   },
   'a phone drawing evenly every 33.3 ms loses nothing'(sums) {
     const r = row(sums, [made(sums, even(400, 2 * SIXTIETH, { every: 2 }), { tier: 'phone' })], 'gun');
-    assert.equal(r.excess, 0); close(r.budget, 2 * SIXTIETH, 'budget');
+    assert.deepEqual(lost(r), [0, 0, 0, 0]); close(r.budget, 2 * SIXTIETH, 'budget');
     // The same frames where one refresh was meant have lost half their time.
-    close(row(sums, [made(sums, even(400, 2 * SIXTIETH))], 'gun').excess, 400 * SIXTIETH, 'one refresh meant');
+    close(row(sums, [made(sums, even(400, 2 * SIXTIETH))], 'gun').behind, 400 * SIXTIETH, 'one refresh meant');
   },
   'two versions at different scales give no verdict'(sums) {
     const at = (version, pair, scale, gap) => made(sums, even(400, gap, { scale }), { version, pair });
@@ -64,7 +101,15 @@ const TESTS = {
   'a lead needs every pair to lean the same way'(sums) {
     const at = (version, pair, gap) => made(sums, even(100, gap), { version, pair });
     const row = sums.compare([at('old', 1, 30), at('old', 2, 30)], [at('new', 1, 40), at('new', 2, 20)]).find((r) => r.name === 'gun');
-    assert.equal(row.verdict.p75, 'mixed'); assert.equal(row.verdict.worst, 'mixed'); assert.equal(row.verdict.perMinute, 'mixed'); assert.equal(row.verdict.p99, undefined);
+    assert.equal(row.verdict.p75, 'mixed'); assert.equal(row.verdict.worst, 'mixed'); assert.equal(row.verdict.lost, 'mixed'); assert.equal(row.verdict.p99, undefined);
+  },
+  'the verdict and the ranking go by behind and stops, not by hitches'(sums) {
+    // Old hitches on every other frame and loses no time; new is a little slow all the time.
+    const turns = (n, of) => Array.from({ length: n }, (_, i) => [i % 2 ? 25 : SIXTIETH / 2, of]);
+    const old = made(sums, turns(600, {}), { version: 'old' }), fresh = made(sums, even(600, 20));
+    assert.equal(sums.compare([old], [fresh]).find((r) => r.name === 'gun').verdict.lost, 'new higher in every pair');
+    const lines = sums.tables([made(sums, [...even(300, 20, { phase: 'bomb' }), ...turns(300, { phase: 'gun' })])]), first = lines.indexOf('cold start, ranked by behind and stops together, in all:');
+    assert.match(lines[first + 2], / 1\. bomb /);
   },
   'the two seconds after a first use are their own row, beside the rest'(sums) {
     // A second of climbing, then the gun: 100 ms frames for three seconds, the first use one second in.
@@ -94,16 +139,23 @@ const TESTS = {
 
 for (const [name, test] of Object.entries(TESTS)) { test(real); console.log('PASS', name); }
 
-// One line of the sums spoiled at a time. Each spoiled copy must fail the test named for it.
+// One line of the sums spoiled at a time. Each spoiled copy must fail the test named for it. The first two are the sum as it was
+// first written, when only hitches counted as time lost.
 const BREAKS = [
-  ['jitter alone gives no excess', 'FULL = 1.5,', 'FULL = 1,'],
-  ['a single 800 ms stop is one worst frame and its own length of excess', 'excess += gap - budget;', 'excess += gap;'],
+  ['constant 24 is behind, though no frame of it is a hitch', 'behind, stops, lost: behind + stops,', 'behind: hitch, stops, lost: hitch + stops,'],
+  ['constant 48 at two refreshes is behind', 'behind, stops, lost: behind + stops,', 'behind: hitch, stops, lost: hitch + stops,'],
+  ['jitter alone gives no hitch excess and next to nothing behind', 'HITCH = 1.5,', 'HITCH = 1,'],
+  ['a single 800 ms stop is one worst frame and the right stops', 'stops += over; else', 'stops += gap; else'],
+  ['a long frame is a stop only where it is out of step with its second', 'OUT_OF_STEP = 2,', 'OUT_OF_STEP = 1,'],
+  ['8.3 and 25 in turns are hitches that lose no time', 'if (sum > NEARLY) behind += sum;', 'for (let i = a; i < b; i++) behind += Math.max(0, gaps[i] - budgets[i]);'],
+  ['late in one stretch does not cancel early in another', 'k > 0 && k < n', 'false'],
+  ['the verdict and the ranking go by behind and stops, not by hitches', "lost: way('lostMin')", "lost: way('hitchMin')"],
   ['the percentiles are times that were seen', 'sorted.length - 1e-9) - 1)', 'sorted.length - 1e-9))'],
   ['under 300 frames there is no 99th percentile, and the five longest stand in its place', 'FEW = 300,', 'FEW = 100,'],
   ['paused, hidden and lost frames change nothing', 'const OUT = FLAG.paused | FLAG.hidden | FLAG.lost;', 'const OUT = 0;'],
   ['a phone drawing evenly every 33.3 ms loses nothing', 'run.frames.every[i] * run.refresh', 'run.refresh'],
   ['two versions at different scales give no verdict', 'SCALE_APART = .02;', 'SCALE_APART = 9;'],
-  ['a lead needs every pair to lean the same way', "differences.every((d) => d < 0)) return", "differences.some((d) => d < 0)) return"],
+  ['a lead needs every pair to lean the same way', 'differences.every((d) => d < -NEARLY)) return', 'differences.some((d) => d < -NEARLY)) return'],
   ['the two seconds after a first use are their own row, beside the rest', 'FIRST = 2000,', 'FIRST = 3000,'],
   ['weapon view, look back and turn are cut from every stage and stay in their stages', 'CUT[name] ? run.frames.flags[i] & CUT[name] :', ''],
   ['the scale is weighted by time', 'scaled += scales[i] * gap;', 'scaled += scales[i] * time / (i + 1);'],
