@@ -13,6 +13,96 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
   It is drawn first and seems to carry what the card does when a frame's first target is opened. Do not work on the aircraft for speed.
 - The view moves while it is timed, a quarter of a second either way along the flight path, so the running picture and the blur do their ordinary work.
 
+## The two streams joined, against `a2ef09b`
+
+Merge `2ce325d`. The figures are from one job on the GTX 1660, `1227-132936-5fa7`, whose tree was the merge before `001369b` (the first frame after a restored context) and `d58e4b6` (when the desktop's drawing size goes down).
+The first cannot change a frame of ordinary flight. The second does not act in the pose timings, where the size is fixed at 1920 x 1080 and 1398 x 645. Order reversed in the second round; where two figures stand together they are the two rounds.
+These are the join's own figures: the savings of the two streams, further down, are not to be added to them. The phone level on this card is not a phone.
+
+| Target | Desktop: target | Before | After | | Phone level: target | Before | After | |
+|---|---|---|---|---|---|---|---|---|
+| Take-off, median, ms | 11 paced | 14.5, 14.9 | 13.9, 14.2 | FAIL | 3.55 card | 3.80, 3.76 | 3.99, 3.58 | FAIL, no gain shown |
+| Landing | 11 | 12.7, 13.3 | 11.9, 12.1 | FAIL | 3.55 | 2.96, 2.98 | 3.13, 2.76 | PASS, no gain shown |
+| Hard turn | 11 | 14.0, 14.2 | 13.1, 13.2 | FAIL | 3.55 | 3.62, 3.60 | 3.43, 3.41 | PASS |
+| Coast low | 11 | 13.9, 14.1 | 13.1, 13.1 | FAIL | 3.55 | 3.67, 3.66 | 3.49, 3.47 | PASS |
+| Over the town | 11 | 10.3, 10.3 | 9.6, 9.5 | PASS | 3.55 | 3.07, 2.45 | 2.26, 2.34 | PASS |
+| Town from afar | 11 | 9.4, 9.4 | 9.2, 9.2 | PASS | 3.55 | 2.62, 2.23 | 2.46, 2.06 | PASS |
+| Beside a bank | 11 | 13.8, 13.8 | 9.7, 9.7 | PASS | 3.55 | 2.39, 2.38 | 2.09, 2.06 | PASS |
+| Turning in cloud | 11 | 20.2, 19.8 | 11.6, 11.6 | FAIL | 3.55 | 2.92, 2.92 | 2.50, 2.25 | PASS |
+| In cloud | 11 | 19.7, 19.9 | 11.6, 11.5 | FAIL | 3.55 | 2.91, 2.90 | 2.20, 2.20 | PASS |
+| Climb | 11 | 9.5, 9.6 | 9.2, 9.0 | PASS | 3.55 | 2.32, 2.13 | 1.91, 2.82 | PASS, no gain shown |
+| Take-off, 95th, ms | 14 paced | 20.0, 20.1 | 19.9, 17.6 | FAIL | none set | | | |
+| Longest stop after ENTER, four starts, ms | 100 | 196, 744, 776, 202 | 215, 758, 208, 196 | FAIL, no gain | 100 | 633, 319, 730, 332 | 45, 174, 46, 44 | FAIL, much better |
+| On the card at their most, MB | about 800 | 1,199 | 935, 933 | FAIL, 22% less | 200 | 307 | 296 | FAIL |
+| Litter, KB a frame | 40 | 357, 354 | 136, 139 | FAIL | 40 | 417, 417 | 122, 124 | FAIL |
+| KB before ENTER | 20% less, 23,660 | 29,575 | 25,247, 25,269 | FAIL, 15% less | 14,300 | 17,876 | 15,332, 15,337 | FAIL, 14% less |
+| Paused, draw calls a second and watts | next to none | 14,533 and 39.9 | 0 and 11.0, 10.1 | PASS | next to none | 5,436 and 14.5 | 72, 96 and 10.6 | PASS |
+| Start screen, the same | next to none | 14,731 and 76.2 | 2,624, 3,911 and 27.8, 34.7, still settling when sampled | better; 0 in the load stream's longer look | next to none | 4,773 and 15.6 | 0, 42 and 10.2 | PASS |
+| Tab hidden | no work | 0 | 0 | PASS | no work | 0 | 0 | PASS |
+| ENTER lights, s | none set | 22.4, 22.6 | 21.9, 21.6 | hardly | none set | 18.7, 18.1 | 19.0, 17.3 | no gain shown |
+
+The other medians and 95ths, in ms, two rounds each. Desktop, paced at 60; phone level, the card's timer:
+
+| 95th | Desktop before | Desktop after | Phone level before | Phone level after |
+|---|---|---|---|---|
+| Take-off | 20.0, 20.1 | 19.9, 17.6 | 5.27, 4.91 | 5.20, 4.94 |
+| Landing | 16.2, 16.8 | 16.7, 16.5 | 4.21, 4.16 | 5.70, 4.30 |
+| Hard turn | 15.7, 16.3 | 14.6, 14.5 | 4.90, 4.91 | 4.67, 4.78 |
+| Coast low | 15.5, 15.5 | 14.7, 14.5 | 5.08, 5.01 | 4.72, 4.67 |
+| Over the town | 11.4, 11.1 | 10.0, 9.9 | 3.74, 3.44 | 3.38, 3.45 |
+| Town from afar | 10.5, 10.4 | 10.4, 10.2 | 6.50, 3.60 | 3.76, 3.16 |
+| Beside a bank | 14.7, 15.5 | 10.3, 10.1 | 3.17, 3.15 | 2.87, 2.95 |
+| Turning in cloud | 24.2, 23.1 | 12.8, 12.6 | 3.71, 3.78 | 3.27, 3.09 |
+| In cloud | 23.5, 24.6 | 12.6, 12.9 | 4.05, 3.78 | 2.94, 3.09 |
+| Climb | 10.6, 10.8 | 9.8, 12.7 | 3.25, 3.19 | 3.10, 3.91 |
+
+On the card's own timer the desktop gave .6 to .9 ms in every view outside cloud, 4.0 beside a bank, 7.5 and 7.7 inside one.
+
+**The picture.** Mean difference from `a2ef09b`, of 255: at most .18 on the desktop (climb) and .02 on the phone level (beside a bank); the same version drawn twice differs by 0. In films, at most .40 and .63, both beside a bank.
+What differs on the desktop is thin lines along pavement edges and sparse points on rock, up to 61 levels in single pixels, not seen without enlarging the difference sixteen times. Moving cloud edges were looked at unscaled, straight and turning: no stripes.
+Every pose before, after and as a difference is in `out/frame/` of the worktree, with `sheet-desktop.jpg`, `sheet-phone.jpg` and `differences.json` (`out/` is not kept by git).
+
+### The points the spec asks to have marked
+
+| | Point | | Figure, commit, job |
+|---|---|---|---|
+| 1 | What ENTER waits for | PASS for the trace, no gain in time | The rehearsal, which follows the last shader. Desktop: last file 12.7 s, last long shader wait 19.7, lights 21.9. Phone level: last long shader wait 17.5, lights 19.0; the last files, scorched skins, end after the lights and are not waited for. Uploads now hold the page for 6.5 and 10.4 s in all on the desktop, 4.0 and 5.0 on the phone level, where shader logs held it for 13.2 and 12.2. `5fa7`. Bringing surface files in after ENTER was not tried |
+| 2 | Memory at its most, phone level | FAIL | 296 MB against 200. What the many-sample scene, the sharp reflection and the jet's paint hold was not traced. `5fa7` |
+| 3 | Fixed size first, then left to move | OUTSTANDING for the second half | Fixed size: the table above. Left to move, on the desktop: at `5fa7` the played page fell to .75 on a card that kept up (17.6 ms median, 23.6 at the 95th, at .75, so no speed result). `d58e4b6` puts that right, held by a test that replays those readings and fails on the old rule. **Three goes to see it at full size on the GTX 1660 all landed on another card.** Phone level: 28.7 draws a second at its largest size, 1.5 (`5fa7`) |
+| 4 | The kept cloud: what clears it, and that it is used | PASS | Cleared by a cut, a new size, a jump and a restored context: the first frame walks every ray and is the same as a picture that keeps nothing, by 0; then a quarter walk on each frame. A pause is not meant to clear it and does not: 66 draws, 66 quarter walks. In three views on both levels, and with the clearing after a cut suppressed the check fails, on both. Not staged on its own: a restart. `001369b`; phone level `1227-140125-e21e`, desktop `1227-150214-4573` on the GTX 1660, after the context was lost on integrated chips |
+| 5 | The tilt check | PASS | Signed, both ways, after equal game time: .93 to the right and 1.18 to the left. The earlier failure was the laptop's own sensor speaking over the test; the check now shuts it out. `001369b`, `1227-140125-e21e` |
+| 6 | Exit codes | PASS | One driver kept each stage's own code and failed on any FAIL line. Failures it caught are in this table |
+| 7 | Leaving the runway | OUTSTANDING | The joined build left it in every played run, on the GTX 1660, an RTX 5070 Ti and an Intel UHD. "Off the paved surface, too fast" was seen in `final1` and `play1` to `play3`, on the Iris Xe only. It was not run again there and its cause is not known. `a2ef09b` was not flown beside it on that chip in this pass |
+| 8 | The hit camera's hold | PASS | 3.91 to 4.01 s where 4 is asked, desktop level on the GTX 1660 (`d58e4b6`, `1227-150214-4573`); 3.84 to 4.01 on an Intel UHD at 10 frames a second. The 3.42 and 3.47 did not come back |
+| 9 | Start to the first frame that can be flown | OUTSTANDING in part | Lights, empty store: the table above. Straight after, and when a control first moves the aircraft: not run |
+| 10 | The gauge never goes back | OUTSTANDING in part | First load, both levels: rises from 3 to 100 and never falls (`5fa7`). After a refused file and on a second try: not run |
+| 11 | Pairs at a fixed size, then left to move | OUTSTANDING for the second half | Fixed size: both tables above. Left to move: `a2ef09b` was not played beside the joined build. See point 3 |
+| 12 | The picture after a restored context | PASS | Five poses a level, take-off, landing, coast low, beside a bank and in cloud: at most .11 of 255 on the desktop, 0 on the phone level. The jobs of point 4 |
+| 13 | A real phone: heat, and the rate over a long flight | OUTSTANDING | The owner's to fly |
+| | `v1`, `v4`, `stopG`, `stopH` | OUTSTANDING | Never ran on the right card. The table above now answers what `v4` was for, but for the desktop frame's parts |
+| | `final1`, `play2` | FAIL | As the spec says: a crash on take-off, and seven FAIL lines, both under an exit code of 0 |
+
+### The played checks
+
+| | Result |
+|---|---|
+| Node chain | PASS at `d58e4b6`, 341 PASS lines, no FAIL (`1227-143156-daa1`) |
+| `qa_game`, both levels | PASS at `d58e4b6`, the desktop twice and the phone level once, with two lost contexts each (`1227-143156-8e73`, stopped later for landing on the wrong card; Intel UHD, so no speed result). PASS on the GTX 1660 before that commit (`5fa7`) |
+| `qa_fight`, both levels | PASS on the merge, Intel UHD, before `001369b` and `d58e4b6`; not run again (`1227-132409-f586`) |
+| `qa_sortie`, desktop | PASS, all 66 checks, longest stop in the first take-off 223 ms, GTX 1660, `d58e4b6` (`1227-150214-4573`) |
+| `qa_sortie`, phone level | **FAIL, 63 of 64**: a stop of 797 ms in the first take-off, over the 250 line, GTX 1660, `d58e4b6` (the same job). Also 1 of 64 on an Intel UHD, 297 ms (`1227-132409-f586`) |
+| `qa_panel` | PASS, 85 screens (`1227-140125-e21e`) |
+
+**The first take-off still stops now and then, on both levels.** Played on the phone level by `qa_sortie` on the GTX 1660, in one job in the order new, old, old, new, the longest stops were 225 and 784 ms on the joined build and 601 and 286 on `a2ef09b` (`1227-143156-daa1`), and 797 on the joined build in the job after: too few to tell them apart. The long ones come 1.1 to 2 s after ENTER.
+`probe_takeoff` in the first job shows a clear gain on that level, so what differs between the two ways of starting is the next thing to look at. The desktop shows no gain in either.
+
+### What the join itself found and put right
+
+- `001369b`: the first frame of a context given back walked only a quarter of the cloud's rays. It walks them all now.
+- `d58e4b6`: **the desktop's drawing size fell to three quarters on a card that was keeping up.** Played on the GTX 1660 at 57 frames a second it was at .75, since a reading of the work holds the wait behind the frame before: 14 to 33 ms where a frame takes under ten, at any size. The size now goes down only when many frames are late as well,
+  and a minute with next to none late earns a try at the size above. Not yet seen at full size in play on that card: point 3.
+- `qa_game --over` cannot play `a2ef09b` on the phone level: that version has not the gauge the tool looks for.
+
 ## What it says
 
 1. **The desktop is over its 11 ms wherever it was timed near the ground or the cloud.** With the wait: coast low 14.1 (15.8 at the 95th), beside a bank 14.2 (17.0), fire and smoke close by 12.1 (16.0, with the eye moving faster than it would). Over the town 10.6 (11.5) and the far view 9.5 are under it.
@@ -27,7 +117,7 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
 ## What the frame stream changed
 
 One job on the GTX 1660 (`1227-075131-69fe`), each version on its own page, two rounds in reversed order, the drawing size fixed at 1920 x 1080 and 1398 x 645. "Before" is `29bbd17`, which holds the other model's `7dda248`, `fcfa24d` and `d98d29f`; what those three gave the frame was not timed apart.
-"After" is the last version in that job. It also held the two trials taken out below, worth .07 ms at most, so it is a hair better than the branch. "With the wait" is frames one after another. **Paced at 60, which is what the desktop's targets are in, was not run.**
+"After" is the last version in that job. It also held the two trials taken out below, worth .07 ms at most, so it is a hair better than the branch. "With the wait" is frames one after another. Paced at 60, which is what the desktop's targets are in, was run after the join, above.
 `29bbd17` reads within .1 ms of the figures for `a2ef09b` further down at the low coast, over the town and beside a bank. Those were other jobs, so this only suggests that the three commits took nothing off the card; their gains are in script and in how often a phone draws.
 The cloud changed once more after that job, in `3528c1d`. Timed against the version before it in `1227-123203-7e2d`, it costs nothing: in cloud 9.00 against 9.03, turning in cloud 9.05 against 9.10 (16.82 with every ray walked), beside a bank 7.04 against 7.05.
 
@@ -63,7 +153,7 @@ The cloud changed once more after that job, in `3528c1d`. Timed against the vers
 | Taken out | Ground tiles near ones first | not committed | Nothing steady: better by .1 in one round and worse in the next |
 | Taken out | No grass from 48 m up | not committed | Nothing at 62 m in the climb: 5.75 and 5.75 against 5.74 and 5.76 (`1227-123203-7e2d`) |
 | Not kept | Fewer new objects in `frame.js` each frame, perhaps 12 KB | not committed | Not measured |
-| OUTSTANDING | Paced at 60 on the desktop, the phone level again, and the size held in play on the GTX 1660 | | Three goes, never on the right card. The size is right there if `qa_game.mjs --time` shows it at its largest and the middle of `works` under 18 |
+| Done after the join, but for the size in play | Paced at 60 on the desktop, the phone level again, and the size held in play on the GTX 1660 | | Three goes, never on the right card. The size is right there if `qa_game.mjs --time` shows it at its largest and the middle of `works` under 18 |
 | OUTSTANDING | What each part of the take-off, landing and turn costs now | | Three goes, never on the right card |
 | OUTSTANDING | The first flight into cloud, against the 250 ms line of `qa_sortie.mjs` | `b9588df` | Not run. The new pass is drawn once in the rehearsal before ENTER |
 
