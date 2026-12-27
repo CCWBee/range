@@ -55,13 +55,13 @@ export class Paving {
     try {
       const { side } = this.map.sizes[set.size], c = k % this.across, r = Math.floor(k / this.across), plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
       const cells = await Promise.all(['colour', 'data'].map(async (n) => {
-        const sheet = await createImageBitmap(await fetch(`${this.base}pave/${set.size}/${c}_${r}.${n}.webp`).then((q) => { if (!q.ok) throw new Error(`status ${q.status}`); return q.blob(); }), plain);
+        const sheet = await createImageBitmap(await fetch(`${this.base}pave/${set.size}/${c}_${r}.${n}.webp`).then((q) => { if (!q.ok) throw Object.assign(new Error(`status ${q.status}`), { status: q.status }); return q.blob(); }), plain);
         const parts = await Promise.all(Array.from({ length: EACH }, (_, i) => createImageBitmap(sheet, (i % WIDE) * side, Math.floor(i / WIDE) * side, side, side, plain))); sheet.close(); return parts;
       }));
       if (generation === this.generation && slot.key === k) { this.ready.push({ set, slot, cells }); this.refused.came(`${set.size}/${k}`); } else cells.flat().forEach((b) => b.close());
     } catch (error) {
       if (generation !== this.generation) return;
-      slot.key = null; this.refused.add(`${set.size}/${k}`); this.failed = (this.failed || 0) + 1; if (this.failed < 4) console.warn('pavement', k, error.message);
+      slot.key = null; this.refused.add(`${set.size}/${k}`, error.status); this.failed = (this.failed || 0) + 1; if (this.failed < 4) console.warn('pavement', k, error.message);
     } finally { this.active--; }
   }
 

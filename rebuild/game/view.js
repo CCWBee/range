@@ -33,6 +33,9 @@ export class View {
     await report(1, 'BUILDING · AIRCRAFT');
   }
 
+  // Whether the ground says that the server has another version of the game by now.
+  get outdated() { return !!this.picture && (this.picture.land.refused.outdated || this.picture.paving.refused.outdated); }
+
   begin(game) { this.fight.begin({ ...game, aircraft: this.aircraft }); }
 
   // Always before a draw: a canvas that changes size is wiped.

@@ -4,11 +4,14 @@
 // It stands round two calls the shell makes to its view, `draw` and `changed`, and reads. In a frame it writes a few numbers into places
 // made beforehand; sums, text and sending are done between frames. A record that cannot be sent waits, and in the end is thrown away.
 const TO = '/record', WINDOW = 5000, EVERY = 15000, ROWS = 20, EVENTS = 40, ERRORS = 5, KEEP = 240, LAST = 1500, SOON = 1800000, NOTE = 'range.playtest';
+// A fault in something the browser has been given to run beside the game is not the game's, and could tell what that is.
+const BESIDE = /extension:\/\/|webkit-masked-url:/i;
 const round = (v, n = 0) => { const k = 10 ** n; return Math.round(v * k) / k; }, clock = () => performance.now(), seconds = (ms = clock()) => round(ms / 1000, 2);
-const plain = (s, most) => String(s).replace(/(?:https?|blob|file):\/\/[^\s)'"]*/g, (m) => m.replace(/\?[^:]*/, '').split('/').pop()).replace(/[^\x21-\x7e]+/g, ' ').slice(0, most);
+// An address or a path is cut to its last name, and whatever follows a ? or # goes whole.
+const plain = (s, most) => String(s).replace(/(?<![\w.])(?:[a-z][\w+.-]*:)*\/[^\s?#)'"]*(?:[?#]\S*)?/gi, (m) => m.split(/[?#]/)[0].split('/').pop()).replace(/[^\x21-\x7e]+/g, ' ').slice(0, most);
 
 export class Recorder {
-  constructor({ build = '', send = (body, leaving) => fetch(TO, { method: 'POST', headers: { 'content-type': 'application/json' }, body, credentials: 'omit', keepalive: leaving }), store = null } = {}) {
+  constructor({ build = '', key = '', send = (body, leaving) => fetch(TO, { method: 'POST', headers: { 'content-type': 'application/json', 'x-record-key': key }, body, credentials: 'omit', keepalive: leaving }), store = null } = {}) {
     this.build = build; this.post = send; this.store = store; this.id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
     this.seq = 0; this.about = null; this.ready = null; this.rows = []; this.events = []; this.errors = []; this.said = new Set(); this.lost = 0; this.bytes = 0; this.files = 0;
     this.stuck = null; this.busy = false; this.wait = EVERY; this.refused = 0; this.over = false; this.spent = { sums: 0, longest: 0, sent: 0, posts: 0 };
@@ -27,7 +30,7 @@ export class Recorder {
   before() { try { const was = JSON.parse(this.store?.getItem(NOTE)); const ago = (Date.now() - was.at) / 1000; return /^[0-9a-f]{16}$/.test(was.id) && ago >= 0 && ago * 1000 < SOON && ['open', 'hidden', 'left'].includes(was.how) ? { id: was.id, how: was.how, ago: round(ago) } : null; } catch { return null; } }
   mark(how = this.how) { this.how = how; try { this.store?.setItem(NOTE, JSON.stringify({ id: this.id, how, at: Date.now() })); } catch { /* it is only a help */ } }
   event(k, more) { if (this.over) return; if (this.events.length >= KEEP) { this.events.shift(); this.lost++; } this.events.push({ t: seconds(), k, ...more }); }
-  error(message) { const text = plain(message, 240); if (this.over || !text || this.said.size >= 20 || this.said.has(text)) return; this.said.add(text); this.errors.push({ t: seconds(), text }); }
+  error(message) { if (BESIDE.test(message)) return; const text = plain(message, 240); if (this.over || !text || this.said.size >= 20 || this.said.has(text)) return; this.said.add(text); this.errors.push({ t: seconds(), text }); }
 
   // ---- the game, once it can be flown
   start(range, { gpu = '' } = {}) {
@@ -93,8 +96,8 @@ export class Recorder {
     if (this.over || this.busy) return; const body = this.stuck || this.written(); if (!body) return;
     this.busy = true; const status = await this.sent(body); this.busy = false; if (this.over) return;
     if (status >= 200 && status < 300) { this.stuck = null; this.wait = EVERY; this.refused = 0; }
-    // Nobody is listening at this address any more.
-    else if ([404, 405, 410].includes(status)) this.stop();
+    // Nobody is listening at this address any more, or not to this link.
+    else if ([403, 404, 405, 410].includes(status)) this.stop();
     else if (status >= 400 && status < 500 && status !== 429) { this.stuck = null; this.lost++; if (++this.refused > 4) this.stop(); }
     else { this.stuck = body; this.wait = Math.min(300000, this.wait * 2); }
   }
@@ -105,13 +108,14 @@ export class Recorder {
     this.spent.sums += took; this.spent.longest = Math.max(this.spent.longest, took); return body;
   }
   async sent(body, leaving = false) { this.spent.posts++; this.spent.sent += body.length; try { return (await this.post(body, leaving)).status; } catch { return 0; } }
-  stop() { this.over = true; this.undo?.(); this.rows = []; this.events = []; this.errors = []; this.stuck = null; clearInterval(this.windows); clearTimeout(this.next); }
+  stop() { this.over = true; this.undo?.(); this.ended?.(); this.rows = []; this.events = []; this.errors = []; this.stuck = null; clearInterval(this.windows); clearTimeout(this.next); }
   run() { this.windows = setInterval(() => this.close(), WINDOW); const go = async () => { await this.send(); if (!this.over) this.next = setTimeout(go, this.stuck ? this.wait : this.rows.length || this.events.length ? 3000 : EVERY); }; this.next = setTimeout(go, EVERY); }
 }
 
-if (typeof document !== 'undefined' && document.querySelector?.('script[data-build]')) {
+// The key is in the link, after a #, which a browser sends to no server. Without one nothing is recorded, and the start screen says so.
+function listen(key, none) {
   let store = null; try { store = sessionStorage; } catch { /* the browser keeps nothing */ }
-  const r = new Recorder({ build: document.querySelector('script[data-build]').dataset.build, store }), say = console.error;
+  const r = new Recorder({ build: document.querySelector('script[data-build]').dataset.build, key, store }), say = console.error; r.ended = none;
   try { new PerformanceObserver((list) => { for (const e of list.getEntries()) { r.bytes += e.transferSize || 0; r.files++; } }).observe({ type: 'resource', buffered: true }); } catch { /* not counted */ }
   addEventListener('error', (e) => r.error(e.target && e.target !== window ? `${e.target.tagName} did not load: ${e.target.src || e.target.href || ''}` : `${e.message} ${e.filename || ''}:${e.lineno || 0}`), true);
   addEventListener('unhandledrejection', (e) => r.error(e.reason?.stack || e.reason));
@@ -124,4 +128,8 @@ if (typeof document !== 'undefined' && document.querySelector?.('script[data-bui
   const begin = () => { if (r.range || r.over || !document.body.classList.contains('ready') || !window.range) return false; const gl = window.range.renderer.getContext(), more = gl.getExtension('WEBGL_debug_renderer_info'); r.start(window.range, { gpu: gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER) }); r.send(); return true; };
   if (!begin()) { const watch = new MutationObserver(() => { if (begin()) watch.disconnect(); }); watch.observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   window.playtest = r;
+}
+if (typeof document !== 'undefined' && document.querySelector?.('script[data-build]')) {
+  const key = location.hash.match(/^#key=([0-9a-f]{32})$/)?.[1], none = () => { const says = document.getElementById('recorded'); if (says) says.textContent = 'Nothing is being recorded.'; };
+  if (key) listen(key, none); else none();
 }

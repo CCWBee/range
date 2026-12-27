@@ -1,18 +1,20 @@
 // What the test version recorded, for the owner: the sessions there are, one of them as a page, and taking the whole thing down.
 //   node tools/playtest.mjs list                       the sessions of the last thirty days
 //   node tools/playtest.mjs page SESSION [--out FILE]  one session as a page, in out/playtest/ unless told otherwise
+//   node tools/playtest.mjs key ADDRESS                makes a new key and the link that has it; an older link stops recording
 //   node tools/playtest.mjs down --yes                 the address, and then every record, are deleted
 // It reads as whoever is logged in to wrangler; the address itself gives nothing back. `--local DIR` reads what `wrangler dev` kept there.
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DATABASE = 'range-playtest', DAYS = 30;
 export const CONFIG = path.join(HERE, 'deploy/playtest'), WRANGLER = 'npx --yes wrangler@4.105.0', ENV = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
-export function wrangler(args, { quiet = true } = {}) {
+export function wrangler(args, { quiet = true, input = null } = {}) {
   if (args.some((a) => /["%$`]/.test(a))) throw new Error('an argument the shell would change');
-  const r = spawnSync(`${WRANGLER} ${args.map((a) => (/^[\w./:@=-]+$/.test(a) ? a : `"${a}"`)).join(' ')}`, { cwd: CONFIG, shell: true, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', quiet ? 'pipe' : 'inherit', quiet ? 'pipe' : 'inherit'], env: ENV });
+  const r = spawnSync(`${WRANGLER} ${args.map((a) => (/^[\w./:@=-]+$/.test(a) ? a : `"${a}"`)).join(' ')}`, { cwd: CONFIG, shell: true, encoding: 'utf8', maxBuffer: 1 << 28, ...(input === null ? {} : { input }), stdio: [input === null ? 'ignore' : 'pipe', quiet ? 'pipe' : 'inherit', quiet ? 'pipe' : 'inherit'], env: ENV });
   return { ok: r.status === 0, out: r.stdout || '', said: r.stderr || '' };
 }
 export function ask(sql, { local = null } = {}) {
@@ -81,6 +83,13 @@ ${worst.length ? `<h2>The worst moments in flight</h2>${table(['When', 'Stop', '
 <script>for(const s of document.querySelectorAll('svg')){const p=JSON.parse(s.dataset.points),h=s.querySelector('.hair'),o=s.parentNode.querySelector('output');s.onpointermove=e=>{const b=s.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*900;let n=p[0];for(const q of p)if(Math.abs(q[0]-x)<Math.abs(n[0]-x))n=q;h.setAttribute('x1',n[0]);h.setAttribute('x2',n[0]);o.textContent=n[1]};s.onpointerleave=()=>{h.setAttribute('x1',-9);h.setAttribute('x2',-9);o.textContent=''}}</script></body></html>`;
 }
 
+// A record is taken only with the key in the link. The key is handed to the Worker and kept in the link's own file, and is never printed.
+export function newKey(address, { run = (args, input) => wrangler(args, { quiet: false, input }), write = writeFileSync, to = path.join(HERE, 'out/playtest/link.txt') } = {}) {
+  let home; try { home = new URL(address); } catch { /* said below */ } if (home?.protocol !== 'https:') return { ok: false, said: 'Give the address the deploy printed, with https:// in front.' };
+  const key = randomBytes(16).toString('hex'); if (!run(['secret', 'put', 'KEY'], key).ok) return { ok: false, said: 'The key was not taken, and any older link is as it was.' };
+  mkdirSync(path.dirname(to), { recursive: true }); write(to, `${home.origin}/#key=${key}\n`); return { ok: true, said: `The link that records is in ${to}` };
+}
+
 // The address first, so that nothing new arrives, and then the records: with the address gone nothing else would ever delete them.
 export function down(run = (args) => wrangler(args, { quiet: false })) {
   if (!run(['delete', '--force']).ok) return { ok: false, said: 'The address is still up, and nothing was deleted.' };
@@ -94,8 +103,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const s of all) console.log(`${s.session}  ${dayOf(s.began)}, ${clockOf(s.began)} to ${clockOf(s.ended)}  ${s.records} records, ${Math.ceil(s.bytes / 1024)} kB`); if (!all.length) console.log('no sessions');
   } else if (what === 'page') {
     const records = recordsOf(session || '', how); if (!records.length) throw new Error('no such session'); const to = path.resolve(flag('--out') || path.join(HERE, `out/playtest/${session}.html`)); mkdirSync(path.dirname(to), { recursive: true }); writeFileSync(to, pageOf(joined(records))); console.log(to);
+  } else if (what === 'key') {
+    const r = newKey(session); console.log(r.said); process.exit(r.ok ? 0 : 1);
   } else if (what === 'down') {
     if (!process.argv.includes('--yes')) { console.log('This deletes the test address and every record. Make the pages you want to keep first, then: node tools/playtest.mjs down --yes'); process.exit(1); }
     const r = down(); console.log(r.said); process.exit(r.ok ? 0 : 1);
-  } else { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 5).join('\n')); process.exit(1); }
+  } else { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 6).join('\n')); process.exit(1); }
 }

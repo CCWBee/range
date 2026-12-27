@@ -3,6 +3,8 @@
 //   node tools/test_release.mjs      (chained from test_flight.mjs)
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { crc32, gunzipSync } from 'node:zlib';
+import { FILES, NAME as MAP } from './map_data.mjs';
 import { gather, importsOf, release, renamed } from './release.mjs';
 import { firstOf, workerOf } from './release_serve.mjs';
 import { faults } from './test_words.mjs';
@@ -27,6 +29,17 @@ const odd = [...r.site.keys()].filter((n) => /\.(md|py|toml|npy|blend|yml)$|(^|\
 const said = [...r.site].filter(([n]) => /\.(html|js|mjs|json|svg|txt)$/.test(n)).flatMap(([n, b]) => faults(b.toString('utf8'), /[.](json|txt)$/.test(n)).map((f) => `${n}:${f.line} ${f.what}: ${f.text}`)); assert.deepEqual(said, []);
 pass('it holds no note, tool, test or plan, and no name, path or dated decision');
 for (const p of pages) assert(/connect-src 'self'/.test(text(p)) && !/unsafe-eval|script-src[^;]*unsafe-inline/.test(text(p))); pass('each page says what may run in it and talks to its own address only');
+
+// The map data the credits page offers: a whole zip, each file as it stands in the tree, its licence with it and nothing of ours but the README.
+{
+  const at = text('credits.html').match(/href="(rebuild\/game\/map-data\.\w{10}\.zip)"/), z = r.site.get(`game/${at[1]}`), end = z.length - 22, held = new Map(); assert.equal(z.readUInt32LE(end), 0x06054b50); let p = z.readUInt32LE(end + 16);
+  for (let i = 0; i < z.readUInt16LE(end + 10); i++) { assert.equal(z.readUInt32LE(p), 0x02014b50); const size = z.readUInt32LE(p + 24), n = z.readUInt16LE(p + 28), o = z.readUInt32LE(p + 42), name = z.toString('utf8', p + 46, p + 46 + n); assert.equal(z.readUInt32LE(o), 0x04034b50); assert.equal(z.toString('utf8', o + 30, o + 30 + n), name); const data = z.subarray(o + 30 + n, o + 30 + n + size); assert.equal(crc32(data), z.readUInt32LE(p + 16), name); held.set(name, data); p += 46 + n; }
+  assert.equal(p, end); const { read } = await gather(); assert.deepEqual([...held.keys()], ['README.txt', ...Object.keys(FILES)]); for (const [to, from] of Object.entries(FILES)) assert(held.get(to).equals(read(from)), to);
+  const about = held.get('README.txt').toString('utf8'); for (const t of ['© OpenStreetMap contributors', 'openstreetmap.org/copyright', 'Open Database Licence 1.0', 'opendatacommons.org/licenses/odbl']) assert(about.includes(t), t); assert.deepEqual(faults(about), []); assert(!/github/i.test(about));
+  // Streets and buildings of the map have people's names; no tool, path or address of ours is in it.
+  const odd = [...held].filter(([n]) => /[.]json/.test(n)).flatMap(([n, b]) => faults((/[.]gz$/.test(n) ? gunzipSync(b) : b).toString('latin1'), true).filter((f) => f.what !== "a person's name").map((f) => `${n} ${f.what}: ${f.text}`)); assert.deepEqual(odd, []); await assert.rejects(gather(undefined, { absent: ['assets/shore.json'] }), (e) => e.message.includes(MAP));
+  pass('the credits page offers the map data, whole and under its licence', { files: held.size, bytes: z.length });
+}
 
 // One of each kind gone: a script, a picture the markup names, a face, a page, a file one level alone asks for, a tile, a sheet of the pavement.
 const deep = r.streams.find((n) => /land\/6_/.test(n)), sheet = r.streams.find((n) => /pave\/10\//.test(n));

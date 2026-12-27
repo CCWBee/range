@@ -180,7 +180,9 @@ function launch() {
   touch?.pauseIfPortrait();
 }
 
+let told = false;
 function reset() {
+  told = false;
   view.changed(true);
   flight.reset();
   instructor.mode = 'assist';
@@ -530,6 +532,8 @@ function tick(now, given = 0) {
     if (frameErrors === 120) hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>');
   }
   if (stepSim) work?.end();
+  // The game was replaced on the server while this page was open: said once a sortie, and the flight goes on.
+  if (stepSim && !told && view.outdated) { told = true; engagement.message('NEW VERSION OUT · RELOAD THE PAGE'); }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
   if (hudWritten && frameTimes.length > 8) {
     if (SHOW_FPS || input.devCamera) {

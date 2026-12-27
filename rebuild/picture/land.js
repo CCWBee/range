@@ -235,7 +235,7 @@ export class Land {
   async fetchTile(key) {
     const tile = { key, mesh: null, used: this.frame }; this.tiles.set(key, tile); this.active++;
     try {
-      const data = await fetch(`${this.base}${key}.tile`).then((r) => { if (!r.ok) throw new Error(`status ${r.status}`); return r.arrayBuffer(); });
+      const data = await fetch(`${this.base}${key}.tile`).then((r) => { if (!r.ok) throw Object.assign(new Error(`status ${r.status}`), { status: r.status }); return r.arrayBuffer(); });
       this.bytes += data.byteLength;
       const size = new DataView(data).getUint32(0, true);
       const heights = new Response(new Blob([new Uint8Array(data, 12, size)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
@@ -250,7 +250,7 @@ export class Land {
       this.edge.forEach((e, q) => { h[N * N + q] = h[e] - drop; });
       this.ready.push({ tile, h, image, L }); this.refused.came(key);
     } catch (error) {
-      this.lastView = null; this.tiles.delete(key); this.refused.add(key); this.failed = (this.failed || 0) + 1;
+      this.lastView = null; this.tiles.delete(key); this.refused.add(key, error.status); this.failed = (this.failed || 0) + 1;
       if (this.failed < 4) console.warn('tile', key, error.message);
     }
     this.active--;

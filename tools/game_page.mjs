@@ -5,7 +5,7 @@
 // script on its way to the page, to show that a check fails on a broken game.
 // `over` is a folder in the tree whose files are served in place of the ones of the same name, so that two versions are compared.
 // `site` is a folder tools/release.mjs has written: the game is then opened from it as a server would give it, at the address `at`.
-// `address` is a server of the caller's own on this machine, which may have a certificate it made itself; `missing` and `bytes` then stay empty.
+// `address` is a server of the caller's own on this machine, which may have a certificate it made itself, with what is to follow the # in the page's address, if anything; `missing` and `bytes` then stay empty.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
     const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (rewrite && ext === '.js') body = Buffer.from(rewrite(path.relative(root, p).split(path.sep).join('/'), body.toString('utf8'))); if (zip) body = gzipSync(body); bytes[path.relative(root, p).split(path.sep).join('/')] = body.length;
     r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
   });
-  if (!site && !given) await new Promise((r) => server.listen(0, '127.0.0.1', r)); const page = given ? `${given}${at}?${query.slice(1)}` : `http://127.0.0.1:${server.address().port}${site ? `${at}?${query.slice(1)}` : `/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`}`;
+  if (!site && !given) await new Promise((r) => server.listen(0, '127.0.0.1', r)); const [home, after] = (given || '').split('#'), page = given ? `${home}${at}?${query.slice(1)}${after ? `#${after}` : ''}` : `http://127.0.0.1:${server.address().port}${site ? `${at}?${query.slice(1)}` : `/rebuild/game/index.html?tier=${phone ? 'phone' : 'desktop'}&touch=${phone ? 1 : 0}${query}`}`;
   const { chromePath } = await import((process.env.JFD_DESIGN_QA ? pathToFileURL(path.resolve(process.env.JFD_DESIGN_QA)).href + '/' : new URL('../../../../design/tools/qa/', import.meta.url).href) + 'cdp.mjs');
   const GL = angle === 'd3d11' ? ['--use-gl=angle', '--use-angle=d3d11'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']; let child, exited, address;
   for (let go = 0; go < 4 && !address; go++) {

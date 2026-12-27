@@ -4,7 +4,8 @@
 // Nothing here lists the game's files. The scripts are found by following the page's own imports, the pictures, faces and other pages by
 // what its markup names, and the data by loading the picture and the fight on both levels and writing down each request
 // (tools/release_requests.mjs). The land and the pavement are brought in as the aircraft flies, so those come from the two tables the
-// page itself reads them by (STREAMS). A file that is named or asked for and is not there fails the build.
+// page itself reads them by (STREAMS). A file that is named or asked for and is not there fails the build. One file is made here and is in no
+// folder: the map data the credits page offers (tools/map_data.mjs).
 //
 // index.html, mobile.html and the page's other pages stand at the top; everything else is under game/ with part of its hash in its
 // name, so that it can be kept for a year. The scripts still name each other by their old names: the page's import map leads each to
@@ -16,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { FILES, mapData, NAME as MAP } from './map_data.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), ENTRY = 'rebuild/game/index.html', FIRST = 'index.html';
 const TEXT = /\.(html|js|mjs|json|css|svg|txt)$/, MOST = 25 * 1024 * 1024, COUNT = 20000;
@@ -65,7 +67,8 @@ function openPage(name, read, there) {
 
 // `absent` names files to treat as not there, for the test that a missing one is noticed.
 export async function gather(root = HERE, { absent = [] } = {}) {
-  const read = source(root), missing = new Map(), is = (n) => !absent.includes(n) && existsSync(path.join(root, n)) && statSync(path.join(root, n)).isFile();
+  const kept = source(root), missing = new Map(), is = (n) => !absent.includes(n) && (n === MAP ? Object.values(FILES).every((f) => is(f)) : existsSync(path.join(root, n)) && statSync(path.join(root, n)).isFile());
+  let map; const read = (n) => (n === MAP ? (map ??= mapData(kept)) : kept(n));
   const there = (n, by) => { if (!is(n)) { missing.set(n, by); throw new Error(`${n} is missing, which ${by} asks for`); } };
   const pages = [], queue = [ENTRY]; while (queue.length) { const n = queue.shift(); if (pages.some((p) => p.name === n)) continue; there(n, 'the build'); const p = openPage(n, read, there); pages.push(p); queue.push(...p.named.filter((q) => q.endsWith('.html'))); }
   const asked = {}; const run = promisify(execFile);

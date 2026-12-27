@@ -9,10 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { release } from './release.mjs';
 import { RECORDER, SAYS, withRecorder } from './release_playtest.mjs';
 import { faults } from './test_words.mjs';
-import { down, joined, pageOf } from './playtest.mjs';
+import { down, joined, newKey, pageOf } from './playtest.mjs';
 import { Recorder } from '../rebuild/playtest/recorder.js';
 import { MOST, read } from '../deploy/playtest/record.js';
-import worker from '../deploy/playtest/worker.js';
+import worker, { asker } from '../deploy/playtest/worker.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)), file = (n) => readFileSync(path.join(root, n), 'utf8');
 
@@ -33,12 +33,16 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), p
 // ---- the receiving end, over a database of the same kind
 const db = new DatabaseSync(':memory:'); db.exec(file('deploy/playtest/migrations/0001_records.sql'));
 const D1 = { prepare: (sql) => ({ go: db.prepare(sql.replace(/[?]([0-9]+)/g, ':p$1')), args: {}, bind(...a) { this.args = Object.fromEntries(a.map((v, i) => [`p${i + 1}`, v])); return this; }, async first() { return this.go.get(this.args) ?? null; }, async run() { return this.go.run(this.args); } }), async batch(list) { for (const s of list) await s.run(); } };
-let let_in = Infinity; const env = { RECORDS: D1, RATE: { limit: async ({ key }) => { assert.equal(key, '192.0.2.7'); return { success: let_in-- > 0 }; } }, ASSETS: { fetch: async () => new Response('page') } }, count = () => db.prepare('SELECT COUNT(*) AS n FROM records').get().n;
-const HOME = 'https://test.example', post = (body, { headers = {}, method = 'POST' } = {}) => worker.fetch(new Request(`${HOME}/record`, { method, ...(method === 'POST' ? { body, duplex: 'half' } : {}), headers: { origin: HOME, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.7', 'user-agent': 'a browser', ...headers } }), env);
+let let_in = Infinity; const KEY = '0123456789abcdef0123456789abcdef', env = { KEY, RECORDS: D1, RATE: { limit: async ({ key }) => { assert.equal(key, '192.0.2.7'); return { success: let_in-- > 0 }; } }, ASSETS: { fetch: async () => new Response('page') } }, count = () => db.prepare('SELECT COUNT(*) AS n FROM records').get().n;
+const HOME = 'https://test.example', post = (body, { headers = {}, method = 'POST' } = {}) => worker.fetch(new Request(`${HOME}/record`, { method, ...(method === 'POST' ? { body, duplex: 'half' } : {}), headers: { origin: HOME, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.7', 'user-agent': 'a browser', 'x-record-key': KEY, ...headers } }), env);
 const good = () => ({ v: 1, id: '0123456789abcdef', seq: 0, sent: 12.5, about: { build: 'd5dbf5d7779c', screen: [844, 390, 3], touch: true }, rows: [{ t: 12, d: 5000, s: 'flying', n: 150, sum: 5000, mid: 33.3, slow: 40, most: 120, work: 12, size: [1266, 585], at: [1, 2, 3], speed: 200, calls: 300, tris: 900000, enemies: 3, smoke: 0, kb: 19000, worst: { t: 11, at: [1, 2, 3], way: 90, view: 'aircraft', calls: 301, tris: 900001 } }], events: [{ t: 9, k: 'gun', n: 30 }], errors: [{ t: 3, text: 'a fault' }] });
 {
   assert.equal((await post(JSON.stringify(good()))).status, 204); assert.equal(count(), 1); assert.deepEqual(JSON.parse(db.prepare('SELECT body FROM records').get().body), good());
   assert.equal((await post(JSON.stringify(good()))).status, 204); assert.equal(count(), 1, 'a record sent twice is kept once');
+  const charged = () => db.prepare('SELECT SUM(bytes) AS n FROM days').get().n, once = JSON.stringify(good()).length; assert.equal(charged(), once, 'and charged once');
+  let asks = 0; const limit = env.RATE.limit; env.RATE.limit = async () => { asks++; return { success: true }; }; for (const key of ['', KEY.slice(1), `${KEY}0`, 'f'.repeat(32)]) assert.equal((await post(JSON.stringify(good()), { headers: { 'x-record-key': key } })).status, 403); assert.equal(asks, 0, 'a stranger uses up nobody\'s allowance'); env.RATE.limit = limit;
+  env.KEY = undefined; assert.equal((await post(JSON.stringify(good()))).status, 503); assert.equal((await post(JSON.stringify(good()), { headers: { 'x-record-key': 'undefined' } })).status, 503); env.KEY = KEY;
+  for (const [ip, who] of [['192.0.2.7', '192.0.2.7'], [null, 'none'], ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2'], ['2001:db8:1:2::6', '2001:db8:1:2'], ['2001:0DB8:0001:0002:ffff::', '2001:db8:1:2'], ['2001:db8::6', '2001:db8:0:0'], ['::1', '0:0:0:0']]) assert.equal(asker(ip), who, ip);
   const spoil = (f) => { const g = good(); f(g); return JSON.stringify(g); }, refused = {
     'not JSON': ['{', 400], nothing: ['', 400], 'a list': ['[]', 400], 'a name that is not known': [spoil((g) => { g.address = '192.0.2.7'; }), 400], 'one deeper in': [spoil((g) => { g.rows[0].email = 'a'; }), 400], 'a word off the list': [spoil((g) => { g.events[0].k = 'other'; }), 400], 'a number as text': [spoil((g) => { g.rows[0].n = '5'; }), 400],
     'a number out of range': [spoil((g) => { g.rows[0].speed = 1e9; }), 400], 'too many rows': [spoil((g) => { g.rows = Array(21).fill(g.rows[0]); }), 400], 'too long an error': [spoil((g) => { g.errors[0].text = 'x'.repeat(241); }), 400], 'a session of its own making': [spoil((g) => { g.id = "' OR 1=1 --"; }), 400], 'a record too many': [spoil((g) => { g.seq = 1500; }), 400], 'a proto': ['{"__proto__":1,"v":1,"id":"0123456789abcdef","seq":0,"sent":1}', 400],
@@ -48,11 +52,11 @@ const good = () => ({ v: 1, id: '0123456789abcdef', seq: 0, sent: 12.5, about: {
   const a = await post('', { method: 'GET' }); assert.equal(a.status, 405); assert.equal(await a.text(), ''); assert.equal(a.headers.get('x-robots-tag'), 'noindex, nofollow'); const page = await worker.fetch(new Request(`${HOME}/`), env); assert.equal(page.status, 200); assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow'); assert.equal((await worker.fetch(new Request(`${HOME}/records`), env)).status, 404);
   let_in = 2; const said = []; for (let i = 1; i < 5; i++) said.push((await post(spoil((g) => { g.seq = i; }))).status); assert.deepEqual(said, [204, 204, 429, 429]); assert.equal(count(), 3); let_in = Infinity;
   // A day that is full takes no more, and the next day does.
-  const full = db.prepare('SELECT bytes FROM days').get().bytes; db.exec('UPDATE days SET bytes = 11999900'); assert.equal((await post(spoil((g) => { g.seq = 9; }))).status, 429); assert.equal(count(), 3); db.exec(`UPDATE days SET bytes = ${full}`);
+  const full = db.prepare('SELECT bytes FROM days').get().bytes; db.exec('UPDATE days SET bytes = 11999900'); assert.equal((await post(spoil((g) => { g.seq = 9; }))).status, 429); assert.equal(count(), 3); assert.equal((await post(spoil((g) => { g.seq = 1; }))).status, 204, 'one that is there already is answered on a full day too'); db.exec(`UPDATE days SET bytes = ${full}`);
   // Nothing of the asker is in the database.
-  const held = JSON.stringify([db.prepare('SELECT * FROM records').all(), db.prepare('SELECT * FROM days').all()]); assert(!/192\.0\.2\.7|a browser|test\.example/.test(held));
+  const held = JSON.stringify([db.prepare('SELECT * FROM records').all(), db.prepare('SELECT * FROM days').all()]); assert(!/192\.0\.2\.7|a browser|test\.example|0123456789abcdef0123/.test(held));
   pass('the receiving end keeps a right record and refuses the rest', { refused: Object.keys(refused).length, status: said });
-  const day = 86400000, now = Date.now(); db.prepare('INSERT INTO records VALUES (?, 0, ?, ?)').run('a'.repeat(16), now - 30 * day - 1000, '{}'); db.prepare('INSERT INTO records VALUES (?, 0, ?, ?)').run('b'.repeat(16), now - 29 * day, '{}'); db.prepare('INSERT INTO days VALUES (?, 5)').run(Math.floor(now / day) - 40);
+  const day = 86400000, now = Date.now(); db.prepare('INSERT INTO records VALUES (?, 0, ?, ?)').run('a'.repeat(16), now - 30 * day - 1000, '{}'); db.prepare('INSERT INTO records VALUES (?, 0, ?, ?)').run('b'.repeat(16), now - 29 * day, '{}'); db.prepare('DELETE FROM days WHERE day < ?').run(Math.floor(now / day)); db.prepare('INSERT INTO days VALUES (?, 5)').run(Math.floor(now / day) - 40);
   await worker.scheduled({ scheduledTime: now }, env); assert.deepEqual(db.prepare('SELECT session FROM records WHERE seq = 0 ORDER BY session').all().map((r) => r.session[0]), ['0', 'b']); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM days').get().n, 1);
   assert(/^crons = \["\d+ \d+ \* \* \*"\]/m.test(file('deploy/playtest/wrangler.toml'))); pass('a record goes after thirty days and not before');
 }
@@ -73,7 +77,10 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   view.changed(true); flight.crashed = false; range.hud.end = null; flight.rounds = 150; flight.bombs = 4; flight.onGround = true; flight.airborneTime = 0; fly(4); r.error('Fault at https://192.0.2.7:8443/game/src/main.js?tier=phone:10:5'); r.error('Fault at https://192.0.2.7:8443/game/src/main.js?tier=phone:10:5'); r.close(); await r.send();
   const s = joined(sent.map((b, i) => ({ seq: b.seq, at: Date.now() + i, body: JSON.stringify(b) }))); assert.deepEqual(s.events.map((e) => [e.k, e.what ?? e.n]), [['enter', undefined], ['take-off', undefined], ['gun', 22], ['hit', 'MIG-15'], ['bomb', undefined], ['missile', undefined], ['kill', 'MIG-15'], ['landing', 1.2], ['take-off', undefined], ['crash', 'water'], ['restart', undefined]]);
   assert.deepEqual(s.events.filter((e) => ['hit', 'kill'].includes(e.k)).map((e) => e.n), [3, 3]); assert.deepEqual(s.rows.map((x) => [x.s, x.n]), [['menu', 2], ['flying', 54], ['over', 2], ['flying', 4]]); const flown = s.rows[1]; assert(flown.mid === 33 && flown.most === 180 && flown.work === 14.5 && flown.enemies === 1 && flown.smoke === 7 && flown.sum === 53 * 33 + 180 && flown.worst.calls === 200, JSON.stringify(flown));
-  assert.equal(s.errors.length, 1); assert.equal(s.errors[0].text, 'Fault at main.js:10:5'); assert.equal(s.ready.gpu, 'Pretended chip'); assert(calls.includes(14.5) && calls.includes(true));
+  assert.equal(s.errors.length, 1); assert.equal(s.errors[0].text, 'Fault at main.js'); assert.equal(s.ready.gpu, 'Pretended chip'); assert(calls.includes(14.5) && calls.includes(true));
+  // What an error may say: the last name of an address, nothing that was asked of it, and nothing of what else runs in the browser.
+  const said = (e) => { const q = recorder(); q.error(e); return q.errors[0]?.text; }; for (const [e, want] of [['x at https://h/game/a.js:10:5', 'x at a.js:10:5'], ['https://h/p?q=1:2&name=bob end', 'p end'], ['see https://h/?token=abc#frag', 'see'], ['blob:https://h/1-2', '1-2'], ["at f (https://h/a.js?n=o'brien:1:2)", 'at f (a.js'], ['at C:/Users/someone/a.js', 'at a.js'], ['12 m/s', '12 m/s'],
+    ...['chrome-extension://nkbihfbe/inpage.js:1:2', 'moz-extension://1-2/a.js', 'safari-web-extension://A-B/a.js', 'webkit-masked-url://hidden/', `${'x'.repeat(300)} chrome-extension://a/b.js`].map((a) => [`Error: x at ${a}`, undefined])]) assert.equal(said(e)?.trim(), want, e);
   // Out of sight for a minute is not a picture that took a minute.
   r.shown = -1; r.clear(); fly(1, 60000); fly(5); r.close(); assert.equal(r.rows.at(-1).most, 33);
   const { work, ...unworked } = s.rows[1], blind = pageOf({ ...s, rows: [...s.rows, { ...unworked, s: 'lost', t: s.rows.at(-1).t + 5, sum: 0, n: 1 }] }); assert(!/undefined|NaN|null|Infinity/.test(blind));
@@ -82,7 +89,7 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   // Failed sending: kept, sent again as it was, and nothing reaches the game.
   sent.length = 0; answers.push(0, 503, 429, 204); const n = r.seq; for (let i = 0; i < 4; i++) await r.send(); assert.deepEqual(sent.map((b) => b.seq), [n, n, n, n]); assert.equal(r.stuck, null); assert.equal(r.wait, 15000);
   for (let i = 0; i < 400; i++) r.event('seen'); assert(r.events.length <= 240 && r.lost > 100); answers.push(400); await r.send(); assert(!r.over && r.lost > 0);
-  answers.push(404); await r.send(); assert(r.over && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'changed') && !Object.hasOwn(sizes, 'work')); const before = sent.length; r.event('seen'); await r.send(); fly(3); assert.equal(sent.length, before); pass('a record that fails waits, and an address that is gone ends the recording and gives the game back its own calls');
+  let ended = 0; r.ended = () => { ended++; }; answers.push(404); await r.send(); assert(r.over && ended === 1 && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'changed') && !Object.hasOwn(sizes, 'work')); const before = sent.length; r.event('seen'); await r.send(); fly(3); assert.equal(sent.length, before); pass('a record that fails waits, and an address that is gone ends the recording and gives the game back its own calls');
 }
 {
   // How the page before ended, from what the tab kept.
@@ -90,6 +97,8 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   kept.set('range.playtest', JSON.stringify({ id: a.id, how: 'open', at: Date.now() - 3600000 })); assert.equal(recorder(store).about.after, undefined); kept.set('range.playtest', 'rubbish'); assert.equal(recorder(store).about.after, undefined); pass('a page the browser ended is told from one that was left, for half an hour');
 }
 {
+  { const q = recorder(); answers.push(403); await q.send(); assert(q.over, 'a link whose key is no longer right stops recording at once'); }
+  { const wrote = [], ran = [], go = (address, ok = true) => newKey(address, { to: path.join(root, 'out/playtest/link.txt'), run: (args, input) => { ran.push([args.join(' '), input]); return { ok }; }, write: (to, t) => wrote.push(t) }); const a = go('https://test.example/x'); assert(a.ok && ran[0][0] === 'secret put KEY' && /^[0-9a-f]{32}$/.test(ran[0][1]) && wrote[0] === `https://test.example/#key=${ran[0][1]}\n` && !a.said.includes(ran[0][1])); assert(!go('test.example').ok && !go('http://test.example').ok && ran.length === 1); assert(!go('https://test.example', false).ok && wrote.length === 1); pass('a new key goes to the address and into the link, and is not said'); }
   const ran = [], with_ = (...ok) => down((args) => { ran.push(args.join(' ')); return { ok: ok.shift() }; }); assert.equal(with_(true, true).ok, true); assert.deepEqual(ran, ['delete --force', 'd1 delete range-playtest --skip-confirmation']);
   ran.length = 0; assert.equal(with_(false).ok, false); assert.equal(ran.length, 1); assert(/records are not/.test(with_(true, false).said)); pass('taking it down deletes the address and then the records, and says so if either stays');
 }

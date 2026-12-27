@@ -7,8 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..')), at = (p) => pathToFileURL(path.join(root, p)).href, real = { now: performance.now, fetch: globalThis.fetch, warn: console.warn };
 const { PerspectiveCamera } = await import(at('vendor/three.module.js')), { Land } = await import(at('rebuild/picture/land.js')), { Paving } = await import(at('rebuild/picture/paving.js'));
-globalThis.createImageBitmap ||= () => {}; let clock = 1000, asked = {}, gone = () => true; performance.now = () => clock; console.warn = () => {};
-globalThis.fetch = async (url) => { if (url.endsWith('.json')) return { ok: true, json: async () => JSON.parse(readFileSync(path.join(root, url), 'utf8')) }; assert(gone(url)); asked[url] = (asked[url] || 0) + 1; return { ok: false, status: 404 }; };
+globalThis.createImageBitmap ||= () => {}; let clock = 1000, asked = {}, status = 503, gone = () => true; performance.now = () => clock; console.warn = () => {};
+globalThis.fetch = async (url) => { if (url.endsWith('.json')) return { ok: true, json: async () => JSON.parse(readFileSync(path.join(root, url), 'utf8')) }; assert(gone(url)); asked[url] = (asked[url] || 0) + 1; return { ok: false, status }; };
 const turn = () => new Promise((r) => setImmediate(r)), most = () => Math.max(...Object.values(asked)), renderer = { initTexture() {} }, camera = new PerspectiveCamera(60, 1.6, 1, 60000);
 // Thirty frames a second for so many seconds, over ground that is never given.
 const fly = async (thing, seconds, move) => { for (let k = 0; k < seconds * 30; k++) { clock += 1000 / 30; move(k); camera.updateMatrixWorld(); thing.update(camera, renderer, 1); await turn(); await turn(); } };
@@ -18,7 +18,16 @@ await fly(land, 3, () => camera.position.set(0, 60, 0)); assert(most() <= 3, `as
 await fly(land, 27, (k) => camera.position.set(0, 60, -k)); assert(most() <= 5, `asked ${most()} times in half a minute`); assert(land.settled, 'nothing waits for a file that does not come');
 const ground = most(); console.log('PASS ground that is not there is left alone', JSON.stringify({ seconds: 30, asked: ground }));
 
+// A server that has moved on to another version has none of the files: a few are asked for, and then next to nothing, wherever the flight goes.
+const places = [[0, 60, 0], [6000, 400, -2000], [9000, 500, 2000], [-5000, 300, -6000], [2000, 300, 3000]], total = () => Object.values(asked).reduce((a, b) => a + b, 0), tour = (thing) => fly(thing, 40, (k) => camera.position.set(...places[Math.floor(k / 240)]));
+status = 404; asked = {}; const old = new Land({ add() {} }, 'rebuild/picture/land/'); await old.start(); await tour(old); assert(total() <= 24, `asked for ${total()} pieces of ground that is all gone`); assert(old.settled && old.refused.outdated, 'and it is known');
+const gone40 = total(); await fly(old, 600, (k) => camera.position.set((k % 9000) - 4500, 300, -3000)); assert(total() - gone40 <= 60, `asked ${total() - gone40} times more in ten minutes`); assert(total() > gone40, 'it goes on being tried now and then');
+// What came before is in the browser's own keeping and is asked for all the same, and one lost file alone stops nothing.
+const { Refused } = await import(at('rebuild/picture/refused.js')), r = new Refused(() => clock); r.came('kept'); for (let i = 0; i < 6; i++) r.add(`f${i}`, 404); assert(r.waits('new') && r.lost('new') && !r.waits('kept') && r.outdated); const one = new Refused(() => clock); for (let i = 0; i < 9; i++) one.add('a', 404); assert(!one.waits('new') && !one.outdated); const line = new Refused(() => clock); for (let i = 0; i < 9; i++) line.add(`f${i}`); assert(!line.waits('new') && !line.outdated, 'a line that failed says nothing about the version');
+console.log('PASS ground of a version that is gone is not gone on asking for', JSON.stringify({ seconds: 40, asked: gone40, tenMinutesMore: total() - gone40 })); status = 503;
+
 asked = {}; const paving = new Paving('rebuild/shared/ground/'); await paving.start(renderer, async () => ({})); const page = paving.pages[paving.pages.length >> 1];
 await fly(paving, 30, (k) => camera.position.set(page.x + (k % 2) * 20, 5, page.z)); assert(Object.keys(asked).length > 4); assert(most() <= 6, `asked ${most()} times in half a minute`); assert(paving.settled);
 console.log('PASS pavement that is not there is left alone', JSON.stringify({ seconds: 30, asked: most() }));
+status = 404; asked = {}; const older = new Paving('rebuild/shared/ground/'); await older.start(renderer, async () => ({})); await fly(older, 40, (k) => { const p = older.pages[(k >> 4) % older.pages.length]; camera.position.set(p.x, 5, p.z); }); assert(total() <= 40, `asked for ${total()} pictures of pavement that is all gone`); assert(older.settled && older.refused.outdated); console.log('PASS nor is its pavement', JSON.stringify({ seconds: 40, asked: total() }));
 Object.assign(performance, { now: real.now }); globalThis.fetch = real.fetch; console.warn = real.warn;

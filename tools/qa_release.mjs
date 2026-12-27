@@ -18,12 +18,12 @@ for (const [i, [at, phone, low, query = '']] of WAYS.entries()) {
   try {
   const now = await g.run(`(async()=>{range.input.allowLeave?.();const settled=await range.view.picture.settle();const a=document.getElementById('credits'),b=a.getBoundingClientRect(),hit=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);return{low:range.view.mobile,settled,touch:document.body.classList.contains('touch'),credits:a.href,box:[b.left,b.top,b.width,b.height].map(Math.round),hit:hit===a,inside:b.bottom<=innerHeight&&b.right<=innerWidth,failed:(range.view.picture.land.failed||0)+(range.view.picture.paving.failed||0)}})()`);
   const { data } = await g.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, `start-${i}.png`), Buffer.from(data, 'base64'));
-  // From the start screen to the credits and the licences behind them.
+  // From the start screen to the credits, and the licences and map files behind them.
   await g.send('Page.navigate', { url: now.credits }); await new Promise((r) => setTimeout(r, 1500)); const page = await g.run(`(async()=>{await document.fonts.ready;const mine=[...document.links].map(a=>a.href).filter(h=>h.startsWith(location.origin));return{title:document.title,wide:document.documentElement.scrollWidth<=innerWidth,face:document.fonts.check("20px 'Barlow Condensed'"),licences:await Promise.all(mine.map(async h=>(await fetch(h)).status))}})()`).catch((e) => ({ error: String(e) }));
   const shot = await g.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(path.join(out, `credits-${i}.png`), Buffer.from(shot.data, 'base64'));
   const errors = g.logs.filter((l) => /^(error|assert|warning)/.test(l)); for (const n of Object.keys(g.bytes)) fetched.add(n || 'index.html'); const bytes = Object.values(g.bytes).reduce((s, b) => s + b, 0), row = { name, ...now, page, bytes, requests: Object.keys(g.bytes).length, missing: g.missing, errors, gpu: g.gpu }; report.opened.push(row); await g.close();
   check(name, now.low === low && now.touch === phone && now.settled && !now.failed && !g.missing.length && !errors.length, { low: now.low, settled: now.settled, requests: row.requests, bytes, missing: g.missing, errors, gpu: g.gpu });
-  check(`the credits from ${name}`, now.hit && now.inside && now.box[3] >= 44 && page.title === 'Credits · RANGE' && page.wide && page.face && page.licences?.length === 2 && page.licences.every((s) => s === 200), { box: now.box, hit: now.hit, page });
+  check(`the credits from ${name}`, now.hit && now.inside && now.box[3] >= 44 && page.title === 'Credits · RANGE' && page.wide && page.face && page.licences?.length === 3 && page.licences.every((s) => s === 200), { box: now.box, hit: now.hit, page });
   } catch (error) { check(name, false, String(error.message).slice(0, 700)); await g.close(); }
 }
 // Land and pavement are fetched on the way; everything else must have been wanted by one level or the other by now.

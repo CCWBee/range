@@ -10,7 +10,7 @@ import { digest, inline, release, renamed, writeSite } from './release.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const RECORDER = 'rebuild/playtest/recorder.js';
-export const SAYS = 'This test version records how the game runs and what happens in each flight. It does not record who or where you are. Records are deleted after 30 days.';
+export const SAYS = 'This test version records how the game runs, what happens in each flight, any errors, and your graphics chip and screen. A visit is linked to one in the same tab in the half hour before. It does not record who or where you are. Records are deleted after 30 days; the database keeps a way to restore them for up to 30 more.';
 
 export function withRecorder(made, { root = HERE } = {}) {
   const site = new Map(made.site), script = Buffer.from(readFileSync(path.join(root, RECORDER), 'utf8').replaceAll('\r\n', '\n')), at = renamed(RECORDER, digest(script)); site.set(`game/${at}`, script);
