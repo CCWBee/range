@@ -1,7 +1,7 @@
 // The real shell over the rebuilt picture (rebuild/game/index.html), driven as a player does: ENTER, take off, weapons, pause,
 // resume, a lost graphics context while paused and while flying, a turned or resized window, a new sortie, the menu and the
 // other level. Real keys, mouse, taps and drags; nothing is staged.
-//   node tools/qa_game.mjs --out DIR [--tier desktop|phone] [--angle d3d11|swiftshader] [--time]
+//   node tools/qa_game.mjs --out DIR [--tier desktop|phone] [--angle d3d11|swiftshader] [--time] [--over DIR, an earlier version's files]
 // Browser job; writes a picture of each step and report.json, and fails on any console error. `--time` adds the frame times of a
 // straight flight, which mean something only on a real graphics card.
 import assert from 'node:assert/strict';
@@ -18,8 +18,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), o
 const phone = arg('--tier', 'desktop') === 'phone', angle = arg('--angle', 'd3d11'), size = phone ? { width: 844, height: 390, dsf: 3 } : { width: 1600, height: 900, dsf: 1 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-const missing = [], bytes = {}; const server = createServer((q, r) => {
-  const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+const over = arg('--over', null) && path.resolve(root, arg('--over')), missing = [], bytes = {}; const server = createServer((q, r) => {
+  const asked = decodeURIComponent(new URL(q.url, 'http://x').pathname), was = over && path.join(over, asked), p = was && existsSync(was) && path.extname(was) ? was : path.join(root, asked);
   if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
   const ext = path.extname(p), zip = /html|js|svg|bin/.test(ext); let body = readFileSync(p); if (zip) body = gzipSync(body); bytes[path.relative(root, p)] = body.length;
   r.writeHead(200, { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip' } : {}) }); r.end(body);
@@ -64,7 +64,7 @@ await shape(size.width, size.height); if (phone) await send('Emulation.setTouchE
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 
 const report = { tier: phone ? 'phone' : 'desktop', angle, steps: {}, logs, missing }, save = () => writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-const until = async (expression, what, seconds = 60) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression)) return; await sleep(50); } assert.fail(`${what} (status "${await run("document.getElementById('status').textContent")}", ${JSON.stringify(await run('window.range&&range.flight&&{y:range.flight.position.y,v:range.flight.velocity.length(),paused:range.paused,crashed:range.flight.crashed}'))})`); };
+const until = async (expression, what, seconds = 60) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression)) return; await sleep(50); } assert.fail(`${what} (status "${await run("document.getElementById('status').textContent")}", ${JSON.stringify(await run('window.range&&range.flight&&{at:range.flight.position.toArray().map(Math.round),size:range.renderer.getPixelRatio(),frames:range.renderer.info.render.frame,y:range.flight.position.y,v:range.flight.velocity.length(),paused:range.paused,crashed:range.flight.crashed}'))})`); };
 // The picture, and its mean brightness and spread, so that a black or empty one fails by itself.
 async function picture(name) {
   const { data } = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, name + '.png'), Buffer.from(data, 'base64'));

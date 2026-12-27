@@ -1,5 +1,5 @@
 // What the game's own page costs to run, beside tools/phone_costs.mjs, which times the picture alone.
-//   node tools/game_costs.mjs --out DIR [--tier phone|desktop] [--do boot,named,fight,script,litter,idle] [--card "GTX 1660"] [--only "smoke off;..."]
+//   node tools/game_costs.mjs --out DIR [--tier phone|desktop] [--do boot,named,fight,script,litter,idle] [--card "GTX 1660"] [--only "smoke off;..."] [--over DIR, an earlier version's files]
 // boot: waits for shaders, uploads and files before ENTER. named: every picture, target and shape on the card by name. fight: a MiG's kill in the hit camera and a burning
 // vehicle close by, part by part. script and litter: 600 frames of a real climb, milliseconds and bytes by function. idle: what is done each second on the start screen,
 // in flight, paused, and with the tab hidden. Browser job. With --card nothing is timed on any other graphics card.
@@ -14,7 +14,7 @@ const phone = arg('--tier', 'desktop') === 'phone', out = path.resolve(arg('--ou
 const size = phone ? { width: 932, height: 430, dsf: 1.5 } : { width: 1920, height: 1080, dsf: 1 }, report = { tier: phone ? 'phone' : 'desktop', size }; let failed = false;
 const say = (k, v) => { report[k] = v; writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); console.log(k, JSON.stringify(v)); };
 const attempt = async (what, f) => { try { await f(); } catch (e) { failed = true; console.log('FAIL', what, String(e.stack || e).slice(0, 900)); } };
-const open = async (o = {}) => { const g = await openGame({ phone, size, card, ...o }); report.gpu = g.gpu; return g; };
+const open = async (o = {}) => { const g = await openGame({ phone, size, card, over: arg('--over') || null, ...o }); report.gpu = g.gpu; return g; };
 const kindOf = (f) => /\.tile$/.test(f) ? 'ground tiles' : f.includes('/pave/') ? 'pavement pages' : f.includes('finish/materials') ? 'surface sets' : /assets.enemies|mig15|mi24|tu95/.test(f) ? 'enemies' : f.includes('landmarks_') ? 'landmarks' : f.endsWith('.js') ? 'scripts' : f;
 const seat = 'range.input.virtualLock=true;range.input.setPaused(false);range.touch?.enter?.();';
 
@@ -31,7 +31,8 @@ window.__stage=async(n)=>{const r=range,f=r.flight,V=r.camera.position.construct
 // ---- before ENTER, counted and named ----
 if (jobs.includes('boot') || jobs.includes('named')) await attempt('boot', async () => {
   const g = await open({ before: `(${watch})();window.__long=[];new PerformanceObserver(l=>{for(const e of l.getEntries())__long.push([Math.round(e.startTime),Math.round(e.duration)])}).observe({entryTypes:['longtask']});`, flags: ['--enable-precise-memory-info'] });
-  const bytes = {}; let total = 0; for (const [f, n] of Object.entries(g.bytes)) { const e = bytes[kindOf(f)] ||= [0, 0]; e[0]++; e[1] += n; total += n; }
+  const late = new Set(await g.run(`performance.getEntriesByType('resource').filter(e=>e.startTime>(range.bootTimes?.fetched??1e9)-1).map(e=>new URL(e.name).pathname.slice(1))`)); // asked for once the game could be entered
+  const bytes = {}; let total = 0; for (const [f, n] of Object.entries(g.bytes)) { if (late.has(f.split(path.sep).join('/'))) continue; const e = bytes[kindOf(f)] ||= [0, 0]; e[0]++; e[1] += n; total += n; }
   say('bytes', { total, by: Object.entries(bytes).sort((a, b) => b[1][1] - a[1][1]).slice(0, 45) });
   say('boot', await g.run(`(()=>{const by={},w=watched;for(const s of w.slow){const k=/Program|Shader|Uniform/i.test(s.call)?'shaders: '+s.call:s.call;const e=by[k]||=[0,0,0];e[0]++;e[1]=Math.round(e[1]+s.ms);e[2]=Math.max(e[2],s.ms)}
    const progs=w.slow.filter(s=>/Program|Shader|Uniform|^draw/.test(s.call)).sort((a,b)=>b.ms-a.ms).slice(0,16).map(s=>[s.at,s.call,Math.round(s.ms),s.program.slice(-60)]),r=performance.getEntriesByType('resource');
