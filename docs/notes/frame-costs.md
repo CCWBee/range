@@ -8,21 +8,21 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
 - **Three clocks, never to be mixed.** "Graphics card" is the card's own timer round a whole frame. "With the wait" adds the script and a one-pixel read back, frames run one after another.
   "Paced at 60" is the same with a frame begun every sixtieth of a second, as a page has it. The desktop targets (11 ms, and 14 at the 95th) are the last kind; the phone's 3.55 is the first.
 - All times are from one GTX 1660 over Direct3D 11 in headless Chrome: 1920 x 1080 for the desktop level, 1398 x 645 for the phone's. It is not a phone, and nothing here was timed on one.
-- "Off" is a ceiling, not a saving on offer. Each row is the middle of two rounds between runs of the whole picture. A difference under the drift shown for its pose is nothing. Savings do not add up.
+- "Off" is a ceiling, not a saving on offer. Each figure is the mean of two rounds, each between two runs of the whole picture, and ± is half of what lay between them where that is .05 or more. A difference under the drift shown for its pose is nothing. Savings do not add up.
 - "Stretch" times a piece of the frame in place. The sums run about 1.3 ms over the whole. **The aircraft's stretch, 1.1 to 1.3 ms, is not the aircraft:** taking it away gives back 0.02 to 0.34.
   It is drawn first and seems to carry what the card does when a frame's first target is opened. Do not work on the aircraft for speed.
 - The view moves while it is timed, a quarter of a second either way along the flight path, so the running picture and the blur do their ordinary work.
 
 ## What it says
 
-1. **The desktop is over its 11 ms wherever it was timed near the ground or the cloud.** With the wait: coast low 14.1 (15.8 at the 95th), beside a bank 14.2 (17.0), fire and smoke close by 12.1 (16.0). Over the town 10.6 (11.5) and the far view 9.5 are under it.
+1. **The desktop is over its 11 ms wherever it was timed near the ground or the cloud.** With the wait: coast low 14.1 (15.8 at the 95th), beside a bank 14.2 (17.0), fire and smoke close by 12.1 (16.0, with the eye moving faster than it would). Over the town 10.6 (11.5) and the far view 9.5 are under it.
    These frames ran one after another. Fire and smoke, also run paced, read 12.2 and 12.3.
 2. **Pixels, not triangles or script, hold the frame.** Drawing at .85 of the size each way gives back 1.4 to 2.8 ms and at .7 2.7 to 5.4. Beside a bank it is the cloud: 6.7 of 11.1 ms.
 3. **At coast low the ground and the rocks take 2.1 ms each.** Both are drawn over and over: rocks cover .45 of the picture and .13 is seen, the land .52 and .17.
 4. **Laying the cloud over costs .56 to .59 ms in every desktop pose timed, cloud in view or not,** and .25 to .34 on the phone level in a fight. Much of it is spent where there is no cloud.
 5. **Paused and on the start screen the page draws as much as in flight.** Hidden, it is already at rest.
 6. **Memory is mostly pictures kept unpacked.** The desktop's ground tiles are 287 MB of 1,199 at ENTER; the phone level packs its own into a quarter.
-7. **Litter is 358 KB a frame on the desktop and 387 on the phone level, against a target of 40.** Four places make three quarters of the desktop's: the rocks, the distance to pavement, the library under the finish, and the lamps.
+7. **Litter is 358 KB a frame on the desktop and 387 on the phone level, against a target of 40.** Four places make three quarters of the desktop's: the rocks (mended since, in `7dda248`), the distance to pavement, the library under the finish, and the lamps.
 
 ## Desktop: what each part gives back, ms on the graphics card
 
@@ -32,54 +32,54 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
 | With the wait, median / 95th | 14.1 / 15.8 | 10.6 / 11.5 | 9.5 / 10.4 | 14.2 / 17 |
 | Script, median / 95th | 2.6 / 4.5 | 2.4 / 3.4 | 2.2 / 3.2 | 2.2 / 5 |
 | Drift of the whole between rounds | 0.042 | 0.034 | 0.021 | 0.131 |
-| clouds off | 0.84 | 0.78 | 1.04 | 6.71 |
-| clouds: half the rays | 0.04 | 0.16 | 0.22 | 2.49 |
-| clouds: half the steps, twice as long | 0.12 | 0.12 | 0.20 | 3.33 |
-| clouds: a quarter of the rays | 0.12 | 0.15 | 0.32 | 3.88 |
-| clouds: walked and not laid | 0.62 | 0.64 | 0.57 | 0.90 |
-| pavement: no fire on it | 0.05 | 0.08 | 0.01 | 0.21 |
-| only aircraft, sky and air | 7.40 | 4.31 | 3.41 | 2.87 |
-| depth laid first | 0.35 | 0.21 | -0.39 | -0.38 |
-| history off | 0.63 | 0.58 | 0.57 | 0.52 |
-| blur off | 0.83 | 0.67 | 0.38 | 0.24 |
-| mirrors off | 0.06 | -0.08 | 0.01 | -0.16 |
-| spray off | 0.01 | -0.05 | 0.01 | -0.15 |
-| spray: half the steps | -0.02 | -0.02 | 0.00 | -0.09 |
-| flames off | -0.03 | 0.01 | -0.01 | 0.04 |
-| sea off | 1.07 | 1.38 | 0.95 | 1.52 |
-| sea: no waves | 0.49 | 0.80 | 0.51 | 1.00 |
-| sea: half the waves | 0.17 | 0.28 | 0.17 | 0.48 |
-| land off | 2.08 | 1.30 | 0.87 | 0.60 |
-| land: painted picture only | 2.12 | 1.23 | 0.91 | 0.51 |
-| surface sets off | 0.07 | 0.09 | 0.01 | 0.21 |
-| pavement off | 0.05 | 0.08 | 0.01 | 0.27 |
-| rocks off | 2.08 | 0.07 | 0.04 | 0.20 |
-| shade off | 0.46 | 0.34 | 0.01 | 0.12 |
-| shade: under the aircraft only off | 0.07 | 0.03 | 0.00 | 0.03 |
-| glow off | 0.26 | 0.20 | 0.26 | 0.09 |
-| two samples | 0.85 | 0.50 | 0.41 | -0.07 |
-| one sample | 2.14 | 1.42 | 1.22 | 0.57 |
-| plants off | 0.05 | 0.03 | 0.11 | -0.04 |
-| plants: half | -0.02 | 0.04 | 0.04 | 0.07 |
-| town off | 0.29 | 0.53 | 0.62 | 0.65 |
-| lamps off | -0.01 | 0.11 | 0.03 | 0.34 |
-| lamps: half | 0.01 | 0.10 | 0.01 | 0.35 |
-| cars off | 0.03 | 0.09 | 0.02 | 0.25 |
-| cars: half | 0.03 | 0.08 | 0.02 | 0.29 |
-| airfield buildings off | 0.07 | 0.09 | 0.00 | 0.23 |
-| aircraft off | 0.02 | 0.15 | 0.09 | 0.34 |
-| sky off | 0.19 | 0.21 | 0.16 | 0.33 |
-| landmarks off | 0.06 | 0.06 | 0.04 | 0.08 |
-| grass off | 0.06 | -0.01 | 0.01 | -0.05 |
-| field walls off | 0.10 | -0.04 | 0.04 | -0.06 |
-| harbour off | 0.04 | -0.06 | 0.01 | -0.19 |
-| smoke off | 0.01 | -0.06 | 0.01 | -0.08 |
-| the fight off | -0.01 | 0.00 | 0.01 | -0.06 |
-| size .85 | 2.16 | 1.71 | 1.43 | 2.84 |
-| size .7 | 4.03 | 3.21 | 2.71 | 5.36 |
-| size .33 | 7.45 | 5.86 | 4.83 | 9.36 |
-| everything off but the passes | 8.87 | 5.72 | 4.97 | 9.80 |
-| everything off | 9.32 | 6.18 | 5.23 | 10.04 |
+| clouds off | 0.82 | 0.74 | 1.03 | 6.62 ±0.08 |
+| clouds: half the rays | 0.02 | 0.12 | 0.22 | 2.43 ±0.06 |
+| clouds: half the steps, twice as long | 0.07 ±0.04 | 0.10 | 0.19 | 3.30 |
+| clouds: a quarter of the rays | 0.09 | 0.15 | 0.31 | 3.84 |
+| clouds: walked and not laid | 0.59 | 0.61 | 0.56 | 0.80 ±0.10 |
+| pavement: no fire on it | 0.04 | 0.04 | 0.01 | 0.10 ±0.10 |
+| only aircraft, sky and air | 7.37 | 4.29 | 3.41 | 2.77 ±0.10 |
+| depth laid first | 0.32 | 0.18 | -0.39 | -0.55 ±0.17 |
+| history off | 0.60 | 0.54 | 0.56 | 0.40 ±0.12 |
+| blur off | 0.78 | 0.65 | 0.36 | 0.21 |
+| mirrors off | 0.01 ±0.05 | -0.08 | 0.01 | -0.17 |
+| spray off | -0.02 | -0.06 | 0.01 | -0.19 |
+| spray: half the steps | -0.03 | -0.05 | -0.01 | -0.15 ±0.07 |
+| flames off | -0.04 | -0.04 ±0.04 | -0.01 | -0.07 ±0.12 |
+| sea off | 1.06 | 1.30 ±0.08 | 0.95 | 1.37 ±0.15 |
+| sea: no waves | 0.46 | 0.74 ±0.06 | 0.50 | 0.89 ±0.11 |
+| sea: half the waves | 0.14 | 0.26 | 0.17 | 0.37 ±0.11 |
+| land off | 2.04 | 1.30 | 0.87 | 0.56 |
+| land: painted picture only | 2.07 ±0.05 | 1.23 | 0.91 | 0.51 |
+| surface sets off | 0.03 | 0.07 | 0.01 | 0.19 |
+| pavement off | 0.04 | 0.04 | 0.01 | 0.14 ±0.13 |
+| rocks off | 2.04 | 0.02 ±0.06 | 0.04 | 0.05 ±0.15 |
+| shade off | 0.45 | 0.28 ±0.06 | 0.01 | -0.04 ±0.16 |
+| shade: under the aircraft only off | 0.06 | -0.01 | -0.01 | -0.12 ±0.16 |
+| glow off | 0.24 | 0.19 | 0.26 | 0.03 ±0.06 |
+| two samples | 0.83 | 0.49 | 0.41 | -0.08 |
+| one sample | 2.11 | 1.42 | 1.21 | 0.52 |
+| plants off | 0.04 | -0.01 | 0.11 | -0.15 ±0.12 |
+| plants: half | -0.03 | -0.01 ±0.05 | 0.04 | -0.08 ±0.15 |
+| town off | 0.29 | 0.47 ±0.07 | 0.61 | 0.48 ±0.17 |
+| lamps off | -0.03 | 0.07 ±0.04 | 0.02 | 0.19 ±0.15 |
+| lamps: half | -0.01 | 0.07 | 0.01 | 0.19 ±0.16 |
+| cars off | 0.00 | 0.07 | 0.01 | 0.21 |
+| cars: half | 0.01 | 0.08 | 0.01 | 0.25 |
+| airfield buildings off | 0.04 | 0.07 | 0.00 | 0.17 ±0.07 |
+| aircraft off | 0.01 | 0.10 ±0.04 | 0.08 | 0.26 ±0.09 |
+| sky off | 0.18 | 0.15 ±0.06 | 0.15 | 0.15 ±0.18 |
+| landmarks off | 0.06 | 0.00 ±0.06 | 0.04 | -0.07 ±0.14 |
+| grass off | 0.04 | -0.04 | 0.00 | -0.17 ±0.12 |
+| field walls off | 0.08 | -0.07 | 0.04 | -0.15 ±0.09 |
+| harbour off | 0.00 | -0.07 | 0.00 | -0.21 |
+| smoke off | -0.02 | -0.08 | 0.01 | -0.14 ±0.06 |
+| the fight off | -0.03 | -0.04 | 0.01 | -0.17 ±0.11 |
+| size .85 | 2.15 | 1.67 | 1.42 | 2.73 ±0.11 |
+| size .7 | 4.00 | 3.17 | 2.70 | 5.20 ±0.16 |
+| size .33 | 7.39 ±0.06 | 5.85 | 4.83 | 9.27 ±0.08 |
+| everything off but the passes | 8.83 | 5.71 | 4.97 | 9.75 ±0.05 |
+| everything off | 9.29 | 6.17 | 5.22 | 10.03 |
 
 | Stretch | Coast low | Over the town | Town, far | Beside a bank |
 |---|---|---|---|---|
@@ -116,21 +116,22 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
 ## In a fight
 
 Timed on the game's own page. Many rows that should read nothing there read 0.2 to 0.4, so only the larger ones mean anything.
+**The eye was carried along at the aircraft's speed, 200 and 240 m/s, which a held view of a hit is not.** Blur, smear and the ground are therefore dearer here than in play, and the smear's 1.05 ms is likely that. The tool now holds the eye still; these figures are from before.
 
 |  | Desktop, fire and smoke close by | Desktop, a kill | Phone, fire and smoke | Phone, a kill |
 |---|---|---|---|---|
 | Whole, graphics card, median / 95th | 8.89 / 12.12 | 4.68 / 5.22 | 2.70 / 3.50 | 1.70 / 2.10 |
 | Paced at 60, with the wait, two runs | 12.2 / 15.7 and 12.3 / 19.1 | 9.2 / 10.4 and 9.2 / 10.3 | 7.4 / 10.6 and 7.2 / 10.4 | 7.4 / 8.6 and 7.2 / 11 |
 | Drift of the whole between rounds | 0.534 | 0.168 | 0.223 | 0.086 |
-| smoke off | 1.12 | 0.27 | 0.35 | 0.18 |
-| the fight off | 0.59 | 0.08 | 0.09 | -0.02 |
-| land off | 1.65 | 0.44 | 0.64 | -0.08 |
-| surface sets off | 1.26 | 0.41 | 0.49 | 0.08 |
-| clouds off | 1.06 | 1.50 | 0.49 | 0.35 |
-| blur off | 1.60 | 0.16 |  |  |
-| history off | 0.92 | 0.58 |  |  |
-| shade off | 1.14 | 0.18 | 0.29 | 0.14 |
-| size .85 | 2.55 | 1.27 | 0.71 | 0.26 |
+| smoke off | 0.95 ±0.18 | 0.21 ±0.07 | 0.35 | 0.16 |
+| the fight off | 0.42 ±0.16 | -0.12 ±0.21 | 0.08 | -0.03 |
+| land off | 1.61 | 0.36 ±0.08 | 0.59 ±0.05 | -0.08 |
+| surface sets off | 1.17 ±0.09 | 0.30 ±0.11 | 0.47 | 0.08 |
+| clouds off | 0.97 ±0.10 | 1.27 ±0.22 | 0.45 | 0.33 |
+| blur off | 1.43 ±0.18 | 0.07 ±0.10 |  |  |
+| history off | 0.64 ±0.28 | 0.40 ±0.18 |  |  |
+| shade off | 0.90 ±0.24 | -0.08 ±0.27 | 0.29 | 0.14 |
+| size .85 | 2.48 ±0.07 | 1.05 ±0.22 | 0.66 ±0.05 | 0.26 |
 | stretch: smoke | 0.86 | 0.24 | 0.04 | 0.15 |
 | stretch: the fight | 0.31 | 0.93 | 0.03 | 0.93 |
 | stretch: land | 3.30 | 0.04 | 1.58 | 0.04 |
@@ -213,8 +214,8 @@ Phone:
 | sky | 0.39 / 0.39 | 0.28 / 0.28 | 0.35 / 0.35 | 0.41 / 0.41 | 0.36 / 0.36 | 0.37 / 0.37 | 0.40 / 0.40 | 0.37 / 0.37 |
 | town | 0.07 / 0.02 | 0.06 / 0.03 | 0.03 / 0.01 | 0.02 / 0.01 | 0.21 / 0.08 | 0.07 / 0.03 | 0.01 / 0.00 | 0.01 / 0.00 |
 | aircraft | 0.03 / 0.03 | 0.05 / 0.04 | 0.04 / 0.03 | 0.02 / 0.01 | 0.05 / 0.03 | 0.02 / 0.02 | 0.05 / 0.04 | 0.05 / 0.04 |
-| plants | 0.00 / 0.00 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.02 / 0.02 | 0.02 / 0.01 |  |  |
 | harbour |  |  |  |  | 0.02 / 0.01 |  |  |  |
+| plants | 0.00 / 0.00 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.02 / 0.02 | 0.02 / 0.01 |  |  |
 
 ## Memory
 
@@ -413,7 +414,7 @@ shade put out with height (done); choosing tiles and pavement less often (done i
 
 ## What to do, best first
 
-The leads added to the spec on the night of 26 December are taken in here. Two later commits (`7dda248`, `d98d29f`) already size the rock buffers and draw a paused phone at fifteen a second; neither is in these figures.
+The leads added to the spec on the night of 26 December are taken in here. Two later commits are not in these figures: `7dda248` sizes the rock buffers, skips distant blocks and no longer makes an array for each rock, and `d98d29f` draws a paused phone at fifteen a second.
 
 Saving against risk to the picture. "Measured" is the table's own figure for that switch; "expected" is worked out from one and has to be timed. The order is this pass's working choice.
 
@@ -421,15 +422,21 @@ Saving against risk to the picture. "Measured" is the table's own figure for tha
 
 | | What | Saving | Risk to the picture |
 |---|---|---|---|
-| 1 | Beside and inside a bank, first jump spans proved empty, which cannot change the picture, then walk a quarter of the rays each frame and fill the rest from the picture the desktop already keeps; walk what is within about 150 m afresh | Measured ceiling 3.9 ms of 11.1 beside a bank (half the rays 2.5) | High: smears and crawls when turning. Outside cloud it saves .1 to .3 and must stay off |
-| 2 | Leave out the cloud lay where the small picture is empty, and read one pixel for nine where all agree | Expected up to .5 ms in every desktop pose, .2 on the phone level. Not laying it at all gives back .57 to .90 | Low: a wrong test shows as a hard edge |
-| 3 | Distant rocks: a third, coarser cut, and near ones drawn first | Expected .5 to 1 of the 2.1 ms at coast low; 2.3 million triangles there | Middling: a change of shape at the join |
-| 4 | Ground: draw near tiles first (every tile's mesh stands at the origin, so today's order is the order they were made), and give up its fine detail where the paint alone is all a pixel can show | Expected .4 to .8 of the 2.1 ms at coast low and 1.2 over the town. A depth pass gained .35 and .21 there and lost .4 elsewhere, so order and not a pass | Low for order, middling for detail |
-| 5 | Smoke close by: fewer or smaller puffs where they lie many deep | Without it 1.12 ms of 8.9 comes back, and its stretch runs from .86 at the median to 3.86 at the 95th, so it makes the bad frames. It covers the picture 22 times over there | Middling: thin smoke |
-| 6 | Two samples for four on the desktop, whose running picture smooths edges already | Measured .85 ms at coast low, .50 over the town, .41 in the far view, nothing beside a bank; 47 MB | Middling: lamps, wires and wing edges in motion. The old finding against it was .1 to .2 ms in another renderer |
-| 7 | Blur: skip the smear where nothing moves enough to show | Expected .2 to .4 of the .6 ms smear at low level; the whole blur is .83 at coast low, .67 over the town and 1.6 beside fire | Low |
-| 8 | Sea: fewer waves where they are smaller than a pixel | Measured .17 to .48 ms for half of them; expected .2 | Middling: the sea's grain at distance |
-| 9 | Take the grass out of the draw above 48 m, where its own shader has already shrunk every blade to nothing; it is drawn up to 90 | 1,008,000 triangles a frame at take-off and landing for nothing seen. Time not measured there | None if the height is taken from the ground |
+| 1 | A drawing size that follows the work, as the phone level has. The desktop's own step waits for a middle frame over 22 ms or a 95th over 1.5 times the middle, so a steady 14 ms never moves it | Measured at .85 each way: 2.15 ms of 10.4 at coast low, 2.7 of 11.1 beside a bank, 1.7 over the town, 1.4 in the far view | Softer, and only on a machine that is behind. This step is also the only place the spec allows items marked "step" |
+| 2 | Beside and inside a bank, first jump spans proved empty, which cannot change the picture, then walk a quarter of the rays each frame and fill the rest from the picture the desktop already keeps; walk what is within about 150 m afresh | Measured ceiling 3.85 ms of 11.1 beside a bank (half the rays 2.4) | High: smears and crawls when turning. Outside cloud it saves .1 to .3 and must stay off |
+| 3 | Leave out the cloud lay where the small picture is empty, and read one pixel for nine where all agree | Expected up to .5 ms in every desktop pose, .2 on the phone level. Not laying it at all gives back .54 to .80 | Low: a wrong test shows as a hard edge |
+| 4 | Rocks: near ones drawn first; a third, coarser cut far off (step) | Expected .5 to 1 of the 2.1 ms at coast low; 2.3 million triangles there | Middling: a change of shape at the join |
+| 5 | Ground: draw near tiles first (every tile's mesh stands at the origin, so today's order is the order they were made), and give up its fine detail where the paint alone is all a pixel can show (step, if it can be seen) | Expected .4 to .8 of the 2.1 ms at coast low and 1.2 over the town. A depth pass gained .33 and .2 there and lost .4 to .55 elsewhere, so order and not a pass | Low for order, middling for detail |
+| 6 | Smoke close by: fewer or smaller puffs where they lie many deep | Its stretch runs from .86 at the median to 3.86 at the 95th, so it makes the bad frames. It covers the picture 22 times over there | Middling: thin smoke |
+| 7 | Two samples for four on the desktop (step), whose running picture smooths edges already | Measured .83 ms at coast low, .5 over the town, .4 in the far view, nothing beside a bank; 47 MB | Middling: lamps, wires and wing edges in motion. The old finding against it was .1 to .2 ms in another renderer |
+| 8 | Blur: skip the smear where nothing moves enough to show | Expected .2 to .4 of the .6 ms smear at low level; the whole blur is .78 at coast low and .67 over the town | Low |
+| 9 | Sea: fewer waves (step, if it can be seen) where they are smaller than a pixel | Measured .13 to .37 ms for half of them; expected .15 | Middling: the sea's grain at distance |
+| 10 | Take the grass out of the draw above 48 m, where its own shader has already shrunk every blade to nothing; it is drawn up to 90 | 1,008,000 triangles a frame at take-off and landing for nothing seen. Time not measured there | None if the height is taken from the ground |
+| 11 | Litter in these files: the light's nine colours sent as one flat array of numbers (`light.js`); the finish keeping its colours, lists and `defines` text from frame to frame (`frame.js`); the lamps likewise (`lights.js`) | About 35, 12 and 22 KB a frame on the desktop. The first is expected: its cause is read from the profile and not proved | None |
+
+From the spec's list, not ranked: **not drawing what cloud hides**, because the pose it matters in, inside a bank, is not timed. There 162 draws and 660,000 triangles are sent behind closed cloud.
+**Fewer passes**: the small ones (distance, joining, copying, the first halving) take .07 to .14 ms each, so joining two is worth about .1. **A depth-first pass**: measured, mixed, item 5. **Shaders without blocking** and **packed textures** are below.
+The grass is in `ground.js`, the rocks in `models.js` and the lamps in `lights.js`, which neither stream was given by name. They are put with drawing here so that one writer has each file.
 
 ### Loading, script, memory and idle work
 
@@ -439,19 +446,16 @@ Saving against risk to the picture. "Measured" is the table's own figure for tha
 | 2 | Pack the desktop's ground tiles on the card as the phone's are | 287 to about 72 MB at ENTER, 456 to about 114 after a tour | Low to middling: blocks in soft tones close by. The packing takes card time as tiles arrive |
 | 3 | Pack the aircraft's and enemies' paint and wear the same way | Expected about 80 MB for the Typhoon and 75 for the enemies | Middling: seen close in the hit camera |
 | 4 | Keep the road map as two channels: the other two hold nothing in any pixel | 60 to 30 MB, exact | None |
-| 5 | Rocks: write into the arrays without making one for each rock, and choose afresh less often | 87 KB a frame and .31 ms of script on the desktop, 91 KB on the phone level | None |
-| 6 | Distance to pavement: plain arithmetic in place of lists and `Math.hypot` | 74 KB a frame with `onPavement`, 134 on the phone level. In the shared simulation, so the flight tests must give the same figures | None |
-| 7 | Send the light's nine colours as one flat array of numbers | About 35 KB a frame, 30 on the phone level. Expected: the cause is read from the profile and not proved | None |
-| 8 | The finish: keep its colours, value lists and `defines` text from frame to frame; lamps likewise | 12 and 22 KB a frame | None. These files belong to drawing |
-| 9 | Shaders: ask whether each is ready before the first use of it, and start all of them together | 10.7 s of waits on the desktop, 8.9 on the phone level, with nothing kept from before. The sky, airfield and cloud already start early; how much more can overlap is not known | None |
-| 10 | Bring the enemies' large pictures after ENTER, before they can be seen | 3.6 MB of 29.6 on the desktop, 1.2 of 17.9 on the phone level | Low: a small picture until then |
-| 11 | Send the phone its 45 per cent of the plants | About 1.0 MB of 17.9 | None |
-| 12 | Fewer of the deepest tiles before ENTER on the desktop | 215 files and 8.4 MB; the phone's 92 take 4.2 | Low: detail that comes in during the first seconds |
-| 13 | The desktop's take-off stop: find what the script does in the first second after ENTER | Stops of 164 to 212 ms in three starts of four, against a target of 100 | None |
-| 14 | Tell the sound of a place only when it has changed | Up to .47 ms of script a frame on the desktop, .40 on the phone level | None |
+| 5 | Distance to pavement: plain arithmetic in place of lists and `Math.hypot` | 74 KB a frame with `onPavement`, 134 on the phone level. In the shared simulation, so the flight tests must give the same figures | None |
+| 6 | Shaders: ask whether each is ready before the first use of it, and start all of them together | 10.7 s of waits on the desktop, 8.9 on the phone level, with nothing kept from before. The sky, airfield and cloud already start early; how much more can overlap is not known | None |
+| 7 | Bring the enemies' large pictures after ENTER, before they can be seen | 3.6 MB of 29.6 on the desktop, 1.2 of 17.9 on the phone level | Low: a small picture until then |
+| 8 | Send the phone its 45 per cent of the plants | About 1.0 MB of 17.9 | None |
+| 9 | Fewer of the deepest tiles before ENTER on the desktop | 215 files and 8.4 MB; the phone's 92 take 4.2 | Low: detail that comes in during the first seconds |
+| 10 | The desktop's take-off stop: find what the script does in the first second after ENTER | Stops of 164 to 212 ms in three starts of four, against a target of 100 | None |
+| 11 | Tell the sound of a place only when it has changed | Up to .47 ms of script a frame on the desktop, .40 on the phone level | None |
 
-Items 2 to 4 with two samples come to about 450 MB of 1,199, and the target of a third is 400. Items 5 to 8 come to about 230 of the 358 KB of litter: the 40 KB target needs more than this list.
-The byte targets are 5.9 MB on the desktop and 3.6 on the phone level. Items 10 to 12 may reach the first and do not reach the second; the surface sets (2.8 MB on both) are next.
+Items 2 to 4 with two samples come to about 450 MB of 1,199, and the target of a third is 400. The rocks' 87 KB of litter is already mended in `7dda248`, by its code and not yet by a measurement. With the distance to pavement and the drawing files' items that makes about 230 of the 358 KB: the 40 KB target needs more than this list.
+The byte targets are 5.9 MB on the desktop and 3.6 on the phone level. Items 7 to 9 may reach the first and do not reach the second; the surface sets (2.8 MB on both) are next.
 
 ## How to run it again
 
