@@ -3,12 +3,17 @@
 //
 // It stands round three calls the shell makes to its view, `draw`, `still` and `changed`, and reads. In a frame it writes a few numbers into places
 // made beforehand; sums, text and sending are done between frames. A record that cannot be sent waits, and in the end is thrown away.
-const TO = '/record', WINDOW = 5000, EVERY = 15000, ROWS = 20, EVENTS = 40, ERRORS = 5, KEEP = 240, LAST = 1500, SOON = 1800000, NOTE = 'range.playtest';
+const TO = '/record', WINDOW = 5000, EVERY = 15000, ROWS = 12, EVENTS = 40, ERRORS = 5, KEEP = 240, LAST = 1500, SOON = 1800000, NOTE = 'range.playtest';
 // A fault in something the browser has been given to run beside the game is not the game's, and could tell what that is.
 const BESIDE = /extension:\/\/|webkit-masked-url:/i;
 const round = (v, n = 0) => { const k = 10 ** n; return Math.round(v * k) / k; }, clock = () => performance.now(), seconds = (ms = clock()) => round(ms / 1000, 2);
 // An address or a path is cut to its last name, and whatever follows a ? or # goes whole, as does the link's key wherever it stands.
 const plain = (s, most) => String(s).replace(/#?\bkey=[0-9a-f]+/gi, '').replace(/(?:\b[a-z]:)?\\[^\n]*\\/gi, '').replace(/(?<![\w.])(?:[a-z][\w+.-]*:)*\/[^\s?#)'"]*(?:[?#]\S*)?/gi, (m) => m.split(/[?#]/)[0].split('/').pop()).replace(/[^\x21-\x7e]+/g, ' ').slice(0, most);
+
+// The times of a window are also counted by length, each step a tenth longer than the last, so that windows can be added up: the middle of many
+// middles is not the middle of them all. Step k holds what is over 3 ms x 1.1^(k-1) and not over 3 ms x 1.1^k.
+export const STEP = { from: 3, by: 1.1, last: 99 };
+function counted(sorted) { const out = []; let k = 0, top = STEP.from, last = null; for (const g of sorted) { while (g > top && k < STEP.last) { k++; top *= STEP.by; } if (last?.[0] === k) last[1]++; else out.push(last = [k, 1]); } return out; }
 
 export class Recorder {
   constructor({ build = '', key = '', send = (body, leaving) => fetch(TO, { method: 'POST', headers: { 'content-type': 'application/json', 'x-record-key': key }, body, credentials: 'omit', keepalive: leaving }), store = null } = {}) {
@@ -49,14 +54,18 @@ export class Recorder {
   // The time the browser gives this picture, which is what the game goes by too.
   stamp() { return this.page?.document?.timeline?.currentTime ?? clock(); }
 
+  // The time from one picture to the next, in the window that is open.
+  time(gap) {
+    if (this.shown < 0 || !(gap > 0)) return; const { range, slow: s } = this; if (this.n < this.times.length) this.times[this.n++] = gap;
+    if (gap > s[0]) { const { flight } = range, p = flight.position, i = range.renderer.info.render; s[0] = gap; s[1] = clock(); s[2] = p.x; s[3] = p.y; s[4] = p.z; s[5] = Math.atan2(flight.velocity.x, -flight.velocity.z); s[6] = range.input.devCamera ? 2 : range.followingMunition ? 1 : 0; s[7] = i.calls; s[8] = i.triangles; }
+  }
   // After each picture. Nothing is made here unless something has happened.
   frame() {
-    const { range, held } = this, { flight, engagement, effects } = range, t = this.stamp(), gap = t - this.shown, state = this.now();
+    const { range, held } = this, { flight, engagement, effects } = range, t = this.stamp(), gap = t - this.shown, state = this.now(), left = state !== this.state && this.state === 'flying' && state !== 'lost';
+    // The time that ended in a pause or a crash was flown, so it is counted before the window closes; any other goes with what it led to, as the stop at ENTER does.
+    if (left) this.time(gap);
     if (state !== this.state) { this.close(); if (this.state === 'menu') this.event('enter'); else if (state === 'menu') this.event('menu'); else if (state === 'paused') this.event('pause'); else if (this.state === 'paused' && state === 'flying') this.event('resume'); this.state = state; }
-    if (this.shown >= 0 && gap > 0) {
-      if (this.n < this.times.length) this.times[this.n++] = gap;
-      if (gap > this.slow[0]) { const s = this.slow, p = flight.position, i = range.renderer.info.render; s[0] = gap; s[1] = clock(); s[2] = p.x; s[3] = p.y; s[4] = p.z; s[5] = Math.atan2(flight.velocity.x, -flight.velocity.z); s[6] = range.input.devCamera ? 2 : range.followingMunition ? 1 : 0; s[7] = i.calls; s[8] = i.triangles; }
-    }
+    if (!left) this.time(gap);
     this.shown = t;
     if (flight.crashed !== held.crashed) { held.crashed = flight.crashed; if (flight.crashed) { this.burst(); this.event('crash', { what: plain(flight.crashReason || 'unknown', 24) }); } }
     if (!held.up && flight.airborneTime > 1 && !flight.crashed) { held.up = true; this.event('take-off'); } else if (held.up && flight.onGround) { held.up = false; if (!flight.crashed) this.event('landing', { n: round(flight.impact || 0, 1) }); }
@@ -77,13 +86,13 @@ export class Recorder {
   }
 
   // ---- between frames
-  // One window becomes one row.
+  // One window becomes one row, even one of a single time: a stop at ENTER and a pause straight after it is all there is of that.
   close() {
-    const began = clock(), { n, range } = this, length = began - this.from; if (this.over || !range || n < 2) { this.clear(); return; }
+    const began = clock(), { n, range } = this, length = began - this.from; if (this.over || !range || n < 1) { this.clear(); return; }
     const all = this.times.subarray(0, n).sort(), at = (q) => round(all[Math.min(n - 1, Math.floor(n * q))], 1), works = this.works.subarray(0, this.worked).sort(), s = this.slow, { flight, view } = range, p = flight.position, i = range.renderer.info.render, fight = view.fight, canvas = range.renderer.domElement;
     let enemies = 0; for (const e of Object.values(fight?.enemies || {})) if (e.root?.visible) enemies++; let sum = 0; for (const g of all) sum += g;
     if (this.rows.length >= KEEP) { this.rows.shift(); this.lost++; }
-    this.rows.push({ t: seconds(began), d: round(length), s: this.state, n, sum: round(sum), mid: at(.5), slow: at(.95), most: at(1), ...(this.worked ? { work: round(works[this.worked >> 1], 1) } : {}), size: [canvas.width, canvas.height], at: [round(p.x), round(p.y), round(p.z)], speed: round(flight.velocity.length()), calls: i.calls, tris: i.triangles, enemies, smoke: (fight?.smoke?.geometry.instanceCount || 0) + (fight?.flames?.geometry.instanceCount || 0), kb: round(this.bytes / 1024),
+    this.rows.push({ t: seconds(began), d: round(length), s: this.state, n, sum: round(sum), mid: at(.5), slow: at(.95), most: at(1), tail: [at(.75), at(.99)], bins: counted(all), ...(this.worked ? { work: round(works[this.worked >> 1], 1) } : {}), size: [canvas.width, canvas.height], at: [round(p.x), round(p.y), round(p.z)], speed: round(flight.velocity.length()), calls: i.calls, tris: i.triangles, enemies, smoke: (fight?.smoke?.geometry.instanceCount || 0) + (fight?.flames?.geometry.instanceCount || 0), kb: round(this.bytes / 1024),
       worst: { t: round(s[1] / 1000, 2), at: [round(s[2]), round(s[3]), round(s[4])], way: (round(s[5] * 180 / Math.PI) + 360) % 360, view: ['aircraft', 'weapon', 'map'][s[6]], calls: s[7], tris: s[8] } });
     this.clear(); this.mark(); const took = clock() - began; this.spent.sums += took; this.spent.longest = Math.max(this.spent.longest, took);
   }

@@ -1,6 +1,8 @@
 // What a page did, seen without the recorder: when three.js drew, read off its own count in every animation frame, and the plain state of the
 // flight whenever it changed. tools/qa_playtest.mjs holds the recorder's records against this.
 
+import { within } from './playtest.mjs';
+
 export async function watch(g) {
   await g.run(`(()=>{const W=window.__witness={from:performance.now(),frames:[],states:[],gpu:'',sizes:[]};let count=range.renderer.info.render.frame,said='';
     const look=(now)=>{requestAnimationFrame(look);const n=range.renderer.info.render.frame;if(n===count)return;count=n;W.frames.push(Math.round(now*100)/100);
@@ -15,18 +17,21 @@ export async function leave(g) {
 
 // The two put side by side. `s` is a session of tools/playtest.mjs; returns what was checked, each with the figures.
 export function compare(s, w) {
-  const checks = [], add = (name, ok, data) => checks.push({ name, ok: !!ok, data }), pick = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))], off = { frames: 0, mid: 0, slow: 0, most: 0, sum: 0 }; let windows = 0, frames = 0, seen = 0;
+  const checks = [], add = (name, ok, data) => checks.push({ name, ok: !!ok, data }), pick = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))], off = { frames: 0, mid: 0, slow: 0, most: 0, sum: 0, tail: 0 }, used = [], times = []; let windows = 0, frames = 0, seen = 0;
   const gaps = w.frames.slice(1).map((t, i) => [t, t - w.frames[i]]);
   for (const r of s.rows) {
     // The first windows are older than the watch and the last one goes on after it.
     // A window's edges are written to a hundredth of a second, so a picture either way is allowed for.
     const to = r.t * 1000, from = to - r.d; if (from < w.from + 200 || to > w.to || r.n < 8 || !['menu', 'flying', 'paused', 'over'].includes(r.s)) continue;
     const mine = gaps.filter(([t]) => t > from - 1 && t <= to + 1).map(([, g]) => g).sort((a, b) => a - b); if (!mine.length) { off.frames = Infinity; continue; }
+    used.push(r); times.push(...mine); if (r.n > 60) [.75, .99].forEach((q, i) => { off.tail = Math.max(off.tail, Math.min(...[-2, -1, 0, 1, 2].map((k) => Math.abs(mine[Math.min(mine.length - 1, Math.max(0, Math.floor(mine.length * q) + k))] - r.tail[i])))); });
     windows++; frames += r.n; seen += mine.length; off.frames = Math.max(off.frames, Math.abs(mine.length - r.n)); off.mid = Math.max(off.mid, Math.abs(pick(mine, .5) - r.mid)); if (r.n > 60) off.slow = Math.max(off.slow, Math.min(...[-2, -1, 0, 1, 2].map((k) => Math.abs((mine[Math.min(mine.length - 1, Math.max(0, Math.floor(mine.length * .95) + k))]) - r.slow))));
     const near = gaps.filter(([t]) => t > from - 700 && t <= to + 700).map(([, g]) => g); off.most = Math.max(off.most, Math.min(...near.map((g) => Math.abs(g - r.most)))); off.sum = Math.max(off.sum, Math.abs(mine.reduce((a, b) => a + b, 0) - r.sum) / r.sum);
   }
   add('the pictures counted in every window', windows > 20 && off.frames <= 2 && Math.abs(frames - seen) / seen < .01, { windows, recorded: frames, seen, mostOff: off.frames });
-  add('the middle, the slowest twentieth and the longest of each window', off.mid <= .2 && off.slow <= 1 && off.most <= .2, off);
+  add('the middle, the three shares of the slowest and the longest of each window', off.mid <= .2 && off.slow <= 1 && off.tail <= 1 && off.most <= .2, off);
+  times.sort((a, b) => a - b); const whole = [.5, .75, .95, .99].map((q) => { const at = Math.floor(times.length * q), said = within(used, q), near = times.slice(Math.max(0, at - 3), at + 4); return [q, +said.toFixed(1), +times[at].toFixed(1), Math.min(...near.map((v) => Math.abs(said / v - 1)))]; });
+  add('all the windows together, to one part in twenty', whole.every(([, , , by]) => by <= .055), Object.fromEntries(whole.map(([q, said, seen]) => [q, { said, seen }])));
   const flown = s.rows.reduce((n, r) => n + r.n, 0), known = w.frames.filter((t) => t <= s.rows.at(-1).t * 1000).length; add('no stretch of the session is missing', Math.abs(flown - known) / known < .02 && !s.missing && !s.lost, { recorded: flown, seen: known, missing: s.missing, lost: s.lost });
 
   // The flight's own numbers, from one change to the next.

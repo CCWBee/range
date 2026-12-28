@@ -19,7 +19,7 @@ const check = thing({ v: word(1), id, seq: whole(0, 1499), sent: time }, {
   about: thing({ build: text(12, /^[0-9a-f]{12}$/), screen: row(whole(0, 9999), whole(0, 9999), num(0, 10)), touch: yes }, { after: thing({ id, how: word('open', 'hidden', 'left'), ago: whole(0, 1800) }) }),
   ready: thing({ t: time, level: word('phone', 'desktop'), gpu: text(160), kb: count, files: count, boot: thing({}, { settle: ms, draws: ms, firstFrame: ms }) }),
   rows: list(thing({
-    t: time, d: ms, s: word('menu', 'flying', 'paused', 'over', 'lost', 'loading'), n: whole(1, 4096), sum: ms, mid: ms, slow: ms, most: ms, size: row(whole(0, 20000), whole(0, 20000)), at: place, speed: whole(0, 5000), calls: count, tris: count, enemies: whole(0, 100), smoke: count, kb: count,
+    t: time, d: ms, s: word('menu', 'flying', 'paused', 'over', 'lost', 'loading'), n: whole(1, 4096), sum: ms, mid: ms, slow: ms, most: ms, tail: row(ms, ms), bins: list(row(whole(0, 99), whole(1, 4096)), 100), size: row(whole(0, 20000), whole(0, 20000)), at: place, speed: whole(0, 5000), calls: count, tris: count, enemies: whole(0, 100), smoke: count, kb: count,
     worst: thing({ t: time, at: place, way: whole(0, 359), view: word('aircraft', 'weapon', 'map'), calls: count, tris: count }),
   }, { work: ms }), 20),
   events: list(thing({ t: time, k: word('enter', 'menu', 'pause', 'resume', 'take-off', 'landing', 'crash', 'restart', 'gun', 'bomb', 'missile', 'hit', 'kill', 'view lost', 'view back', 'hidden', 'seen') }, { what: text(24), n: num(0, 1e5) }), 40),
