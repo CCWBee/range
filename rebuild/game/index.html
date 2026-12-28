@@ -621,7 +621,7 @@ body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
 #sensitivity::-moz-range-thumb{width:22px;height:26px;border:0;border-radius:5px;background:var(--metal-face);
  box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec),inset 0 -1px 0 var(--metal-shade),0 2px 5px var(--metal-drop)}
 #sensitivity:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-body.touch #settings{top:calc(29% + 122px)}
+body.touch #settings{top:calc(var(--stop-top,29%) + 122px)}
 #detailSwitch .switchLegend:first-child{min-width:0;padding-left:0}
 body.touch #detailSwitch{display:none}
 body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
