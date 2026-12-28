@@ -1,6 +1,6 @@
 // The test version proved on this machine: built, served by `wrangler dev` with its database, flown at phone size by the scripted pilot, and its
 // records read back and held against what the page was seen to do.
-//   node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out DIR [--parts refuse,link,sortie,ended,cost,cut] [--sortie-parts vehicle,mig,crash,landing]
+//   node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out DIR [--parts refuse,link,notice,sortie,ended,cost,cut] [--sortie-parts vehicle,mig,crash,landing] [--break words]
 // Browser job, about fifteen minutes. Nothing leaves this machine: the database and the limits are wrangler's own local ones. Writes
 // report.json, session.html (tools/playtest.mjs) and the sortie's pictures. The sortie's own checks are told apart from the recorder's.
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { openGame } from './game_page.mjs';
 import { ask, CONFIG, ENV, joined, pageOf, recordsOf, WRANGLER, wrangler } from './playtest.mjs';
 import { compare } from './playtest_witness.mjs';
 
-const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(flag('--out', 'out/playtest-qa')), parts = flag('--parts', 'refuse,link,sortie,ended,cost,cut').split(','), angle = flag('--angle', 'd3d11'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(flag('--out', 'out/playtest-qa')), parts = flag('--parts', 'refuse,link,notice,sortie,ended,cost,cut').split(','), angle = flag('--angle', 'd3d11'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEY = 'c0ffee00'.repeat(4), PORT = 8790 + Math.floor(Math.random() * 200), HOME = `https://127.0.0.1:${PORT}`, state = path.join(out, 'state'), local = { local: state }, report = { checks: [] }; let failed = 0; mkdirSync(out, { recursive: true }); rmSync(state, { recursive: true, force: true });
 const check = (name, ok, data = {}) => { if (!ok) failed++; report.checks.push({ name, ok: !!ok, data }); console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 700)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); };
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; process.removeAllListeners('warning');
@@ -66,6 +66,26 @@ async function link() {
   const g = await open({ at: '/mobile.html', query: '' }), kept = await g.run(look); await sleep(2000); await g.close(); check('the link records at an address that fills in its level', kept.recorder && /tier=phone/.test(kept.at) && count() > before, { at: kept.at, records: count() - before });
 }
 
+// The words are read off the page while it loads, and at the moment of the first record; then the loading screen and a failed load are put back up
+// at more sizes, with a notch and without. `--break words` hides them until the game is ready, as they once were, and must fail.
+async function notice() {
+  const boxes = "(()=>{const seen=(n)=>{const e=document.getElementById(n);if(!e)return null;const s=getComputedStyle(e),b=e.getBoundingClientRect();return b.width&&s.visibility==='visible'&&+s.opacity===1?[b.left,b.top,b.right,b.bottom].map(Math.round):null};return{ready:document.body.classList.contains('ready'),words:seen('recorded'),gauge:seen('loading'),error:seen('error'),title:(()=>{const b=document.querySelector('h1').getBoundingClientRect();return[b.left,b.top,b.right,b.bottom].map(Math.round)})(),wide:innerWidth,high:innerHeight}})()";
+  const apart = (a, b) => !b || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], clear = (s) => !!s.words && s.words[0] >= 0 && s.words[2] <= s.wide && s.words[3] <= s.high && [s.gauge, s.error, s.title].every((b) => apart(s.words, b));
+  const before = `(()=>{const w=window.__words={load:[],sent:null},look=()=>${boxes},post=window.fetch;window.fetch=function(to){if(!w.sent&&String(to)==='/record')w.sent=look();return post.apply(this,arguments)};const id=setInterval(()=>{if(!document.getElementById('error'))return;${flag('--break') === 'words' ? "if(!w.hid)w.hid=document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'body:not(.ready) #intro #recorded{visibility:hidden!important}'}));" : ''}const s=look();if(s.ready)clearInterval(id);else w.load.push(s)},100)})()`;
+  for (const phone of [true, false]) {
+    const level = phone ? 'phone' : 'desktop', g = await openGame({ phone, angle, live: true, address: `${HOME}#key=${KEY}`, query: phone ? '&tier=phone&touch=1' : '&tier=desktop&touch=0', before }), { load, sent } = await g.run('__words'), bad = load.filter((s) => !clear(s));
+    check(`${level}: the words can be read all the while the game loads`, load.length > 5 && load.some((s) => s.gauge) && !bad.length, { looks: load.length, bad: bad.length, first: bad[0] ?? load[0] }); check(`${level}: and when the first record goes`, !!sent && !sent.ready && clear(sent), sent);
+    for (const [width, height, notch] of phone ? [[844, 390, true], [844, 390, false], [667, 375, false], [844, 340, true]] : [[1600, 900, false], [1280, 720, false]]) {
+      await g.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: phone ? 3 : 1, mobile: phone }); await g.run(`(()=>{const s=document.documentElement.style;for(const [k,v] of [['--sal',47],['--sar',47],['--sab',21]])${notch}?s.setProperty(k,v+'px'):s.removeProperty(k);return 1})()`);
+      for (const stage of ['ready', 'loading', 'failed']) {
+        await g.run(`(()=>{const c=(n,k,on)=>(n==='body'?document.body:document.getElementById(n)).classList.toggle(k,on);c('body','ready',${stage === 'ready'});c('error','hidden',true);if(${stage === 'failed'})RANGE_FAILURE('A script did not load.');c('loading','hidden',${stage !== 'loading'});return 1})()`); await sleep(900);
+        const s = await g.run(boxes), shot = await g.send('Page.captureScreenshot', { format: 'png' }), name = `${level}-${width}x${height}${notch ? '-notch' : ''}-${stage}`; writeFileSync(path.join(out, `notice-${name}.png`), Buffer.from(shot.data, 'base64')); check(`the words are clear of everything: ${name}`, clear(s) && (stage !== 'loading' || !!s.gauge) && (stage !== 'failed' || !!s.error), s);
+      }
+    }
+    await g.close();
+  }
+}
+
 // The recorder's price: the same views drawn with it and without it in turn, and its own time apart.
 async function cost() {
   const g = await open(); await g.run('window.__raf=requestAnimationFrame;window.requestAnimationFrame=()=>0;1'); await sleep(500);
@@ -86,6 +106,6 @@ async function cut() {
 setTimeout(() => { console.log('FAIL no end after 40 minutes'); if (server) spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F']); process.exit(1); }, 2400000).unref();
 try {
   const made = wrangler(['d1', 'migrations', 'apply', 'range-playtest', '--local', '--persist-to', state]); if (!made.ok) throw new Error(`no database: ${(made.said + made.out).slice(-600)}`); await serve();
-  for (const [name, go] of Object.entries({ refuse, link, sortie, ended, cost, cut })) if (parts.includes(name)) { console.log('--', name); try { await go(); } catch (error) { check(name, false, { error: String(error.stack || error).slice(0, 900) }); if (!server) await serve(); } }
+  for (const [name, go] of Object.entries({ refuse, link, notice, sortie, ended, cost, cut })) if (parts.includes(name)) { console.log('--', name); try { await go(); } catch (error) { check(name, false, { error: String(error.stack || error).slice(0, 900) }); if (!server) await serve(); } }
 } catch (error) { check('the server', false, { error: String(error.stack || error).slice(0, 1200) }); }
 await stop(); console.log(failed ? `FAIL the test version, ${failed} of ${report.checks.length}` : `PASS the test version, ${report.checks.length} checks`); process.exit(failed ? 1 : 0);

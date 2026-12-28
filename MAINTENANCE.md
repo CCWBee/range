@@ -164,7 +164,7 @@ opened, and the recorder sends it with each record. Without it, or with an old o
 by Cloudflare as the Worker's secret `KEY` and in `out/playtest/link.txt` on this machine, which git ignores.
 
 **What is recorded**, every five seconds: frame times (middle, slowest twentieth, longest; none while a pause or the start screen stands still), the time to make a picture, the size drawn, where the aircraft was and what was on
-screen; once: build, level, window size, the browser's name for the graphics chip, load time and bytes; and play events, errors, a lost view, and a page the browser ended. A session is
+screen; once: build, level, window size, whether the touch layout is in use, the browser's name for the graphics chip, load time and bytes; and play events, errors, a lost view, the page put out of sight and seen again, and a page the browser ended. Each record is kept with the time it arrived. It begins as the page opens, so the words stand under the title while the game loads. A session is
 a number made afresh at each load. The tab keeps the last one for half an hour and the next session names it, so that a page the browser ended can be told from one that was left. No name, network address, browser
 name or place is kept. Of an error's text, an address is cut to its last name and whatever follows a `?` or `#` goes; an error from a browser extension is not recorded at all. The start screen names all of this (`SAYS` in `tools/release_playtest.mjs`); change it with what is recorded. The network address is used for one minute to count requests and is written nowhere of ours; Cloudflare itself sees it, as for any site.
 
@@ -190,7 +190,7 @@ the Cloudflare login on this machine.
 **Take it down**, one command: `node tools/playtest.mjs down --yes`. It deletes the address and then every record. Deleting the Worker alone would leave the records with
 nothing to delete them after 30 days. A page still open then stops recording and plays on. Tried only against stand-ins, never on the account.
 
-**Check it**, through the compute oracle: `node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out out/ptqa` serves it with `wrangler dev`, refuses bad, oversized and too
+**Check it**, through the compute oracle: `node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out out/ptqa` serves it with `wrangler dev`, reads the words on the start screen from the first moment of loading, refuses bad, oversized and too
 frequent records, flies the sortie at phone size, holds what was recorded against what the page was seen to do, ends a page, weighs the recorder and cuts the line.
 `tools/test_playtest.mjs` is in the test chain.
 

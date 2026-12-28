@@ -251,7 +251,7 @@ no pill labels, no decorative dots, no emoji icons.
   `MAINTENANCE.md`. Every built page has a policy with the hash of each script written in it, so an inline handler (`onclick="..."` in markup) never runs there.
 - The test version, which records how it runs: `node tools/release_playtest.mjs` writes `dist/playtest` from the release and adds `rebuild/playtest/recorder.js`; nothing in the game may import that file, or the live build would carry it.
   `deploy/playtest` serves it and takes the records, `deploy/playtest/record.js` is the list of what a record may hold (a new field goes there and in the recorder, or every record is refused), `tools/playtest.mjs` turns a session into a page.
-  `node tools/qa_playtest.mjs --out DIR [--parts refuse,link,sortie,ended,cost,cut]` proves it against `wrangler dev`, through the oracle; `tools/test_playtest.mjs` is chained. Only a page opened with `#key=` and the Worker's `KEY` records; opened without, `window.playtest` is not there. Steps are in `MAINTENANCE.md`.
+  `node tools/qa_playtest.mjs --out DIR [--parts refuse,link,notice,sortie,ended,cost,cut]` proves it against `wrangler dev`, through the oracle; `tools/test_playtest.mjs` is chained. Only a page opened with `#key=` and the Worker's `KEY` records; opened without, `window.playtest` is not there. Steps are in `MAINTENANCE.md`.
 - Library: `python tools/pack_library.py` packs the Blender export into `assets/library.json` and
   `library.bin`; the exporter calls it itself at the end of `tools/export_meshes.py`. Settlement parts
   whose material has no texture map carry no uv (`drop_unused_uv`); `python tools/pack_library.py

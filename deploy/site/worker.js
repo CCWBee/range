@@ -138,7 +138,7 @@ const NOT_FOUND = `<!doctype html><html lang="en-GB"><meta charset="utf-8">
 <style>html{background:#141b20;color:#eceded;font:16px/1.6 Arial,Helvetica,sans-serif}
 main{max-width:32em;margin:18vh auto;padding:0 24px}h1{font-weight:400;letter-spacing:.17em;margin:0 0 12px}
 a{color:#eceded}</style>
-<main><h1>RANGE</h1><p>There is nothing at this address. The game is at <a href="/">range.charlesbee.org</a>.</p></main>`;
+<main><h1>RANGE</h1><p>There is nothing at this address. <a href="/">Play RANGE</a>.</p></main>`;
 
 const notFound = (request) => new Response(request.method === "HEAD" ? null : NOT_FOUND, {
   status: 404,
