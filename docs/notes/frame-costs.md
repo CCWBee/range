@@ -21,7 +21,20 @@ Baseline for the pass set out in `docs/specs/2026-12-26-frame-rate-and-resources
   No gain: the least size is tried once, since refreshes round the times up and can hide what one step gave, and if that gains nothing either the old size is back about 2 s after the drop. It is then left until frames have come on time for 4 s, or have come at a rate a quarter different for 2 s, or 40 s have gone by. Each trial in vain doubles those.
 - **A gain is looked at twice.** A spell that ends just as the size is tried looks like a gain. The old size is put back for about a second, and the smaller one is kept only if the frames slow down again. This is once in five minutes, so a card on the edge of a size is not sent up and down for it. Within those five minutes a spell that ends during a trial can still cost 20 s or more a step.
 - **Climbing back** is as it was, 20 s a step and longer after a failure, with one early try straight to the old size after 5 s on time. A try that fails is left after about a second, where it took over four.
+- **Changes are rationed by the minute**, since under a load that keeps changing the size went up and down in bursts. Past three in the last minute no new drop begins, past six no new climb; a trial under way is finished. A size climbed to and lost again within two minutes, from the second time on, makes the next climb wait four times as long, until a size has stood for ten minutes.
 - These are working choices of the agent's, open to change.
+
+Ten minutes on a card at or below the edge of keeping up, 320 runs a load, on the pretended clock (`c369175` had no trials; the middle column is `6e74668`):
+
+| | No trials | Trials | Trials, rationed |
+|---|---|---|---|
+| Changes a run, steady load | 4.7 to 5 | 7 | 6.5 to 6.8 |
+| Changes a run, load by turns or swelling | 4.7 to 6.5 | 9.7 to 11 | 8.2 to 9.9 |
+| Most in any minute | 5 | 9 to 16 | 7 to 9 |
+| Worst run | 21 | 33 | 27 |
+
+So the bursts are about halved and the total is still above the code with no trials: a trial that is put back is two or three changes where a wrong drop was one. The price is small: a card behind for 12 to 60 s has full size back after 31 s at the middle where it was 29, and the time between frames is the same within a hundredth or two.
+A tighter ration (four or five climbs a minute) or a longer wait after the first lost climb gave fewer changes still, but kept such a card soft for 38 to 59 s at the middle. None of this has been seen in a page.
 
 On the pretended clock, the old code and this one:
 
@@ -31,8 +44,8 @@ On the pretended clock, the old code and this one:
 | The same: time spent below full size | 46 s at the middle | 2.1 s at the middle, the most 7.8 |
 | Page busy for two minutes: time below full size | 157 s of 180 | 4.1 s |
 | Card behind for 4 to 8 s: full size back | 35 to 60 s | 6.4 s at the most |
-| Card behind for 12 to 60 s: full size back, middle and longest | 59 and 80 s | 29 and 79 s |
-| Card on the edge of a size, 15 minutes from 1.5: changes, at the most | 22 | 32, **more than before** |
+| Card behind for 12 to 60 s: full size back, middle and longest | 59 and 80 s | 31 and 79 s |
+| Card on the edge of a size, 15 minutes from 1.5: changes, at the most | 22 | 25, **more than before** (32 until changes were rationed) |
 
 A card that is only just behind for a minute can wait longer than before for its last step: 76 s against 27 in one case tried.
 

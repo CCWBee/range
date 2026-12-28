@@ -102,11 +102,11 @@ pass('and it settles whatever the work');
   const { steps } = desk({ cost: (z, t) => (t > 60 && t < 64 ? 34 : 9), restart: 60, seconds: 90 }); assert.deepEqual(steps, []); pass('a new sortie begins afresh'); }
 
 // ---- every drop is a trial. Frames here take what they take or are held to whole refreshes (`whole`), the work wavers, and the readings are one to three gaps long, as played.
-function trial({ rate = 60, whole = false, ms, seconds, hitch = 0, most = 1, seed = 1, restart = null }) {
+function trial({ rate = 60, whole = false, ms, seconds, hitch = 0, most = 1, seed = 1, wobble = .12, restart = null }) {
   const sizes = new DeskSizes({ most }), period = 1000 / rate, steps = [], frames = []; let now = 0, gap = period, n = 0, k = seed, below = 0; const some = () => (k = k * 16807 % 2147483647) / 2147483647;
   while (now < seconds * 1000) {
     const from = sizes.size, at = +(now / 1000).toFixed(1); if (restart && now >= restart * 1000) { sizes.again(); restart = null; } if (sizes.next(gap / 1000)) steps.push({ at, from, to: sizes.size });
-    const took = ms(sizes.size, now / 1000) * (.94 + .12 * some()); gap = (whole ? Math.max(1, Math.ceil(took / period - 1e-6)) * period : Math.max(period, took)) + (hitch && ++n % hitch === 0 ? 40 : 0);
+    const took = ms(sizes.size, now / 1000) * (1 - wobble / 2 + wobble * some()); gap = (whole ? Math.max(1, Math.ceil(took / period - 1e-6)) * period : Math.max(period, took)) + (hitch && ++n % hitch === 0 ? 40 : 0);
     if (frames.length % 15 === 14) sizes.work(gap * (1 + 2 * some())); now += gap; frames.push({ at: now / 1000, gap, size: sizes.size }); if (sizes.size < most) below += gap / 1000;
   }
   return { steps, frames, below, size: sizes.size, last: steps.at(-1)?.at ?? 0 };
@@ -151,6 +151,15 @@ for (const full of [130, 360]) { // A card so slow that every frame takes over a
 { const { steps } = trial({ seconds: 60, restart: 23, ms: (s, t) => (t > 20 && t < 23 ? 34 : light(s)) }); assert(steps.length === 2 && steps[0].at < 23 && steps[1].to === 1 && steps[1].at < 23.2, JSON.stringify(steps)); pass('a new sortie ends a trial at the size it began from', { steps }); }
 { // A card on the edge of a size, where chance alone brings late frames now and then.
   let most = 0; for (const whole of [false, true]) for (let full = 20; full <= 36; full++) for (const seed of [1, 5]) most = Math.max(most, trial({ whole, seed, most: 1.5, seconds: 900, ms: card(full) }).steps.length); assert(most <= 36, `${most} steps`); pass('and one on the edge of a size is not sent up and down', { most }); }
+
+{ // Ten minutes over town and sea by turns, or under a load that swells and falls, on a card at the edge of keeping up: the size may follow, but not in bursts that can be seen.
+  const loads = { 'turns of 12 s': (full, t) => (t % 24 < 12 ? full : full / 2), 'turns of 40 s': (full, t) => (t % 80 < 40 ? full : full / 2), 'a slow swell': (full, t) => full * (1 + .25 * Math.sin(t / 9)), steady: (full) => full };
+  let minute = 0, most = 0, runs = 0, all = 0; for (const [name, load] of Object.entries(loads)) for (const rate of [60, 75, 120, 144]) for (const whole of [false, true]) for (const wobble of [.12, .4]) for (const full of [19, 22, 28, 38]) {
+    const { steps } = trial({ rate, whole, wobble, seed: 11, seconds: 600, ms: (s, t) => card(load(full, t))(s) }), said = `${name}, ${full} ms at ${rate}, whole ${whole}, wobble ${wobble}: ${steps.map((s) => `${s.at}:${s.to}`)}`;
+    const worst = Math.max(0, ...steps.map((a) => steps.filter((b) => b.at >= a.at && b.at < a.at + 60).length)); assert(worst <= 9 && steps.length <= 26, `${worst} in a minute, ${steps.length} in all, ${said}`); minute = Math.max(minute, worst); most = Math.max(most, steps.length); all += steps.length; runs++;
+  }
+  pass('a load that keeps changing does not pump the size', { runs, minute, most, mean: +(all / runs).toFixed(1) });
+}
 
 { // The fence: pretended, signalled 18 ms after it is laid.
   let laid = 0, freed = 0, at = 0; const seen = [], real = [], gl = { ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, CONDITION_SATISFIED: 3, WAIT_FAILED: 4, isContextLost: () => false, fenceSync() { laid++; at = performance.now(); return {}; }, flush() {}, deleteSync() { freed++; }, clientWaitSync: () => (performance.now() - at > 18 ? 3 : 2) };

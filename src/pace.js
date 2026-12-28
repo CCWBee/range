@@ -142,8 +142,10 @@ export class Sizes {
 // the old size comes back and is left alone until frames have come on time for a while, or come at a plainly different rate, or a long time has gone by. Each trial in vain makes those longer.
 // Once the picture has been to blame, a gain is believed without that second look for five minutes, or a card on the edge of a size would be sent up and down for it.
 // A try upwards is judged in the same way, so one that fails lasts about a second. The first comes soon after a drop, straight to the size left, for a load that was only passing.
+// Each change can be seen, so they are rationed by the minute. Past three nothing new begins downwards, and the picture stays large and a little slow; past six nothing upwards either, for a
+// size left low is the worse loss. A trial under way is always finished. A size climbed to and lost again within two minutes, for the second time and after, makes the next climb wait four times as long.
 // The first seconds of a sortie are not judged: files still arrive and the ground is brought in, which a smaller picture would not hasten.
-const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, SLOW_FOR = 2, WAIT = 20, DOUBLED = 5, PROVEN = 60, OPENING = 4, LONGEST = 12, LOOK = .8, LOOKED = 12, GAIN = .92, OTHER = 1.25, SOON = 5, KNOWN = 300;
+const FULL = 18, SPARE = 12, LATE = 22, FEW = 15, ODD = 6, SLOW_FOR = 2, WAIT = 20, DOUBLED = 5, PROVEN = 60, OPENING = 4, LONGEST = 12, LOOK = .8, LOOKED = 12, GAIN = .92, OTHER = 1.25, SOON = 5, KNOWN = 300, MINUTE = 60, DROPS = 3, CLIMBS = 6, LOST = 120, SETTLED = 600;
 // The usual time between frames: the mean, since a card a little behind is late only now and then, without the longest tenth, which are stops. `doubt` is the square of how far off it may be.
 const usual = (gaps) => {
   const s = [...gaps].sort((a, b) => a - b).slice(0, Math.ceil(gaps.length * .9)), n = s.length, gap = s.reduce((a, b) => a + b, 0) / n;
@@ -158,10 +160,15 @@ export class DeskSizes extends Sizes {
   }
   clear() { super.clear(); this.gaps = []; this.looked = 0; }
   // `card` says the picture has been shown to be what holds the frames up, `vain` counts the trials that gained nothing, `left` holds the size after one, `first` is the size to try soon,
-  // and `known` the seconds for which a gain is believed at once.
-  forget() { this.left = this.first = null; this.vain = this.quiet = this.known = 0; this.card = false; }
+  // and `known` the seconds for which a gain is believed at once. `time` is the sortie's own clock, `changes` when the size last changed, `climbed` when it last went up on trial, and `undone` how many climbs were soon lost.
+  forget() { this.left = this.first = null; this.vain = this.quiet = this.known = 0; this.card = false; this.time = this.undone = 0; this.climbed = null; this.changes = []; }
   again() { super.again(); this.opened = 0; this.forget(); }
-  to(at) { this.at = at; this.clear(); return this.size; }
+  to(at) {
+    if (at > this.at && this.climbed !== null) { if (this.time - this.climbed < LOST) this.undone++; this.climbed = null; }
+    this.at = at; this.clear(); this.changes.push(this.time); return this.size;
+  }
+  // Whether the last minute has had its fill of changes.
+  enough(most) { while (this.time - this.changes[0] > MINUTE) this.changes.shift(); return this.changes.length > most; }
 
   // `gap` is how long the frame before this one took, in seconds, and `arriving` says that files for the first minutes are still on their way.
   next(gap, arriving = false) {
@@ -172,7 +179,7 @@ export class DeskSizes extends Sizes {
       this.at = trial.from; return this.size;
     }
     if (!arriving) this.opened = LONGEST;
-    this.since += gap; this.known -= gap; if (++this.drawn <= SETTLING) return null;
+    this.since += gap; this.known -= gap; this.time += whole; if (++this.drawn <= SETTLING) return null;
     // The gaps to compare are kept whole: on a card so slow that every frame takes over a tenth of a second, a cut one would hide what a smaller size gave.
     this.gaps.push(whole); if (this.gaps.length > DRAWS) this.gaps.shift();
     if (this.trial) return this.judge(gap);
@@ -180,20 +187,21 @@ export class DeskSizes extends Sizes {
     const read = this.works.length === READINGS, work = median(this.works), behind = this.draws.filter(Boolean).length, full = this.draws.length === DRAWS;
     this.good = (read ? work >= SPARE : late) ? 0 : this.good + gap; this.calm = Math.max(0, this.calm + (behind > ODD ? -gap : gap));
     this.quiet = full && behind <= ODD ? this.quiet + gap : 0; if (this.quiet) this.card = false; if (this.quiet > PROVEN) this.vain = 0;
-    if (this.since > PROVEN) this.failed[this.at] = 0;
+    if (this.since > PROVEN) this.failed[this.at] = 0; if (this.since > SETTLED) this.undone = 0;
     this.slow = full && behind >= FEW && (read ? work > FULL : !this.works.length) ? this.slow + gap : 0;
     if (this.left) this.wait(gap);
     if (this.since < REST) return null;
-    if (this.slow >= SLOW_FOR && this.at < this.list.length - 1 && !this.left) {
+    if (this.slow >= SLOW_FOR && this.at < this.list.length - 1 && !this.left && !this.enough(DROPS)) {
       const from = this.at, to = Math.min(this.list.length - 1, from + (read && work > 1.5 * FULL ? 2 : 1));
       if (this.card) this.failed[from]++; else this.trial = { from, to, before: usual(this.gaps.slice(-DRAWS / 2)), sure: this.known > 0 };
       return this.to(to);
     }
+    if (this.enough(CLIMBS)) return null;
     if (this.first !== null && this.quiet >= SOON) {
       const to = this.first; this.first = null; if (to < this.at) { this.trial = { from: this.at, up: true, before: usual(this.gaps), calm: this.calm }; return this.to(to); }
     }
-    if (this.at > 0 && Math.max(this.good, this.calm) >= WAIT * 2 ** Math.min(DOUBLED, Math.max(0, this.failed[this.at - 1] - 1))) {
-      this.trial = { from: this.at, up: true, before: usual(this.gaps) }; return this.to(this.at - 1);
+    if (this.at > 0 && Math.max(this.good, this.calm) >= WAIT * 2 ** Math.min(DOUBLED, Math.max(0, 2 * this.undone - 2, this.failed[this.at - 1] - 1))) {
+      this.trial = { from: this.at, up: true, before: usual(this.gaps) }; this.climbed = this.time; return this.to(this.at - 1);
     }
     return null;
   }
