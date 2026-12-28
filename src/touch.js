@@ -199,7 +199,8 @@ export class Touch {
   on(name, handler) { this.handlers[name] = handler; }
   fire(name, value) { return this.handlers[name] ? this.handlers[name](value) : undefined; }
 
-  // The one gesture: permission on iOS, fullscreen and a landscape lock on Android, the virtual
+  // The one gesture: permission on iOS, fullscreen where a browser has it for a page (an iPhone's has not, and
+  // there the page fills the screen when opened from the Home Screen), a landscape lock on Android, the virtual
   // lock, and the overlay. The synchronous part runs inside the tap; the rest may reject.
   enter() {
     if (this.active) return;

@@ -17,4 +17,4 @@ html_handling = "none"
 not_found_handling = "none"
 # What goes through worker.js although the build holds a file of that name. The game's own files need no script and are not here;
 # a path with no file reaches worker.js as well, which says so and lets nobody keep the answer.
-run_worker_first = ["/index.html", "/mobile.html", "/credits.html", "/apple-touch-icon.png", "/social/*"]
+run_worker_first = ["/index.html", "/mobile.html", "/credits.html", "/apple-touch-icon.png", "/app.webmanifest", "/social/*"]

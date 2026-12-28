@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { crc32, gunzipSync } from 'node:zlib';
 import { FILES, NAME as MAP } from './map_data.mjs';
-import { gather, importsOf, release, renamed } from './release.mjs';
+import { APP, gather, importsOf, release, renamed } from './release.mjs';
 import { firstOf, workerOf } from './release_serve.mjs';
 import { faults } from './test_words.mjs';
 
@@ -27,11 +27,21 @@ for (const n of ['og:image', 'og:video', 'twitter:image']) assert(text('index.ht
 pass('every script, picture and data file either level asks for is in the build', { files: r.files, bytes: r.bytes, scripts: r.scripts, desktop: r.asked.desktop.length, phone: r.asked.phone.length, streamed: r.streamed });
 
 // Nothing else: no note, tool, test or plan, and no word that must not ship. A licence keeps its own dates.
-const known = new Set([...r.at.values()].map((n) => `game/${n}`)), rest = [...r.site.keys()].filter((n) => !known.has(n) && !pages.includes(n) && !/^social\/og-[\w-]+\.(jpg|mp4)$/.test(n) && !/^game\/names\.\w{10}\.js$/.test(n)); assert.deepEqual(rest.sort(), ['_headers', 'apple-touch-icon.png']);
+const known = new Set([...r.at.values()].map((n) => `game/${n}`)), rest = [...r.site.keys()].filter((n) => !known.has(n) && !pages.includes(n) && !/^social\/og-[\w-]+\.(jpg|mp4)$/.test(n) && !/^game\/names\.\w{10}\.js$/.test(n)); assert.deepEqual(rest.sort(), ['_headers', APP, 'apple-touch-icon.png'].sort());
 const odd = [...r.site.keys()].filter((n) => /\.(md|py|toml|npy|blend|yml)$|(^|\/)(docs|tools|out|concepts|source|deploy|phone-test)\/|test|proof/i.test(n)); assert.deepEqual(odd, []);
-const said = [...r.site].filter(([n]) => /\.(html|js|mjs|json|svg|txt)$/.test(n)).flatMap(([n, b]) => faults(b.toString('utf8'), /[.](json|txt)$/.test(n)).map((f) => `${n}:${f.line} ${f.what}: ${f.text}`)); assert.deepEqual(said, []);
+const said = [...r.site].filter(([n]) => /\.(html|js|mjs|json|svg|txt|webmanifest)$/.test(n)).flatMap(([n, b]) => faults(b.toString('utf8'), /[.](json|txt)$/.test(n)).map((f) => `${n}:${f.line} ${f.what}: ${f.text}`)); assert.deepEqual(said, []);
 pass('it holds no note, tool, test or plan, and no name, path or dated decision');
 for (const p of pages) assert(/connect-src 'self'/.test(text(p)) && !/unsafe-eval|script-src[^;]*unsafe-inline/.test(text(p))); pass('each page says what may run in it and talks to its own address only');
+
+// Opened from a Home Screen. A policy that does not name the manifest blocks it, and nothing on the page shows it.
+{
+  const m = JSON.parse(text(APP)); assert.deepEqual([m.start_url, m.scope, m.id, m.display, m.orientation], ['/', '/', '/', 'fullscreen', 'landscape']);
+  for (const p of ['index.html', 'mobile.html']) assert(text(p).includes(`<link rel="manifest" href="../${APP}">`) && /manifest-src 'self'/.test(text(p)) && /name="apple-mobile-web-app-capable" content="yes"/.test(text(p)) && /viewport-fit=cover/.test(text(p)), p);
+  for (const i of m.icons) { const b = r.site.get(i.src.slice(1)); assert(b, i.src); assert.equal(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`, i.sizes); } assert(m.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+  const worker = await workerOf(), asked = await worker.fetch(new Request(`https://x.test/${APP}`), { ASSETS: { fetch: async (q) => new Response(r.site.get(new URL(q.url).pathname.slice(1))) } });
+  assert.equal(asked.status, 200); assert.equal(asked.headers.get('content-type'), 'application/manifest+json'); assert.equal(asked.headers.get('cache-control'), 'no-cache'); assert(firstOf().includes(`/${APP}`)); assert(text('credits.html').includes('href="../index.html"'));
+  pass('for the Home Screen of a phone the manifest, its icons, the policy and the server agree, and the credits lead back', { icons: m.icons.length });
+}
 
 // The map data the credits page offers: a whole zip, each file as it stands in the tree, its licence with it and nothing of ours but the README.
 {

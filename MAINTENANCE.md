@@ -151,6 +151,13 @@ Worker and counts towards the account's daily allowance (100,000 requests a day 
 others by the device; `?tier=desktop` or `?tier=phone` chooses, and the older `?desktop=1` still works. `/RANGE.zip` is a 404: the new game has
 no offline file. The Wyvern and the heritage skin are not in the new game.
 
+**On an iPhone.** Safari there has no full screen for a page, so in a tab the browser's bars stay whatever the game asks for. Opened from the Home Screen (Share, Add to Home Screen) the page has the whole screen. `rebuild/game/app.webmanifest` is what a phone reads for that; the build puts it at `/app.webmanifest`, and the page's policy has to name it (`manifest-src`) or it is blocked without a word. `node tools/release.mjs && node tools/qa_phone_screen.mjs --out DIR` (oracle) checks the layout inside a notch and home indicator, the order of what ENTER asks, turning, and the manifest, in a desktop browser. Only an iPhone shows the rest:
+
+- The picture reaches all four edges after opening upright and turning. Opened, or come back to, already sideways, iOS 27.3 has been reported to leave a band 59 points high until the phone is turned upright and back (WebKit bug 336512, open in December 2026, no cure known from a page's side). The game takes the right size as soon as the phone gives it.
+- The tilt question comes at ENTER and the aircraft answers, in both landscapes.
+- CREDITS: whether it opens in the same view or a sheet, and that there is a way back. The map download is not offered there, since a download can end on a screen with no way out (WebKit bug 290847).
+- An icon added before a release keeps some of what it read then: remove it and add it again before judging.
+
 **In the first minute after a release** some files are 404s while they spread over Cloudflare's network (91 of 1,632 on 28 December 2026, all there on the second look about two minutes later). A 404 is never kept. Run `release_check.mjs` again before taking it for a fault.
 
 **Two things Cloudflare does to the page.** The zone's Web Analytics adds its own script to every page sent to a browser, which the game's policy blocks, so a console error naming `static.cloudflareinsights.com` is not the game's, and RANGE has no visitor count from it. The other sites on the zone block it too. The page also loses its `ETag`, so an unchanged page is sent again whole (22 KB) and not as a 304.

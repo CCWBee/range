@@ -1,0 +1,19 @@
+{
+  "name": "RANGE",
+  "short_name": "RANGE",
+  "description": "Fly around Jersey, see the sights and blow up practice targets.",
+  "lang": "en-GB",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#141b20",
+  "theme_color": "#141b20",
+  "categories": ["games"],
+  "icons": [
+    { "src": "../../assets/icon/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../../assets/icon/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../../assets/icon/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -20,7 +20,8 @@ import { promisify } from 'node:util';
 import { FILES, mapData, NAME as MAP } from './map_data.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), ENTRY = 'rebuild/game/index.html', FIRST = 'index.html';
-const TEXT = /\.(html|js|mjs|json|css|svg|txt)$/, MOST = 25 * 1024 * 1024, COUNT = 20000;
+export const APP = 'app.webmanifest';
+const TEXT = /\.(html|js|mjs|json|css|svg|txt|webmanifest)$/, MOST = 25 * 1024 * 1024, COUNT = 20000;
 export const LEVELS = ['desktop', 'phone'];
 
 // What is brought in on the way, by the table that names it.
@@ -61,8 +62,10 @@ function openPage(name, read, there) {
     const [asked, by] = queue.pop(), n = lead[asked] || asked; if (modules.has(n)) continue; there(n, by); modules.add(n);
     for (const s of importsOf(read(n).toString('utf8'))) { assert(/^\.{1,2}\//.test(s), `${n} imports ${s}, which is no file`); queue.push([path.posix.join(path.posix.dirname(n), s), n]); }
   }
+  // What a phone reads when the game is put on its Home Screen, and the icons that names.
+  const app = named.find((n) => n.endsWith('.webmanifest')); if (app) { there(app, name); for (const i of JSON.parse(read(app)).icons) named.push(path.posix.join(path.posix.dirname(app), i.src)); }
   for (const n of named) there(n, name);
-  return { name, html, map: map?.[0], lead, entries, modules: [...modules].sort(), named: [...new Set(named)] };
+  return { app, name, html, map: map?.[0], lead, entries, modules: [...modules].sort(), named: [...new Set(named)] };
 }
 
 // `absent` names files to treat as not there, for the test that a missing one is noticed.
@@ -84,13 +87,13 @@ export async function gather(root = HERE, { absent = [] } = {}) {
     for (const n of files) { if (!is(n)) missing.set(n, s.table); streamed.add(n); }
   }
   assert.equal(missing.size, 0, `missing: ${[...missing].slice(0, 8).map(([n, by]) => `${n} (${by})`).join(', ')}`);
-  const first = pages[0], modules = [...new Set(pages.flatMap((p) => p.modules))].sort(), named = [...new Set(pages.flatMap((p) => p.named))].filter((n) => !n.endsWith('.html') && !modules.includes(n) && !Object.hasOwn(first.lead, n));
+  const first = pages[0], modules = [...new Set(pages.flatMap((p) => p.modules))].sort(), named = [...new Set(pages.flatMap((p) => p.named))].filter((n) => !/\.(html|webmanifest)$/.test(n) && !modules.includes(n) && !Object.hasOwn(first.lead, n));
   return { pages, modules, named, data: [...data].sort(), streamed: [...streamed].sort(), asked, read };
 }
 
 export const inline = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 // The scripts are the page's own files and the ones written in it; nothing is sent anywhere but home.
-const policy = (html) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' ${inline(html).join(' ')}; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'self'; form-action 'none'">`;
+const policy = (html) => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' ${inline(html).join(' ')}; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'none'">`;
 
 // The level an address stands for, where the address does not name one: mobile.html is the phone's, and ?desktop=1 is an older way to
 // ask for the other.
@@ -119,7 +122,7 @@ DefaultLoadingManager.setURLModifier(named);
   for (const p of ['og:image', 'og:video']) { const m = card.match(new RegExp(`property="${p}" content="https://[^"]*/social/([^"]+)"`)); assert(m && existsSync(path.join(root, 'social', m[1])), `${p} names no file in social/`); }
   const pageAt = (n) => (n === ENTRY ? FIRST : path.posix.basename(n)); assert.equal(new Set(g.pages.map((p) => pageAt(p.name)).concat('mobile.html')).size, g.pages.length + 1, 'two pages would stand at one address');
   const make = (p, first = true) => {
-    const swap = (whole, _, n) => { const key = path.posix.normalize(n); return whole.replace(n, key.endsWith('.html') ? `../${pageAt(key)}` : at.get(p.lead[key] || key)); };
+    const swap = (whole, _, n) => { const key = path.posix.normalize(n); return whole.replace(n, key.endsWith('.html') ? `../${pageAt(key)}` : key === p.app ? `../${APP}` : at.get(p.lead[key] || key)); };
     let html = p.html.replace(MARKUP, swap).replace(STYLE, swap).replace(/<base href="[^"]+">/, '<base href="game/">');
     let head = ''; const game = p.name === ENTRY; if (game) head += `\n${card}\n${levelled(first)}`;
     if (p.modules.length) {
@@ -135,7 +138,9 @@ DefaultLoadingManager.setURLModifier(named);
   };
   for (const p of g.pages) put(pageAt(p.name), make(p)); put('mobile.html', make(g.pages[0], false));
 
-  // What others link to by a name that must not change.
+  // What others link to by a name that must not change. The manifest opens the game at its own address, whichever page it was read from.
+  const { app } = g.pages[0]; assert(app, 'the game names no manifest'); const home = { ...JSON.parse(g.read(app)), id: '/', start_url: '/', scope: '/' };
+  for (const i of home.icons) i.src = `/game/${at.get(path.posix.join(path.posix.dirname(app), i.src))}`; put(APP, Buffer.from(`${JSON.stringify(home, null, 1)}\n`));
   put('apple-touch-icon.png', g.read('assets/icon/apple-touch-icon.png')); for (const n of readdirSync(path.join(root, 'social')).sort()) put(`social/${n}`, g.read(`social/${n}`));
   put('_headers', Buffer.from(`/game/*\n${Object.entries({ ...SECURITY, 'Cache-Control': 'public, max-age=31536000, immutable' }).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`));
   assert(site.size <= COUNT, `${site.size} files, over the ${COUNT} a site may have`);

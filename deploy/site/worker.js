@@ -9,6 +9,7 @@
 const PAGES = {
   "/": "/index.html", "/index.html": "/index.html", "/mobile.html": "/mobile.html", "/mobile": "/mobile.html",
   "/credits.html": "/credits.html", "/apple-touch-icon.png": "/apple-touch-icon.png",
+  "/app.webmanifest": "/app.webmanifest",
 };
 
 // The set every site here sends. The phone flies by tilt, so the two motion sensors are allowed for this origin.
@@ -172,6 +173,7 @@ export default {
       headers.set("Cache-Control", res.status === 416 ? "no-store" : SOCIAL_CACHE);
       headers.set("Access-Control-Allow-Origin", "*");
     } else headers.set("Cache-Control", PAGE_CACHE);
+    if (file.endsWith(".webmanifest")) headers.set("Content-Type", "application/manifest+json");
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
   },
 };

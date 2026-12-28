@@ -475,4 +475,22 @@ globalThis.document ||= new EventTarget();
   for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; }
   pass('the inline touch predicate agrees with Touch.wanted()', { cases: cases.length, touch: cases.filter(Boolean).length });
 }
+// ENTER: the tilt question comes first and in the tap, a phone with no full screen for a page goes on, and one that has it is asked.
+{
+  const keys = ['document', 'navigator', 'screen'], saved = Object.fromEntries(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)])), tilt = Object.getOwnPropertyDescriptor(window, 'DeviceOrientationEvent');
+  const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }), classes = { add() {}, remove() {} };
+  const press = (full) => {
+    const asked = [], root = full ? { requestFullscreen: () => { asked.push('fullscreen'); return Promise.reject(new Error('refused')); } } : {};
+    set('document', { body: { classList: classes }, documentElement: root }); set('navigator', {}); set('screen', {});
+    window.DeviceOrientationEvent = { requestPermission: () => { asked.push('tilt'); return new Promise(() => {}); } };
+    const layer = Object.assign(Object.create(Touch.prototype), { active: false, input: {}, el: { touch: { classList: classes } }, unlockAudio() {}, requestWakeLock() {}, renderThrottle() {} });
+    layer.enter(); assert(layer.active && layer.input.virtualLock); return asked;
+  };
+  try {
+    assert.deepEqual(press(false), ['tilt']); assert.deepEqual(press(true), ['tilt', 'fullscreen']);
+  } finally {
+    for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } if (tilt) Object.defineProperty(window, 'DeviceOrientationEvent', tilt); else delete window.DeviceOrientationEvent;
+  }
+  pass('ENTER asks for tilt first, then for the full screen, and flies where there is none to ask for');
+}
 console.log('ALL TOUCH CHECKS PASS');

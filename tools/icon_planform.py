@@ -295,6 +295,9 @@ def render(out=None):
     out = out or ROOT / 'assets/icon'
     raster(32).save(out / 'favicon-32.png')
     raster(180, rounded=False).convert('RGB').save(out / 'apple-touch-icon.png')
+    # The same artwork for the web manifest. Its aircraft stands inside the middle four fifths, which any mask keeps.
+    for px in (192, 512):
+        raster(px, rounded=False).convert('RGB').save(out / f'icon-{px}.png')
     return [str(out / 'favicon-32.png'), str(out / 'apple-touch-icon.png')]
 
 

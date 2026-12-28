@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digest, inline, release, renamed, writeSite } from './release.mjs';
+import { APP, digest, inline, release, renamed, writeSite } from './release.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const RECORDER = 'rebuild/playtest/recorder.js';
@@ -25,13 +25,17 @@ export function withRecorder(made, { root = HERE } = {}) {
     let html = site.get(page).toString('utf8'); const put = (from, to) => { assert.equal(html.split(from).length, 2, `${page} has no one place for the recorder: ${from}`); html = html.replace(from, () => to); };
     // The card a link shows is the game's own, and no search engine is to keep the page.
     html = html.replace(/^<meta (?:property="og:|name="twitter:)[^>]*>\n/gm, ''); put('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex,nofollow">');
+    // Opened from a Home Screen by the manifest, the page would lose the key that follows the # and record nothing.
+    put(`<link rel="manifest" href="../${APP}">`, '');
     // First of the scripts, so that it hears of one that fails.
     const first = html.match(/<script type="module" src=/); assert(first, 'no script to go before'); html = html.slice(0, first.index) + `<script type="module" src="${at}" data-build="${made.version}"></script>\n` + html.slice(first.index);
     const link = html.match(/<a id="credits"[^>]*>CREDITS<\/a>/); assert(link, `${page} has no credits to stand under`); put(link[0], `${link[0]}<small id="recorded">${SAYS}</small>`); put('</style>', `${LOOK}\n</style>`);
     // The scripts written in the page are the release's, so its policy still holds.
     for (const hash of inline(html)) assert(html.includes(hash), 'a script the policy does not know'); site.set(page, Buffer.from(html));
   }
-  for (const n of [...site.keys()]) if (n.startsWith('social/')) site.delete(n);
+  // Its way back to the game would drop the key as well.
+  { const back = '<p><a href="../index.html">Play RANGE</a></p>\n', html = site.get('credits.html').toString('utf8'); assert(html.includes(back), 'the credits have no way back to take out'); site.set('credits.html', Buffer.from(html.replace(back, ''))); }
+  for (const n of [...site.keys()]) if (n.startsWith('social/') || n === APP) site.delete(n);
   site.set('_headers', Buffer.from(`${site.get('_headers').toString('utf8')}  X-Robots-Tag: noindex, nofollow\n`));
   return { site, recorder: `game/${at}`, files: site.size, bytes: [...site.values()].reduce((s, b) => s + b.length, 0) };
 }

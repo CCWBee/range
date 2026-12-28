@@ -9,7 +9,7 @@ military, lonely. Nothing on screen competes with the frame.
 
 ## Geometry
 
-- Inset 34 px on desktop, 18 px under 700 px wide, 18 px plus the safe-area inset in touch mode.
+- Inset 34 px on desktop, 18 px under 700 px wide, 18 px plus the safe-area inset in touch mode. `tools/qa_phone_screen.mjs` holds every control and reading clear of the notch, the home indicator and each other.
   Text blocks anchor to the corners; the centre carries markers, with a brief target-destruction
   confirmation above them.
 - Spacing scale 4, 8, 14, 22, 32 on the desktop, 4, 7, 14, 22, 32 on touch. Control height 44 px

@@ -1,6 +1,7 @@
 - `favicon.svg` the mark: a HUD-green `#2A9A14` tile, 32 units with corner radius 6 (the construction of Charles's other site favicons), carrying the Typhoon from directly above as one flat backlit-orange `#FF9A1F` silhouette, 18 of 32 tall. Two tones, no outline, no gradient. Written by `python tools/icon_planform.py --icon`, whose ICON section holds every number and the reason for it.
 - `icon-square.svg` the same artwork full bleed, no corner radius, because iOS masks the home-screen icon with its own. Same command.
 - `apple-touch-icon.png` `icon-square.svg` at 180 x 180 for the iPhone home screen. Written by `python tools/icon_planform.py --render`, which draws the two flat shapes with Pillow at sixteen times the size and reduces them; no browser is involved.
+- `icon-192.png`, `icon-512.png` the same full-bleed artwork for the web manifest (`rebuild/game/app.webmanifest`). Same `--render` command.
 - `favicon-32.png` `favicon.svg` at 32 x 32 for the browser tab, with real alpha in the rounded corners. Same `--render` command.
 - `planform.svg` the raw traced planform, one path on transparent at viewBox 1000, which the mark is fitted from (only the fin is dropped). Written by `python tools/icon_planform.py` (no flag), which reads `assets/library.json` plus `library.bin`, itself packed from `assets/RANGE.blend`.
 - `planform.png` the 1024 px trace mask that `planform.svg` is contoured from, white on black. Same command; `--sheet` writes the contact sheet at `screenshots/icon-sheet.png`, composed from the same Pillow rasters.

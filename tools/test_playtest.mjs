@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { release } from './release.mjs';
+import { APP, release } from './release.mjs';
 import { RECORDER, SAYS, withRecorder } from './release_playtest.mjs';
 import { faults } from './test_words.mjs';
 import { down, joined, newKey, pageOf, within } from './playtest.mjs';
@@ -23,7 +23,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), p
   assert(!live.modules.includes(RECORDER) && !Object.values(live.asked).flat().includes(RECORDER)); for (const n of ['deploy/site/worker.js', 'deploy/site/wrangler.toml']) assert(!marks.test(file(n)), n);
   // The same marks are found in the test build, or their absence above would say nothing.
   const found = texts(test.site).filter(([n, t]) => marks.test(t) || marks.test(n)).map(([n]) => n).sort(); assert.deepEqual(found, ['_headers', test.recorder, 'index.html', 'mobile.html'].sort());
-  for (const [n, b] of live.site) if (!['_headers', 'index.html', 'mobile.html'].includes(n) && !n.startsWith('social/')) assert(test.site.get(n)?.equals(b), `${n} is not the release's own`);
+  for (const [n, b] of live.site) if (!['_headers', 'index.html', 'mobile.html', 'credits.html', APP].includes(n) && !n.startsWith('social/')) assert(test.site.get(n)?.equals(b), `${n} is not the release's own`);
+  // Opened from a Home Screen by a manifest the page would lose its key, so the test version offers none.
+  assert(!test.site.has(APP)); for (const p of ['index.html', 'mobile.html']) assert(!test.site.get(p).includes('rel="manifest"'), p);
+  // Nor does its credits page lead back to the game, for the same reason; it is the release's own otherwise.
+  assert.equal(test.site.get('credits.html').toString(), live.site.get('credits.html').toString().replace('<p><a href="../index.html">Play RANGE</a></p>\n', '')); assert(!test.site.get('credits.html').includes('index.html'));
   for (const n of ['index.html', 'mobile.html']) { const t = test.site.get(n).toString('utf8'); assert(t.includes(SAYS) && t.includes(`data-build="${live.version}"`) && /data-build/.test(t.match(/<script type=.module. [^>]*>/)[0])); assert(!/og:|twitter:/.test(t)); }
   assert(![...test.site.keys()].some((n) => n.startsWith('social/'))); assert.deepEqual(texts(test.site).filter(([n]) => found.includes(n)).flatMap(([n, t]) => faults(t).map((f) => `${n}: ${f.text}`)), []); assert.deepEqual(['deploy/playtest/worker.js', 'deploy/playtest/record.js'].flatMap((n) => faults(file(n))), []);
   const names = ['deploy/site', 'deploy/worker', 'deploy/playtest'].map((d) => file(`${d}/wrangler.toml`)), nameOf = (t) => t.match(/^name = "(.*)"/m)[1]; assert.notEqual(nameOf(names[2]), nameOf(names[0])); assert.notEqual(nameOf(names[2]), nameOf(names[1])); assert(!/^routes|custom_domain|pattern/m.test(names[2]), 'the test address must not touch the live one');

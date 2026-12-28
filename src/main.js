@@ -60,7 +60,8 @@ const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get(
   : view.sized ? new DeskSizes({ most: basePixelRatio(), least: view.leastRatio, hold: Number(query.get('size')) || null }) : null;
 const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
 let pixelRatio = sizes ? sizes.size : basePixelRatio();
-const fit = () => view.resize(innerWidth, innerHeight, pixelRatio);
+let fitted = '';
+const fit = () => { fitted = `${innerWidth}x${innerHeight}`; view.resize(innerWidth, innerHeight, pixelRatio); };
 fit();
 
 const flight = new Flight();
@@ -409,7 +410,7 @@ $('pauseButton').onclick = () => { input.setPaused(true); input.exitLock(); };
 bindSound(audio, input, [$('sound'), $('soundTouch')]);
 $('skinChoice').onchange = (event) => setSkin(event.target.value);
 
-window.addEventListener('resize', () => {
+function resized() {
   // A collapsed or mid-rotation viewport can report zero: an aspect of Infinity or NaN would blank
   // every frame until the next good resize, and a 0 x 0 scene target is an incomplete framebuffer.
   if (!(innerWidth > 0 && innerHeight > 0)) return;
@@ -417,7 +418,8 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   input.clampCursor();
-});
+}
+window.addEventListener('resize', resized);
 
 // ------------------------------------------------------------------------------- the frame
 
@@ -516,6 +518,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pa
 // requestAnimationFrame to about once a second, too slow for the adaptive ratio ever to decide.
 // `given` is the time the pace says this picture stands for; without it the clock does.
 function tick(now, given = 0) {
+  // A phone being turned may say so before its new size has settled, and not say it again. A page that is
+  // pinched larger can read as a smaller window, which it is not.
+  if (fitted !== `${innerWidth}x${innerHeight}` && (window.visualViewport?.scale ?? 1) < 1.01) resized();
   work?.begin();
   const raw = (now - lastFrame) / 1000;
   lastFrame = now;

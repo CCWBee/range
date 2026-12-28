@@ -5,7 +5,7 @@
 <script type="importmap">{"imports":{"./vendor/three.module.js":"./vendor/three.module.min.js","./src/view.js":"./rebuild/game/view.js"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#141b20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>RANGE</title><meta name="description" content="Fly around Jersey, see the sights and blow up practice targets.">
-<link rel="icon" type="image/svg+xml" href="assets/icon/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="assets/icon/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png"><link rel="manifest" href="rebuild/game/app.webmanifest">
 <style>
 *{box-sizing:border-box}
 /* One family on both tiers: Barlow Condensed, the face the phone cockpit was built in and which both
@@ -624,6 +624,7 @@ body.touch #detailSwitch{display:none}
 body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 </style></head>
 <body>
+<script>/* An offer to install would stand over the flight; the browser's own menu still has it. */addEventListener('beforeinstallprompt',(e)=>e.preventDefault())</script>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
 <img id="cover" src="rebuild/game/loading.webp" alt="" aria-hidden="true">

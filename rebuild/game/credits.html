@@ -18,11 +18,14 @@ p{margin:0 0 12px}
 a{color:inherit;text-underline-offset:3px}
 a:hover{color:#f6fafb}
 a:focus-visible{outline:2px solid #eceded;outline-offset:4px}
+/* Opened from a Home Screen, a download can end on a screen with no way back. */
+.app{display:none}
+@media (display-mode:standalone),(display-mode:fullscreen){.app{display:inline}.page{display:none}}
 </style></head>
 <body><main>
 <h1>Credits</h1>
 <h2>Map</h2>
-<p>Roads, buildings, land use, coast and harbours: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence 1.0</a>. The game's map files are made from this data and are shared under the same licence. <a href="rebuild/game/map-data.zip" download="range-map-data.zip">Download the map files</a>.</p>
+<p>Roads, buildings, land use, coast and harbours: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence 1.0</a>. The game's map files are made from this data and are shared under the same licence. <span class="page"><a href="rebuild/game/map-data.zip" download="range-map-data.zip">Download the map files</a>.</span><span class="app">Download them at range.charlesbee.org/credits.html in a browser.</span></p>
 <p>Building heights are estimated where not supplied. Horizontal scale 85%.</p>
 <h2>Ground</h2>
 <p>Mapzen Terrain Tiles. Europe terrain produced using Copernicus data and information funded by the European Union (EU-DEM). SRTM and GMTED2010 courtesy of USGS; ETOPO1 NOAA.</p>
@@ -32,4 +35,5 @@ a:focus-visible{outline:2px solid #eceded;outline-offset:4px}
 <h2>Software and lettering</h2>
 <p>three.js, copyright three.js authors, <a href="vendor/THREE-LICENSE.txt">MIT licence</a>.</p>
 <p>Barlow Condensed, copyright 2017 The Barlow Project Authors, <a href="assets/fonts/OFL-BarlowCondensed.txt">SIL Open Font License 1.1</a>.</p>
+<p><a href="rebuild/game/index.html">Play RANGE</a></p>
 </main></body></html>
