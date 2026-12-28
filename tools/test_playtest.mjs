@@ -18,7 +18,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), p
 
 // ---- which build has it
 {
-  const live = await release({ write: false }), test = withRecorder(live), texts = (site) => [...site].filter(([n]) => /\.(html|js|mjs|json|svg|txt)$|^_headers$/.test(n)).map(([n, b]) => [n, b.toString('utf8')]), marks = /recorder|playtest|data-build|['"`]\/record|This test version|noindex|X-Robots-Tag/i;
+  const live = await release({ write: false }), test = withRecorder(live), texts = (site) => [...site].filter(([n]) => /\.(html|js|mjs|json|svg|txt)$|^_headers$/.test(n)).map(([n, b]) => [n, b.toString('utf8')]), marks = /recorder|playtest|data-build|['"`]\/record|Recording began|noindex|X-Robots-Tag/i;
   assert.deepEqual(texts(live.site).filter(([n, t]) => marks.test(t) || marks.test(n)).map(([n]) => n), [], 'the live build carries something of the recorder');
   assert(!live.modules.includes(RECORDER) && !Object.values(live.asked).flat().includes(RECORDER)); for (const n of ['deploy/site/worker.js', 'deploy/site/wrangler.toml']) assert(!marks.test(file(n)), n);
   // The same marks are found in the test build, or their absence above would say nothing.
@@ -80,7 +80,7 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   assert.deepEqual(s.events.filter((e) => ['hit', 'kill'].includes(e.k)).map((e) => e.n), [3, 3]); assert.deepEqual(s.rows.map((x) => [x.s, x.n]), [['menu', 2], ['flying', 54], ['over', 2], ['flying', 4]]); const flown = s.rows[1]; assert(flown.mid === 33 && flown.most === 180 && flown.work === 14.5 && flown.enemies === 1 && flown.smoke === 7 && flown.sum === 53 * 33 + 180 && flown.worst.calls === 200, JSON.stringify(flown));
   assert.equal(s.errors.length, 1); assert.equal(s.errors[0].text, 'Fault at main.js'); assert.equal(s.ready.gpu, 'Pretended chip'); assert(calls.includes(14.5) && calls.includes(true));
   // What an error may say: the last name of an address, nothing that was asked of it, and nothing of what else runs in the browser.
-  const said = (e) => { const q = recorder(); q.error(e); return q.errors[0]?.text; }; for (const [e, want] of [['x at https://h/game/a.js:10:5', 'x at a.js:10:5'], ['https://h/p?q=1:2&name=bob end', 'p end'], ['see https://h/?token=abc#frag', 'see'], ['blob:https://h/1-2', '1-2'], ["at f (https://h/a.js?n=o'brien:1:2)", 'at f (a.js'], ['at C:/Users/someone/a.js', 'at a.js'], ['12 m/s', '12 m/s'],
+  const said = (e) => { const q = recorder(); q.error(e); return q.errors[0]?.text; }; for (const [e, want] of [['x at https://h/game/a.js:10:5', 'x at a.js:10:5'], ['https://h/p?q=1:2&name=bob end', 'p end'], ['see https://h/?token=abc#frag', 'see'], ['blob:https://h/1-2', '1-2'], ["at f (https://h/a.js?n=o'brien:1:2)", 'at f (a.js'], ['at C:/Users/someone/a.js', 'at a.js'], ['at C:\\Users\\some one\\a.js:3', 'at a.js:3'], ['at \\\\server\\share\\a.js', 'at a.js'], ['bad link #key=0123456789abcdef0123456789abcdef here', 'bad link here'], ['12 m/s', '12 m/s'],
     ...['chrome-extension://nkbihfbe/inpage.js:1:2', 'moz-extension://1-2/a.js', 'safari-web-extension://A-B/a.js', 'webkit-masked-url://hidden/', `${'x'.repeat(300)} chrome-extension://a/b.js`].map((a) => [`Error: x at ${a}`, undefined])]) assert.equal(said(e)?.trim(), want, e);
   // Out of sight for a minute is not a picture that took a minute.
   r.shown = -1; r.clear(); fly(1, 60000); fly(5); r.close(); assert.equal(r.rows.at(-1).most, 33);

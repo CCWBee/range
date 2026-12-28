@@ -7,8 +7,8 @@ const TO = '/record', WINDOW = 5000, EVERY = 15000, ROWS = 20, EVENTS = 40, ERRO
 // A fault in something the browser has been given to run beside the game is not the game's, and could tell what that is.
 const BESIDE = /extension:\/\/|webkit-masked-url:/i;
 const round = (v, n = 0) => { const k = 10 ** n; return Math.round(v * k) / k; }, clock = () => performance.now(), seconds = (ms = clock()) => round(ms / 1000, 2);
-// An address or a path is cut to its last name, and whatever follows a ? or # goes whole.
-const plain = (s, most) => String(s).replace(/(?<![\w.])(?:[a-z][\w+.-]*:)*\/[^\s?#)'"]*(?:[?#]\S*)?/gi, (m) => m.split(/[?#]/)[0].split('/').pop()).replace(/[^\x21-\x7e]+/g, ' ').slice(0, most);
+// An address or a path is cut to its last name, and whatever follows a ? or # goes whole, as does the link's key wherever it stands.
+const plain = (s, most) => String(s).replace(/#?\bkey=[0-9a-f]+/gi, '').replace(/(?:\b[a-z]:)?\\[^\n]*\\/gi, '').replace(/(?<![\w.])(?:[a-z][\w+.-]*:)*\/[^\s?#)'"]*(?:[?#]\S*)?/gi, (m) => m.split(/[?#]/)[0].split('/').pop()).replace(/[^\x21-\x7e]+/g, ' ').slice(0, most);
 
 export class Recorder {
   constructor({ build = '', key = '', send = (body, leaving) => fetch(TO, { method: 'POST', headers: { 'content-type': 'application/json', 'x-record-key': key }, body, credentials: 'omit', keepalive: leaving }), store = null } = {}) {

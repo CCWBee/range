@@ -28,6 +28,6 @@ simple = { limit = 30, period = 60 }
 [triggers]
 crons = ["17 3 * * *"]
 
-# No request is written to a log.
+# The Worker's own log is off. What the host keeps of a request is the host's affair, and the start screen says that it sees the address.
 [observability]
 enabled = false

@@ -45,7 +45,7 @@ export async function take(request, env, now = Date.now()) {
   // Until the key has been set nothing is taken, and the page waits.
   if (!env.KEY) return answer(503, { "Retry-After": "60" });
   if (!(await holds(request.headers.get("X-Record-Key"), env.KEY))) return answer(403);
-  // The address is what the limit counts by, for a minute, and is written nowhere.
+  // The address is what the limit counts by, for a minute, and is put in no record.
   if (!(await env.RATE.limit({ key: asker(request.headers.get("CF-Connecting-IP")) })).success) return answer(429, { "Retry-After": "60" });
   const body = await bodyOf(request); if (body === null) return answer(413);
   const [record] = read(body); if (!record) return answer(400);
