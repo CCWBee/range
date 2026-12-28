@@ -17,19 +17,23 @@ export async function leave(g) {
 
 // The two put side by side. `s` is a session of tools/playtest.mjs; returns what was checked, each with the figures.
 export function compare(s, w) {
-  const checks = [], add = (name, ok, data) => checks.push({ name, ok: !!ok, data }), pick = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))], off = { frames: 0, mid: 0, slow: 0, most: 0, sum: 0, tail: 0 }, used = [], times = []; let windows = 0, frames = 0, seen = 0;
+  const checks = [], add = (name, ok, data) => checks.push({ name, ok: !!ok, data }), pick = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))], off = { frames: 0, mid: 0, slow: 0, most: 0, sum: 0, tail: 0 }, used = [], times = []; let matched = 0, windows = 0, frames = 0, seen = 0;
   const gaps = w.frames.slice(1).map((t, i) => [t, t - w.frames[i]]);
   for (const r of s.rows) {
     // The first windows are older than the watch and the last one goes on after it.
     // A window's edges are written to a hundredth of a second, so a picture either way is allowed for.
     const to = r.t * 1000, from = to - r.d; if (from < w.from + 200 || to > w.to || r.n < 8 || !['menu', 'flying', 'paused', 'over'].includes(r.s)) continue;
     const mine = gaps.filter(([t]) => t > from - 1 && t <= to + 1).map(([, g]) => g).sort((a, b) => a - b); if (!mine.length) { off.frames = Infinity; continue; }
-    used.push(r); times.push(...mine); if (r.n > 60) [.75, .99].forEach((q, i) => { off.tail = Math.max(off.tail, Math.min(...[-2, -1, 0, 1, 2].map((k) => Math.abs(mine[Math.min(mine.length - 1, Math.max(0, Math.floor(mine.length * q) + k))] - r.tail[i])))); });
+    used.push(r);
+    // A picture is timed from before its work and written down after it, so one that took long stands by the clock in the window before. The pictures of this
+    // window are the run of as many, near by, that comes nearest to the time it says they took in all.
+    const begin = gaps.findIndex(([t]) => t > from - 1); let own = mine, best = Infinity; for (let k = Math.max(0, begin - 4); k <= begin + 4 && k + r.n <= gaps.length; k++) { const run = gaps.slice(k, k + r.n).map(([, g]) => g), by = Math.abs(run.reduce((a, g) => a + g, 0) - r.sum); if (by < best) { best = by; own = run; } }
+    own = [...own].sort((a, b) => a - b); times.push(...own); if (best < 2) { matched++; [.75, .99].forEach((q, i) => { off.tail = Math.max(off.tail, Math.abs(pick(own, q) - r.tail[i])); }); }
     windows++; frames += r.n; seen += mine.length; off.frames = Math.max(off.frames, Math.abs(mine.length - r.n)); off.mid = Math.max(off.mid, Math.abs(pick(mine, .5) - r.mid)); if (r.n > 60) off.slow = Math.max(off.slow, Math.min(...[-2, -1, 0, 1, 2].map((k) => Math.abs((mine[Math.min(mine.length - 1, Math.max(0, Math.floor(mine.length * .95) + k))]) - r.slow))));
     const near = gaps.filter(([t]) => t > from - 700 && t <= to + 700).map(([, g]) => g); off.most = Math.max(off.most, Math.min(...near.map((g) => Math.abs(g - r.most)))); off.sum = Math.max(off.sum, Math.abs(mine.reduce((a, b) => a + b, 0) - r.sum) / r.sum);
   }
   add('the pictures counted in every window', windows > 20 && off.frames <= 2 && Math.abs(frames - seen) / seen < .01, { windows, recorded: frames, seen, mostOff: off.frames });
-  add('the middle, the three shares of the slowest and the longest of each window', off.mid <= .2 && off.slow <= 1 && off.tail <= 1 && off.most <= .2, off);
+  add('the middle, the three shares of the slowest and the longest of each window', off.mid <= .2 && off.slow <= 1 && off.tail <= .2 && matched > windows * .9 && off.most <= .2, { ...off, matched, windows });
   times.sort((a, b) => a - b); const whole = [.5, .75, .95, .99].map((q) => { const at = Math.floor(times.length * q), said = within(used, q), near = times.slice(Math.max(0, at - 3), at + 4); return [q, +said.toFixed(1), +times[at].toFixed(1), Math.min(...near.map((v) => Math.abs(said / v - 1)))]; });
   add('all the windows together, to one part in twenty', whole.every(([, , , by]) => by <= .055), Object.fromEntries(whole.map(([q, said, seen]) => [q, { said, seen }])));
   const flown = s.rows.reduce((n, r) => n + r.n, 0), known = w.frames.filter((t) => t <= s.rows.at(-1).t * 1000).length; add('no stretch of the session is missing', Math.abs(flown - known) / known < .02 && !s.missing && !s.lost, { recorded: flown, seen: known, missing: s.missing, lost: s.lost });
