@@ -20,11 +20,11 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
 #intro{position:absolute;top:12%;left:6%;width:min(400px,85vw)}
 h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.22em;margin:0 0 22px;line-height:1;color:var(--ink)}
 /* The loading screen: a still of the start view, framed as the camera frames it, under the veil with the title and the gauge
-   alone over it. When ENTER lights it fades to the live scene in the same place, and the intro's controls come up. */
+   alone over it. The gauge stands where ENTER will. When ENTER lights the still fades to the live scene in the same place, and the intro's controls come up. */
 #cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transition:opacity .6s ease}
 body.ready #cover{opacity:0}
 #intro>*{transition:opacity .4s ease .2s}
-body:not(.ready) #intro>:not(h1){opacity:0;visibility:hidden}
+body:not(.ready) #intro>:not(h1):not(#loading){opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){#cover,#intro>*{transition:none}}
 /* ENTER takes the shared cap material from the .key rule below; the desktop side sizes it for the
    mouse and adds a hover lift, one of the affordances the phone build has no use for. */
@@ -94,8 +94,8 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 /* The load gauge: the switch slot's material laid flat and graduated every tenth like the throttle
    quadrant, with a machined metal bar advancing in it under its legend. Monochrome,
    since loading is not a live system, and it moves only when the load does. */
-#loading{position:absolute;bottom:30px;left:6%;display:flex;flex-direction:column;gap:8px;width:220px}
-#loadingStage{font-size:13px;font-weight:500;letter-spacing:.04em;line-height:1;color:var(--ink);text-shadow:var(--halo)}
+#loading{position:absolute;top:calc(clamp(64px,8vw,112px) + 48px);left:0;display:flex;flex-direction:column;gap:10px;width:260px}
+#loadingLine{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:15px;font-weight:500;letter-spacing:.04em;line-height:1;color:var(--ink);text-shadow:var(--halo)}
 #loadingSlot{position:relative;display:block;height:8px;padding:1px;box-sizing:border-box;border-radius:4px;background:var(--slot-tint);
  box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
 #loadingSlot::before{content:"";position:absolute;inset:0;border-radius:inherit;
@@ -349,7 +349,7 @@ body.touch #start{display:inline-flex;align-items:center;justify-content:center;
 /* Two element selectors, because #intro small and body.touch #intro small would otherwise win on
    specificity and keep their margin and their grey. */
 body.touch #intro #introTouch{margin:0;font-size:13px;font-weight:500;letter-spacing:.04em;line-height:1.5;color:var(--ink)}
-body.touch #loading{left:var(--inset-left);bottom:calc(22px + var(--sab));width:180px;gap:7px}
+body.touch #loading{top:calc(clamp(40px,10vh,72px) + 22px);width:220px;gap:8px}
 
 /* ---- the switches: the quadrant in miniature. A slot cut into the veil with a machined knob at
    one end or the other and the two legends etched either side. Monochrome, because a skin or an
@@ -628,7 +628,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
 <img id="cover" src="rebuild/game/loading.webp" alt="" aria-hidden="true">
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small><a id="credits" href="rebuild/game/credits.html" target="_blank" rel="noopener">CREDITS</a></div>
+<div id="intro"><h1>RANGE</h1><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingLine"><span id="loadingStage">Loading</span><span id="loadingPart" aria-hidden="true">0%</span></span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small><a id="credits" href="rebuild/game/credits.html" target="_blank" rel="noopener">CREDITS</a></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>
@@ -713,13 +713,22 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <dt>P, Esc</dt><dd>Pause</dd>
 <dt>M</dt><dd>Sound on / off</dd>
 </dl><p id="helpCredits"><a href="rebuild/game/credits.html" target="_blank" rel="noopener">Credits</a></p></div>
-<div id="status" role="status"></div><div id="settings"><label for="sensitivity">SENSITIVITY</label><input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1"></div><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingStage">Loading</span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div>
+<div id="status" role="status"></div><div id="settings"><label for="sensitivity">SENSITIVITY</label><input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1"></div>
 <script>/* load-gauge: the one writer of #loading, and it only moves forwards. The bundle's data scripts
    (tools/build.py) call RANGE_LOAD, RANGE_PART and RANGE_TEX as the page arrives, so the download
    itself moves the gauge and the library is decoded a slice at a time rather than in one block at
    the end; main.js reports the build stages after them. */
 (function () {
-  var last = 0, total = 1, got = 0, at = 0, bin = null;
+  var last = 0, total = 1, got = 0, at = 0, bin = null, slow = 0, stopped = 0;
+  // Nothing has moved for a while: first the line says that it is still at it, and after a minute the page offers another go. Either is taken back when it moves.
+  function wait() {
+    clearTimeout(slow); clearTimeout(stopped); var line = document.getElementById('loadingStage'), box = document.getElementById('error');
+    if (line) line.textContent = 'Loading';
+    if (box && box.hasAttribute('data-stopped')) { box.removeAttribute('data-stopped'); box.classList.add('hidden'); document.getElementById('loading').classList.remove('hidden'); }
+    if (last >= 1) return;
+    slow = setTimeout(function () { if (line) line.textContent = 'Still loading'; }, 12000);
+    stopped = setTimeout(function () { var e = document.getElementById('error'); if (!e || !e.classList.contains('hidden')) return; window.RANGE_FAILURE('Nothing has arrived for a minute.', 'RANGE has stopped loading. Check the connection, then reload.'); e.setAttribute('data-stopped', ''); }, 60000);
+  }
   window.RANGE_GAUGE = function (fraction, text) {
     var box = document.getElementById('loading');
     if (!box) return;
@@ -729,10 +738,12 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
       if (next === 1) fill.style.transition = 'none';
       fill.style.transform = 'scaleX(' + next + ')';
       box.setAttribute('aria-valuenow', String(Math.floor(next * 100)));
-      last = next;
+      document.getElementById('loadingPart').textContent = Math.floor(next * 100) + '%';
+      last = next; wait();
     }
     if (text && text !== box.getAttribute('data-stage')) { box.setAttribute('data-stage', text); console.info(text); }
   };
+  wait();
   function arrived(characters) { got += characters; window.RANGE_GAUGE(0.5 * got / total, 'LOADING · DATA'); }
   // Each data script is removed once it has run, so the page does not keep a second copy of the text.
   function done() { var s = document.currentScript; if (s) s.remove(); }
@@ -761,7 +772,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
   window.RANGE_FAILURE = function (message, advice, reload) {
     document.getElementById('loading').classList.add('hidden');
     var box = document.getElementById('error');
-    box.classList.remove('hidden');
+    box.classList.remove('hidden'); box.removeAttribute('data-stopped');
     box.innerHTML = '<p></p>' + (reload === false ? '' : '<button type="button" class="key" id="reloadPage">RELOAD</button>')
       + '<details><summary>Details</summary><p class="detail"></p></details>';
     box.querySelector('p').textContent = advice || 'RANGE could not start. Reload the page.';

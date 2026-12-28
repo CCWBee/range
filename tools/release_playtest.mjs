@@ -11,12 +11,12 @@ import { digest, inline, release, renamed, writeSite } from './release.mjs';
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const RECORDER = 'rebuild/playtest/recorder.js';
 export const SAYS = 'Recording began when this page opened. It covers when you visit and switch away, how the game runs, what happens in flight, errors, your graphics chip, window size and touch layout. Visits in one tab within half an hour are linked. The records hold no name or IP address, but Cloudflare, the host, sees your IP address. They are deleted after 30 days, though the site owner can restore them for up to 30 more.';
-// Recording starts with the page, so the words are there from the start: under the title while the game loads, since on a phone their own
-// place is the load gauge's. The box that says a load has failed stands beside them there.
+// Recording starts with the page, so the words are there from the start: under the load gauge while the game loads, since their own
+// place is not there yet. The box that says a load has failed stands beside them there.
 const LOOK = `#intro #recorded{margin:6px 0 0;width:350px;max-width:calc(100vw - 36px)}
 body.touch.ready #intro #recorded{width:440px}
-body:not(.ready) #intro #recorded{opacity:1;visibility:visible;position:absolute;left:0;top:calc(clamp(64px,8vw,112px) + 22px);margin:0}
-body.touch:not(.ready) #intro #recorded{top:calc(clamp(40px,10vh,72px) + 22px)}
+body:not(.ready) #intro #recorded{opacity:1;visibility:visible;position:absolute;left:0;top:calc(clamp(64px,8vw,112px) + 106px);margin:0}
+body.touch:not(.ready) #intro #recorded{top:calc(clamp(40px,10vh,72px) + 70px)}
 body.touch:not(.ready) #error{left:auto;right:calc(18px + var(--sar));transform:none;width:min(420px,calc(100vw - var(--inset-left) - var(--sar) - 386px))}`;
 
 export function withRecorder(made, { root = HERE } = {}) {

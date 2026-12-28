@@ -125,8 +125,8 @@ transparency to .88 and .80, with the blur off and the grain kept.
 
 ## Per-screen module order
 
-- Intro: title, three lines, ENTER, the aircraft switch, the skin switch, small print, CREDITS (the rebuilt page); the load
-  gauge at the bottom left until ENTER lights (on touch too).
+- Intro: title, three lines, ENTER, the aircraft switch, the skin switch, small print, CREDITS (the rebuilt page); until ENTER lights, the load
+  gauge alone under the title, where ENTER will stand (on touch too; the published page keeps it at the bottom left).
 - Touch intro: title, one line, ENTER, the aircraft switch, the skin switch, one placard line, CREDITS (the rebuilt page). The
   skin switch is absent while the Wyvern is chosen: its paint is its own.
 - Play: markers; then brand (top left), location (top right), telemetry (bottom
@@ -151,6 +151,6 @@ transparency to .88 and .80, with the blur off and the grain kept.
 | throttle quadrant | `#quadrant.panel` | touch only; a 26 px slot cut into a panel, with etched ticks, the MIL detent, the reheat hatch, the fill and a metal lever |
 | HUD halo | `#hud` text-shadow, `#markers` drop-shadow | both tiers; the tight dark halo every HUD text block and marker stroke stands on; no band, no box |
 | lit legend | `.lit`, `.locked` | a legend that glows: core colour, 1 px fringe, soft bloom, a wash on the cap behind it; never a dot |
-| load gauge | `#loading` | both tiers, intro only, until ENTER lights; the switch slot's material laid flat (slot tint, inset shade, lip, cut edge), 220 x 8 px (180 on touch), radius 4, etched every tenth like the throttle quadrant, with a `--metal` bar advancing in it; above it the legend `Loading`, the stage being written to the console; monochrome, since loading is not a live system; `role="progressbar"`; one writer, the `load-gauge` script in `index.html`, which only moves forwards |
+| load gauge | `#loading` | both tiers, intro only, until ENTER lights; the switch slot's material laid flat (slot tint, inset shade, lip, cut edge), 220 x 8 px (180 on touch), radius 4, etched every tenth like the throttle quadrant, with a `--metal` bar advancing in it; above it the legend `Loading`, the stage being written to the console; on the rebuilt page 260 x 8 px (220 on touch) with the share done at the right of the legend, `Still loading` after 12 seconds without movement, and after a minute the failure box with RELOAD, which goes again if loading moves; monochrome, since loading is not a live system; `role="progressbar"`; one writer, the `load-gauge` script in `index.html`, which only moves forwards |
 | toggle switch | `.switch`: `#aircraftSwitch`, `#skinSwitch` | both tiers, intro only; a 60 x 26 slot with a 26 px `--metal` knob at one end and a legend either side; monochrome, the knob's position is the state; a tap anywhere on the row outside the legends toggles it, committed on release, and a drag past 6 px follows the pointer and snaps to the end it crosses; the first legend is 68 px wide so stacked switches share one slot column; never a native select, which is what the aircraft choice first shipped as; unavailable until ENTER lights, as ENTER is: the knob darkens, the legends keep their ink, the row takes no input |
 | slider | `#settings` | the rebuilt page's pause screen only, both tiers; the throttle quadrant's slot and metal lever laid flat, a legend to its left; drawn on a plain range input, so keys and a screen reader work it |

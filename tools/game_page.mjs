@@ -8,6 +8,7 @@
 // `hear` is given everything the browser says.
 // `over` is a folder in the tree whose files are served in place of the ones of the same name, so that two versions are compared.
 // `site` is a folder tools/release.mjs has written: the game is then opened from it as a server would give it, at the address `at`.
+// `first` is done before the page is asked for, and without `wait` the page is handed over while it still loads.
 // `address` is a server of the caller's own on this machine, which may have a certificate it made itself, with what is to follow the # in the page's address, if anything; `missing` and `bytes` then stay empty.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -20,7 +21,7 @@ import { serveRelease } from './release_serve.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
-export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, hear = null, size: asked = null, before = null, flags = [], dropped = [], card = null, site = null, at = '/', absent = null, address: given = null } = {}) {
+export async function openGame({ phone = false, angle = 'd3d11', query = '', live = false, rewrite = null, over = null, hear = null, size: asked = null, before = null, flags = [], dropped = [], card = null, site = null, at = '/', absent = null, address: given = null, wait = true, first = null } = {}) {
   const size = asked ? { dsf: 1, ...asked } : phone ? { width: 844, height: 390, dsf: live ? 3 : 1.5 } : { width: 1600, height: 900, dsf: 1 }, missing = [], bytes = {}, logs = []; let swapped = 0;
   const server = given ? { address: () => ({}), close() {} } : site ? await serveRelease(path.resolve(root, site), { missing, bytes, absent }) : createServer((q, r) => {
     let p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const old = over && path.join(root, over, path.relative(root, p)); if (old && path.extname(old) && existsSync(old)) { p = old; swapped++; } if (!p.startsWith(root) || !existsSync(p) || !path.extname(p)) { if (!q.url.includes('favicon.ico')) missing.push(q.url); r.writeHead(404); r.end(); return; }
@@ -60,7 +61,9 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
   const close = async () => { try { ws.close(); } catch { /* gone */ } spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(1500); server.close(); };
   const until = async (expression, seconds) => { for (const stop = Date.now() + seconds * 1000; Date.now() < stop;) { if (await run(expression).catch(() => false)) return true; await sleep(250); } return false; };
   if (card) { const has = await run("(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g&&g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'no graphics card'})()"); if (!String(has).includes(card)) { await close(); console.log(`NOT TIMED: this is for ${card} and here is ${has}`); process.exit(3); } }
+  if (first) await first({ send, run });
   let there = false; for (let k = 0; k < 6 && !there; k++) { await Promise.race([send('Page.navigate', { url: k % 2 ? page.replace('127.0.0.1', 'localhost') : page }), sleep(40000)]); there = await until("!!document.getElementById('start')", 25); }
+  if (there && !wait) return { run, until, close, send, browser, target: targetId, size, logs, missing, bytes, root };
   if (!there || !await until("!!window.range&&!document.getElementById('start').disabled", 420)) { const said = logs.slice(0, 6).join('\n'), text = await run('document.body.innerText.slice(0,300)').catch(() => ''); await close(); throw new Error(`the page did not load\n${text}\n${said}`); }
   if (over && !swapped) { await close(); throw new Error('nothing was served from ' + over); }
   if (!live) await run('window.requestAnimationFrame=()=>0;true'); await sleep(1200);

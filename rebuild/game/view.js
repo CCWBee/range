@@ -14,8 +14,8 @@ export class View {
   constructor(canvas, { mobile = false } = {}) {
     this.mobile = mobile; this.renderer = openRenderer(canvas);
     this.mostRatio = TIERS[mobile ? 'phone' : 'normal'].ratio; this.leastRatio = .75;
-    // The rebuilt page streams assets itself. There is no embedded library download.
-    this.progress = [.03, .34, .35];
+    // The rebuilt page streams assets itself, and on an ordinary line that is two thirds of the wait.
+    this.progress = [.03, .66, .67];
     this.paced = mobile; this.sized = !mobile; // the desktop's drawing size follows its measured work
     this.airframes = ['typhoon']; this.skins = false;
     // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
