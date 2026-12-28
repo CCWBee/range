@@ -18,14 +18,14 @@ for (const [p, n] of [['/', 'index.html'], ...pages.map((n) => [`/${n}`, n]), ['
   const r = await get(p), b = await body(r); etags.set(p, r.headers.get('etag'));
   check(`${p} is ${n}`, r.status === 200 && b.equals(file(n)) && /^text\/html/.test(r.headers.get('content-type')), `${r.status}, ${b.length} bytes`); check(`${p} has its headers and is asked about on every visit`, safe(r) && /no-cache|max-age=0/.test(r.headers.get('cache-control')), JSON.stringify([...r.headers]));
 }
-{ const r = await get('/', { headers: { 'if-none-match': etags.get('/') || '""' } }); check('a page that has not changed is a 304', r.status === 304 && safe(r), String(r.status)); }
+{ const r = await get('/', { headers: { 'if-none-match': etags.get('/') || '""' } }); if (etags.get('/')) check('a page that has not changed is a 304', r.status === 304 && safe(r), String(r.status)); else { const same = r.status === 200 && (await body(r)).equals(file('index.html')); check('a page that has not changed is sent again whole, as the address gives no tag to ask by', same, String(r.status)); } }
 
-let seen = 0, bytes = 0; const queue = files.filter((n) => !pages.includes(n) && (!process.argv.includes('--pages') || !n.startsWith('game/')));
+let seen = 0, bytes = 0; const before = bad, queue = files.filter((n) => !pages.includes(n) && (!process.argv.includes('--pages') || !n.startsWith('game/')));
 await Promise.all(Array.from({ length: 12 }, async () => { for (let n; (n = queue.pop());) {
   const r = await get(`/${n}`), b = await body(r); seen++; bytes += b.length; const held = r.headers.get('cache-control');
   check(`= ${n}`, r.status === 200 && b.equals(file(n)) && safe(r) && (!/^(game|social)\//.test(n) || held === year), `${r.status}, ${b.length} bytes, ${held}, ${[...r.headers.keys()]}`);
   if (/\.m?js$/.test(n)) check(`= ${n} is a script`, /javascript/.test(r.headers.get('content-type')), r.headers.get('content-type'));
-} })); check(`every other file is served as it was built and kept for a year (${seen} files, ${bytes} bytes)`, seen > 0 && !bad);
+} })); check(`every other file is served as it was built and kept for a year (${seen} files, ${bytes} bytes)`, seen > 0 && bad === before);
 
 const film = files.find((n) => /^social\/.*\.mp4$/.test(n)), whole = file(film).length, card = files.find((n) => /^social\/.*\.jpg$/.test(n));
 { const r = await get(`/${film}`, { headers: { range: 'bytes=0-1' } }), b = await body(r); check('two bytes of the film are a 206 of two bytes', r.status === 206 && b.equals(file(film).subarray(0, 2)) && r.headers.get('content-range') === `bytes 0-1/${whole}`, `${r.status}, ${b.length}`); }

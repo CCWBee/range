@@ -3,9 +3,11 @@
 ## Where it stands
 
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
-**Nothing is pushed or deployed.** range.charlesbee.org still serves the older game, which runs from `src/` on `master`. What each choice was and why: `rebuild/picture/PLAN.md`. Times: `docs/notes/frame-costs.md`. This file as it was before the join, with the older game's branches in full: the end of `docs/notes/state-history.md`.
+**The rebuilt game is live at range.charlesbee.org since 28 December 2026** (Charles, that evening: "go live with range and anything else i believe were mission complete"): build `a0db17d10831` from `4d4ae01`, Worker version `ea5e5603-7eea-4a1a-939b-73619f3a3e39`. The branch is not pushed. `master` and GitHub Pages still hold the older game. The test address was not put up. What each choice was and why: `rebuild/picture/PLAN.md`. Times: `docs/notes/frame-costs.md`. This file as it was before the join, with the older game's branches in full: the end of `docs/notes/state-history.md`.
 
-### What has to be settled before either goes live
+### What had to be settled before it went live
+
+Kept as it stood on 27 December. Point 1 was answered by the release; the rest is open only if the test address is wanted.
 
 27 December 2026. The steps are in `MAINTENANCE.md`: "The rebuilt game", **Release**, and "The test address and its recorder", **Put it up**. Nothing has been pushed, deployed or changed at any account.
 

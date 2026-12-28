@@ -93,7 +93,7 @@ npx wrangler deploy
 
 ## The rebuilt game: release, check, go back
 
-Prepared, not live: until the first release below, everything above describes what is served.
+**Live since 28 December 2026**, about 9:53pm: build `a0db17d10831` from `4d4ae01`, Worker version `ea5e5603-7eea-4a1a-939b-73619f3a3e39`. What is said above about the bundle and the proxy describes the older game, which GitHub Pages still serves at ccwbee.github.io/range/. The proxy version it replaced is `68e9c9e0-acd5-4c22-859e-5e8ef7e33e5c`; neither way back has been tried.
 
 **What it is.** `node tools/release.mjs` writes `dist/site`: the pages `index.html`, `mobile.html` and `credits.html`, `social/`, the home-screen
 icon, and `game/` with every script and data file under a name that holds part of its hash (1,636 files, 92.2 MB, the largest the 8.3 MB of map data that only the credits page links to, on
@@ -150,6 +150,10 @@ Worker and counts towards the account's daily allowance (100,000 requests a day 
 **What is different for a visitor.** `/`, `/index.html` and `/mobile.html` open the new game, `/mobile.html` always at the phone's level and the
 others by the device; `?tier=desktop` or `?tier=phone` chooses, and the older `?desktop=1` still works. `/RANGE.zip` is a 404: the new game has
 no offline file. The Wyvern and the heritage skin are not in the new game.
+
+**In the first minute after a release** some files are 404s while they spread over Cloudflare's network (91 of 1,632 on 28 December 2026, all there on the second look about two minutes later). A 404 is never kept. Run `release_check.mjs` again before taking it for a fault.
+
+**Two things Cloudflare does to the page.** The zone's Web Analytics adds its own script to every page sent to a browser, which the game's policy blocks, so a console error naming `static.cloudflareinsights.com` is not the game's, and RANGE has no visitor count from it. The other sites on the zone block it too. The page also loses its `ETag`, so an unchanged page is sent again whole (22 KB) and not as a 304.
 
 ## The test address and its recorder
 
