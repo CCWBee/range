@@ -2,7 +2,7 @@
 // screen with a notch and a home indicator over it, and in the browser with bars on two sides. What is asked for at ENTER and in what order,
 // that nothing pressed or read stands under the notch, the indicator or another control, and that the picture fills the screen after a turn
 // whose new size comes late.
-//   node tools/release.mjs && node tools/qa_phone_screen.mjs --out DIR [--site dist/site] [--only home,tall,bars,small,late,manifest]
+//   node tools/release.mjs && node tools/qa_phone_screen.mjs --out DIR [--site dist/site] [--only home,tall,bars,low,small,late,manifest]
 //   ... --break late|manifest      (a copy that trusts the word of a new size, or whose policy forgets the manifest: the part must fail)
 // Browser job. The pictures go in DIR and still have to be looked at. What it cannot show is in MAINTENANCE.md, "On an iPhone".
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,6 +26,7 @@ const SCREENS = {
   tall: { width: 932, height: 430, home: true, insets: { top: 0, left: 59, right: 59, bottom: 21 } },
   small: { width: 667, height: 375, home: true, insets: { top: 0, left: 0, right: 0, bottom: 0 } },
   bars: { width: 734, height: 286, home: false, insets: { top: 0, left: 59, right: 0, bottom: 21 } },
+  low: { width: 700, height: 256, home: false, insets: { top: 0, left: 59, right: 0, bottom: 21 } },
 };
 // An iPhone has the tilt question, and no full screen for a page. Each call is written down in turn. `late` swallows the word of a new size.
 const phoneOf = (home, late) => `(()=>{const w=window.__asked=[];Object.defineProperty(navigator,'standalone',{value:${home}});
@@ -35,15 +36,18 @@ const phoneOf = (home, late) => `(()=>{const w=window.__asked=[];Object.definePr
 const READY = "document.body.classList.contains('ready')&&!!window.range";
 const PRESSED = ['quadrant', 'seekerButton', 'bombButton', 'gunButton', 'soundTouch', 'recentre', 'pauseTouch'], READ = ['brand', 'telemetry', 'hint'];
 const boxes = (names) => `(()=>{const o={};for(const n of ${JSON.stringify(names)}){const e=document.getElementById(n),b=e.getBoundingClientRect();if(b.width&&getComputedStyle(e).visibility!=='hidden'&&!(n==='hint'&&!e.textContent.trim()))o[n]=[b.left,b.top,b.right,b.bottom].map(Math.round)}return o})()`;
+// The three words at the top line up with the caps by their letters, and the box that takes the tap is wider: the word has to be clear, and 44 px of the box.
+const WORDS = `(()=>{const o={};for(const n of ['soundTouch','recentre','pauseTouch']){const e=document.getElementById(n),r=document.createRange();r.selectNodeContents(e);const w=r.getBoundingClientRect(),b=e.getBoundingClientRect();o[n]={word:[w.left,w.top,w.right,w.bottom].map(Math.round),box:[b.left,b.top,b.right,b.bottom].map(Math.round)}}return o})()`;
 const FILLS = "(()=>{const c=range.renderer.domElement,b=c.getBoundingClientRect();return{css:[b.left,b.top,b.width,b.height].map(Math.round),window:[innerWidth,innerHeight],shape:+(c.width/c.height-innerWidth/innerHeight).toFixed(3),eye:+(range.camera.aspect-innerWidth/innerHeight).toFixed(3),scrolled:[scrollX,scrollY]}})()";
 const filled = (f, w, h) => f.css[0] === 0 && f.css[1] === 0 && f.css[2] === w && f.css[3] === h && Math.abs(f.shape) < .02 && Math.abs(f.eye) < .001 && !f.scrolled[0] && !f.scrolled[1];
 const shape = (g, width, height) => g.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true, screenOrientation: width > height ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
 const photo = async (g, name) => writeFileSync(path.join(out, `${name}.png`), Buffer.from((await g.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const tap = async (g, id) => { const [x, y] = await g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`); await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
-const clear = (all, s) => {
+const clear = (all, s, words = {}) => {
   const wrong = [], edge = { left: s.insets.left, right: s.width - s.insets.right, top: s.insets.top, bottom: s.height - s.insets.bottom }, list = Object.entries(all);
-  for (const [n, [l, t, r, b]] of list) if (l < edge.left || r > edge.right || t < edge.top || b > edge.bottom) wrong.push(`${n} under an edge`);
+  for (const [n, { box }] of Object.entries(words)) if (Math.min(box[2], edge.right) - Math.max(box[0], edge.left) < 44) wrong.push(`${n} leaves less than 44 px`);
+  for (const [n, [l, t, r, b]] of list.map(([n, box]) => [n, words[n]?.word || box])) if (l < edge.left || r > edge.right || t < edge.top || b > edge.bottom) wrong.push(`${n} under an edge`);
   list.forEach(([n, a], i) => list.slice(i + 1).forEach(([m, b]) => { if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1) wrong.push(`${n} over ${m}`); })); return wrong;
 };
 
@@ -54,11 +58,13 @@ async function screen(name) {
     await tap(g, 'start'); await sleep(2500); await photo(g, `${name}-flying`);
     const asked = await g.run('__asked'), state = await g.run('({running:range.input.running,paused:range.paused})');
     check(`${name}: ENTER flies, asks for tilt first and inside the tap, then for the full screen`, state.running && !state.paused && asked[0]?.[0] === 'tilt' && asked.every((a) => a[1]) && asked[1]?.[0] === 'fullscreen' && asked.length === 2, { asked, ...state });
-    const all = await g.run(boxes([...PRESSED, ...READ])), wrong = clear(all, s), small = PRESSED.filter((n) => !all[n] || all[n][2] - all[n][0] < 44 || all[n][3] - all[n][1] < 44);
+    const all = await g.run(boxes([...PRESSED, ...READ])), wrong = clear(all, s, await g.run(WORDS)), small = PRESSED.filter((n) => !all[n] || all[n][2] - all[n][0] < 44 || all[n][3] - all[n][1] < 44);
     check(`${name}: every control and reading stands clear of the notch, the home indicator and the others`, !wrong.length && !small.length && READ.slice(0, 2).every((n) => all[n]), { wrong, small, all });
     const f = await g.run(FILLS); check(`${name}: the picture fills the screen`, filled(f, s.width, s.height), f);
     await tap(g, 'pauseTouch'); await sleep(700); await photo(g, `${name}-paused`); const cap = await g.run("(()=>{const l=[...document.querySelectorAll('#status .key')].map((e)=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom].map(Math.round)});return l})()"), under = clear(Object.fromEntries(cap.map((b, i) => [`button ${i + 1}`, b])), s);
-    check(`${name}: the pause screen's buttons are clear of the edges`, cap.length > 0 && !under.length, { cap, under }); check(`${name}: no error and no missing file`, !g.missing.length && !errorsOf(g).length, { missing: g.missing, errors: errorsOf(g) });
+    check(`${name}: the pause screen's buttons are clear of the edges`, cap.length > 0 && !under.length, { cap, under });
+    const still = await g.run("(()=>{const o={},put=(n,e)=>{const b=e.getBoundingClientRect();if(b.width)o[n]=[b.left,b.top,b.right,b.bottom].map(Math.round)};put('title',(()=>{const r=document.createRange();r.selectNode(document.getElementById('status').firstChild);return r})());document.querySelectorAll('#status .key').forEach((e,i)=>put('button '+(i+1),e));put('the word of the setting',document.querySelector('#settings label'));put('setting',document.getElementById('sensitivity'));for(const n of ['telemetry','brand','quadrant','soundTouch','recentre','seekerButton','bombButton','gunButton'])put(n,document.getElementById(n));return o})()"), over = clear(still, s, await g.run(WORDS)).filter((w) => !/pauseTouch/.test(w));
+    check(`${name}: nothing on the pause screen stands over anything else`, !!still.setting && !!still.title && !over.length, { over, still }); check(`${name}: no error and no missing file`, !g.missing.length && !errorsOf(g).length, { missing: g.missing, errors: errorsOf(g) });
   } finally { await g.close(); }
 }
 

@@ -72,7 +72,7 @@ body:not(.ready) #intro>:not(h1):not(#loading){opacity:0;visibility:hidden}
    a mouse hover the phone has no use for. */
 #buttons button{border:0;background:transparent;font-size:12px;font-weight:500;letter-spacing:.13em;padding:8px 6px;color:var(--ink);text-shadow:var(--halo)}
 #buttons button:hover{color:var(--ink-pressed)}
-#status{position:absolute;top:29%;left:50%;transform:translateX(-50%);text-align:center;font-size:28px;letter-spacing:.08em;line-height:1.6;pointer-events:none;color:var(--ink)}
+#status{position:absolute;top:var(--stop-top,29%);left:50%;transform:translateX(-50%);text-align:center;font-size:28px;letter-spacing:.08em;line-height:1.6;pointer-events:none;color:var(--ink)}
 #status small{display:block;font-size:15px;letter-spacing:.02em;color:var(--ink-2)}
 /* The stop screens' one control (CHANGE AIRCRAFT, RELOAD) is a cap, the sibling of ENTER AIRCRAFT:
    the .key material, the cap legend register, the shared press and focus. A hairline box on the
@@ -330,6 +330,8 @@ body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;col
    live 44 px controls, at 2.2:1 as the reader saw them while contrast.py read the undimmed ink off
    getComputedStyle and passed them. :has() rather than a class, so #status stays the one writer of
    the stop state. */
+/* On a low screen the stop screens start higher, so that the setting under them clears the speed and height. */
+body.touch{--stop-top:min(29%,max(6px,calc(100dvh - var(--sab) - 232px)))}
 body.touch #status{left:0;right:0;transform:none;font-size:22px;font-weight:400;letter-spacing:.10em;color:var(--ink)}
 body.touch #status small{font-size:12px;letter-spacing:.02em;color:var(--ink)}
 body.touch:has(#status:not(:empty)) #hud{background-color:var(--stop-veil)}
@@ -550,12 +552,13 @@ body.touch .switch+.switch{margin-top:-8px}
    panel on the left. The bezel is gone, so #touchWeapons carries no film, no blur, no grain, no rim
    and no shadow: it is a positioning box and nothing else, and the caps stand on the frame as their
    own glass. Laid out with flex rather than offsets, so nothing can skew, and 62 x 62 each rather
-   than a taller GUN, because held-versus-tapped is carried by the lit state and not by size. The
-   column is 202 px tall and centred, which clears #touchTop above it and the frame edge below at
-   every verification height. Usable width is 52 px at 5 px padding, against WARMING's 42.2. */
-#touchWeapons{position:absolute;right:var(--inset-right);top:50%;transform:translateY(-50%);
+   than a taller GUN, because held-versus-tapped is carried by the lit state and not by size. Usable width is 52 px at 5 px padding,
+   against WARMING's 42.2. The column is 202 px tall and centred. On a screen left low by a browser's own
+   bars that would stand over #touchTop, so there it starts below it, and below 286 px the caps get shorter. */
+#touchWeapons{--cap:clamp(44px,calc((100dvh - 78px - var(--sat) - var(--sab)) / 3),62px);position:absolute;right:var(--inset-right);
+ top:max(calc(56px + var(--sat)),calc(50% - 8px - var(--cap) * 1.5));
  display:flex;flex-direction:column;gap:8px;width:62px;pointer-events:none}
-#touchWeapons .key{width:62px;height:62px}
+#touchWeapons .key{width:62px;height:var(--cap)}
 
 /* ---- RECENTRE and PAUSE stay plain legends on the canopy band: a panel here would add a third
    dark box to a screen whose fourth banned tell is a wall of them. */
@@ -607,7 +610,7 @@ body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 .target-mark[opacity="1"]{fill:var(--lock-core);stroke-width:3}
 .target-mark[opacity="1"] text{font-weight:500}
 /* The pause screen's one setting, under its buttons and only there: the throttle's slot and lever laid flat. */
-#settings{display:none;position:absolute;top:calc(29% + 142px);left:50%;transform:translateX(-50%);align-items:center;gap:14px;min-height:44px;
+#settings{display:none;position:absolute;top:calc(var(--stop-top,29%) + 142px);left:50%;transform:translateX(-50%);align-items:center;gap:14px;min-height:44px;
  font-size:12px;font-weight:500;letter-spacing:.13em;color:var(--ink);text-shadow:var(--halo)}
 body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
 #sensitivity{appearance:none;-webkit-appearance:none;width:180px;height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
