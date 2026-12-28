@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-27 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
+28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
 **Nothing is pushed or deployed.** range.charlesbee.org still serves the older game, which runs from `src/` on `master`. What each choice was and why: `rebuild/picture/PLAN.md`. Times: `docs/notes/frame-costs.md`. This file as it was before the join, with the older game's branches in full: the end of `docs/notes/state-history.md`.
 
 ### What has to be settled before either goes live
@@ -12,11 +12,11 @@
 The owner decides:
 
 1. Yes or no to the new game taking the place of the old one at range.charlesbee.org. The Wyvern, the heritage skin and the offline zip go with the old one. For up to four hours recent visitors may still get the old game.
-2. The test address is approved (26 December 2026, "1 yes", to an unlisted test address first). Still open: the wording of its start screen (`SAYS` in `tools/release_playtest.mjs`).
+2. The test address is approved (26 December 2026, "1 yes", to an unlisted test address first). Still open: the wording of its start screen (`SAYS` in `tools/release_playtest.mjs`), rewritten on 28 December 2026 to name everything recorded; it has not been past another model.
 3. The new words: the credits page and its map data download, and NEW VERSION OUT · RELOAD THE PAGE. None has been past another model.
 4. Whether the public repository may name the test address when the branch is pushed. Without the key nobody can record there.
 
-The owner does: logs in to Cloudflare, or says that an agent may use the login already on this machine; opens the link in `out/playtest/link.txt` and flies; tries the new game on a real phone.
+The owner does: logs in to Cloudflare, or says that an agent may use the login already on this machine; opens the link in `out/playtest/link.txt` and flies; tries the new game on a real phone. **Before he plays: the first seconds after ENTER may stop once, for up to most of a second.** The recorder's longest frame of each five seconds (`most`, and `worst` for when and where) will say whether that happens outside the runner.
 
 ### The release and the frame rate pass, joined
 
@@ -34,6 +34,13 @@ Both sides had changed what is fetched and when. All of this is the agent's work
 
 **Checked again** after the second join (`09bbf44`: the size trial and the pilot's mends), 27 December 2026. No text clashed. The node chain passed (`1227-232137-78d9`). The build is version `a22e9bf2d9f1`, 1,636 files and 92,152,740 bytes, and opened at all seven addresses with nothing missing, on a GTX 1660 (`1227-232219-a4a6`). The test version built from it (1,635 files, 91,047,494 bytes) was not put up. On this build no sortie has been flown, and the files-taken-away and recorder checks have not been run: those above are from `344ba08`.
 
+**Findings on the join settled**, 28 December 2026 (`165d916`, `aa47919`). The build is version `495c68f9204d`, 1,636 files and 92,153,939 bytes; the test version made from it is 1,635 files and 91,049,523 bytes, and neither was put up.
+
+- The start screen of the test version names all that is recorded, and stands under the title while the game loads, since recording starts with the page. On a phone the box for a failed load stands beside it. The page for a wrong address no longer names range.charlesbee.org.
+- The desktop's drawing size is rationed by the minute (see "Speed").
+- Through the oracle: the node chain (`1228-013710-9546`); the build at all seven addresses, GTX 1660 (`1228-013710-0ab5`); the new words on both levels at six sizes, 22 checks (`1228-012426-31db`), which fail 16 of 22 with the words hidden (`1228-012738-eaac`); the test version and its recorder with the phone level's sortie, GTX 1660, 19 checks, longest stop in the first take-off 202 ms (`1228-013710-d9bc`); the desktop sortie on the build (`1228-013710-f5c1`), on a slow machine, so its stop in the first take-off is NOT JUDGED.
+- Not run on this build: the files taken away under an open page, and the recorder's cost.
+
 ### The landmarks
 
 21 places were rebuilt from photographs, and a review's eleven faults worked on. Dossiers: `docs/notes/likeness/`.
@@ -49,9 +56,9 @@ Measured before the join, `a2ef09b` against `a029c4f`, on a GTX 1660, and not re
 
 - Desktop, paced at 60: in cloud 19.8 to 11.6 ms, beside a bank 13.8 to 9.7, everything else .2 to 1.2 better. Memory 22% less; litter 60% less, 70% on the phone level; bytes before ENTER 11 and 12% less.
 - **Missed:** 11 ms on the desktop at take-off, landing, hard turn, coast low and in cloud; 3.55 ms on the phone level at take-off; the 100 ms stop, memory, litter and bytes on both.
-- **A stop of 300 to 870 ms comes now and then**, in the first take-off or in flight, and did at `a2ef09b` as well. With the refresh limit off such stops come even with the game's drawing stopped, so those are most likely the runner's limit on processor time. The ones seen with the limit on are not explained; a run outside the runner would tell. The desktop's stops of about 200 ms come mostly with the sound.
+- **A stop of 300 to 870 ms comes now and then**, in the first take-off or in flight, and did at `a2ef09b` as well. With the refresh limit off such stops come even with the game's drawing stopped, so those are most likely the runner's limit on processor time. On 27 December 2026 it came again on the phone level (812 ms at 1.4 s, GTX 1660, `1227-233747-fb80`) and in the next run did not (202 ms, the same card). The ones seen with the limit on are not explained; a run outside the runner would tell. The desktop's stops of about 200 ms come mostly with the sound.
 - **For the owner's eye:** cloud is a little softer near a bank, for 4 to 8 ms a frame; and a look back in the first 6 s after ENTER shows coarse land, which only 3.1 MB more before ENTER would cure.
-- **The desktop's drawing size: every drop is now a trial** (`2457e27`, `6e74668`). On the pretended clock a busy spell gives full size back within a second in 9 cases of 10, where it took about 41 s; it is worse in places: `docs/notes/frame-costs.md`. **OUTSTANDING:** the recovery has not been seen in the page on a GTX 1660, and the page has not been flown at `6e74668`: `node tools/probe_size.mjs --out DIR --rounds 2 --runs free,held,wide,wide-held --card "GTX 1660"`, about 25 minutes, through the oracle.
+- **The desktop's drawing size: every drop is now a trial** (`2457e27`, `6e74668`). On the pretended clock a busy spell gives full size back within a second in 9 cases of 10, where it took about 41 s; it is worse in places: `docs/notes/frame-costs.md`. Changes are now rationed by the minute: on the pretended clock the most in any minute falls from 9 to 16 down to 7 to 9, and the mean under a changing load from about 10 to 9, where the code with no trials had 5 to 6. In the page on a GTX 1660 (`1228-012738-7b55`) a busy spell gave full size back in 2.1 s, both rounds. **Open:** at 3840 x 2160, where that card is a little behind (49 a second), the trial goes back to full size although the smaller one took away the late frames; the probe FAILS there. The ration was not reached in those flights. What to try is in the same notes.
 - Left to try: fewer draws, for litter; the surface sets, for bytes.
 
 ## Open threads

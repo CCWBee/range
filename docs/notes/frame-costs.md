@@ -34,7 +34,7 @@ Ten minutes on a card at or below the edge of keeping up, 320 runs a load, on th
 | Worst run | 21 | 33 | 27 |
 
 So the bursts are about halved and the total is still above the code with no trials: a trial that is put back is two or three changes where a wrong drop was one. The price is small: a card behind for 12 to 60 s has full size back after 31 s at the middle where it was 29, and the time between frames is the same within a hundredth or two.
-A tighter ration (four or five climbs a minute) or a longer wait after the first lost climb gave fewer changes still, but kept such a card soft for 38 to 59 s at the middle. None of this has been seen in a page.
+A tighter ration (four or five climbs a minute) or a longer wait after the first lost climb gave fewer changes still, but kept such a card soft for 38 to 59 s at the middle. The ration has not been reached in a page, only on the pretended clock.
 
 On the pretended clock, the old code and this one:
 
@@ -49,13 +49,15 @@ On the pretended clock, the old code and this one:
 
 A card that is only just behind for a minute can wait longer than before for its last step: 76 s against 27 in one case tried.
 
-**Not seen on the GTX 1660: OUTSTANDING.** The one browser job (`1227-215826-2dd5`, at `2457e27`) landed on an Iris Xe that other work was sharing, so its figures are no timings, and the recovery after a busy spell in the real page has not been seen: that card is behind all the time, and the probe says NOT JUDGED. What it did show:
+**Seen in the page on the GTX 1660** (`1228-012738-7b55`, with changes rationed, two rounds; 24 minutes). In the plain page both flights kept full size through the take-off and the flying. In the seven busy seconds the size went down and was back 2.1 s later, inside the spell, and then stayed: 2.1 s below full size, 56.5 and 56.7 frames a second after it, as at a fixed 1.
+**In a page of 3840 x 2160 the probe FAILED, both rounds, and this is open.** The card there is a little behind: 49 frames a second, 27% of them late. Both flights tried .81 and .75 a second each and went back to full size. Yet over those seconds the mean time between frames was 18 ms against 23 to 24 just before and just after. Less the longest tenth, which is what the trial compares, it was 17.4 and 17.6 against 19.5 and 21.3: the smaller size takes away the late frames, and the trial leaves most of those out as stops, so it sees too little gain in .8 s to believe. What is lost is some smoothness on a card a little behind, never sharpness. The ration was not reached in these flights, so it had no part in it. Not mended: counting late frames in the comparison is the thing to try.
+
+An earlier job (`1227-215826-2dd5`, at `2457e27`) landed on an Iris Xe that other work was sharing, so its figures are no timings. What it did show:
 
 - In the plain page the size went 1, .9, 1, .9, .81, .75 in one run and by way of .75 in the other, then stayed at .75 to the end, with 12.7 and 16.1 frames a second after the spell against 7.7 and 9.1 at a fixed 1. That is a card that is behind, settling and staying.
 - **In a page of 3840 x 2160 the probe FAILED, both runs, and rightly.** At three frames a second the least size took a frame from about 360 to 267 ms and from 421 to 247, yet the size was put back: gaps were cut to 100 ms before they were compared. `6e74668` compares them whole. A test fails without it, and the gaps recorded in that job, drawn at random by size, end below full size in 183 flights of 200 against 2.
-  The page itself has not been flown again since.
 
-The node chain passes at `6e74668` (`1227-225659-3b8c`). To finish: `node tools/probe_size.mjs --out DIR --rounds 2 --runs free,held,wide,wide-held --card "GTX 1660"`, about 25 minutes. It prints the seconds below full size and the late frames beside the fixed size, and keeps every frame in `report.json`.
+The node chain passes at `6e74668` (`1227-225659-3b8c`). To run it again: `node tools/probe_size.mjs --out DIR --rounds 2 --runs free,held,wide,wide-held --card "GTX 1660"`, about 25 minutes. It prints the seconds below full size and the late frames beside the fixed size, and keeps every frame in `report.json`.
 
 
 ## After the independent check, against `a2ef09b`
