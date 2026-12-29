@@ -5,7 +5,7 @@ import { Flight, bombStep, groundHeight } from '../physics.js';
 import { Instructor } from '../control.js';
 import { Input } from '../src/input.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
-import { AAM, Engagement, heatSignature, missileStep, guidedBombStep, predictBombImpact, proximityPass } from '../src/engagement.js';
+import { AAM, Engagement, heatSignature, missileStep, guidedBombStep, predictBombImpact, proximityPass, timeToHit } from '../src/engagement.js';
 import { Effects } from '../src/effects.js';
 import { Hud } from '../src/hud.js';
 import { Aircraft } from '../src/aircraft.js';
@@ -309,14 +309,26 @@ delete globalThis.window;delete globalThis.document;
     ['outside tracking cone',V3(0,3000,2000),V3(0,0,200),false],
   ]){
     const target={position,velocity},m={position:V3(0,3000,0),velocity:V3(0,0,-250),target,age:0};
-    let hit=false;
+    let hit=false;const said=[];
     for(let i=0;i<4320;i++){
+      if(i%12===0)said.push([m.age,timeToHit(m,m.target)]);
       const a=m.position.clone(),b=target.position.clone();target.position.addScaledVector(velocity,dt);
       if(missileStep(m,m.target,dt))break;
       if(proximityPass(a,m.position,b,target.position)!==null){hit=true;break;}
     }
     assert.equal(hit,expected,name);
-    results.push({name,hit,seconds:+m.age.toFixed(2),speed:+m.velocity.length().toFixed(1)});
+    // The seconds it gives on the way are the seconds it takes: within a quarter of one over the last five.
+    const off=hit?Math.max(...said.filter(([age])=>m.age-age<5).map(([age,time])=>Math.abs((time??99)-(m.age-age)))):null;
+    if(hit)assert(off<.25,`${name}: the count is ${off} s out`);
+    results.push({name,hit,countOff:off&&+off.toFixed(2),seconds:+m.age.toFixed(2),speed:+m.velocity.length().toFixed(1)});
+  }
+  { // The number shown: whole seconds, the missile that hits first, never up again, and nothing for a miss, a rocket or a wreck.
+    const at=(z,more={})=>({position:V3(0,1000,0),velocity:V3(0,0,-900),age:6,target:{position:V3(0,1000,z),velocity:V3()},...more});
+    const count=(...missiles)=>Engagement.prototype.countdown.call({missiles});
+    const one=at(-3000),first=count(one);assert(first>=3&&first<=5);
+    one.target.position.z=-6000;assert.equal(count(one),first,'a number does not go up again');
+    assert.equal(count(at(-3000),at(-900)),1);assert.equal(count(at(-60000)),0);assert.equal(count(at(-3000,{rocket:true})),0);
+    assert.equal(count(at(-3000,{target:null})),0);const wreck=at(-3000);wreck.target.destroyed=true;assert.equal(count(wreck),0);assert.equal(count(),0);
   }
   const scene=new THREE.Scene(),library={has:()=>true,asset:()=>new THREE.Group()};
   let launches=0;

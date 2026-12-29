@@ -1,12 +1,11 @@
 // The card a phone shows for the game's sound (src/card.js), on stand-ins for the sound context, the media session and the page:
-// the right picture and name for each aircraft, a browser with none of it, the card's pause button, and leaving and coming back.
+// the name of each aircraft, the seconds until a missile hits, a browser with none of it, the card's pause button, and leaving and coming back.
 // The sound is the game's own (src/audio.js) over a context that changes state when a browser would, a moment after it is asked.
 // Then the module is spoiled a line at a time, and the same checks must fail each time.
 // Run: node tools/test_card.mjs (chained from test_flight.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Audio } from '../src/audio.js';
-import { ART } from '../src/card-art.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 const turn = () => new Promise((resolve) => setImmediate(resolve));
@@ -21,7 +20,7 @@ const param = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {} });
 const node = () => ({ connect: (to) => to, disconnect() {}, start() {}, stop() {}, gain: param(), frequency: param() });
 
 // `strict` is a browser that starts sound only inside the player's own tap.
-function stage(Card, { strict = false, device, Metadata } = {}) {
+function stage(Card, { strict = false, device, Metadata, second = null } = {}) {
   const calls = { suspend: 0, resume: 0, pause: 0, set: [] };
   let gesture = false;
   class Context {
@@ -47,6 +46,7 @@ function stage(Card, { strict = false, device, Metadata } = {}) {
   const session = { set metadata(value) { calls.set.push(value); } };
   const card = new Card({
     sound: () => audio.context || audio.opened, state: () => ({ ...game }), pause: () => { calls.pause++; game.paused = true; },
+    silent: second && (() => second), picture: (n) => `picture ${n}`,
     page, events, device: device || { mediaSession: session }, Metadata: Metadata === undefined ? class { constructor(of) { Object.assign(this, of); } } : Metadata,
   });
   const s = {
@@ -82,21 +82,28 @@ const UNSTARTED = ['loading', 'start screen before ENTER'];
 async function checks(Card) {
   const done = [];
 
-  { // The picture and the name, set once for each aircraft.
-    const s = stage(Card);
-    s.audio.open(); s.card.show('typhoon'); assert.equal(s.calls.set.length, 0, 'nothing before ENTER');
-    s.enter('typhoon');
-    assert.equal(s.calls.set.length, 1);
-    const [first] = s.calls.set;
-    assert.deepEqual([first.title, first.artist], ['RANGE', 'Eurofighter Typhoon']);
-    assert.deepEqual(first.artwork, [{ src: ART.typhoon, sizes: '512x512', type: 'image/png' }]);
-    s.enter('typhoon'); s.card.show('typhoon'); assert.equal(s.calls.set.length, 1, 'set once and not again');
-    s.card.show('wyvern');
-    assert.equal(s.calls.set.length, 2);
-    assert.deepEqual([s.calls.set[1].artist, s.calls.set[1].artwork[0].src], ['Westland Wyvern', ART.wyvern]);
-    s.card.show('glider'); assert.equal(s.calls.set.length, 2, 'an aircraft with no picture changes nothing');
-    const w = stage(Card); w.enter('wyvern'); assert.deepEqual([w.calls.set[0].artist, w.calls.set[0].artwork[0].src], ['Westland Wyvern', ART.wyvern]);
-    done.push('each aircraft has its picture and name, set once');
+  { // The name, and a plain picture until a missile is in the air.
+    const s = stage(Card), last = () => { const m = s.calls.set.at(-1); return [m.title, m.artist, m.artwork[0].src]; };
+    s.audio.open(); s.card.show('typhoon'); s.card.count(3); assert.equal(s.calls.set.length, 0, 'nothing before ENTER');
+    s.enter('typhoon'); assert.deepEqual(last(), ['RANGE', 'Eurofighter Typhoon', 'picture 0']);
+    s.enter('typhoon'); s.card.show('typhoon'); s.card.count(0); assert.equal(s.calls.set.length, 1, 'set once and not again');
+    for (const n of [5, 5, 4, 4, 4, 3, 0, 0]) s.card.count(n);
+    assert.deepEqual(s.calls.set.slice(1).map((m) => m.artwork[0].src), [5, 4, 3, 0].map((n) => `picture ${n}`), 'each number once');
+    s.card.show('wyvern'); assert.deepEqual(last(), ['RANGE', 'Westland Wyvern', 'picture 0']);
+    s.card.show('glider'); assert.equal(s.calls.set.length, 6, 'an aircraft it has no name for changes nothing');
+    done.push('the card names the aircraft and shows each second once');
+  }
+
+  { // The silent sound that makes a phone look again: a moment after each number, never while the page is away, and no one's pause button.
+    const asked = [], second = { state: 'suspended', suspend() { asked.push('suspend'); this.state = 'suspended'; }, resume() { asked.push('resume'); this.state = 'running'; } };
+    const s = stage(Card, { second }), wait = () => new Promise((resolve) => setTimeout(resolve, 80));
+    s.enter(); assert.deepEqual(asked.splice(0), ['resume'], 'started by ENTER');
+    s.card.count(5); assert.equal(asked.length, 0); await wait(); assert.deepEqual(asked.splice(0), ['suspend', 'resume'], 'a number is looked at');
+    s.leave(); assert.deepEqual(asked.splice(0), ['suspend'], 'away, it stops');
+    second.state = 'running'; s.card.count(4); await wait(); assert.deepEqual(asked.splice(0), [], 'and nothing starts it'); second.state = 'suspended';
+    s.back(); s.tap(); assert.deepEqual(asked.splice(0), ['resume'], 'the tap starts it again');
+    assert.equal(s.calls.pause, 0);
+    done.push('a phone is made to look at each number, and is left alone while the page is away');
   }
 
   { // A browser with none of it, or one that refuses: the game is not troubled.
@@ -172,20 +179,15 @@ async function checks(Card) {
 const { Card } = await import('../src/card.js');
 for (const name of await checks(Card)) pass(name);
 
-// The files that ship are the ones in the module, small squares of 512.
-for (const [aircraft, src] of Object.entries(ART)) {
-  const data = Buffer.from(src.replace(/^data:image\/png;base64,/, ''), 'base64'), file = readFileSync(new URL(`../assets/card/${aircraft}.png`, import.meta.url));
-  assert(data.equals(file), `src/card-art.js holds what assets/card/${aircraft}.png does: python tools/card_art.py --write`);
-  assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [512, 512]); assert(data.length < 8192, `${aircraft} is ${data.length} bytes`);
-}
-assert(ART.typhoon !== ART.wyvern);
-pass('each picture is a PNG of 512 square and a few KB', Object.fromEntries(Object.keys(ART).map((k) => [k, ART[k].length])));
-
 // Spoiled a line at a time, the checks fail.
-const source = readFileSync(new URL('../src/card.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n').replace("'./card-art.js'", `'${new URL('../src/card-art.js', import.meta.url).href}'`);
+const source = readFileSync(new URL('../src/card.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const SPOILED = {
   'sets it again': ['type === this.type || ', ''],
-  'names every aircraft alike': ['artist: NAMES[type]', 'artist: NAMES.typhoon'],
+  'names every aircraft alike': ['artist: NAMES[this.type]', 'artist: NAMES.typhoon'],
+  'sends a number every frame': [' || number === this.number', ''],
+  'never has the phone look': ['setTimeout(() => this.look(), 60)', '0'],
+  'starts the silent sound while away': ['this.page.hidden || this.second.state', 'this.second.state'],
+  'leaves the silent sound on': ['if (gone && this.second)', 'if (false)'],
   'shows it before ENTER': ['!this.entered || type', 'type'],
   'lets a refusal through': ['ask()?.catch?.(() => {});', 'ask();'],
   'never suspends': ['quietly(() => context.suspend()); ', ''],
@@ -200,7 +202,7 @@ const SPOILED = {
   'comes back while a flight is paused': ['if (!now.running || now.tour) ', ''],
   'stays silent after the tap': ["if (this.context.state !== 'running') quietly(() => this.context.resume());", ''],
   'starts sound while away': ['|| this.page.hidden || !this.context', '|| !this.context'],
-  'stays deaf after a leaving never reported': ['    this.left = false;\n    if (this.context.state', '    if (this.context.state'],
+  'stays deaf after a leaving never reported': ['    this.left = false; this.wake();\n    if (this.context.state', '    if (this.context.state'],
   'listens to the press only': ["'pointerdown', 'pointerup', 'touchend', 'click', 'keydown'", "'pointerdown'"],
 };
 for (const [how, [was, now]] of Object.entries(SPOILED)) {

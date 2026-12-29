@@ -8,28 +8,8 @@ taken while the game is in front, and takes it away when it is not. **Nothing is
 
 ## What it shows
 
-**Nine dots, three by three, in place of the picture of the aircraft that was built first.** The owner: "plane target icons are small for that space ... maybe make it a 9 dot matrix you can have like flash and do patterns ... change colours too
-... for locking for a lil celebration flash on a kill". Seen on the owner's phone the same day, on a page kept on the Home Screen: the picture does reach the island; iOS flips it at every change; eight changes a second mostly arrive, at fifteen it gives up;
-"ab stuff works better than like snaking around as middle ones can miss". So **a pattern is two pictures that change places, never a run of them, and either one alone says what is happening**.
-
-| State | Stays | Changes places with | Colour |
-|---|---|---|---|
-| Flying, paused, tour, start | 010 111 010 | nothing | #bdf6d4 |
-| Seeker on | 101 000 101 | 010 101 010 | #e6eef2 |
-| Locked | 111 111 111 | 101 000 101 | #ff4b45 |
-| Missile away | 010 010 010 | 000 010 010 | #e6eef2 |
-| Kill | 101 010 101 | 111 111 111 | #3dff8f |
-
-The patterns and colours are the agent's choice and open. Dots that are off are #1d2329 on black. In a 512 px square the dots are 66 in radius at 84, 256 and 428, which keeps the corner ones inside the rounding iOS gives the picture.
-
-- **On a new state:** the two change places eight times a second for a second and a half, then the first stays, still, until the next state. Nothing is sent while nothing changes.
-- **Which state:** a kill of the player's own, by any weapon, for four seconds from the hit; else a seeker missile of the player's in the air; else locked; else seeker on; else flying. A target lost another way is not a kill. A state has to last a quarter of a second
-  before it is sent, and one that comes back within three seconds of being shown goes straight to its still picture, so that a lock that comes and goes does not flicker. A kill is always shown at once and always flashes.
-- Title RANGE and the aircraft's name, as built. No position or length, and no next or previous.
-- **Sending:** WebKit looks at the picture by itself only every five seconds. Suspending and resuming a second, silent audio context, connected to nothing, makes it look at once; do that about 60 ms after each picture is set, since one still being read goes out as no picture.
-  Every picture is made and decoded while loading (nine small PNGs, `data:` addresses), and `MediaMetadata` is the only thing made in flight. The working page is `out/2026-12-29-island/dots/index.html` in the main folder of the project.
-- The second context is made only on a touch device with a media session, while loading like the first; its stopping is no one's button; it is suspended with the first when the page is left and started again with it. If it cannot be made, the still pictures are set and nothing flashes.
-- Timing follows the clock of the page and not the frames, but must cost no frame: measure one second of flashing against one second without on the phone level.
+**The seconds until the missile hits, and nothing else.** The owner, after trying aircraft pictures, dots and a countdown on a phone: "let's do seconds to impact and leave this". One white numeral on black, 9 at the most, counted from the missile's real flight; plain black the rest of the time (the agent's choice, open).
+Title RANGE and the aircraft's name. iOS flips the picture at every change and takes about eight changes a second; WebKit looks at it by itself only every five seconds, so a second, silent audio context is stopped and started 60 ms after each number, on touch devices only.
 
 ## Gone when the game is left
 

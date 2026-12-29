@@ -1,7 +1,7 @@
-// The card for the game's sound in the built release, on an emulated phone: the picture and name after ENTER, the picture under
+// The card for the game's sound in the built release, on an emulated phone: the name after ENTER, the seconds until a real missile hits, the pictures under
 // the page's own policy, the sound stopped while the page is away and heard again after it, and the card's pause button. The
 // page is hidden by the browser itself, with another tab brought to the front, and the browser lets sound start only after a tap.
-//   node tools/release.mjs && node tools/qa_card.mjs --out DIR [--site dist/site] [--break suspend]
+//   node tools/release.mjs && node tools/qa_card.mjs --out DIR [--site dist/site] [--break suspend] [--only missile]
 // `--break suspend` serves a copy that never suspends its sound: the leaving checks must fail.
 // Browser job. DIR/pictures.png has each picture at 512 px and at 60 px, to be looked at. What only a phone can show is not here:
 // that the picture stands in the island, and that the card goes when the game is left.
@@ -26,7 +26,7 @@ if (broken) {
 // Written down from the start: every sound context, what is asked of it, and anything the page's policy turns away.
 const BEFORE = `(()=>{const made=window.__contexts=[],asked=window.__asked=[];window.__refused=[];
   addEventListener('securitypolicyviolation',(e)=>__refused.push(e.violatedDirective+' '+String(e.blockedURI).slice(0,60)));
-  const Context=window.AudioContext;window.AudioContext=class extends Context{constructor(...a){super(...a);made.push(this)}suspend(){asked.push('suspend');return super.suspend()}resume(){asked.push('resume');return super.resume()}}})()`;
+  const Context=window.AudioContext;window.AudioContext=class extends Context{constructor(...a){super(...a);made.push(this)}suspend(){if(this===made.at(-1))asked.push('suspend');return super.suspend()}resume(){if(this===made.at(-1))asked.push('resume');return super.resume()}}})()`;
 const READY = "document.body.classList.contains('ready')&&!!window.range";
 const SOUND = '__contexts.at(-1)?.state';
 const CARD = "(()=>{const m=navigator.mediaSession.metadata;return m&&{title:m.title,artist:m.artist,artwork:m.artwork.map((a)=>({head:a.src.slice(0,22),length:a.src.length,sizes:a.sizes,type:a.type}))}})()";
@@ -66,18 +66,20 @@ async function leave(name, alone) {
 }
 
 try {
+  const whole = flag('--only') !== 'missile';
   // Left while the game is still loading, once its sound context has been made.
   await g.until('__contexts.length>0', 120);
   const early = await g.run('({ready:!!window.range,contexts:__contexts.length})');
-  await leave('while loading', false);
-  check('it was left before the game was ready', !early.ready, early);
+  if (whole) await leave('while loading', false);
+  check('it was asked before the game was ready', !early.ready, early);
   check('the game loads and can be entered', await g.until(`${READY}&&!document.getElementById('start').disabled`, 300));
   check('before ENTER the card is empty and no sound runs', await g.run(`navigator.mediaSession.metadata===null&&${SOUND}==='suspended'`));
-  await leave('at the start screen', false);
+  if (whole) await leave('at the start screen', false);
 
   await tap('start'); await sleep(1500);
   const first = await g.run(CARD);
-  check('after ENTER the card has the picture of the Typhoon and its name', first?.title === 'RANGE' && first.artist === 'Eurofighter Typhoon' && first.artwork.length === 1 && first.artwork[0].head === 'data:image/png;base64,' && first.artwork[0].sizes === '512x512' && first.artwork[0].type === 'image/png', first);
+  check('after ENTER the card has its plain picture and the name of the Typhoon', first?.title === 'RANGE' && first.artist === 'Eurofighter Typhoon' && first.artwork.length === 1 && first.artwork[0].head === 'data:image/png;base64,' && first.artwork[0].sizes === '512x512' && first.artwork[0].type === 'image/png', first);
+  if (whole) {
   let h = await heard(); check('after ENTER the game is heard', audible(h), h);
 
   // In flight.
@@ -120,14 +122,20 @@ try {
   await tap('start'); h = await heard(); check('ENTER again flies with sound', audible(h), h);
   check('the card was not set again', JSON.stringify(await g.run(CARD)) === JSON.stringify(first));
 
-  // Each aircraft. This page flies the Typhoon alone, so the other is put on the card through the module.
-  const pictures = [];
-  for (const type of ['typhoon', 'wyvern']) {
-    await g.run(`range.card.show('${type}')`);
-    const card = await g.run(CARD), drawn = await g.run(`(async()=>{const i=new Image();i.src=navigator.mediaSession.metadata.artwork[0].src;await i.decode();return[i.naturalWidth,i.naturalHeight]})()`).catch((e) => String(e));
-    check(`${type}: its name is on the card and its picture loads under the page's policy`, card?.artist === (type === 'typhoon' ? 'Eurofighter Typhoon' : 'Westland Wyvern') && drawn[0] === 512 && drawn[1] === 512, { artist: card?.artist, drawn });
-    pictures.push(await g.run('navigator.mediaSession.metadata.artwork[0].src'));
   }
+
+  // A real missile, let go behind a real target, with every change of the card written down until some time after the hit.
+  const seen = await g.run(`(async()=>{const e=range.engagement,f=range.flight,t=e.airTargets.filter((x)=>!x.destroyed).sort((a,b)=>b.position.y-a.position.y)[0],on=t.velocity.clone().normalize();
+    f.position.copy(t.position).addScaledVector(on,-2600);f.velocity.copy(on).multiplyScalar(240);f.attitude.setFromUnitVectors(on.clone().set(0,0,-1),on);f.onGround=false;await new Promise((r)=>setTimeout(r,150));f.onGround=false;
+    Object.assign(e.seeker,{enabled:true,warm:1,locked:true,target:t});const went=e.launch(f),list=[],start=performance.now();let last='',hit=0;
+    while(performance.now()-start<14000&&(!hit||performance.now()-hit<1500)){const n=range.card.number,src=navigator.mediaSession.metadata.artwork[0].src;
+      if(src!==last){last=src;list.push([n,Math.round(performance.now()-start),src===range.card.pictures[n]])}if(!hit&&range.effects.lastMunition?.strike?.target===t)hit=performance.now();await new Promise((r)=>setTimeout(r,20))}
+    return{went,at:t.name,hit:hit&&Math.round(hit-start),list,silent:range.card.second?.state}})()`);
+  const shown = seen.list.map((x) => x[0]).filter(Boolean), one = seen.list.find((x) => x[0] === 1);
+  check('a missile that hits is counted down to 1, each second once, and the card is plain again', seen.went && seen.hit > 0 && shown.length >= 3 && shown.every((n, k) => n === shown[0] - k) && shown.at(-1) === 1
+    && seen.list.at(-1)[0] === 0 && seen.list.every((x) => x[2]), seen);
+  check('1 comes about a second before the hit', !!one && Math.abs(seen.hit - one[1] - 1150) < 350, one && seen.hit - one[1]);
+  const pictures = await g.run('range.card.pictures.filter((x,n)=>[0,1,4,8].includes(n))');
   const sheet = await g.run(`(async()=>{const list=${JSON.stringify(pictures)},c=document.createElement('canvas');c.width=680;c.height=540*list.length;const k=c.getContext('2d');k.fillStyle='#000';k.fillRect(0,0,c.width,c.height);k.imageSmoothingQuality='high';for(const[n,src]of list.entries()){const i=new Image();i.src=src;await i.decode();k.drawImage(i,14,n*540+14,512,512);const small=await createImageBitmap(i,{resizeWidth:60,resizeHeight:60,resizeQuality:'high'});k.save();k.beginPath();k.roundRect(570,n*540+240,60,60,13);k.clip();k.drawImage(small,570,n*540+240);k.restore()}return c.toDataURL('image/png')})()`);
   writeFileSync(path.join(out, 'pictures.png'), Buffer.from(sheet.split(',')[1], 'base64'));
 
