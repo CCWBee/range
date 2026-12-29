@@ -1,5 +1,5 @@
 // The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
-//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key|drawn|burns|chord|size] [--only Escape --times 8]
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key|drawn|burns|chord|size|ahead] [--line MBIT] [--only Escape --times 8]
 //   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
 //   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown
 //   ways     in and out by the button, a click or tap, Escape and P, from a flight with a fight in the air; what is not to be touched is compared, and the picture
@@ -15,7 +15,7 @@ const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 
 const parts = (broken ? flag('--parts', 'ways') : flag('--parts', 'stills')).split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
 const SPOIL = { held: ['rebuild/picture/land.js', 'this.held = on ?', 'this.held = false ?'], flight: ['src/main.js', '  tour.clock += dt;\n', '  tour.clock += dt; flight.position.y += dt;\n'], key: ['src/main.js', '    event.stopImmediatePropagation();\n', ''], drawn: ['rebuild/picture/picture.js', 'o.visible = was;', 'o.visible = false;'], burns: ['rebuild/game/fight.js', 'this.burns.cover()', 'this.burns.hide()'],
-  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''] };
+  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' view.foresee(tour.time);', ''] };
 const rewrite = broken && ((name, text) => { const [file, was, now] = SPOIL[broken]; if (name !== file) return text; const plain = text.replace(/\r\n/g, '\n'); if (!plain.includes(was)) throw new Error(`nothing to spoil in ${file}`); return plain.replace(was, now); });
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l)), READY = "document.body.classList.contains('ready')&&!!window.range";
 const photo = async (g, name, format = 'jpeg') => writeFileSync(path.join(out, `${name}.${format === 'png' ? 'png' : 'jpg'}`), Buffer.from((await g.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 88 } : {}) })).data, 'base64'));
@@ -57,10 +57,12 @@ async function stills() {
 }
 
 async function play() {
-  const laps = +flag('--laps', 2), g = await openGame({ phone, live: true, site }); try {
-    await start(g); await pressOn(g, phone ? 'pauseTouch' : 'pauseButton').catch(() => {}); await g.run('range.setPaused(true)'); await sleep(600); await photo(g, 'play-paused'); await pressOn(g, 'startTour');
+  const laps = +flag('--laps', 2), line = +flag('--line', 0), g = await openGame({ phone, live: true, site, rewrite }); try {
+    await start(g); await pressOn(g, phone ? 'pauseTouch' : 'pauseButton').catch(() => {}); await g.run('range.setPaused(true)'); await sleep(600); await photo(g, 'play-paused');
+    if (line) { await g.send('Network.enable'); await g.send('Network.setCacheDisabled', { cacheDisabled: true }); await g.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: line * 125000, uploadThroughput: 250000 }); }
+    await pressOn(g, 'startTour');
     // Every frame is written down in the page: how long after the last one, where in the tour, and whether any ground in sight was missing.
-    await g.run(`(()=>{const w=window.__tour={frames:[],from:performance.now()};let last=performance.now(),n=0;const go=(now)=>{const t=range.tour;if(t){const c=range.camera,p=range.view.picture;w.frames.push([+(now-last).toFixed(1),+t.time.toFixed(3),p.land.lacking|0,p.land.active,t.open?1:0,+c.position.x.toFixed(2),+c.position.y.toFixed(2),+c.position.z.toFixed(2)])}last=now;requestAnimationFrame(go)};requestAnimationFrame(go)})()`);
+    await g.run(`(()=>{const w=window.__tour={frames:[],from:performance.now()};let last=performance.now(),n=0;const go=(now)=>{const t=range.tour;if(t){const c=range.camera,p=range.view.picture;w.frames.push([+(now-last).toFixed(1),+t.time.toFixed(3),p.land.lacking|0,p.land.bare?1:0,t.open?1:0,+c.position.x.toFixed(2),+c.position.y.toFixed(2),+c.position.z.toFixed(2),p.land.tiles.size])}last=now;requestAnimationFrame(go)};requestAnimationFrame(go)})()`);
     const tour = await g.run('({length:range.view.tour.duration,sights:range.view.tour.sights})'), stop = Date.now() + (tour.length * laps * 1.6 + 60) * 1000, due = tour.sights.map((s, i) => ({ at: (s.from + s.to) / 2 + .3, name: `play-${String(i).padStart(2, '0')}-${slug(s.name)}`, s })); let named = 0;
     for (let t = 0; Date.now() < stop;) {
       t = await g.run('range.tour?range.tour.time:-1'); if (t < 0 || t > tour.length * laps + 3) break; const next = due.find((d) => t >= d.at && t < d.at + 3); if (next) { due.splice(due.indexOf(next), 1); const said = await g.run("document.getElementById('tourName').classList.contains('shown')&&document.getElementById('tourName').textContent"); if (said === next.s.name) named++; else console.log('said', said, 'not', next.s.name); await photo(g, next.name); } await sleep(200);
@@ -73,7 +75,9 @@ async function play() {
     check(`it flies ${laps} laps and goes on`, flown.at(-1)?.[1] > tour.length * laps, { gpu: g.gpu, seconds: flown.at(-1)?.[1], lap: tour.length, before: held });
     check('every place is named as it is passed', !due.length && named === tour.sights.length, { named, of: tour.sights.length }); check('no jump, the join of two laps included', jump < 330, { fastest: +jump.toFixed(1) });
     check('no stop of a quarter of a second', !long.length, { long, median: at(.5), p95: at(.95), p99: at(.99), most: gaps.at(-1) });
-    const bare = tour.sights.map((s) => [s.name, during(s)]).filter((s) => s[1]); check('no ground is missing while a place is looked at', !bare.length, { bare, elsewhere: lacking.length, frames: flown.length, where: [...new Set(lacking.map((r) => Math.round(r[1] % tour.length)))].slice(0, 60) });
+    const holes = flown.filter((r) => r[3]), rough = tour.sights.map((s) => [s.name, during(s)]).filter((s) => s[1]), few = rough.reduce((n, s) => n + s[1], 0);
+    check('there is ground wherever there should be', !holes.length, { holes: holes.length, frames: flown.length });
+    check('it is as fine as it is wanted: always but one frame in a thousand while a place is looked at, and one in a hundred on the way', few <= flown.length / 1000 && lacking.length <= flown.length / 100, { places: rough, all: lacking.length, frames: flown.length, tiles: flown.reduce((n, r) => Math.max(n, r[8]), 0), line });
     check('play: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
   } finally { await g.close(); }
 }

@@ -52,6 +52,12 @@ export class View {
   // The island without the aircraft and the fight, for the scenic flight; they are drawn again as they stand once it is over.
   alone(on) { this.fight.off = on; this.picture.apart(on); this.seen = null; this.same = 0; }
 
+  // Called each frame of the tour with the moment it has come to: the ground it will see in two seconds and in five is sent for now.
+  foresee(time) {
+    const eye = this.scout ||= this.camera.clone(); eye.aspect = this.camera.aspect; this.leap = this.leap === 2 ? 5 : 2;
+    this.tour.place(eye, time + this.leap); eye.updateMatrixWorld(true); this.picture.land.foresee(eye);
+  }
+
   // Whether all the ground in sight is drawn as finely as it is wanted.
   get whole() { return !this.picture.land.lacking; }
 

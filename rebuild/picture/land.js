@@ -197,23 +197,42 @@ export class Land {
     return { L, i, j, key, x, z, s, lo, hi, children: null };
   }
 
+  // How far a tile is, whether it is in sight, and whether its parts are wanted instead of it.
+  look(node, eye) {
+    const { L, i, j, x, z, s, lo, hi } = node;
+    const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), dy = Math.max(lo - eye.y, 0, eye.y - hi), d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
+    const seen = this.frustum.intersectsBox(this.box), split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
+    if (split && !node.children) {
+      node.children = [];
+      for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+        const child = this.node(L + 1, i * 2 + a, j * 2 + b);
+        if (child) node.children.push(child);
+      }
+    }
+    return { d, seen, split };
+  }
+
+  sight(camera) { this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix); }
+
+  // Where the eye is known to be going, what it will see there is fetched before it comes, a few at a time, so that the view it has now is not kept waiting.
+  foresee(camera) {
+    if (!this.root) return; const want = [], eye = camera.position; this.sight(camera);
+    const visit = (node) => {
+      const { d, seen, split } = this.look(node, eye); if (!seen) return; const tile = this.tiles.get(node.key);
+      if (tile) tile.used = this.frame; else if (!this.refused.waits(node.key)) want.push([node.key, node.s / d]);
+      if (split) for (const child of node.children) visit(child);
+    };
+    visit(this.root); want.sort((a, b) => b[1] - a[1]);
+    for (const [key] of want) { if (this.active >= 5) break; this.fetchTile(key); }
+  }
+
   // Which tiles this view wants, and which it can draw now. With `first` set only those in sight are fetched, so that the game can
   // be entered sooner; the ones behind the eye come after, all but the coarsest, which stand in for them.
   choose(eye) {
     const want = [], draw = []; let lacking = 0; this.waiting = 0;
     const visit = (node) => {
-      const { L, i, j, key, x, z, s, lo, hi } = node;
-      const dx = Math.max(x - eye.x, 0, eye.x - x - s), dz = Math.max(z - eye.z, 0, eye.z - z - s), dy = Math.max(lo - eye.y, 0, eye.y - hi), d = Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
-      this.box.min.set(x, lo - 12, z); this.box.max.set(x + s, hi + 14, z + s);
-      const seen = this.frustum.intersectsBox(this.box), tile = this.tiles.get(key);
-      const split = L < this.deepest && s / d > .5 / this.detail && (seen || d < this.round);
-      if (split && !node.children) {
-        node.children = [];
-        for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
-          const child = this.node(L + 1, i * 2 + a, j * 2 + b);
-          if (child) node.children.push(child);
-        }
-      }
+      const { L, key, s } = node, { d, seen, split } = this.look(node, eye), tile = this.tiles.get(key);
       // Nothing is held up for one that the server goes on refusing.
       if (seen && !tile?.mesh && !this.refused.lost(key)) lacking++;
       if (tile) { tile.used = this.frame; tile.seen = seen; }
@@ -233,7 +252,8 @@ export class Land {
       return true;
     };
     this.root ||= this.node(0, 0, 0);
-    if (this.root) visit(this.root); this.lacking = lacking;
+    // Bare is where there is not even a coarser tile to draw.
+    this.bare = !!this.root && !visit(this.root); this.lacking = lacking;
     want.sort((a, b) => b[1] - a[1]);
     return { want, draw };
   }
@@ -306,7 +326,7 @@ export class Land {
     (this.lastLens ||= new THREE.Matrix4()).copy(camera.projectionMatrix);
     (this.lastEye ||= new THREE.Vector3()).copy(camera.position);
     this.frame++;
-    this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix);
+    this.sight(camera);
     // What is in sight goes to the card first.
     for (let k = 0; k < uploads && this.ready.length; k++) this.finish(this.ready.splice(Math.max(0, this.ready.findIndex((r) => r.tile.seen)), 1)[0], renderer);
     const { want, draw } = this.choose(camera.position);

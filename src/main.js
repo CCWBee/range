@@ -260,7 +260,7 @@ function tourFrame(dt) {
   if (!tour.open && tour.waited > 0 && (view.whole || tour.waited > TOUR_WAIT)) { tour.open = true; $('tour').classList.add('open'); }
   if (tour.open) tour.time += dt; else tour.waited += dt;
   tour.clock += dt;
-  const { x, y, z } = camera.position; view.tour.place(camera, tour.time);
+  const { x, y, z } = camera.position; view.tour.place(camera, tour.time); view.foresee(tour.time);
   const name = tour.open ? view.tour.named(tour.time) : '';
   if (name !== tour.name) { tour.name = name; if (name) $('tourName').textContent = name; $('tourName').classList.toggle('shown', !!name); }
   const speed = dt > 0 && tour.open ? Math.min(250, Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z) / dt) : 0;
