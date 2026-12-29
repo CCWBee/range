@@ -1,9 +1,9 @@
 // The test version's recorder: how fast the game draws, what happens in a flight, and how the screen, the phone and the sound stand, sent a little
 // at a time to the address the page came from. Only the build for the test address carries it; nothing in the game knows it is there.
 //
-// It stands round three calls the shell makes to its view, `draw`, `still` and `changed`, and reads. It also hears the page's turns and the tilt
-// sensor's readings, of which it keeps the count and never what they said, and stands in front of the browser's screen lock to hear the answer. In
-// a frame it compares a few numbers and writes a few into places made beforehand; sums, text and sending are done between frames or when
+// It stands round three calls the shell makes to its view, `draw`, `still` and `changed`, and reads. It also hears the page's turns, stands round
+// the game's own ear for the tilt sensor, keeping the count of its readings and never what they said, and stands in front of the browser's screen
+// lock to hear the answer. In a frame it compares a few numbers and writes a few into places made beforehand; sums, text and sending are done between frames or when
 // something has changed. A record that cannot be sent waits, and in the end is thrown away.
 const TO = '/record', WINDOW = 5000, EVERY = 15000, ROWS = 12, EVENTS = 40, ERRORS = 5, TURNS = 12, TILTS = 12, KEEP = 240, LAST = 1500, SOON = 1800000, NOTE = 'range.playtest';
 // Tilt readings are counted by the second, this many seconds to an entry. A change of the screen is timed for this long after it, and only so many are timed at once.
@@ -53,7 +53,6 @@ export class Recorder {
     const hear = (on, type, to, capture = false) => { if (!on?.addEventListener) return; on.addEventListener(type, to, capture); this.undos.push(() => on.removeEventListener(type, to, capture)); };
     const turned = () => setTimeout(() => this.look(), 0);
     hear(page, 'resize', turned); hear(page, 'orientationchange', turned); hear(page.screen?.orientation, 'change', turned);
-    hear(page, 'deviceorientation', (event) => this.reading(event), true);
   }
   // The game asks for the lock and only it hears the answer, unless the answer is heard on the way.
   lockHeard(page) {
@@ -122,6 +121,10 @@ export class Recorder {
     this.held = { rounds: flight.rounds, bombs: flight.bombs, missiles: engagement.remaining, up: false, crashed: false, burst: 0, burstAt: 0 }; this.shown = -1; this.clear(); this.state = this.now();
     this.undos.push(() => { if (Object.hasOwn(view, 'draw')) delete view.draw; if (Object.hasOwn(view, 'still')) delete view.still; if (Object.hasOwn(view, 'changed')) delete view.changed; if (sizes && Object.hasOwn(sizes, 'work')) delete sizes.work; });
     const failed = (error) => { r.undo(); r.error(`recorder: ${error.message}`); };
+    // The tilt is counted as the game hears it, which it does from ENTER on. A second listener, added sooner, would be handed the reading a browser
+    // gives a newcomer, and the game's own would then wait for the phone to move.
+    const touch = range.touch, tilted = touch?.onOrientation;
+    if (tilted) { touch.onOrientation = function (event) { tilted.call(touch, event); try { r.reading(event); } catch (error) { failed(error); } }; this.undos.push(() => { touch.onOrientation = tilted; }); }
     view.draw = function (how) { const out = draw.call(view, how); try { r.frame(); } catch (error) { failed(error); } return out; };
     // A picture that is left on the screen, as in a pause, is not one that took that long. The screen may turn under it all the same.
     if (still) view.still = function (how) { const stays = still.call(view, how); if (stays) { r.shown = -1; try { r.look(); r.hear(); } catch (error) { failed(error); } } return stays; };

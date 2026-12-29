@@ -126,7 +126,8 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   await r.send(); assert.deepEqual([got[0].about.home, got[0].about.lock, got[0].about.screen], [true, true, [430, 932, 3]]); assert.deepEqual(got[0].turns.map(({ t: _, ...x }) => x), [{ inner: [430, 932], screen: [430, 932], insets: [59, 0, 34, 0], angle: 0 }], 'the screen at the start');
 
   // The game comes, holding its picture at 90 on an upright page.
-  const { range } = game(), picture = { turns: true, hold: 90, turn: 90 }, context = { ...heard(), state: 'suspended' }; Object.assign(range, { picture, audio: { context } });
+  const { range } = game(), picture = { turns: true, hold: 90, turn: 90 }, context = { ...heard(), state: 'suspended' }, felt = [], tilted = (event) => felt.push(event), touch = { onOrientation: tilted }; Object.assign(range, { picture, audio: { context }, touch });
+  assert.equal(page.listening() + orientation.listening(), 3, 'the page is heard for its turns, and no tilt is listened for ahead of the game');
   r.start(range, { gpu: 'Pretended chip' }); const { view } = range, fly = (n, ms = 16) => { for (let i = 0; i < n; i++) { t += ms; view.draw('how'); } };
   range.input.running = true; await r.send(); assert(!all('turns').some((x) => x.hold !== undefined), 'a change waits its second'); fly(70); await r.send(); assert.deepEqual([all('turns')[1].hold, all('turns')[1].turn, all('turns')[1].worst], [90, 90, 16]);
 
@@ -134,18 +135,18 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   Object.assign(page, { innerWidth: 932, innerHeight: 430 }); orientation.angle = 90; picture.turn = 0; fly(1, 420); Object.assign(insets, { paddingTop: '0px', paddingRight: '59px', paddingBottom: '21px', paddingLeft: '59px' }); fly(30); await r.send(); assert.equal(all('turns').length, 2);
   fly(40); await r.send(); const { t: _, ...turned } = all('turns')[2]; assert.deepEqual(turned, { inner: [932, 430], screen: [430, 932], insets: [0, 59, 21, 59], angle: 90, hold: 90, turn: 0, worst: 420 }); fly(70); await r.send(); assert.equal(all('turns').length, 3, 'nothing changed, nothing written');
   // In a pause nothing is drawn: a page turned by -90, and a hold that changes end for end, are still seen.
-  range.paused = true; orientation.angle = -90; picture.turn = 180; t += 100; view.still('stays'); picture.hold = 270; picture.turn = 0; t += 100; r.reading({ beta: 0, gamma: 50 }); t += 1100; view.still('stays'); await r.send();
+  range.paused = true; orientation.angle = -90; picture.turn = 180; t += 100; view.still('stays'); picture.hold = 270; picture.turn = 0; t += 100; touch.onOrientation({ beta: 0, gamma: 50 }); t += 1100; view.still('stays'); await r.send();
   assert.deepEqual(all('turns').slice(3).map((x) => [x.angle, x.hold, x.turn, x.worst]), [[270, 90, 180, undefined], [270, 270, 0, undefined]]); range.paused = false;
   // Before the next look is due the page's own word of a turn is enough.
   orientation.angle = 90; picture.turn = 180; page.say('resize'); await turn(); r.due(true); await r.send(); assert.deepEqual([all('turns').at(-1).angle, all('turns').at(-1).turn], [90, 180]);
   pass('the screen is written down at the start and at each change, with the longest picture in the second after', { turns: all('turns').length });
 
   // Fifty readings a second for five seconds, two seconds of none, three more of them and then four of none; what a reading said is nowhere.
-  r.hush(); await r.send(); const from = all('tilt').length, readings = (n) => { for (let i = 0; i < n; i++) { page.say('deviceorientation', { alpha: 12.345, beta: 41.117, gamma: -63.219 }); t += 20; } };
+  r.hush(); await r.send(); const from = all('tilt').length, readings = (n) => { for (let i = 0; i < n; i++) { touch.onOrientation({ alpha: 12.345, beta: 41.117, gamma: -63.219 }); t += 20; } };
   readings(250); t += 2000; readings(150); t += 4000; r.close(); r.hush(); await r.send();
   const counted = all('tilt').slice(from); assert.deepEqual(counted.map((x) => Object.keys(x).sort()), counted.map(() => ['gap', 'n', 't']));
   assert.deepEqual(counted.map((x) => [x.n, x.gap]), [[[50, 50, 50, 50, 50], 20], [[0, 0, 50, 50, 50], 2020], [[0, 0, 0, 0], 4020]]);
-  assert(!/41\.117|63\.219|12\.345/.test(JSON.stringify(got)), 'what the sensor said is not kept'); page.say('deviceorientation', { beta: null, gamma: null });
+  assert(!/41\.117|63\.219|12\.345/.test(JSON.stringify(got)), 'what the sensor said is not kept'); touch.onOrientation({ beta: null, gamma: null }); assert.equal(felt.length, 1 + 250 + 150 + 1, 'the game hears every reading');
   // Out of sight: the count is put down, its last second cut short, and the time away is no gap.
   r.hush(); await r.send(); const before = all('tilt').length; t += 60000; r.close(); readings(90); r.leave(); await turn(); assert.deepEqual(all('tilt').slice(before).map((x) => [x.n, x.gap]), [[[50, 40], 20]]);
   pass('the tilt is counted by the second, with the longest gap, and no reading is kept', { entries: counted.length });
@@ -158,7 +159,7 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   pass('the sound\'s states and the lock\'s answers are written down in a few words', { sound: events('sound'), lock: events('lock') });
 
   const s = joined(got.map((b, i) => ({ seq: b.seq, at: Date.now() + i, body: JSON.stringify(b) }))), made = pageOf(s); assert(made.includes('Run from the Home Screen, which has screen lock') && made.includes('The screen, at the start and at each change') && made.includes('Tilt readings') && made.includes('answered NotSupportedError') && made.includes('420 ms') && !/undefined|NaN|\[object/.test(made));
-  r.stop(); assert(!Object.hasOwn(orientation, 'lock') && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'still') && page.listening() + orientation.listening() + context.listening() === 0, 'the page is given back as it was'); const sent_ = got.length; r.reading({ beta: 1, gamma: 1 }); r.look(); r.close(); await r.send(); assert.equal(got.length, sent_);
+  r.stop(); assert(touch.onOrientation === tilted && !Object.hasOwn(orientation, 'lock') && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'still') && page.listening() + orientation.listening() + context.listening() === 0, 'the page is given back as it was'); const sent_ = got.length; r.reading({ beta: 1, gamma: 1 }); r.look(); r.close(); await r.send(); assert.equal(got.length, sent_);
   pass('the session page says what the phone did, and an ended recording gives the page back its own calls');
 }
 {
