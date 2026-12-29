@@ -30,7 +30,7 @@ const BEFORE = `(()=>{const made=window.__contexts=[],asked=window.__asked=[];wi
 const READY = "document.body.classList.contains('ready')&&!!window.range";
 const SOUND = '__contexts.at(-1)?.state';
 const CARD = "(()=>{const m=navigator.mediaSession.metadata;return m&&{title:m.title,artist:m.artist,artwork:m.artwork.map((a)=>({head:a.src.slice(0,22),length:a.src.length,sizes:a.sizes,type:a.type}))}})()";
-const SCREEN = "({state:__contexts.at(-1)?.state,paused:range.paused,tour:!!range.tour,running:range.input.running,seen:document.visibilityState,status:document.getElementById('status').innerText.split('\\n')[0]})";
+const SCREEN = "({state:__contexts.at(-1)?.state,paused:window.range?.paused,tour:!!window.range?.tour,running:window.range?.input.running,seen:document.visibilityState,status:document.getElementById('status').innerText.split('\\n')[0]})";
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
 
 const g = await openGame({ phone: true, live: true, site, at: '/mobile.html', wait: false, size: { width: 844, height: 390, dsf: 2 }, before: BEFORE, flags: ['--autoplay-policy=document-user-activation-required'] });
@@ -66,7 +66,8 @@ async function leave(name, alone) {
 }
 
 try {
-  // Left while the game is still loading.
+  // Left while the game is still loading, once its sound context has been made.
+  await g.until('__contexts.length>0', 120);
   const early = await g.run('({ready:!!window.range,contexts:__contexts.length})');
   await leave('while loading', false);
   check('it was left before the game was ready', !early.ready, early);
