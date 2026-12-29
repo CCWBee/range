@@ -120,13 +120,14 @@ export const stage = {
     return this.turns && this.quarter ? boxToPicture(this.quarter, box, this.W, this.H) : box;
   },
 
-  // The way up, from a reading taken while the hold may move. The other hold is taken when the way up is nearer it by a clear
-  // margin, so that a phone lying flat or held upright keeps what it has. True when the hold changed.
-  settle(up, now = performance.now()) {
+  // The way up, from a reading taken while the hold may move. The other hold is taken when the phone has turned from `level`, the
+  // way up the player has as level, to near end for end of it: with the hold's own level, when it is nearer the other hold by a
+  // clear margin. A phone lying flat or held upright keeps what it has. True when the hold changed.
+  settle(up, now = performance.now(), level = this.held) {
     if (!this.turns) return false;
     this.read = true; this.up = wayUp(up);
     const other = (this.held + 180) % 360;
-    if (this.up === null || apart(this.up, other) > NEARER) return false;
+    if (this.up === null || apart(this.up, level + 180) > NEARER) return false;
     this.held = other;
     this.measure(now);
     return true;

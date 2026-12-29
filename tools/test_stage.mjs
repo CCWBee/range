@@ -163,7 +163,7 @@ try {
   {
     // A page looked at first while it was turning gives the screen the wrong two holds. They are changed once the angle and the
     // shape have gone against them for 2 s without a break, the hold going to the member nearer the last reading.
-    for (const [angle, W, H, then, hold] of [[0, 932, 430, 90, 90], [0, 932, 430, 270, 270], [90, 430, 932, 0, 90]]) {
+    for (const [angle, W, H, then, hold] of [[0, 932, 430, 90, 90], [0, 932, 430, 270, 270], [90, 430, 932, 0, 90], [90, 430, 932, 0, 270]]) {
       page(angle, W, H); stage.allow();
       assert.equal(stage.hold % 180, 0, 'taken for a screen wide at angle 0');
       if (then) { wide(then); stage.measure(1000); assert.equal(stage.turn, 0, 'a wide page is drawn straight meanwhile'); } else { upright(0); stage.measure(1000); }

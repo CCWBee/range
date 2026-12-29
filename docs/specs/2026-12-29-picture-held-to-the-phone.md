@@ -46,7 +46,7 @@ With W, H the page's size, a page point (px, py) is this picture point:
 Exports: a pure part (`sideOf(angle, wide)`, `turnOf`, `toPicture`, `boxToPicture`), and the one `stage`
 object: `width`, `height`, `turn`, `hold`, `turns` (whether it may turn at all, false until `stage.allow()`),
 `measure()`, `point(event)`, `box(element)` (a `{left, top, right, bottom, width, height}` in the picture),
-`settle(up)` (below) and `onchange`. While `turns` is false every answer is the plain window's, with no
+`settle(up, now, level)` (below) and `onchange`. While `turns` is false every answer is the plain window's, with no
 style written. No garbage per frame: `measure()` runs once a frame and must not allocate when nothing changed.
 
 `measure()` applies what it finds: on `body`, `width`, `height`, `transform-origin: 0 0` and the transform
@@ -69,21 +69,24 @@ if there is one). Nothing else changes them.
   is a reading it follows a wide page whose angle and shape agree, and keeps what it has on an upright one. The
   loading and start screens are therefore drawn sideways on an upright phone, which itself tells the player
   to turn it. `#rotate`, its words and its styles go from the rebuilt page. The older page keeps its own.
-- **The first reading, and any reading when there is no tilt frame** (after RECENTRE, or a new sortie):
+- **The first reading, and any reading when there is no tilt frame** (after RECENTRE, or ENTER):
   `settle(up)` takes the hold nearest the way up is, before the frame is captured. `up` is the vector
   `upFromOrientation` gives; the angle is `atan2(up.x, up.y)`. It only ever chooses between the two. If its part in the plane of the screen is
   under 0.35 (a phone lying flat) the hold stays. It also stays unless the other hold is nearer by a clear
-  margin: up must be within 60 degrees of it.
+  margin: up must be within 60 degrees of end for end from level.
+- **Level** is the hold's, unless RECENTRE was pressed: then it is the pose it was pressed at, until ENTER.
 - **Paused, on the start screen, or in the tour:** the same `settle` runs on each reading, so a phone turned
   end for end is answered.
-- **Flying:** the hold does not move, whatever the page does. One exception: up within 45 degrees of the other
-  hold for 1.5 s without a break is a phone turned end for end, not a bank. Then take the other hold.
+- **Flying:** the hold does not move, whatever the page does. One exception: up within 45 degrees of end for end from
+  level for 1.5 s without a break is a phone turned end for end, not a bank. Then take the other hold.
 - The tilt frame follows the **hold**, never the page. A frame retaken because the hold changed takes level from the new
-  hold and keeps the old frame's neutral pitch: only roll belongs to the hold. `calibrate`'s angle for a flat phone is the hold.
+  hold and keeps the old frame's neutral pitch: only roll belongs to the hold. A level set by RECENTRE is turned by as much as
+  the hold was. `calibrate`'s angle for a flat phone is the hold.
+- A new sortie from a stop screen keeps the tilt frame. ENTER takes a new one.
 - **No frame from a phone not yet turned.** While there is no frame, a way up more than 45 degrees from the hold is waited
   out. RECENTRE takes the pose as it is. A phone that was waited for, or is under a picture drawn sideways, takes level from
-  the hold, and its neutral pitch again, once, when the lean has kept within 4 degrees for .5 s or the wheels leave the
-  ground, whichever is first. The neutral is moved there at 20 degrees a second.
+  the hold, and its neutral pitch again, once, when the lean has kept within 4 degrees for .5 s of flight, in readings no
+  more than .25 s apart, or the wheels leave the ground, whichever is first. The neutral is moved there at 20 degrees a second.
 - After 2 s of flying without a frame for that reason the hint line says `Turn the phone to match the picture, or press
   RECENTRE.`, until a frame is taken.
 - Turning the page upright no longer pauses the flight. `pauseIfPortrait` and the portrait listener act only
@@ -121,7 +124,7 @@ root and the body): iOS stops sending the tilt while a page scrolls.
 - `tools/hold_sweep.mjs` drives the real `stage` and `Touch` from a pretended phone through every order and gap of a turn:
   after each step and every frame the hold is one of the screen's two, the turn is odd exactly when the page is not the
   picture's shape, no frame is lost in flight and the picture's up on the device moves only with the hold; at rest roll and
-  pitch read level. `node tools/hold_sweep.mjs <folder>` runs it over the sources in another folder.
+  pitch read level. Scripted plays add a crash and another go, RECENTRE, a second sortie and readings that stop. `node tools/hold_sweep.mjs <folder>` runs it over the sources in another folder.
 - `tools/test_stage.mjs`, chained from `tools/test_flight.mjs`: the table above for all four turns, there and back;
   both pages (upright, wide) on both holds; the late size both ways round; two holds taken wrong; nothing written and
   nothing moved while `turns` is false; `settle` for a flat phone, a phone the other way, and a bank to 100 degrees in

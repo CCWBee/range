@@ -530,6 +530,8 @@ function onPhone(run, { turns = true } = {}) {
 // The reading of a phone whose way up makes this angle in the plane of the screen: 90 is its top edge to the left, 270 to the right.
 const reading = (angle, inPlane = .8) => ({ beta: Math.asin(inPlane * Math.cos(angle * DEG)) / DEG, gamma: Math.atan2(-inPlane * Math.sin(angle * DEG), Math.sqrt(1 - inPlane * inPlane)) / DEG });
 const fly = (t, f, frames) => { for (let i = 0; i < frames; i++) t.update(.1, f); };
+// Flying with the readings still coming, as a phone sends them.
+const sent = (t, f, frames, inPlane = .8) => { for (let i = 0; i < frames; i++) { t.onOrientation(reading(90, inPlane)); fly(t, f, 1); } };
 const rolled = (t, angle) => { t.onOrientation(reading(angle)); return Math.abs(tiltFromUp(t.sample, t.frame).roll); };
 
 onPhone(({ t, f, turnPage, pauses }) => {
@@ -602,12 +604,12 @@ onPhone(({ t, f }) => {
   assert.equal(t.frame, kept, 'and a reading that keeps the hold keeps the frame');
   t.input.paused = false; t.recentre(); t.onOrientation(reading(270));
   assert.equal(stage.hold, 270, 'after RECENTRE the way up is read again');
-  t.reset();
-  assert.equal(t.frame, null, 'a new sortie takes a new frame');
-  t.onOrientation(reading(90));
-  assert.equal(stage.hold, 90);
+  const flown = t.frame; t.reset();
+  assert.equal(t.frame, flown, 'a new sortie from a stop screen keeps the frame');
   // On the start screen, as when paused.
-  t.input.running = false; t.onOrientation(reading(270));
+  t.input.running = false; t.onOrientation(reading(90));
+  assert.equal(stage.hold, 90);
+  t.onOrientation(reading(270));
   assert.equal(stage.hold, 270);
   pass('the hold follows the way up while nothing is flying, and the frame goes with the hold');
 });
@@ -659,7 +661,7 @@ onPhone(({ t, f, turnPage }) => {
   const enter = (refused) => {
     let answer;
     screen.orientation.lock = () => ({ catch(refuse) { if (refused) refuse(); else answer = refuse; } });
-    turnPage(0); t.active = false; t.enter(); t.reset(); t.onOrientation(reading(90)); fly(t, f, 8); turnPage(90); fly(t, f, 1);
+    turnPage(0); t.active = false; t.enter(); sent(t, f, 8); turnPage(90); fly(t, f, 1);
     return answer;
   };
   const refuse = enter(false);
@@ -677,9 +679,10 @@ onPhone(({ t, f, turnPage }) => {
   const said = () => t.hint(f, {}, false).text, note = 'PORTRAIT LOCK STOPS THE SCREEN TURNING';
   turnPage(0); t.onOrientation(reading(0)); fly(t, f, 3);
   turnPage(90); fly(t, f, 1); assert.notEqual(said(), note, 'turned before there is a frame');
-  t.reset(); turnPage(0); t.onOrientation(reading(50)); fly(t, f, 1);
+  turnPage(0); t.active = false; t.enter(); t.onOrientation(reading(50)); fly(t, f, 1);
+  const settled = () => sent(t, f, 8);
   turnPage(90); fly(t, f, 1); assert.notEqual(said(), note, 'turned just after the frame was taken, as the phone still came round');
-  fly(t, f, 8); turnPage(0); fly(t, f, 1);
+  sent(t, f, 8); turnPage(0); fly(t, f, 1);
   assert.equal(said(), note, "and a turn after that is the lock's");
   pass('turning the phone to the start picture does not use up the portrait lock note');
 });
@@ -692,16 +695,22 @@ onPhone(({ t, f, turnPage }) => {
   assert(near(t.frame.neutralPitch, lean(.4)));
   const frame = t.frame;
   // Still moving: nothing is taken.
-  for (const inPlane of [.6, .7, .8]) { t.onOrientation(reading(90, inPlane)); fly(t, f, 2); }
+  for (const inPlane of [.6, .7, .8]) sent(t, f, 2, inPlane);
   assert(near(t.frame.neutralPitch, lean(.4)), 'a lean that is changing is not taken');
-  fly(t, f, 4);
+  fly(t, f, 30);
+  assert(near(t.frame.neutralPitch, lean(.4)), 'nor is a phone that says nothing');
+  t.input.paused = true; sent(t, f, 30); t.input.paused = false;
+  assert(near(t.frame.neutralPitch, lean(.4)), 'nor one that is still while the flight is paused');
+  sent(t, f, 4);
+  assert(near(t.frame.neutralPitch, lean(.4)), 'and the count starts again after the pause');
+  sent(t, f, 2);
   const first = t.frame.neutralPitch;
   assert(first < lean(.4) && first > lean(.8), 'it is eased to, not jumped to');
-  fly(t, f, 30);
+  sent(t, f, 30);
   assert(near(t.frame.neutralPitch, lean(.8)), 'the lean kept for half a second is the neutral');
   assert.equal(t.frame, frame, 'in the same frame');
   // Once: a later stillness moves nothing.
-  t.onOrientation(reading(90, .6)); fly(t, f, 30);
+  sent(t, f, 30, .6);
   assert(near(t.frame.neutralPitch, lean(.8)));
   // The wheels leaving the ground takes it sooner.
   t.recentre(); t.onOrientation(reading(90, .4)); fly(t, f, 1);
@@ -723,6 +732,10 @@ onPhone(({ t, f, turnPage }) => {
   assert.notEqual(said(), ask, 'gone once there is a frame');
   // With no reading at all there is no frame either, and that is another matter.
   t.recentre(); t.sensors = false; t.sample = null; fly(t, f, 30); assert.notEqual(said(), ask);
+  // The next sortie counts its own 2 s.
+  t.sensors = true; turnPage(0); t.recentre(); t.onOrientation(reading(0)); fly(t, f, 21); assert.equal(said(), ask);
+  t.reset(); fly(t, f, 19); assert.notEqual(said(), ask, 'not carried from the last sortie');
+  fly(t, f, 2); assert.equal(said(), ask);
   pass('a phone that does not come round to the picture is asked to, after 2 s of flight');
 });
 

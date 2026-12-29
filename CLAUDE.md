@@ -194,7 +194,8 @@ no pill labels, no decorative dots, no emoji icons.
   need a secure context) turn the phone between its two landscapes and check the aircraft stays level
   without RECENTRE.
 - On the rebuilt page the picture is held to the phone (`src/stage.js`): the hold is one of the screen's two landscapes, and a turned page moves neither it nor
-  the tilt frame; in flight only a phone turned end for end does. `tools/hold_sweep.mjs` (run by `test_stage.mjs` and `test_touch.mjs`) takes every order a turn arrives in.
+  the tilt frame; in flight only a phone turned end for end from level does, level being the hold's unless RECENTRE was pressed at another. A new sortie from a stop screen keeps
+  the frame; ENTER takes a new one. `tools/hold_sweep.mjs` (run by `test_stage.mjs` and `test_touch.mjs`) takes every order a turn arrives in, then plays what an order cannot say.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
