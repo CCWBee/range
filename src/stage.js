@@ -4,15 +4,17 @@
 //
 // Angles are degrees, 0, 90, 180 or 270, in the sense of screen.orientation.angle: 90 is the phone turned anticlockwise, its
 // top edge to the player's left. `hold` is the angle the picture is fixed to, `turn` how far it is turned clockwise within the page.
+//
+// A screen has one shape at angle 0: a phone is upright there, some tablets are wide. That shape settles the only two holds that
+// make the picture wider than high, 90 and 270 or 0 and 180, and `hold` is always one of the two.
 
-const LATE = 300;    // ms a new angle may wait for its new size, or a new size for its angle
-const RESHAPED = 2000; // ms a page a quarter from the hold stays so before it is taken for a screen of another shape
+const RESHAPED = 2000; // ms the angle and the shape disagree with the two holds, without a break, before the two are taken to be wrong
 const FLAT = .35;    // less of the way up than this in the plane of the screen says nothing about it
 const NEARER = 60;   // the way up is within this many degrees of the other hold before that one is taken
 
 export const turnOf = (hold, page) => (hold - page + 360) % 360;
-// The two holds that make the picture wider than high on a page of this angle and shape.
-export const holds = (page, wide) => (wide ? [page, (page + 180) % 360] : [(page + 90) % 360, (page + 270) % 360]);
+// The first of the two holds that a page of this angle and shape belongs to: 90 on a phone, 0 on a screen wide at angle 0.
+export const sideOf = (angle, wide) => (angle + (wide ? 0 : 90)) % 180;
 // The degrees between two angles, the short way round.
 export const apart = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 // The angle the way up makes in the plane of the screen; null on a phone lying too flat to say.
@@ -43,8 +45,10 @@ export const stage = {
   // Whether the picture may turn at all, and what to tell when it has changed its size or its turn.
   turns: false,
   onchange: null,
-  // What was last put on the page: its size, its angle and the turn. `read` once the phone has said which way up it is.
-  W: 0, H: 0, angle: 0, quarter: 0, held: 0, read: false, late: -1, listening: false, flown: false,
+  // What was last put on the page: its size, the page angle it was drawn for and the turn. `side` is the first of the screen's two
+  // holds, `agreed` the last page angle that went with them, `against` since when the page has not. `read` once there has been a
+  // reading, and `up` is what the last one said.
+  W: 0, H: 0, angle: 0, quarter: 0, held: 0, side: -1, agreed: 0, against: -1, read: false, up: null, listening: false,
 
   get width() { return !this.turns ? window.innerWidth : this.quarter % 180 ? this.H : this.W; },
   get height() { return !this.turns ? window.innerHeight : this.quarter % 180 ? this.W : this.H; },
@@ -54,7 +58,7 @@ export const stage = {
 
   allow() {
     this.turns = true;
-    Object.assign(this, { W: 0, H: 0, angle: 0, quarter: 0, held: 0, read: false, late: -1, flown: false });
+    Object.assign(this, { W: 0, H: 0, angle: 0, quarter: 0, held: 0, side: -1, agreed: 0, against: -1, read: false, up: null });
     if (!this.listening) {
       // Its own listeners, so that a page turned while the game is still loading is followed.
       this.listening = true;
@@ -73,23 +77,26 @@ export const stage = {
     if (this.W && (window.visualViewport?.scale ?? 1) >= 1.01) return false;
     const W = window.innerWidth, H = window.innerHeight;
     if (!(W > 0 && H > 0)) return false;
-    const angle = pageAngle(), wide = W > H;
-    // Until the phone has said which way up it is, the hold goes with the page: a wide page is right as it stands, and on an
-    // upright one the picture is drawn sideways, which asks for the phone to be turned. A phone that never says (the question
-    // refused, no sensor) and has flown keeps on an upright page the hold it flew with, and follows a wide page only to the
-    // hold's other end: a quarter from the hold, the page's angle or its size has yet to come.
-    const follows = !this.read && (!this.flown || (wide && apart(angle, this.held) !== 90));
-    let held = !follows ? this.held : wide ? angle : (angle + 90) % 360, quarter = turnOf(held, angle);
-    if ((quarter % 180 === 0) === wide) this.late = -1;
-    else {
-      // The angle and the shape disagree, since one of the two may still be on its way. The shape alone says whether the turn
-      // is odd or even, so the last answer stands only while it agrees with the shape. It is the drawing that goes by the
-      // shape: the hold is kept, for when the two agree again.
-      if (this.late < 0) { this.late = now; setTimeout(() => this.measure(), LATE + 20); }
-      if (now - this.late < LATE && (this.quarter % 180 === 0) === wide) return false;
-      quarter = wide ? 0 : 90;
+    const angle = pageAngle(), wide = W > H, side = sideOf(angle, wide);
+    if (this.side < 0) this.side = this.held = side;
+    if (side === this.side) {
+      this.against = -1; this.agreed = angle;
+      // Until there is a reading a wide page is right as it stands. An upright one keeps what it has.
+      if (wide && !this.read) this.held = angle;
+    } else {
+      // Either the angle or the size has yet to come, or the page was turning when it was first looked at and the two holds are
+      // the wrong two. Only the second lasts.
+      if (this.against < 0) { this.against = now; setTimeout(() => this.measure(), RESHAPED + 20); }
+      if (now - this.against >= RESHAPED) {
+        this.side = side; this.against = -1; this.agreed = angle;
+        this.held = this.up === null ? (wide ? angle : side) : apart(this.up, side) <= 90 ? side : side + 180;
+      }
     }
-    this.held = held; this.angle = angle;
+    // The page the picture is drawn on. The shape is always the truth about the shape: an angle that does not go with it gives way
+    // to the last that did, else to the angle of an upright page on this screen, or to the hold on a wide one.
+    const page = sideOf(this.agreed, wide) === this.side ? this.agreed : wide ? this.held : (this.side + 90) % 180;
+    const quarter = turnOf(this.held, page);
+    this.angle = page;
     if (W === this.W && H === this.H && quarter === this.quarter) return false;
     this.W = W; this.H = H; this.quarter = quarter;
     this.apply();
@@ -113,22 +120,15 @@ export const stage = {
     return this.turns && this.quarter ? boxToPicture(this.quarter, box, this.W, this.H) : box;
   },
 
-  // The way up, from a reading taken while the hold may move. The hold nearest to it is taken, by a clear margin, so that a
-  // phone lying flat or held upright keeps what it has. True when the hold changed.
+  // The way up, from a reading taken while the hold may move. The other hold is taken when the way up is nearer it by a clear
+  // margin, so that a phone lying flat or held upright keeps what it has. True when the hold changed.
   settle(up, now = performance.now()) {
     if (!this.turns) return false;
-    this.read = true;
-    const angle = wayUp(up);
-    if (angle === null) return false;
-    let other = (this.held + 180) % 360;
-    // A screen reshaped for good leaves the page a quarter from the hold, and the hold is then one of the page's own two.
-    if (this.late >= 0 && now - this.late >= RESHAPED) {
-      const [first, second] = holds(this.angle, this.W > this.H);
-      other = apart(angle, first) <= NEARER ? first : second;
-    }
-    if (apart(angle, other) > NEARER) return false;
+    this.read = true; this.up = wayUp(up);
+    const other = (this.held + 180) % 360;
+    if (this.up === null || apart(this.up, other) > NEARER) return false;
     this.held = other;
-    this.measure();
+    this.measure(now);
     return true;
   },
 };

@@ -23,8 +23,12 @@ const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 // Where the picture is held to the phone: in flight, a way up this many degrees from the other hold for this many seconds is a
 // phone turned end for end and not a bank. The portrait lock note stands for this many seconds of flight.
 const END_FOR_END = 45, END_FOR_END_TIME = 1.5, LOCK_NOTE_TIME = 6;
-// Under a picture drawn sideways in its page, a phone further than this from the hold is taken to be still upright.
-const NOT_YET_TURNED = 45;
+// Where the picture is held to the phone, a phone further than this from the hold has not been turned to it, and after this many
+// seconds of a flight that it gets no answer from, it is asked to be.
+const NOT_YET_TURNED = 45, TURN_ASK_TIME = 2;
+// The neutral pitch of a frame taken from a phone that may have been moving is taken again once the lean has kept within this
+// for this many seconds, and eased to at this rate, in radians a second.
+const LEAN_STILL = 4 * DEG, LEAN_TIME = .5, LEAN_EASE = 20 * DEG;
 
 // The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
@@ -57,6 +61,15 @@ export function calibrate(u0, screenAngle = 0) {
   else { const t = screenAngle * DEG; sUp = new THREE.Vector2(Math.sin(t), Math.cos(t)); }
   return { sUp, sRight: new THREE.Vector2(sUp.y, -sUp.x), neutralPitch: Math.atan2(u0.z, xy) };
 }
+
+// The frame whose screen-up is the hold's, whatever the pose.
+function levelAt(hold, neutralPitch) {
+  const sUp = new THREE.Vector2(Math.sin(hold * DEG), Math.cos(hold * DEG));
+  return { sUp, sRight: new THREE.Vector2(sUp.y, -sUp.x), neutralPitch };
+}
+
+// How far a sample leans back from the screen's plane.
+const leanOf = (u) => Math.atan2(u.z, Math.hypot(u.x, u.y));
 
 // Roll and pitch of a sample against the frame, in radians. Right edge down is positive roll; the
 // top edge tipped away from the player is positive pitch. Pitch is measured against the whole
@@ -175,10 +188,14 @@ export class Touch {
     this.throttle = 0;
     this.armed = 0;
     this.fallbackNoted = false;
-    // The held picture: the hold the tilt frame was taken in, how long the phone has been the other way up, the page's angle
-    // and the hold last seen, and the portrait lock note.
+    // The held picture: the hold the tilt frame was taken in, whether a frame is being waited for and for how much of the flight,
+    // the lean still to be taken again, how long the phone has been the other way up, the page's angle and the hold last seen,
+    // and the portrait lock note.
     this.captured = 0;
     this.waited = false;
+    this.unanswered = 0;
+    this.settling = null;
+    this.framed = false;
     this.asIs = false;
     this.turnedFor = 0;
     this.seen = null;
@@ -349,8 +366,10 @@ export class Touch {
   onOrientation(event) {
     if (event.beta == null || event.gamma == null) return;
     const u = upFromOrientation(event.beta, event.gamma);
-    // The hold goes with the phone before there is a tilt frame and while nothing is flying. In flight a bank must not move it.
+    // The hold goes with the phone before there is a tilt frame and while nothing is flying. In flight a bank must not move it,
+    // and the reading is only remembered.
     if (!this.frame || !this.flying()) stage.settle(u);
+    else stage.up = wayUp(u);
     this.followHold();
     if (!this.frame) this.capture(u);
     this.sample = u;
@@ -364,38 +383,62 @@ export class Touch {
   // takes a new tilt frame too.
   reset() {
     this.throttle = 0; this.endSlide(); this.renderThrottle();
-    this.lockSaid = false; this.lockFor = 0;
+    this.lockSaid = false; this.lockFor = 0; this.framed = false;
     if (stage.turns) this.recentre();
   }
 
-  recentre(asIs = false) { this.frame = null; this.roll = 0; this.pitch = 0; this.asIs = asIs; this.waited = false; }
+  recentre(asIs = false) { this.frame = null; this.roll = 0; this.pitch = 0; this.asIs = asIs; this.waited = false; this.settling = null; }
 
-  // The neutral pose. A picture drawn sideways in its page may be read before the phone has been turned to it, and a frame
-  // taken then would bank the aircraft hard as the phone came round. That reading is waited out; the phone is still moving
-  // when it arrives, so level is taken from the hold and not from the pose. RECENTRE takes the pose as it is.
+  // The neutral pose. Where the picture is held to the phone, a phone not yet turned to it is waited for: a frame taken then
+  // would bank the aircraft hard as it came round. One that has been waited for, or is under a picture drawn sideways in its
+  // page, may still be moving: level is the hold's and not the pose's, and the lean is looked at again. RECENTRE takes the
+  // pose as it is.
   capture(u) {
     // A phone lying flat has no way up of its own, and the hold says which it is.
-    const hold = stage.hold, frame = calibrate(u, hold);
-    if (!this.asIs && stage.turn % 180 && apart(Math.atan2(frame.sUp.x, frame.sUp.y) / DEG, hold) > NOT_YET_TURNED) { this.waited = true; return; }
-    if (this.waited) { frame.sUp.set(Math.sin(hold * DEG), Math.cos(hold * DEG)); frame.sRight.set(frame.sUp.y, -frame.sUp.x); }
-    this.frame = frame; this.captured = hold; this.waited = this.asIs = false;
+    const hold = stage.hold;
+    let frame = calibrate(u, hold);
+    if (!this.asIs && stage.turns) {
+      if (apart(Math.atan2(frame.sUp.x, frame.sUp.y) / DEG, hold) > NOT_YET_TURNED) { this.waited = true; return; }
+      if (this.waited || stage.turn % 180) {
+        frame = levelAt(hold, frame.neutralPitch);
+        this.settling = { lean: frame.neutralPitch, still: 0, ground: false, to: null };
+      }
+    }
+    this.frame = frame; this.captured = hold; this.waited = this.asIs = false; this.framed = true;
   }
 
   flying() { return !!this.input.running && !this.input.paused; }
 
-  // The tilt frame belongs to the hold it was taken in: another hold takes another frame. The phone that moved the hold may
-  // still be coming round, so level is taken from the new hold and not from the pose.
+  // The tilt frame belongs to the hold it was taken in. Only roll is the hold's: another hold turns the frame's level with it and
+  // keeps the neutral pitch.
   followHold() {
     if (!stage.turns || !this.frame || this.captured === stage.hold) return;
-    this.recentre();
-    this.waited = true;
+    this.frame = levelAt(stage.hold, this.frame.neutralPitch); this.captured = stage.hold; this.roll = 0;
+  }
+
+  // The lean a frame was taken at may have been passing. It is taken again, once, when the phone has kept still or the wheels
+  // leave the ground, and moved to by degrees so that the aircraft is not jerked.
+  settleLean(dt, flight) {
+    const s = this.settling, left = s.ground && !flight.onGround;
+    s.ground = flight.onGround;
+    if (s.to === null) {
+      const lean = leanOf(this.sample);
+      if (Math.abs(lean - s.lean) > LEAN_STILL) { s.lean = lean; s.still = 0; } else s.still += dt;
+      if (!left && s.still < LEAN_TIME) return;
+      s.to = lean;
+    }
+    const away = s.to - this.frame.neutralPitch, step = LEAN_EASE * dt;
+    this.frame.neutralPitch = Math.abs(away) <= step ? s.to : this.frame.neutralPitch + Math.sign(away) * step;
+    if (this.frame.neutralPitch === s.to) this.settling = null;
   }
 
   // The held picture, once a frame.
   watchHold(dt) {
     const flying = this.flying(), { page, hold } = stage;
-    // The system turned the page under a flight and the hold did not move: only the phone's portrait lock stops that.
-    if (this.seen && flying && page !== this.seen.page && hold === this.seen.hold && !this.pageLocked && !this.lockSaid) { this.lockSaid = true; this.lockFor = LOCK_NOTE_TIME; }
+    // The system turned the page under a flight and the hold did not move: only the phone's portrait lock stops that. Not before
+    // this sortie has a tilt frame it has done with, since until then the page may be turning as the phone comes to the picture.
+    const armed = this.framed && !this.settling && !this.lockSaid && !this.pageLocked;
+    if (armed && this.seen && flying && page !== this.seen.page && hold === this.seen.hold) { this.lockSaid = true; this.lockFor = LOCK_NOTE_TIME; }
     else if (flying && this.lockFor > 0) this.lockFor -= dt;
     this.seen ||= {};
     this.seen.page = page; this.seen.hold = hold;
@@ -422,8 +465,6 @@ export class Touch {
   // Once a frame, whatever the sim is doing: the lever's range, the wake lock and the sensor notice.
   update(dt, flight) {
     if (!this.active) return;
-    // A phone that gives no reading keeps, on an upright page, the hold it has flown with.
-    if (this.flying()) stage.flown = true;
     const maxThrottle=flight.spec.throttleMax;
     if(this.maxThrottle!==maxThrottle){
       this.maxThrottle=maxThrottle;this.throttle=Math.min(this.throttle,maxThrottle);this.renderThrottle();
@@ -435,6 +476,8 @@ export class Touch {
     // paused and the release actually happens.
     this.syncWakeLock(this.input.paused);
     if (stage.turns) this.watchHold(dt);
+    if (this.settling) this.settleLean(dt, flight);
+    if (!this.waited) this.unanswered = 0; else if (this.flying()) this.unanswered += dt;
     // A pause lets go of the lever: its finger must lift and press again after it.
     if (this.input.paused) this.endSlide();
     if (!this.sensors && this.armed && !this.fallbackNoted && performance.now() - this.armed > SENSOR_WAIT) {
@@ -544,6 +587,8 @@ export class Touch {
     // one fact on a 375 px screen.
     if (paused || flight.crashed) return silent;
     if (this.lockFor > 0 && !stallWarning(flight, instructor)) return say('PORTRAIT LOCK STOPS THE SCREEN TURNING', 'notice');
+    // A phone that has not come round to the picture gets no answer from the aircraft, and nothing else would say why.
+    if (this.unanswered >= TURN_ASK_TIME && !stallWarning(flight, instructor)) return say('Turn the phone to match the picture, or press RECENTRE.');
     const speed = flight.velocity.length(), knots = flight.ias * 1.94384;
     if (flight.landed && flight.onGround) {
       // Stopped, the screen in the middle says so.

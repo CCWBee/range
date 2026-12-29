@@ -15,6 +15,8 @@ import {
 } from '../src/touch.js';
 import { nextPixelRatio, SLOW_MS } from '../src/quality.js';
 import { stage } from '../src/stage.js';
+import { fileURLToPath } from 'node:url';
+import { sweep } from './hold_sweep.mjs';
 
 const V3 = (...v) => new THREE.Vector3(...v), dt = 1 / 120, DEG = Math.PI / 180;
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
@@ -557,8 +559,9 @@ onPhone(({ t, f, turnPage }) => {
   assert.equal(stage.hold, 90, 'nor does it with a break in it');
   fly(t, f, 1);
   assert.equal(stage.hold, 270, '1.5 s without a break does');
-  assert.equal(t.frame, null, 'and the tilt is recentred');
-  assert(rolled(t, 270) < ROLL_DEAD, 'the next reading is level');
+  assert.notEqual(t.frame, frame, 'and the frame goes with it');
+  assert.equal(t.frame.neutralPitch, frame.neutralPitch, 'keeping its neutral pitch');
+  assert(rolled(t, 270) < ROLL_DEAD, "and level is the new hold's");
   pass('a phone turned end for end in flight takes the other hold after 1.5 s');
 });
 
@@ -575,9 +578,11 @@ for (const [from, step] of [[90, 5], [90, -5], [270, 5], [270, -5]]) onPhone(({ 
 
 onPhone(({ t, f }) => {
   t.onOrientation(reading(90));
-  // In flight, 40 degrees short of the other hold.
-  t.onOrientation(reading(230)); fly(t, f, 15);
+  const { neutralPitch } = t.frame;
+  // In flight, 40 degrees short of the other hold, and leaning further back than the frame was taken at.
+  t.onOrientation(reading(230, .5)); fly(t, f, 15);
   assert.equal(stage.hold, 270);
+  assert.equal(t.frame.neutralPitch, neutralPitch, "only roll is the hold's");
   t.onOrientation(reading(230));
   const off = rolled(t, 270);
   assert(off < ROLL_DEAD, `level is the new hold's, not the pose that took it: ${(off / DEG).toFixed(0)} degrees`);
@@ -619,9 +624,11 @@ onPhone(({ t, turnPage }) => {
   assert(rolled(t, 0) < ROLL_DEAD, 'RECENTRE takes the pose as it is');
   t.recentre(); t.onOrientation(reading(0, .1));
   assert(t.frame, 'a flat phone gives a neutral at once');
-  // A page that is wide has been turned by the phone itself, or cannot turn: the first pose is the neutral.
+  // On a page that is the picture's shape the first pose is the neutral, once the phone has been turned to it.
   turnPage(90); t.recentre(); t.onOrientation(reading(30));
-  assert(rolled(t, 30) < ROLL_DEAD);
+  assert.equal(t.frame, null, 'a phone 60 degrees short is waited for on a wide page too');
+  t.recentre(); t.onOrientation(reading(60));
+  assert(rolled(t, 60) < ROLL_DEAD);
   pass('a phone still upright under a sideways picture gives no neutral');
 });
 
@@ -641,7 +648,7 @@ onPhone(({ t, f, turnPage }) => {
   assert.notDeepEqual(said(), note, 'and gone after 6');
   turnPage(90); fly(t, f, 1); turnPage(0); fly(t, f, 1);
   assert.notDeepEqual(said(), note, 'once a sortie');
-  t.reset(); t.onOrientation(reading(90)); fly(t, f, 1); turnPage(90); fly(t, f, 1);
+  t.reset(); t.onOrientation(reading(90)); fly(t, f, 8); turnPage(90); fly(t, f, 1);
   assert.deepEqual(said(), note, 'and again in the next');
   pass('a page turned under a flight is told of the portrait lock, once a sortie and for 6 s');
 });
@@ -652,7 +659,7 @@ onPhone(({ t, f, turnPage }) => {
   const enter = (refused) => {
     let answer;
     screen.orientation.lock = () => ({ catch(refuse) { if (refused) refuse(); else answer = refuse; } });
-    turnPage(0); t.active = false; t.enter(); t.reset(); t.onOrientation(reading(90)); fly(t, f, 1); turnPage(90); fly(t, f, 1);
+    turnPage(0); t.active = false; t.enter(); t.reset(); t.onOrientation(reading(90)); fly(t, f, 8); turnPage(90); fly(t, f, 1);
     return answer;
   };
   const refuse = enter(false);
@@ -663,6 +670,60 @@ onPhone(({ t, f, turnPage }) => {
   t.reset(); enter(true);
   assert.equal(said(), note, 'a lock refused at once leaves the note as it was');
   pass('a page turned by the game\'s own landscape lock is not told of the portrait lock');
+});
+
+onPhone(({ t, f, turnPage }) => {
+  // ENTER on an upright phone with the lock off: the phone comes round, the page follows it, and neither is a flight disturbed.
+  const said = () => t.hint(f, {}, false).text, note = 'PORTRAIT LOCK STOPS THE SCREEN TURNING';
+  turnPage(0); t.onOrientation(reading(0)); fly(t, f, 3);
+  turnPage(90); fly(t, f, 1); assert.notEqual(said(), note, 'turned before there is a frame');
+  t.reset(); turnPage(0); t.onOrientation(reading(50)); fly(t, f, 1);
+  turnPage(90); fly(t, f, 1); assert.notEqual(said(), note, 'turned just after the frame was taken, as the phone still came round');
+  fly(t, f, 8); turnPage(0); fly(t, f, 1);
+  assert.equal(said(), note, "and a turn after that is the lock's");
+  pass('turning the phone to the start picture does not use up the portrait lock note');
+});
+
+onPhone(({ t, f, turnPage }) => {
+  // The frame of a phone that was waited for is taken as it arrives, leaning however it then leans.
+  const lean = (inPlane) => Math.asin(Math.sqrt(1 - inPlane * inPlane));
+  f.onGround = true; turnPage(0);
+  t.onOrientation(reading(0)); t.onOrientation(reading(90, .4));
+  assert(near(t.frame.neutralPitch, lean(.4)));
+  const frame = t.frame;
+  // Still moving: nothing is taken.
+  for (const inPlane of [.6, .7, .8]) { t.onOrientation(reading(90, inPlane)); fly(t, f, 2); }
+  assert(near(t.frame.neutralPitch, lean(.4)), 'a lean that is changing is not taken');
+  fly(t, f, 4);
+  const first = t.frame.neutralPitch;
+  assert(first < lean(.4) && first > lean(.8), 'it is eased to, not jumped to');
+  fly(t, f, 30);
+  assert(near(t.frame.neutralPitch, lean(.8)), 'the lean kept for half a second is the neutral');
+  assert.equal(t.frame, frame, 'in the same frame');
+  // Once: a later stillness moves nothing.
+  t.onOrientation(reading(90, .6)); fly(t, f, 30);
+  assert(near(t.frame.neutralPitch, lean(.8)));
+  // The wheels leaving the ground takes it sooner.
+  t.recentre(); t.onOrientation(reading(90, .4)); fly(t, f, 1);
+  t.onOrientation(reading(90, .8)); f.onGround = false; fly(t, f, 40);
+  assert(near(t.frame.neutralPitch, lean(.8)), 'taken at lift-off');
+  // A new frame that was not waited for on a wide page is the pose as it is, and stays.
+  turnPage(90); t.recentre(); t.onOrientation(reading(90, .4)); t.onOrientation(reading(90, .8)); fly(t, f, 30);
+  assert(near(t.frame.neutralPitch, lean(.4)));
+  pass('the lean of a frame that was waited for is taken again once the phone is still');
+});
+
+onPhone(({ t, f, turnPage }) => {
+  const ask = 'Turn the phone to match the picture, or press RECENTRE.', said = () => t.hint(f, {}, t.input.paused).text;
+  turnPage(0); t.onOrientation(reading(0));
+  fly(t, f, 19); assert.notEqual(said(), ask, 'not before 2 s');
+  t.input.paused = true; fly(t, f, 50); t.input.paused = false; assert.notEqual(said(), ask, 'a pause is not flying');
+  fly(t, f, 2); assert.equal(said(), ask);
+  t.onOrientation(reading(90)); fly(t, f, 1);
+  assert.notEqual(said(), ask, 'gone once there is a frame');
+  // With no reading at all there is no frame either, and that is another matter.
+  t.recentre(); t.sensors = false; t.sample = null; fly(t, f, 30); assert.notEqual(said(), ask);
+  pass('a phone that does not come round to the picture is asked to, after 2 s of flight');
 });
 
 for (const [turn, angle] of [[0, 90], [90, 0], [180, 270], [270, 180]]) onPhone(({ t, turnPage }) => {
@@ -710,4 +771,9 @@ onPhone(({ t, pauses }) => {
   pass('an upright page pauses the flight only where the picture cannot turn');
 }, { turns: false });
 
+{
+  const { runs, failed, examples } = await sweep(fileURLToPath(new URL('..', import.meta.url)), { readings: [true] });
+  assert.deepEqual(failed, {}, JSON.stringify(examples, null, 1));
+  pass('every order and gap of a turn, a lean that stays and one that dips', { runs });
+}
 console.log('ALL TOUCH CHECKS PASS');

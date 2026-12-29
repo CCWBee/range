@@ -22,7 +22,7 @@ if (broken) {
   // What each break writes wrong, and in which files.
   const hashed = (stem) => readdirSync(path.join(copy, 'game/src')).filter((n) => n.startsWith(`${stem}.`)).map((n) => `game/src/${n}`);
   const [names, was, now] = {
-    hold: [hashed('stage'), /^ {4}let held = .*$/m, '    let held = wide ? angle : (angle + 90) % 360, quarter = turnOf(held, angle);'],
+    hold: [hashed('stage'), /^ {4}const quarter = turnOf.*$/m, '    this.held = wide ? angle : (angle + 90) % 360; const quarter = turnOf(this.held, page);'],
     late: [hashed('main'), /^ {2}screenStage\.measure\(\);\n {2}if \(fitted !== .*$/m, ''],
     manifest: [['index.html', 'mobile.html'], " manifest-src 'self';", ''],
   }[broken];
@@ -30,6 +30,9 @@ if (broken) {
   for (const n of names) { const text = readFileSync(path.join(copy, n), 'utf8'), spoilt = text.replace(was, now); if (spoilt === text) throw new Error(`nothing to spoil in ${n}`); writeFileSync(path.join(copy, n), spoilt); }
 }
 
+// A browser window shorter than the page hands a touch below its edge to the page as one that cannot be cancelled, which no phone
+// does: the window is made larger than any page here.
+const ROOMY = ['--window-size=1400,1400'];
 // Sizes in the page's own pixels, landscape. The insets are the phone's: the same on both sides, whichever way it is turned.
 const SCREENS = {
   home: { width: 852, height: 393, home: true, insets: { top: 0, left: 59, right: 59, bottom: 21 } },
@@ -61,7 +64,7 @@ const UPRIGHT = { width: 430, height: 932, angle: 0, insets: { top: 59, left: 0,
 const TYPE = { 0: 'portraitPrimary', 90: 'landscapePrimary', 270: 'landscapeSecondary' };
 const metrics = async (send, s) => { await send('Emulation.setSafeAreaInsetsOverride', { insets: s.insets }); await send('Emulation.setDeviceMetricsOverride', { width: s.width, height: s.height, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: TYPE[s.angle], angle: s.angle } }); };
 const pose = async (g, s) => { await metrics(g.send, s); await sleep(1500); };
-const open = (s, before) => openGame({ phone: true, live: true, site, wait: false, size: { width: s.width, height: s.height, dsf: 2 }, before, first: ({ send }) => metrics(send, s) });
+const open = (s, before) => openGame({ phone: true, live: true, site, wait: false, flags: ROOMY, size: { width: s.width, height: s.height, dsf: 2 }, before, first: ({ send }) => metrics(send, s) });
 const photo = async (g, name) => writeFileSync(path.join(out, `${name}.png`), Buffer.from((await g.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const tap = async (g, id) => { const [x, y] = await g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`); await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
@@ -73,7 +76,7 @@ const clear = (all, s, words = {}) => {
 };
 
 async function screen(name) {
-  const s = SCREENS[name], g = await openGame({ phone: true, live: true, site, wait: false, size: { width: s.width, height: s.height, dsf: 2 }, before: phoneOf(s.home), first: ({ send }) => send('Emulation.setSafeAreaInsetsOverride', { insets: s.insets }) });
+  const s = SCREENS[name], g = await openGame({ phone: true, live: true, site, wait: false, flags: ROOMY, size: { width: s.width, height: s.height, dsf: 2 }, before: phoneOf(s.home), first: ({ send }) => send('Emulation.setSafeAreaInsetsOverride', { insets: s.insets }) });
   try {
     const ready = await g.until(READY, 200); await sleep(1500); await photo(g, `${name}-enter`); const start = await g.run(boxes(['start', 'introTouch', 'credits'])); check(`${name}: the start screen is clear of the edges`, ready && start.start && !clear(start, s).length, { start, wrong: clear(start, s) });
     await tap(g, 'start'); await sleep(2500); await photo(g, `${name}-flying`);

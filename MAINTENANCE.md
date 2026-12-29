@@ -159,6 +159,11 @@ no offline file. The Wyvern and the heritage skin are not in the new game.
 - CREDITS: whether it opens in the same view or a sheet, and that there is a way back. The map download is not offered there, since a download can end on a screen with no way out (WebKit bug 290847).
 - An icon added before a release keeps some of what it read then: remove it and add it again before judging.
 
+The game keeps its picture still in the hand, and there are two ways to play it. Try both, in each landscape.
+
+- **Portrait Orientation Lock on.** The page stays upright and the game draws itself sideways, loading and start screens included. Press ENTER with the phone upright and then turn it: the aircraft waits for the turn, takes level from the picture and does not jerk. Held upright for 2 s of flight, the hint line asks for the turn. No bank, however steep, moves the picture or pauses the flight. The clock and battery stay at the phone's top edge, which is now one side of the picture: they must lie over nothing the game shows.
+- **Portrait Orientation Lock off.** iOS turns the page as the phone banks and the game turns its picture back. Look at what iOS's own turn looks like over it, whether the picture is blank or jumps afterwards, whether the tilt stops answering while the page turns, and that PORTRAIT LOCK STOPS THE SCREEN TURNING is said once a sortie and not for turning the phone to the start picture. Look whether the clock and battery come and go at an edge, and whether anything is under them when they do.
+
 **In the first minute after a release** some files are 404s while they spread over Cloudflare's network (91 of 1,632 on 28 December 2026, all there on the second look about two minutes later). A 404 is never kept. Run `release_check.mjs` again before taking it for a fault.
 
 **Two things Cloudflare does to the page.** The zone's Web Analytics adds its own script to every page sent to a browser, which the game's policy blocks, so a console error naming `static.cloudflareinsights.com` is not the game's, and RANGE has no visitor count from it. The other sites on the zone block it too. The page also loses its `ETag`, so an unchanged page is sent again whole (22 KB) and not as a 304.

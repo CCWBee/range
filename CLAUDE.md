@@ -188,11 +188,13 @@ no pill labels, no decorative dots, no emoji icons.
   `$JFD_DESIGN_QA`, which the runner sets.
 - Play QA: `node tools/qa_play.mjs [dist-dir] [out-dir]` parks both aircraft on both tiers, drives the
   same take-off roll at 30 and 60 frames, and checks the map camera, rocket damage and the target bar.
-- The tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the
+- On the older page (not the rebuilt one) the tilt frame recentres on a screen turn (`screen.orientation` change, `orientationchange`, the
   return from portrait). `tools/test_touch.mjs` drives that through the real constructor with the page
   stubbed, but only a phone shows that the next sensor sample reads level: on the Pages URL (sensors
   need a secure context) turn the phone between its two landscapes and check the aircraft stays level
   without RECENTRE.
+- On the rebuilt page the picture is held to the phone (`src/stage.js`): the hold is one of the screen's two landscapes, and a turned page moves neither it nor
+  the tilt frame; in flight only a phone turned end for end does. `tools/hold_sweep.mjs` (run by `test_stage.mjs` and `test_touch.mjs`) takes every order a turn arrives in.
 - Verification runs in Brave, not headless Chrome (OPERATING_RULES, 22 September 2026): from `dist`,
   `python -m http.server 8099 --bind 127.0.0.1`, open `http://127.0.0.1:8099/index.html` (or
   `mobile.html?touch=1`) in the extension's tab and evaluate `tools/check_polish.js` there. That tab
@@ -250,7 +252,7 @@ no pill labels, no decorative dots, no emoji icons.
   `tools/map_data.mjs` lists the map files the credits page offers; a new file made from the map goes there. Hosting is `deploy/site`; steps are in
   `MAINTENANCE.md`. Every built page has a policy with the hash of each script written in it, so an inline handler (`onclick="..."` in markup) never runs there.
 - The loading screen: `node tools/release.mjs && node tools/qa_loading.mjs --out DIR [--parts desktop,phone,turned,missing,dead]` opens the build over an ordinary line and fails on a gauge that stands still, a missing file or dead line that is not said, or a reload that does not come back (oracle).
-- An iPhone's screen: `node tools/release.mjs && node tools/qa_phone_screen.mjs --out DIR [--only home,tall,bars,low,small,late,manifest] [--break late|manifest]` (oracle); what only a phone shows is in `MAINTENANCE.md`, "On an iPhone".
+- An iPhone's screen: `node tools/release.mjs && node tools/qa_phone_screen.mjs --out DIR [--only home,tall,bars,low,small,late,manifest,upright,upright-other,banked] [--break late|manifest|hold]` (oracle); what only a phone shows is in `MAINTENANCE.md`, "On an iPhone".
 - The island tour (ISLAND TOUR on the rebuilt page's pause screen): the way round is `WAY` in `rebuild/game/tour.js`, one row a point (`[x, y, z, speed, what it looks at, lens]`), and `SIGHTS` has the places. `startTour`, `tourFrame` and `endTour` in `src/main.js`
   drive it; `view.alone` leaves out the aircraft and the fight, and `land.hold` keeps the ground round the paused aircraft. The paused flight is never stepped, moved or handed to it. After a change to the way: `node tools/test_tour.mjs` (chained: no jump, clear of ground and
   buildings, each place held in the middle and in the open), then `node tools/qa_tour.mjs --out DIR --parts stills --every 8` and look at the pictures. `--parts play` flies two laps in real time (about 18 minutes), `ways` and `odd` are every way in and out and what may happen meanwhile (each `--break` must fail), `shapes` the phone sizes, `runway` that no shadow of the aircraft is left (`--break shadow` must fail), `labels` the text over every place for `python tools/contrast.py DIR --check` (oracle). `--line 10` flies the laps over a line of 10 Mbit.
