@@ -54,7 +54,7 @@ px). The page behind is the same dark as the body, so no edge shows.
 page always decides whether `turn` is odd or even: a wide page never gets 90 or 270. If angle and shape
 disagree, keep the last good answer for up to 300 ms, then draw by the shape; the hold itself is kept for when
 they agree again. A page that still disagrees after 2 s (a window reshaped for good) lets the next reading that may move the hold take one of
-the page's own two. Without a reading, only the hold's own two ends are followed after the first page measured.
+the page's own two. Without a reading, once flown, a wide page is followed only to the hold's other end.
 
 ## Choosing and keeping the hold
 

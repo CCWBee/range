@@ -76,11 +76,10 @@ export const stage = {
     const angle = pageAngle(), wide = W > H;
     // Until the phone has said which way up it is, the hold goes with the page: a wide page is right as it stands, and on an
     // upright one the picture is drawn sideways, which asks for the phone to be turned. A phone that never says (the question
-    // refused, no sensor) and has flown keeps on an upright page the hold it flew with. After the first page measured, only the
-    // hold's own two ends are followed: a page a quarter from them is one whose angle or size has yet to come.
-    const own = wide ? angle : (angle + 90) % 360;
-    const follows = !this.W || (!this.read && (wide || !this.flown) && apart(own, this.held) !== 90);
-    let held = follows ? own : this.held, quarter = turnOf(held, angle);
+    // refused, no sensor) and has flown keeps on an upright page the hold it flew with, and follows a wide page only to the
+    // hold's other end: a quarter from the hold, the page's angle or its size has yet to come.
+    const follows = !this.read && (!this.flown || (wide && apart(angle, this.held) !== 90));
+    let held = !follows ? this.held : wide ? angle : (angle + 90) % 360, quarter = turnOf(held, angle);
     if ((quarter % 180 === 0) === wide) this.late = -1;
     else {
       // The angle and the shape disagree, since one of the two may still be on its way. The shape alone says whether the turn

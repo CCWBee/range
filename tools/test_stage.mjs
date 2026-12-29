@@ -165,6 +165,11 @@ try {
       if (one !== hold || still !== hold || stage.hold !== hold || stage.turn !== hold) lost.push(`read ${read}, hold ${hold}, ${first} first, ${gap} ms: ${one}, ${still}, then hold ${stage.hold} turn ${stage.turn}`);
     }
     assert.deepEqual(lost, []);
+    // Loaded between the two words, with nothing read and nothing flown: the hold is the page's once it has said both.
+    page(0, 932, 430); stage.allow(); orientation.angle = 90; stage.measure(0);
+    assert.deepEqual(seen(), { turn: 0, hold: 90, width: 932, height: 430 }, 'a wide page whose angle came late');
+    page(90, 430, 932); stage.allow(); orientation.angle = 0; stage.measure(0);
+    assert.deepEqual(seen(), { turn: 90, hold: 90, width: 932, height: 430 }, 'an upright page whose angle came late');
     pass('a late word loses no hold');
   }
 
