@@ -11,9 +11,9 @@ const CODES = { Shift: ['ShiftLeft', 16], Control: ['ControlLeft', 17], ' ': ['S
 const HELD = 50 / DEG, unshape = (want, dead, limit) => { const m = Math.min(1, Math.abs(want)); return m < .002 ? 0 : Math.sign(want) * (dead + (limit - dead) * (Math.sqrt(.36 + 1.6 * m) - .6) / .8); };
 export function tiltFor(roll, pitch) {
   const lean = Math.PI / 2 - HELD + pitch, across = Math.cos(lean), x = -Math.sin(roll) * across, y = Math.cos(roll) * across, z = Math.sin(lean);
-  return { beta: Math.asin(clamp(y, -1, 1)) * DEG, gamma: Math.atan2(-x, z) * DEG };
+  return { beta: Math.asin(clamp(-x, -1, 1)) * DEG, gamma: Math.atan2(-y, z) * DEG };
 }
-{ const { beta, gamma } = tiltFor(.3, .2), u = upFromOrientation(beta, gamma); if (Math.abs(Math.atan2(-u.x, u.y) - .3) > 1e-6 || Math.abs(Math.atan2(u.z, Math.hypot(u.x, u.y)) - (Math.PI / 2 - HELD) - .2) > 1e-6) throw new Error('the tilt does not read back'); }
+{ const { beta, gamma } = tiltFor(.3, .2), d = upFromOrientation(beta, gamma), u = { x: -d.y, y: d.x, z: d.z }; if (Math.abs(Math.atan2(-u.x, u.y) - .3) > 1e-6 || Math.abs(Math.atan2(u.z, Math.hypot(u.x, u.y)) - (Math.PI / 2 - HELD) - .2) > 1e-6) throw new Error('the tilt does not read back'); }
 
 export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
   const { run, send, size } = g, status = "document.getElementById('status').textContent";
@@ -71,7 +71,7 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
     async landed() { await until(`${status}.startsWith('LANDED')`, 'no screen for a landing', 10); await free(); check('the landing says LANDED', true, { said: await run(status) }); await sleep(400); await picture('landed'); await press('returnMenu'); await until("!range.input.running&&!document.getElementById('intro').classList.contains('hidden')", 'no menu after the landing', 10); check('MAIN MENU goes back to the start screen', true); await sleep(600); await picture('menu-again'); },
   };
 
-  await picture('menu'); if (phone) await send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 50, gamma: 0 });
+  await picture('menu'); if (phone) await send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 0, gamma: -50 });
   await press('start'); await until('range.input.running', 'ENTER does not start'); await take(); await cockpit.look(); if (phone) check('the tilt is read', await until('range.touch.sensors', 'no tilt arrives', 10));
   else { // The mouse is the whole of the steering, so it is tried before anything is flown on it: across, and past the edge of the window.
     const a = await run('__hand([0,0,-1])'); await move(mouse.x + 50, mouse.y); await sleep(200); const b = await run('__hand([0,0,-1])'); await move(size.width + 300, mouse.y); await sleep(200); const c = await run('__hand([0,0,-1])'); check('the mouse moves the aim', Math.abs(b[0] - a[0]) > 20, { a, b, c });
