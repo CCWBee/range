@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { clearSight, predictBombImpact } from './engagement.js';
 import { JERSEY } from './jersey.js';
+import { stage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -98,9 +99,10 @@ export class Hud {
     this.placed = [];
     this.jetRect = { x0: 0, x1: 0, y0: 0, y1: 0 };
     this.targetMarks=new Map();
-    // The touch layer's marker floor and the viewport height it was measured at.
+    // The touch layer's marker floor, and the picture's height and turn it was measured at.
     this.floor = Infinity;
     this.floorHeight = 0;
+    this.floorTurn = 0;
   }
 
   show() { this.el.hud.classList.remove('hidden'); }
@@ -157,8 +159,8 @@ export class Hud {
       || this.scratch.z > 1 || this.scratch.z < -1
       || Math.abs(this.scratch.x) > 1 || Math.abs(this.scratch.y) > 1) return null;
     const point = out || {};
-    point.x = (this.scratch.x * 0.5 + 0.5) * window.innerWidth;
-    point.y = (-this.scratch.y * 0.5 + 0.5) * window.innerHeight;
+    point.x = (this.scratch.x * 0.5 + 0.5) * stage.width;
+    point.y = (-this.scratch.y * 0.5 + 0.5) * stage.height;
     return point;
   }
 
@@ -196,7 +198,7 @@ export class Hud {
     }
     if (!this.hull.length) return null;
     // The root's pose was set from the flight this frame; its matrixWorld is still last frame's.
-    const { matrix, corner } = this.work, rect = this.jetRect, w = window.innerWidth, h = window.innerHeight;
+    const { matrix, corner } = this.work, rect = this.jetRect, w = stage.width, h = stage.height;
     matrix.compose(root.position, root.quaternion, root.scale);
     camera.updateWorldMatrix(true, false);
     rect.x0 = rect.y0 = Infinity; rect.x1 = rect.y1 = -Infinity;
@@ -350,7 +352,7 @@ export class Hud {
   updateMarkers(flight, camera, input, effects, detachedView = false) {
     const el = this.el;
     this.printed();
-    const width = window.innerWidth, height = window.innerHeight;
+    const width = stage.width, height = stage.height;
     // The size moves only with the window, so it is written only then.
     if (this.markerWidth !== width || this.markerHeight !== height) {
       this.markerWidth = width; this.markerHeight = height;
@@ -418,11 +420,11 @@ export class Hud {
   // The screen's own print: the readouts, the weapon list and the phone's controls. No target mark is drawn over it.
   // Read four times a second and before the frame's writes, since reading a box between two of them lays the page out again.
   printed() {
-    const now = performance.now(), size = `${window.innerWidth}x${window.innerHeight}`;
+    const now = performance.now(), size = `${stage.width}x${stage.height}@${stage.turn}`;
     if (this.printedSize === size && now - this.printedAt < 250) return this.print;
     this.printedSize = size; this.printedAt = now; this.print = [];
     for (const id of PRINT) {
-      const r = $(id)?.getBoundingClientRect();
+      const element = $(id), r = element && stage.box(element);
       if (r?.width > 0 && r.height > 0) this.print.push({ x0: r.left - 6, x1: r.right + 6, y0: r.top - 4, y1: r.bottom + 4 });
     }
     return this.print;
@@ -431,14 +433,14 @@ export class Hud {
   // The lowest a marker may sit on the touch layer. The band holds its alpha flat to 72 px above the
   // safe-area inset and #hint's own bottom is 52 px above it, so the band's top edge is the hint's
   // bottom plus twenty, and the diamond's lower vertex is eleven above that. Cached per viewport
-  // height, because reading a rect between the frame's SVG writes forces a reflow and this number
+  // height and turn, because reading a rect between the frame's SVG writes forces a reflow and this number
   // only moves when the window does.
   markerFloor() {
     if (!document.body.classList.contains('touch')) return Infinity;
-    if (this.floorHeight !== window.innerHeight) {
-      this.floorHeight = window.innerHeight;
-      const hint = this.el.hint.getBoundingClientRect();
-      this.floor = (hint.bottom || window.innerHeight - 52) - 31;
+    if (this.floorHeight !== stage.height || this.floorTurn !== stage.turn) {
+      this.floorHeight = stage.height; this.floorTurn = stage.turn;
+      const hint = stage.box(this.el.hint);
+      this.floor = (hint.bottom || stage.height - 52) - 31;
     }
     return this.floor;
   }
@@ -472,7 +474,7 @@ export class Hud {
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
       // of a second of lag is invisible while the per-frame terrain-sampling cost drops by six.
       const wanted=!munition||(only?t===only:!struck);
-      const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<innerWidth-25&&p.y>80&&p.y<this.markerFloor()
+      const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<this.markerFloor()
         &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y-8>o.y0);
       let visible=onScreen;
       if(onScreen){
@@ -503,7 +505,7 @@ export class Hud {
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
       r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-39;r.y1=l.p.y+23;
-      let clear=!struck&&r.x0>=4&&r.x1<=innerWidth-4;   // a name the edge would cut gives way too
+      let clear=!struck&&r.x0>=4&&r.x1<=stage.width-4;   // a name the edge would cut gives way too
       for(let j=0;j<placed.length&&clear;j++)if(meets(r,placed[j]))clear=false;
       if(clear)placed.push(r);
       for(let c=1;c<3;c++){const text=l.g.children[c];if(clear)text.removeAttribute('display');else setAttr(text,'display','none');}
@@ -520,7 +522,7 @@ export class Hud {
     const head=this.project(anchor || point.copy(flight.position).addScaledVector(s.direction,1000),camera,projected.head);
     this.place(el.seekerHead,head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
-    setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*innerHeight/2);
+    setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*stage.height/2);
     const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
     setText(el.weaponState,s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY');
     el.weaponState.classList.toggle('locked',s.locked);

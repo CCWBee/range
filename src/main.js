@@ -18,6 +18,7 @@ import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
 import { AIRPORT } from './airport.js';
+import { stage as screenStage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -53,6 +54,8 @@ try {
   throw error;
 }
 const { renderer } = view;
+// A view whose page turns its own picture against a phone being turned says so. Before anything is measured.
+if (touchWanted && view.turns) screenStage.allow();
 const basePixelRatio = () => Math.min(devicePixelRatio, view.mostRatio);
 // A phone whose view asks for it paces frames and sizes them according to measured work (pace.js).
 const pace = view.paced ? new Pace({ cap: query.get('pace') !== 'off' }) : null;
@@ -61,7 +64,8 @@ const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get(
 const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
 let pixelRatio = sizes ? sizes.size : basePixelRatio();
 let fitted = '';
-const fit = () => { fitted = `${innerWidth}x${innerHeight}`; view.resize(innerWidth, innerHeight, pixelRatio); };
+const pictureSize = () => `${screenStage.width}x${screenStage.height}`;
+const fit = () => { fitted = pictureSize(); view.resize(screenStage.width, screenStage.height, pixelRatio); };
 fit();
 
 const flight = new Flight();
@@ -72,7 +76,7 @@ const hud = new Hud();
 
 // The load gauge (index.html, load-gauge). The view reports its own stages, and gives the page a frame between them.
 const gauge = (fraction, text) => window.RANGE_GAUGE?.(fraction, text);
-const chase = new ChaseCamera(innerWidth / innerHeight);
+const chase = new ChaseCamera(screenStage.width / screenStage.height);
 const camera = chase.camera;
 const [startLoad, built, warm] = view.progress || [.5, .86, .88];
 const loading = view.load({ camera, report: (fraction, text) => gauge(startLoad + (built - startLoad) * fraction, text) });
@@ -395,9 +399,9 @@ function setSwitch(id, legends, value) {
 // about flying: it does not learn what a skin or an airframe is.
 function bindSwitch(id, trackId, legends, set) {
   const root = $(id), track = $(trackId);
-  const nearest = (clientX) => {
-    const r = track.getBoundingClientRect();
-    return clientX < r.left + r.width / 2 ? legends[0][1] : legends[1][1];
+  const nearest = (x) => {
+    const r = screenStage.box(track);
+    return x < r.left + r.width / 2 ? legends[0][1] : legends[1][1];
   };
   // A tap anywhere on the row outside the legends toggles, committed on release as a hardware toggle
   // is. The knob always sits at the current end, so the old press-resolves-to-nearest-end rule made a
@@ -408,15 +412,16 @@ function bindSwitch(id, trackId, legends, set) {
   root.addEventListener('pointerdown', (event) => {
     if (event.target.closest('.switchLegend')) return;   // the legend's own click handles it
     event.preventDefault();
-    press = { id: event.pointerId, x: event.clientX, slid: false };
+    press = { id: event.pointerId, x: screenStage.point(event).x, slid: false };
     root.classList.add('held');
   });
   window.addEventListener('pointermove', (event) => {
     if (!press || event.pointerId !== press.id) return;
-    if (!press.slid && Math.abs(event.clientX - press.x) < 6) return;
+    const { x } = screenStage.point(event);
+    if (!press.slid && Math.abs(x - press.x) < 6) return;
     press.slid = true;
     root.classList.add('sliding');
-    set(nearest(event.clientX));
+    set(nearest(x));
   });
   const endPress = (event) => {
     if (!press || event.pointerId !== press.id) return;
@@ -472,15 +477,19 @@ bindSound(audio, input, [$('sound'), $('soundTouch')]);
 $('skinChoice').onchange = (event) => setSkin(event.target.value);
 
 function resized() {
+  screenStage.measure();
+  const { width, height } = screenStage;
   // A collapsed or mid-rotation viewport can report zero: an aspect of Infinity or NaN would blank
   // every frame until the next good resize, and a 0 x 0 scene target is an incomplete framebuffer.
-  if (!(innerWidth > 0 && innerHeight > 0)) return;
+  if (!(width > 0 && height > 0)) return;
   fit();
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
   input.clampCursor();
 }
 window.addEventListener('resize', resized);
+// A picture turned end for end is the same size, and nothing needs drawing again.
+screenStage.onchange = () => { if (fitted !== pictureSize()) resized(); };
 
 // ------------------------------------------------------------------------------- the frame
 
@@ -582,7 +591,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pa
 function tick(now, given = 0) {
   // A phone being turned may say so before its new size has settled, and not say it again. A page that is
   // pinched larger can read as a smaller window, which it is not.
-  if (fitted !== `${innerWidth}x${innerHeight}` && (window.visualViewport?.scale ?? 1) < 1.01) resized();
+  screenStage.measure();
+  if (fitted !== pictureSize() && (window.visualViewport?.scale ?? 1) < 1.01) resized();
   if (refit && !contextLost) { refit = false; pixelRatio = sizes.size; fit(); }
   work?.begin();
   const raw = (now - lastFrame) / 1000;
@@ -830,7 +840,7 @@ function setAim(azimuth, elevation) {
   // Put the cursor where that direction lands on screen, so the reticle and the aim agree.
   const point = flight.position.clone().addScaledVector(direction, 1000).project(camera);
   input.worldAim = direction.clone();
-  input.cursor.set(point.x * innerWidth / 2, -point.y * innerHeight / 2);
+  input.cursor.set(point.x * screenStage.width / 2, -point.y * screenStage.height / 2);
   input.clampCursor();
   return direction;
 }

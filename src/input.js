@@ -5,6 +5,7 @@
 // browser, not here) pauses; a click while paused asks for the lock again and the game stays paused
 // until it is granted, because Chrome refuses the request for about a second after an Esc exit.
 import * as THREE from '../vendor/three.module.js';
+import { stage } from './stage.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -216,8 +217,8 @@ export class Input {
 
   // Only the displayed marker is bounded. The saved direction can turn through the full sphere.
   clampCursor() {
-    const scale = Math.max(1, Math.abs(this.cursor.x) / Math.max(1, window.innerWidth / 2 - 38),
-      Math.abs(this.cursor.y) / Math.max(1, window.innerHeight / 2 - 120));
+    const scale = Math.max(1, Math.abs(this.cursor.x) / Math.max(1, stage.width / 2 - 38),
+      Math.abs(this.cursor.y) / Math.max(1, stage.height / 2 - 120));
     this.aimOffscreen = scale > 1 || this.aimBehind;
     this.cursor.divideScalar(scale);
   }
@@ -257,7 +258,7 @@ export class Input {
     // Rotate a world direction, rather than clamping a ray to a disc on the screen. The mouse
     // can ask for a reversal or a loop, including targets behind the current camera.
     if (this.pendingMouse.lengthSq() > 0) {
-      const radiansPerPixel = 2 * Math.tan(camera.fov * Math.PI / 360) / window.innerHeight;
+      const radiansPerPixel = 2 * Math.tan(camera.fov * Math.PI / 360) / stage.height;
       const cameraUp = V3(0, 1, 0).applyQuaternion(camera.quaternion);
       const cameraRight = V3(1, 0, 0).applyQuaternion(camera.quaternion);
       this.worldAim.applyAxisAngle(cameraUp, -this.pendingMouse.x * radiansPerPixel);
@@ -275,17 +276,17 @@ export class Input {
     if (!this.worldAim) return;
     const local = this.worldAim.clone().applyQuaternion(camera.quaternion.clone().invert());
     this.aimBehind = local.z >= 0;
-    const focal = window.innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360));
+    const focal = stage.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     this.cursor.set(local.x, -local.y).multiplyScalar(focal / Math.max(.01, Math.abs(local.z)));
     if (this.aimBehind) {
-      if (this.cursor.lengthSq() < 1) this.cursor.set(window.innerWidth, 0);
-      else this.cursor.setLength(Math.max(window.innerWidth, window.innerHeight) * 2);
+      if (this.cursor.lengthSq() < 1) this.cursor.set(stage.width, 0);
+      else this.cursor.setLength(Math.max(stage.width, stage.height) * 2);
     }
     this.clampCursor();
   }
 
   // Where the reticle sits on screen, in pixels from the top left.
   cursorScreen() {
-    return V3(window.innerWidth / 2 + this.cursor.x, window.innerHeight / 2 + this.cursor.y, 0);
+    return V3(stage.width / 2 + this.cursor.x, stage.height / 2 + this.cursor.y, 0);
   }
 }

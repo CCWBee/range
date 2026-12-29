@@ -7,6 +7,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
 import { RANGE_CENTRE, RANGE_LEG_RADIUS, landingLeg, stallWarning, leavingBox } from './hud.js';
+import { stage } from './stage.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -540,8 +541,8 @@ export class Touch {
     // height plus its rounded end, and the lever would otherwise lag the finger by that much at each
     // end.
     const setThrottle = (event) => {
-      const r = el.slot.getBoundingClientRect();
-      this.throttle = (1 - clamp((event.clientY - r.top) / Math.max(1, r.height), 0, 1)) * (this.maxThrottle || 1.12);
+      const r = stage.box(el.slot), { y } = stage.point(event);
+      this.throttle = (1 - clamp((y - r.top) / Math.max(1, r.height), 0, 1)) * (this.maxThrottle || 1.12);
       // The foot of the slot is idle. A hair above it the lever looks shut, and the brakes, which want it shut, stay off.
       if (this.throttle < .02) this.throttle = 0;
       this.renderThrottle();
@@ -574,14 +575,15 @@ export class Touch {
       // With sensors live a drag is free look: the finger swings the camera while the tilt keeps
       // steering, and the view eases back to the flight view when the finger lifts, through the
       // same returningLook decay the desktop's C key uses. Without sensors a drag still aims.
-      last = { x: event.clientX, y: event.clientY, id: event.pointerId };
+      last = { clientX: event.clientX, clientY: event.clientY, id: event.pointerId };
       this.canvas.setPointerCapture?.(event.pointerId);
       if (this.sensors) input.touchLook = true;
     });
     this.canvas.addEventListener('pointermove', (event) => {
       if (!last || event.pointerId !== last.id || input.paused) return;
-      const dx = event.clientX - last.x, dy = event.clientY - last.y;
-      last.x = event.clientX; last.y = event.clientY;
+      // Both ends through the picture as it is turned now, so that a turn under the finger moves nothing.
+      const from = stage.point(last), to = stage.point(event), dx = to.x - from.x, dy = to.y - from.y;
+      last.clientX = event.clientX; last.clientY = event.clientY;
       if (this.sensors) {
         input.look.x = clamp(input.look.x + dx * LOOK_GAIN, -2.9, 2.9);
         input.look.y = clamp(input.look.y - dy * LOOK_GAIN, -1.1, 1.1);
