@@ -43,7 +43,7 @@ export const stage = {
   turns: false,
   onchange: null,
   // What was last put on the page: its size, its angle and the turn. `read` once the phone has said which way up it is.
-  W: 0, H: 0, angle: 0, quarter: 0, held: 0, read: false, late: -1, listening: false,
+  W: 0, H: 0, angle: 0, quarter: 0, held: 0, read: false, late: -1, listening: false, flying: false, flown: false,
 
   get width() { return !this.turns ? window.innerWidth : this.quarter % 180 ? this.H : this.W; },
   get height() { return !this.turns ? window.innerHeight : this.quarter % 180 ? this.W : this.H; },
@@ -53,7 +53,7 @@ export const stage = {
 
   allow() {
     this.turns = true;
-    Object.assign(this, { W: 0, H: 0, angle: 0, quarter: 0, held: 0, read: false, late: -1 });
+    Object.assign(this, { W: 0, H: 0, angle: 0, quarter: 0, held: 0, read: false, late: -1, flying: false, flown: false });
     if (!this.listening) {
       // Its own listeners, so that a page turned while the game is still loading is followed.
       this.listening = true;
@@ -74,8 +74,9 @@ export const stage = {
     if (!(W > 0 && H > 0)) return false;
     const angle = pageAngle(), wide = W > H;
     // Until the phone has said which way up it is, the hold goes with the page: a wide page is right as it stands, and on an
-    // upright one the picture is drawn sideways, which asks for the phone to be turned.
-    let held = this.read ? this.held : wide ? angle : (angle + 90) % 360, quarter = turnOf(held, angle);
+    // upright one the picture is drawn sideways, which asks for the phone to be turned. A phone that never says (the question
+    // refused, no sensor) still keeps its hold in flight, and on an upright page afterwards the one it flew with.
+    let held = this.read || this.flying ? this.held : wide ? angle : this.flown ? this.held : (angle + 90) % 360, quarter = turnOf(held, angle);
     if ((quarter % 180 === 0) === wide) this.late = -1;
     else {
       // The angle and the shape disagree, since one of the two may still be on its way. The shape alone says whether the turn
@@ -110,6 +111,9 @@ export const stage = {
     const box = element.getBoundingClientRect();
     return this.turns && this.quarter ? boxToPicture(this.quarter, box, this.W, this.H) : box;
   },
+
+  // Said once a frame by whoever knows whether the sortie is flying.
+  fly(on) { this.flying = on; this.flown ||= on; },
 
   // The way up, from a reading taken while the hold may move. The hold nearest to it is taken, by a clear margin, so that a
   // phone lying flat or held upright keeps what it has. True when the hold changed.

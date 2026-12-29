@@ -158,6 +158,16 @@ try {
     wide(90); stage.measure(0); assert.deepEqual(seen(), { turn: 180, hold: 270, width: 932, height: 430 });
     pass('the hold is settled by the way up, by a clear margin, and then kept');
   }
+
+  {
+    // A phone that gives no reading at all keeps its hold in flight, whatever the page does, and on an upright page afterwards.
+    wide(270); stage.allow(); stage.fly(true); upright(0); stage.measure(0);
+    assert.deepEqual(seen(), { turn: 270, hold: 270, width: 932, height: 430 }, 'the picture keeps its up when the page turns upright in flight');
+    wide(90); stage.measure(1000); assert.deepEqual(seen(), { turn: 180, hold: 270, width: 932, height: 430 }, 'and when it turns to the other side');
+    stage.fly(false); upright(0); stage.measure(2000); assert.deepEqual(seen(), { turn: 270, hold: 270, width: 932, height: 430 }, 'stopped, an upright page keeps the hold flown with');
+    wide(90); stage.measure(3000); assert.deepEqual(seen(), { turn: 0, hold: 90, width: 932, height: 430 }, 'and a wide one is followed');
+    pass('with no reading, the hold is kept in flight');
+  }
 } finally {
   stage.turns = false; stage.onchange = null; stage.listening = false;
   for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }

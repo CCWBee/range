@@ -11,8 +11,13 @@ setTimeout(() => { console.log('FAIL no end after 25 minutes'); process.exit(1);
 const line = (megabits, wait) => ({ offline: false, latency: wait, downloadThroughput: megabits * 125000, uploadThroughput: megabits * 40000 }), HOME = line(30, 40), AWAY = line(12, 70);
 // Written down in the page itself, ten times a second: the gauge, what the page says, and whether the failure box or ENTER is there.
 const WATCH = `(()=>{const w=window.__load=[];let was='';const id=setInterval(()=>{const b=document.getElementById('loading');if(!b)return;const e=document.getElementById('error'),s=[+b.getAttribute('aria-valuenow'),document.getElementById('loadingStage')?.textContent||'',e&&!e.classList.contains('hidden')?1:0,document.body.classList.contains('ready')?1:0],k=s.join('|');if(k!==was){was=k;w.push([Math.round(performance.now()),...s])}if(s[3])clearInterval(id)},100)})()`;
-const open = (net, more = {}) => openGame({ angle, live: true, site: flag('--site', 'dist/site'), wait: false, before: WATCH, first: async ({ send }) => { await send('Network.enable'); await send('Network.emulateNetworkConditions', net); }, ...more });
+const open = (net, { then = null, ...more } = {}) => openGame({ angle, live: true, site: flag('--site', 'dist/site'), wait: false, before: more.phone ? `${WATCH};${PHONE}` : WATCH, first: async ({ send }) => { await send('Network.enable'); await send('Network.emulateNetworkConditions', net); await then?.(send); }, ...more });
 const photo = async (g, name) => { const { data } = await g.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, `${name}.png`), Buffer.from(data, 'base64')); };
+// The tilt sensor of the machine that runs this is kept from the page, and every picture drawn while the page is upright and its own
+// words lie along it, not across, is counted.
+const PHONE = `(()=>{addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true);window.__along=0;const f=()=>{if(document.getElementById('intro')&&innerHeight>innerWidth&&getComputedStyle(document.body).transform==='none')__along++;if(!document.body?.classList.contains('ready'))requestAnimationFrame(f)};requestAnimationFrame(f)})()`;
+// How the body is turned within the page, its size, and whether the title and the gauge stand on the page whole.
+const STANDS = "(()=>{const t=getComputedStyle(document.body).transform,m=t==='none'?new DOMMatrix():new DOMMatrix(t),on=(q)=>{const e=document.querySelector(q),b=e.getBoundingClientRect();return!!b.width&&b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight};return{turn:Math.round(Math.atan2(m.b,m.a)*180/Math.PI+360)%360,page:[innerWidth,innerHeight],picture:[document.body.offsetWidth,document.body.offsetHeight],title:on('#intro h1'),start:on('#start')}})()";
 const READY = "document.body.classList.contains('ready')&&!!window.range", errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
 const sums = (seen) => { const at = (v) => seen.find((s) => s[1] >= v)?.[0] ?? null; let still = 0, where = 0; seen.forEach((s, i) => { const gap = i ? s[0] - seen[i - 1][0] : s[0]; if (gap > still) { still = gap; where = i ? seen[i - 1][1] : 0; } }); return { shown: seen[0]?.[0], quarter: at(25), half: at(50), threeQuarters: at(75), ready: seen.find((s) => s[4])?.[0] ?? null, longestStill: still, stillAt: where, steps: seen.length, said: [...new Set(seen.map((s) => s[2]))] }; };
 
@@ -35,10 +40,20 @@ async function visit(name, net, how) {
   } finally { await g.close(); }
 }
 
-// Held upright while it loads, and turned: the words to turn it must stand clear, and the start screen come.
+// Held upright while it loads: the picture is drawn sideways from the first it shows, which asks for the phone to be turned. Turned, it
+// stands as the page does and goes on to ENTER, and on an upright page again it is still there.
 async function turned() {
-  const g = await open(AWAY, { phone: true, size: { width: 390, height: 844, dsf: 2 } });
-  try { await sleep(2500); await photo(g, 'upright-loading'); const asked = await g.run("getComputedStyle(document.getElementById('rotate')).display!=='none'"); await g.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await sleep(1200); await photo(g, 'turned-loading'); const gone = await g.run("getComputedStyle(document.getElementById('rotate')).display==='none'"), ready = await g.until(READY, 300); await sleep(1200); await photo(g, 'turned-ready'); check('upright it asks to be turned, and turned it goes on to ENTER', asked && gone && ready, { asked, gone, ready }); } finally { await g.close(); }
+  const page = (send, width, height, a) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: a ? 'landscapePrimary' : 'portraitPrimary', angle: a } });
+  const g = await open(AWAY, { phone: true, size: { width: 390, height: 844, dsf: 2 }, then: (send) => page(send, 390, 844, 0) });
+  const sideways = (s) => s.turn === 90 && s.picture.join() === '844,390' && s.title, level = (s) => s.turn === 0 && s.picture.join() === '844,390' && s.title;
+  try {
+    await sleep(400); await photo(g, 'upright-first'); await sleep(2100); await photo(g, 'upright-loading'); const early = await g.run(STANDS), along = await g.run('__along');
+    check('upright it loads drawn sideways, from the first picture', sideways(early) && along === 0, { ...early, along });
+    await page(g.send, 844, 390, 90); await sleep(1200); await photo(g, 'turned-loading'); const held = await g.run(STANDS); check('turned, it stands as the page does', level(held), held);
+    const ready = await g.until(READY, 300); await sleep(1200); await photo(g, 'turned-ready'); const there = await g.run(STANDS); check('and goes on to ENTER', ready && level(there) && there.start, { ready, ...there });
+    await page(g.send, 390, 844, 0); await sleep(1500); await photo(g, 'upright-ready'); const back = await g.run(STANDS); check('upright again, ENTER is there, drawn sideways', sideways(back) && back.start, back);
+    check('turned: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
 }
 
 // One file of each kind the start needs is not there: the page says so soon, and the button brings it back once the file is.

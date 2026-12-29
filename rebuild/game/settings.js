@@ -1,12 +1,25 @@
 // The two settings the game cannot work out for itself: how far a hand has to move, on the pause screen, and how much is drawn,
 // on the start screen. The first is remembered in the browser; the second is part of the address, since another level is another load.
+import { stage } from '../../src/stage.js';
+
 const $ = (id) => document.getElementById(id), KEY = 'range.sensitivity', LEAST = .5, MOST = 2;
 export const sensible = (value) => { const n = Number(value); return n >= LEAST && n <= MOST ? n : 1; };
 
 export function bindSettings({ input, view, setLevel }, store) {
   const slider = $('sensitivity'), set = (value) => { input.sensitivity = sensible(value); slider.value = String(input.sensitivity); };
   try { set(store()?.getItem(KEY)); } catch { set(1); }
-  slider.addEventListener('input', () => { set(slider.value); try { store()?.setItem(KEY, String(input.sensitivity)); } catch { /* it holds until the page goes */ } });
+  const keep = () => { try { store()?.setItem(KEY, String(input.sensitivity)); } catch { /* it holds until the page goes */ } };
+  slider.addEventListener('input', () => { set(slider.value); keep(); });
+  // The browser's own slider judges a finger's way by the page's axes, and in a picture turned a quarter takes a drag along it for a
+  // scroll. There the finger is followed here, along the picture.
+  let finger = null;
+  const follow = (event) => {
+    const box = stage.box(slider), thumb = 22, part = (stage.point(event).x - box.left - thumb / 2) / (box.width - thumb);
+    set(Math.round((LEAST + Math.min(1, Math.max(0, part)) * (MOST - LEAST)) * 10) / 10); keep();
+  };
+  slider.addEventListener('pointerdown', (event) => { if (stage.turn % 180) finger = event.pointerId; });
+  slider.addEventListener('pointermove', (event) => { if (event.pointerId === finger) follow(event); });
+  for (const end of ['pointerup', 'pointercancel']) slider.addEventListener(end, (event) => { if (event.pointerId === finger) finger = null; });
 
   const row = $('detailSwitch'), ends = [['detailHigh', 'desktop'], ['detailLow', 'phone']], now = view.mobile ? 1 : 0;
   row.classList.toggle('on', now === 1);

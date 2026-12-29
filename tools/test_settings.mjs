@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Flight } from '../physics.js';
 import { Touch, calibrate, upFromOrientation, AZIMUTH_MAX } from '../src/touch.js';
 import { bindSettings, sensible } from '../rebuild/game/settings.js';
+import { stage } from '../src/stage.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)), kept = globalThis.document;
 function page(kind, saved = null, blocked = false) {
@@ -17,6 +18,22 @@ for (const [saved, want] of [[null, 1], ['1.4', 1.4], ['9', 1], ['', 1], ['fast'
 { const p = page('desktop'); p.slide('1.6'); assert.equal(p.input.sensitivity, 1.6); assert.equal(p.box['range.sensitivity'], '1.6'); }
 { const p = page('desktop', null, true); p.slide('0.7'); assert.equal(p.input.sensitivity, .7, 'a browser that remembers nothing still obeys'); } assert.equal(sensible(.5), .5);
 pass('the slider sets the sensitivity and a later visit finds it');
+
+{ // In a picture turned a quarter the slider runs down the page, and a finger is followed along the picture.
+  const p = page('phone'), s = p.made.sensitivity, at = (x, id = 1) => ({ pointerId: id, clientX: 430 - 262, clientY: x });
+  // The slider from 400 to 580 along the picture, which in the page is 400 to 580 down it.
+  s.getBoundingClientRect = () => ({ left: 146, top: 400, right: 190, bottom: 580, width: 44, height: 180 });
+  const spot = (value) => 411 + 158 * (value - .5) / 1.5, drag = (value) => { s.on.pointerdown?.(at(spot(1))); s.on.pointermove?.(at(spot(value))); s.on.pointerup?.(at(spot(value))); };
+  drag(1.6); assert.equal(p.input.sensitivity, 1, 'where the page is not turned the slider is left to the browser');
+  Object.assign(stage, { turns: true, quarter: 90, W: 430, H: 932 });
+  try {
+    drag(1.6); assert.equal(p.input.sensitivity, 1.6, 'a drag along the turned picture sets it'); assert.equal(p.box['range.sensitivity'], '1.6', 'and it is remembered');
+    s.on.pointermove(at(spot(.5))); assert.equal(p.input.sensitivity, 1.6, 'a finger that has lifted moves nothing');
+    s.on.pointerdown(at(spot(1))); s.on.pointermove(at(spot(.5), 2)); assert.equal(p.input.sensitivity, 1.6, 'nor does another one');
+    s.on.pointermove(at(0)); assert.equal(p.input.sensitivity, .5); s.on.pointermove(at(900)); assert.equal(p.input.sensitivity, 2);
+  } finally { Object.assign(stage, { turns: false, quarter: 0, W: 0, H: 0 }); }
+  pass('in a turned picture the slider is dragged along the picture');
+}
 
 for (const [kind, other, same, there] of [['desktop', 'detailLow', 'detailHigh', 'phone'], ['phone', 'detailHigh', 'detailLow', 'desktop']]) {
   const p = page(kind); assert.equal(p.made.detailSwitch.turned, kind === 'phone'); assert.equal(p.made[same].attributes['aria-checked'], 'true'); p.click(same); assert.deepEqual(p.asked, [], 'what it already is loads nothing'); p.click(other); p.click('track'); assert.deepEqual(p.asked, [there, there]);

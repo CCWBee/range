@@ -294,6 +294,11 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 :root[data-turn="90"]{--in-left:var(--sat);--in-top:var(--sar);--in-right:var(--sab);--in-bottom:var(--sal)}
 :root[data-turn="180"]{--in-left:var(--sar);--in-top:var(--sab);--in-right:var(--sal);--in-bottom:var(--sat)}
 :root[data-turn="270"]{--in-left:var(--sab);--in-top:var(--sal);--in-right:var(--sat);--in-bottom:var(--sar)}
+/* The script that turns the picture marks the root with the turn. Until it has run, an upright phone is drawn a quarter turned
+   already, so that nothing jumps while the page loads. */
+@media (orientation:portrait){
+ :root:not([data-turn]):has(body.touch){--w:100dvh;--h:100vw;--in-left:var(--sat);--in-top:var(--sar);--in-right:var(--sab);--in-bottom:var(--sal)}
+ :root:not([data-turn]) body.touch{width:var(--w);height:var(--h);transform-origin:0 0;transform:translate(100vw,0) rotate(90deg)}}
 
 /* ---- the copy that differs between the desktop and the phone. Two spans, not a data attribute
    printed through ::after, which would need the original text suppressed and can strip the

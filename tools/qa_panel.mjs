@@ -83,6 +83,8 @@ const report = { angle, cells: [], checks: {}, logs, missing }, save = () => wri
 
 // Every visible piece of text, then its ink taken away and its halo left, so the next picture is what the eye reads it against.
 function probe() {
+  // In a picture turned a quarter the words run down the page, so what is beside them in the picture is above and below them here.
+  const side = Number(document.documentElement.dataset.turn || 0) % 180 !== 0;
   const boxes = [], help = document.getElementById('help').getBoundingClientRect(), under = (r) => r.right > help.left && r.left < help.right && r.bottom > help.top && r.top < help.bottom;
   for (const el of document.querySelectorAll('body *')) {
     if (['SCRIPT', 'STYLE', 'TITLE'].includes(el.tagName) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
@@ -93,14 +95,14 @@ function probe() {
     let opacity = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) opacity *= parseFloat(getComputedStyle(e).opacity);
     const parent = el.closest('button,#help,#error,#settings')?.getBoundingClientRect();
     boxes.push({ sheet: !!scroller || !document.querySelector('#help:not(.hidden)') || !under(r), id: el.id || (typeof el.className === 'string' && el.className) || el.getAttribute('class') || el.tagName.toLowerCase(), text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 60), x: r.left, y: r.top, w: r.width, h: r.height,
-      color: svg ? cs.fill : cs.color, opacity, fontSize: parseFloat(cs.fontSize), fontWeight: cs.fontWeight, offscreen: r.right > innerWidth + .5 || r.left < -.5 || r.bottom > innerHeight + .5 || r.top < -.5, overflow: !!parent && (r.right > parent.right + .5 || r.left < parent.left - .5) });
+      color: svg ? cs.fill : cs.color, opacity, fontSize: parseFloat(cs.fontSize), fontWeight: cs.fontWeight, offscreen: r.right > innerWidth + .5 || r.left < -.5 || r.bottom > innerHeight + .5 || r.top < -.5, overflow: !!parent && (side ? r.bottom > parent.bottom + .5 || r.top < parent.top - .5 : r.right > parent.right + .5 || r.left < parent.left - .5) });
     el.setAttribute('data-ink', '1'); if (el.closest('.key')) el.setAttribute('data-lamp', '1');
   }
   for (const el of document.querySelectorAll('[data-ink]')) for (const p of ['color', '-webkit-text-fill-color', ...(el instanceof SVGElement ? ['fill'] : [])]) el.style.setProperty(p, 'transparent', 'important');
   // A cap's glow is its own lamp, not what it is read against.
   for (const el of document.querySelectorAll('[data-lamp]')) el.style.setProperty('text-shadow', 'none', 'important');
   // Text that prints over other text. A target's words under the help sheet are behind its glass.
-  const over = []; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j], w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 2 && h > 3 && a.sheet === b.sheet && !a.text.includes(b.text) && !b.text.includes(a.text)) over.push(`${a.id} "${a.text}" / ${b.id} "${b.text}"`); }
+  const over = []; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j], w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > (side ? 3 : 2) && h > (side ? 2 : 3) && a.sheet === b.sheet && !a.text.includes(b.text) && !b.text.includes(a.text)) over.push(`${a.id} "${a.text}" / ${b.id} "${b.text}"`); }
   return { boxes, over };
 }
 const unprobe = () => { for (const el of document.querySelectorAll('[data-ink]')) { for (const p of ['color', '-webkit-text-fill-color', 'fill', 'text-shadow']) el.style.removeProperty(p); el.removeAttribute('data-ink'); el.removeAttribute('data-lamp'); } };
@@ -147,7 +149,12 @@ async function screens(width, height) {
     if (place !== 'sky') continue;
     await page.run("range.hud.setStatus('GRAPHICS RESET<small>Restoring the view.</small>')"); await cell(page, 'reset'); await page.run(`range.hud.setStatus('GRAPHICS LOST<small>The browser did not restore the view.</small><button type="button" class="key" id="reloadView">RELOAD</button>')`); await cell(page, 'gone'); await page.run("range.hud.setStatus('')");
   }
-  if (phone) { await page.shape(height, width); await sleep(700); await cell(page, 'upright'); await page.shape(width, height); }
+  // A phone's page turned upright: the picture draws itself sideways in it and stays as wide as it was.
+  if (phone) {
+    await page.shape(height, width); await sleep(700); const stands = await page.run('({turn:document.documentElement.dataset.turn,aspect:range.camera.aspect,picture:[document.body.offsetWidth,document.body.offsetHeight]})'); console.log('  upright', JSON.stringify(stands));
+    assert(stands.turn === '90' && stands.aspect > 1 && stands.picture.join() === `${width},${height}`, 'the picture does not turn within an upright page'); await cell(page, 'upright'); await page.shape(width, height); await sleep(700);
+    assert.equal(await page.run('document.documentElement.dataset.turn'), '0', 'and does not turn back with the page');
+  }
   await page.close();
 }
 
