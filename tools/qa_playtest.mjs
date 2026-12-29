@@ -1,6 +1,6 @@
 // The test version proved on this machine: built, served by `wrangler dev` with its database, flown at phone size by the scripted pilot, and its
 // records read back and held against what the page was seen to do.
-//   node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out DIR [--parts refuse,link,notice,sortie,ended,cost,cut] [--sortie-parts vehicle,mig,crash,landing] [--break words]
+//   node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out DIR [--parts refuse,link,notice,sortie,turn,ended,cost,cut] [--sortie-parts vehicle,mig,crash,landing] [--break words]
 // Browser job, about fifteen minutes. Nothing leaves this machine: the database and the limits are wrangler's own local ones. Writes
 // report.json, session.html (tools/playtest.mjs) and the sortie's pictures. The sortie's own checks are told apart from the recorder's.
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { openGame } from './game_page.mjs';
 import { ask, CONFIG, ENV, joined, pageOf, recordsOf, WRANGLER, wrangler } from './playtest.mjs';
 import { compare } from './playtest_witness.mjs';
 
-const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(flag('--out', 'out/playtest-qa')), parts = flag('--parts', 'refuse,link,notice,sortie,ended,cost,cut').split(','), angle = flag('--angle', 'd3d11'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.resolve(flag('--out', 'out/playtest-qa')), parts = flag('--parts', 'refuse,link,notice,sortie,turn,ended,cost,cut').split(','), angle = flag('--angle', 'd3d11'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 const KEY = 'c0ffee00'.repeat(4), PORT = 8790 + Math.floor(Math.random() * 200), HOME = `https://127.0.0.1:${PORT}`, state = path.join(out, 'state'), local = { local: state }, report = { checks: [] }; let failed = 0; mkdirSync(out, { recursive: true }); rmSync(state, { recursive: true, force: true });
 const check = (name, ok, data = {}) => { if (!ok) failed++; report.checks.push({ name, ok: !!ok, data }); console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 700)); writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); };
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; process.removeAllListeners('warning');
@@ -48,6 +48,24 @@ async function sortie() {
   const again = s.events.filter((e) => e.k === 'restart').length, lost = s.events.filter((e) => e.k === 'view lost').length; if (!only) check('the restart, the lost view and its return are there', again === 1 && lost === 1 && s.events.some((e) => e.k === 'view back'), { again, lost });
   const minutes = w.to / 60000, { spent } = w.recorder; check('sending is small', spent.sent / minutes < 20000 && spent.posts / minutes < 12, { minutes: +minutes.toFixed(1), posts: spent.posts, bytes: spent.sent, bytesAMinute: Math.round(spent.sent / minutes), postsAMinute: +(spent.posts / minutes).toFixed(1), betweenFramesMs: +spent.sums.toFixed(1), longestMs: +spent.longest.toFixed(2) });
   check('the longest work between frames is under two milliseconds in the middle case', spent.sums / (s.rows.length + spent.posts) < 2, { each: +(spent.sums / (s.rows.length + spent.posts)).toFixed(3), longest: +spent.longest.toFixed(2) });
+}
+
+// What only a phone can answer, asked of a real browser: the screen at the start and after the system turns the page under a flight, the tilt's
+// readings by the second, and what the lock and the sound said. The readings are made in the page, for a phone held on its side.
+async function turn() {
+  const g = await open(), id = await g.run('playtest.id'); await g.run("document.getElementById('start').click();1"); await sleep(1500);
+  await g.run("(()=>{window.__tilt=setInterval(()=>dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:0,gamma:-50})),40);return 1})()"); await sleep(12000);
+  await g.run("(()=>{const s=document.documentElement.style;s.setProperty('--sat','47px');s.setProperty('--sab','34px');return 1})()");
+  await g.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } }); await sleep(6000);
+  const held = await g.run('({hold:range.picture.hold,turn:range.picture.turn})'), shot = await g.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, 'turned.png'), Buffer.from(shot.data, 'base64'));
+  await g.run('clearInterval(window.__tilt);1'); await g.send('Page.navigate', { url: 'about:blank' }); await sleep(4000); await g.close();
+  const s = joined(recordsOf(id, local)), turns = s.turns, first = turns[0], last = turns.at(-1), seconds = s.tilt.flatMap((x) => x.n), said = (k) => s.events.filter((e) => e.k === k).map((e) => e.what);
+  writeFileSync(path.join(out, 'turn.json'), JSON.stringify(s, null, 1)); writeFileSync(path.join(out, 'turn.html'), pageOf(s));
+  check('the start says whether it came from the Home Screen and has a lock', s.about.home === false && s.about.lock === true, { home: s.about.home, lock: s.about.lock });
+  check('the screen at the start', !!first && first.inner.join() === '844,390' && first.angle === 90 && first.insets.join() === '0,0,0,0' && first.screen.every((v) => v > 0), first);
+  check('a page the system turns in flight: its size, insets and angle, the hold, the turn and the longest picture after', !!last && last.inner.join() === '390,844' && last.angle === 0 && last.insets.join() === '47,0,34,0' && last.hold === held.hold && last.turn === held.turn && held.turn === 90 && last.worst > 0, { turns, held });
+  check('the tilt by the second', seconds.length >= 10 && middle(seconds) >= 15 && middle(seconds) <= 27 && s.tilt.every((x) => x.gap >= 0), { seconds, gaps: s.tilt.map((x) => x.gap) });
+  check('the lock and the sound are said in their words', said('lock').length === 1 && said('sound').length > 0, { lock: said('lock'), sound: said('sound') });
 }
 
 // A page the browser ends says nothing; the next one in that tab says it for it.
@@ -106,6 +124,6 @@ async function cut() {
 setTimeout(() => { console.log('FAIL no end after 40 minutes'); if (server) spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F']); process.exit(1); }, 2400000).unref();
 try {
   const made = wrangler(['d1', 'migrations', 'apply', 'range-playtest', '--local', '--persist-to', state]); if (!made.ok) throw new Error(`no database: ${(made.said + made.out).slice(-600)}`); await serve();
-  for (const [name, go] of Object.entries({ refuse, link, notice, sortie, ended, cost, cut })) if (parts.includes(name)) { console.log('--', name); try { await go(); } catch (error) { check(name, false, { error: String(error.stack || error).slice(0, 900) }); if (!server) await serve(); } }
+  for (const [name, go] of Object.entries({ refuse, link, notice, sortie, turn, ended, cost, cut })) if (parts.includes(name)) { console.log('--', name); try { await go(); } catch (error) { check(name, false, { error: String(error.stack || error).slice(0, 900) }); if (!server) await serve(); } }
 } catch (error) { check('the server', false, { error: String(error.stack || error).slice(0, 1200) }); }
 await stop(); console.log(failed ? `FAIL the test version, ${failed} of ${report.checks.length}` : `PASS the test version, ${report.checks.length} checks`); process.exit(failed ? 1 : 0);

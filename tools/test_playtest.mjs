@@ -49,7 +49,9 @@ const good = () => ({ v: 1, id: '0123456789abcdef', seq: 0, sent: 12.5, about: {
   for (const [ip, who] of [['192.0.2.7', '192.0.2.7'], [null, 'none'], ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2'], ['2001:db8:1:2::6', '2001:db8:1:2'], ['2001:0DB8:0001:0002:ffff::', '2001:db8:1:2'], ['2001:db8::6', '2001:db8:0:0'], ['::1', '0:0:0:0']]) assert.equal(asker(ip), who, ip);
   const spoil = (f) => { const g = good(); f(g); return JSON.stringify(g); }, refused = {
     'not JSON': ['{', 400], nothing: ['', 400], 'a list': ['[]', 400], 'a name that is not known': [spoil((g) => { g.address = '192.0.2.7'; }), 400], 'one deeper in': [spoil((g) => { g.rows[0].email = 'a'; }), 400], 'a word off the list': [spoil((g) => { g.events[0].k = 'other'; }), 400], 'a number as text': [spoil((g) => { g.rows[0].n = '5'; }), 400],
-    'a number out of range': [spoil((g) => { g.rows[0].speed = 1e9; }), 400], 'too many rows': [spoil((g) => { g.rows = Array(21).fill(g.rows[0]); }), 400], 'too long an error': [spoil((g) => { g.errors[0].text = 'x'.repeat(241); }), 400], 'a session of its own making': [spoil((g) => { g.id = "' OR 1=1 --"; }), 400], 'a record too many': [spoil((g) => { g.seq = 1500; }), 400], 'a proto': ['{"__proto__":1,"v":1,"id":"0123456789abcdef","seq":0,"sent":1}', 400],
+    'a number out of range': [spoil((g) => { g.rows[0].speed = 1e9; }), 400], 'too many rows': [spoil((g) => { g.rows = Array(21).fill(g.rows[0]); }), 400], 'too long an error': [spoil((g) => { g.errors[0].text = 'x'.repeat(241); }), 400], 'a session of its own making': [spoil((g) => { g.id = "' OR 1=1 --"; }), 400], 'a record too many': [spoil((g) => { g.seq = 1500; }), 400],
+    'an angle out of range': [spoil((g) => { g.turns = [{ t: 1, inner: [1, 1], screen: [1, 1], insets: [0, 0, 0, 0], angle: 360 }]; }), 400], 'a turn with a name of its own': [spoil((g) => { g.turns = [{ t: 1, inner: [1, 1], screen: [1, 1], insets: [0, 0, 0, 0], angle: 0, beta: 4 }]; }), 400], 'a second too many': [spoil((g) => { g.tilt = [{ t: 1, n: [1, 1, 1, 1, 1, 1], gap: 1 }]; }), 400],
+    'a lock that says something else': [spoil((g) => { g.events = [{ t: 1, k: 'lock', what: 'at main.js' }]; }), 400], 'a sound that says nothing': [spoil((g) => { g.events = [{ t: 1, k: 'sound' }]; }), 400], 'a proto': ['{"__proto__":1,"v":1,"id":"0123456789abcdef","seq":0,"sent":1}', 400],
     'too large': [JSON.stringify(good()) + ' '.repeat(MOST), 413], 'too large, and saying it is small': [new ReadableStream({ start(c) { for (let i = 0; i < 20; i++) c.enqueue(new Uint8Array(1024).fill(32)); c.close(); } }), 413, { 'content-length': '10' }], 'from another page': [JSON.stringify(good()), 403, { origin: 'https://elsewhere.example' }], 'another kind': [JSON.stringify(good()), 415, { 'content-type': 'text/plain' }],
   };
   for (const [what, [body, status, headers]] of Object.entries(refused)) assert.equal((await post(body, { headers })).status, status, what); assert.equal(count(), 1);
@@ -102,13 +104,62 @@ const sent = [], answers = []; const recorder = (store = null) => { const r = ne
   range.input.running = false; r.shown = -1; r.clear(); r.state = r.now(); fly(3, 16); let from = r.rows.length; range.input.running = true; fly(1, 800); range.paused = true; fly(1, 16); fly(2, 16); r.close(); assert.deepEqual(r.rows.slice(from).map((x) => [x.s, x.n, x.most]), [['menu', 2, 16], ['flying', 2, 800], ['paused', 2, 16]]);
   range.paused = false; fly(4, 16); r.close(); from = r.rows.length; range.paused = true; fly(1, 700); r.close(); assert.deepEqual(r.rows.slice(from).map((x) => [x.s, x.n, x.most, x.tail[1]]), [['flying', 1, 700, 700]]); range.paused = false; fly(1); r.rows.length = 0; r.clear();
   // The most a record can come to is still less than the most that is taken; `recorder` holds every one it sends to that.
-  for (let i = 0; i < 12; i++) run(...Array.from({ length: 50 }, (_, k) => [1, 2.9 * 1.1 ** k])); assert(r.rows.every((x) => x.bins.length >= 49)); for (let i = 0; i < 40; i++) r.event('kill', { what: 'A NAME OF TWENTY-FOUR CH', n: 99999.5 }); r.said.clear(); for (let i = 0; i < 5; i++) r.error(`${i}${'x'.repeat(239)}`); await r.send(); const big = sent.at(-1); assert(big.rows.length === 12 && big.events.length === 40 && big.errors.length === 5); const most = JSON.stringify(big).length; assert(most > 9000 && most < MOST);
+  for (let i = 0; i < 12; i++) run(...Array.from({ length: 50 }, (_, k) => [1, 2.9 * 1.1 ** k])); assert(r.rows.every((x) => x.bins.length >= 49)); for (let i = 0; i < 40; i++) r.event('kill', { what: 'A NAME OF TWENTY-FOUR CH', n: 99999.5 }); r.said.clear(); for (let i = 0; i < 5; i++) r.error(`${i}${'x'.repeat(239)}`);
+  for (let i = 0; i < 14; i++) { r.turns.push({ t: 999999.99, inner: [9999, 9999], screen: [9999, 9999], insets: [999, 999, 999, 999], angle: 270, hold: 270, turn: 270, worst: 999999.9 }); r.tilt.push({ t: 999999.99, n: [999, 999, 999, 999, 999], gap: 999999 }); }
+  await r.send(); const big = sent.at(-1); assert(big.rows.length === 12 && big.events.length === 40 && big.errors.length === 5 && big.turns.length === 12 && big.tilt.length === 12); const most = JSON.stringify(big).length; assert(most > 9000 && most < MOST);
   pass('known times come back, by the window and all together, and a stop at ENTER or into a pause is kept', { together: [.5, .75, .95, .99].map((q) => +within([one, two], q).toFixed(1)), largestRecord: most });
 
   // Failed sending: kept, sent again as it was, and nothing reaches the game.
   sent.length = 0; answers.push(0, 503, 429, 204); const n = r.seq; for (let i = 0; i < 4; i++) await r.send(); assert.deepEqual(sent.map((b) => b.seq), [n, n, n, n]); assert.equal(r.stuck, null); assert.equal(r.wait, 15000);
   for (let i = 0; i < 400; i++) r.event('seen'); assert(r.events.length <= 240 && r.lost > 100); answers.push(400); await r.send(); assert(!r.over && r.lost > 0);
   let ended = 0; r.ended = () => { ended++; }; answers.push(404); await r.send(); assert(r.over && ended === 1 && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'still') && !Object.hasOwn(view, 'changed') && !Object.hasOwn(sizes, 'work')); const before = sent.length; r.event('seen'); await r.send(); fly(3); assert.equal(sent.length, before); pass('a record that fails waits, and an address that is gone ends the recording and gives the game back its own calls');
+}
+// ---- the screen, the tilt and the sound, over a pretended phone
+{
+  // A page that hears what is added to it, a screen with a lock, insets read through whatever element asks, and a sound context.
+  const heard = () => { const on = new Map(); return { addEventListener: (k, f) => on.set(k, [...(on.get(k) || []), f]), removeEventListener: (k, f) => on.set(k, (on.get(k) || []).filter((g) => g !== f)), say: (k, e) => (on.get(k) || []).forEach((f) => f(e)), listening: () => [...on.values()].reduce((n, l) => n + l.length, 0) }; };
+  let t = 1000, answer = () => Promise.resolve(); const insets = { paddingTop: '59px', paddingRight: '0px', paddingBottom: '34px', paddingLeft: '0px' }, asked = [];
+  const orientation = { ...heard(), angle: 0 }; Object.setPrototypeOf(orientation, { lock(way) { asked.push(way); return answer(); } });
+  const page = { ...heard(), innerWidth: 430, innerHeight: 932, devicePixelRatio: 3, screen: { width: 430, height: 932, orientation }, navigator: { standalone: true }, getComputedStyle: () => ({ ...insets }), document: { createElement: () => ({ style: {} }), documentElement: { appendChild() {} }, timeline: { get currentTime() { return t; } } } };
+  const got = [], r = new Recorder({ build: 'd5dbf5d7779c', send: async (body) => { assert.deepEqual(read(body)[1], '', body); assert(body.length < MOST); got.push(JSON.parse(body)); return { status: 204 }; } }); r.ms = () => t; r.open(page);
+  const all = (k) => got.flatMap((b) => b[k] || []), events = (k) => all('events').filter((e) => e.k === k).map((e) => e.what), turn = () => new Promise((done) => setTimeout(done, 5));
+  await r.send(); assert.deepEqual([got[0].about.home, got[0].about.lock, got[0].about.screen], [true, true, [430, 932, 3]]); assert.deepEqual(got[0].turns.map(({ t: _, ...x }) => x), [{ inner: [430, 932], screen: [430, 932], insets: [59, 0, 34, 0], angle: 0 }], 'the screen at the start');
+
+  // The game comes, holding its picture at 90 on an upright page.
+  const { range } = game(), picture = { turns: true, hold: 90, turn: 90 }, context = { ...heard(), state: 'suspended' }; Object.assign(range, { picture, audio: { context } });
+  r.start(range, { gpu: 'Pretended chip' }); const { view } = range, fly = (n, ms = 16) => { for (let i = 0; i < n; i++) { t += ms; view.draw('how'); } };
+  range.input.running = true; await r.send(); assert(!all('turns').some((x) => x.hold !== undefined), 'a change waits its second'); fly(70); await r.send(); assert.deepEqual([all('turns')[1].hold, all('turns')[1].turn, all('turns')[1].worst], [90, 90, 16]);
+
+  // The system turns the page under the flight: one long picture, and the insets arrive late. The entry says both, a second on and not before.
+  Object.assign(page, { innerWidth: 932, innerHeight: 430 }); orientation.angle = 90; picture.turn = 0; fly(1, 420); Object.assign(insets, { paddingTop: '0px', paddingRight: '59px', paddingBottom: '21px', paddingLeft: '59px' }); fly(30); await r.send(); assert.equal(all('turns').length, 2);
+  fly(40); await r.send(); const { t: _, ...turned } = all('turns')[2]; assert.deepEqual(turned, { inner: [932, 430], screen: [430, 932], insets: [0, 59, 21, 59], angle: 90, hold: 90, turn: 0, worst: 420 }); fly(70); await r.send(); assert.equal(all('turns').length, 3, 'nothing changed, nothing written');
+  // In a pause nothing is drawn: a page turned by -90, and a hold that changes end for end, are still seen.
+  range.paused = true; orientation.angle = -90; picture.turn = 180; t += 100; view.still('stays'); picture.hold = 270; picture.turn = 0; t += 100; r.reading({ beta: 0, gamma: 50 }); t += 1100; view.still('stays'); await r.send();
+  assert.deepEqual(all('turns').slice(3).map((x) => [x.angle, x.hold, x.turn, x.worst]), [[270, 90, 180, undefined], [270, 270, 0, undefined]]); range.paused = false;
+  // Before the next look is due the page's own word of a turn is enough.
+  orientation.angle = 90; picture.turn = 180; page.say('resize'); await turn(); r.due(true); await r.send(); assert.deepEqual([all('turns').at(-1).angle, all('turns').at(-1).turn], [90, 180]);
+  pass('the screen is written down at the start and at each change, with the longest picture in the second after', { turns: all('turns').length });
+
+  // Fifty readings a second for five seconds, two seconds of none, three more of them and then four of none; what a reading said is nowhere.
+  r.hush(); await r.send(); const from = all('tilt').length, readings = (n) => { for (let i = 0; i < n; i++) { page.say('deviceorientation', { alpha: 12.345, beta: 41.117, gamma: -63.219 }); t += 20; } };
+  readings(250); t += 2000; readings(150); t += 4000; r.close(); r.hush(); await r.send();
+  const counted = all('tilt').slice(from); assert.deepEqual(counted.map((x) => Object.keys(x).sort()), counted.map(() => ['gap', 'n', 't']));
+  assert.deepEqual(counted.map((x) => [x.n, x.gap]), [[[50, 50, 50, 50, 50], 20], [[0, 0, 50, 50, 50], 2020], [[0, 0, 0, 0], 4020]]);
+  assert(!/41\.117|63\.219|12\.345/.test(JSON.stringify(got)), 'what the sensor said is not kept'); page.say('deviceorientation', { beta: null, gamma: null });
+  // Out of sight: the count is put down, its last second cut short, and the time away is no gap.
+  r.hush(); await r.send(); const before = all('tilt').length; t += 60000; r.close(); readings(90); r.leave(); await turn(); assert.deepEqual(all('tilt').slice(before).map((x) => [x.n, x.gap]), [[[50, 40], 20]]);
+  pass('the tilt is counted by the second, with the longest gap, and no reading is kept', { entries: counted.length });
+
+  for (const state of ['running', 'interrupted', 'something new']) { context.state = state; context.say('statechange'); context.say('statechange'); }
+  await r.send(); assert.deepEqual(events('sound'), ['suspended', 'running', 'interrupted', 'other']);
+  // The lock answers as it did to the game: the same promise, or the same throw.
+  const taken = answer = () => Promise.resolve('held'); assert.equal(await orientation.lock('landscape'), 'held'); const no = Object.assign(new Error('not here'), { name: 'NotSupportedError' }); answer = () => Promise.reject(no); await assert.rejects(orientation.lock('landscape'), (e) => e === no);
+  answer = () => { throw Object.assign(new Error('odd'), { name: 'OddError' }); }; assert.throws(() => orientation.lock('landscape'), /odd/); answer = taken; await turn(); await r.send(); assert.deepEqual(events('lock'), ['taken', 'NotSupportedError', 'other']); assert.deepEqual(asked, ['landscape', 'landscape', 'landscape']);
+  pass('the sound\'s states and the lock\'s answers are written down in a few words', { sound: events('sound'), lock: events('lock') });
+
+  const s = joined(got.map((b, i) => ({ seq: b.seq, at: Date.now() + i, body: JSON.stringify(b) }))), made = pageOf(s); assert(made.includes('Run from the Home Screen, which has screen lock') && made.includes('The screen, at the start and at each change') && made.includes('Tilt readings') && made.includes('answered NotSupportedError') && made.includes('420 ms') && !/undefined|NaN|\[object/.test(made));
+  r.stop(); assert(!Object.hasOwn(orientation, 'lock') && !Object.hasOwn(view, 'draw') && !Object.hasOwn(view, 'still') && page.listening() + orientation.listening() + context.listening() === 0, 'the page is given back as it was'); const sent_ = got.length; r.reading({ beta: 1, gamma: 1 }); r.look(); r.close(); await r.send(); assert.equal(got.length, sent_);
+  pass('the session page says what the phone did, and an ended recording gives the page back its own calls');
 }
 {
   // How the page before ended, from what the tab kept.

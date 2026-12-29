@@ -894,6 +894,8 @@ requestAnimationFrame(loop);
 window.range = {
   flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes,
   targets: effects.targets, bombs: effects.bombs,
+  // The picture's turn and the sound, for whatever looks on from outside.
+  picture: screenStage, audio,
   start, reset, stage, metrics, renderOnce, benchmark, stress, setAim, touchDemo, setSkin, setAircraft, tick, bootTimes, returnToMenu,
   dropBomb: () => effects.dropBomb(flight, aircraft),
   fireGun: () => effects.fireGun(flight),

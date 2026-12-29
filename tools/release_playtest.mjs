@@ -10,7 +10,7 @@ import { APP, digest, inline, release, renamed, writeSite } from './release.mjs'
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const RECORDER = 'rebuild/playtest/recorder.js';
-export const SAYS = 'Recording began when this page opened. It covers when you visit and switch away, how the game runs, what happens in flight, errors, your graphics chip, window size and touch layout. Visits in one tab within half an hour are linked. The records hold no name or IP address, but Cloudflare, the host, sees your IP address. They are deleted after 30 days, though the site owner can restore them for up to 30 more.';
+export const SAYS = 'Recording began when this page opened. It covers when you visit and switch away, how the game runs, what happens in flight, errors, your graphics chip, window and screen sizes, safe area edges, touch layout, screen turns and picture orientation, tilt report rate, whether sound runs, the screen lock’s answer and Home Screen use. Visits in one tab within half an hour are linked. The records hold no name or IP address, but Cloudflare, the host, sees your IP address. They are deleted after 30 days, though the site owner can restore them for up to 30 more.';
 // Recording starts with the page, so the words are there from the start: under the load gauge while the game loads, since their own
 // place is not there yet. The box that says a load has failed stands beside them there.
 const LOOK = `#intro #recorded{margin:6px 0 0;width:350px;max-width:calc(100vw - 36px)}
