@@ -210,7 +210,7 @@ the Cloudflare login on this machine.
 nothing to delete them after 30 days. A page still open then stops recording and plays on. Tried only against stand-ins, never on the account.
 
 **Check it**, through the compute oracle: `node tools/release_playtest.mjs && node tools/qa_playtest.mjs --out out/ptqa` serves it with `wrangler dev`, reads the words on the start screen from the first moment of loading, refuses bad, oversized and too
-frequent records, flies the sortie at phone size, holds what was recorded against what the page was seen to do, ends a page, weighs the recorder and cuts the line.
+frequent records, flies the sortie at phone size, holds what was recorded against what the page was seen to do, turns the page under a flight and reads back what was written of the screen, the tilt, the lock and the sound, ends a page, weighs the recorder and cuts the line.
 `tools/test_playtest.mjs` is in the test chain.
 
 ## External dependencies & accounts
