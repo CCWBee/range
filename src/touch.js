@@ -409,9 +409,9 @@ export class Touch {
 
   // Once a frame, whatever the sim is doing: the lever's range, the wake lock and the sensor notice.
   update(dt, flight) {
-    // Ahead of the return: back at the start screen nothing is flying.
-    stage.fly(this.active && this.flying());
     if (!this.active) return;
+    // A phone that gives no reading keeps, on an upright page, the hold it has flown with.
+    if (this.flying()) stage.flown = true;
     const maxThrottle=flight.spec.throttleMax;
     if(this.maxThrottle!==maxThrottle){
       this.maxThrottle=maxThrottle;this.throttle=Math.min(this.throttle,maxThrottle);this.renderThrottle();

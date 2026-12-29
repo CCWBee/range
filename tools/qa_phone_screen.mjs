@@ -212,6 +212,8 @@ async function unread() {
   try {
     await g.until(READY, 200); await sleep(1500); await tap(g, 'start'); await sleep(1000); await g.run(ALOFT); await sleep(1000); await stands(g, wide(270), 270, 'no tilt, flying');
     await pose(g, UPRIGHT); await stands(g, UPRIGHT, 270, 'no tilt, the page turned upright in flight'); await photo(g, 'unread-upright'); check('no tilt: the flight goes on', await g.run('range.input.running&&!range.paused'));
+    // Only turning the phone puts a page on the other landscape, and with no reading nothing else would right the picture.
+    await pose(g, wide(90)); await stands(g, wide(90), 90, 'no tilt, the other landscape in flight'); await photo(g, 'unread-other'); await pose(g, wide(270)); await stands(g, wide(270), 270, 'no tilt, back again in flight'); await pose(g, UPRIGHT);
     await tap(g, 'pauseTouch'); await sleep(800); await stands(g, UPRIGHT, 270, 'no tilt, then paused'); await photo(g, 'unread-paused');
     await pose(g, wide(90)); await stands(g, wide(90), 90, 'no tilt, paused and the page turned'); check('no tilt: no error', !errorsOf(g).length, errorsOf(g));
   } finally { await g.close(); }
