@@ -23,6 +23,8 @@ const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 // Where the picture is held to the phone: in flight, a way up this many degrees from the other hold for this many seconds is a
 // phone turned end for end and not a bank. The portrait lock note stands for this many seconds of flight.
 const END_FOR_END = 45, END_FOR_END_TIME = 1.5, LOCK_NOTE_TIME = 6;
+// Under a picture drawn sideways in its page, a phone further than this from the hold is taken to be still upright.
+const NOT_YET_TURNED = 45;
 
 // The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
@@ -176,6 +178,8 @@ export class Touch {
     // The held picture: the hold the tilt frame was taken in, how long the phone has been the other way up, the page's angle
     // and the hold last seen, and the portrait lock note.
     this.captured = 0;
+    this.waited = false;
+    this.asIs = false;
     this.turnedFor = 0;
     this.seen = null;
     this.lockSaid = false;
@@ -341,8 +345,7 @@ export class Touch {
     // The hold goes with the phone before there is a tilt frame and while nothing is flying. In flight a bank must not move it.
     if (!this.frame || !this.flying()) stage.settle(u);
     this.followHold();
-    // A phone lying flat has no way up of its own, and the hold says which it is.
-    if (!this.frame) { this.captured = stage.hold; this.frame = calibrate(u, this.captured); }
+    if (!this.frame) this.capture(u);
     this.sample = u;
     this.sensors = true;
   }
@@ -358,7 +361,18 @@ export class Touch {
     if (stage.turns) this.recentre();
   }
 
-  recentre() { this.frame = null; this.roll = 0; this.pitch = 0; }
+  recentre(asIs = false) { this.frame = null; this.roll = 0; this.pitch = 0; this.asIs = asIs; this.waited = false; }
+
+  // The neutral pose. A picture drawn sideways in its page may be read before the phone has been turned to it, and a frame
+  // taken then would bank the aircraft hard as the phone came round. That reading is waited out; the phone is still moving
+  // when it arrives, so level is taken from the hold and not from the pose. RECENTRE takes the pose as it is.
+  capture(u) {
+    // A phone lying flat has no way up of its own, and the hold says which it is.
+    const hold = stage.hold, frame = calibrate(u, hold);
+    if (!this.asIs && stage.turn % 180 && apart(Math.atan2(frame.sUp.x, frame.sUp.y) / DEG, hold) > NOT_YET_TURNED) { this.waited = true; return; }
+    if (this.waited) { frame.sUp.set(Math.sin(hold * DEG), Math.cos(hold * DEG)); frame.sRight.set(frame.sUp.y, -frame.sUp.x); }
+    this.frame = frame; this.captured = hold; this.waited = this.asIs = false;
+  }
 
   flying() { return !!this.input.running && !this.input.paused; }
 
@@ -574,7 +588,7 @@ export class Touch {
     press(el.bomb, () => this.fire('bomb'), () => this.fire('releaseWeapon'));
     press(el.seeker, () => this.fire('seeker'), () => this.fire('releaseWeapon'));
     press(el.pause, () => this.fire('pause'));
-    press(el.recentre, () => this.recentre());
+    press(el.recentre, () => this.recentre(true));
 
     // The slider: the whole panel is the target, the lever follows the finger, on the window so
     // it keeps following once the finger has drifted off the panel. The travel is measured on the

@@ -585,6 +585,24 @@ onPhone(({ t, f }) => {
   pass('the hold follows the way up while nothing is flying, and the frame goes with the hold');
 });
 
+onPhone(({ t, turnPage }) => {
+  // Portrait lock on: the page stays upright, and the first reading may come before the phone has been turned.
+  turnPage(0);
+  t.onOrientation(reading(0)); t.onOrientation(reading(40));
+  assert.equal(t.frame, null, 'no neutral from a phone still held upright under a sideways picture');
+  t.onOrientation(reading(60));
+  assert(rolled(t, 90) < ROLL_DEAD, 'once it comes round, level is where the picture is level');
+  // RECENTRE is the player asking for this very pose, and a flat phone has no way up to wait for.
+  t.recentre(true); t.onOrientation(reading(0));
+  assert(rolled(t, 0) < ROLL_DEAD, 'RECENTRE takes the pose as it is');
+  t.recentre(); t.onOrientation(reading(0, .1));
+  assert(t.frame, 'a flat phone gives a neutral at once');
+  // A page that is wide has been turned by the phone itself, or cannot turn: the first pose is the neutral.
+  turnPage(90); t.recentre(); t.onOrientation(reading(30));
+  assert(rolled(t, 30) < ROLL_DEAD);
+  pass('a phone still upright under a sideways picture gives no neutral');
+});
+
 onPhone(({ t, f, turnPage }) => {
   const said = () => t.hint(f, {}, t.input.paused), note = { text: 'PORTRAIT LOCK STOPS THE SCREEN TURNING', voice: 'notice' };
   t.onOrientation(reading(90)); fly(t, f, 20);
