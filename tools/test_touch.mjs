@@ -562,6 +562,28 @@ onPhone(({ t, f, turnPage }) => {
   pass('a phone turned end for end in flight takes the other hold after 1.5 s');
 });
 
+// A phone turned end for end takes the other hold before it has come all the way round: level is the hold's, not that pose's.
+for (const [from, step] of [[90, 5], [90, -5], [270, 5], [270, -5]]) onPhone(({ t }) => {
+  // Paused, on a page that stays wide all the way.
+  t.onOrientation(reading(from)); t.input.paused = true;
+  for (let i = 1; i <= 36; i++) t.onOrientation(reading(from + step * i));
+  t.input.paused = false;
+  const off = rolled(t, from + 180);
+  assert(off < ROLL_DEAD, `from ${from} by ${step}: held level after the turn reads ${(off / DEG).toFixed(0)} degrees of roll`);
+  if (from === 270 && step === -5) pass('a phone turned end for end while paused resumes level');
+});
+
+onPhone(({ t, f }) => {
+  t.onOrientation(reading(90));
+  // In flight, 40 degrees short of the other hold.
+  t.onOrientation(reading(230)); fly(t, f, 15);
+  assert.equal(stage.hold, 270);
+  t.onOrientation(reading(230));
+  const off = rolled(t, 270);
+  assert(off < ROLL_DEAD, `level is the new hold's, not the pose that took it: ${(off / DEG).toFixed(0)} degrees`);
+  pass('a frame retaken for a new hold takes level from the hold');
+});
+
 onPhone(({ t, f }) => {
   t.onOrientation(reading(270));
   assert.equal(stage.hold, 270, 'the first reading takes the hold nearest the way up');
@@ -622,6 +644,25 @@ onPhone(({ t, f, turnPage }) => {
   t.reset(); t.onOrientation(reading(90)); fly(t, f, 1); turnPage(90); fly(t, f, 1);
   assert.deepEqual(said(), note, 'and again in the next');
   pass('a page turned under a flight is told of the portrait lock, once a sortie and for 6 s');
+});
+
+onPhone(({ t, f, turnPage }) => {
+  // ENTER on an upright phone that takes a landscape lock: the page turns, and that turn is the game's own doing.
+  const said = () => t.hint(f, {}, false).text, note = 'PORTRAIT LOCK STOPS THE SCREEN TURNING';
+  const enter = (refused) => {
+    let answer;
+    screen.orientation.lock = () => ({ catch(refuse) { if (refused) refuse(); else answer = refuse; } });
+    turnPage(0); t.active = false; t.enter(); t.reset(); t.onOrientation(reading(90)); fly(t, f, 1); turnPage(90); fly(t, f, 1);
+    return answer;
+  };
+  const refuse = enter(false);
+  assert.notEqual(said(), note, 'not said of the page the game has locked, taken or still being asked');
+  // Refused after all: the next turn of the page is the system's.
+  refuse(); turnPage(0); fly(t, f, 1);
+  assert.equal(said(), note);
+  t.reset(); enter(true);
+  assert.equal(said(), note, 'a lock refused at once leaves the note as it was');
+  pass('a page turned by the game\'s own landscape lock is not told of the portrait lock');
 });
 
 for (const [turn, angle] of [[0, 90], [90, 0], [180, 270], [270, 180]]) onPhone(({ t, turnPage }) => {

@@ -52,7 +52,9 @@ px). The page behind is the same dark as the body, so no edge shows.
 
 **A size that comes late.** iOS may give the new angle and the new size at different times. The shape of the
 page always decides whether `turn` is odd or even: a wide page never gets 90 or 270. If angle and shape
-disagree, keep the last good answer for up to 300 ms, then go by the shape and the nearest hold.
+disagree, keep the last good answer for up to 300 ms, then draw by the shape; the hold itself is kept for when
+they agree again. A page that still disagrees after 2 s (a window reshaped for good) lets the next reading that may move the hold take one of
+the page's own two. Without a reading, only the hold's own two ends are followed after the first page measured.
 
 ## Choosing and keeping the hold
 
@@ -69,7 +71,8 @@ disagree, keep the last good answer for up to 300 ms, then go by the shape and t
 - **Flying:** the hold does not move, whatever the page does. One exception: up within 45 degrees of the other
   hold for 1.5 s without a break is a phone turned end for end, not a bank. Then take the other hold and recentre.
 - The tilt frame is recentred when the **hold** changes, and never because the page turned. `calibrate`'s
-  angle for a flat phone is the hold.
+  angle for a flat phone is the hold. A frame retaken because the hold changed takes level from the new hold, not from the
+  pose, since the phone may still be coming round.
 - Turning the page upright no longer pauses the flight. `pauseIfPortrait` and the portrait listener act only
   while `stage.turns` is false.
 
@@ -90,7 +93,8 @@ disagree, keep the last good answer for up to 300 ms, then go by the shape and t
 
 iOS still plays its own turn when the lock is off, and only the player can stop that. When the page's angle
 changes while flying and the hold does not, say once a sortie, in the hint line, in the aircraft's voice
-(`notice`), for 6 seconds: `PORTRAIT LOCK STOPS THE SCREEN TURNING`. Never on a device that did not do it.
+(`notice`), for 6 seconds: `PORTRAIT LOCK STOPS THE SCREEN TURNING`. Never on a device that did not do it, and never
+where the browser took the game's own landscape lock, or has yet to refuse it.
 
 ## Checks
 

@@ -135,12 +135,37 @@ try {
     assert.deepEqual(seen(), { turn: 90, hold: 90, width: 932, height: 430 }, 'an upright page is always a quarter turned');
     orientation.angle = 0; stage.measure(4100);
     assert.deepEqual(seen(), { turn: 90, hold: 90, width: 932, height: 430 });
-    // One that never comes: after 300 ms the shape and the nearest hold are what there is.
+    // One that never comes: after 300 ms the shape alone draws the picture. The hold is kept, and a reading that comes before
+    // then does not move it.
     orientation.angle = 90; stage.measure(5000); stage.measure(5299);
-    assert.equal(stage.hold, 90, 'still waiting at 299 ms');
+    assert.equal(stage.settle(up(180), 5299), false, 'still waiting at 299 ms');
     stage.measure(5300);
-    assert.deepEqual(seen(), { turn: 90, hold: 180, width: 932, height: 430 });
+    assert.deepEqual(seen(), { turn: 90, hold: 90, width: 932, height: 430 });
+    // A screen reshaped for good leaves the hold a quarter from its page: a phone held one of the page's two ways re-takes it.
+    assert.equal(stage.settle(up(0), 5500), false, 'half a second is still a late word');
+    assert.equal(stage.settle(up(90), 7000), false, 'held as before, the hold stays');
+    assert.equal(stage.settle(up(0), 7100), true);
+    assert.deepEqual(seen(), { turn: 270, hold: 0, width: 932, height: 430 });
     pass('a size or an angle that comes late');
+  }
+
+  {
+    // The page turns upright from a wide one with one of its two words far behind the other, with a reading and without: the
+    // hold is never lost, and the picture's up on the device is the same when both have arrived.
+    const lost = [];
+    for (const read of [true, false]) for (const hold of [90, 270]) for (const first of ['angle', 'size']) for (const gap of [100, 500]) {
+      wide(hold); stage.allow(); if (read) stage.settle(up(hold)); stage.flown = true;
+      if (first === 'angle') orientation.angle = 0; else { win.innerWidth = 430; win.innerHeight = 932; }
+      stage.measure(1000); const one = stage.hold;
+      stage.measure(1000 + gap);
+      // A reading paused between the two words, of a phone held upright by then, is near the stale page and moves nothing.
+      if (read) stage.settle(up(0), 1000 + gap);
+      const still = stage.hold;
+      upright(0); stage.measure(1001 + gap);
+      if (one !== hold || still !== hold || stage.hold !== hold || stage.turn !== hold) lost.push(`read ${read}, hold ${hold}, ${first} first, ${gap} ms: ${one}, ${still}, then hold ${stage.hold} turn ${stage.turn}`);
+    }
+    assert.deepEqual(lost, []);
+    pass('a late word loses no hold');
   }
 
   {

@@ -184,6 +184,7 @@ export class Touch {
     this.seen = null;
     this.lockSaid = false;
     this.lockFor = 0;
+    this.pageLocked = false;
     // The screen never sleeps while the sortie runs. wakeWanted is the intent the edge detector
     // compares against; wakePending is the request still in flight.
     this.wakeLock = null;
@@ -232,7 +233,13 @@ export class Touch {
       Orientation.requestPermission().then((state) => { if (state === 'granted') listen(); }).catch(() => {});
     } else listen();
     try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* not offered */ }
-    try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* not offered */ }
+    // A lock the browser takes turns the page itself, so no turn of the page is then news of the player's own lock. The turn
+    // can come before the answer: a lock asked for counts until it is refused.
+    try {
+      const lock = screen.orientation?.lock?.('landscape');
+      this.pageLocked = !!lock;
+      lock?.catch?.(() => { this.pageLocked = false; });
+    } catch { /* not offered */ }
     this.unlockAudio();
     // unlockAudio is synchronous, so the ENTER tap is still the live gesture here, which is the
     // gesture Safari asks for. The flag goes first so the edge detector does not ask again on the
@@ -376,14 +383,19 @@ export class Touch {
 
   flying() { return !!this.input.running && !this.input.paused; }
 
-  // The tilt frame belongs to the hold it was taken in: another hold takes another frame.
-  followHold() { if (stage.turns && this.frame && this.captured !== stage.hold) this.recentre(); }
+  // The tilt frame belongs to the hold it was taken in: another hold takes another frame. The phone that moved the hold may
+  // still be coming round, so level is taken from the new hold and not from the pose.
+  followHold() {
+    if (!stage.turns || !this.frame || this.captured === stage.hold) return;
+    this.recentre();
+    this.waited = true;
+  }
 
   // The held picture, once a frame.
   watchHold(dt) {
     const flying = this.flying(), { page, hold } = stage;
     // The system turned the page under a flight and the hold did not move: only the phone's portrait lock stops that.
-    if (this.seen && flying && page !== this.seen.page && hold === this.seen.hold && !this.lockSaid) { this.lockSaid = true; this.lockFor = LOCK_NOTE_TIME; }
+    if (this.seen && flying && page !== this.seen.page && hold === this.seen.hold && !this.pageLocked && !this.lockSaid) { this.lockSaid = true; this.lockFor = LOCK_NOTE_TIME; }
     else if (flying && this.lockFor > 0) this.lockFor -= dt;
     this.seen ||= {};
     this.seen.page = page; this.seen.hold = hold;
