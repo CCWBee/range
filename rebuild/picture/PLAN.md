@@ -675,7 +675,7 @@ unpacked one model at a time without its textures (`library.js`). The spec's def
 |---|---|
 | `new View(canvas, { mobile })` | opens the renderer; throws where there is no WebGL 2 |
 | `renderer`, `scene`, `quadGeometry`, `library`, `aircraft`, `world`, `post` | what the simulation, the HUD and the QA tools hold; `scene` is the simulation's |
-| `mostRatio`, `leastRatio`, `paced`, `airframes`, `skins` | the drawing sizes it allows, whether it wants the phone's pace, and which intro switches it can answer |
+| `mostRatio`, `leastRatio`, `paced`, `airframes`, `skins`, `card` | the drawing sizes it allows, whether it wants the phone's pace, which intro switches it can answer, and whether a phone is given a card for the sound (`src/card.js`) |
 | `await load({ camera, report })` | fetches and builds; `report(fraction, text)` moves the gauge |
 | `begin({ effects, engagement, flight })` | once the simulation exists |
 | `resize(width, height, ratio)` | always before a draw |
