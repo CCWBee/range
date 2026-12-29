@@ -244,7 +244,6 @@ export class Touch {
     this.active = true;
     // On the start screen the frame may have been taken from a phone on its way to the hand.
     if (stage.turns) this.recentre();
-    this.newSortie();
     document.body.classList.add('touch');
     this.input.virtualLock = true;
     this.el.touch.classList.remove('hidden');
@@ -384,15 +383,13 @@ export class Touch {
   // Tests and the staged screenshot inject a sample without a device.
   simulate(beta, gamma) { this.onOrientation({ beta, gamma }); }
 
-  // A new sortie starts with the lever at idle, whatever a finger still on it says. It keeps the tilt frame: the pose of the
-  // moment, a crash or a phone on its way back, is not level. ENTER takes a new one.
+  // A new sortie starts with the lever at idle, whatever a finger still on it says, and counts and says afresh what is counted
+  // and said once a sortie. It keeps the tilt frame: the pose of the moment, a crash or a phone on its way back, is not level.
+  // ENTER takes a new one.
   reset() {
     this.throttle = 0; this.endSlide(); this.renderThrottle();
-    this.newSortie();
+    this.lockSaid = false; this.lockFor = 0; this.framed = false; this.atLevel = 0; this.seen = null; this.turnedFor = 0; this.unanswered = 0;
   }
-
-  // What is counted, and said, once a sortie.
-  newSortie() { this.lockSaid = false; this.lockFor = 0; this.framed = false; this.atLevel = 0; this.seen = null; this.turnedFor = 0; this.unanswered = 0; }
 
   recentre(asIs = false) { this.frame = null; this.roll = 0; this.pitch = 0; this.asIs = asIs; this.waited = false; this.settling = null; }
 
