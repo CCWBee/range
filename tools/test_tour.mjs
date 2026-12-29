@@ -69,6 +69,6 @@ pass('a lap is of a length to watch', { seconds: +tour.duration.toFixed(1), plac
   pass('every place is held in the middle, in the open', seen);
 }
 
-{ // And the checks can fail: a way that is not closed, one through a hill and one that looks at nothing.
+{ // And the ground can be hit: the same way at the level of the sea.
   const low = new Tour(WAY.map((w) => [w[0], -80, ...w.slice(2)])); let under = 0; for (let t = 0; t < low.duration; t += 1) { const p = low.place(a, t).position; if (p.y < ground(p.x, p.z, 7)) under++; } assert(under > 5); pass('a way laid at the level of the sea runs into the land', { seconds: under });
 }

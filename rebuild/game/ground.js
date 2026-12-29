@@ -47,4 +47,6 @@ export class Burns {
   // The land sharpens as the eye comes near, so one patch in turn is laid again.
   end() { for (const p of this.pool) if (p.key && p.seen !== this.frame) { p.key = null; p.mesh.visible = false; } if (this.frame % 12 === 0) { const p = this.pool[this.turn = (this.turn + 1) % this.pool.length]; if (p.key) this.lay(p); } }
   hide() { for (const p of this.pool) { p.key = null; p.mesh.visible = false; } }
+  // Out of sight for a while, and found again as they lay. None is laid afresh in the first pictures after it, while the land they lie on is brought back.
+  cover() { for (const p of this.pool) p.mesh.visible = false; this.frame -= (this.frame || 0) % 12; }
 }

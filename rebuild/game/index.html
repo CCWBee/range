@@ -592,6 +592,7 @@ body.touch .switch+.switch{margin-top:-8px}
  .key{transition:none}
  .key.pressed{transform:none}
  #throttleValue{transition:none}
+ #tour::before,#tourName{transition:none}
  .switchKnob{transition:none}
  #start,#status .key{transition:none}
  #start:hover,#start:active,#status .key:hover,#status .key:active{transform:none}
@@ -628,7 +629,7 @@ body.touch #status .actions .key{padding:0 14px}
 body.touch #status .actions .main{min-width:150px}
 /* The island tour has the screen to itself: the place's name where the speed stood, and the way out where PAUSE is. All of it takes the tap. */
 body.touring #hud,body.touring #touch,body.touring #status,body.touring #buttons,body.touring #settings,body.touring #help{visibility:hidden}
-#tour{position:absolute;inset:0;cursor:pointer;touch-action:none;color:var(--ink);text-shadow:var(--halo);-webkit-tap-highlight-color:transparent}
+#tour{position:absolute;inset:0;z-index:1;cursor:pointer;touch-action:none;color:var(--ink);text-shadow:var(--halo);-webkit-tap-highlight-color:transparent}
 #tour.over>*{display:none}
 #tour::before{content:'';position:absolute;inset:0;background:#05090c;transition:opacity .9s ease;pointer-events:none}
 #tour.open::before,#tour.over::before{opacity:0}

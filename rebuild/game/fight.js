@@ -152,7 +152,7 @@ export class Fight {
   update({ flight, camera, dt }) {
     if (!this.drawing || !camera || !this.game) return; const { effects, engagement } = this.game, { lag } = this.now, on = this.now.stepped ? dt : 0, { smoke, flames, glints } = this; this.time += on;
     if (this.picture.blasts) { const { a, b } = this.picture.blasts.mesh.material.uniforms; smoke.sheets(a.value, b.value); }
-    if (this.off) { for (const o of [smoke.mesh, flames.mesh, glints.mesh]) o.visible = false; this.bodies.hide(true); this.burns.hide(); for (const e of Object.values(this.enemies)) for (const g of [e.root, ...Object.values(e.loose)]) g.visible = false; return; }
+    if (this.off) { for (const o of [smoke.mesh, flames.mesh, glints.mesh]) o.visible = false; this.bodies.hide(true); this.burns.cover(); for (const e of Object.values(this.enemies)) for (const g of [e.root, ...Object.values(e.loose)]) g.visible = false; return; }
     smoke.step(on); this.burns.begin(); flames.begin(this.time); glints.begin(); this.bursts(effects.blasts, effects.targets); this.impacts(effects, engagement.airTargets);
 
     for (const t of engagement.airTargets) { const e = this.enemies[t.route.asset]; if (!e) continue; e.update(t, camera, on, t.destroyed); this.burning(t, e, on); if (!t.destroyed && t.mesh.visible) this.lamps(t, e); }

@@ -108,6 +108,11 @@ export class Sizes {
   }
   get size() { return this.list[this.at]; }
   clear() { this.since = 0; this.good = this.calm = this.slow = 0; this.drawn = 0; this.draws = []; this.works = []; }
+  // Everything known so far, to go back to after something that is no part of the sortie.
+  keep() {
+    const copy = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v && typeof v === 'object' ? { ...v } : v])), was = copy(this);
+    return () => Object.assign(this, was);
+  }
   // A new sortie: the size stays, and what was tried before counts no more.
   again() { this.failed.fill(0); this.clear(); }
 

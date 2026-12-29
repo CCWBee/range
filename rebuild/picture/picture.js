@@ -163,9 +163,9 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   // not moved on, and the ground round it is kept, so that they are found as they were left.
   let left = null;
   function apart(on) {
-    if (on === !!left) return; const power = pavement.uniforms.power;
-    if (on) { left = { shown: [jet.root, jet.engines.group, spray].map((o) => [o, o.visible]), power: power.value }; for (const [o] of left.shown) o.visible = false; power.value = 0; }
-    else { for (const [o, was] of left.shown) o.visible = was; power.value = left.power; left = null; }
+    if (on === !!left) return; const { power, jet: under } = pavement.uniforms;
+    if (on) { left = { shown: [jet.root, jet.engines.group, spray].map((o) => [o, o.visible]), power: power.value, height: under.value.y }; for (const [o] of left.shown) o.visible = false; power.value = 0; under.value.y = 1e5; }
+    else { for (const [o, was] of left.shown) o.visible = was; power.value = left.power; under.value.y = left.height; left = null; }
     land.hold(on); hurry = true; finish.cut();
   }
   // Sparing the light that is not the sky's is the frame's to do, so the shade is not told of it.

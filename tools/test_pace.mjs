@@ -250,3 +250,8 @@ pass('the same gaps from too much work, or with nothing read, still bring the si
 for (const seconds of [.3, .7]) { const { pace, sizes, from } = live({ parts: [{ hz: 90, seconds: 6 }, { hz: 45, seconds }, { hz: 90, seconds: 10 }] }); assert(Math.abs(1 / pace.refresh - 90) < 1); assert.equal(sizes.size, 1.5); assert(from(8 + seconds).every((d) => !d.late)); }
 { const { pace, sizes } = live({ parts: [{ hz: 90, seconds: 4 }, { hz: 45, seconds: 20 }, { hz: 90, seconds: 20 }] }); assert(Math.abs(1 / pace.refresh - 90) < 1, `${1 / pace.refresh}`); assert.equal(sizes.size, 1.5); }
 pass('a few slow frames are no new rate, and a screen that speeds up again is noticed');
+for (const make of [() => new Sizes(), () => new DeskSizes()]) { // What is known of the size goes back exactly, whatever came between.
+  const s = make(); for (let i = 0; i < 400; i++) { s.work(9); s instanceof DeskSizes ? s.next(1 / 60) : s.next(false, 1 / 30); } const was = JSON.stringify(s), back = s.keep();
+  s.again(); let least = 9; for (let i = 0; i < 3000; i++) { s.work(60); s instanceof DeskSizes ? s.next(1 / 12) : s.next(true, 1 / 30); least = Math.min(least, s.size); } assert(least < s.list[0]); assert.notEqual(JSON.stringify(s), was); back(); assert.equal(JSON.stringify(s), was);
+}
+pass('the size and all that was tried can be put by and taken up again');

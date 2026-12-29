@@ -213,6 +213,7 @@ function reset() {
 }
 
 function setPauseUi(paused) {
+  if (!paused) endTour();
   staged = false;
   view.changed();
   if (!running) return;
@@ -227,11 +228,11 @@ function setPauseUi(paused) {
 
 // The island tour: from the pause screen the eye goes round the island on its own way (view.tour) and round again, until any click or
 // tap, Escape or P. The flight stays paused all the while and nothing of it is touched, so what comes back is the same pause screen.
-let tour = null;
+let tour = null, refit = false;
 const TOUR_WAIT = 4;   // seconds at the most behind the dark for the ground of the first view
 function startTour() {
   if (tour || !view.tour || !running || !input.paused || contextLost || hud.end || flight.crashed) return;
-  tour = { since: performance.now(), time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov };
+  tour = { since: performance.now(), time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov, sizes: sizes?.keep() };
   view.alone(true); sizes?.again();
   document.body.classList.add('touring');
   $('tour').className = '';
@@ -242,14 +243,16 @@ function startTour() {
 function endTour() {
   if (!tour) return;
   camera.position.copy(tour.eye); camera.quaternion.copy(tour.turn); camera.fov = tour.lens; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  // The drawing size goes back too, before the next picture and not now, or the screen would show an empty one.
+  if (tour.sizes) { tour.sizes(); work.forget(); refit = pixelRatio !== sizes.size; }
   tour = null;
   view.alone(false); view.changed();
   audio.update(flight, true);
-  touch?.syncWakeLock(input.paused);
+  touch?.syncWakeLock(input.paused || contextLost);
   document.body.classList.remove('touring');
-  // It lies over the pause screen a moment longer, or the second tap of two would press what is under it.
+  // It lies over the pause screen a moment longer, or the second tap of two would press what is under it. A tap that waited behind a slow picture comes in before the next is drawn.
   $('tour').className = 'over'; $('tourName').textContent = '';
-  setTimeout(() => { if (!tour) $('tour').className = 'hidden'; }, 350);
+  setTimeout(() => requestAnimationFrame(() => { if (!tour) $('tour').className = 'hidden'; }), 450);
   $('startTour')?.focus({ preventScroll: true });
 }
 
@@ -287,11 +290,16 @@ $('status').addEventListener('keydown', (event) => { if (event.repeat) event.pre
 
 if (view.tour) {
   // The second click of two on the button that began it is not the one that ends it.
-  $('tour').addEventListener('click', () => { if (tour && performance.now() - tour.since > 400) endTour(); });
+  const leave = () => { if (tour && performance.now() - tour.since > 400) endTour(); };
+  $('tour').addEventListener('click', leave);
+  // Taken here as well as by the click, which a browser does not make while another finger is down.
+  $('tour').addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); leave(); });
   // No key reaches the paused flight, or P would resume it and R begin it again; the sound's still answers, and the browser's own do.
   window.addEventListener('keydown', (event) => {
-    if (!tour || event.code === 'KeyM' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const chord = event.ctrlKey || event.metaKey || event.altKey;
+    if (!tour || (event.code === 'KeyM' && !chord)) return;
     event.stopImmediatePropagation();
+    if (chord) return;
     if (event.repeat) event.preventDefault();
     else if (event.code === 'Escape' || event.code === 'KeyP') { event.preventDefault(); endTour(); }
   }, true);
@@ -565,7 +573,7 @@ function loop(now) {
   if (dt) tick(now, dt);
 }
 // Coming back into view, a phone may have changed how often it refreshes its screen, and a picture left standing is drawn afresh.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { pace?.measure(); view.changed(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { pace?.measure(); view.changed(); if (tour) touch?.syncWakeLock(false); } });
 
 // One animation frame's work, apart from scheduling the next. Separate so tools/qa_black_frames.mjs
 // can drive the real per-frame order with synthetic timestamps: headless Chrome throttles
@@ -575,6 +583,7 @@ function tick(now, given = 0) {
   // A phone being turned may say so before its new size has settled, and not say it again. A page that is
   // pinched larger can read as a smaller window, which it is not.
   if (fitted !== `${innerWidth}x${innerHeight}` && (window.visualViewport?.scale ?? 1) < 1.01) resized();
+  if (refit && !contextLost) { refit = false; pixelRatio = sizes.size; fit(); }
   work?.begin();
   const raw = (now - lastFrame) / 1000;
   lastFrame = now;
@@ -596,7 +605,7 @@ function tick(now, given = 0) {
   catch (error) {
     // Logged once, not sixty times a second; a run of failures says so on screen.
     if (frameErrors++ === 0) console.error(error);
-    if (frameErrors === 120) hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>');
+    if (frameErrors === 120) { endTour(); hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>'); }
   }
   if (moving) work?.end();
   // The game was replaced on the server while this page was open: said once a sortie, and the flight goes on.

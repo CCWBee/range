@@ -293,6 +293,9 @@ export class Land {
     tile.mesh.visible = false; this.spare.push(tile.mesh); tile.mesh = null; this.tiles.delete(tile.key); this.dropped++;
   }
 
+  // The place and the triangles are shared by all tiles, so they are taken out first.
+  free(mesh) { this.group.remove(mesh); mesh.geometry.setIndex(null); mesh.geometry.deleteAttribute('position'); mesh.geometry.dispose(); mesh.material.uniforms.map.value.dispose(); mesh.material.dispose(); }
+
   // The graphics card has lost everything: each tile is let go, to be fetched and sent again as it is wanted.
   lost() { this.lastView = null; for (const t of [...this.tiles.values()]) if (t.mesh) this.drop(t); this.drawn = []; }
 
@@ -312,10 +315,12 @@ export class Land {
     for (const t of draw) t.mesh.visible = true;
     this.drawn = draw; this.missing = want.length + this.waiting;
     if (this.frame % 6 === 0) this.trim(60);
+    // What was held came on top of what this device keeps, so the buffers it took are given back once the picture is whole again.
+    if (this.slim && this.settled) { this.slim = false; this.trim(0); for (const m of this.spare.splice(8)) this.free(m); }
   }
 
   // Keeps what is in sight now, with the coarser tiles that stand behind it, however long the eye is elsewhere, so that coming back finds it there.
-  hold(on) { this.held = on ? new Set([...this.tiles.values()].filter((t) => t.mesh && t.seen && t.used === this.frame).map((t) => t.key)) : null; }
+  hold(on) { this.held = on ? new Set([...this.tiles.values()].filter((t) => t.mesh && t.seen && t.used === this.frame).map((t) => t.key)) : null; if (!on) this.slim = true; }
 
   // Lets go of the tiles that have waited longest, down to the number this device keeps.
   trim(idle) {
