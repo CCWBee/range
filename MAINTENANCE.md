@@ -155,6 +155,7 @@ no offline file. The Wyvern and the heritage skin are not in the new game.
 
 - The picture reaches all four edges after opening upright and turning. Opened, or come back to, already sideways, iOS 27.3 has been reported to leave a band 59 points high until the phone is turned upright and back (WebKit bug 336512, open in December 2026, no cure known from a page's side). The game takes the right size as soon as the phone gives it.
 - The tilt question comes at ENTER and the aircraft answers, in both landscapes.
+- ISLAND TOUR on the pause screen: it goes on by itself and the screen stays awake for the whole lap (about 8 minutes 40 seconds), a tap anywhere ends it on the same pause screen, and RESUME then flies on from there.
 - CREDITS: whether it opens in the same view or a sheet, and that there is a way back. The map download is not offered there, since a download can end on a screen with no way out (WebKit bug 290847).
 - An icon added before a release keeps some of what it read then: remove it and add it again before judging.
 

@@ -1,9 +1,11 @@
 // The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
-//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key|drawn|burns|chord|size|ahead] [--line MBIT] [--only Escape --times 8]
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes,labels,runway] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key|drawn|burns|chord|size|ahead|shadow] [--line MBIT] [--only Escape --times 8]
 //   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
 //   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown
 //   ways     in and out by the button, a click or tap, Escape and P, from a flight with a fight in the air; what is not to be touched is compared, and the picture
 //   odd      what a person or a phone may do in the middle of it: other keys, a hidden page, a turned screen, a lost picture, an end in the dark, twice over, a size stepped down
+//   labels   the name and the button over every place, in the form tools/contrast.py reads
+//   runway   the place the paused aircraft stands on, from straight above: nothing of it may be left there
 //   shapes   the pause screen and the tour at the sizes of a phone's screen
 // `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, P left to reach it and so on. The parts `ways` and `odd` must then fail.
 // Browser job, through the oracle only. The pictures still have to be looked at.
@@ -15,7 +17,7 @@ const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 
 const parts = (broken ? flag('--parts', 'ways') : flag('--parts', 'stills')).split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
 const SPOIL = { held: ['rebuild/picture/land.js', 'this.held = on ?', 'this.held = false ?'], flight: ['src/main.js', '  tour.clock += dt;\n', '  tour.clock += dt; flight.position.y += dt;\n'], key: ['src/main.js', '    event.stopImmediatePropagation();\n', ''], drawn: ['rebuild/picture/picture.js', 'o.visible = was;', 'o.visible = false;'], burns: ['rebuild/game/fight.js', 'this.burns.cover()', 'this.burns.hide()'],
-  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' view.foresee(tour.time);', ''] };
+  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' view.foresee(tour.time);', ''], shadow: ['rebuild/picture/picture.js', ' under.value.y = 1e5;', ''] };
 const rewrite = broken && ((name, text) => { const [file, was, now] = SPOIL[broken]; if (name !== file) return text; const plain = text.replace(/\r\n/g, '\n'); if (!plain.includes(was)) throw new Error(`nothing to spoil in ${file}`); return plain.replace(was, now); });
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l)), READY = "document.body.classList.contains('ready')&&!!window.range";
 const photo = async (g, name, format = 'jpeg') => writeFileSync(path.join(out, `${name}.${format === 'png' ? 'png' : 'jpg'}`), Buffer.from((await g.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 88 } : {}) })).data, 'base64'));
@@ -53,6 +55,31 @@ async function stills() {
       const whole = await g.shot(path.join(out, `${name}.jpg`), `(()=>{for(let i=0;i<14;i++)range.renderOnce(0);return range.view.whole})()`); if (!whole) check(`${name}: its ground came`, false, { came });
     }
     check('stills', !errorsOf(g).length && !g.missing.length, { gpu: g.gpu, taken: times.length, errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+// The text of the tour as contrast.py wants it: the picture, the same without its ink, and where each piece stands.
+async function labels() {
+  const g = await openGame({ phone, site }); try {
+    const list = await g.run('(()=>{range.start();range.setPaused(true);range.startTour();range.tour.open=true;document.getElementById("tour").classList.add("open");return range.view.tour.sights})()'), dsf = await g.run('devicePixelRatio');
+    check('the dark has lifted', await opened(g));
+    for (const [i, s] of list.entries()) {
+      const name = `${String(i).padStart(2, '0')}-${slug(s.name)}`; await g.run(`(async()=>{range.tour.time=${(s.from + s.to) / 2};const go=performance.now();do{range.renderOnce(0);await new Promise((r)=>setTimeout(r,25))}while(!(range.view.whole&&range.view.picture.land.settled)&&performance.now()-go<25000);for(let i=0;i<14;i++)range.renderOnce(0);return 0})()`); await sleep(1000);
+      await photo(g, name, 'png'); const boxes = await g.run(`['tourName','endTour'].map((id)=>{const e=document.getElementById(id),c=getComputedStyle(e),q=document.createRange();q.selectNodeContents(e);const b=q.getBoundingClientRect(),d=devicePixelRatio;const o={id,text:e.textContent,x:b.x*d,y:b.y*d,w:b.width*d,h:b.height*d,color:c.color,opacity:+c.opacity,fontSize:parseFloat(c.fontSize),fontWeight:c.fontWeight,offscreen:b.left<0||b.top<0||b.right>innerWidth||b.bottom>innerHeight,overflow:false};e.style.setProperty('color','transparent','important');return o})`);
+      await sleep(400); await photo(g, `${name}-backdrop`, 'png'); await g.run("for(const id of ['tourName','endTour'])document.getElementById(id).style.removeProperty('color')");
+      writeFileSync(path.join(out, `${name}.json`), JSON.stringify({ name, boxes })); if (boxes[0].text !== s.name || boxes.some((b) => b.offscreen)) check(`${name}: its name stands on the screen`, false, boxes);
+    }
+    check('labels', !errorsOf(g).length && !g.missing.length, { places: list.length, dsf, errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+async function runway() {
+  const g = await openGame({ phone, site, rewrite }); try {
+    // The eye is put sixty metres over the aircraft. The light of the ground there is set against that of the ground beside it and ahead of it.
+    await g.run("(()=>{range.start();for(let i=0;i<20;i++)range.renderOnce(1/60);range.setPaused(true);range.startTour();range.tour.open=true;document.getElementById('tour').classList.add('open');const f=range.flight.position.clone();range.view.tour.place=(c)=>{c.position.set(f.x,f.y+60,f.z);c.up.set(0,0,-1);c.lookAt(f.x,f.y,f.z);c.up.set(0,1,0);c.fov=30;c.updateProjectionMatrix();c.updateMatrixWorld(true);return c};return 0})()");
+    await g.run("(async()=>{const go=performance.now();do{range.renderOnce(0);await new Promise((r)=>setTimeout(r,25))}while(!(range.view.whole&&range.view.picture.land.settled&&range.view.picture.paving.settled)&&performance.now()-go<25000);return 0})()"); await sleep(1200);
+    const seen = await g.run("(()=>{for(let i=0;i<14;i++)range.renderOnce(0);const s=range.renderer.domElement,c=document.createElement('canvas'),k=c.getContext('2d');c.width=s.width;c.height=s.height;k.drawImage(s,0,0);const m=c.height/(2*60*Math.tan(15*Math.PI/180)),at=(x,z)=>{const n=Math.round(m*3),d=k.getImageData(Math.round(c.width/2+x*m-n/2),Math.round(c.height/2+z*m-n/2),n,n).data;let l=0;for(let i=0;i<d.length;i+=4)l+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;return +(l/(d.length/4)).toFixed(1)};return{under:at(0,1),ahead:at(0,-13),behind:at(0,13),lit:m}})()"); await photo(g, 'runway');
+    check('nothing of the aircraft is left on the ground', seen.under > .8 * Math.min(seen.ahead, seen.behind), seen);
   } finally { await g.close(); }
 }
 
@@ -151,5 +178,5 @@ async function shapes() {
 }
 
 setTimeout(() => { console.log('FAIL no end after 45 minutes'); process.exit(1); }, 2700000).unref();
-for (const n of parts) { try { await { stills, play, ways, odd, shapes }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+for (const n of parts) { try { await { stills, play, ways, odd, shapes, labels, runway }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
 console.log(failed ? 'FAIL' : 'PASS', 'tour,', failed, 'failed'); process.exit(failed ? 1 : 0);

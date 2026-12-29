@@ -12,6 +12,7 @@
 - The agent's working choices, open to change: the order and length of the way, which places are named, the names at the foot of the picture, no music and only a low wind for sound.
 - Fixed after an independent review: keys with Ctrl, Alt or Cmd reached the paused flight; a double tap began it again; a phone could go to sleep after the page was hidden; scorch marks and the drawing size did not come back as they were. `qa_tour --parts odd` holds each, and `--break` shows it failing.
 - The ground is fetched for where the eye will be in two and in five seconds (`Land.foresee`), since the way is known.
+- Over a line of 10 Mbit neither level showed a hole, and a lap on the phone level had 168 frames of 69,661 with ground still sharpening (8,574 without fetching ahead); the desktop level had none.
 - Not seen on a real phone, nor in Safari.
 
 ### An iPhone's screen, built and not live
