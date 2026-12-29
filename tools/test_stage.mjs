@@ -83,6 +83,12 @@ try {
     stage.onchange = null;
     assert(listeners.resize && listeners['screen change'], 'it follows the page by itself');
     upright(); listeners.resize(); assert.equal(stage.turn, 90);
+    // Pinched larger, the last answer stands; a page that is pinched from the start is still measured once.
+    win.visualViewport = { scale: 2 };
+    win.innerWidth = 215; win.innerHeight = 466; assert.equal(stage.measure(0), false);
+    assert.deepEqual([stage.width, stage.height], [932, 430]);
+    upright(); stage.allow(); assert.deepEqual(seen(), { turn: 90, hold: 90, width: 932, height: 430 });
+    delete win.visualViewport;
     pass('the start: sideways on an upright page, straight on a wide one');
   }
 

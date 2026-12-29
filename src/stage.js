@@ -68,8 +68,8 @@ export const stage = {
   // Once a frame, and on every word of a turn. True when the picture changed; nothing is made or written when it did not.
   measure(now = performance.now()) {
     if (!this.turns) return false;
-    // Pinched larger, the page can read as a smaller window, which it is not.
-    if ((window.visualViewport?.scale ?? 1) >= 1.01) return false;
+    // Pinched larger, the page can read as a smaller window, which it is not. Before the first measure there is nothing to keep.
+    if (this.W && (window.visualViewport?.scale ?? 1) >= 1.01) return false;
     const W = window.innerWidth, H = window.innerHeight;
     if (!(W > 0 && H > 0)) return false;
     const angle = pageAngle(), wide = W > H;
