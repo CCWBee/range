@@ -24,8 +24,9 @@ const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 // seconds is a phone turned over and not a bank. The portrait lock note stands for this many seconds of flight.
 const END_FOR_END = 45, END_FOR_END_TIME = 1.5, LOCK_NOTE_TIME = 6;
 // Where the picture is held to the phone, a phone further than this from the hold has not been turned to it, and after this many
-// seconds of a flight that it gets no answer from, it is asked to be.
-const NOT_YET_TURNED = 45, TURN_ASK_TIME = 2;
+// seconds of a flight that it gets no answer from, it is asked to be. A frame carried from the last sortie counts towards the
+// portrait lock note once the phone has kept that near its level for this many seconds of flight.
+const NOT_YET_TURNED = 45, TURN_ASK_TIME = 2, CARRIED_TIME = .5;
 // The neutral pitch of a frame taken from a phone that may have been moving is taken again once the lean has kept within this
 // for this many seconds of readings no further apart than the gap, and eased to at this rate, in radians a second.
 const LEAN_STILL = 4 * DEG, LEAN_TIME = .5, LEAN_GAP = .25, LEAN_EASE = 20 * DEG;
@@ -198,6 +199,7 @@ export class Touch {
     this.settling = null;
     this.heard = false;
     this.framed = false;
+    this.atLevel = 0;
     this.asIs = false;
     this.turnedFor = 0;
     this.seen = null;
@@ -389,8 +391,8 @@ export class Touch {
     this.newSortie();
   }
 
-  // What is counted, and said, once a sortie. A frame carried into one counts as taken in it.
-  newSortie() { this.lockSaid = false; this.lockFor = 0; this.framed = !!this.frame; this.seen = null; this.turnedFor = 0; this.unanswered = 0; }
+  // What is counted, and said, once a sortie.
+  newSortie() { this.lockSaid = false; this.lockFor = 0; this.framed = false; this.atLevel = 0; this.seen = null; this.turnedFor = 0; this.unanswered = 0; }
 
   recentre(asIs = false) { this.frame = null; this.roll = 0; this.pitch = 0; this.asIs = asIs; this.waited = false; this.settling = null; }
 
@@ -461,8 +463,12 @@ export class Touch {
     else if (flying && this.lockFor > 0) this.lockFor -= dt;
     this.seen ||= {};
     this.seen.page = page; this.seen.hold = hold;
-    const up = flying && this.sample ? wayUp(this.sample) : null;
-    const level = this.level();
+    const up = flying && this.sample ? wayUp(this.sample) : null, level = this.level();
+    // A frame carried from the last sortie does not say that the phone is with the picture: it may be on its way back to it.
+    if (!this.framed && this.frame) {
+      this.atLevel = up !== null && apart(up, level) <= NOT_YET_TURNED ? this.atLevel + dt : 0;
+      this.framed = this.atLevel >= CARRIED_TIME;
+    }
     this.turnedFor = up !== null && apart(up, level + 180) <= END_FOR_END ? this.turnedFor + dt : 0;
     if (this.turnedFor >= END_FOR_END_TIME) { this.turnedFor = 0; stage.settle(this.sample, undefined, level); }
     this.followHold();

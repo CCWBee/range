@@ -111,7 +111,8 @@ iOS still plays its own turn when the lock is off, and only the player can stop 
 changes while flying and the hold does not, say once a sortie, in the hint line, in the aircraft's voice
 (`notice`), for 6 seconds: `PORTRAIT LOCK STOPS THE SCREEN TURNING`. Never on a device that did not do it, and never
 where the browser took the game's own landscape lock, or has yet to refuse it. It is armed only once a tilt frame has been
-taken in this sortie and its lean settled, so that turning the phone to the start picture does not use it up.
+taken in this sortie and its lean settled (a frame carried from a stop screen: once the phone has kept near its level), so that
+turning the phone to the start picture does not use it up.
 
 ## The page stays still
 

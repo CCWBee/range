@@ -274,6 +274,14 @@ export async function sweep(folder, { each = 21, readings = [true, false] } = {}
           p.run(1); p.turnPage(upright); p.run(.2);
           if (!p.note()) p.fail('the next sortie is still told of the portrait lock', 'not said');
         });
+        // FLY AGAIN with the phone lowered to upright: the page turns as it comes back, and only a turn after that is the lock's.
+        play(`${screen} at ${hold}, FLY AGAIN with the phone lowered`, size, { angle: hold, up: hold }, (p) => {
+          p.enter(); p.run(2); p.move(mod(hold - 90)); p.turnPage(upright); p.run(1); p.again(); p.run(1);
+          p.move(mod(hold - 45), .15); p.turnPage(hold); p.move(hold, .15); p.run(.1);
+          if (p.note()) p.fail('the portrait lock note says nothing of a turn before the sortie', 'said as the phone came back after FLY AGAIN');
+          p.run(1); p.turnPage(upright); p.run(.2);
+          if (!p.note()) p.fail('the next sortie is still told of the portrait lock', 'not said after FLY AGAIN');
+        });
         // ENTER on an upright phone for a second sortie: the page turns as the phone comes round.
         play(`${screen} at ${hold}, second sortie entered upright`, size, { angle: hold, up: hold }, (p) => {
           p.enter(); p.run(2); p.menu(); p.move(mod(hold - 90)); p.turnPage(upright); p.run(1); p.enter(); p.run(.2);

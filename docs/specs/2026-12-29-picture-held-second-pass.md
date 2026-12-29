@@ -43,8 +43,9 @@ anywhere else.
 - A phone that never comes round to the picture (lying on one's side, or simply held upright) gets no frame, and today nothing
   says why the aircraft does not answer. After 2 s of flying without a frame for that reason, the hint line says
   `Turn the phone to match the picture, or press RECENTRE.` It goes when a frame is taken.
-- The portrait lock note is armed only once a tilt frame has been taken in this sortie (one carried over from a stop screen
-  counts), so that turning the phone to the start picture does not use it up. A new sortie forgets the page the last one saw.
+- The portrait lock note is armed only once a tilt frame has been taken in this sortie, so that turning the phone to the start
+  picture does not use it up. One carried over from a stop screen counts once the phone has kept within 45 degrees of its level
+  for .5 s of flight, since it may be on its way back. A new sortie forgets the page the last one saw.
 
 ## 3. The page stays still
 
