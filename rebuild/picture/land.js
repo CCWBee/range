@@ -314,11 +314,14 @@ export class Land {
     if (this.frame % 6 === 0) this.trim(60);
   }
 
+  // Keeps what is in sight now, with the coarser tiles that stand behind it, however long the eye is elsewhere, so that coming back finds it there.
+  hold(on) { this.held = on ? new Set([...this.tiles.values()].filter((t) => t.mesh && t.seen && t.used === this.frame).map((t) => t.key)) : null; }
+
   // Lets go of the tiles that have waited longest, down to the number this device keeps.
   trim(idle) {
-    if (this.tiles.size <= this.keep) return;
-    const old = [...this.tiles.values()].filter((t) => t.mesh && t.used < this.frame - idle && t.key[0] > '3').sort((a, b) => a.used - b.used);
-    for (const t of old.slice(0, this.tiles.size - this.keep)) this.drop(t);
+    const { held } = this, keep = this.keep + (held?.size || 0); if (this.tiles.size <= keep) return;
+    const old = [...this.tiles.values()].filter((t) => t.mesh && t.used < this.frame - idle && t.key[0] > '3' && !held?.has(t.key)).sort((a, b) => a.used - b.used);
+    for (const t of old.slice(0, this.tiles.size - keep)) this.drop(t);
   }
 
   get settled() { return !this.active && !this.ready.length && !this.missing; }

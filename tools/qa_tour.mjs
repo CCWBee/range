@@ -1,0 +1,112 @@
+// The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,shapes] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key] [--only Escape --times 8]
+//   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
+//   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown
+//   ways     in and out by the button, a click or tap, Escape and P, from a flight with a fight in the air; what is not to be touched is compared, and the picture
+//   shapes   the pause screen and the tour at the sizes of a phone's screen
+// `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, or P left to reach it. The part `ways` must then fail.
+// Browser job, through the oracle only. The pictures still have to be looked at.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { openGame } from './game_page.mjs';
+
+const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/tour')), phone = flag('--tier') === 'phone', broken = flag('--break'), site = flag('--site');
+const parts = (broken ? 'ways' : flag('--parts', 'stills')).split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
+let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
+const SPOIL = { held: ['rebuild/picture/land.js', 'this.held = on ?', 'this.held = false ?'], flight: ['src/main.js', '  tour.clock += dt;\n', '  tour.clock += dt; flight.position.y += dt;\n'], key: ['src/main.js', '    event.stopImmediatePropagation();\n', ''] };
+const rewrite = broken && ((name, text) => { const [file, was, now] = SPOIL[broken]; if (name !== file) return text; const plain = text.replace(/\r\n/g, '\n'); if (!plain.includes(was)) throw new Error(`nothing to spoil in ${file}`); return plain.replace(was, now); });
+const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l)), READY = "document.body.classList.contains('ready')&&!!window.range";
+const photo = async (g, name, format = 'jpeg') => writeFileSync(path.join(out, `${name}.${format === 'png' ? 'png' : 'jpg'}`), Buffer.from((await g.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 88 } : {}) })).data, 'base64'));
+const middle = (g, id) => g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`);
+async function press(g, x, y) {
+  if (phone) { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return; }
+  await g.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+}
+const pressOn = async (g, id) => press(g, ...await middle(g, id));
+const key = async (g, code, k) => { for (const type of ['keyDown', 'keyUp']) await g.send('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: { Escape: 27, KeyP: 80, KeyR: 82, KeyV: 86, Space: 32, Enter: 13, Backquote: 192 }[code], ...(k.length === 1 ? { text: k } : code === 'Enter' ? { text: '\r' } : {}) }); };
+const slug = (s) => s.toLowerCase().replace(/[^a-z]+/g, '-');
+// A paused flight in the air, over water near the airport, with all that hangs on it. `fight` puts shots, a bomb and a burst round it.
+const AIRBORNE = (fight) => `(()=>{const r=range,f=r.flight;f.position.set(-300,160,900);f.velocity.set(20,4,-190);f.gear=false;f.gearPosition=0;f.throttle=f.spool=.9;f.reheat=.6;f.airborneTime=30;for(let i=0;i<40;i++)r.renderOnce(1/60);${fight ? "r.dropBomb();r.fireGun();r.explosion(f.position.clone().add({x:-120,y:-30,z:-260}),1);for(let i=0;i<20;i++)r.renderOnce(1/60);" : ''}r.setPaused(true);return r.paused})()`;
+// All that a tour must leave alone.
+const STATE = `(()=>{const r=range,f=r.flight,n=(v)=>v&&v.toArray?v.toArray():v,t=(a)=>a.map((o)=>({at:n(o.position),hp:o.hp??o.health,gone:!!o.destroyed,back:o.respawnTime}));
+  return JSON.stringify({at:n(f.position),turn:n(f.attitude),speed:n(f.velocity),spin:n(f.angularVelocity),gear:[f.gear,f.gearPosition],lever:[f.throttle,f.spool,f.reheat],left:[f.rounds,f.bombs,r.engagement.remaining,r.engagement.reloadTime],reload:r.effects.reload,air:t(r.engagement.airTargets),ground:t(r.targets),bombs:t(r.bombs),shots:r.effects.shots.length,missiles:r.engagement.missiles.length,
+  eye:n(r.camera.position),look:n(r.camera.quaternion),lens:r.camera.fov,paused:r.paused,running:r.input.running,score:r.hud.kills??null,status:document.getElementById('status').innerText},(k,v)=>typeof v==='number'?+v.toFixed(9):v)})()`;
+// The tour is open once the dark over its first view has gone.
+const opened = (g) => g.until("!!range.tour&&range.tour.open&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 12);
+const start = async (g) => { await pressOn(g, 'start'); await sleep(1500); };
+
+const differs = (a, b) => Object.fromEntries(Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => [k, [a[k], b[k]]]));
+
+async function stills() {
+  const g = await openGame({ phone, site }); try {
+    const sights = await g.run(`(()=>{range.start();range.setPaused(true);range.startTour();range.tour.open=true;const t=range.view.tour;return{length:t.duration,list:t.sights}})()`), times = flag('--at') ? flag('--at').split(',').map((t) => [`at-${t}`, +t]) : sights.list.map((s, i) => [`${String(i).padStart(2, '0')}-${slug(s.name)}`, (s.from + s.to) / 2 + .3]), every = +flag('--every', 0);
+    if (every) for (let t = 0; t < sights.length; t += every) times.push([`t${String(Math.round(t * 10)).padStart(4, '0')}`, t]);
+    for (const [name, at] of times) {
+      const came = await g.shot(path.join(out, `${name}.jpg`), `(range.tour.time=${at},range.renderOnce(0),0)`).then(() => g.run(`(async()=>{const go=performance.now();while(performance.now()-go<25000){range.renderOnce(0);if(range.view.whole&&range.view.picture.land.settled)break;await new Promise((r)=>setTimeout(r,25))}return Math.round(performance.now()-go)})()`));
+      const whole = await g.shot(path.join(out, `${name}.jpg`), `(()=>{for(let i=0;i<14;i++)range.renderOnce(0);return range.view.whole})()`); if (!whole) check(`${name}: its ground came`, false, { came });
+    }
+    check('stills', !errorsOf(g).length && !g.missing.length, { gpu: g.gpu, taken: times.length, errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+async function play() {
+  const laps = +flag('--laps', 2), g = await openGame({ phone, live: true, site }); try {
+    await start(g); await pressOn(g, phone ? 'pauseTouch' : 'pauseButton').catch(() => {}); await g.run('range.setPaused(true)'); await sleep(600); await photo(g, 'play-paused'); await pressOn(g, 'startTour');
+    // Every frame is written down in the page: how long after the last one, where in the tour, and whether any ground in sight was missing.
+    await g.run(`(()=>{const w=window.__tour={frames:[],from:performance.now()};let last=performance.now(),n=0;const go=(now)=>{const t=range.tour;if(t){const c=range.camera,p=range.view.picture;w.frames.push([+(now-last).toFixed(1),+t.time.toFixed(3),p.land.lacking|0,p.land.active,t.open?1:0,+c.position.x.toFixed(2),+c.position.y.toFixed(2),+c.position.z.toFixed(2)])}last=now;requestAnimationFrame(go)};requestAnimationFrame(go)})()`);
+    const tour = await g.run('({length:range.view.tour.duration,sights:range.view.tour.sights})'), stop = Date.now() + (tour.length * laps * 1.6 + 60) * 1000, due = tour.sights.map((s, i) => ({ at: (s.from + s.to) / 2 + .3, name: `play-${String(i).padStart(2, '0')}-${slug(s.name)}`, s })); let named = 0;
+    for (let t = 0; Date.now() < stop;) {
+      t = await g.run('range.tour?range.tour.time:-1'); if (t < 0 || t > tour.length * laps + 3) break; const next = due.find((d) => t >= d.at && t < d.at + 3); if (next) { due.splice(due.indexOf(next), 1); const said = await g.run("document.getElementById('tourName').classList.contains('shown')&&document.getElementById('tourName').textContent"); if (said === next.s.name) named++; else console.log('said', said, 'not', next.s.name); await photo(g, next.name); } await sleep(200);
+    }
+    const f = (await g.run('window.__tour.frames')), flown = f.filter((r) => r[4]), held = f.length - flown.length, gaps = flown.map((r) => r[0]).slice(2).sort((a, b) => a - b), at = (k) => gaps[Math.floor(gaps.length * k)], long = flown.filter((r, i) => i > 2 && r[0] > 250).map((r) => [r[0], r[1]]), lacking = flown.filter((r) => r[2] > 0);
+    writeFileSync(path.join(out, 'play.json'), JSON.stringify({ gpu: g.gpu, tour, frames: f }));
+    // Between two frames the eye goes no further than its speed: a jump would be a seam.
+    let jump = 0; for (let i = 1; i < flown.length; i++) { const dt = flown[i][1] - flown[i - 1][1]; if (dt > 0) jump = Math.max(jump, Math.hypot(...[5, 6, 7].map((c) => flown[i][c] - flown[i - 1][c])) / dt); }
+    const during = (s) => lacking.filter((r) => { const t = r[1] % tour.length; return t > s.from + 1.5 && t < s.to - .5; }).length;
+    check(`it flies ${laps} laps and goes on`, flown.at(-1)?.[1] > tour.length * laps, { gpu: g.gpu, seconds: flown.at(-1)?.[1], lap: tour.length, before: held });
+    check('every place is named as it is passed', !due.length && named === tour.sights.length, { named, of: tour.sights.length }); check('no jump, the join of two laps included', jump < 330, { fastest: +jump.toFixed(1) });
+    check('no stop of a quarter of a second', !long.length, { long, median: at(.5), p95: at(.95), p99: at(.99), most: gaps.at(-1) });
+    const bare = tour.sights.map((s) => [s.name, during(s)]).filter((s) => s[1]); check('no ground is missing while a place is looked at', !bare.length, { bare, elsewhere: lacking.length, frames: flown.length, where: [...new Set(lacking.map((r) => Math.round(r[1] % tour.length)))].slice(0, 60) });
+    check('play: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+async function ways() {
+  const g = await openGame({ phone, live: true, site, rewrite }); try {
+    await start(g); await g.run(`(()=>{const w=window.__paused=[];return 0})()`);
+    const all = [['the button', true, () => pressOn(g, 'endTour')], ['anywhere', false, () => press(g, g.size.width * .5, g.size.height * .6)], ...(phone ? [] : [['Escape', true, () => key(g, 'Escape', 'Escape')], ['P', false, () => key(g, 'KeyP', 'p')]])], only = flag('--only');
+    for (const [name, fight, leave] of Array.from({ length: +flag('--times', 1) }, () => all.filter(([n]) => !only || n === only)).flat()) {
+      await g.run('range.setPaused(false)'); await g.run(AIRBORNE(fight)); await sleep(400); await g.run("(async()=>{const go=performance.now();while(!(range.view.whole&&range.view.picture.land.settled&&range.view.picture.rested)&&performance.now()-go<40000)await new Promise((r)=>setTimeout(r,100))})()"); if (!phone) await g.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 4, y: 4 }); await sleep(1800);
+      const was = await g.run(STATE), before = await g.send('Page.captureScreenshot', { format: 'png' }); await pressOn(g, 'startTour'); await sleep(500);
+      const on = await g.run("({on:!!range.tour,hud:getComputedStyle(document.getElementById('hud')).visibility,status:getComputedStyle(document.getElementById('status')).visibility,focus:document.activeElement?.id})"); check(`${name}: it begins, with the readouts away`, on.on && on.hud === 'hidden' && on.status === 'hidden' && on.focus === 'endTour', on); check(`${name}: the dark lifts`, await opened(g));
+      await g.run('range.tour.time=230;0'); await sleep(7000); if (!phone) { await key(g, 'KeyR', 'r'); await key(g, 'KeyV', 'v'); await key(g, 'Backquote', '`'); await sleep(200); const still = await g.run('!!range.tour&&!range.input.devCamera'); check(`${name}: the flight's keys do nothing meanwhile`, still); }
+      await leave(); const quick = await g.run("new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(()=>r({on:!!range.tour,paused:range.paused,hud:getComputedStyle(document.getElementById('hud')).visibility,lacking:range.view.picture.land.lacking}))))");
+      check(`${name}: two frames later the pause screen stands with its ground`, !quick.on && quick.paused && quick.hud === 'visible' && !quick.lacking, quick); const now = await g.run(STATE); check(`${name}: nothing of the flight has changed`, now === was, now === was ? {} : differs(JSON.parse(was), JSON.parse(now)));
+      await sleep(1200); if (!phone) await g.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 4, y: 4 }); await sleep(300); const after = await g.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, `ways-${slug(name)}-before.png`), Buffer.from(before.data, 'base64')); writeFileSync(path.join(out, `ways-${slug(name)}-after.png`), Buffer.from(after.data, 'base64'));
+      const differ = await g.run(`(async()=>{const load=async(d)=>{const i=new Image();i.src='data:image/png;base64,'+d;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return x.getImageData(0,0,c.width,c.height).data};const[a,b]=await Promise.all([load(${JSON.stringify(before.data)}),load(${JSON.stringify(after.data)})]);let n=0,s=0;for(let i=0;i<a.length;i+=4){const d=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));s+=d;if(d>24)n++}return{far:+(n/(a.length/4)*100).toFixed(2),mean:+(s/(a.length/4)).toFixed(2)}})()`).catch((e) => ({ skipped: String(e).slice(0, 120) }));
+      check(`${name}: the paused picture is the one that was left`, differ.far < 3 && differ.mean < 4, differ);
+    }
+    // The flight goes on from there.
+    const height = await g.run('range.flight.position.toArray()'); await g.run('range.setPaused(false);for(let i=0;i<60;i++)range.renderOnce(1/60);0'); const gone = await g.run('range.flight.position.toArray()'); check('the flight goes on from where it stood', Math.hypot(...gone.map((v, i) => v - height[i])) > 100 && !(await g.run('range.flight.crashed')), { height, gone });
+    check('ways: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+const SCREENS = phone ? { home: [852, 393, 59, 21], tall: [932, 430, 59, 21], small: [667, 375, 0, 0], bars: [734, 286, 59, 21], low: [700, 256, 59, 21] } : { wide: [1920, 1080, 0, 0], narrow: [1280, 720, 0, 0] };
+async function shapes() {
+  for (const [name, [width, height, side, below]] of Object.entries(SCREENS)) {
+    const g = await openGame({ phone, live: true, site, size: { width, height, dsf: phone ? 2 : 1 }, first: ({ send }) => (phone ? send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: side, right: side, bottom: below } }) : null) }); try {
+      await start(g); await g.run('range.setPaused(true)'); await sleep(700); await photo(g, `shape-${name}-paused`, 'png');
+      const box = "(e)=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom].map(Math.round)}", row = await g.run(`(()=>{const box=${box},o={};for(const e of document.querySelectorAll('#status .key'))o[e.id]=box(e);for(const n of ['quadrant','seekerButton','bombButton','gunButton','settings','telemetry','systems','flightstate','soundTouch','recentre','brand']){const e=document.getElementById(n),b=e.getBoundingClientRect();if(b.width&&getComputedStyle(e).visibility!=='hidden')o[n]=box(e)}return o})()`);
+      const list = Object.entries(row), over = []; list.forEach(([n, a], i) => list.slice(i + 1).forEach(([m, b]) => { if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1) over.push(`${n} over ${m}`); }));
+      check(`${name}: three buttons in one row, over nothing else`, ['resume', 'startTour', 'returnMenu'].every((n) => row[n] && row[n][3] - row[n][1] >= 44) && Math.abs(row.resume[1] - row.returnMenu[1]) < 8 && !over.length, { over, row });
+      await pressOn(g, 'startTour'); await opened(g); await g.run('range.tour.time=(range.view.tour.sights[2].from+range.view.tour.sights[2].to)/2;0'); await sleep(6000); await photo(g, `shape-${name}-tour`, 'png');
+      const at = await g.run(`(()=>{const box=${box};return{end:box(document.getElementById('endTour')),name:box(document.getElementById('tourName')),says:document.getElementById('tourName').textContent}})()`), clear = (b) => b[0] >= side && b[1] >= 0 && b[2] <= width - (side ? side - 12 : 0) && b[3] <= height - below;
+      check(`${name}: the name and the way out stand clear of the edges`, clear(at.end) && clear(at.name) && !!at.says && (!phone || (at.end[3] - at.end[1] >= 44 && at.end[2] - at.end[0] >= 44)), at); check(`${name}: no error`, !errorsOf(g).length, errorsOf(g));
+    } finally { await g.close(); }
+  }
+}
+
+setTimeout(() => { console.log('FAIL no end after 45 minutes'); process.exit(1); }, 2700000).unref();
+for (const n of parts) { try { await { stills, play, ways, shapes }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+console.log(failed ? 'FAIL' : 'PASS', 'tour,', failed, 'failed'); process.exit(failed ? 1 : 0);

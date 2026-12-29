@@ -103,7 +103,7 @@ canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
   contextLost = true;
   losses++;
-  view.lost(); work?.forget();
+  endTour(); view.lost(); work?.forget();
   input.suspended = true;
   // Out of the lock as well, or the click that resumes after the restore would be a gun event.
   if (running) { input.setPaused(true); input.exitLock(); }
@@ -187,6 +187,7 @@ function launch() {
 
 let told = false;
 function reset() {
+  endTour();
   told = false;
   view.changed(true); sizes?.again();
   flight.reset();
@@ -220,8 +221,48 @@ function setPauseUi(paused) {
   if (contextLost) return; // the graphics message stays until the view is back
   if (hud.end) return; // the sortie's end screen stands, paused or not
   if (!paused || flight.crashed) { hud.setStatus(''); return; }
-  hud.setStatus(stopScreen('PAUSED', '', [{ id: 'resume', label: 'RESUME', main: true }, CHANGE_AIRCRAFT]));
+  hud.setStatus(stopScreen('PAUSED', '', [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), CHANGE_AIRCRAFT]));
   $('resume')?.focus();
+}
+
+// The island tour: from the pause screen the eye goes round the island on its own way (view.tour) and round again, until any click or
+// tap, Escape or P. The flight stays paused all the while and nothing of it is touched, so what comes back is the same pause screen.
+let tour = null;
+const TOUR_WAIT = 4;   // seconds at the most behind the dark for the ground of the first view
+function startTour() {
+  if (tour || !view.tour || !running || !input.paused || contextLost || hud.end || flight.crashed) return;
+  tour = { since: performance.now(), time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov };
+  view.alone(true); sizes?.again();
+  document.body.classList.add('touring');
+  $('tour').className = '';
+  $('endTour').focus({ preventScroll: true });
+  touch?.syncWakeLock(false);   // nothing touches the screen from here on
+}
+
+function endTour() {
+  if (!tour) return;
+  camera.position.copy(tour.eye); camera.quaternion.copy(tour.turn); camera.fov = tour.lens; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  tour = null;
+  view.alone(false); view.changed();
+  audio.update(flight, true);
+  touch?.syncWakeLock(input.paused);
+  document.body.classList.remove('touring');
+  // It lies over the pause screen a moment longer, or the second tap of two would press what is under it.
+  $('tour').className = 'over'; $('tourName').textContent = '';
+  setTimeout(() => { if (!tour) $('tour').className = 'hidden'; }, 350);
+  $('startTour')?.focus({ preventScroll: true });
+}
+
+function tourFrame(dt) {
+  if (!tour.open && tour.waited > 0 && (view.whole || tour.waited > TOUR_WAIT)) { tour.open = true; $('tour').classList.add('open'); }
+  if (tour.open) tour.time += dt; else tour.waited += dt;
+  tour.clock += dt;
+  const { x, y, z } = camera.position; view.tour.place(camera, tour.time);
+  const name = tour.open ? view.tour.named(tour.time) : '';
+  if (name !== tour.name) { tour.name = name; if (name) $('tourName').textContent = name; $('tourName').classList.toggle('shown', !!name); }
+  const speed = dt > 0 && tour.open ? Math.min(250, Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z) / dt) : 0;
+  audio.update({ spool: .1, crashed: false, velocity: { length: () => speed } }, false);
+  view.draw({ dt, elapsed: tour.clock, flight, camera, stepped: false, lag: 0, hitFlash: 0 });
 }
 
 // A new sortie from a stop screen or the R key, with the controls taken back if the screen had them.
@@ -231,7 +272,7 @@ function flyAgain() {
 }
 
 // The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
-const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), flyAgain, returnMenu: returnToMenu };
+const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), startTour, flyAgain, returnMenu: returnToMenu };
 $('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
 // A browser makes no click of a tap while another finger is down, and the thumb that follows a weapon stays on its cap. The
 // tap is taken here instead, and no click comes after it to land on whatever the next screen has in that place.
@@ -243,6 +284,18 @@ $('status').addEventListener('touchend', (event) => {
 });
 // A key still held when a button takes the focus must not press it.
 $('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
+
+if (view.tour) {
+  // The second click of two on the button that began it is not the one that ends it.
+  $('tour').addEventListener('click', () => { if (tour && performance.now() - tour.since > 400) endTour(); });
+  // No key reaches the paused flight, or P would resume it and R begin it again; the sound's still answers, and the browser's own do.
+  window.addEventListener('keydown', (event) => {
+    if (!tour || event.code === 'KeyM' || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.stopImmediatePropagation();
+    if (event.repeat) event.preventDefault();
+    else if (event.code === 'Escape' || event.code === 'KeyP') { event.preventDefault(); endTour(); }
+  }, true);
+}
 
 function returnToMenu() {
   running = false;
@@ -427,6 +480,7 @@ window.addEventListener('resize', resized);
 // here, so a benchmark measures exactly what the game draws.
 // With `rest`, a picture in which nothing has changed is left on the screen, and its clock stands still with it.
 function frame(dt, stepSim, rest = false) {
+  if (tour) { tourFrame(dt); return; }
   if (touch) touch.update(dt, flight);
   const aim = input.aim(camera);
   const steer = (step) => { touch.steer(step, flight); if (aim.active) aim.direction = input.worldAim; };
@@ -529,14 +583,14 @@ function tick(now, given = 0) {
   const dt = given ? Math.min(given, 0.1) : Math.min(raw, 0.06);
   // The simulation runs only while the pointer is locked to the canvas, which is what makes the
   // pause state and the lock state impossible to disagree, or while an end screen has the cursor.
-  const stepSim = running && !input.paused && (input.locked || input.released) && !contextLost;
+  const stepSim = running && !input.paused && (input.locked || input.released) && !contextLost, moving = stepSim || !!tour;
   // Resize before drawing, never after. Resizing a WebGL canvas clears its drawing buffer, so the
   // old order (draw, then adapt the ratio) handed the compositor a cleared buffer for that frame:
   // one black frame every time the ratio stepped, which is what the random black flashes were.
   // The decision reads the previous frames' times, so the order changes nothing else.
-  if (given && sizes) pace.budget(stepSim || input.devCamera, sizes, dt);
-  if (stepSim && sizes && !pace) { if (!stressed && sizes.next(raw, view.arriving)) { pixelRatio = sizes.size; fit(); } }
-  else if (stepSim && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
+  if (given && sizes) pace.budget(moving || input.devCamera, sizes, dt);
+  if (moving && sizes && !pace) { if (!stressed && sizes.next(raw, view.arriving)) { pixelRatio = sizes.size; fit(); } }
+  else if (moving && sizes) { if (given && !pace.boost && sizes.next(pace.missed > 0, dt)) { pixelRatio = sizes.size; fit(); } }
   else if (stepSim) adaptResolution(dt);
   try { frame(dt, stepSim, true); frameErrors = 0; }
   catch (error) {
@@ -544,7 +598,7 @@ function tick(now, given = 0) {
     if (frameErrors++ === 0) console.error(error);
     if (frameErrors === 120) hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>');
   }
-  if (stepSim) work?.end();
+  if (moving) work?.end();
   // The game was replaced on the server while this page was open: said once a sortie, and the flight goes on.
   if (stepSim && !told && view.outdated) { told = true; engagement.message('NEW VERSION OUT · RELOAD THE PAGE'); }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
@@ -826,6 +880,7 @@ window.range = {
   explosion: (position, strength) => effects.explosion(position, strength),
   detonate: (store, position) => effects.detonate(store, position),
   setPaused: (value) => input.setPaused(value),
+  startTour, endTour, get tour() { return tour; },
   resume: () => input.setPaused(false),
   // The level is built in as the page loads, so another one is another load.
   setLevel(tier) { const to = new URL(location.href); to.searchParams.set('tier', tier); input.allowLeave(); location.assign(to); },

@@ -5,6 +5,7 @@ import { openPicture, openRenderer, TIERS, NEAR, FAR } from '../picture/picture.
 import { openDrawnLibrary } from './library.js';
 import { Airframe } from './airframe.js';
 import { loadFight } from './fight.js';
+import { Tour } from './tour.js';
 
 // How many frames a view that stands still goes on being drawn, so that the running picture has settled.
 const SETTLED = 48;
@@ -34,7 +35,7 @@ export class View {
     this.fight = picture.join(await loadFight(picture, { phone: this.mobile }));
     await report(.61, 'BUILDING · ISLAND');
     await picture.rest(k => report(.61 + .38 * k));
-    await report(1, 'BUILDING · AIRCRAFT');
+    this.tour = new Tour(); await report(1, 'BUILDING · AIRCRAFT');
   }
 
   // Whether the ground says that the server has another version of the game by now.
@@ -47,6 +48,12 @@ export class View {
 
   // With `anew`, a new sortie or a staged view: nothing is left of the one before. A pause changes nothing here.
   changed(anew = false) { this.same = 0; if (anew) { this.picture.begin(); this.fight.reset(); } }
+
+  // The island without the aircraft and the fight, for the scenic flight; they are drawn again as they stand once it is over.
+  alone(on) { this.fight.off = on; this.picture.apart(on); this.seen = null; this.same = 0; }
+
+  // Whether all the ground in sight is drawn as finely as it is wanted.
+  get whole() { return !this.picture.land.lacking; }
 
   // Files wanted in the first minutes, or the ground of a new sortie, are still on their way.
   get arriving() { return !!this.picture?.arriving; }

@@ -70,5 +70,5 @@ export async function openGame({ phone = false, angle = 'd3d11', query = '', liv
   // The frame just drawn, taken before the browser clears it: `code` must end with a drawn frame.
   const shot = async (file, code) => { const [value, data] = await run(`(()=>{const v=(${code});return [v,range.renderer.domElement.toDataURL('image/jpeg',.92)]})()`); writeFileSync(file, Buffer.from(data.split(',')[1], 'base64')); return value; };
   const gpu = await run('(()=>{const g=range.renderer.getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):""})()');
-  return { run, shot, close, send, browser, target: targetId, size, logs, missing, bytes, gpu, root };
+  return { run, until, shot, close, send, browser, target: targetId, size, logs, missing, bytes, gpu, root };
 }

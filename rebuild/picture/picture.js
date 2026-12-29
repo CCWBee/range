@@ -154,10 +154,19 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     if (waiting) return false; if (anew) { also = kinds(); finish.all = true; }
     shared.time.value = clock; shared.pixel.value = 2 * Math.tan(rad(camera.fov) / 2) / shared.resolution.value.y;
     camera.updateMatrixWorld(); camera.getWorldDirection(forward);
-    jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); blasts?.update(camera, clock); for (const p of joined) p.update?.({ flight, camera, dt, clock });
+    if (!left) { jet.update(flight, dt, camera, clouds.thickness(tail.set(0, 0, 8).applyQuaternion(flight.attitude).add(flight.position))); wetWork(flight, clock, pavement, spray); } blasts?.update(camera, clock); for (const p of joined) p.update?.({ flight, camera, dt, clock });
     let was = performance.now(); land.update(camera, renderer, hurry ? 6 : uploads); paving.update(camera, renderer, hurry ? 4 : uploads); if (hurry && land.settled && paving.settled) hurry = false; cost.land = performance.now() - was; plants?.update(camera.position); grass?.update(camera.position); rocks?.update(camera.position, forward); for (const m of moving) m.update(camera.position, clock);
     renderer.info.reset();
     const back = also && reveal(also); was = performance.now(); finish.render({ scene, camera, air, lights: points, dt, clock, shade: shaded }); back?.(); if (anew) anew = finish.all = false; ready(2); cost.scene = performance.now() - was; return true;
+  }
+  // The island by itself, for an eye that goes elsewhere while the flight stands still: the aircraft, its fire and its spray are not drawn and
+  // not moved on, and the ground round it is kept, so that they are found as they were left.
+  let left = null;
+  function apart(on) {
+    if (on === !!left) return; const power = pavement.uniforms.power;
+    if (on) { left = { shown: [jet.root, jet.engines.group, spray].map((o) => [o, o.visible]), power: power.value }; for (const [o] of left.shown) o.visible = false; power.value = 0; }
+    else { for (const [o, was] of left.shown) o.visible = was; power.value = left.power; left = null; }
+    land.hold(on); hurry = true; finish.cut();
   }
   // Sparing the light that is not the sky's is the frame's to do, so the shade is not told of it.
   // It goes out between 150 and 250 m above the ground: past that all it finds is the joint of wing and body, for the price of the rest.
@@ -329,7 +338,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
 
   return { packIn, later, linger, renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
-    resize, draw, begin, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; }, get arriving() { return late.length > 0 || hurry || anew; },
+    resize, draw, begin, apart, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; }, get arriving() { return late.length > 0 || hurry || anew; },
     // Everything this view asked for is here and on the card.
     get rested() { return complete && !waiting && !anew && !hurry && !queue.length && !late.length && land.settled && paving.settled; } };
 }

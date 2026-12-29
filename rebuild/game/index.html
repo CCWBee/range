@@ -622,6 +622,24 @@ body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
  box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec),inset 0 -1px 0 var(--metal-shade),0 2px 5px var(--metal-drop)}
 #sensitivity:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 body.touch #settings{top:calc(var(--stop-top,29%) + 122px)}
+/* Three buttons in the row on a phone, between the throttle and the weapons. */
+body.touch #status .actions{gap:10px}
+body.touch #status .actions .key{padding:0 14px}
+body.touch #status .actions .main{min-width:150px}
+/* The island tour has the screen to itself: the place's name where the speed stood, and the way out where PAUSE is. All of it takes the tap. */
+body.touring #hud,body.touring #touch,body.touring #status,body.touring #buttons,body.touring #settings,body.touring #help{visibility:hidden}
+#tour{position:absolute;inset:0;cursor:pointer;touch-action:none;color:var(--ink);text-shadow:var(--halo);-webkit-tap-highlight-color:transparent}
+#tour.over>*{display:none}
+#tour::before{content:'';position:absolute;inset:0;background:#05090c;transition:opacity .9s ease;pointer-events:none}
+#tour.open::before,#tour.over::before{opacity:0}
+#tour.over::before{transition:none}
+#tourName{position:absolute;left:34px;bottom:34px;margin:0;font-size:26px;font-weight:400;letter-spacing:.02em;line-height:1.2;opacity:0;transition:opacity .7s ease}
+#tourName.shown{opacity:1}
+#endTour{position:absolute;top:60px;right:32px;border:0;background:transparent;font-size:12px;font-weight:500;letter-spacing:.13em;padding:8px 6px;color:var(--ink);text-shadow:var(--halo)}
+#endTour:hover{color:var(--ink-pressed)}
+#endTour:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+body.touch #tourName{left:var(--inset-left);bottom:calc(16px + var(--sab));font-size:20px}
+body.touch #endTour{top:calc(6px + var(--sat));right:calc(var(--inset-right) - 12px);font-size:9px;letter-spacing:.14em;padding:14px 12px;min-height:44px}
 #detailSwitch .switchLegend:first-child{min-width:0;padding-left:0}
 body.touch #detailSwitch{display:none}
 body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
@@ -689,6 +707,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button id="bombButton" class="key"><span class="name">PAVEWAY</span><span class="value">4</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
 <div id="touchTop"><button id="soundTouch" class="text">MUTE</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
+<div id="tour" class="hidden"><p id="tourName" aria-live="polite"></p><button type="button" id="endTour">END TOUR</button></div>
 <div id="help" class="hidden">
 <dl>
 <dt>Mouse</dt><dd>Move the circle to steer</dd>
