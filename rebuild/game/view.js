@@ -58,6 +58,9 @@ export class View {
     this.tour.place(eye, time + this.leap); eye.updateMatrixWorld(true); this.picture.land.foresee(eye);
   }
 
+  // The tour's first view is about to be seen.
+  unveil() { this.picture.steady(); }
+
   // Whether all the ground in sight is drawn as finely as it is wanted.
   get whole() { return !this.picture.land.lacking; }
 

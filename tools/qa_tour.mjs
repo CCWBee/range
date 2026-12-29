@@ -1,11 +1,12 @@
 // The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
-//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes,labels,runway] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key|drawn|burns|chord|size|ahead|shadow] [--line MBIT] [--only Escape --times 8]
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes,labels,runway,first] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break held|flight|key|drawn|burns|chord|size|ahead|shadow|steady] [--line MBIT] [--beside steady] [--only Escape --times 8]
 //   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
 //   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown
 //   ways     in and out by the button, a click or tap, Escape and P, from a flight with a fight in the air; what is not to be touched is compared, and the picture
 //   odd      what a person or a phone may do in the middle of it: other keys, a hidden page, a turned screen, a lost picture, an end in the dark, twice over, a size stepped down
 //   labels   the name and the button over every place, in the form tools/contrast.py reads
 //   runway   the place the paused aircraft stands on, from straight above: nothing of it may be left there
+//   first    the first seconds of the first tour in a new browser, four times over: the longest frames while the dark lifts, measured and not judged. `--beside` sets the same with those breaks beside it, turn about
 //   shapes   the pause screen and the tour at the sizes of a phone's screen
 // `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, P left to reach it and so on. The parts `ways` and `odd` must then fail.
 // Browser job, through the oracle only. The pictures still have to be looked at.
@@ -17,8 +18,8 @@ const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 
 const parts = (broken ? flag('--parts', 'ways') : flag('--parts', 'stills')).split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
 const SPOIL = { held: ['rebuild/picture/land.js', 'this.held = on ?', 'this.held = false ?'], flight: ['src/main.js', '  tour.clock += dt;\n', '  tour.clock += dt; flight.position.y += dt;\n'], key: ['src/main.js', '    event.stopImmediatePropagation();\n', ''], drawn: ['rebuild/picture/picture.js', 'o.visible = was;', 'o.visible = false;'], burns: ['rebuild/game/fight.js', 'this.burns.cover()', 'this.burns.hide()'],
-  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' view.foresee(tour.time);', ''], shadow: ['rebuild/picture/picture.js', ' under.value.y = 1e5;', ''] };
-const rewrite = broken && ((name, text) => { const [file, was, now] = SPOIL[broken]; if (name !== file) return text; const plain = text.replace(/\r\n/g, '\n'); if (!plain.includes(was)) throw new Error(`nothing to spoil in ${file}`); return plain.replace(was, now); });
+  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' view.foresee(tour.time);', ''], shadow: ['rebuild/picture/picture.js', ' under.value.y = 1e5;', ''], steady: ['rebuild/picture/picture.js', 'function steady() { hurry = false; }', 'function steady() {}'] };
+const spoil = (how) => how && ((name, text) => { const [file, was, now] = SPOIL[how]; if (name !== file) return text; const plain = text.replace(/\r\n/g, '\n'); if (!plain.includes(was)) throw new Error(`nothing to spoil in ${file}`); return plain.replace(was, now); }), rewrite = spoil(broken);
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l)), READY = "document.body.classList.contains('ready')&&!!window.range";
 const photo = async (g, name, format = 'jpeg') => writeFileSync(path.join(out, `${name}.${format === 'png' ? 'png' : 'jpg'}`), Buffer.from((await g.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 88 } : {}) })).data, 'base64'));
 const middle = (g, id) => g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`);
@@ -81,6 +82,16 @@ async function runway() {
     const seen = await g.run("(()=>{for(let i=0;i<14;i++)range.renderOnce(0);const s=range.renderer.domElement,c=document.createElement('canvas'),k=c.getContext('2d');c.width=s.width;c.height=s.height;k.drawImage(s,0,0);const m=c.height/(2*60*Math.tan(15*Math.PI/180)),at=(x,z)=>{const n=Math.round(m*3),d=k.getImageData(Math.round(c.width/2+x*m-n/2),Math.round(c.height/2+z*m-n/2),n,n).data;let l=0;for(let i=0;i<d.length;i+=4)l+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;return +(l/(d.length/4)).toFixed(1)};return{under:at(0,1),ahead:at(0,-13),behind:at(0,13),lit:m}})()"); await photo(g, 'runway');
     check('nothing of the aircraft is left on the ground', seen.under > .8 * Math.min(seen.ahead, seen.behind), seen);
   } finally { await g.close(); }
+}
+
+async function first() {
+  const beside = flag('--beside')?.split(',') || [], kinds = [broken || '', ...beside], most = kinds.map(() => []), all = kinds.map(() => []); let median = 0, gpu;
+  for (let n = 0; n < 4 * kinds.length; n++) { const k = n % kinds.length, g = await openGame({ phone, live: true, site, rewrite: spoil(kinds[k]) }); try {
+    await start(g); await g.run('range.setPaused(true)'); await sleep(900);
+    await g.run('(()=>{const w=window.__first=[];let last=performance.now();const go=()=>{const now=performance.now();const l=range.view.picture.land.loaded;if(range.tour)w.push([Math.round(now-last),+range.tour.time.toFixed(2),l]);last=now;requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()');
+    await pressOn(g, 'startTour'); await opened(g); await sleep(2500); const f = (await g.run('window.__first')).filter((r) => r[1] > 0), s = f.map((r) => r[0]).sort((a, b) => a - b); gpu = g.gpu; if (!k) median = Math.max(median, s[s.length >> 1]); most[k].push(s.at(-1)); all[k].push(f.map((r, i) => [r[0], r[1], r[2] - (f[i - 1]?.[2] ?? r[2])]).filter((r) => r[0] > 60));
+  } finally { await g.close(); } }
+  kinds.slice(1).forEach((how, i) => console.log('BESIDE', how, JSON.stringify({ most: most[i + 1], stops: all[i + 1] }))); const data = { gpu, most: most[0], median, stops: all[0] }; console.log('MEASURED the first seconds of a first tour', JSON.stringify(data));
 }
 
 async function play() {
@@ -178,5 +189,5 @@ async function shapes() {
 }
 
 setTimeout(() => { console.log('FAIL no end after 45 minutes'); process.exit(1); }, 2700000).unref();
-for (const n of parts) { try { await { stills, play, ways, odd, shapes, labels, runway }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+for (const n of parts) { try { await { stills, play, ways, odd, shapes, labels, runway, first }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
 console.log(failed ? 'FAIL' : 'PASS', 'tour,', failed, 'failed'); process.exit(failed ? 1 : 0);

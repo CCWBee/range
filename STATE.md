@@ -13,6 +13,7 @@
 - Fixed after an independent review: keys with Ctrl, Alt or Cmd reached the paused flight; a double tap began it again; a phone could go to sleep after the page was hidden; scorch marks and the drawing size did not come back as they were. `qa_tour --parts odd` holds each, and `--break` shows it failing.
 - The ground is fetched for where the eye will be in two and in five seconds (`Land.foresee`), since the way is known.
 - Over a line of 10 Mbit neither level showed a hole, and a lap on the phone level had 168 frames of 69,661 with ground still sharpening (8,574 without fetching ahead); the desktop level had none.
+- Open: a first tour stops once for 0.1 to 0.3 s about 0.2 s after it opens on Intel chips (UHD, Iris Xe), with the screen still mostly dark, and one of 252 ms was seen on a GTX 1660; none on an RTX 5070 Ti. Drawing the overlay once while loading did not help and was taken out. Sending fewer tiles a frame (`steady` in `picture.js`) took away the slow frames after it on the Iris Xe. Measure with `qa_tour --parts first --beside steady`.
 - Not seen on a real phone, nor in Safari.
 
 ### An iPhone's screen, built and not live

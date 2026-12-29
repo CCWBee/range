@@ -303,6 +303,8 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   // are back the picture would be black, so nothing is drawn and the canvas is hidden. True when it can draw again; false when
   // another loss came in the meantime, whose own restore will finish the work.
   // The aircraft is somewhere else, with cold engines: the ground there is brought in quickly, as a small hitch on a standing aircraft shows less than coarse ground.
+  // Behind a dark screen the ground is sent to the card as fast as it comes. In sight, and with more always on its way, that would hold frames up.
+  function steady() { hurry = false; }
   function begin() { hurry = true; jet.engines.heat.holder = jet.engines.heat.liner = 0; finish.cut(); }
   function lost() { turn++; waiting = true; for (const p of joined) p.lost?.(); canvas.style.visibility = 'hidden'; }
   async function restore() {
@@ -338,7 +340,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   }
 
   return { packIn, later, linger, renderer, scene, aloft, points, camera, phone, level, plainly, light, shade, ground, finish, land, paving, clouds, sea, jet, spray, pavement, textures, cost, queue, shared,
-    resize, draw, begin, apart, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; }, get arriving() { return late.length > 0 || hurry || anew; },
+    resize, draw, begin, steady, apart, join, settle, rehearse, opening, rest, enlist, lost, restore, show, set, measure, cut() { finish.cut(); }, get blasts() { return blasts; }, get complete() { return complete; }, get waiting() { return waiting; }, get arriving() { return late.length > 0 || hurry || anew; },
     // Everything this view asked for is here and on the card.
     get rested() { return complete && !waiting && !anew && !hurry && !queue.length && !late.length && land.settled && paving.settled; } };
 }

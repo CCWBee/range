@@ -257,7 +257,7 @@ function endTour() {
 }
 
 function tourFrame(dt) {
-  if (!tour.open && tour.waited > 0 && (view.whole || tour.waited > TOUR_WAIT)) { tour.open = true; $('tour').classList.add('open'); }
+  if (!tour.open && tour.waited > 0 && (view.whole || tour.waited > TOUR_WAIT)) { tour.open = true; view.unveil(); $('tour').classList.add('open'); }
   if (tour.open) tour.time += dt; else tour.waited += dt;
   tour.clock += dt;
   const { x, y, z } = camera.position; view.tour.place(camera, tour.time); view.foresee(tour.time);
