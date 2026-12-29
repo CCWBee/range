@@ -19,7 +19,8 @@ assert.deepEqual(members(First).filter((n) => !members(View).includes(n)), []); 
 
 // The page the shell runs in has everything the shell looks up in the first one.
 const ids = (t) => new Set([...t.replace(/<script[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>/g, '').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-const here = ids(String(read('../rebuild/game/index.html'))), there = ids(String(read('../index.html'))); assert.deepEqual([...there].filter((id) => !here.has(id)), []); pass('the new page has every element of the first', { elements: here.size });
+const here = ids(String(read('../rebuild/game/index.html'))), there = ids(String(read('../index.html'))); // But one: the veil asking for the phone to be turned, which a page that turns its own picture has no use for.
+assert.deepEqual([...there].filter((id) => !here.has(id)), ['rotate']); pass('the new page has every element of the first', { elements: here.size });
 
 const quiet = await openLibrary(), data = new URL('../rebuild/picture/data/', import.meta.url).href, kit = await loadKit(data, 'jet'); globalThis.fetch = kept;
 assert(quiet instanceof QuietLibrary);

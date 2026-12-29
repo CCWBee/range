@@ -8,6 +8,9 @@
 <link rel="icon" type="image/svg+xml" href="assets/icon/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png"><link rel="manifest" href="rebuild/game/app.webmanifest">
 <style>
 *{box-sizing:border-box}
+/* The picture's size, which every share of it on the touch layer is taken from: the page's own, unless the picture is turned
+   within the page (src/stage.js), which then writes its own. */
+:root{--w:100vw;--h:100dvh}
 /* One family on both tiers: Barlow Condensed, the face the phone cockpit was built in and which both
    bundles already embed, so the desktop no longer reads as a second product in Arial and Bahnschrift. */
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#141b20;color:#eceded;font-family:'Barlow Condensed','Roboto Condensed','Arial Narrow',Arial,sans-serif}
@@ -104,7 +107,7 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec)}
 @media (prefers-reduced-motion:no-preference){#loadingFill{transition:transform .22s ease-out}}
 /* The start-up failure box: the panel material, not an opaque square outside it. */
-#error{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(420px,calc(100vw - 36px));
+#error{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(420px,calc(var(--w) - 36px));
  padding:24px;line-height:1.5;font-size:15px;color:var(--ink);border-radius:15px;background:var(--light-panel),var(--panel-tint-opaque);
  box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 18px 44px var(--panel-drop)}
 #error p{margin:0 0 10px}#error .detail{color:var(--ink-2);font-size:13px;margin:8px 0 0;overflow-wrap:anywhere}
@@ -131,12 +134,13 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  #help{-webkit-backdrop-filter:var(--panel-backdrop);backdrop-filter:var(--panel-backdrop)}}
 #help dl{grid-template-columns:140px 1fr;gap:5px}
+/* The narrow desktop window. The phone's layout has its own figures, and its page is narrow while its picture is not. */
 @media(max-width:700px){
-#telemetry{gap:12px;left:18px;bottom:22px}#telemetry b{font-size:21px}#telemetry div{min-width:52px}
-#systems{right:18px;bottom:22px;font-size:10px}#brand{left:18px}
-#flightstate{left:18px;bottom:96px;gap:14px;font-size:10px}
-#hint{left:18px;bottom:132px;width:80%;max-width:80%;font-size:12px}
-#location{font-size:10px;right:18px}#help{right:18px}#buttons{right:18px}}
+:where(body:not(.touch)) #telemetry{gap:12px;left:18px;bottom:22px}:where(body:not(.touch)) #telemetry b{font-size:21px}:where(body:not(.touch)) #telemetry div{min-width:52px}
+:where(body:not(.touch)) #systems{right:18px;bottom:22px;font-size:10px}:where(body:not(.touch)) #brand{left:18px}
+:where(body:not(.touch)) #flightstate{left:18px;bottom:96px;gap:14px;font-size:10px}
+:where(body:not(.touch)) #hint{left:18px;bottom:132px;width:80%;max-width:80%;font-size:12px}
+:where(body:not(.touch)) #location{font-size:10px;right:18px}:where(body:not(.touch)) #help{right:18px}:where(body:not(.touch)) #buttons{right:18px}}
 /* touch:start */
 /* Barlow Condensed, SIL Open Font License 1.1. Copyright 2017 The Barlow Project Authors
    (https://github.com/jpt/barlow). Licence text: assets/fonts/OFL-BarlowCondensed.txt */
@@ -160,9 +164,12 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
     notch by setting them on the root element. */
  --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);
  --sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);
+ /* Those are the page's edges. These are the picture's, and what the layout reads: a turned picture's top is another of the
+    page's sides (the rules below this block). */
+ --in-top:var(--sat);--in-right:var(--sar);--in-bottom:var(--sab);--in-left:var(--sal);
  /* The screen inset: a notch never adds to a full 18 px margin. */
- --inset-left:max(18px,calc(var(--sal) + 6px));
- --inset-right:max(18px,calc(var(--sar) + 6px));
+ --inset-left:max(18px,calc(var(--in-left) + 6px));
+ --inset-right:max(18px,calc(var(--in-right) + 6px));
  /* One tint for the panel and the three caps: they are one material, and a cap that is its own
     glass cannot be darker than the panel it mirrors. */
  --panel-tint:rgba(8,12,15,.72);
@@ -272,11 +279,10 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  --hatch-lit:repeating-linear-gradient(135deg,rgba(120,240,170,.45) 0 2px,rgba(120,240,170,0) 2px 5px);
  --reheat-lamp:radial-gradient(120% 100% at 50% 100%,var(--lit-wash),transparent 70%);
  --reheat-glow:rgba(53,196,106,.30);
- /* The three surfaces that are not a control: the canopy's own text shadow, the halo that keeps the
-    markers off bare cloud, the stop veil and the rotate veil. */
+ /* The surfaces that are not a control: the canopy's own text shadow, the halo that keeps the
+    markers off bare cloud and the stop veil. */
  --marker-halo:rgba(6,12,16,.85);
  --stop-veil:rgba(8,14,18,.60);
- --rotate-veil:rgba(6,10,13,.94);
  /* The three-stop text shadows of a lit and a locked legend: core, 1 px fringe, bloom. Core to
     fringe is what reads as lit from behind; a warming legend keeps the fringe and drops the bloom. */
  --lit-glow:0 0 1px var(--lit-fringe),0 0 6px var(--lit-bloom),0 0 14px rgba(53,196,106,.26);
@@ -284,6 +290,10 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  --lock-glow:0 0 1px rgba(240,150,118,.95),0 0 7px rgba(240,150,118,.55),0 0 16px rgba(240,150,118,.28);
  /* The one curve on the layer: a cap's 70 ms press and the switch knob's 120 ms slide. */
  --e-out:ease}
+/* The picture turned a quarter, a half and three quarters clockwise within the page. */
+:root[data-turn="90"]{--in-left:var(--sat);--in-top:var(--sar);--in-right:var(--sab);--in-bottom:var(--sal)}
+:root[data-turn="180"]{--in-left:var(--sar);--in-top:var(--sab);--in-right:var(--sal);--in-bottom:var(--sat)}
+:root[data-turn="270"]{--in-left:var(--sab);--in-top:var(--sal);--in-right:var(--sat);--in-bottom:var(--sar)}
 
 /* ---- the copy that differs between the desktop and the phone. Two spans, not a data attribute
    printed through ::after, which would need the original text suppressed and can strip the
@@ -301,20 +311,17 @@ body.touch #buttons,body.touch #help,body.touch #skinControl,body.touch #locatio
 
 /* ---- the canopy. No bands behind the text: it stands on the bare frame with a tight dark halo of its own. */
 body.touch #hud{background-image:none;text-shadow:var(--halo)}
-body.touch #brand{top:calc(14px + var(--sat));left:var(--inset-left);font-size:14px;font-weight:500;letter-spacing:.26em;color:var(--ink)}
+body.touch #brand{top:calc(14px + var(--in-top));left:var(--inset-left);font-size:14px;font-weight:500;letter-spacing:.26em;color:var(--ink)}
 /* The readouts sit immediately right of the throttle panel: its own left edge plus its 70 px width
    plus 18 px, so the two cannot drift apart on a notch. */
-body.touch #telemetry{left:calc(var(--inset-left) + 88px);bottom:calc(16px + var(--sab));transform:none;display:flex;align-items:baseline;gap:20px}
+body.touch #telemetry{left:calc(var(--inset-left) + 88px);bottom:calc(16px + var(--in-bottom));transform:none;display:flex;align-items:baseline;gap:20px}
 body.touch #telemetry div{display:flex;align-items:baseline;gap:5px;min-width:0}
 body.touch #telemetry label{display:inline;margin:0;font-size:9px;font-weight:500;letter-spacing:.18em;color:var(--ink)}
 body.touch #telemetry b{font-size:22px;font-weight:400}
 body.touch #telemetry span{margin:0;font-size:10px;font-weight:500;letter-spacing:.18em;color:var(--ink)}
 /* The hint in two voices: the instructor in sentence case in the ink, the aircraft in upper case in
    the advisory amber, the stall in the lock core with the .7 s flash DESIGN.md reserves for it. */
-/* width:auto because the under-700px rule above sets width:80%, which stretched the box to its
-   max-width at 667 and let it shrink-wrap at 844, so the two verification widths measured different
-   boxes for the same sentence. */
-body.touch #hint{left:calc(var(--inset-left) + 88px);bottom:calc(52px + var(--sab));transform:none;text-align:left;width:auto;max-width:min(46vw,300px);font-size:12px;font-weight:400;letter-spacing:.01em;line-height:1.45;color:var(--ink)}
+body.touch #hint{left:calc(var(--inset-left) + 88px);bottom:calc(52px + var(--in-bottom));transform:none;text-align:left;max-width:min(calc(var(--w) * .46),300px);font-size:12px;font-weight:400;letter-spacing:.01em;line-height:1.45;color:var(--ink)}
 body.touch #hint.notice{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--advisory)}
 body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--lock-core);animation:stall-flash .7s steps(2,end) infinite}
 /* The markers are the one thing that must stay on the bare image, so they take a halo rather than a
@@ -331,7 +338,7 @@ body.touch #hint.warning{font-size:10px;font-weight:500;letter-spacing:.14em;col
    getComputedStyle and passed them. :has() rather than a class, so #status stays the one writer of
    the stop state. */
 /* On a low screen the stop screens start higher, so that the setting under them clears the speed and height. */
-body.touch{--stop-top:min(29%,max(6px,calc(100dvh - var(--sab) - 232px)))}
+body.touch{--stop-top:min(29%,max(6px,calc(var(--h) - var(--in-bottom) - 232px)))}
 body.touch #status{left:0;right:0;transform:none;font-size:22px;font-weight:400;letter-spacing:.10em;color:var(--ink)}
 body.touch #status small{font-size:12px;letter-spacing:.02em;color:var(--ink)}
 body.touch:has(#status:not(:empty)) #hud{background-color:var(--stop-veil)}
@@ -344,14 +351,14 @@ body.touch #veil{background:linear-gradient(90deg,var(--veil-intro) 0,var(--veil
 /* Over the loading cover only the title and gauge stand, so the soft desktop veil does; the hard
    band above backs the controls once they come up over the live scene. */
 body.touch:not(.ready) #veil{background:linear-gradient(90deg,var(--veil-intro),var(--veil-clear) 58%)}
-body.touch #intro{top:calc(22px + var(--sat));left:var(--inset-left);width:min(300px,76vw)}
-body.touch h1{font-size:clamp(40px,10vh,72px);letter-spacing:.22em;margin:0 0 22px}
+body.touch #intro{top:calc(22px + var(--in-top));left:var(--inset-left);width:min(300px,calc(var(--w) * .76))}
+body.touch h1{font-size:clamp(40px,calc(var(--h) * .1),72px);letter-spacing:.22em;margin:0 0 22px}
 body.touch #start{display:inline-flex;align-items:center;justify-content:center;margin:0 0 14px;padding:0 18px;
  min-height:44px;border:0;border-radius:10px;font-size:13px;font-weight:500;letter-spacing:.16em;color:var(--ink)}
 /* Two element selectors, because #intro small and body.touch #intro small would otherwise win on
    specificity and keep their margin and their grey. */
 body.touch #intro #introTouch{margin:0;font-size:13px;font-weight:500;letter-spacing:.04em;line-height:1.5;color:var(--ink)}
-body.touch #loading{top:calc(clamp(40px,10vh,72px) + 22px);width:220px;gap:8px}
+body.touch #loading{top:calc(clamp(40px,calc(var(--h) * .1),72px) + 22px);width:220px;gap:8px}
 
 /* ---- the switches: the quadrant in miniature. A slot cut into the veil with a machined knob at
    one end or the other and the two legends etched either side. Monochrome, because a skin or an
@@ -487,7 +494,7 @@ body.touch .switch+.switch{margin-top:-8px}
 /* ---- the throttle quadrant: a panel with a 26 px slot cut into it at the left and a 24 px legend
    column at the right. The whole panel is the pointer target, so the 44 px minimum is met by 70. */
 #quadrant{left:var(--inset-left);top:50%;transform:translateY(-50%);
- width:70px;height:46vh;min-height:176px;max-height:248px;touch-action:none}
+ width:70px;height:calc(var(--h) * .46);min-height:176px;max-height:248px;touch-action:none}
 /* The slot's shadow is at the top and its lit line at the bottom: the exact inverse of a cap, under
    the same light. It is a child of the panel, so it inherits the blurred backdrop without a second
    backdrop-filter of its own. */
@@ -555,26 +562,16 @@ body.touch .switch+.switch{margin-top:-8px}
    than a taller GUN, because held-versus-tapped is carried by the lit state and not by size. Usable width is 52 px at 5 px padding,
    against WARMING's 42.2. The column is 202 px tall and centred. On a screen left low by a browser's own
    bars that would stand over #touchTop, so there it starts below it, and below 286 px the caps get shorter. */
-#touchWeapons{--cap:clamp(44px,calc((100dvh - 78px - var(--sat) - var(--sab)) / 3),62px);position:absolute;right:var(--inset-right);
- top:max(calc(56px + var(--sat)),calc(50% - 8px - var(--cap) * 1.5));
+#touchWeapons{--cap:clamp(44px,calc((var(--h) - 78px - var(--in-top) - var(--in-bottom)) / 3),62px);position:absolute;right:var(--inset-right);
+ top:max(calc(56px + var(--in-top)),calc(50% - 8px - var(--cap) * 1.5));
  display:flex;flex-direction:column;gap:8px;width:62px;pointer-events:none}
 #touchWeapons .key{width:62px;height:var(--cap)}
 
 /* ---- RECENTRE and PAUSE stay plain legends on the canopy band: a panel here would add a third
    dark box to a screen whose fourth banned tell is a wall of them. */
-#touchTop{position:absolute;top:calc(6px + var(--sat));right:calc(var(--inset-right) - 12px);display:flex;gap:6px}
+#touchTop{position:absolute;top:calc(6px + var(--in-top));right:calc(var(--inset-right) - 12px);display:flex;gap:6px}
 #touch .text{border:0;background:transparent;color:var(--ink);font-size:9px;font-weight:500;letter-spacing:.14em;padding:14px 12px;min-height:44px;text-shadow:var(--halo)}
 #touch .text.pressed{color:var(--ink-pressed)}
-
-/* ---- the one surface allowed to go nearly opaque, because nothing behind it is playable, and the
-   aircraft refusing to fly rather than the instructor advising, so it is set as a legend. */
-#rotate{display:none;position:absolute;inset:0;background:var(--rotate-veil);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
- flex-direction:column;align-items:center;justify-content:center;text-align:center}
-#rotate p{margin:0;font-size:13px;font-weight:500;letter-spacing:.18em;color:var(--ink)}
-/* The second line names the usual reason turning the phone does nothing: a portrait lock. It is the
-   instructor's sentence-case voice, as the hint line is. */
-#rotate p.detail{margin-top:10px;font-size:12px;font-weight:400;letter-spacing:.01em}
-@media (orientation:portrait){body.touch #rotate{display:flex}}
 
 /* ---- fallbacks. Contrast goes up in every one of them, never down. The caps now carry a blur of
    their own, so both ladders cover the cap film as well as the panel's. */
@@ -601,8 +598,8 @@ body.touch .switch+.switch{margin-top:-8px}
 #killConfirmation{position:absolute;top:clamp(76px,18vh,150px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);text-align:center;font-size:clamp(20px,2.7vw,28px);font-weight:500;letter-spacing:.06em;color:#fff;line-height:1.2;isolation:isolate;pointer-events:none;text-shadow:0 1px 3px #100503}
 #killConfirmation::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#af332b;-webkit-text-stroke:4px #af332b;paint-order:stroke fill;text-shadow:0 1px 5px #160705}
 #killConfirmation.watching{top:26px}
-body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-weight:500}
-body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
+body.touch #killConfirmation{font-size:22px;top:calc(var(--in-top) + 76px);font-weight:500}
+body.touch #killConfirmation.watching{top:calc(var(--in-top) + 14px)}
 /* Target marks stand on the open sky and on the lit slot under it, so their words are light, each letter with its own dark edge, and
    none of them is faded: the chosen target is told by a heavier name and a thicker tick. */
 .target-mark{opacity:1;fill:#f7c4b2;stroke:#ee8f7b}
@@ -639,8 +636,8 @@ body.touring #hud,body.touring #touch,body.touring #status,body.touring #buttons
 #endTour{position:absolute;top:60px;right:32px;border:0;background:transparent;font-size:12px;font-weight:500;letter-spacing:.13em;padding:8px 6px;color:var(--ink);text-shadow:var(--halo)}
 #endTour:hover{color:var(--ink-pressed)}
 #endTour:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-body.touch #tourName{left:var(--inset-left);bottom:calc(16px + var(--sab));font-size:20px}
-body.touch #endTour{top:calc(6px + var(--sat));right:calc(var(--inset-right) - 12px);font-size:9px;letter-spacing:.14em;padding:14px 12px;min-height:44px}
+body.touch #tourName{left:var(--inset-left);bottom:calc(16px + var(--in-bottom));font-size:20px}
+body.touch #endTour{top:calc(6px + var(--in-top));right:calc(var(--inset-right) - 12px);font-size:9px;letter-spacing:.14em;padding:14px 12px;min-height:44px}
 #detailSwitch .switchLegend:first-child{min-width:0;padding-left:0}
 body.touch #detailSwitch{display:none}
 body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
@@ -782,11 +779,6 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
   window.RANGE_TEX = function (stem, url) { window.RANGE_TEXTURES[stem] = url; arrived(url.length); done(); };
 })();
 </script>
-<!-- Outside #touch, which carries .hidden until ENTER: the intro deleted its own "Hold the phone
-     sideways" line on the grounds that this veil says it in the only situation where it is needed,
-     and inside a display:none ancestor it never painted on the intro at all. Last but for the error
-     box, so nothing paints over the one surface allowed to go nearly opaque. -->
-<div id="rotate"><p>TURN THE PHONE SIDEWAYS</p><p class="detail">Portrait lock on? Switch it off, then turn the phone.</p></div>
 <div id="error" class="hidden" role="alert"></div>
 <script>/* start-failure: the one writer of the start-up failure box, and the watch for a failure before
    main.js runs, when none of its own listeners exist: a script that did not load, or one the browser
