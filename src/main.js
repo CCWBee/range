@@ -63,9 +63,9 @@ const sizes = pace ? new Sizes({ most: basePixelRatio(), hold: Number(query.get(
   : view.sized ? new DeskSizes({ most: basePixelRatio(), least: view.leastRatio, hold: Number(query.get('size')) || null }) : null;
 const work = sizes ? new WorkClock(renderer.getContext(), (ms) => sizes.work(ms)) : null;
 let pixelRatio = sizes ? sizes.size : basePixelRatio();
-let fitted = '';
+let fitted = '', fittedRatio = 0;
 const pictureSize = () => `${screenStage.width}x${screenStage.height}`;
-const fit = () => { fitted = pictureSize(); view.resize(screenStage.width, screenStage.height, pixelRatio); };
+const fit = () => { fitted = pictureSize(); fittedRatio = pixelRatio; view.resize(screenStage.width, screenStage.height, pixelRatio); };
 fit();
 
 const flight = new Flight();
@@ -482,7 +482,8 @@ function resized() {
   // A collapsed or mid-rotation viewport can report zero: an aspect of Infinity or NaN would blank
   // every frame until the next good resize, and a 0 x 0 scene target is an incomplete framebuffer.
   if (!(width > 0 && height > 0)) return;
-  fit();
+  // A canvas given the size it has is wiped all the same, and a page turned by the system leaves the picture its size.
+  if (fitted !== pictureSize() || fittedRatio !== pixelRatio) fit();
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
   input.clampCursor();

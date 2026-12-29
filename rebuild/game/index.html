@@ -312,6 +312,8 @@ body.touch .short{display:inline}
 body.touch #intro #introKeys{display:none}
 body.touch #intro #introTouch{display:block}
 body.touch canvas{cursor:default;touch-action:none}
+/* Nothing under a finger scrolls or rubber-bands, at any turn: a phone stops telling its tilt while a page does. */
+html:has(body.touch),body.touch{touch-action:none;overscroll-behavior:none}
 body.touch #buttons,body.touch #help,body.touch #skinControl,body.touch #location,body.touch #flightstate,body.touch #systems,body.touch #telemetry div:nth-child(3){display:none}
 
 /* ---- the canopy. No bands behind the text: it stands on the bare frame with a tight dark halo of its own. */
