@@ -7,7 +7,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
 import { RANGE_CENTRE, RANGE_LEG_RADIUS, landingLeg, stallWarning, leavingBox } from './hud.js';
-import { stage } from './stage.js';
+import { stage, wayUp, apart } from './stage.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -20,6 +20,9 @@ export const PITCH_DEAD = 2 * DEG, PITCH_LIMIT = 25 * DEG, ELEVATION_MAX = 25 * 
 // happen, a held push to 55 is a dive the instructor can fly.
 export const ELEVATION_DOWN = 55 * DEG;
 const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
+// Where the picture is held to the phone: in flight, a way up this many degrees from the other hold for this many seconds is a
+// phone turned end for end and not a bank. The portrait lock note stands for this many seconds of flight.
+const END_FOR_END = 45, END_FOR_END_TIME = 1.5, LOCK_NOTE_TIME = 6;
 
 // The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
@@ -170,6 +173,13 @@ export class Touch {
     this.throttle = 0;
     this.armed = 0;
     this.fallbackNoted = false;
+    // The held picture: the hold the tilt frame was taken in, how long the phone has been the other way up, the page's angle
+    // and the hold last seen, and the portrait lock note.
+    this.captured = 0;
+    this.turnedFor = 0;
+    this.seen = null;
+    this.lockSaid = false;
+    this.lockFor = 0;
     // The screen never sleeps while the sortie runs. wakeWanted is the intent the edge detector
     // compares against; wakePending is the request still in flight.
     this.wakeLock = null;
@@ -206,6 +216,8 @@ export class Touch {
   enter() {
     if (this.active) return;
     this.active = true;
+    // On the start screen the frame may have been taken from a phone on its way to the hand.
+    if (stage.turns) this.recentre();
     document.body.classList.add('touch');
     this.input.virtualLock = true;
     this.el.touch.classList.remove('hidden');
@@ -230,7 +242,8 @@ export class Touch {
   // so the sortie would run unpaused behind the rotate veil. Called from the ENTER handler after
   // start(), because the pause handler needs the sortie running to take it.
   pauseIfPortrait() {
-    if (!this.active || typeof matchMedia !== 'function') return false;
+    // A picture that turns itself is as good on an upright page as on a wide one.
+    if (!this.active || stage.turns || typeof matchMedia !== 'function') return false;
     const portrait = matchMedia('(orientation: portrait)').matches;
     if (portrait) this.fire('pause');
     return portrait;
@@ -325,10 +338,11 @@ export class Touch {
   onOrientation(event) {
     if (event.beta == null || event.gamma == null) return;
     const u = upFromOrientation(event.beta, event.gamma);
-    if (!this.frame) {
-      const angle = (typeof screen !== 'undefined' && screen.orientation?.angle) ?? window.orientation ?? 0;
-      this.frame = calibrate(u, angle);
-    }
+    // The hold goes with the phone before there is a tilt frame and while nothing is flying. In flight a bank must not move it.
+    if (!this.frame || !this.flying()) stage.settle(u);
+    this.followHold();
+    // A phone lying flat has no way up of its own, and the hold says which it is.
+    if (!this.frame) { this.captured = stage.hold; this.frame = calibrate(u, this.captured); }
     this.sample = u;
     this.sensors = true;
   }
@@ -336,15 +350,40 @@ export class Touch {
   // Tests and the staged screenshot inject a sample without a device.
   simulate(beta, gamma) { this.onOrientation({ beta, gamma }); }
 
-  // A new sortie starts with the lever at idle, whatever a finger still on it says.
-  reset() { this.throttle = 0; this.endSlide(); this.renderThrottle(); }
+  // A new sortie starts with the lever at idle, whatever a finger still on it says. Where the picture is held to the phone it
+  // takes a new tilt frame too.
+  reset() {
+    this.throttle = 0; this.endSlide(); this.renderThrottle();
+    this.lockSaid = false; this.lockFor = 0;
+    if (stage.turns) this.recentre();
+  }
 
   recentre() { this.frame = null; this.roll = 0; this.pitch = 0; }
 
+  flying() { return !!this.input.running && !this.input.paused; }
+
+  // The tilt frame belongs to the hold it was taken in: another hold takes another frame.
+  followHold() { if (stage.turns && this.frame && this.captured !== stage.hold) this.recentre(); }
+
+  // The held picture, once a frame.
+  watchHold(dt) {
+    const flying = this.flying(), { page, hold } = stage;
+    // The system turned the page under a flight and the hold did not move: only the phone's portrait lock stops that.
+    if (this.seen && flying && page !== this.seen.page && hold === this.seen.hold && !this.lockSaid) { this.lockSaid = true; this.lockFor = LOCK_NOTE_TIME; }
+    else if (flying && this.lockFor > 0) this.lockFor -= dt;
+    this.seen ||= {};
+    this.seen.page = page; this.seen.hold = hold;
+    const up = flying && this.sample ? wayUp(this.sample) : null;
+    this.turnedFor = up !== null && apart(up, hold + 180) <= END_FOR_END ? this.turnedFor + dt : 0;
+    if (this.turnedFor >= END_FOR_END_TIME) { this.turnedFor = 0; stage.settle(this.sample); }
+    this.followHold();
+  }
+
   // The tilt frame is captured once, so a phone turned to the other landscape (a 180 degree flip)
   // reads its roll near plus or minus pi against the old frame and banks the aircraft hard until
-  // the player finds RECENTRE. The next sample after a turn becomes the new neutral instead.
-  onScreenTurn() { if (this.active) this.recentre(); }
+  // the player finds RECENTRE. The next sample after a turn becomes the new neutral instead. Where
+  // the picture is held to the phone the hold answers for that, and a turn of the page alone says nothing.
+  onScreenTurn() { if (this.active && !stage.turns) this.recentre(); }
 
   // screen.orientation where the browser has it, the older orientationchange event where it does not.
   bindScreenTurn() {
@@ -367,6 +406,7 @@ export class Touch {
     // main.js calls frame() on every animation frame whatever stepSim is, so this runs while
     // paused and the release actually happens.
     this.syncWakeLock(this.input.paused);
+    if (stage.turns) this.watchHold(dt);
     // A pause lets go of the lever: its finger must lift and press again after it.
     if (this.input.paused) this.endSlide();
     if (!this.sensors && this.armed && !this.fallbackNoted && performance.now() - this.armed > SENSOR_WAIT) {
@@ -475,6 +515,7 @@ export class Touch {
     // carries the instruction, and printing it a second time on the hint line is two treatments for
     // one fact on a 375 px screen.
     if (paused || flight.crashed) return silent;
+    if (this.lockFor > 0 && !stallWarning(flight, instructor)) return say('PORTRAIT LOCK STOPS THE SCREEN TURNING', 'notice');
     const speed = flight.velocity.length(), knots = flight.ias * 1.94384;
     if (flight.landed && flight.onGround) {
       // Stopped, the screen in the middle says so.
@@ -598,10 +639,11 @@ export class Touch {
     this.canvas.addEventListener('pointerup', endDrag);
     this.canvas.addEventListener('pointercancel', endDrag);
 
-    // Portrait pauses; the veil is CSS.
+    // Portrait pauses where the picture cannot turn itself; the veil is CSS.
     const portrait = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : null;
     // The return to landscape recentres, since the phone was held differently while the veil was up.
     portrait?.addEventListener?.('change', (event) => {
+      if (stage.turns) return;
       if (event.matches && this.active) this.fire('pause');
       else if (!event.matches) this.onScreenTurn();
     });

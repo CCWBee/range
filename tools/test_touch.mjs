@@ -14,6 +14,7 @@ import {
   Touch, seekerParts, countdown, CAP_LEGENDS, GATE_LEGENDS,
 } from '../src/touch.js';
 import { nextPixelRatio, SLOW_MS } from '../src/quality.js';
+import { stage } from '../src/stage.js';
 
 const V3 = (...v) => new THREE.Vector3(...v), dt = 1 / 120, DEG = Math.PI / 180;
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
@@ -493,4 +494,161 @@ globalThis.document ||= new EventTarget();
   }
   pass('ENTER asks for tilt first, then for the full screen, and flies where there is none to ask for');
 }
+// ------------------------------------------------------------------------- the picture held to the phone
+// A phone's page with a layer built on it and a flight under way, on a page the picture may turn on unless said otherwise. Each
+// case has a fresh one, and everything is put back: the picture may not turn in the files chained after this one.
+function onPhone(run, { turns = true } = {}) {
+  const keys = ['window', 'document', 'screen', 'matchMedia'], saved = Object.fromEntries(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const stubElement = () => Object.assign(new EventTarget(), {
+    classList: { add() {}, remove() {}, toggle() {} }, style: {}, textContent: '',
+    querySelector: stubElement, setAttribute() {}, getBoundingClientRect: () => ({ top: 0, height: 100 }),
+  });
+  const orientation = Object.assign(new EventTarget(), { angle: 90 }), portrait = Object.assign(new EventTarget(), { matches: false });
+  set('window', Object.assign(new EventTarget(), { innerWidth: 932, innerHeight: 430 }));
+  set('document', Object.assign(new EventTarget(), { getElementById: stubElement, body: { style: {}, classList: { add() {}, remove() {} } }, documentElement: { style: { setProperty() {} }, dataset: {} } }));
+  set('screen', { orientation }); set('matchMedia', () => portrait);
+  try {
+    if (turns) stage.allow();
+    const t = new Touch(new Input(stubElement()), stubElement()), pauses = { count: 0 };
+    t.active = true; t.input.running = true; t.input.virtualLock = true; t.on('pause', () => { pauses.count++; });
+    // What a browser says as it turns the page to an angle.
+    const turnPage = (angle) => {
+      const tall = angle % 180 === 0;
+      orientation.angle = angle; window.innerWidth = tall ? 430 : 932; window.innerHeight = tall ? 932 : 430;
+      window.dispatchEvent(new Event('resize')); orientation.dispatchEvent(new Event('change'));
+      if (portrait.matches !== tall) { portrait.matches = tall; portrait.dispatchEvent(Object.assign(new Event('change'), { matches: tall })); }
+    };
+    run({ t, f: airborne(), turnPage, pauses });
+  } finally {
+    stage.turns = false; stage.listening = false;
+    for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+  }
+}
+// The reading of a phone whose way up makes this angle in the plane of the screen: 90 is its top edge to the left, 270 to the right.
+const reading = (angle, inPlane = .8) => ({ beta: Math.asin(inPlane * Math.cos(angle * DEG)) / DEG, gamma: Math.atan2(-inPlane * Math.sin(angle * DEG), Math.sqrt(1 - inPlane * inPlane)) / DEG });
+const fly = (t, f, frames) => { for (let i = 0; i < frames; i++) t.update(.1, f); };
+const rolled = (t, angle) => { t.onOrientation(reading(angle)); return Math.abs(tiltFromUp(t.sample, t.frame).roll); };
+
+onPhone(({ t, f, turnPage, pauses }) => {
+  t.onOrientation(reading(90));
+  const frame = t.frame;
+  for (const angle of [0, 270, 90, 0]) {
+    turnPage(angle); t.update(1 / 60, f); t.onOrientation(reading(90));
+    assert.equal(t.frame, frame, `page ${angle}: the tilt frame is kept`);
+    assert.equal(stage.hold, 90, `page ${angle}: the hold is kept`);
+    assert.equal(pauses.count, 0, `page ${angle}: the flight goes on`);
+  }
+  assert.equal(t.pauseIfPortrait(), false, 'an upright page is no reason to pause');
+  assert.equal(pauses.count, 0);
+  pass('a page turned in flight keeps the tilt frame, the hold and the flight');
+});
+
+onPhone(({ t, f, turnPage }) => {
+  t.onOrientation(reading(90));
+  const frame = t.frame;
+  // A bank to 100 degrees is 80 from the other hold, and a phone laid nearly flat says nothing.
+  t.onOrientation(reading(190)); fly(t, f, 30);
+  t.onOrientation(reading(270, .2)); fly(t, f, 30);
+  assert.equal(stage.hold, 90); assert.equal(t.frame, frame, 'a bank is not a phone turned end for end');
+  t.onOrientation(reading(270)); fly(t, f, 14);
+  assert.equal(stage.hold, 90, '1.4 s the other way up does not take the other hold');
+  t.onOrientation(reading(90)); fly(t, f, 1); t.onOrientation(reading(270)); fly(t, f, 14);
+  assert.equal(stage.hold, 90, 'nor does it with a break in it');
+  fly(t, f, 1);
+  assert.equal(stage.hold, 270, '1.5 s without a break does');
+  assert.equal(t.frame, null, 'and the tilt is recentred');
+  assert(rolled(t, 270) < ROLL_DEAD, 'the next reading is level');
+  pass('a phone turned end for end in flight takes the other hold after 1.5 s');
+});
+
+onPhone(({ t, f }) => {
+  t.onOrientation(reading(270));
+  assert.equal(stage.hold, 270, 'the first reading takes the hold nearest the way up');
+  assert(rolled(t, 270) < ROLL_DEAD, 'and the frame is captured after it');
+  // Paused, each reading may move the hold, and the frame goes with it.
+  t.input.paused = true; const frame = t.frame;
+  t.onOrientation(reading(90));
+  assert.equal(stage.hold, 90, 'paused, a phone turned end for end is answered at once');
+  assert.notEqual(t.frame, frame); assert(rolled(t, 90) < ROLL_DEAD);
+  const kept = t.frame; t.onOrientation(reading(130));
+  assert.equal(t.frame, kept, 'and a reading that keeps the hold keeps the frame');
+  t.input.paused = false; t.recentre(); t.onOrientation(reading(270));
+  assert.equal(stage.hold, 270, 'after RECENTRE the way up is read again');
+  t.reset();
+  assert.equal(t.frame, null, 'a new sortie takes a new frame');
+  t.onOrientation(reading(90));
+  assert.equal(stage.hold, 90);
+  // On the start screen, as when paused.
+  t.input.running = false; t.onOrientation(reading(270));
+  assert.equal(stage.hold, 270);
+  pass('the hold follows the way up while nothing is flying, and the frame goes with the hold');
+});
+
+onPhone(({ t, f, turnPage }) => {
+  const said = () => t.hint(f, {}, t.input.paused), note = { text: 'PORTRAIT LOCK STOPS THE SCREEN TURNING', voice: 'notice' };
+  t.onOrientation(reading(90)); fly(t, f, 20);
+  assert.notDeepEqual(said(), note, 'not said of a page that has not turned');
+  // Turned while paused is no flight disturbed.
+  t.input.paused = true; turnPage(0); fly(t, f, 1); turnPage(90); fly(t, f, 1); t.input.paused = false; fly(t, f, 1);
+  assert.notDeepEqual(said(), note);
+  turnPage(0); fly(t, f, 1);
+  assert.deepEqual(said(), note, 'the page turned under the flight');
+  t.input.paused = true; fly(t, f, 100); t.input.paused = false;
+  fly(t, f, 58);
+  assert.deepEqual(said(), note, 'still there at 5.8 s of flight, a pause not counted');
+  fly(t, f, 3);
+  assert.notDeepEqual(said(), note, 'and gone after 6');
+  turnPage(90); fly(t, f, 1); turnPage(0); fly(t, f, 1);
+  assert.notDeepEqual(said(), note, 'once a sortie');
+  t.reset(); t.onOrientation(reading(90)); fly(t, f, 1); turnPage(90); fly(t, f, 1);
+  assert.deepEqual(said(), note, 'and again in the next');
+  pass('a page turned under a flight is told of the portrait lock, once a sortie and for 6 s');
+});
+
+for (const [turn, angle] of [[0, 90], [90, 0], [180, 270], [270, 180]]) onPhone(({ t, turnPage }) => {
+  const input = t.input;
+  input.paused = true; t.onOrientation(reading(90)); input.paused = false; turnPage(angle);
+  assert.equal(stage.turn, turn);
+  // Where a point of the picture is on the page.
+  const onPage = (x, y) => {
+    const W = window.innerWidth, H = window.innerHeight;
+    const [clientX, clientY] = { 0: [x, y], 90: [W - y, x], 180: [W - x, H - y], 270: [y, H - x] }[turn];
+    return { clientX, clientY };
+  };
+  const finger = (type, target, id, x, y) => target.dispatchEvent(Object.assign(new Event(type), { pointerId: id, ...onPage(x, y) }));
+  // The slot stands upright in the picture, from 100 down to 300.
+  const a = onPage(30, 100), b = onPage(56, 300), left = Math.min(a.clientX, b.clientX), top = Math.min(a.clientY, b.clientY);
+  const right = Math.max(a.clientX, b.clientX), bottom = Math.max(a.clientY, b.clientY);
+  t.el.slot.getBoundingClientRect = () => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+  t.maxThrottle = 1.12;
+  finger('pointerdown', t.el.track, 5, 43, 200);
+  assert(near(t.throttle, .56), `turn ${turn}: half way up the slot is half the lever, ${t.throttle}`);
+  finger('pointermove', window, 5, 43, 100);
+  assert(near(t.throttle, 1.12), `turn ${turn}: the top of the slot is full power, ${t.throttle}`);
+  finger('pointerup', window, 5, 43, 100);
+  // Without sensors a drag aims: along the picture, not along the page.
+  t.sensors = false; input.pendingMouse.set(0, 0);
+  finger('pointerdown', t.canvas, 1, 300, 200);
+  finger('pointermove', t.canvas, 1, 350, 200);
+  assert(near(input.pendingMouse.x, 80) && near(input.pendingMouse.y, 0), `turn ${turn}: a drag to the right, ${input.pendingMouse.x}, ${input.pendingMouse.y}`);
+  finger('pointermove', t.canvas, 1, 350, 230);
+  assert(near(input.pendingMouse.x, 80) && near(input.pendingMouse.y, 48), `turn ${turn}: and down, ${input.pendingMouse.x}, ${input.pendingMouse.y}`);
+  finger('pointerup', t.canvas, 1, 350, 230);
+  if (turn === 270) pass('the lever and a drag answer along the picture\'s axes at every turn');
+});
+
+onPhone(({ t, pauses }) => {
+  // The older page, whose picture does not turn: going upright pauses it as before.
+  const portrait = matchMedia('(orientation: portrait)');
+  portrait.matches = true; portrait.dispatchEvent(Object.assign(new Event('change'), { matches: true }));
+  assert.equal(pauses.count, 1);
+  assert.equal(t.pauseIfPortrait(), true); assert.equal(pauses.count, 2);
+  // The same layer once the picture may turn.
+  stage.allow();
+  portrait.dispatchEvent(Object.assign(new Event('change'), { matches: true }));
+  assert.equal(t.pauseIfPortrait(), false); assert.equal(pauses.count, 2, 'a picture that turns itself is not paused');
+  pass('an upright page pauses the flight only where the picture cannot turn');
+}, { turns: false });
+
 console.log('ALL TOUCH CHECKS PASS');
