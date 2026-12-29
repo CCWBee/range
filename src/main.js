@@ -17,6 +17,7 @@ import { DeskSizes, Pace, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
+import { Card } from './card.js';
 import { AIRPORT } from './airport.js';
 import { stage as screenStage } from './stage.js';
 
@@ -80,6 +81,13 @@ const chase = new ChaseCamera(screenStage.width / screenStage.height);
 const camera = chase.camera;
 const [startLoad, built, warm] = view.progress || [.5, .86, .88];
 const loading = view.load({ camera, report: (fraction, text) => gauge(startLoad + (built - startLoad) * fraction, text) });
+// The phone's card for the sound, for a view that asks for one. Made before the sound context, and listening while the page still loads.
+const card = view.card ? new Card({
+  sound: () => audio.context || audio.opened, pause: () => { input.setPaused(true); input.exitLock(); },
+  state: () => (started ? { running, paused: input.paused, tour: !!tour, over: flight.crashed || !!hud.end } : {}),
+  silent: touchWanted ? () => new (window.AudioContext || window.webkitAudioContext)() : null,
+}) : null;
+if (card) document.addEventListener('visibilitychange', () => card.hidden(document.hidden));
 audio.open(); await loading;
 const { library, scene, aircraft } = view;
 const effects = new Effects(library, scene, view.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
@@ -176,6 +184,7 @@ function start() {
   $('buttons').classList.remove('hidden');
   hud.show();
   audio.start();
+  card?.enter(aircraft.type || 'typhoon');
   chase.update(1 / 60, flight, null, true, true);
 }
 
@@ -237,7 +246,7 @@ const TOUR_WAIT = 4;   // seconds at the most behind the dark for the ground of 
 function startTour() {
   if (tour || !view.tour || !running || !input.paused || contextLost || hud.end || flight.crashed) return;
   tour = { since: performance.now(), time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov, sizes: sizes?.keep() };
-  view.alone(true); sizes?.again();
+  view.alone(true); sizes?.again(); card?.count(0);
   document.body.classList.add('touring');
   $('tour').className = '';
   $('endTour').focus({ preventScroll: true });
@@ -366,6 +375,7 @@ const AIRFRAME_LEGENDS = [['aircraftTyphoon', 'typhoon'], ['aircraftWyvern', 'wy
 function setAircraft(type) {
   if (running || !AIRFRAMES.includes(type) || type === (aircraft.type || 'typhoon') || !aircraft.setType(type)) return false;
   flight.airframe = type; reset();
+  card?.show(type);
   setSwitch('aircraftSwitch', AIRFRAME_LEGENDS, type);
   const spec = SPECS[type];
   $('skinSwitch').style.display = spec.skins && view.skins ? '' : 'none';
@@ -619,6 +629,7 @@ function tick(now, given = 0) {
     if (frameErrors === 120) { endTour(); hud.setStatus('RANGE STOPPED<small>Reload the page to fly again.</small>'); }
   }
   if (moving) work?.end();
+  if (stepSim) card?.count(engagement.countdown());
   // The game was replaced on the server while this page was open: said once a sortie, and the flight goes on.
   if (stepSim && !told && view.outdated) { told = true; engagement.message('NEW VERSION OUT · RELOAD THE PAGE'); }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
@@ -892,10 +903,10 @@ requestAnimationFrame(loop);
 // Assigned last, once every await has settled, so a headless --eval that runs the moment the page
 // loads either finds the whole object or none of it.
 window.range = {
-  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes,
+  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes, audio, card,
   targets: effects.targets, bombs: effects.bombs,
   // The picture's turn and the sound, for whatever looks on from outside.
-  picture: screenStage, audio,
+  picture: screenStage,
   start, reset, stage, metrics, renderOnce, benchmark, stress, setAim, touchDemo, setSkin, setAircraft, tick, bootTimes, returnToMenu,
   dropBomb: () => effects.dropBomb(flight, aircraft),
   fireGun: () => effects.fireGun(flight),

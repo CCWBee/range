@@ -20,6 +20,7 @@ export class View {
     this.paced = mobile; this.sized = !mobile; // the desktop's drawing size follows its measured work
     this.airframes = ['typhoon']; this.skins = false;
     this.turns = true; // on a phone the page turns its own picture, so that banking the phone does not
+    this.card = true; // a phone is given a card for the sound (src/card.js)
     // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
     this.scene = new THREE.Scene(); this.quadGeometry = new THREE.PlaneGeometry(1, 1);
     // What the old world took from an explosion.

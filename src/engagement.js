@@ -84,6 +84,19 @@ export function missileStep(m, target, dt) {
   return m.age>AAM.life || m.position.y<Math.max(JERSEY.seaLevel,groundHeight(m.position.x,m.position.z));
 }
 
+// Seconds until a missile's fuse reaches its target, or null for one that will not: its motor, its drag and the speed the
+// target draws away at, along the line between them.
+export function timeToHit(m, target) {
+  if(!target||target.destroyed)return null;
+  const los=_relative.copy(target.position).sub(m.position),away=target.velocity.dot(los)/Math.max(1,los.length());
+  let gap=los.length()-18,speed=m.velocity.length(),age=m.age;
+  for(const dt=.05;gap>0;age+=dt) {
+    if(age>AAM.life)return null;
+    speed+=((age<1.5?330:age<AAM.burn?180:0)-speed*speed*.000095)*dt;gap-=(speed-away)*dt;
+  }
+  return Math.max(0,age-m.age);
+}
+
 export function guidedBombStep(b, laser, dt) {
   b.age=(b.age||0)+dt;
   if(laser?.active && b.guided && b.age>.6 && b.velocity.length()>35 && clearSight(b.position,laser.point)) {
@@ -138,6 +151,18 @@ export class Engagement {
     this.reset();
   }
 
+  // Whole seconds until the next missile hits, nine at the most and 0 for none. A missile's number never goes up again. It
+  // changes a little early, for the time a phone takes to turn the picture over.
+  countdown(){
+    let next=0;
+    for(const m of this.missiles){
+      const time=m.rocket?null:timeToHit(m,m.target);
+      if(time===null)continue;
+      m.count=Math.min(m.count??Infinity,Math.max(1,Math.ceil(time-.15)));
+      if(m.count<10&&(!next||m.count<next))next=m.count;
+    }
+    return next;
+  }
   message(text){this.notice=text;this.noticeTime=3;}
   // How to follow a munition on this tier: hold U on a keyboard, keep holding the cap on the phone.
   // main.js sets touch when the phone layer exists; notices are upper case on both tiers.
