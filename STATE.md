@@ -23,7 +23,7 @@
 | `feat/buttons` | `joined` | `2026-12-30-buttons-and-watching.md` | `wf_257a8fda-f76` |
 | `feat/controller` | `whole` | `2026-12-30-controller.md` | `wf_ed8aabbb-0a5` |
 | `feat/tunnel` | `landmarks` | `2026-12-30-fort-regent-tunnel.md` | `wf_1ac8ab33-a52` |
-| `feat/haptics` | `game` | `2026-12-30-rumble.md` | in the map, `E:/claude-projects/project-management/2026-11-28-portfolio-round.md` |
+| `feat/haptics` | `game` | `2026-12-30-rumble.md` | `wf_4702246b-ad8` |
 
 Next: join them one at a time (handling, buttons, controller, tunnel), run the chain and both sorties on the joined build, look at the pictures, then a copy for him to try.
 
