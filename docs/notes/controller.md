@@ -1,0 +1,73 @@
+# A game controller in the browser
+
+What a browser gives, read before building (30 December 2026), and what only a real controller can show. The spec is
+`docs/specs/2026-12-30-controller.md`.
+
+Claims are marked by where they come from. **Source** is a browser engine's own code. **Standard** is the W3C text or MDN.
+**Bug** is the engine's bug tracker. **Third party** is someone else's report, not checked. **Inferred** is reasoned from the
+above and not shown anywhere. The pages were read through a summarising fetch, so a quoted line is worth opening before it is
+relied on further.
+
+## What a page is given
+
+- `navigator.getGamepads()` returns nothing until the player has made a gesture on the controller, and `gamepadconnected` fires
+  then. A page may be refused by its permissions policy (`gamepad`), which throws; the released page's policy does not name it,
+  so the default, the page itself, applies. Entries go `null` after a disconnect.
+  [Standard: <https://w3c.github.io/gamepad/>, <https://developer.mozilla.org/en-US/docs/Web/API/Navigator/getGamepads>]
+- In WebKit the gesture that makes a controller visible is a button press, not a stick.
+  [Source: <https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/platform/gamepad/cocoa/GameControllerGamepadProvider.mm>]
+- `mapping` is `"standard"` only for a controller Apple's framework calls an extended gamepad. A, B, X and Y are reported by
+  their places (bottom, right, left, top), Options as button 8 and Menu as button 9, with the system's own gestures on them
+  turned off. The `id` is the maker's name followed by ` Extended Gamepad`.
+  [Source: <https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebCore/platform/gamepad/cocoa/GameControllerGamepad.mm>]
+- Input goes to one page: the one whose web view is first responder in the key window.
+  [Source: `UIGamepadProviderIOS.mm` and `UIGamepadProvider.cpp` under <https://github.com/WebKit/WebKit/tree/main/Source/WebKit/UIProcess/Gamepad>]
+- A web view once had to be made first responder by the app before a page saw any controller; fixed in May 2024.
+  [Bug: <https://bugs.webkit.org/show_bug.cgi?id=269292>]
+
+## A page kept on the Home Screen
+
+- Nothing in the standard, MDN or WebKit's code read here says a Home Screen page is treated differently.
+- One report says an iPhone Home Screen web app is given no controller until the screen has been touched once.
+  [Third party, unverified: <https://github.com/NahuelGenchi/dreamports/issues/57>]
+  If so, the tap on ENTER or on the loading screen is enough. Only the phone can say.
+
+## A button and the player's hand (sound, full screen, tilt)
+
+- WebKit counts the press that makes a controller visible as the player's own gesture while `gamepadconnected` is dispatched.
+  [Source: `GamepadManager.cpp`; Bug: <https://bugs.webkit.org/show_bug.cgi?id=286259>]
+  No later button press is a gesture.
+- A button press is not user activation for full screen. [Bug: <https://bugs.webkit.org/show_bug.cgi?id=264179>,
+  <https://bugs.webkit.org/show_bug.cgi?id=235052>; the standard question is open at <https://github.com/whatwg/html/issues/10347>]
+- So the page wakes its sound inside `gamepadconnected`, and again on the first key, tap or finger after a sortie begun by a
+  button. A sortie begun by a button on a phone cannot ask for the tilt sensors or for full screen; it asks for the tilt at
+  the first tap after it. A Home Screen page is already full screen. [Inferred]
+
+- A browser may refuse `navigator.vibrate` on a page no finger has touched, and logs it each time. Nothing else follows from
+  it, and an iPhone has no vibration to give. [Seen in the browser check.]
+
+## The tilt sensors
+
+Nothing found says a connected controller changes `deviceorientation`. The page goes on reading it and does not use it while
+the controller has the aircraft. [Inferred]
+
+## How the page flies by stick
+
+The stick is handed to the instructor as the keyboard's demands are, so the stall guard and the limits hold. The instructor
+takes a demand of a twentieth or less as none, and then follows its aim, so the flying is in the aim `src/pad.js` gives it:
+
+- Both axes at rest: the heading it has, at the angle of climb it was left at.
+- While banked past 60 degrees the aim asks for no climb or dive of its own, so the aircraft rolls upright first and pulls
+  after. Asking for the kept angle at once leaves a Typhoon on its back for nearly eight seconds and a Wyvern or a dive there
+  until it meets the ground; `tools/test_pad.mjs` holds both rules side by side.
+- The nose alone: the aim is put behind the aircraft in its own plane of symmetry, which asks for no roll, so a held stick
+  flies a wings-level loop. (The keyboard with no aim rolls upright part of the way round.)
+- The angle kept is the one the path has 0.8 s after the nose is let go; the path is still coming round to the nose until then.
+
+## Only the owner's controller can prove
+
+1. The Home Screen page on the iPhone is given the controller at all, with and without a touch first.
+2. Its `mapping` is `standard` and the buttons sit where the sheet says.
+3. Sound is heard after a sortie begun from the controller.
+4. Tilt takes over again after a drag, and the sensors' permission is asked at the first tap of a sortie begun by a button.
+5. How the sticks feel: the dead zone (0.12), the curve and the 0.8 s are choices, set by figures and not by a hand.
