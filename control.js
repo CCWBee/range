@@ -147,6 +147,24 @@ export class Instructor {
     ask.climb = lerp(ask.climb, Math.max(path, flare) + .12 * ask.climb * (1 - low), this.approach);
   }
 
+  // A mouse's aim `t`, `ex` radians to the side and `by` above the canopy's floor. Leaves the rates in `ask` and their share in `righting`.
+  rightMouse(dt, allowed, t, vhat, up, V, phi, phiDes, ex, by, qSmall) {
+    // Upside down by a roll, with the aim near the horizon ahead: the right way up first, by the shorter way, and then to the
+    // aim. Coming over the top towards an aim above the canopy it is a loop or a reversal, and goes on as it is.
+    this.carryOver(dt, vhat, up, allowed && by > 0 ? 1 : 0);
+    // An aim far to the side is for a pull, unless the aircraft is falling away below it, when rolled over it would only fall
+    // faster, or the aim is under the canopy's floor, when it would hang there and push.
+    const above = Math.asin(clamp(t.y, -1, 1)), gamma = Math.asin(clamp(vhat.y, -1, 1)), falling = Math.max(smoothstep(-gamma, 3 * DEG, 8 * DEG) * smoothstep(above - gamma, 5 * DEG, 12 * DEG), smoothstep(.2 - by, 0, .15));
+    // It grows until the bank is one to turn at: a share held still would balance the roll towards the aim, and hang there.
+    const knife = 1.6 - .15 * falling, begun = Math.max(smoothstep(Math.abs(phi), knife, 1.95), this.righting > 0 ? this.righting + (Math.abs(phi) > Math.max(1, Math.abs(phiDes) + .08) ? 3 : -4) * dt : 0);
+    this.righting = allowed ? Math.min(begun, 1, (1 - this.over) * (1 - smoothstep(Math.abs(above), 36 * DEG, 44 * DEG))
+      * Math.max(falling, 1 - smoothstep(Math.abs(ex), 36 * DEG, 60 * DEG))) : 0;
+    this.ask.p = clamp(4 * wrap(phiDes - phi), -3.5, 3.5);
+    // With the aim to the side or behind, the height of the aim and not the way to it.
+    const aside = smoothstep(Math.abs(ex), 36 * DEG, 60 * DEG), climb = 1.5 * (above - gamma) * Math.cos(phi) + clamp(G0 / V * Math.tan(phi) * Math.sin(phi), 0, .4);
+    this.ask.q = Math.min(lerp(qSmall, climb, aside), .05 + 2 * smoothstep(Math.cos(phi), 0, .5));
+  }
+
   // aim = {direction: Vector3 | null, active: boolean}; keys = {pitch, roll, yaw, throttle, brake, airbrake}.
   update(dt, flight, aim, keys = {}) {
     const k = {
@@ -170,7 +188,7 @@ export class Instructor {
 
     // The target: the cursor ray, or with hands off the horizontal projection of the path.
     let t;
-    if (active) t = aim.direction.clone().normalize();
+    if (active) t = V3(aim.direction.x, aim.direction.y, aim.direction.z).normalize();
     else {
       t = V3(flight.velocity.x, 0, flight.velocity.z);
       if (t.length() < 1) t = V3(forward.x, 0, forward.z);
@@ -268,16 +286,8 @@ export class Instructor {
       pDem = this.ask.p; qDem = this.ask.q; phiDes = this.ask.bank; aimYaw = 0;
     } else {
       this.approach = 0;
-      // Upside down by a roll, with the aim near the horizon ahead: the right way up first, by the shorter way, and then to the
-      // aim. Coming over the top towards an aim above the canopy it is a loop or a reversal, and goes on as it is.
-      this.carryOver(dt, frame.vhat, up, active && by > 0 ? 1 : 0);
-      // Once begun it is seen through, or the law for a banked aim would hold it on its side.
-      const begun = Math.max(smoothstep(Math.abs(phi), 1.6, 1.95), Math.abs(phi) > 1 ? this.righting : 0);
-      this.righting = active && !latched ? Math.min(begun, (1 - this.over)
-        * (1 - smoothstep(Math.abs(Math.asin(clamp(t.y, -1, 1))), 36 * DEG, 44 * DEG)) * (1 - smoothstep(Math.abs(ex), 36 * DEG, 60 * DEG))) : 0;
-      pDem = lerp(pDem, clamp(4 * wrap(phiDes - phi), -3.5, 3.5), this.righting);
-      qDem = lerp(qDem, Math.min(qSmall, .05 + 2 * smoothstep(Math.cos(phi), 0, .5)), this.righting);
-      aimYaw *= 1 - this.righting;
+      this.rightMouse(dt, active && !latched, t, frame.vhat, up, V, phi, phiDes, ex, by, qSmall);
+      pDem = lerp(pDem, this.ask.p, this.righting); qDem = lerp(qDem, this.ask.q, this.righting); aimYaw *= 1 - this.righting;
     }
 
     // Keyboard on top, before the guard and the caps so they still win.

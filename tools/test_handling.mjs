@@ -60,6 +60,16 @@ check('upside down, a mouse aim near the horizon ahead does the same', (expect) 
   return { slowest: r1(slowest), mostLost: Math.round(most) };
 });
 
+check('a steady mouse aim within 35 degrees of the horizon, to any side, never leaves it on its back or takes it down', (expect) => {
+  let most = 0, longest = 0, flown = 0;
+  for (const [airframe, speed] of [['typhoon', 200], ['typhoon', 265], ['wyvern', 140]]) for (const bank of [110, 128, 179, 180, -95, -125, -160]) for (const side of [0, 45, 65, 90, 120]) for (const up of [-5, 5, 20, 35]) {
+    const f = airborne({ airframe, speed, bank, height: 1500, power: .9 }), to = V3(Math.sin(side * DEG) * Math.cos(up * DEG), Math.sin(up * DEG), -Math.cos(side * DEG) * Math.cos(up * DEG)); let back = 0, low = 1500;
+    fly(f, 14, () => to.clone(), (g) => { if (g.basis().up.y < -.1) back += dt; low = Math.min(low, g.position.y); }); flown++; most = Math.max(most, 1500 - low); longest = Math.max(longest, back);
+    expect(!f.crashed && back < 5 && low > 800, shown({ airframe, speed, bank, side, up, upsideDown: r1(back), lost: Math.round(1500 - low), end: f.crashReason }));
+  }
+  return { flown, mostLost: Math.round(most), longestUpsideDown: r1(longest) };
+});
+
 check('a full pull on the phone goes through the vertical and over the top, and round again', (expect) => {
   const out = {};
   for (const [airframe, power] of [['typhoon', .8], ['typhoon', 1.12], ['wyvern', 1]]) {
@@ -149,7 +159,7 @@ check('whoever lost the last landing is told of the wheels and the last kilometr
 
 const LANDINGS = 60;
 check('a person lands it by tilt nine times in ten, and by mouse no less than before', (expect) => {
-  const out = {}, before = { typhoon: .45, wyvern: .97 };
+  const out = {}, before = { typhoon: .5, wyvern: .97 };
   for (const airframe of ['typhoon', 'wyvern']) for (const mouse of [false, true]) { const { landed, ends } = tally(game, { airframe, mouse }, LANDINGS); out[`${airframe} ${mouse ? 'mouse' : 'tilt'}`] = ends; expect(landed >= (mouse ? before[airframe] : .9), shown({ airframe, mouse, landed: r1(landed * 100), ends })); }
   return out;
 });

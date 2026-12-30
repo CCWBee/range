@@ -99,6 +99,7 @@ export function shape(tilt, dead, limit) {
 // positive; `climb` is the angle of the path, `pull` how much of the going pull there is and `strain` how hard it is.
 class TiltAim extends THREE.Vector3 {
   constructor() { super(); this.azimuth = 0; this.lean = 0; this.lift = 0; this.climb = 0; this.pull = 0; this.strain = 0; }
+  clone() { return Object.assign(new TiltAim(), this); }
 }
 const _forward = V3(), _up = V3();
 

@@ -59,7 +59,8 @@ export class Pilot {
   async lineUp(at, { far = 4200, high = 700, speed = 230 } = {}) {
     const level = (s, to) => { const d = flat(to); d.y = clamp((at().p.y + high - s.p.y) / 900, -.3, .3); return d; };
     if (across(at().p, this.s.p) < far) await this.until((s) => across(at().p, s.p) > far, (s) => level(s, s.p.clone().sub(at().p)), 'flying out', { speed: 260 });
-    return this.until((s) => flat(s.v).dot(flat(at().p.clone().sub(s.p))) > .9994, (s) => level(s, at().p.clone().sub(s.p)), 'turning in', { speed });
+    // Read late, the line to something that crosses is always a few degrees behind it.
+    return this.until((s) => flat(s.v).dot(flat(at().p.clone().sub(s.p))) > (this.phone && this.late > .5 ? .996 : .9994), (s) => level(s, at().p.clone().sub(s.p)), 'turning in', { speed });
   }
 
   // A round goes where the nose points, on top of the speed of the aircraft: the path is steered so that the rounds meet the target.
