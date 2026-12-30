@@ -292,7 +292,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
     plants = buildPlants(scene, place.plants, phone ? unthinned(plantData, place.plants.length) : standing(place.plants, plantData, bareAt(marks.bare)), atlas, TIER.plants);
     rocks = buildRocks(scene, made, rocksLeft(rockData, marks.bare), phone ? { reach: 1300, close: 130 } : {}); if (!phone) buildWalls(scene, wallData);
     blasts = smoke; textures.push(['smoke', blasts.bytes]);
-    textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit); moving.push(cars);
+    textures.push(['roads', traffic.roads.byteLength]); const cars = buildCars(scene, traffic.rows, traffic.roads, TIER.cars, lit, traffic.bore); moving.push(cars);
     // These move inside their own shaders, so while the camera stands still the frame has to be told.
     if (!plainly) for (const mesh of [boats.mesh, cars.body, sea]) finish.add(mesh, { stirs: true });
     start(); enlist(); complete = true;

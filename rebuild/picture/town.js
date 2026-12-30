@@ -27,7 +27,7 @@ export async function loadTown(data, town, { step = 4 } = {}) {
 export async function loadTraffic(data, town, all, head) {
   const [packed, rows] = await Promise.all([unpack(data + 'roads.bin.gz'), unpack(town + 'traffic.bin.gz')]), b = new Uint8Array(packed), n = head.roads.shape[2], roads = new Uint16Array(n * 4);
   for (let c = 0; c < 4; c++) { let v = 0; const lo = c * n, hi = (4 + c) * n; for (let i = 0; i < n; i++) { v = v + b[lo + i] + b[hi + i] * 256 & 65535; roads[i * 4 + c] = v; } }
-  return { roads, rows: Object.fromEntries(['start', 'count', 'phase', 'kind', 'lamp'].map((f) => [f, column(all.traffic, rows, f)])) };
+  return { roads, bore: head.bore, rows: Object.fromEntries(['start', 'count', 'phase', 'kind', 'lamp'].map((f) => [f, column(all.traffic, rows, f)])) };
 }
 
 // ---- light on the ground ---------------------------------------------------------------------------
