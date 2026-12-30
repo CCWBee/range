@@ -51,7 +51,8 @@ const FOLLOWS = `(()=>{const seen=(e)=>!!e&&!!e.getClientRects().length&&getComp
   if(!document.body.classList.contains('touch'))return[...document.querySelectorAll('.follow')].filter(seen).map((e)=>({at:e.id,button:name(e.querySelector('.watchKey')),other:false,over:false}));
   return['bombButton','seekerButton'].map((id)=>document.getElementById(id)).filter((e)=>e.classList.contains('watch')).map((e)=>{const tag=e.querySelector('.padWatch'),t=tag.getBoundingClientRect();
     const words=[...e.querySelectorAll('.name,.say,.value')].filter(seen).map((w)=>{const range=document.createRange();range.selectNodeContents(w);return range.getBoundingClientRect()});
-    return{at:e.id,button:seen(tag)?name(tag):'',other:seen(e.querySelector('.padName')),over:words.some((w)=>Math.min(w.bottom,t.bottom)-Math.max(w.top,t.top)>1)}})})()`;
+    return{at:e.id,button:seen(tag)?name(tag):'',other:seen(e.querySelector('.padName')),over:words.some((w)=>Math.min(w.bottom,t.bottom)-Math.max(w.top,t.top)>1&&Math.min(w.right,t.right)-Math.max(w.left,t.left)>0),
+      inside:((c)=>t.left>=c.left&&t.right<=c.right&&t.top>=c.top&&t.bottom<=c.bottom)(e.getBoundingClientRect())}})})()`;
 
 async function level(tier) {
   const phone = tier === 'phone';
@@ -236,7 +237,7 @@ async function level(tier) {
     // A real missile and a real bomb in the air: each weapon's own place says which button follows it.
     await g.run(ALOFT); await g.run(LOOSED); await press('x'); await frames(12); await sleep(250);
     const cue = await g.run(FOLLOWS);
-    say(phone ? 'the caps with a weapon in the air name the circle, clear of their other words' : 'the readouts with a weapon in the air say to hold the circle', cue.length === (phone ? 2 : 1) && cue.every((c) => c.button === 'Circle' && !c.other && !c.over), cue);
+    say(phone ? 'the caps with a weapon in the air name the circle, clear of their other words' : 'the readouts with a weapon in the air say to hold the circle', cue.length === (phone ? 2 : 1) && cue.every((c) => c.button === 'Circle' && !c.other && !c.over && c.inside !== false), cue);
     await picture('sony-follow');
     await press('view'); await sleep(300);
     const sony = await g.run("[...document.querySelectorAll('#padList dt')].map((e)=>[...e.querySelectorAll('svg')].map((s)=>s.getAttribute('aria-label')).join('')||e.textContent).join()");
