@@ -268,6 +268,13 @@ export class Flight {
     return Math.sqrt(2 * mass * G0 / (RHO0 * this.spec.aero.area * maxLift(this.spec, gearPosition)));
   }
 
+  // The climb, as a slope, that the lever where it stands could keep up at an approach's speed: below nothing, the aircraft must come down.
+  slopeToSpare() {
+    const spec = this.spec, a = spec.aero, speed = 1.3 * this.stallSpeed, lift = maxLift(spec, this.gearPosition) / (1.3 * 1.3);
+    const drag = spec.cd0 + a.cdGear * this.gearPosition + a.cdBomb * this.bombs + a.induced * lift * lift;
+    return spec.thrust(this.throttle, 0, speed, speed / 340, 1) / (this.mass * G0) - drag / lift;
+  }
+
   basis() {
     return {
       forward: V3(0, 0, -1).applyQuaternion(this.attitude),
@@ -287,15 +294,15 @@ export class Flight {
 
   // cmd = {pitch, roll, yaw, throttle, brake, airbrake}: pitch positive pull, roll positive right
   // wing down, yaw positive nose right, all -1..1; throttle a rate -1..1 (0.40 per second);
-  // brake and airbrake booleans.
+  // brake and airbrake booleans. `power` is the least the engine runs at, whatever the lever says.
   step(dt, cmd = {}) {
     if (this.crashed) return;
     this.elapsed += dt;
 
     // Engine: throttle integrates from the key, spool lags it, reheat lights after the spool.
     this.setThrottle(this.throttle + (cmd.throttle || 0) * dt * 0.40);
-    const spoolTau = this.throttle > this.spool ? (this.spool < 0.5 ? 2.4 : 1.6) : 1.0;
-    this.spool += (this.throttle - this.spool) * (1 - Math.exp(-dt / spoolTau));
+    const asked = Math.max(this.throttle, cmd.power || 0), spoolTau = asked > this.spool ? (this.spool < 0.5 ? 2.4 : 1.6) : 1.0;
+    this.spool += (asked - this.spool) * (1 - Math.exp(-dt / spoolTau));
     const reheatTarget = this.spec.reheat && this.spool > 1 ? clamp((this.spool - 1) / 0.12, 0, 1) : 0;
     this.reheat += (reheatTarget - this.reheat) * (1 - Math.exp(-dt / 0.6));
 

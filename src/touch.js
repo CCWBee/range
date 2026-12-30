@@ -149,8 +149,9 @@ export function seekerParts(seeker, remaining, reloadTime = 0) {
 export function autoGear(flight) {
   if (flight.onGround || flight.crashed) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z);
-  // Up after a take-off, or once it is going away fast: a moment's climb on the approach leaves the wheels where they are.
-  const leaving = flight.airborneTime < 25 || flight.ias > 1.08 * flight.spec.gearSpeed / 3.6;
+  // Up after a take-off, once it is going away fast, or in a climb it has the power to keep up: a moment's climb on the approach leaves
+  // the wheels where they are.
+  const leaving = flight.airborneTime < 25 || flight.ias > 1.08 * flight.spec.gearSpeed / 3.6 || (flight.verticalSpeed > 4 && flight.slopeToSpare() > .04);
   if (flight.gear && leaving && flight.airborneTime > 3 && agl > 50 && flight.verticalSpeed > 0) flight.gear = false;
   else if (!flight.gear && agl < 200 && flight.ias < flight.spec.gearSpeed / 3.6 && flight.verticalSpeed < 0) flight.gear = true;
   return flight.gear;
@@ -672,8 +673,9 @@ export class Touch {
     if (flight.gear && flight.airborneTime < 6) return silent;
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
     if (watching) return silent;
-    const leg = landingLeg(flight, effects), low = flight.position.y < 60;
-    if (leg === 'final') return say(low ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
+    const leg = landingLeg(flight, effects);
+    // A lever that gives no more than the way down needs is far enough back, and is not asked for again.
+    if (leg === 'final') return say(flight.slopeToSpare() < -.05 ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
     if (this.missed && this.comingIn(flight)) return say(`Slow to ${flight.spec.gearSpeed} km/h for the gear.`);
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');

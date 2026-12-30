@@ -118,7 +118,9 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   for (const airframe of ['typhoon', 'wyvern']) for (const hits of [0, 1]) {
     const f = flying(airframe, { ...final, position: final.position.clone(), velocity: final.velocity.clone() });
     assert.match(desktop(f, effects(hits)), /^Return to runway 08/, `${airframe}, ${hits} destroyed: ${desktop(f, effects(hits))}`);
-    assert.equal(phone(f, effects(hits)).text, 'Throttle back to descend.');
+    // The phone's line follows the lever and not the height: with it back, asking for it again would be asking for a stall.
+    f.throttle = .5; assert.equal(phone(f, effects(hits)).text, 'Throttle back to descend.');
+    f.throttle = 0; assert.equal(phone(f, effects(hits)).text, 'Level the phone and let it settle.');
     f.position.y = 30;
     assert.match(desktop(f, effects(hits)), /^Just before touchdown/); assert.equal(phone(f, effects(hits)).text, 'Level the phone and let it settle.');
     f.position.set(0, 94, -6000);

@@ -32,7 +32,8 @@ thesis, tokens and the primitive registry.
   `src/damage.js`: what every store does to hit points, the one place a store's effect is set.
   A held phone and a mouse have a law each in `control.js`. The mouse gives a place to turn to. The phone's aim goes round with the aircraft, so `aimFromTilt` hangs what the hand asks (`lean`, `lift`, `climb`, `pull`) on the
   direction it returns, and `followHand` flies by those: a lean is a level turn, a pull up to `HAUL_FROM` of its range an angle of climb, and past it a pull that goes on over the top. `copy` into another vector loses them, and the aim is then
-  flown as a mouse's. `Instructor.over` tells upside down through the vertical (let go on) from upside down by a roll (righted); `flyApproach` is the help on the last kilometres, for a phone only.
+  flown as a mouse's. `Instructor.over` tells upside down through the vertical (let go on) from upside down by a roll (righted); `flyApproach` is the help on the last kilometres, for a phone only:
+  it lines up, holds the speed with the engine (`cmd.power`, the least the engine runs at whatever the lever says), and comes down only once the lever is too far back to stay level (`Flight.slopeToSpare`) or the hand pushes. Level with power on stays level.
   `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
@@ -344,7 +345,11 @@ no pill labels, no decorative dots, no emoji icons.
 
 - Upside down with a mouse and the aim off to the side, it stayed there and went into the sea at a steady bank: two laws blended by a share that depends on the bank balance each other at some bank. `Instructor.righting` therefore grows until the
   turn's own bank is reached and never rests part way. The check is the steady mouse aims in `tools/test_handling.mjs`; try every bank against every side, as one aim ahead shows nothing.
-- A phone landing lost as 'gear' though the wheels had come down: `autoGear` drew them up again at any moment's climb above 50 m. It now does so only soon after take-off or when going away fast. The check is in `tools/test_handling.mjs`.
+- A phone landing lost as 'gear' though the wheels had come down: `autoGear` drew them up again at any moment's climb above 50 m. It now does so only soon after take-off, when going away fast, or
+  in a climb the lever has the power to keep up; speed alone left the Wyvern's down through a whole go-around, as it climbs slower than its gear speed. Two checks, a short climb and a gentle go-around, are in `tools/test_handling.mjs`.
+- An approach flown with the lever closed and the phone level, as the hint says to, fell short: the help held the path until the stall guard took over. The engine now keeps the speed. The help also flew a level pass down to the ground and fought a small pull; when it may
+  descend is decided by spare power and not by a place on the lever, which differs between the two aircraft. Beginning and ending the descent at one figure lost one landing in four for an unsteady hand on a loaded Typhoon, so once begun it holds a little past it (`begun` in `flyApproach`).
+  The checks are the four on coming in, in `tools/test_handling.mjs`; try a second pilot too, as `tools/landing_pilot.mjs` alone did not show that loss.
 - A phone's aim that moves with the nose is not a place to turn to: flown by the mouse's law, a lean from upside down pulled the aircraft round for ever into the ground, and a bank past what the wing can hold level lost height without end.
 - The ground shuddering under a steady aircraft, worst at 144 Hz: a frame that draws whole 120 Hz steps
   moves by one step here and none there. `Sim.present` draws between steps and `Sim.restore` puts the

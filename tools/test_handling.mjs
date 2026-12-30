@@ -147,11 +147,11 @@ check('whoever lost the last landing is told of the wheels and the last kilometr
   try {
     const level = { state: { stallGuard: 0 } }, layer = () => Object.assign(Object.create(game.Touch.prototype), { sensors: true, veteran: true, missed: false, landing: false }), said = (t, f) => t.hint(f, { rangeHit: 0 }, false, level).text;
     const homeward = () => { const f = airborne({ height: 300, speed: 120 }); f.position.set(0, 300, 3500); f.velocity.set(0, -4, -120); f.ias = 120; f.airborneTime = 90; return f; };
-    const final = (y, gear = true) => { const f = homeward(); f.gear = gear; f.gearPosition = gear ? 1 : 0; f.position.set(11, y, 600); f.velocity.set(0, -5, -82); f.ias = 82; return f; };
+    const final = (y, gear = true, lever = .5) => { const f = homeward(); f.throttle = lever; f.gear = gear; f.gearPosition = gear ? 1 : 0; f.position.set(11, y, 600); f.velocity.set(0, -5, -82); f.ias = 82; return f; };
     const lost = (t, f, reason) => { t.markLanding(f); f.crashed = true; f.crashReason = reason; f.velocity.set(0, 0, 0); t.markLanding(f); };
     const t = layer(); expect(said(t, homeward()) === '', `flown before, nothing is said on the way in: ${said(t, homeward())}`);
     lost(t, final(40), 'impact'); expect(/^Slow to 335 km\/h for the gear/.test(said(t, homeward())), `after a lost landing: ${said(t, homeward())}`);
-    expect(/Throttle back/.test(said(t, final(120))) && /Level the phone/.test(said(t, final(30))), 'the last kilometre is spoken'); expect(kept['range.missed'] === '1', 'it is remembered');
+    expect(/Throttle back/.test(said(t, final(120))) && /Throttle back/.test(said(t, final(30))) && /Level the phone/.test(said(t, final(120, true, 0))), 'the last kilometre is spoken'); expect(kept['range.missed'] === '1', 'it is remembered');
     const down = final(1.6); down.onGround = down.landed = true; t.markLanding(down); expect(said(t, homeward()) === '' && !kept['range.missed'], 'until one ends well');
     lost(t, homeward(), 'airframe'); expect(said(t, homeward()) === '', 'an aircraft lost elsewhere is no landing'); lost(t, final(2, false), 'gear'); expect(said(t, homeward()) !== '', 'one put down with its wheels up is');
   } finally { if (saved) Object.defineProperty(globalThis, 'localStorage', saved); else delete globalThis.localStorage; }
@@ -175,6 +175,43 @@ check('flown into the runway nose down, banked or with the wheels up it is still
     let begun = null, climbs = null, given = null, touched = false, low = Infinity, high = 0; const r = land(game, { airframe, seed, spoil: (f, d, t) => { if (begun === null && f.position.y < from) begun = t; return begun !== null ? { ...d, pull: 16, lever: 1 } : d; }, watch: (f, t, ins) => { if (begun === null || t > begun + 15) return; if (given === null && !(ins.approach > .05)) given = t - begun; touched ||= f.onGround; low = Math.min(low, f.position.y); high = Math.max(high, f.position.y); if (climbs === null && f.velocity.y > 1) climbs = t - begun; } });
     expect(given !== null && given < .5 && climbs !== null && climbs < (airframe === 'wyvern' ? 3 : 1.5) && !touched && high > 100, shown({ airframe, from, seed, given, climbs, touched, high: Math.round(high), end: r.end })); out[`${airframe} around from ${from}`] = climbs && r1(climbs);
   }
+  return out;
+});
+
+// On the way in with the wheels down, `out` metres short of the runway and on the way down to it. `hand` gives the pull in degrees and the
+// lever from the flight, the time and the line on the screen; the wheels are left to the game.
+function comeIn({ airframe, out, bombs = 0, height = out * .056 + 8, speed = airframe === 'wyvern' ? 75 : 90, lever = .4, seconds = 150 }, hand, watch = () => {}) {
+  const f = airborne({ airframe, speed, height, power: lever, bombs }), layer = Object.assign(phoneLayer(game, lever), { veteran: false, missed: true, landing: false }), ins = new Instructor(); f.position.set(20, height, -391 + out); f.velocity.y = -.05 * speed; f.gear = true; f.gearPosition = 1; f.airborneTime = 60; f.ias = speed; f.step(dt, {});
+  for (let t = 0; t < seconds && !f.crashed && !(f.landed && f.onGround && f.velocity.length() < 4); t += dt) { const line = layer.hint(f, { rangeHit: 1 }, false, ins).text, [pull, power] = hand(f, t, line); layer.hold(0, pull); layer.throttle = power; layer.steer(dt, f); f.step(dt, ins.update(dt, f, { active: true, direction: layer.input.worldAim }, layer.commands(f))); game.autoGear(f); if (watch(f, t, line, ins)) break; }
+  return f;
+}
+check('doing what the game says on the last leg, and nothing else, lands it', (expect) => {
+  const slowest = {};
+  for (const airframe of ['typhoon', 'wyvern']) for (const bombs of [null, 0]) for (const out of [2000, 3000, 4000, 5500]) for (const speed of airframe === 'wyvern' ? [66, 78] : [76, 95]) {
+    let lever = .5, least = Infinity, stall = false; const f = comeIn({ airframe, out, bombs, speed, lever }, (g, t, line) => { if (/^Throttle/.test(line)) lever = 0; return [0, lever]; }, (g, t, line) => { if (!g.onGround) least = Math.min(least, g.ias / g.stallSpeed); stall ||= /STALL/.test(line); });
+    expect(f.landed && !f.crashed && !stall && f.velocity.length() < 4, shown({ airframe, bombs, out, speed, stall, end: f.crashReason || 'landed', short: Math.round(f.position.z + 391) })); slowest[airframe] = Math.min(slowest[airframe] ?? 9, Math.round(least * 100) / 100);
+  }
+  return { slowestAgainstTheStall: slowest };
+});
+check('level with power on is level, over the runway with the wheels down too', (expect) => {
+  let most = 0;
+  for (const airframe of ['typhoon', 'wyvern']) for (const height of [60, 120, 200]) for (const power of [.35, .5, .7]) { let low = height; const f = comeIn({ airframe, out: 3500, height, lever: power, seconds: 45 }, () => [0, power], (g) => { low = Math.min(low, g.position.y); }); most = Math.max(most, height - low); expect(!f.crashed && !f.landed && height - low < 15, shown({ airframe, height, power, low: r1(low), end: f.crashReason })); }
+  return { mostLost: r1(most) };
+});
+check('a gentle go-around wins as well: a small pull with some power on, and the wheels come up', (expect) => {
+  let most = 0, wheels = 0;
+  for (const airframe of ['typhoon', 'wyvern']) for (const from of [9, 25]) for (const power of [.6, .8, 1]) for (const pull of [5, 8, 12]) {
+    let begun = null, start = 0, low = Infinity, climbs = null, up = null, touched = false; const f = comeIn({ airframe, out: 1500, seconds: 90 }, (g, t) => { if (begun === null && g.position.y - 1.9 < from) { begun = t; start = g.position.y; } return begun === null ? [0, .05] : [pull, power]; }, (g, t) => { if (begun === null) return false; low = Math.min(low, g.position.y); touched ||= g.onGround; if (climbs === null && g.velocity.y > .5) climbs = r1(t - begun); if (up === null && !g.gear) up = r1(t - begun); return t > begun + 25; });
+    most = Math.max(most, start - low); wheels = Math.max(wheels, up ?? 0); expect(begun !== null && !f.crashed && !touched && start - low < 5 && climbs !== null && climbs < 5 && f.position.y > start + 20, shown({ airframe, from, power, pull, sank: r1(start - low), climbs, touched, after25s: Math.round(f.position.y), end: f.crashReason }));
+    if (power >= .8 && pull >= 8) expect(up !== null && up < 20, shown({ airframe, from, power, pull, wheelsUpAt: up }));
+  }
+  // In the climb a longer pull gives as well, which is too slow for the speed to say that it is going away.
+  for (const airframe of ['typhoon', 'wyvern']) for (const pull of [10, 14, 17]) { let up = null; comeIn({ airframe, out: 400, height: 40, seconds: 15 }, () => [pull, 1], (g, t) => { if (!g.gear) up ??= t; }); expect(up !== null && up < 6, shown({ airframe, pull, wheelsUpAt: up })); wheels = Math.max(wheels, up ?? 0); }
+  return { mostSunk: r1(most), wheelsUpWithin: r1(wheels) };
+});
+check('a short climb on the approach leaves the wheels down', (expect) => {
+  const out = {};
+  for (const airframe of ['typhoon', 'wyvern']) for (const pull of [12, 16]) { let rose = 0, down = true; comeIn({ airframe, out: 3000, lever: .1, seconds: 12 }, (g, t) => [t > 3 && t < 5 ? pull : 0, .1], (g) => { rose = Math.max(rose, g.velocity.y); down &&= g.gear; }); expect(rose > .5 && down, shown({ airframe, pull, rose: r1(rose), down })); out[`${airframe} ${pull}`] = r1(rose); }
   return out;
 });
 
