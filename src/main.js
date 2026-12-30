@@ -18,6 +18,7 @@ import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
 import { Card } from './card.js';
+import { Rumble } from './rumble.js';
 import { AIRPORT } from './airport.js';
 import { stage as screenStage } from './stage.js';
 
@@ -92,6 +93,7 @@ audio.open(); await loading;
 const { library, scene, aircraft } = view;
 const effects = new Effects(library, scene, view.quadGeometry, audio, { tier: MOBILE ? 'mobile' : 'desktop' });
 const engagement = new Engagement(library,scene,effects,aircraft,audio);
+const rumble = new Rumble({ flight, effects, engagement });   // a controller's motors
 view.begin({ effects, engagement, flight });
 // The touch layer exists only on a coarse-pointer device or under ?touch=1; the class on body
 // switches the intro copy and the HUD layout before the sortie starts.
@@ -226,6 +228,7 @@ function reset() {
 }
 
 function setPauseUi(paused) {
+  if (paused) rumble.stop();   // now: a hidden page draws no further frame
   if (!paused) endTour();
   staged = false;
   view.changed();
@@ -552,7 +555,7 @@ function drawFrame(dt, stepSim, aim, rest) {
   } else input.devPosition = null;
   camera.updateMatrixWorld(true);
   input.projectAim(camera);
-  audio.setGun(stepSim && !input.devCamera && !input.released && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
+  audio.setGun(rumble.gun = stepSim && !input.devCamera && !input.released && input.gunFiring() && flight.rounds > 0 && !flight.crashed,flight,camera);
   view.place({ dt, elapsed, flight, camera });
 
   if (running) {
@@ -630,6 +633,7 @@ function tick(now, given = 0) {
   }
   if (moving) work?.end();
   if (stepSim) card?.count(engagement.countdown());
+  rumble.update(stepSim);
   // The game was replaced on the server while this page was open: said once a sortie, and the flight goes on.
   if (stepSim && !told && view.outdated) { told = true; engagement.message('NEW VERSION OUT · RELOAD THE PAGE'); }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.
@@ -903,7 +907,7 @@ requestAnimationFrame(loop);
 // Assigned last, once every await has settled, so a headless --eval that runs the moment the page
 // loads either finds the whole object or none of it.
 window.range = {
-  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes, audio, card,
+  flight, instructor, renderer, scene, camera, view, world: view.world, aircraft, effects, input, hud, engagement, touch, post: view.post, pace, sizes, audio, card, rumble,
   targets: effects.targets, bombs: effects.bombs,
   // The picture's turn and the sound, for whatever looks on from outside.
   picture: screenStage,
