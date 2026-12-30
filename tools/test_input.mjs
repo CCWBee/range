@@ -260,4 +260,27 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   pass('P pauses, resumes, and leaves an end screen alone', {});
 }
 
+{
+  // A controller holds the sim with no pointer lock: its button's RESUME asks for none, Esc still pauses, a click still takes
+  // the real lock, and leaving that lock still pauses although the hold remains.
+  const { canvas, input, send } = stage();
+  let asked = 0; canvas.requestPointerLock = () => { asked++; document.pointerLockElement = canvas; send('pointerlockchange'); };
+  document.exitPointerLock = () => { document.pointerLockElement = null; send('pointerlockchange'); };
+  input.running = true; input.padLock = true;
+  assert(input.locked, 'the sim runs under the hold of a controller');
+  send('keydown', { code: 'Escape' });
+  assert(input.paused, 'Esc pauses with no lock to leave');
+  send('mousemove', { movementX: 50, movementY: 0 });
+  assert.equal(input.pendingMouse.x, 0, 'a mouse moved on the pause screen aims nothing');
+  input.byPad = true; input.requestLock(); input.byPad = false;
+  assert(!input.paused && asked === 0, 'RESUME pressed by a controller asks for no lock');
+  send('mousedown', { button: 0 });
+  assert(asked === 1 && input.pointerHeld && !input.gunHeld, 'a click takes the real lock and is no shot');
+  input.exitLock();
+  assert(input.paused, 'leaving the real lock pauses, hold or no hold');
+  input.setPaused(false); input.watchHeld = true; input.letGo();
+  assert(!input.watchHeld, 'a new sortie takes no held button');
+  pass('a controller flies with no pointer lock, and the mouse and the keys keep their ways in and out', {});
+}
+
 await import('./test_settings.mjs');

@@ -46,6 +46,11 @@ export class Input {
     this.aimState = { direction: null, active: false };
     // Touch mode: the sim runs under a virtual lock, since phones have no pointer lock.
     this.virtualLock = false;
+    // A game controller holds the sim the same way while it flies, and a mouse click still takes the real lock from it.
+    // `byPad` is true while one of its buttons presses a page button. `watchHeld`: its button for following a weapon.
+    this.padLock = false;
+    this.byPad = false;
+    this.watchHeld = false;
     // While the view is unavailable a click must not take the controls back.
     this.suspended = false;
     // A stop screen with buttons has the cursor. `released`: the page gave the lock back itself, so
@@ -64,13 +69,16 @@ export class Input {
 
   fire(name, value) { if (this.handlers[name]) this.handlers[name](value); }
 
-  get locked() { return this.virtualLock || document.pointerLockElement === this.canvas; }
+  get pointerHeld() { return document.pointerLockElement === this.canvas; }
+  get locked() { return this.virtualLock || this.padLock || this.pointerHeld; }
   // C on the desktop; on the phone the touch layer sets touchLook for as long as a finger drags.
   get freeLook() { return this.keys.has('KeyC') || !!this.touchLook; }
 
   // Only ever called from a user gesture on the canvas, never from start() or stage().
   requestLock() {
     if (this.virtualLock || this.suspended) return;
+    // A controller has no pointer to give: what its button asked for is only the game going on.
+    if (this.byPad) { this.setPaused(false); return; }
     let result;
     try { result = this.canvas.requestPointerLock(); } catch { this.setPaused(true); }
     if (result && typeof result.catch === 'function') {
@@ -78,7 +86,7 @@ export class Input {
     }
   }
 
-  exitLock() { if (!this.virtualLock && this.locked) document.exitPointerLock(); }
+  exitLock() { if (!this.virtualLock && this.pointerHeld) document.exitPointerLock(); }
 
   // Give the cursor back for a screen with buttons, without pausing: the wreck goes on falling.
   release() {
@@ -98,6 +106,7 @@ export class Input {
     this.keys.clear();
     this.gunHeld = false;
     this.zoomHeld = false;
+    this.watchHeld = false;
   }
 
   // Idempotent: calling it with the state it is already in does nothing.
@@ -140,7 +149,7 @@ export class Input {
     canvas.addEventListener('mousedown', (event) => {
       // Under the virtual lock the touch layer owns the view, and a tap is never a gun event.
       if (!this.running || this.virtualLock) return;
-      if (!this.locked) {
+      if (!this.locked || (this.padLock && !this.pointerHeld)) {
         // The click that takes the lock back is not a gun event, and the pause ends when the lock is
         // granted: a browser that refuses it leaves the pause screen and the silence as they were.
         if (!this.stopScreen) this.requestLock();
@@ -152,7 +161,8 @@ export class Input {
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     window.addEventListener('mouseup', (event) => { if (event.button === 0) this.gunHeld = false; if (event.button === 2) this.zoomHeld = false; });
     document.addEventListener('mousemove', (event) => {
-      if (!this.locked) return;
+      // Under the controller's hold with no pointer lock the page hears the mouse while paused as well, which aims nothing.
+      if (!this.locked || (this.padLock && this.paused)) return;
       if (this.devCamera) {
         this.devLook ||= new THREE.Vector2();
         this.devLook.x -= (event.movementX || 0) * .003;
@@ -175,8 +185,10 @@ export class Input {
     });
     document.addEventListener('pointerlockchange', () => {
       // A lock asked for just before the view was lost is handed back: the pause stays until a click.
-      if (this.locked && this.suspended) this.exitLock();
-      else if (this.locked) { this.released = false; this.setPaused(false); }
+      // The real lock and no other: the controller's hold outlives an Esc.
+      const held = this.pointerHeld;
+      if (held && this.suspended) this.exitLock();
+      else if (held) { this.released = false; this.setPaused(false); }
       else if (this.running) {
         this.gunHeld = false; this.zoomHeld = false;
         if (!this.released) this.setPaused(true);
@@ -198,7 +210,8 @@ export class Input {
       if (!this.running) { if (event.code === 'Enter') this.fire('start'); return; }
       if (event.altKey && event.code === 'KeyX') { this.fire('seeker'); return; }
       // Escape is the browser leaving the pointer lock. It is not bound here, and pausing
-      // happens through pointerlockchange so the two can never disagree.
+      // happens through pointerlockchange so the two can never disagree. With no lock to leave, it pauses here.
+      if (event.code === 'Escape' && this.padLock && !this.pointerHeld && !this.paused && !this.stopScreen) { this.setPaused(true); return; }
       const action = ACTIONS[event.code];
       // The end screens have their own two buttons, and nothing is left to pause under them.
       if (action === 'pause') {
