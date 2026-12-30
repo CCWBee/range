@@ -44,6 +44,15 @@ const ALOFT = `(()=>{const f=range.flight;f.position.set(-1000,900,2000);f.veloc
   Object.assign(f,{onGround:false,grounded:false,gear:false,gearPosition:0,airborneTime:30,throttle:.7,crashed:false});range.instructor.stallLatched=false;return true})()`;
 const turned = (a, b) => Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)))) * 180 / Math.PI;
 
+// A missile let go at the first enemy.
+const LOOSED = "(()=>{const r=range,e=r.engagement;Object.assign(e.seeker,{enabled:true,warm:1,locked:true,target:e.airTargets[0]});return e.launch(r.flight)})()";
+// What says to follow a weapon in the air: the button it names, a key or a second button beside it, and whether that lies over another word of its cap.
+const FOLLOWS = `(()=>{const seen=(e)=>!!e&&!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden',name=(e)=>e.querySelector('svg')?.getAttribute('aria-label')??e.textContent;
+  if(!document.body.classList.contains('touch'))return[...document.querySelectorAll('.follow')].filter(seen).map((e)=>({at:e.id,button:name(e.querySelector('.watchKey')),other:false,over:false}));
+  return['bombButton','seekerButton'].map((id)=>document.getElementById(id)).filter((e)=>e.classList.contains('watch')).map((e)=>{const tag=e.querySelector('.padWatch'),t=tag.getBoundingClientRect();
+    const words=[...e.querySelectorAll('.name,.say,.value')].filter(seen).map((w)=>{const range=document.createRange();range.selectNodeContents(w);return range.getBoundingClientRect()});
+    return{at:e.id,button:seen(tag)?name(tag):'',other:seen(e.querySelector('.padName')),over:words.some((w)=>Math.min(w.bottom,t.bottom)-Math.max(w.top,t.top)>1)}})})()`;
+
 async function level(tier) {
   const phone = tier === 'phone';
   const g = await openGame({ phone, live: true, before: BEFORE, over });
@@ -223,6 +232,11 @@ async function level(tier) {
       await g.run("(()=>{const s=range.engagement.seeker;['enabled','status','locked'].forEach((k,i)=>Object.defineProperty(s,k,{value:__seeker[i],writable:true,configurable:true,enumerable:true}));return true})()");
       await frames(8);
     }
+    // A real missile and a real bomb in the air: each weapon's own place says which button follows it.
+    await g.run(ALOFT); await g.run(LOOSED); await press('x'); await frames(12); await sleep(250);
+    const cue = await g.run(FOLLOWS);
+    say(phone ? 'the caps with a weapon in the air name the circle, clear of their other words' : 'the readouts with a weapon in the air say to hold the circle', cue.length === (phone ? 2 : 1) && cue.every((c) => c.button === 'Circle' && !c.other && !c.over), cue);
+    await picture('sony-follow');
     await press('view'); await sleep(300);
     const sony = await g.run("[...document.querySelectorAll('#padList dt')].map((e)=>[...e.querySelectorAll('svg')].map((s)=>s.getAttribute('aria-label')).join('')||e.textContent).join()");
     say('its sheet draws the four shapes and names L1, R1, L2, R2 and Options', ['Cross', 'Circle', 'Square', 'Triangle', 'R1 / L1', 'R2', 'L2', 'Options', 'Share'].every((n) => sony.includes(n)) && !/\bRB\b|\bRT\b|Menu/.test(sony), sony);
@@ -277,6 +291,7 @@ async function level(tier) {
       say('a mouse moved takes the aircraft back', then.padfly && !s.padfly && !s.pad && s.locked && !s.paused, s);
       say('and the buttons at the top name the keys again', then.padfly && /CONTROLS · I \/ PAUSE · P$/.test(await top()), await top());
       say('and nothing jumps', then.padfly && turned(then.v, s.v) < 8 && Math.abs(s.throttle - then.throttle) < .02, { turned: turned(then.v, s.v), throttle: [then.throttle, s.throttle] });
+      say('and the line by a weapon in the air names its key', await g.run("[...document.querySelectorAll('.watchKey')].map((e)=>e.textContent).join()") === 'U,U');
       await picture('mouse');
       await g.run("document.getElementById('helpToggle').click();true"); await frames(); await sleep(300);
       const lists = await shown('keyList', 'padList');

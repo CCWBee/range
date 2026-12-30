@@ -1,11 +1,12 @@
-// The two settings the game cannot work out for itself: how far a hand has to move, on the pause screen, and how much is drawn,
-// on the start screen. The first is remembered in the browser; the second is part of the address, since another level is another load.
+// The settings the game cannot work out for itself: how far a hand has to move and whether a controller rumbles, on the pause screen,
+// and how much is drawn, on the start screen. The first two are remembered in the browser; the last is part of the address, since
+// another level is another load.
 import { stage } from '../../src/stage.js';
 
-const $ = (id) => document.getElementById(id), KEY = 'range.sensitivity', LEAST = .5, MOST = 2;
+const $ = (id) => document.getElementById(id), KEY = 'range.sensitivity', RUMBLE = 'range.rumble', LEAST = .5, MOST = 2;
 export const sensible = (value) => { const n = Number(value); return n >= LEAST && n <= MOST ? n : 1; };
 
-export function bindSettings({ input, view, setLevel }, store) {
+export function bindSettings({ input, view, setLevel, rumble }, store) {
   const slider = $('sensitivity'), set = (value) => { input.sensitivity = sensible(value); slider.value = String(input.sensitivity); };
   try { set(store()?.getItem(KEY)); } catch { set(1); }
   const keep = () => { try { store()?.setItem(KEY, String(input.sensitivity)); } catch { /* it holds until the page goes */ } };
@@ -20,6 +21,14 @@ export function bindSettings({ input, view, setLevel }, store) {
   slider.addEventListener('pointerdown', (event) => { if (stage.turn % 180) finger = event.pointerId; });
   slider.addEventListener('pointermove', (event) => { if (event.pointerId === finger) follow(event); });
   for (const end of ['pointerup', 'pointercancel']) slider.addEventListener(end, (event) => { if (event.pointerId === finger) finger = null; });
+
+  // Shown only while the controller last in use has motors.
+  if (rumble) {
+    const button = $('rumbleSwitch'), put = (on) => { rumble.set(on); button.setAttribute('aria-checked', String(on)); $('rumbleState').textContent = on ? 'ON' : 'OFF'; };
+    let on = true; try { on = store()?.getItem(RUMBLE) !== 'off'; } catch { /* as at first */ }
+    put(on); button.hidden = !rumble.able; rumble.onAble = (able) => { button.hidden = !able; };
+    button.addEventListener('click', () => { put(!rumble.wanted); try { store()?.setItem(RUMBLE, rumble.wanted ? 'on' : 'off'); } catch { /* it holds until the page goes */ } });
+  }
 
   const row = $('detailSwitch'), ends = [['detailHigh', 'desktop'], ['detailLow', 'phone']], now = view.mobile ? 1 : 0;
   row.classList.toggle('on', now === 1);

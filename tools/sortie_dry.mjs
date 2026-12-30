@@ -10,7 +10,7 @@ import { Sim, STEP } from '../src/sim.js';
 import { aimFromTilt, autoGear, releaseBomb, seekerPress, throttleCommands } from '../src/touch.js';
 import { watchHold } from './sortie_pilot.mjs';
 
-export async function dryCockpit(snapshot, { phone = false, trace = false, wait = 0 } = {}) {
+export async function dryCockpit(snapshot, { phone = false, trace = false, wait = 0, each = null } = {}) {
   const V3 = (...v) => new THREE.Vector3(...v), scene = new THREE.Scene(), library = { has: (n) => !/prop|rotor/.test(n), asset: () => new THREE.Group() };
   const effects = new Effects(library, scene, new THREE.PlaneGeometry(1, 1), null), flight = new Flight(), store = () => flight.position.clone().add(V3(0, -1, 0)); flight.reset();
   const aircraft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseMissile: store, releaseRocket: store, releaseStore: store }, engagement = new Engagement(library, scene, effects, aircraft, null), instructor = new Instructor(), sim = new Sim();
@@ -22,7 +22,7 @@ export async function dryCockpit(snapshot, { phone = false, trace = false, wait 
       if (!phone && !(hands.view && !watch.over)) aim.direction = hands.aim.clone();
       sim.advance(1 / 60, { flight, effects, engagement, instructor, aim, steer: () => { if (phone) { aim.direction = aimFromTilt(flight, az, el); flight.setThrottle(hands.lever); } }, firing: () => hands.gun, after: phone ? () => autoGear(flight) : null,
         commands: () => (phone ? throttleCommands(hands.lever, flight) : { throttle: Math.abs(hands.lever - flight.throttle) < (hands.lever ? .03 : 1e-4) ? 0 : Math.sign(hands.lever - flight.throttle), brake: hands.brake && flight.throttle < .001 }) });
-      effects.draw(1 / 60, flight, camera, 0); watch.update(camera, effects.lastMunition, hands.view, 1 / 60, !!flight.crashed); world.followingMunition = watch.target; watchHold(world, kept);
+      effects.draw(1 / 60, flight, camera, 0); watch.update(camera, effects.lastMunition, hands.view, 1 / 60, !!flight.crashed); world.followingMunition = watch.target; watchHold(world, kept); each?.(world, hands);
     }
   };
   return {

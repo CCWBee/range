@@ -406,11 +406,13 @@ export class PadLink {
     this.printed();
   }
 
-  // The two buttons at the top of a desktop screen each print a key: with the controller in the hand, its own button.
+  // The two buttons at the top of a desktop screen, and the line by a weapon in the air, each print a key: with the controller in
+  // the hand, its own button.
   printed() {
     const help = this.$('helpToggle'), pause = this.$('pauseButton'), names = this.used ? this.names : null;
     if (help) help.textContent = `${this.sheetOpen() ? 'HIDE CONTROLS' : 'CONTROLS'} · ${names ? names.view.toUpperCase() : 'I'}`;
     if (pause) pause.textContent = `PAUSE · ${names ? names.menu.toUpperCase() : 'P'}`;
+    for (const el of this.page.querySelectorAll('.watchKey')) write(el, names ? names.b : 'U');
   }
 
   sheet(show) { this.hud.toggleHelp(show); this.printed(); }
