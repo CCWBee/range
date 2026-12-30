@@ -443,7 +443,9 @@ function padCockpit(world) {
   push(pad, 'menu', false); link.frame(1 / 60); input.setPaused(false);
   Object.assign(flight, { onGround: false }); flight.velocity.set(0, 0, -150);
   pad.axes[1] = .6; push(pad, 'rt'); link.frame(1 / 60); assert(link.flying);
+  assert.equal(padInUse(), pad);
   stand.pads[0] = null; link.frame(1 / 60);
+  assert.equal(padInUse(), null, 'none in use once it has gone');
   assert(input.paused && !link.flying && !input.gunHeld && !input.padLock, 'gone in flight, the game pauses and holds nothing');
   assert.equal(link.said, 'Controller disconnected.');
   input.setPaused(false); link.frame(1 / 60); assert.equal(link.said, '', 'and says so only until it goes on');
