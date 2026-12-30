@@ -2,17 +2,17 @@
 // Until the aircraft is well away MUTE, RECENTRE and PAUSE (on the desktop, its row of buttons) stand on a button's ground, which
 // then fades; nothing moves as it does. A cap with its weapon in the air says to hold it, a hold follows that weapon and a tap
 // does what a press did before.
-//   node tools/qa_buttons.mjs --out DIR [--parts phone,desktop,shots] [--over DIR] [--site DIR]
+//   node tools/qa_buttons.mjs --out DIR [--parts phone,fingers,desktop,shots] [--over DIR] [--site DIR]
 //   python tools/contrast.py DIR/contrast --check      (afterwards, over what `shots` wrote)
-// `phone` flies off and uses the caps, `desktop` does the same with the key, `shots` photographs each state at every size with the
-// notch on either side. `--over` serves an earlier version's files in place of this one's, to show the checks fail on them.
+// `phone` flies off and uses the caps, `fingers` puts two fingers on them, presses slowly and reads the missile's cap as a tap
+// changes it, `desktop` flies off with the key, `shots` photographs each state at every size with the notch on either side. `--over` serves an earlier version's files in place of this one's, to show the checks fail on them.
 // Browser job. The pictures still have to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openGame } from './game_page.mjs';
 
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
-const out = path.resolve(flag('--out', 'out/buttons')), parts = flag('--parts', 'phone,desktop,shots').split(','), over = flag('--over'), site = flag('--site');
+const out = path.resolve(flag('--out', 'out/buttons')), parts = flag('--parts', 'phone,fingers,desktop,shots').split(','), over = flag('--over'), site = flag('--site');
 mkdirSync(path.join(out, 'contrast'), { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 600)); };
@@ -52,9 +52,16 @@ const put = (p, where) => p.run(`(()=>{const r=range,f=r.flight,D=Math.PI/180;r.
   f.setThrottle(air?1:0);f.spool=f.throttle;if(r.touch){r.touch.throttle=f.throttle;r.touch.renderThrottle();if(air){r.touch.sensors=false;r.touch.sample=null}}r.input.worldAim=air?f.velocity.clone().normalize():null;r.input.pendingMouse.set(0,0);return true})()`);
 
 const CAPS = `(()=>Object.fromEntries(['bombButton','seekerButton'].map((id)=>{const e=document.getElementById(id),ring=e.querySelector('.ring .fill'),s=ring&&getComputedStyle(ring);
-  return[id,{name:e.querySelector('.name').textContent,value:e.querySelector('.value').textContent,lit:e.classList.contains('lit'),locked:e.classList.contains('locked'),pressed:e.classList.contains('pressed'),eye:!!e.querySelector('.eye')&&getComputedStyle(e.querySelector('.eye')).display!=='none',
+  return[id,{say:((q)=>q&&getComputedStyle(q).display!=='none'?q.textContent:'')(e.querySelector('.say')),name:e.querySelector('.name').textContent,value:e.querySelector('.value').textContent,lit:e.classList.contains('lit'),locked:e.classList.contains('locked'),pressed:e.classList.contains('pressed'),eye:!!e.querySelector('.eye')&&getComputedStyle(e.querySelector('.eye')).display!=='none',
   ring:!s||getComputedStyle(ring.closest('svg')).display==='none'?null:s.visibility==='hidden'||+s.opacity===0?0:1-parseFloat(s.strokeDashoffset)/parseFloat(s.strokeDasharray)}]})))()`;
 const named = (id, name) => `document.getElementById('${id}').querySelector('.name').textContent==='${name}'`;
+// The cap offers the weapon it has in the air, whatever word it reads.
+const offering = (id) => `document.getElementById('${id}').classList.contains('watch')`;
+// What the missile's cap reads and shows, whether it all stands inside the cap, and what it says aloud.
+const CUE = `(()=>{const e=document.getElementById('seekerButton'),n=e.querySelector('.name'),say=e.querySelector('.say'),c=e.getBoundingClientRect(),
+  seen=(x)=>!!x&&getComputedStyle(x).display!=='none'&&x.getBoundingClientRect().width>0;
+  return{name:n.textContent,say:seen(say)?say.textContent:'',eye:seen(e.querySelector('.eye')),lit:e.classList.contains('lit'),locked:e.classList.contains('locked'),ink:getComputedStyle(n).color,spoken:e.getAttribute('aria-label')||'',
+  fits:[...e.querySelectorAll('.name,.say,.eye,.value')].filter(seen).every((x)=>{const b=x.getBoundingClientRect();return b.left>=c.left&&b.right<=c.right&&b.top>=c.top&&b.bottom<=c.bottom})}})()`;
 const tagged = (id, held = false) => `!document.getElementById('${id}').hidden&&document.getElementById('${id}').classList.contains('held')===${held}`;
 // A button's ground has finished fading.
 const faded = (id) => `getComputedStyle(document.getElementById('${id}'),'::before').visibility==='hidden'`;
@@ -66,25 +73,30 @@ const behind = "(()=>{const r=range,f=r.flight,t=r.engagement.airTargets.find((a
 const writes = (p, ids) => p.run(`new Promise((done)=>{const seen=[],o=new MutationObserver((l)=>{for(const m of l)seen.push((m.target.id||m.target.parentElement?.id||m.target.nodeName)+(m.attributeName?'@'+m.attributeName:''))});
   for(const id of ${JSON.stringify(ids)})o.observe(document.getElementById(id),{subtree:true,attributes:true,childList:true,characterData:true});setTimeout(()=>{o.disconnect();done(seen)},1000)})`);
 const loosed = "(()=>{const r=range,e=r.engagement,t=e.airTargets[0];Object.assign(e.seeker,{enabled:true,warm:1,locked:true,target:t});return e.launch(r.flight)})()";
+// The seeker on and not yet able to lock, for as long as it takes to warm.
+const WARMING = 'Object.assign(range.engagement.seeker,{enabled:true,warm:0,dwell:0,locked:false,target:null});true';
 
 async function phonePart() {
   const p = await open(true); const { run } = p;
   await p.tap('start'); await p.until('range.input.running', 20); await sleep(300);
   const at = await p.grounds(), look = await run(LOOK);
   check('at ENTER the three stand on a button\'s ground', at.every((g) => g.ground === 1), at);
+  // The fade is timed by the page's own two events, since a reading taken from here can come well after it has begun.
+  await run("(()=>{const e=document.getElementById('recentre');window.__fade={};for(const k of ['transitionstart','transitionend'])e.addEventListener(k,(v)=>{if(v.pseudoElement==='::before'&&v.propertyName==='opacity')__fade[k]=v.timeStamp});return true})()");
   // Flies off: full throttle by a finger on the lever's slot, and the phone drawn back once it is fast enough.
   const slot = await p.box('throttleSlot'); await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 2, x: slot.cx, y: slot.y + 1 }] }); await p.up();
-  const seen = []; let pulled = false, first = 0, last = 0;
+  const seen = []; let pulled = false;
   for (const stop = Date.now() + 90000; Date.now() < stop;) {
     const s = await run(`({y:range.flight.position.y,ground:range.flight.onGround,crashed:range.flight.crashed,ias:range.flight.ias,t:performance.now()})`), g = (await p.grounds())[0].ground;
     if (!pulled && s.ias > 74) { pulled = true; await p.hold(-61); }
-    seen.push({ ...s, g }); if (g < 1 && !first) first = s.t; if (first && g === 0 && !last) last = s.t;
+    seen.push({ ...s, g });
     if (s.crashed || (s.y > 260 && (g === 0 || s.y > 600))) break; await sleep(60);
   }
   const top = seen.at(-1);
   check('it takes off', !top.crashed && top.y > 260, { y: Math.round(top.y), crashed: top.crashed });
   check('the grounds stand through the roll and the first of the climb', seen.filter((s) => s.y < 80).every((s) => s.g === 1) && seen.some((s) => !s.ground && s.y < 80), { low: seen.filter((s) => s.y < 80 && s.g < 1).length });
-  check('and fade once it is well away, over about a second and a half', !!last && last - first > 1100 && last - first < 2100 && seen.some((s) => s.g > .25 && s.g < .75), { ms: Math.round(last - first), from: Math.round(seen.find((s) => s.g < 1)?.y ?? -1) });
+  const took = await run('__fade.transitionend-__fade.transitionstart');
+  check('and fade once it is well away, over about a second and a half', took > 1300 && took < 2100 && seen.some((s) => s.g > .25 && s.g < .75), { ms: Math.round(took), from: Math.round(seen.find((s) => s.g < 1)?.y ?? -1) });
   const after = await p.grounds();
   check('nothing has moved or changed size', after.every((g, i) => g.at === at[i].at && g.font === at[i].font), after.map((g, i) => [at[i].at, g.at]));
   check('the touch areas are 44 px high as they were', after.every((g) => +g.at.split(',')[3] >= 44), after.map((g) => g.at));
@@ -124,17 +136,18 @@ async function phonePart() {
   check('and is a plain cap again once that is over', c.bombButton.name === 'PAVEWAY' && c.bombButton.ring === null && !c.bombButton.eye, c.bombButton);
   await p.up();
   // The missile's cap.
-  await put(p, SKY); await sleep(600); const gone = await run(loosed); await p.come(named('seekerButton', 'HOLD')); c = await run(CAPS); s = await run(LOOK);
-  check('the missile\'s cap says to hold it too', gone && c.seekerButton.name === 'HOLD' && c.seekerButton.value === '1' && c.seekerButton.lit && c.bombButton.name === 'PAVEWAY', { gone, cap: c.seekerButton, s });
+  await put(p, SKY); await sleep(600); const gone = await run(loosed); await p.come(offering('seekerButton')); c = await run(CAPS); s = await run(LOOK);
+  check('the missile\'s cap says to hold it too, under what the seeker is doing', gone && c.seekerButton.say === 'HOLD' && c.seekerButton.eye && c.seekerButton.value === '1' && c.seekerButton.lit && c.bombButton.name === 'PAVEWAY', { gone, cap: c.seekerButton, s });
   await p.down('seekerButton'); await sleep(400); await p.come('!!range.followingMunition'); const t = await run(LOOK);
   check('held, the view follows the missile and the seeker is left as it was', t.following && t.seeker === s.seeker && t.missiles === s.missiles, t);
-  await p.up(); await sleep(200); await p.tap('seekerButton'); await p.come(`range.engagement.seeker.enabled===${!t.seeker}`); s = await run(LOOK);
+  // The seeker may have found a target again by now, and a tap would then fire: it is set warming, so that the tap switches it.
+  await p.up(); await sleep(200); await run(WARMING); await p.tap('seekerButton'); await p.come(`range.engagement.seeker.enabled===${!t.seeker}`); s = await run(LOOK);
   check('a tap on it still switches the seeker', s.seeker === !t.seeker && !s.following, s);
   // The seeker finds its target again moments after a launch: the offer stays, in the lock's colour.
   await put(p, SKY); await run(behind); await p.come('range.engagement.seeker.locked'); await p.come(named('seekerButton', 'FIRE'));
-  await p.tap('seekerButton'); await p.come('range.engagement.missiles.length===1'); await p.come('range.engagement.seeker.locked'); await p.come(named('seekerButton', 'HOLD'));
+  await p.tap('seekerButton'); await p.come('range.engagement.missiles.length===1'); await p.come('range.engagement.seeker.locked'); await p.come(offering('seekerButton'));
   c = await run(CAPS); s = await run(LOOK);
-  check('with a lock found again the cap still says to hold the one in the air', s.missiles === 1 && c.seekerButton.name === 'HOLD' && c.seekerButton.locked && c.seekerButton.eye, { s, cap: c.seekerButton });
+  check('with a lock found again the cap reads FIRE and still says to hold the one in the air', s.missiles === 1 && c.seekerButton.name === 'FIRE' && c.seekerButton.say === 'HOLD' && c.seekerButton.locked && c.seekerButton.eye, { s, cap: c.seekerButton });
   writeFileSync(path.join(out, 'phone-hold-locked.png'), await p.shot());
   await p.down('seekerButton'); await sleep(400); await p.come('!!range.followingMunition'); s = await run(LOOK);
   check('a hold then follows that one and fires nothing', s.following && s.missiles === 1 && s.rockets === 1, s);
@@ -152,6 +165,49 @@ async function phonePart() {
   g = await p.grounds(); calm.push(g[0].ground);
   check('with reduced motion they go at once, with no fade', calm[0] === 1 && calm[1] === 0, { calm, duration: g[0].duration });
   check('no console errors', !p.logs.some((l) => /^(error|assert)/.test(l)), p.logs.filter((l) => /^(error|assert)/.test(l)).slice(0, 5));
+  await p.close();
+}
+
+// A second finger on the other cap while one is held, a thumb that takes its time, and the missile's cap as a tap changes it.
+async function fingersPart() {
+  const p = await open(true); const { run } = p;
+  await p.tap('start'); await p.until('range.input.running', 20); await sleep(300);
+  const dropped = async () => { await put(p, SKY); await sleep(500); await run('range.dropBomb();true'); await p.come(offering('bombButton')); };
+  const launched = async () => { await put(p, SKY); await sleep(500); await run(loosed); await p.come(offering('seekerButton')); };
+  // A finger that lands with another already down: both are on the glass.
+  const second = async (held, id) => { const a = await p.box(held), b = await p.box(id); await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: a.cx, y: a.cy }, { id: 2, x: b.cx, y: b.cy }] }); };
+
+  await dropped(); await p.down('bombButton'); await sleep(900); await p.come('!!range.followingMunition'); let s = await run(LOOK);
+  await second('bombButton', 'seekerButton'); await sleep(300); await p.up(); await sleep(300); let t = await run(LOOK);
+  check('a finger on the seeker while the bomb\'s cap is held switches the seeker and drops no bomb', s.following && t.bombs === s.bombs && t.flying === s.flying && t.seeker === !s.seeker, { s, t });
+  await launched(); await p.down('seekerButton'); await sleep(900); await p.come('!!range.followingMunition'); s = await run(LOOK);
+  await second('seekerButton', 'bombButton'); await sleep(300); await p.up(); await sleep(300); t = await run(LOOK);
+  check('a finger on the bomb while the missile\'s cap is held drops that bomb and leaves the seeker and the missiles', s.following && t.bombs === s.bombs - 1 && t.seeker === s.seeker && t.missiles === s.missiles && t.rockets === s.rockets, { s, t });
+  // The second finger lands at once, before the first has said which it is, and the first then stays.
+  await dropped(); s = await run(LOOK); await p.down('bombButton'); await second('bombButton', 'seekerButton'); await sleep(900); await p.up(); await sleep(300); t = await run(LOOK);
+  check('a second finger landing early does not press for a finger that then stays', t.bombs === s.bombs && t.flying === s.flying && t.seeker === !s.seeker, { s, t });
+
+  // How long the thumb was on the glass is what the two events say.
+  const press = async (id, ms) => { const at = Date.now() / 1000; await p.down(id, 1, at); await sleep(ms); await p.up(at + ms / 1000); await sleep(400); };
+  await dropped(); const counts = [(await run(LOOK)).bombs];
+  for (const ms of [200, 260, 450]) { await press('bombButton', ms); counts.push((await run(LOOK)).bombs); }
+  check('a press of 200 or 260 ms on the offering cap drops a bomb, and one of 450 ms is a hold', counts.join() === '3,2,1,1', counts);
+  // The ring takes as long as the press has to be to count as a hold.
+  const ring = "getComputedStyle(document.querySelector('#bombButton .ring .fill')).animationDuration";
+  await p.down('bombButton'); await p.painted(); const waiting = await run(ring); await p.up(); await sleep(300);
+  await put(p, SKY); await sleep(500); await p.down('bombButton'); await p.come(offering('bombButton')); const fresh = await run(ring); await p.up();
+  check('the ring fills in the time the hold takes: 0.3 s on an offering cap, 0.18 s after a release', waiting === '0.3s' && fresh === '0.18s', { waiting, fresh });
+
+  await launched(); await run(WARMING); await p.come(named('seekerButton', 'WARMING')); const on = await run(CUE);
+  check('with the seeker on, its cap reads what the seeker is doing and says to hold under it', on.name === 'WARMING' && on.say === 'HOLD' && on.eye && on.lit && on.fits && /Tap to switch the seeker off/.test(on.spoken), on);
+  await run(WARMING); await p.tap('seekerButton'); await p.come('!range.engagement.seeker.enabled'); await p.painted(); const off = await run(CUE); await cell(p, '844x390-seeker-off');
+  await run('range.engagement.seeker.enabled=true;true'); await p.come(named('seekerButton', 'SEARCH')); await cell(p, '844x390-seeker-searching');
+  check('a tap that switches it off shows on the cap', off.name === 'SEEKER' && off.say === 'HOLD' && off.eye && off.fits && off.ink !== on.ink && /Tap to switch the seeker on/.test(off.spoken), { on, off });
+  await put(p, SKY); await run(behind); await p.until('range.engagement.seeker.locked', 30); await p.tap('seekerButton');
+  await p.come('range.engagement.missiles.length===1'); await p.until('range.engagement.seeker.locked', 30); await p.come(offering('seekerButton'));
+  const locked = await run(CUE); await cell(p, '844x390-seeker-locked');
+  check('with a lock found again it reads FIRE and says to hold under it', locked.name === 'FIRE' && locked.say === 'HOLD' && locked.eye && locked.locked && locked.fits && /Tap to fire/.test(locked.spoken), locked);
+  check('no console errors with two fingers', !p.logs.some((l) => /^(error|assert)/.test(l)), p.logs.filter((l) => /^(error|assert)/.test(l)).slice(0, 5));
   await p.close();
 }
 
@@ -216,7 +272,7 @@ async function states(p, key) {
   await fades(p, 750); await picture('2-fading'); await fades(p, null); await sleep(900); await picture('3-after');
   await cell(p, `${key}-sky-plain`);
   await run("document.body.classList.remove('aloft');range.hud.aloft=true;true"); await cell(p, `${key}-sky-ground`); await run("document.body.classList.add('aloft');true"); await fades(p, null);
-  await run(loosed); await run('range.engagement.seeker.enabled=false;true'); await p.come(phone ? named('seekerButton', 'HOLD') : tagged('missileWatch')); await sleep(300); await picture('4-missile'); await cell(p, `${key}-sky-offered`);
+  await run(loosed); await run('range.engagement.seeker.enabled=false;true'); await p.come(phone ? offering('seekerButton') : tagged('missileWatch')); await sleep(300); await picture('4-missile'); await cell(p, `${key}-sky-offered`);
   if (phone) await p.down('seekerButton'); else await p.key('rawKeyDown', 'KeyU', 'u', 85);
   await sleep(400); await p.come('!!range.followingMunition'); await sleep(150); await picture('5-held'); await cell(p, `${key}-sky-held`);
   if (phone) await p.up(); else await p.key('keyUp', 'KeyU', 'u', 85);
@@ -243,7 +299,7 @@ async function shotsPart() {
   await states(d, '1440x810'); console.log('photographed 1440x810'); await d.close();
 }
 
-for (const [name, part] of [['phone', phonePart], ['desktop', desktopPart], ['shots', shotsPart]]) if (parts.includes(name)) {
+for (const [name, part] of [['phone', phonePart], ['fingers', fingersPart], ['desktop', desktopPart], ['shots', shotsPart]]) if (parts.includes(name)) {
   try { await part(); } catch (error) { check(`${name}: the run came to its end`, false, String(error.stack || error).slice(0, 500)); }
 }
 console.log(failed ? `FAIL ${failed} checks` : 'PASS the buttons and the caps'); process.exit(failed ? 1 : 0);

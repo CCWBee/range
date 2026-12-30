@@ -63,7 +63,7 @@ transparency to .88 and .80, with the blur off and the grain kept.
   to the glyphs of a legend and never to a dot, and only to the gun while it is
   firing, the seeker while it is powered, the reheat band while the lever is past the gate and, on the
   rebuilt page, a weapon cap (on the desktop the legend beside its readout) while its weapon is in the
-  air. One
+  air (on the seeker's cap the `HOLD` under its state, and the state above it goes back to the ink when the seeker is off). One
   fill takes it, and one only: the throttle fill above the idle gate lights with the reheat hatch,
   ruled on 10 September, because the lever covers about eleven of the hatch's seventeen pixels at the
   top stop and the fill is then the only cue that the reheat is lit.
@@ -104,7 +104,8 @@ transparency to .88 and .80, with the blur off and the grain kept.
   only when the load does: no sweep, no spinner, nothing animated while a stage is running. On the
   rebuilt page two more, each saying something: the plain buttons' grounds fade over 1.5 s once the
   aircraft is 100 m above the ground, and the ring round an offering cap fills as its hold takes
-  (.18 s). With reduced motion both change at once.
+  (.3 s on a cap already offering a weapon in the air, where anything shorter is a tap; .18 s on the
+  press that released it). With reduced motion both change at once.
 
 ## States
 
@@ -125,7 +126,8 @@ transparency to .88 and .80, with the blur off and the grain kept.
   spec's copy table.
 - Aircraft notices are capitals on both tiers and say what the tier can do: `HOLD U TO FOLLOW` on
   a keyboard, `HOLD THE CAP TO FOLLOW` on the phone. The rebuilt page's notices leave that out, since
-  the control says it: `HOLD` over an eye on the cap, and `HOLD U` beside the weapon's readout with
+  the control says it: `HOLD` over an eye on the cap (the seeker's cap keeps its state word, which
+  says what a tap does, with `HOLD` beside the eye under it), and `HOLD U` beside the weapon's readout with
   the key drawn as a key. A hint gives directions from the nose in words
   and kilometres (`The range is 4 km ahead and to the left`), never a bearing the screen does not
   show. Air targets are named in capitals like every other label (`MIG-15`, `TU-95 BEAR`).

@@ -34,9 +34,16 @@ const LEAN_STILL = 4 * DEG, LEAN_TIME = .5, LEAN_GAP = .25, LEAN_EASE = 20 * DEG
 // The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
 // the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
 // state word cannot be added that will not fit the 54 px of usable cap.
-// What a cap with its weapon in the air says, in place of its name.
+// What a cap with its weapon in the air says: in place of a store's name, or under the seeker's state.
 const HOLD_LEGEND = 'HOLD';
 export const CAP_LEGENDS = ['GUN', 'PAVEWAY', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE', HOLD_LEGEND];
+// What an offering cap says aloud after its weapon's name.
+const OFFERED = {
+  flying: 'in the air. Hold to follow it.',
+  on: 'in the air. Tap to switch the seeker off, hold to follow it.',
+  off: 'in the air. Tap to switch the seeker on, hold to follow it.',
+  locked: 'locked. Tap to fire, hold to follow the one in the air.',
+};
 export const GATE_LEGENDS = { mil: 'MIL', idle: 'IDLE', brake: 'BRAKE' };
 
 // A cap's numeral line is always a bare number: the gun and bomb magazines, the missiles left, or
@@ -550,16 +557,18 @@ export class Touch {
     set('bomb', this.el.bombValue, flight.bombs > 0 ? String(flight.bombs) : left(25, effects.reload?.bombs));
     // The rocket cap reloads like every other store: dimmed, with the amber countdown.
     const seeker = flight.spec.rockets ? {legend:'ROCKET',value:engagement.rocketsRemaining>0?String(engagement.rocketsRemaining):left(20,engagement.rocketReload),state:engagement.rocketsRemaining>0?'resting':'dim'} : seekerParts(engagement.seeker, engagement.remaining, engagement.reloadTime || 0);
-    // A lock does not take the offer away: the seeker finds its target again moments after a launch, so FIRE would stand where
-    // the offer should. The cap keeps the lock's colour, and a tap on it still fires.
+    // A lock does not take the offer away: the seeker finds its target again moments after a launch. The seeker's word is its
+    // state, which says what a tap will do (switch it on or off, or fire), so it stays and HOLD goes under it beside the eye.
+    // A store's name says nothing of the kind, and HOLD takes its place.
     const bombWatch = this.offer('bomb', effects.bombs, flight, view), seekerWatch = this.offer('seeker', engagement.missiles, flight, view);
+    const stated = seekerWatch && !flight.spec.rockets;
     set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : flight.spec.store.name);
-    set('seekerName', this.el.seekerName, seekerWatch ? HOLD_LEGEND : seeker.legend);
+    set('seekerName', this.el.seekerName, seekerWatch && !stated ? HOLD_LEGEND : seeker.legend);
     set('seekerValue', this.el.seekerValue, seeker.value);
     // Spoken, a reloading cap says which weapon it is and that the figure is time.
     const spoken = (key, element, name, value, watch = false) => {
       const seconds = value.endsWith(' s') ? Number(value.slice(0, -2)) : 0;
-      const text = watch ? `${name}, ${watch === 'locked' ? 'locked. Tap to fire, hold to follow the one in the air.' : 'in the air. Hold to follow it.'}` : seconds ? `${name}, reloading, ${seconds} second${seconds === 1 ? '' : 's'}.` : '';
+      const text = watch ? `${name}, ${OFFERED[watch]}` : seconds ? `${name}, reloading, ${seconds} second${seconds === 1 ? '' : 's'}.` : '';
       if ((this.labels[key] || '') === text) return;
       this.labels[key] = text;
       if (text) element.setAttribute('aria-label', text); else element.removeAttribute('aria-label');
@@ -568,14 +577,15 @@ export class Touch {
     spoken('gunSpoken', this.el.gun, 'Gun', flight.rounds > 0 ? '' : left(12, effects.reload?.rounds));
     spoken('bombSpoken', this.el.bomb, store[0] + store.slice(1).toLowerCase(), flight.bombs > 0 ? '' : left(25, effects.reload?.bombs), bombWatch);
     const locked = seeker.state === 'locked';
-    spoken('seekerSpoken', this.el.seeker, flight.spec.rockets ? 'Rocket' : 'Missile', seeker.value, seekerWatch && (locked ? 'locked' : true));
+    const tapWould = locked ? 'locked' : stated && seeker.state !== 'dim' ? (seeker.state === 'resting' ? 'off' : 'on') : 'flying';
+    spoken('seekerSpoken', this.el.seeker, flight.spec.rockets ? 'Rocket' : 'Missile', seeker.value, seekerWatch && tapWould);
     if (locked && !this.wasLocked) navigator.vibrate?.(8);
     this.wasLocked = locked;
     // A lock inhibited on the ground or below 45 m/s is a dimmed cap with a FIRE legend: the lock
     // is real and the launch is not available.
     const inhibited = locked && (flight.onGround || flight.velocity.length() < 45);
     this.el.seeker.classList.toggle('lit', seekerWatch || seeker.state === 'lit' || seeker.state === 'warming');
-    this.el.seeker.classList.toggle('warming', !seekerWatch && seeker.state === 'warming');
+    this.el.seeker.classList.toggle('warming', seeker.state === 'warming');
     this.el.seeker.classList.toggle('locked', locked);
     // Rockets refuse on the ground, so the Wyvern's cap is dim there, as the bomb cap is.
     this.el.seeker.classList.toggle('dim', !seekerWatch && (seeker.state === 'dim' || inhibited || (flight.spec.rockets && flight.onGround)));
@@ -587,6 +597,9 @@ export class Touch {
       this.el.bomb.classList.toggle('lit', bombWatch);
       this.el.bomb.classList.toggle('watch', bombWatch);
       this.el.seeker.classList.toggle('watch', seekerWatch);
+      // The cap stays lit while it offers, so a seeker that is off has its word in the plain ink.
+      this.el.seeker.classList.toggle('stated', stated);
+      this.el.seeker.classList.toggle('off', stated && (seeker.state === 'resting' || seeker.state === 'dim'));
     }
     // .reloading is what the amber numeral is scoped to, so a cap dimmed for any other reason keeps
     // its numeral in the ink: a bomb cap dim on the ground still holds four Paveways, and a lock
@@ -694,8 +707,10 @@ export class Touch {
       window.addEventListener('pointercancel', release);
     };
     press(el.gun, () => { input.gunHeld = true; }, () => { input.gunHeld = false; });
-    press(el.bomb, () => this.fire('bomb'), (event, held) => this.fire('releaseWeapon', { cap: 'bomb', tapped: event.type === 'pointerup', held }));
-    press(el.seeker, () => this.fire('seeker'), (event, held) => this.fire('releaseWeapon', { cap: 'seeker', tapped: event.type === 'pointerup', held }));
+    // A press on an offering cap waits to see whether it is a tap, and its ring has that long to fill.
+    const weapon = (cap) => press(el[cap], () => { el[cap].classList.toggle('waits', !!this.offered[cap]); this.fire(cap); },
+      (event, held) => this.fire('releaseWeapon', { cap, tapped: event.type === 'pointerup', held }));
+    weapon('bomb'); weapon('seeker');
     press(el.pause, () => this.fire('pause'));
     press(el.recentre, () => this.recentre(true));
 

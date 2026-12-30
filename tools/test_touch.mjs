@@ -228,12 +228,12 @@ globalThis.document ||= new EventTarget();
 
 {
   // A cap with a weapon of its own in the air says to hold it, on the page whose caps can. A lock does not take that away, since
-  // the seeker finds its target again moments after a launch; the cap keeps the lock's colour. Writes are counted, since this runs
-  // every frame.
+  // the seeker finds its target again moments after a launch. The seeker's word is its state, which says what a tap will do, so
+  // it stays and HOLD goes under it; a store's name gives way to HOLD. Writes are counted, since this runs every frame.
   let writes = 0;
   const element = () => {
-    const classes = new Set(), children = {}; let text = '';
-    return { classes, dataset: {}, style: {}, addEventListener() {}, setAttribute() { writes++; }, removeAttribute() { writes++; },
+    const classes = new Set(), children = {}, attributes = {}; let text = '';
+    return { classes, attributes, dataset: {}, style: {}, addEventListener() {}, setAttribute(k, v) { writes++; attributes[k] = v; }, removeAttribute(k) { writes++; delete attributes[k]; },
       get textContent() { return text; }, set textContent(v) { writes++; text = String(v); },
       classList: { contains: (c) => classes.has(c), toggle: (c, on) => { if (classes.has(c) === !!on) return; writes++; if (on) classes.add(c); else classes.delete(c); },
         add: (c) => { writes++; classes.add(c); }, remove: (c) => { writes++; classes.delete(c); } },
@@ -259,9 +259,17 @@ globalThis.document ||= new EventTarget();
     assert(has('bombButton', 'watch') && !has('bombButton', 'dim') && has('bombButton', 'reloading'), 'the last bomb away is still offered, its countdown amber');
     assert.equal(value('bombButton'), '23 s');
     const missile = weapon(); engagement.missiles.push(missile); seeker.locked = true; seeker.target = {}; draw();
-    assert.deepEqual([name('seekerButton'), t.offered.seeker, has('seekerButton', 'watch'), has('seekerButton', 'locked')], ['HOLD', missile, true, true], 'a lock found again leaves the offer, in its own colour');
-    engagement.missiles.length = 0; draw(); assert.equal(name('seekerButton'), 'FIRE', 'with nothing in the air the lock reads as it did');
-    engagement.missiles.push(missile); seeker.locked = false; draw(); assert.equal(name('seekerButton'), 'HOLD'); assert(!has('seekerButton', 'locked'));
+    const said = () => found.seekerButton.attributes['aria-label'], cue = () => [name('seekerButton'), has('seekerButton', 'watch'), has('seekerButton', 'stated'), has('seekerButton', 'off'), has('seekerButton', 'lit')];
+    assert.deepEqual(cue(), ['FIRE', true, true, false, true], 'a lock found again reads FIRE over the offer');
+    assert.equal(t.offered.seeker, missile); assert(has('seekerButton', 'locked'), 'in its own colour'); assert.match(said(), /Tap to fire, hold/);
+    engagement.missiles.length = 0; draw(); assert.deepEqual(cue(), ['FIRE', false, false, false, false], 'with nothing in the air the lock reads as it did');
+    engagement.missiles.push(missile); seeker.locked = false; seeker.target = null; draw();
+    assert.deepEqual(cue(), ['SEARCH', true, true, false, true], 'on and unlocked, it says it is searching'); assert(!has('seekerButton', 'locked')); assert.match(said(), /Tap to switch the seeker off/);
+    seeker.enabled = false; draw();
+    assert.deepEqual(cue(), ['SEEKER', true, true, true, true], 'a tap that switches it off changes what the cap reads'); assert.match(said(), /Tap to switch the seeker on/);
+    writes = 0; draw(); assert.equal(writes, 0, 'and an unchanged frame writes nothing');
+    // Rockets have no state to say, so their cap reads HOLD as a store's does.
+    flight.airframe = 'wyvern'; draw(); assert.deepEqual(cue().slice(0, 4), ['HOLD', true, false, false]); flight.airframe = 'typhoon'; seeker.enabled = true; draw();
     // Gone off: held through the hold on the hit, plain when the finger lifts or the hold ends.
     effects.bombs.length = 0; flight.bombs = 3; view.target = bomb; found.bombButton.classes.add('pressed'); draw();
     assert.equal(name('bombButton'), 'HOLD', 'held while the hit is watched'); assert.equal(t.offered.bomb, null);
@@ -837,6 +845,12 @@ onPhone(({ t }) => {
   touched('pointerdown', t.el.seeker, 2000); touched('pointercancel', window, 2500);
   assert.deepEqual(lifted, [{ cap: 'bomb', tapped: true, held: .06 }, { cap: 'seeker', tapped: false, held: .5 }]);
   pass('a cap says how long the finger was on it');
+  // A press on a cap that offers a weapon is marked, since its ring has longer to fill.
+  const marks = new Set();
+  Object.assign(t.el.bomb.classList, { add: (c) => marks.add(c), remove: (c) => marks.delete(c), toggle: (c, on) => { if (on) marks.add(c); else marks.delete(c); } });
+  t.offered.bomb = { mesh: {} }; touched('pointerdown', t.el.bomb, 3000); assert(marks.has('waits')); touched('pointerup', window, 3060);
+  t.offered.bomb = null; touched('pointerdown', t.el.bomb, 4000); assert(!marks.has('waits')); touched('pointerup', window, 4060);
+  pass('a press on an offering cap is marked as one that waits');
 });
 
 onPhone(({ t, pauses }) => {

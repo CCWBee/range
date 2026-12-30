@@ -466,9 +466,7 @@ if (!view.skins) $('skinSwitch').style.display = 'none';
 $('start').onclick = launch;
 if (touch) {
   const watchRelease = (cap, action) => {
-    const earlier = weaponCap.waiting?.tap;
-    weaponCap.release();
-    earlier?.();   // a second cap pressed before the first proved a tap
+    weaponCap.start(cap);
     if(input.paused || input.devCamera) return;
     // On a cap that offers a weapon in the air a hold follows it, and only a tap goes on to do what the press does.
     const flying = touch.offered[cap];

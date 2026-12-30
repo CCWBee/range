@@ -281,24 +281,28 @@ export class MunitionCamera {
   }
 }
 
-// The phone's weapon cap, held to follow what it released, or what it has in the air already. A tap shorter than a moment only
-// releases the weapon.
-const HOLD_TAKES = .18;
+// The phone's weapon cap, held to follow what it released, or what it has in the air already. A press that releases a weapon
+// takes the view after a moment. A press on a cap that offers one in the air does its own work only if it proves a tap, and a
+// thumb that presses with purpose stays down longer than that moment, so it is given longer and takes the view no sooner.
+const HOLD_TAKES = .18, TAP_TAKES = .3;
 export class WeaponCap {
-  constructor() { this.weapon = null; this.age = 0; this.waiting = null; }
-  press(weapon) { this.weapon = weapon; this.age = 0; this.waiting = null; }
+  constructor() { this.weapon = null; this.age = 0; this.takes = HOLD_TAKES; this.waiting = {}; }
+  // A finger lands on a cap. The view is for this press to ask for, and nothing is still owed to an earlier press of this cap.
+  start(cap) { this.weapon = null; delete this.waiting[cap]; }
+  press(weapon) { this.weapon = weapon; this.age = 0; this.takes = HOLD_TAKES; }
   // A press on a cap that offers a weapon in the air: nothing is done yet. `tap` is what the press does if it proves to be one.
-  wait(weapon, cap, tap) { this.press(weapon); this.waiting = { cap, tap }; }
-  // The finger leaves a cap, or the system takes it back (`tapped` false). Returns what a tap has still to do. `held` is
-  // the finger's own time on the cap in seconds, since frames that come late must not make a hold of a tap.
+  wait(weapon, cap, tap) { this.press(weapon); this.takes = TAP_TAKES; this.waiting[cap] = tap; }
+  // The finger leaves a cap, or the system takes it back (`tapped` false). Returns what a tap has still to do. Each cap is judged
+  // by its own finger, so a press on one does nothing for a finger still on the other. `held` is that finger's time on the cap
+  // in seconds, since frames that come late must not make a hold of a tap.
   lift(cap, tapped = true, held = this.age) {
-    const waiting = this.waiting, short = held < HOLD_TAKES;
-    this.release();
-    return tapped && short && waiting?.cap === cap ? waiting.tap : null;
+    const tap = this.waiting[cap];
+    this.weapon = null; delete this.waiting[cap];
+    return tapped && held < TAP_TAKES && tap || null;
   }
-  release() { this.weapon = null; this.waiting = null; }
+  release() { this.weapon = null; this.waiting = {}; }
   // Seconds of real time. Returns whether the cap now asks for the weapon's view.
-  update(dt) { this.age += dt; return !!this.weapon && this.age >= HOLD_TAKES; }
+  update(dt) { this.age += dt; return !!this.weapon && this.age >= this.takes; }
 }
 
 export class ChaseCamera {

@@ -237,7 +237,7 @@ no pill labels, no decorative dots, no emoji icons.
 - The new page's screens: `node tools/qa_panel.mjs --out DIR` photographs every screen at 1920 x 1080, 1440 x 810 and 844 x 390 over the runway, the sky and cloud,
   presses every control and fails on text over text, text off its box, a console error or a missing file; then `python tools/contrast.py DIR` here. `--still` takes the picture
   `rebuild/game/loading.webp` is made from (take it again if the start view changes); `--time` weighs the panel shown against hidden. Through the oracle only.
-- The new page's buttons and caps: `node tools/qa_buttons.mjs --out DIR [--parts phone,desktop,shots]` flies off and fires with real touches and keys, and fails on a button
+- The new page's buttons and caps: `node tools/qa_buttons.mjs --out DIR [--parts phone,fingers,desktop,shots]` flies off and fires with real touches and keys, and fails on a button
   ground that is not there at ENTER or does not fade, on anything that moves as it goes, or on a cap that does not say to hold, follow on a hold or press on a tap; `shots` photographs each state at every size with the notch on either side, then
   `python tools/contrast.py DIR/contrast --check` here. Through the oracle only. The page says it has these by `data-watch` on its body; the older page has no such mark.
 - Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
@@ -510,3 +510,5 @@ no pill labels, no decorative dots, no emoji icons.
   is taken. The pilot has to hold it on its side (neutral beta 0, gamma -50). The check is `node tools/qa_sortie.mjs --tier phone`.
 - A quick tap on a weapon's cap that follows the weapon and fires nothing: the press was timed by the frames drawn while the finger was down, and two slow ones make 0.2 s of a 60 ms tap. The cap's own
   two events time it (`held` in `releaseWeapon`). A browser check gives its touches a `timestamp`, or a slow machine reads them as holds. The check is the late tap in `tools/qa_buttons.mjs`.
+- A weapon that goes while its cap was not the one touched: a press on one cap ran what was still owed to the other. Each cap's press is owed to its own finger and settled when that finger lifts
+  (`WeaponCap` in `src/camera.js`); nothing runs it on another cap's account. The checks are the two-finger ones in `tools/qa_buttons.mjs --parts fingers`.
