@@ -32,24 +32,28 @@ const BEFORE = `(()=>{const calls=window.__calls=[],pad={id:'Wireless Controller
   window.__motors=(on)=>{pad.vibrationActuator=on?{...motors}:null};
   window.__hand=()=>{const b=pad.buttons[0];b.pressed=!b.pressed;b.value=Number(b.pressed);pad.axes[0]=pad.axes[0]?0:.4};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__hidden=performance.now()},true);document.addEventListener('webglcontextlost',()=>{window.__lost=performance.now()},true);
-  window.__gap=0;{let last=0;const beat=(t)=>{if(last)window.__gap=Math.max(window.__gap,t-last);last=t;requestAnimationFrame(beat)};requestAnimationFrame(beat)}
+  window.__gap=0;window.__slow=0;window.__beat=0;{let last=0;const beat=(t)=>{if(last)window.__gap=Math.max(window.__gap,t-last);last=t;const from=window.__beat=performance.now();while(performance.now()-from<window.__slow);requestAnimationFrame(beat)};requestAnimationFrame(beat)}
   window.__loose=[];addEventListener('unhandledrejection',(e)=>__loose.push(String(e.reason)));
 })()`;
 const g = await openGame({ live: true, site, query: '&tier=desktop&touch=0&size=.35', before: BEFORE });
 const photo = async (name) => { const { data } = await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 }); writeFileSync(path.join(out, `${name}.jpg`), Buffer.from(data, 'base64')); };
 const since = (t) => g.run(`__calls.filter((c)=>c.t>=${t}).map((c)=>({...c,t:Math.round(c.t-${t})}))`), now = () => g.run('performance.now()');
 // A slow card's stops are the picture's affair: what follows waits until frames come evenly, and times are judged beside the longest frame of the moment.
-const steady = async () => { let gap = 0; for (let i = 0; i < 60; i++) { await g.run('__gap=0'); await sleep(1000); gap = await g.run('__gap'); if (gap < 70) break; } return Math.round(gap); }, frame = async () => Math.round(await g.run('__gap'));
+const steady = async (under = 70, wait = 1000) => { let gap = 0; for (let i = 0; i < 60; i++) { await g.run('__gap=0'); await sleep(wait); gap = await g.run('Math.max(__gap,performance.now()-__beat)'); if (gap < under) break; } return Math.round(gap); }, frame = async () => Math.round(await g.run('__gap'));
 // What was asked of the motors while `code` was done and for some time after.
 const during = async (code, ms) => { const t = await g.run(`(()=>{const t=performance.now();${code};return t})()`); await sleep(ms); return since(t); };
 const click = async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); };
 const box = (id) => g.run(`(()=>{const b=document.getElementById('${id}')?.getBoundingClientRect();return b&&b.width?{x:b.left+b.width/2,y:b.top+b.height/2}:null})()`), press = async (id) => { const b = await box(id); if (b) await click(b.x, b.y); return !!b; };
 // Level and steady over the sea at 700 m, well away from everything, wheels up, half power, with the controller in the hand.
 const LEVEL = `(()=>{const r=range,f=r.flight;r.input.virtualLock=true;r.reset();r.input.setPaused(false);f.position.set(-9000,700,2000);f.attitude.set(0,0,0,1);f.velocity.set(0,0,-210);f.gear=false;f.gearPosition=0;f.onGround=f.grounded=false;f.airborneTime=30;f.setThrottle(.62);f.spool=.62;r.input.worldAim=null;if(__there)__hand()})()`;
-const fly = async () => { await g.run(LEVEL); await sleep(700); await g.run('__gap=0'); };
+// What the page does after the tour or a lost context can hold it for seconds, so a check begins once frames come again, at whatever rate.
+const fly = async () => { await steady(250, 400); await g.run(LEVEL); await sleep(700); await g.run('__gap=0'); };
 // The trigger is held and felt; then `cause` happens, and the motors must be told to stop within a tenth of a second and be left alone after.
 async function stops(name, cause, { limit = 100, wait = 700 } = {}) {
-  const before = await during('range.input.gunHeld=true', 500), felt = before.some((c) => c.w > .2), from = await now(); const late = typeof cause === 'string' ? await g.run(`(()=>{const t=performance.now();${cause};return t})()`) : (await cause()) ?? from;
+  // However long the page takes to feel the trigger, nothing is judged before it has, and then it is held a moment longer.
+  const pulled = await g.run('(()=>{range.input.gunHeld=true;return performance.now()})()'); let felt = false;
+  for (const end = Date.now() + 15000; !felt && Date.now() < end;) { await sleep(50); felt = await g.run(`(()=>{const c=__calls.at(-1);return !!c&&c.t>=${pulled}&&!c.stop&&c.w>.2})()`); }
+  await sleep(300); const from = await now(); const late = typeof cause === 'string' ? await g.run(`(()=>{const t=performance.now();${cause};return t})()`) : (await cause()) ?? from;
   // Counted from the moment the page hears of it; a browser that takes the window away first may have let go of the trigger before that.
   await sleep(wait); const cut = typeof cause === 'string' && /loseContext/.test(cause) ? await g.run('__lost') : late, all = await since(from), after = all.map((c) => ({ ...c, t: Math.round(c.t + from - cut) })), at = after.findIndex((c) => c.stop); await g.run('range.input.gunHeld=false');
   const gap = await frame(); check(`${name}: the motors stop`, felt && at >= 0 && after[at].t <= limit + (/lost|mouse|unplugged/.test(name) ? gap : 0) && after.length === at + 1, { felt, frame: gap, ms: after[at]?.t, after: after.slice(-3) });
@@ -71,13 +75,18 @@ try {
   calls = await during('range.flight.rounds=4;range.input.gunHeld=true', 900); check('it is gone when the gun runs dry, with the trigger still held', calls.at(-1)?.stop && calls.at(-1).t < 450 + longest, calls.slice(-2)); await g.run('range.input.gunHeld=false;range.flight.rounds=150');
 
   // A target ahead: the seeker finds it by itself.
-  // A frame longer than a tick can pass over one, so a lock that came in such a frame is made again.
-  let ons = []; for (let i = 0; i < 4; i++) {
-    await g.run(LEVEL); await g.run('__gap=0'); await g.run(`(()=>{const r=range,f=r.flight,e=r.engagement,t=e.airTargets.slice().sort((a,b)=>b.position.y-a.position.y)[0],on=t.velocity.clone().normalize();f.position.copy(t.position).addScaledVector(on,-2200);f.velocity.copy(on).multiplyScalar(230);f.attitude.setFromUnitVectors(on.clone().set(0,0,-1),on);Object.assign(e.seeker,{enabled:true,warm:1})})()`);
-    const clean = await now(); await g.until('range.engagement.seeker.locked', 15); await sleep(500); calls = await since(clean); ons = calls.filter((c) => c.w > .2);
-    if (await frame() < 60) break;
-  }
-  check('a lock is two light ticks', ons.length === 2 && ons.every((c) => c.s < .1) && ons[1].t - ons[0].t > 60 && ons[1].t - ons[0].t < 190, calls);
+  const lock = async (slow) => {
+    await steady(250, 400); await g.run(LEVEL);
+    await g.run(`(()=>{const r=range,f=r.flight,e=r.engagement,t=e.airTargets.slice().sort((a,b)=>b.position.y-a.position.y)[0],on=t.velocity.clone().normalize();f.position.copy(t.position).addScaledVector(on,-2200);f.velocity.copy(on).multiplyScalar(230);f.attitude.setFromUnitVectors(on.clone().set(0,0,-1),on);Object.assign(e.seeker,{enabled:true,warm:1});window.__gap=0;window.__slow=${slow}})()`);
+    const clean = await now(); await g.until('range.engagement.seeker.locked', 15); await sleep(slow ? 1500 : 700); const all = await since(clean), gap = await frame(); await g.run('__slow=0');
+    // On, still, on, still. A tick may be sent twice while it lasts, but the hand must have rest between the two.
+    const parts = all.map((c) => (c.w > .2 ? '|' : '.')).join('').replace(/[|]+/g, '|').replace(/[.]+/g, '.').replace(/^[.]/, ''), ons = all.filter((c) => c.w > .2);
+    return { ok: parts === '|.|.' && ons.every((c) => c.s < .1) && ons.at(-1).t - ons[0].t < 300 + 4 * gap, parts, frame: gap, calls: all };
+  };
+  let seen = await lock(150); check('a lock is two light ticks on a picture so slow that a frame is longer than a tick', seen.ok && seen.frame > 140, seen);
+  await fly(); await g.run('__slow=150'); await sleep(500); calls = await during('window.__gap=0;range.input.gunHeld=true', 2500); plays = calls.filter((c) => !c.stop); gaps = plays.slice(1).map((c, i) => c.t - plays[i].t); longest = await frame(); await g.run('__slow=0;range.input.gunHeld=false');
+  check('and the held gun has no hole in it there', longest > 140 && plays.length > 5 && calls.every((c) => !c.stop) && gaps.every((n, i) => n < Math.max(plays[i].d, longest > 250 ? longest + 30 : 0)), { frame: longest, longest: Math.max(...gaps), lasts: plays[0]?.d, sent: plays.length });
+  seen = await lock(0); check('a lock is two light ticks', seen.ok, seen);
   calls = await during("range.input.fire('missile')", 1400); check('a missile kicks and runs out', calls[0]?.s > .6 && calls[0].t < 60 && calls.filter((c) => c.s > .3).at(-1).t < 300 && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, calls.map((c) => (c.stop ? 'stop' : [c.t, +c.s.toFixed(2), +c.w.toFixed(2)])));
   await fly(); calls = await during("range.input.fire('bomb')", 700); check('a bomb is one deep knock', calls[0]?.s > .5 && calls.every((c) => c.stop || c.w < .1) && calls.at(-1).stop && calls.at(-1).t < 400, calls);
 
@@ -98,7 +107,8 @@ try {
   // Lost: everything, once, and then nothing, however long the screen stands.
   await fly(); await g.run("window.__screen=0;window.__gap=0;new MutationObserver(()=>{if(!window.__screen&&range.hud.end)window.__screen=performance.now()}).observe(document.getElementById('status'),{childList:true,subtree:true})");
   const crashed = await g.run('(()=>{range.input.gunHeld=true;range.flight.crash("water");return performance.now()})()'); await sleep(2500); calls = await since(crashed); const screen = await g.run(`Math.round(__screen-${crashed})`), gap = Math.round(await g.run('__gap')), stop = calls.find((c) => c.stop);
-  check('a crash is everything once, over within a tenth of a second of its screen, then nothing', calls.some((c) => c.s === 1 && c.w === 1) && calls.at(-1)?.stop && calls.filter((c) => c.stop).length === 1 && stop.t <= screen + 100 + gap, { screen, frame: gap, calls }); await g.run('range.input.gunHeld=false');
+  check('a crash is everything once, over within a tenth of a second of its screen, then nothing', calls.some((c) => c.s === 1 && c.w === 1) && calls.at(-1)?.stop && calls.filter((c) => c.stop).length === 1 && stop.t <= screen + 100 + gap, { screen, frame: gap, calls });
+  { const hit = calls.find((c) => c.s === 1)?.t; check('and it is felt for longer than a tenth of a second', stop?.t - hit >= 150, { from: hit, to: stop?.t }); } await g.run('range.input.gunHeld=false');
 
   // The switch: off by a click, kept over a new load, and gone with motors that are not there.
   await fly(); await g.run('range.setPaused(true)'); await sleep(300); const there = await press('rumbleSwitch'); await sleep(200);
