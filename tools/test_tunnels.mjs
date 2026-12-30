@@ -23,12 +23,12 @@ const table = gunzipSync(readFileSync(new URL('traffic.bin.gz', town))), rows = 
 const rounds = new Map(); start.forEach((s, i) => rounds.set(s, count[i]));
 
 // The ground as each level draws it: the very triangles, with the pieces that stand in for squares.
-const level = (coarse) => {
+const level = (coarse, L = 6) => {
   const land = new Land(new THREE.Scene(), base.href, { coarse }), made = new Map(); land.index = JSON.parse(readFileSync(new URL('index.json', base)));
   const tile = (key) => {
     if (made.has(key)) return made.get(key); const f = readFileSync(new URL(`${key}.tile`, base)), d = inflateSync(f.subarray(12, 12 + f.readUInt32LE(0))), h = new Float32Array(N * N + 4 * N); let first = 0;
     for (let j = 0; j < N; j++) { first = first + d.readInt16LE(j * N * 2) & 65535; let v = first; h[j * N] = v / 256 - 100; for (let i = 1; i < N; i++) { v = v + d.readInt16LE((j * N + i) * 2) & 65535; h[j * N + i] = v / 256 - 100; } }
-    const cut = land.cut?.(key, 6), q = (cut ? cut.position : land.position).array, x = (cut ? cut.index : coarse ? land.middle : land.fine).array, heights = [...h, ...(cut?.h ?? [])], cells = new Map();
+    const cut = land.cut?.(key, L), q = (cut ? cut.position : land.position).array, x = (cut ? cut.index : coarse ? L > 5 ? land.middle : land.rough : land.fine).array, heights = [...h, ...(cut?.h ?? [])], cells = new Map();
     for (let t = 0; t < x.length; t += 3) {
       const p = [0, 1, 2].map((k) => [q[x[t + k] * 3] * 64, q[x[t + k] * 3 + 2] * 64, heights[x[t + k]]]); if (p.some((_, k) => x[t + k] >= N * N && x[t + k] < N * N + 4 * N)) continue;
       const lo = [0, 1].map((k) => Math.floor(Math.min(...p.map((c) => c[k])) + 1e-3)), hi = [0, 1].map((k) => Math.floor(Math.max(...p.map((c) => c[k])) - 1e-3));
@@ -37,15 +37,15 @@ const level = (coarse) => {
     made.set(key, cells); return cells;
   };
   return (x, z) => {
-    const s = 312.5, i = Math.floor((x + 7000) / s), j = Math.floor((z + 14000) / s), u = (x + 7000 - i * s) / s * 64, v = (z + 14000 - j * s) / s * 64; let best = null, near = -1e-3;
-    for (const [a, c, e] of tile(`6_${i}_${j}`).get(Math.min(63, Math.floor(v)) * 64 + Math.min(63, Math.floor(u))) || []) {
+    const s = 20000 / 2 ** L, i = Math.floor((x + 7000) / s), j = Math.floor((z + 14000) / s), u = (x + 7000 - i * s) / s * 64, v = (z + 14000 - j * s) / s * 64; let best = null, near = -1e-3;
+    for (const [a, c, e] of tile(`${L}_${i}_${j}`).get(Math.min(63, Math.floor(v)) * 64 + Math.min(63, Math.floor(u))) || []) {
       const d = (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0]), m = ((u - a[0]) * (e[1] - a[1]) - (v - a[1]) * (e[0] - a[0])) / d, k = ((c[0] - a[0]) * (v - a[1]) - (c[1] - a[1]) * (u - a[0])) / d, w = Math.min(m, k, 1 - m - k);
       if (w > near) { near = w; best = a[2] + m * (c[2] - a[2]) + k * (e[2] - a[2]); }
     }
     return best;
   };
 };
-const desktop = level(false), phone = level(true), levels = { desktop, phone }, round2 = (v) => +v.toFixed(2);
+const desktop = level(false), phone = level(true), levels = { desktop, phone }, far = { ...levels, 'desktop from afar': level(false, 5), 'phone from afar': level(true, 5) }, round2 = (v) => +v.toFixed(2);
 
 // The line of each tunnel on the map.
 const TUNNELS = { 'Fort Regent': [[3174.24, -6213.65], [3288.63, -6393.28]], 'the harbour road west': [[2938.38, -5906.96], [2975.59, -5959.19]], 'the harbour road east': [[2981.23, -5955.65], [2942.69, -5903.41]], 'the Esplanade': [[2858.17, -5862.01], [2866.64, -5835.74]] };
@@ -76,12 +76,12 @@ for (const [name, line] of Object.entries(TUNNELS)) {
 
 { // The mouths are open, the hill is whole behind them, and the aircraft still meets it.
   const f = frame(TUNNELS['Fort Regent']), closed = [], bare = [], through = [];
-  for (const [face, out] of [[0, -1], [217, 1]]) for (const [k, g] of Object.entries(levels)) {
+  for (const [face, out] of [[0, -1], [217, 1]]) for (const [k, g] of Object.entries(far)) {
     const road = g(...f.at(face + out * 3, 0));
     for (let o = .3; o < 24; o += 1.7) for (let s = -3.9; s < 4; s += 1.3) { const y = g(...f.at(face + out * o, s)); if (Math.abs(y - road) > 1) closed.push([k, face, round2(o), round2(s), round2(y - road)]); }
     for (let s = -4; s < 4.1; s += 1) if (!(g(...f.at(face - out * .3, s)) - road > 6.4)) bare.push([k, face, s, round2(g(...f.at(face - out * .3, s)) - road)]);
   }
-  check('nothing stands in front of either mouth on either level', !closed.length, { closed: closed.length, first: closed[0] });
+  check('nothing stands in front of either mouth on either level, close to or from afar', !closed.length, { closed: closed.length, first: closed[0] });
   check('the hill is whole over the arch of each', !bare.length, { bare: bare.length, first: bare[0] });
   for (let t = 5; t < 212; t += 5) { const [x, z] = f.at(t, 0); if (terrainHeight(x, z) < 5 + SEA + t / 217 * 16) through.push(t); }
   check('the aircraft meets the hill over the whole of the road', !through.length, { through });

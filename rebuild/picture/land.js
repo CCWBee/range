@@ -288,7 +288,7 @@ export class Land {
   // Where the hill is cut upright, as at the mouths of a tunnel, some squares of a tile give way to pieces with their own corners. Such
   // a tile is drawn in its finest squares on every level, and has its own triangles.
   cut(key, L) {
-    const p = this.index[key]?.[2]; if (!p || this.coarse && L < 6) return null; if (this.cuts.has(key)) return this.cuts.get(key);
+    const p = this.index[key]?.[2]; if (!p) return null; if (this.cuts.has(key)) return this.cuts.get(key);
     const gone = new Set(p.gone), all = this.fine.array, a = [], first = N * N + 4 * N, n = p.at.length / 3, position = new Float32Array((first + n) * 3), h = new Float32Array(n);
     for (let i = 0; i < all.length; i += 6) if (!gone.has(i / 6)) for (let c = 0; c < 6; c++) a.push(all[i + c]);
     for (const i of p.tri) a.push(first + i);

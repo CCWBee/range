@@ -272,7 +272,7 @@ no pill labels, no decorative dots, no emoji icons.
 - Landmarks of the rebuilt picture: `tools/landmarks/README.md`. `python tools/landmarks/build.py west|east [--quick] [--look DIR] [--only NAME]` bakes one side's pack or draws its sites offscreen; build both again after the
   ground in `rebuild/picture/land` changes. `tools/test_landmarks.mjs` (chained) holds the packs.
 - The tunnel under Fort Regent: `tools/regent_tunnel.py` says where it runs, how high its road lies and how its two cuttings are shaped; the painter, the town, the cars and the landmark (`tools/landmarks/sites/east_tunnel.py`) all read it.
-  After a change to it, in this order: `python tools/picture_land.py out/bake rebuild/picture/land --tiles 5_16_12 6_32_24 6_32_25`, `python tools/picture_town.py out/bake COPY` (COPY holds the six files it reads and writes in `rebuild/picture/data`; copy back
+  After a change to it, in this order: `python tools/picture_land.py out/bake rebuild/picture/land --tiles 4_8_6 5_16_12 6_32_24 6_32_25`, `python tools/picture_town.py out/bake COPY` (COPY holds the six files it reads and writes in `rebuild/picture/data`; copy back
   `roads.bin.gz`, `town.bin.gz`, `town.json` and `shore_far.webp`), `python tools/landmarks/build.py east`, `node tools/phone_plants.mjs`. `node tools/test_tunnels.mjs [--data DIR --land DIR]` (chained) follows every car through all four tunnels.
   The ground has one height for a point, so a cutting with upright sides is drawn as pieces in place of the squares its sides cross: the third entry of a tile in `land/index.json`, read by `cut` in `rebuild/picture/land.js`. Physics keeps the hill whole.
 - Look at a model without a browser or Blender: `python tools/model_sheet.py --out sheet.png --tile
