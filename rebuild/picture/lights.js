@@ -151,18 +151,18 @@ void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),e=cameraPosition.xz-
   const pool = add(scene, g, lamps({ uniforms, vertexShader: `${DRIVE}varying vec2 q;varying float k;
 void main(){vec4 p=drive();vec2 way=vec2(cos(p.w),sin(p.w)),side=vec2(-way.y,way.x);float d=distance(p.xyz,cameraPosition);q=position.xy;k=(1.-smoothstep(700.,1800.,d))*(1.-smoothstep(boreSize.w*.4,boreSize.w*.8+1e-3,inside(p.xyz)));vec3 o=p.xyz;o.xz+=way*(12.+position.y*11.)+side*position.x*4.;o.y+=.35+d*.0012;gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(o,1.);}`,
     fragmentShader: 'varying vec2 q;varying float k;void main(){float t=q.y*.5+.5;float a=exp(-q.x*q.x*4./(.12+t))*smoothstep(0.,.12,t)*pow(1.-t,1.4);gl_FragColor=glowing(shine(vec3(1.,.80,.55)*a*k*.16));}' }), 3.9);
-  // A body for the ones near enough to be seen: a low block with a cabin.
+  // A body for every one near enough to be seen, so that no lamps go by without a car: a low block with a cabin.
   const p = [], x = [], box = (a, b, c, d, e, f, w) => { const s = p.length / 4; for (const [X, Y, Z] of [[a, b, c], [d, b, c], [d, b, f], [a, b, f], [a * w, e, c * w], [d * w, e, c * w], [d * w, e, f * w], [a * w, e, f * w]]) p.push(X, Y, Z, w < 1 ? 1 : 0); for (const [i, j, k, l] of [[0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0], [4, 7, 6, 5]]) x.push(s + i, s + j, s + k, s + i, s + k, s + l); };
   box(-2, .3, -.85, 2, .95, .85, 1); box(-1.35, .95, -.78, 1.05, 1.5, .78, .82);
   const b = new THREE.InstancedBufferGeometry(), v = new Float32Array(p.length / 4 * 3), part = new Float32Array(p.length / 4); for (let i = 0; i < part.length; i++) { v.set(p.slice(i * 4, i * 4 + 3), i * 3); part[i] = p[i * 4 + 3]; }
-  b.setAttribute('position', new THREE.BufferAttribute(v, 3)); b.setAttribute('part', new THREE.BufferAttribute(part, 1)); b.setIndex(x); const near = new Float32Array(100 * 4), slot = inst(b, 'car', near, 4); b.instanceCount = 0;
+  b.setAttribute('position', new THREE.BufferAttribute(v, 3)); b.setAttribute('part', new THREE.BufferAttribute(part, 1)); b.setIndex(x); const near = new Float32Array(count * 4), slot = inst(b, 'car', near, 4); b.instanceCount = 0;
   const body = add(scene, b, material({ uniforms, side: THREE.DoubleSide, vertexShader: `${DRIVE}attribute float part;varying vec3 wp;varying vec2 t;
 void main(){vec4 p=drive();vec2 w=vec2(cos(p.w),sin(p.w));float kind=floor(car.w/2.);vec3 o=position*vec3(kind>1.5?2.4:kind>.5?1.25:1.,kind>1.5?1.9:kind>.5?1.45:1.,kind>.5?1.15:1.);wp=p.xyz+vec3(w.x*o.x-w.y*o.z,o.y+.1,w.y*o.x+w.x*o.z);t=vec2(part,fract(car.z*517.));gl_Position=inside(p.xyz)>boreSize.w+4.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(wp,1.);}`,
     fragmentShader: 'varying vec3 wp;varying vec2 t;void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,cameraPosition-wp)<0.)n=-n;vec3 c=t.y<.3?vec3(.30):t.y<.55?vec3(.04):t.y<.75?vec3(.15,.16,.17):t.y<.88?vec3(.05,.08,.16):vec3(.20,.03,.03);if(t.x>.5&&n.y<.8)c=vec3(.02);DayLight day=dayLight(c,n,n,normalize(cameraPosition-wp),.28,0.,1.);gl_FragColor=sent(day.diffuse+day.specular,vec3(0.),wp);}' }), 1);
   let turn = 0;
   return { mesh: lights, body, update(eye, time) {
     pool.visible = eye.y < 900; if (turn++ % 20) return; let k = 0;
-    for (let i = 0; i < count && k < 100; i++) {
+    for (let i = 0; i < count; i++) {
       const c = i * 4, s = Math.floor((car[c + 2] * car[c + 1] + time * 2) % car[c + 1]), a = (car[c] + s) * 4;
       const X = roads[a] / 65535 * 20000 - 7000, Z = roads[a + 2] / 65535 * 20000 - 14000; if (Math.abs(X - eye.x) < 700 && Math.abs(Z - eye.z) < 700) near.set(car.subarray(c, c + 4), k++ * 4);
     }
