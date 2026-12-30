@@ -71,8 +71,12 @@ try {
   calls = await during('range.flight.rounds=4;range.input.gunHeld=true', 900); check('it is gone when the gun runs dry, with the trigger still held', calls.at(-1)?.stop && calls.at(-1).t < 450 + longest, calls.slice(-2)); await g.run('range.input.gunHeld=false;range.flight.rounds=150');
 
   // A target ahead: the seeker finds it by itself.
-  await g.run(LEVEL); await g.run(`(()=>{const r=range,f=r.flight,e=r.engagement,t=e.airTargets.slice().sort((a,b)=>b.position.y-a.position.y)[0],on=t.velocity.clone().normalize();f.position.copy(t.position).addScaledVector(on,-2200);f.velocity.copy(on).multiplyScalar(230);f.attitude.setFromUnitVectors(on.clone().set(0,0,-1),on);Object.assign(e.seeker,{enabled:true,warm:1})})()`);
-  let clean = await now(); await g.until('range.engagement.seeker.locked', 15); await sleep(500); calls = await since(clean); let ons = calls.filter((c) => c.w > .2);
+  // A frame longer than a tick can pass over one, so a lock that came in such a frame is made again.
+  let ons = []; for (let i = 0; i < 4; i++) {
+    await g.run(LEVEL); await g.run('__gap=0'); await g.run(`(()=>{const r=range,f=r.flight,e=r.engagement,t=e.airTargets.slice().sort((a,b)=>b.position.y-a.position.y)[0],on=t.velocity.clone().normalize();f.position.copy(t.position).addScaledVector(on,-2200);f.velocity.copy(on).multiplyScalar(230);f.attitude.setFromUnitVectors(on.clone().set(0,0,-1),on);Object.assign(e.seeker,{enabled:true,warm:1})})()`);
+    const clean = await now(); await g.until('range.engagement.seeker.locked', 15); await sleep(500); calls = await since(clean); ons = calls.filter((c) => c.w > .2);
+    if (await frame() < 60) break;
+  }
   check('a lock is two light ticks', ons.length === 2 && ons.every((c) => c.s < .1) && ons[1].t - ons[0].t > 60 && ons[1].t - ons[0].t < 190, calls);
   calls = await during("range.input.fire('missile')", 1400); check('a missile kicks and runs out', calls[0]?.s > .6 && calls[0].t < 60 && calls.filter((c) => c.s > .3).at(-1).t < 300 && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, calls.map((c) => (c.stop ? 'stop' : [c.t, +c.s.toFixed(2), +c.w.toFixed(2)])));
   await fly(); calls = await during("range.input.fire('bomb')", 700); check('a bomb is one deep knock', calls[0]?.s > .5 && calls.every((c) => c.stop || c.w < .1) && calls.at(-1).stop && calls.at(-1).t < 400, calls);
