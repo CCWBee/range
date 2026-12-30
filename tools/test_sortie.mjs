@@ -33,6 +33,18 @@ for (const every of [.07, .4, .9]) for (const start of [.1, .3, .5, .7]) {
 }
 console.log('PASS a hold is timed by the game, however late it is read, and one of 3.3 or 4.7 s still fails');
 
+// Let go of after a second, on machines that take from 8 to 300 ms over a frame, with a short wait of 30 ms: the view is back at the next frame. One that never comes back still fails.
+async function letGo(frame, stuck) {
+  let clock = 0, time = 0, key = false, following = null; const cockpit = {
+    look: async () => ({ p: [0, 900, 0], v: [0, 0, -230], nose: [0, 0, -1], throttle: .6, targets: [], drawn: null, time, following, weapon: { age: time, gone: time >= 2, struck: 'TARGET', destroyed: true }, hold: { from: 2, to: 6 } }),
+    steer: async () => {}, lever: async () => {}, trigger: async () => {}, picture: async () => {}, hold: async (on) => { key = on; }, tick: async () => { clock += .03; while (time + frame <= clock) { time += frame; following = key || (stuck && !!following); } },
+  };
+  let back = null; const pilot = new Pilot(cockpit, { phone: true, check: (name, ok) => { if (/letting go gives/.test(name)) back = ok; } });
+  key = true; await cockpit.tick(); await pilot.look(); await pilot.watch('a weapon', { gone: () => true, drawn: () => 1, hit: () => true, picture: 'none', keep: 1 }); return back;
+}
+for (const frame of [1 / 120, 1 / 60, 1 / 30, .08, .12, .24, .3]) { assert.equal(await letGo(frame, false), true, `let go at ${Math.round(frame * 1000)} ms a frame`); assert.equal(await letGo(frame, true), false, `a view that stays, at ${Math.round(frame * 1000)} ms a frame`); }
+console.log('PASS a view let go of is looked for in a new frame, however slow the machine, and one that stays still fails');
+
 const snapshot = Function(`return (${/^(function snapshot\(r\) \{[\s\S]*?^\})/m.exec(readFileSync(new URL('./qa_sortie.mjs', import.meta.url), 'utf8').replace(/\r/g, ''))[1]})`)(), ends = {};
 for (const phone of [false, true]) for (const name of ['vehicle', 'HIND']) for (const wait of [21, 24, 30]) {
   const pilot = new Pilot(await dryCockpit(snapshot, { phone, wait }), { phone, check: () => {} }); await pilot.takeOff();

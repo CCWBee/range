@@ -114,6 +114,12 @@ export class Pilot {
     await this.watch(`missile on ${name}`, { keep, picture: picture || `missile-${name.toLowerCase()}`, gone: () => true, drawn: (d) => d.missiles, hit: (w) => w.struck?.includes(name) && w.destroyed === kills });
   }
 
+  // Lets go of the weapon's view, and waits until two new frames have come: a slow machine has drawn none in one short wait.
+  async letGo() {
+    await this.c.hold(false); await this.look(); let last = this.s.time;
+    for (let k = 0, frames = 0; k < 100 && frames < 2 && this.s.following; k++) { await this.c.tick(); await this.look(); if (this.s.time > last) { frames++; last = this.s.time; } }
+  }
+
   // The weapon's own view: held down until it lets go by itself, or let go after `keep` seconds.
   async watch(what, { gone, drawn, hit, keep = null, seconds = 4, picture }) {
     const ahead = this.s.v.clone(), way = (s) => up(ahead, s.agl < 300 ? 14 : s.p.y > 1400 ? 0 : 3); await this.look(); this.check(`${what}: it leaves the aircraft`, gone(this.s) && !!this.s.weapon, { notice: this.s.notice, weapon: this.s.weapon });
@@ -122,7 +128,7 @@ export class Pilot {
     const each = async (s) => {
       if (s.weapon && !s.weapon.gone) { followed ||= s.following; seen = Math.max(seen, s.drawn ? drawn(s.drawn) : 1); if (followed && !pictured && s.weapon.age > .8) { pictured = true; await this.c.picture(`${picture}-away`); } return; }
       if (strike === null) { strike = s.time; struck = s.weapon; } const held = s.time - strike; burst = Math.max(burst, s.drawn ? s.drawn.smoke + s.drawn.flames : 1); if (s.weapon?.destroyed) struck = s.weapon;
-      if (keep !== null && held >= keep && over === null) { await this.c.hold(false); await this.c.tick(); await this.look(); over = this.s.time - strike; this.check(`${what}: letting go gives the view back`, !this.s.following, { held }); return; }
+      if (keep !== null && held >= keep && over === null) { await this.letGo(); over = this.s.time - strike; this.check(`${what}: letting go gives the view back`, !this.s.following, { held }); return; }
       if (s.following) { for (const [i, t] of [.25, 1, 2.5].entries()) if (taken === i && held >= t) { taken++; await this.c.picture(`${picture}-${i + 1}`); break; } } else if (over === null) over = s.hold.to - s.hold.from;
     };
     const from = this.s.time; for (;;) { const s = await this.fly(way, { speed: 230 }); if (s.crashed) throw new Error(`${what}: the aircraft was lost while watching (${s.reason})`); await each(s); if (over !== null) break; if (s.time - from > 60) throw new Error(`${what}: nothing came of it in 60 s (${this.where(s)})`); await this.c.tick(); }
