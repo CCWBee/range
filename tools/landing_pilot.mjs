@@ -1,0 +1,79 @@
+// A person bringing the aircraft home, on the code in any folder: what it sees is a quarter of a second old, the hand is unsteady by a
+// few degrees, and it puts one thing right at a time. On the phone the hand holds a phone, through the layer's own steering; with the
+// mouse it holds the circle in the world. The same number gives the same landing. tools/test_handling.mjs counts them.
+//   node tools/landing_pilot.mjs FOLDER [how many]        prints how each ends, and the limits that lost the aircraft
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const DEG = Math.PI / 180, STEP = 1 / 120, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export async function load(folder) {
+  const at = (file) => import(pathToFileURL(path.resolve(folder, file)).href);
+  const [physics, control, touch, airport, THREE] = await Promise.all([at('physics.js'), at('control.js'), at('src/touch.js'), at('src/airport.js'), at('vendor/three.module.js')]);
+  return { ...physics, ...control, ...touch, ...airport, THREE };
+}
+export function dice(seed) {
+  let s = seed >>> 0;
+  const flat = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return { flat, between: (a, b) => a + (b - a) * flat(), bell: () => Math.sqrt(-2 * Math.log(1 - flat())) * Math.cos(2 * Math.PI * flat()) };
+}
+// The layer as the page has it, without the page: a phone held at its neutral pose, turned by `roll` and `pull` degrees.
+export function phoneLayer(game, throttle = 0) {
+  const { Touch, calibrate, upFromOrientation, THREE } = game, neutral = upFromOrientation(0, -50), frame = calibrate(neutral, 90), lean = Math.asin(neutral.z);
+  const layer = Object.assign(Object.create(Touch.prototype), { active: true, sensors: true, throttle, roll: 0, pitch: 0, frame, sample: neutral.clone(), input: { worldAim: null, pendingMouse: new THREE.Vector2(), sensitivity: 1 } });
+  layer.hold = (roll, pull) => { const l = lean - pull * DEG, r = roll * DEG, a = -Math.sin(r) * Math.cos(l), b = Math.cos(r) * Math.cos(l); layer.sample.set(frame.sRight.x * a + frame.sUp.x * b, frame.sRight.y * a + frame.sUp.y * b, Math.sin(l)); };
+  return layer;
+}
+
+// One landing. `spoil` may take the hand over: (flight, what the hand would do) => what it does instead.
+export function land(game, { airframe = 'typhoon', mouse = false, seed = 1, spoil = null, watch = null, bombs = null } = {}) {
+  const { Flight, Instructor, AIRPORT, THREE, autoGear, groundHeight } = game, d = dice(seed * 7919 + 13), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const f = new Flight(), ins = new Instructor(); f.airframe = airframe; f.reset(); if (bombs !== null) f.bombs = bombs;
+  const centre = AIRPORT.spawn[0], hedge = -391, aimAt = hedge - 170, away = d.between(3000, 5000), slope = d.between(2.6, 3.8) * DEG, speed = airframe === 'wyvern' ? 66 : 82;
+  const offset = d.between(-300, 300), turned = d.between(-20, 20) * DEG, V = speed + d.between(-2, 8);
+  f.position.set(centre + offset, away * Math.tan(slope), aimAt + away); f.velocity.set(Math.sin(turned) * V, -V * Math.sin(slope), -Math.cos(turned) * V);
+  f.attitude.setFromEuler(new THREE.Euler(.1, -turned, 0, 'YXZ')); f.gear = true; f.gearPosition = 1; f.onGround = f.grounded = false; f.airborneTime = 60; f.ias = V; f.throttle = f.spool = .4;
+  const layer = mouse ? null : phoneLayer(game, .4), hand = { roll: 0, pull: 0, wantRoll: 0, wantPull: 0, shakeRoll: 0, shakePull: 0, lever: .4 };
+  const aim = { active: true, direction: V3(0, 0, -1) }, want = V3(Math.sin(turned), -Math.sin(slope), -Math.cos(turned)), held = want.clone(), seen = [];
+  let nextLook = .3, nextLever = .8, flaring = false, down = null, touches = 0, was = false;
+  const shake = (now, wide, slow) => now + (-now * STEP / slow) + wide * Math.sqrt(2 * STEP / slow) * d.bell();
+  for (let t = 0; t < 260; t += STEP) {
+    seen.push([f.position.x - centre, f.position.y, f.position.z, f.velocity.x, f.velocity.y, f.velocity.z, f.ias]); const [x, y, z, vx, vy, vz, ias] = seen[Math.max(0, seen.length - 1 - 30)]; if (seen.length > 60) seen.shift();
+    const over = Math.hypot(vx, vz), track = Math.atan2(vx, -vz) / DEG, path = Math.atan2(vy, over) / DEG, togo = z - aimAt, h = y - 1.9;
+    if (t >= nextLook) {
+      nextLook = t + d.between(.4, .7);
+      const across = Math.atan2(-x, Math.max(500, .45 * togo)) / DEG - track, wantPath = togo > 60 ? Math.max(-9, -Math.atan2(h, togo) / DEG) : -2, up = wantPath - path;
+      if (f.onGround) { hand.wantRoll = clamp(across * 1.5, -12, 12); hand.wantPull = 0; want.set(-x / 900, 0, -1); }
+      else if (h < 14 && togo < 700) { flaring = true; hand.wantPull = 4; hand.wantRoll = clamp(across, -5, 5); want.set(-x / 1200, 0, -1); }
+      else if (Math.abs(across) > 1.6 * Math.abs(up)) { hand.wantRoll = Math.abs(across) < 1 ? 0 : Math.sign(across) * Math.min(14, 1.6 + Math.abs(across)); want.x = Math.sin((track + across) * DEG); want.z = -Math.cos((track + across) * DEG); }
+      else { hand.wantPull = clamp(hand.wantPull + .55 * up, -14, 8); want.y = Math.tan(wantPath * DEG); if (Math.abs(across) < 2) hand.wantRoll = 0; }
+    }
+    if (t >= nextLever) { nextLever = t + d.between(1, 1.8); hand.lever = flaring || f.onGround ? 0 : clamp(hand.lever + clamp((speed - ias) * .022, -.12, .12), .05, 1); }
+    const quick = 1 - Math.exp(-STEP / .12); hand.roll += (hand.wantRoll - hand.roll) * quick; hand.pull += (hand.wantPull - hand.pull) * quick; held.lerp(want, quick);
+    hand.shakeRoll = shake(hand.shakeRoll, mouse ? .7 : 2, .5); hand.shakePull = shake(hand.shakePull, mouse ? .7 : 2, .5);
+    let does = { roll: hand.roll + hand.shakeRoll, pull: hand.pull + hand.shakePull, lever: hand.lever, gear: true }; if (spoil) does = spoil(f, does, t) || does;
+    let keys;
+    if (mouse) {
+      const heading = Math.atan2(held.x, -held.z) + hand.shakeRoll * DEG, climb = does.climb !== undefined ? does.climb * DEG : Math.atan2(held.y, Math.hypot(held.x, held.z)) + hand.shakePull * DEG, c = Math.cos(climb);
+      aim.direction = V3(Math.sin(heading) * c, Math.sin(climb), -Math.cos(heading) * c);
+      keys = { throttle: Math.abs(does.lever - f.throttle) < (does.lever ? .02 : 1e-4) ? 0 : Math.sign(does.lever - f.throttle), brake: f.onGround && f.throttle < .001 };
+    } else { layer.hold(does.roll, does.pull); layer.throttle = does.lever; layer.steer(STEP, f); aim.direction = layer.input.worldAim; keys = layer.commands(f); }
+    f.step(STEP, ins.update(STEP, f, aim, keys)); if (!does.gear) { if (!f.onGround) f.gear = false; } else if (!mouse) autoGear(f); watch?.(f, t, ins, does);
+    if (f.onGround && !was) { touches++; down ??= { sink: +f.impact.toFixed(1), x: Math.round(f.position.x - centre), z: Math.round(f.position.z - hedge), speed: Math.round(f.ias) }; }
+    was = f.onGround;
+    if (f.crashed) return { end: f.crashReason, down: down ?? { sink: +(-f.verticalSpeed).toFixed(1), x: Math.round(f.position.x - centre), z: Math.round(f.position.z - hedge), speed: Math.round(f.ias) }, touches, t };
+    if (f.landed && f.onGround && f.velocity.length() <= 4) return { end: 'LANDED', down, touches, t };
+  }
+  return { end: 'still flying', down, touches, t: 260 };
+}
+export function tally(game, options, many = 60) {
+  const ends = {}, runs = []; for (let seed = 1; seed <= many; seed++) { const r = land(game, { ...options, seed }); ends[r.end] = (ends[r.end] || 0) + 1; runs.push(r); }
+  return { landed: (ends.LANDED || 0) / many, ends, runs };
+}
+
+if (process.argv[1]?.endsWith('landing_pilot.mjs')) {
+  const game = await load(process.argv[2] || '.'), many = +process.argv[3] || 60;
+  for (const airframe of ['typhoon', 'wyvern']) for (const mouse of [false, true]) {
+    const { landed, ends, runs } = tally(game, { airframe, mouse }, many); console.log(airframe, mouse ? 'mouse' : 'tilt', `${Math.round(landed * 100)}%`, JSON.stringify(ends));
+    if (process.argv.includes('--each')) for (const [i, r] of runs.entries()) if (r.end !== 'LANDED') console.log('  ', i + 1, r.end, JSON.stringify(r.down), r.touches, r.t.toFixed(0));
+  }
+}
