@@ -25,6 +25,27 @@ relied on further.
 - A web view once had to be made first responder by the app before a page saw any controller; fixed in May 2024.
   [Bug: <https://bugs.webkit.org/show_bug.cgi?id=269292>]
 
+## What a controller is called
+
+`id` is the only thing that says whose buttons are under the thumbs, and each engine writes it its own way.
+
+| Engine | How it writes `id` | Where found |
+| --- | --- | --- |
+| Chromium | `Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)`; `STANDARD GAMEPAD` only when the mapping is | Source: <https://raw.githubusercontent.com/chromium/chromium/main/device/gamepad/gamepad_data_fetcher.cc> |
+| Firefox | `054c-09cc-Wireless Controller` (`%04x-%04x-%s`), and `xinput` for an Xbox pad on Windows | Source: `WindowsGamepad.cpp` and `CocoaGamepad.cpp` under <https://github.com/mozilla-firefox/firefox/tree/main/dom/gamepad> |
+| WebKit | the maker's name for the model, then ` Extended Gamepad`; no numbers | Source: `GameControllerGamepad.mm`, above |
+
+- The numbers: Sony is `054c` and Microsoft `045e`. Chromium's list holds Sony's `05c4`, `09cc`, `0ce6` and `0df2` and Microsoft's `02ea` and `0b13`.
+  [Source: <https://raw.githubusercontent.com/chromium/chromium/main/device/gamepad/gamepad_id_list.cc>] The list does not name them; that `0ce6` and `0df2` are the DualSense and DualSense Edge is Inferred.
+- A DualShock 4 in Safari: `DUALSHOCK4 Wireless Controller Extended Gamepad`.
+  [Third party: <https://lists.w3.org/Archives/Public/public-webapps-github/2024Apr/0277.html>, which gives the Chromium and Firefox forms of it above too]
+  The same with a space (`DUALSHOCK 4`), `DualSense Wireless Controller` and `Xbox Wireless Controller` as WebKit's names are Inferred.
+- Firefox's numbers may come without their leading noughts, as in MDN's `810-3-USB Gamepad`, so both forms are read.
+  [Standard: <https://developer.mozilla.org/en-US/docs/Web/API/Gamepad/id>]
+
+So `buttonNames` in `src/pad.js` reads a PlayStation pad from Sony's number in either form, or `DualSense`, `DualShock` or `PlayStation` in the name. It draws the four shapes for one, and calls the small left button Create on a DualSense and Share on a DualShock 4.
+Everything else reads as an Xbox pad, except Nintendo's (`057e`, or its names), which has a set of its own: its letters sit in other places. The spec names two families; the third is an agent's choice.
+
 ## A page kept on the Home Screen
 
 - Nothing in the standard, MDN or WebKit's code read here says a Home Screen page is treated differently.
@@ -70,4 +91,6 @@ takes a demand of a twentieth or less as none, and then follows its aim, so the 
 2. Its `mapping` is `standard` and the buttons sit where the sheet says.
 3. Sound is heard after a sortie begun from the controller.
 4. Tilt takes over again after a drag, and the sensors' permission is asked at the first tap of a sortie begun by a button.
-5. How the sticks feel: the dead zone (0.12), the curve and the 0.8 s are choices, set by figures and not by a hand.
+5. What its `id` says for the DualShock 4. A name with neither word in it reads as an Xbox pad.
+6. That the drawn shapes read at the size of the words on the caps.
+7. How the sticks feel: the dead zone (0.12), the curve and the 0.8 s are choices, set by figures and not by a hand.

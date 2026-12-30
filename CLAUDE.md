@@ -41,6 +41,8 @@ thesis, tokens and the primitive registry.
 - `src/pad.js`: a game controller (`docs/specs/2026-12-30-controller.md`, `docs/notes/controller.md`). Its mapping is pure; `PadLink` is the only part that touches the page and the shell gives it a few hooks.
   The stick reaches the instructor as the keyboard's demands and an aim (`StickFlight`), `control.js` untouched. The last thing touched has the aircraft. The page's `#padList` is its controls sheet, and `padWords` rewrites any hint or notice
   that names a key or the phone, so a new line of that kind goes in its table (`tools/test_pad.mjs` lists the lines it holds).
+  A button's name is read from the controller's `id` (`buttonNames`). A PlayStation pad's four shapes are characters of their own that only `markup` draws, so a line that may name a button is written with `hud.words(el, text)`, never `textContent`.
+  `padInUse()` gives the Gamepad in use, or null.
 - `src/pace.js`: a phone's even thirty draws a second and the drawing size that follows the work. Only a view with `paced` uses it, which is the
   rebuilt picture's phone level; the published game keeps `src/quality.js`. `?size=1.5` holds a size, `?pace=off` draws on every refresh.
 - The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
