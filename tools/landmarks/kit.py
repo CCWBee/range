@@ -92,6 +92,7 @@ class Site:
         self.x, self.z = float(c[0]), float(c[1])
         self.parts, self.lamps, self.floods, self.cleared, self.bare, self.removes, self.sources, self.estimates = [], [], [], [], [], [], [], []
         self.levels = ALL
+        self.buried = True                                  # whether what lies under the ground takes its light from where it comes out
 
     # ---- where it stands
     def outline(self, i, simplify=.3):
@@ -446,6 +447,8 @@ def bake(site, rays=72):
     a, b, c, d = g[:-1, :-1].reshape(-1, 3), g[:-1, 1:].reshape(-1, 3), g[1:, 1:].reshape(-1, 3), g[1:, :-1].reshape(-1, 3)
     # Shade is thrown by what stands there close to, not by its own far stand-in.
     solid = T[np.array(['n' in l and not t for l, t in zip(L, thin)])]
+    # A tunnel is seen from inside, so there only its own walls shade it.
+    a, b, c, d = (q if site.buried else q[:0] for q in (a, b, c, d))
     A = np.vstack([P[solid[:, 0]], a, a]); B = np.vstack([P[solid[:, 1]], b, c]); D = np.vstack([P[solid[:, 2]], c, d])
     k = np.arange(rays) + .5
     ph, th = np.arccos(1 - 2 * k / rays), math.pi * (1 + 5 ** .5) * k
@@ -455,7 +458,7 @@ def bake(site, rays=72):
     np.maximum.at(lift, T.ravel(), np.repeat(off, 3))
     lift[T[np.array(['n' in l for l in L])]] = .05
     # A buried foot takes the light of the place where it leaves the ground, or the dark would creep up the whole wall.
-    soil = np.array([max(0., ground.height(x + site.x, z + site.z) - SEA) for x, _, z in P])
+    soil = np.array([max(0., ground.height(x + site.x, z + site.z) - SEA) for x, _, z in P]) if site.buried else np.full(len(P), -9.)
     Q = P.copy()
     Q[:, 1] = np.maximum(P[:, 1], np.minimum(soil + .3, hi[1]))
     sky, lux = np.zeros(len(P)), np.zeros(len(P))

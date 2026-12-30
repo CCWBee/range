@@ -4,6 +4,8 @@ import math
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 
+import regent_tunnel
+
 from landmarks.kit import ALL, MOST, NEAR, Site
 from landmarks.sites._east_shared import AWAY, densify, floor, heights, plain_wall, simpler, thrift
 from shapes import clockwise, offset_loop
@@ -80,15 +82,20 @@ def build():
     low = lambda x, z: min(s.land(x, z)[0] - 1.5, 43.)
 
     def bank(x, z):
+        # Kept out of the cuttings of the tunnel, by the width of its widest triangles.
+        if min(p.distance(Point(x + s.x, z + s.z)) for p in regent_tunnel.slots) < 9:
+            return -40., 0
         x, z = x + .5 * (round(x / 6.) * 6. - x), z + .5 * (round(z / 5.) * 5. - z)
         d = main.distance(Point(x, z))
         return (ROCK - .35 * min(d, 2.5) - 1.2 * max(0, d - 2.5), min(1., .3 + d / 7)) if d else (ROCK - 2, 0)
+    # What still dips into a mouth or the bore behind it is left out.
+    clear = lambda p: any(p[:, 1].min() < up and Polygon(p[:, [0, 2]] + (s.x, s.z)).intersects(q) for up, q in regent_tunnel.mouths)
     x0, z0, x1, z1 = main.buffer(17).bounds
     # Scrub holds on the ledges; the glacis at the south end is grass from the wall down.
     green = lambda x, z, up, y: along(x, z)[0] > 92 or up > (.78 if along(x, z)[1] > 0 else .6)
     k = len(s.parts)
-    heights(s, bank, (x0, z0, x1, z1), 5.4, 1.1, 5, green, levels=NEAR)
-    heights(s, bank, (x0, z0, x1, z1), 11., .8, 5, green, levels=AWAY)
+    heights(s, bank, (x0, z0, x1, z1), 5.4, 1.1, 5, green, levels=NEAR, clear=clear)
+    heights(s, bank, (x0, z0, x1, z1), 11., .8, 5, green, levels=AWAY, clear=clear)
     bare = [p for p in s.parts[k:] if p['crease'] == 28]
     with s.only(NEAR):
         plain_wall(s, GRANITE, densify(simpler(ring, .7), 14, True), low, COPING, 1.6, 'coping', 1.1, (.5, 1.))

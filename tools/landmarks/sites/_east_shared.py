@@ -38,9 +38,10 @@ def place(centre, turn, u, v):
     return centre[0] + u * c - v * s, centre[1] + u * s + v * c
 
 
-def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, levels=NEAR, surface='rock'):
+def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, levels=NEAR, surface='rock', clear=None):
     """A crag or a bank laid over the drawn ground: `shape(x, z)` is its height, and only what stands above the ground is kept.
-    `turf(x, z, slope, height)` says where grass lies on it. Its rim is carried under the ground."""
+    `turf(x, z, slope, height)` says where grass lies on it. Its rim is carried under the ground.
+    `clear(corners)` says that a face stands where nothing may."""
     x0, z0, x1, z1 = bounds
     nx, nz = int((x1 - x0) / step) + 2, int((z1 - z0) / step) + 2
     X, Z = np.meshgrid(x0 + np.arange(nx) * step, z0 + np.arange(nz) * step, indexing='ij')
@@ -66,6 +67,8 @@ def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, le
             two = [(a, b, c), (a, c, d)] if abs(Y[i, j] - Y[i + 1, j + 1]) < abs(Y[i, j + 1] - Y[i + 1, j]) else [(a, b, d), (b, c, d)]
             for f in two:
                 p = np.array([(X.flat[k], Y.flat[k], Z.flat[k]) for k in f])
+                if clear and clear(p):
+                    continue
                 n = np.cross(p[1] - p[0], p[2] - p[0])
                 m = p.mean(0)
                 F['turf' if turf and turf(m[0], m[2], n[1] / np.linalg.norm(n), m[1]) else 'rock'].append(f)
