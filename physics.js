@@ -205,6 +205,9 @@ export function restPose(spec) {
 // With the gear retracted a leg's "wheel" point sits on the fuselage underside (`belly`); a contact
 // there is a crash ('gear'), so the belly touching the ground is caught by the same code path.
 const TRAVEL = 0.35;
+// What a touchdown may be before it loses the aircraft: the sink in m/s, the bank and the nose down in radians, and the speed over
+// ground that is not paved, which is more for an aircraft that is already down and running off the end.
+const TOUCHDOWN = { sink: 6.5, bank: 18 * Math.PI / 180, nose: -7 * Math.PI / 180, rough: 25, overrun: 40 };
 
 function groundAt(x, z) {
   return onPavement(x, z) ? 0 : terrainHeight(x, z);
@@ -424,11 +427,11 @@ export class Flight {
         touchdown = true;
         this.impact = Math.abs(vel.y);
         if (gp < 0.9) this.crash('gear');
-        else if (vel.y < -5.5) this.crash('impact');
-        else if (Math.abs(bank) > 15 * Math.PI / 180 || pitchAttitude < -6 * Math.PI / 180) this.crash('attitude');
+        else if (vel.y < -TOUCHDOWN.sink) this.crash('impact');
+        else if (Math.abs(bank) > TOUCHDOWN.bank || pitchAttitude < TOUCHDOWN.nose) this.crash('attitude');
       }
       if (pen >= TRAVEL && closing > 3) this.crash('impact');
-      if (!pavement && groundSpeed > 25) this.crash('terrain');
+      if (!pavement && groundSpeed > (this.landed ? TOUCHDOWN.overrun : TOUCHDOWN.rough)) this.crash('terrain');
       if (this.crashed) return;
       const k = mount.k, share = mount.share * mass;
       let fz = k * pen + 2 * 0.7 * Math.sqrt(k * share) * closing;
