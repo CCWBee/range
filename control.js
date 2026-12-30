@@ -159,6 +159,18 @@ export class Instructor {
     ask.climb = lerp(ask.climb, Math.max(path, flare) + .12 * ask.climb * (1 - low), this.descent);
   }
 
+  // Over the runway with the wheels down and the lever closed, an aim left near the horizon means landing: held level there, the
+  // aircraft floats until the runway is gone. It sinks as gently as in a flare. An aim above that, or any power, holds it off, and one that
+  // comes down faster is pulled out as before.
+  settle(flight, t, V, vhat) {
+    if (flight.gearPosition < .9 || flight.throttle > .02 || flight.airborneTime < 12) return;
+    const p = flight.position, height = p.y - restPose(flight.spec).height;
+    if (height > 16 || p.z > RUNWAY.south + 60 || p.z < RUNWAY.north || Math.abs(p.x - RUNWAY.x) > 40) return;
+    const above = Math.asin(clamp(t.y, -1, 1)), sink = -Math.asin(clamp((.6 + .16 * Math.max(0, height)) / V, 0, .5)); if (above <= sink) return;
+    const share = (1 - smoothstep(height, 11, 16)) * (1 - smoothstep(above, 2.5 * DEG, 5 * DEG)) * smoothstep(Math.asin(clamp(vhat.y, -1, 1)) - sink, -1.5 * DEG, 0), flat = Math.max(Math.hypot(t.x, t.z), 1e-6), to = lerp(above, sink, share);
+    t.set(t.x / flat * Math.cos(to), Math.sin(to), t.z / flat * Math.cos(to));
+  }
+
   // A mouse's aim `t`, `ex` radians to the side and `by` above the canopy's floor. Leaves the rates in `ask` and their share in `righting`.
   rightMouse(dt, allowed, t, vhat, up, V, phi, phiDes, ex, by, qSmall) {
     // Upside down by a roll, with the aim near the horizon ahead: the right way up first, by the shorter way, and then to the
@@ -207,6 +219,7 @@ export class Instructor {
       if (t.lengthSq() < 1e-6) t = frame.vhat.clone();
       t.normalize();
     }
+    if (!flight.onGround && aim?.direction?.lean === undefined) this.settle(flight, t, V, frame.vhat);
     const tx = t.dot(frame.x), ty = t.dot(frame.y), tz = t.dot(frame.z);
     // Azimuth is measured horizontally, between where the aircraft is going and where the cursor
     // points, and elevation as the difference of the two path angles. Taking both inside the

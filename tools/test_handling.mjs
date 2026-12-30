@@ -158,9 +158,9 @@ check('whoever lost the last landing is told of the wheels and the last kilometr
 });
 
 const LANDINGS = 60;
-check('a person lands it by tilt nine times in ten, and by mouse no less than before', (expect) => {
-  const out = {}, before = { typhoon: .5, wyvern: .97 };
-  for (const airframe of ['typhoon', 'wyvern']) for (const mouse of [false, true]) { const { landed, ends } = tally(game, { airframe, mouse }, LANDINGS); out[`${airframe} ${mouse ? 'mouse' : 'tilt'}`] = ends; expect(landed >= (mouse ? before[airframe] : .9), shown({ airframe, mouse, landed: r1(landed * 100), ends })); }
+check('a person lands it by tilt nine times in ten, and by mouse as well', (expect) => {
+  const out = {};
+  for (const airframe of ['typhoon', 'wyvern']) for (const mouse of [false, true]) { const { landed, ends } = tally(game, { airframe, mouse }, LANDINGS); out[`${airframe} ${mouse ? 'mouse' : 'tilt'}`] = ends; expect(landed >= .9, shown({ airframe, mouse, landed: r1(landed * 100), ends })); }
   return out;
 });
 check('flown into the runway nose down, banked or with the wheels up it is still lost, and a go-around wins at once', (expect) => {
@@ -219,6 +219,18 @@ check('the same hand flies the same at 60, 120 and 144 frames, through the layer
   const quiet = { update() {}, step() {} }, fly = (hz) => { const f = airborne(), layer = phoneLayer(game, .8), aim = { active: true, direction: V3(0, 0, -1) }, ins = new Instructor(), sim = new Sim(), frames = [];
     for (let i = 0; i < hz * 24; i++) { const t = i / hz; layer.hold(t < 11 ? 0 : t < 16 ? 35 : 0, t < 11 ? 30 : 4); if (i % (hz / 12) === 0) frames.push(f.position.clone()); sim.advance(1 / hz, { flight: f, instructor: ins, engagement: quiet, effects: quiet, aim, steer: (step) => { layer.steer(step, f); aim.direction = layer.input.worldAim; }, commands: () => ({}), firing: () => false }); } return frames; };
   const by = [120, 60, 144].map(fly), gap = (a, b) => Math.max(...a.map((p, i) => p.distanceTo(b[i]))); const out = { 60: gap(by[0], by[1]), 144: gap(by[0], by[2]) }; expect(out[60] < .01 && out[144] < 3, shown(out)); expect(Math.max(...by[0].map((p) => p.y)) > 1500, 'it goes up'); return { 60: out[60], 144: r1(out[144]) };
+});
+
+// Ten metres up over the near end, wheels down and the lever closed, the mouse on the horizon: down it comes, and gently. Aimed up, or with power on, it stays up.
+check('a mouse left on the horizon over the runway lands, and one that asks to stay up does', (expect) => {
+  const { Flight, Instructor, AIRPORT, THREE } = game, out = {};
+  for (const airframe of ['typhoon', 'wyvern']) for (const [name, up, lever] of [['horizon', 0, 0], ['up', 7, 0], ['power', 0, .75]]) {
+    const f = new Flight(), ins = new Instructor(), aim = { active: true, direction: new THREE.Vector3(0, Math.sin(up * Math.PI / 180), -Math.cos(up * Math.PI / 180)) }; f.airframe = airframe; f.reset(); const V = f.stallSpeed * 1.35;
+    f.position.set(AIRPORT.centre[0], 12, -400); f.velocity.set(0, -1, -V); f.attitude.setFromEuler(new THREE.Euler(.1, 0, 0, 'YXZ')); f.gear = true; f.gearPosition = 1; f.onGround = f.grounded = false; f.airborneTime = 60; f.ias = V; f.throttle = f.spool = lever;
+    let t = 0; for (; t < 9 && !f.onGround && !f.crashed; t += 1 / 120) f.step(1 / 120, ins.update(1 / 120, f, aim, {})); out[`${airframe} ${name}`] = f.onGround ? `down in ${t.toFixed(1)} s at ${f.impact.toFixed(1)}` : 'up';
+    expect(!f.crashed && f.onGround === (name === 'horizon') && (!f.onGround || f.impact < 2.5), shown({ airframe, name, down: f.onGround, t: r1(t), sink: r1(f.impact), y: r1(f.position.y), end: f.crashReason }));
+  }
+  return out;
 });
 
 if (failures.length) { console.error(`${failures.length} failed: ${failures.join('; ')}`); process.exit(1); }
