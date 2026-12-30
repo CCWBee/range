@@ -699,6 +699,28 @@ body.touch #endTour{top:calc(6px + var(--in-top));right:calc(var(--inset-right) 
 #detailSwitch .switchLegend:first-child{min-width:0;padding-left:0}
 body.touch #detailSwitch{display:none}
 body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
+/* ---- a game controller. `pad` while one is in the hand, `padfly` while it has the aircraft. */
+#help #padList,#intro #introPad,body.pad #keyList,body.pad #intro #introKeys,body.pad #intro #introTouch{display:none}
+body.pad #help #padList{display:grid}
+body.pad #intro #introPad{display:block}
+body.padfly #reticle{display:none}
+/* A line under PAUSED moves the buttons down, and the setting with them. */
+body:has(#status small) #settings{margin-top:24px}
+body.pad button:focus,body.pad input:focus{outline:2px solid var(--focus);outline-offset:5px}
+body.pad #status kbd{display:none}
+/* The phone's caps stay, stepped back, each naming the button that does its work. */
+body.pad.touch #quadrant,body.pad.touch #touchWeapons{opacity:.55}
+.key .padName,.key .padWatch{display:none;position:absolute;top:4px;left:0;right:0;font-size:9px;font-weight:500;letter-spacing:.14em;line-height:1;pointer-events:none}
+body.pad .key .padName,body.pad .key.watch .padWatch{display:block}
+body.pad .key.watch .padName{display:none}
+/* A PlayStation pad's face buttons, drawn in the line they are named in. */
+.shape{display:inline-block;width:1em;height:1em;vertical-align:-.13em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+/* The sheet on a phone: the controller's only, in two columns across the middle of the screen. */
+body.touch.pad #help:not(.hidden){display:block;pointer-events:auto;z-index:2;box-sizing:border-box;left:50%;right:auto;transform:translateX(-50%);
+ top:calc(8px + var(--in-top));width:min(620px,calc(var(--w) - 24px));max-height:calc(var(--h) - 16px - var(--in-top) - var(--in-bottom));padding:14px 18px;text-shadow:none}
+body.touch.pad #padList{grid-template-columns:auto 1fr auto 1fr;gap:4px 12px}
+body.touch.pad #helpCredits{display:none}
+body.touch.pad:has(#help:not(.hidden)) :is(#status,#settings,#touchTop,#brand){visibility:hidden}
 </style></head>
 <body data-watch>
 <script>/* An offer to install would stand over the flight; the browser's own menu still has it. */addEventListener('beforeinstallprompt',(e)=>e.preventDefault())</script>
@@ -706,7 +728,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
 <img id="cover" src="rebuild/game/loading.webp" alt="" aria-hidden="true">
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingLine"><span id="loadingStage">Loading</span><span id="loadingPart" aria-hidden="true">0%</span></span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small><a id="credits" href="rebuild/game/credits.html" target="_blank" rel="noopener">CREDITS</a></div>
+<div id="intro"><h1>RANGE</h1><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingLine"><span id="loadingStage">Loading</span><span id="loadingPart" aria-hidden="true">0%</span></span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small><small id="introPad">Left stick to fly</small><a id="credits" href="rebuild/game/credits.html" target="_blank" rel="noopener">CREDITS</a></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>
@@ -767,7 +789,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 </div>
 <div id="tour" class="hidden"><p id="tourName" aria-live="polite"></p><button type="button" id="endTour">END TOUR</button></div>
 <div id="help" class="hidden">
-<dl>
+<dl id="keyList">
 <dt>Mouse</dt><dd>Move the circle to steer</dd>
 <dt>Left mouse, Space</dt><dd id="gunHelp">27 mm cannon</dd>
 <dt>2 / 3</dt><dd id="bombHelp">Release Paveway</dd>
@@ -793,6 +815,22 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <dt>I / H</dt><dd>Show / hide controls</dd>
 <dt>P, Esc</dt><dd>Pause</dd>
 <dt>M</dt><dd>Sound on / off</dd>
+</dl>
+<dl id="padList">
+<dt>Left stick</dt><dd>Fly. Back is nose up</dd>
+<dt><span data-button="rb">RB</span> / <span data-button="lb">LB</span></dt><dd>Throttle up / down</dd>
+<dt><span data-button="lb">LB</span> at idle</dt><dd>Brakes</dd>
+<dt><span data-button="rt">RT</span></dt><dd id="padGun">27 mm cannon</dd>
+<dt><span data-button="x">X</span></dt><dd id="padBomb">Release Paveway</dd>
+<dt><span data-button="a">A</span></dt><dd id="padMissile">Missile seeker, then fire</dd>
+<dt>Hold <span data-button="b">B</span></dt><dd>Follow the last weapon you fired or dropped</dd>
+<dt><span data-button="up">D-pad up</span></dt><dd>Select target near aim</dd>
+<dt><span data-button="down">D-pad down</span></dt><dd>Landing gear</dd>
+<dt>Right stick</dt><dd>Look round</dd>
+<dt><span data-button="y">Y</span></dt><dd>Camera distance</dd>
+<dt>Hold <span data-button="lt">LT</span></dt><dd>Zoom</dd>
+<dt><span data-button="menu">Menu</span></dt><dd>Pause</dd>
+<dt><span data-button="view">View</span></dt><dd>Show / hide controls</dd>
 </dl><p id="helpCredits"><a href="rebuild/game/credits.html" target="_blank" rel="noopener">Credits</a></p></div>
 <div id="status" role="status"></div><div id="settings"><label for="sensitivity">SENSITIVITY</label><input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1"></div>
 <script>/* load-gauge: the one writer of #loading, and it only moves forwards. The bundle's data scripts

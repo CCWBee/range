@@ -18,6 +18,7 @@ import { Sim, STEP } from './sim.js';
 import { SPECS } from './airframes.js';
 import { bindSound } from './sound.js';
 import { Card } from './card.js';
+import { PadLink } from './pad.js';
 import { AIRPORT } from './airport.js';
 import { stage as screenStage } from './stage.js';
 
@@ -100,6 +101,14 @@ engagement.touch = !!touch;
 // A page whose caps and weapon list say to hold marks its body, and the line at the foot then leaves it out.
 engagement.watchSaid = document.body.dataset.watch !== undefined;
 if (touch) document.body.classList.add('touch');
+
+// A game controller, once one is touched: it flies, works the weapons and walks the menus.
+const pad = new PadLink({ input, touch, audio, hud, flight, instructor, game: {
+  running: () => running, touring: () => !!tour, lost: () => contextLost,
+  seeker: () => { if (armed()) flight.spec.rockets ? engagement.launchRocket(flight) : seekerPress(engagement, flight); },
+  bomb: () => { if (armed()) releaseBomb(engagement, effects, flight, aircraft, input.aimState); },
+  endTour: () => endTour(), repaint: () => setPauseUi(true),
+} });
 
 const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
 const munitionCamera = new MunitionCamera((x, z) => Math.max(openSurface(x, z), rooftops.height(x, z)), () => [...engagement.airTargets, ...effects.targets]);
@@ -220,6 +229,7 @@ function reset() {
   weaponCap.release();
   munitionCamera.reset();
   touch?.reset();
+  pad.reset();
   input.setPaused(false);
   hud.reset();
   hudTimer = .1;   // the readouts are written in the new sortie's first picture
@@ -237,7 +247,7 @@ function setPauseUi(paused) {
   if (contextLost) return; // the graphics message stays until the view is back
   if (hud.end) return; // the sortie's end screen stands, paused or not
   if (!paused || flight.crashed) { hud.setStatus(''); return; }
-  hud.setStatus(stopScreen('PAUSED', '', [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), CHANGE_AIRCRAFT]));
+  hud.setStatus(stopScreen('PAUSED', pad.said, [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), ...(pad.used ? [{ id: 'padSheet', label: 'CONTROLS' }] : []), CHANGE_AIRCRAFT]));
   $('resume')?.focus();
 }
 
@@ -290,7 +300,7 @@ function flyAgain() {
 }
 
 // The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
-const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), startTour, flyAgain, returnMenu: returnToMenu };
+const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), startTour, flyAgain, returnMenu: returnToMenu, padSheet: () => hud.toggleHelp() };
 $('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
 // A browser makes no click of a tap while another finger is down, and the thumb that follows a weapon stays on its cap. The
 // tap is taken here instead, and no click comes after it to land on whatever the next screen has in that place.
@@ -325,6 +335,7 @@ function returnToMenu() {
   input.running = false;
   input.exitLock();
   input.virtualLock = false;
+  input.padLock = false;
   input.keys.clear();
   input.gunHeld = false;
   input.touchLook = false;
@@ -481,7 +492,8 @@ if (touch) {
   window.addEventListener('blur', () => weaponCap.release());
   touch.on('pause', () => { if (running) input.setPaused(true); });
   touch.on('resume', () => { input.setPaused(false); audio.start(); });
-  touch.on('notice', (text) => engagement.message(text));
+  // A sortie begun from a controller asks for no tilt, and needs none said to be missing.
+  touch.on('notice', (text) => { if (!pad.used) engagement.message(text); });
   // Once the sortie is over only the end screen's buttons answer; true tells the layer the tap is spent.
   touch.on('tap', () => contextLost || !!hud.end || flight.crashed);
 }
@@ -515,19 +527,20 @@ screenStage.onchange = () => { if (fitted !== pictureSize()) resized(); };
 function frame(dt, stepSim, rest = false) {
   if (tour) { tourFrame(dt); return; }
   if (touch) touch.update(dt, flight);
-  const aim = input.aim(camera);
-  const steer = (step) => { touch.steer(step, flight); if (aim.active) aim.direction = input.worldAim; };
+  const aim = input.aim(camera), flown = pad.flying;
+  // The controller flies in the place of the tilt and the keys; the tilt, taking over again, eases in from where it left off.
+  const steer = flown ? (step) => pad.steer(step) : (step) => { touch.steer(step, flight); pad.ease(step); if (aim.active) aim.direction = input.worldAim; };
   if (stepSim) {
     instructor.mode = 'assist';
     sim.advance(dt, {
       flight, instructor, engagement, effects, aim,
-      steer: touch?.active ? steer : null,
-      commands: () => input.devCamera ? {} : touch?.active ? touch.commands(flight) : input.commands(flight),
+      steer: flown || touch?.active ? steer : null,
+      commands: () => input.devCamera ? {} : flown ? pad.commands() : touch?.active ? touch.commands(flight) : input.commands(flight),
       firing: () => !input.devCamera && !input.released && input.gunFiring(),
-      after: touch?.active ? () => autoGear(flight) : null,
+      after: flown || touch?.active ? () => { if (touch?.active && !pad.manualGear) autoGear(flight); if (flown) pad.sighted(); } : null,
     });
     audio.update(flight, false);
-  } else if (touch?.active) steer(dt);
+  } else if (touch?.active && !flown) steer(dt);
   elapsed += dt;
 
   // Everything below draws, from where things are at this moment between two steps.
@@ -542,7 +555,7 @@ function drawFrame(dt, stepSim, aim, rest) {
   // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
   const heldCap = weaponCap.update(dt) && !input.paused;
   munitionCamera.update(camera, heldCap ? weaponCap.weapon : effects.lastMunition,
-    input.keys.has('KeyU') || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed, input.paused || contextLost);
+    input.keys.has('KeyU') || input.watchHeld || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed, input.paused || contextLost);
   // The view has come back with the key still down: the mouse flies the aircraft again.
   input.weaponViewOver = munitionCamera.over;
   if (input.devCamera) {
@@ -616,6 +629,7 @@ function tick(now, given = 0) {
   frameTimes.push(raw * 1000);
   if (frameTimes.length > 900) frameTimes.shift();
   const dt = given ? Math.min(given, 0.1) : Math.min(raw, 0.06);
+  pad.frame(dt);
   // The simulation runs only while the pointer is locked to the canvas, which is what makes the
   // pause state and the lock state impossible to disagree, or while an end screen has the cursor.
   const stepSim = running && !input.paused && (input.locked || input.released) && !contextLost, moving = stepSim || !!tour;
@@ -645,7 +659,7 @@ function tick(now, given = 0) {
       hud.setFps(`${Math.round(1000 / mean)} FPS`);
     } else hud.setFps('');
   }
-  canvas.classList.toggle('unlocked', !input.locked);
+  canvas.classList.toggle('unlocked', !input.locked || input.clickWanted);
 }
 
 // ------------------------------------------------------------------------------- staging

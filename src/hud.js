@@ -313,7 +313,7 @@ export class Hud {
     if (options.paused) {
       // The status block already says how to resume, as it does on touch.
       hint = '';
-    } else if (!input.locked && !input.stopScreen) {
+    } else if ((!input.locked || input.clickWanted) && !input.stopScreen) {
       hint = 'Click the view to take the controls. The aircraft flies towards the circle.';
     } else if (flight.crashed) {
       // The status block already says it; one instruction in one place, as on touch.
@@ -361,7 +361,8 @@ export class Hud {
       voice = 'warning';
     }
     if (this.el.hint.className !== voice) this.el.hint.className = voice;
-    setText(this.el.hint, hint);
+    // While a controller is in the hand, `words` writes the line: what names a key or the phone is put in its terms (src/pad.js).
+    if (this.words && hint) this.words(this.el.hint, hint); else setText(this.el.hint, hint);
   }
 
   updateMarkers(flight, camera, input, effects, detachedView = false) {
@@ -552,7 +553,8 @@ export class Hud {
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
     setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*stage.height/2);
     const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
-    setText(el.weaponState,s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY');
+    const state=s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY';
+    if(this.words)this.words(el.weaponState,state);else setText(el.weaponState,state);
     el.weaponState.classList.toggle('locked',s.locked);
     setText(el.laserState,'');
     this.updateWatch(flight,input,e.effects.lastMunition,munition);

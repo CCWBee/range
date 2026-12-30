@@ -507,6 +507,7 @@ await import('./test_shore.mjs');
 await import('./test_bays.mjs');
 await import('./test_gun.mjs');
 await import('./test_input.mjs');
+await import('./test_pad.mjs');
 await import('./test_hud.mjs');
 await import('./test_card.mjs');
 await import('./test_shader_inject.mjs');

@@ -42,6 +42,12 @@ thesis, tokens and the primitive registry.
   import map puts `rebuild/game/view.js` in the place of `src/view.js`. The members, and who owns which file, are in `rebuild/picture/PLAN.md`, "The game in this picture".
   `rebuild/game/settings.js` holds that page's settings: how far the aircraft answers the hand (`input.sensitivity`, 1 on the published page) and the level.
   `rebuild/picture/picture.js` is the picture with no page in it; `rebuild/picture/main.js` is the page with the fixed poses.
+- `src/pad.js`: a game controller (`docs/specs/2026-12-30-controller.md`, `docs/notes/controller.md`). Its mapping is pure; `PadLink` is the only part that touches the page and the shell gives it a few hooks.
+  The stick reaches the instructor as the keyboard's demands and an aim (`StickFlight`), `control.js` untouched. The last thing touched has the aircraft. The page's `#padList` is its controls sheet, and `padWords` rewrites any hint or notice
+  that names a key or the phone, so a new line of that kind goes in its table (`tools/test_pad.mjs` lists the lines it holds).
+  A button's name is read from the controller's `id` (`buttonNames`). A PlayStation pad's four shapes are characters of their own that only `markup` draws, so a line that may name a button is written with `hud.words(el, text)`, never `textContent`.
+  `padInUse()` gives the Gamepad in use, or null.
+  A stick is read from where it rests (`Reading.meet` and `settle`), the controller in use keeps the aircraft until another has a new press (`PadLink.pick`), and after the mouse takes over with no pointer lock `input.clickWanted` shows the cursor and the click line.
 - `src/pace.js`: a phone's even thirty draws a second and the drawing size that follows the work. Only a view with `paced` uses it, which is the
   rebuilt picture's phone level; the published game keeps `src/quality.js`. `?size=1.5` holds a size, `?pace=off` draws on every refresh.
 - The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
@@ -161,6 +167,8 @@ no pill labels, no decorative dots, no emoji icons.
   shows each check failing on a spoiled copy; `--rebuild` checks that a build repeats byte for byte.
   `python tools/typhoon_sheet.py --set all --out out/typhoon` draws the preview sheets offscreen; `--before DIR` adds a
   sheet against an earlier build, `--plain` leaves the national markings off.
+- A controller: `node tools/test_pad.mjs` (chained) holds the mapping and flies the stick on both aircraft, a whole sortie among it. `node tools/qa_pad.mjs --out DIR [--tier phone] [--over DIR]` (oracle, no build needed) pretends
+  `navigator.getGamepads` in the rebuilt page on both levels: every button, the menus, taking over and giving back, and going away. It waits on frames drawn, not on the clock, so a slow machine passes. Only the owner's controller can show a phone.
 - Render cost and before/after pixels: `node tools/qa_render_counts.mjs --out DIR [--tier desktop|mobile]
   [--poses coast,landing,...] [--stress]`, then `--compare DIRA DIRB`. It reports whole-frame triangles and
   draw calls (`renderer.info`, both shadow passes included) and stores the framebuffer, so `--compare` counts
@@ -536,3 +544,10 @@ no pill labels, no decorative dots, no emoji icons.
   two events time it (`held` in `releaseWeapon`). A browser check gives its touches a `timestamp`, or a slow machine reads them as holds. The check is the late tap in `tools/qa_buttons.mjs`.
 - A weapon that goes while its cap was not the one touched: a press on one cap ran what was still owed to the other. Each cap's press is owed to its own finger and settled when that finger lifts
   (`WeaponCap` in `src/camera.js`); nothing runs it on another cap's account. The checks are the two-finger ones in `tools/qa_buttons.mjs --parts fingers`.
+- A stick let go that leaves the aircraft on its back, or diving into the ground: an aim at the angle it was left at, asked for while still banked, makes the instructor pull before it has rolled. `StickFlight.steer` in `src/pad.js` asks for no pull past
+  60 degrees of bank. The check in `tools/test_pad.mjs` reads the aim it gives at each bank, and flies it. How the other rule fares depends on `control.js`, so no check measures it.
+- A controller that takes the game with nobody touching it, or an aircraft that never comes upright with the stick let go: a worn stick rests off the middle, so "moved" and the demand are both judged from where it rests, not from nought.
+  No button answering at all: one controller listed twice by the browser, so nothing may change which is in use on a button merely held. A controller going after the mouse has taken over froze the game with no pause screen, because the sim was running on its hold.
+  The checks are in `tools/test_pad.mjs` and the second page of each level in `tools/qa_pad.mjs`.
+- Phone pictures upside down from one test machine and upright from another: it has an orientation sensor of its own, and the held picture follows it. `tools/qa_pad.mjs` swallows the browser's own sensor events before the page sees them.
+- Both the keys' words and the controller's on one screen, with no controller there: `#help dl` and `#intro small` outrank a bare id, so what hides `#padList` and `#introPad` names its parent too. The check is in `tools/qa_pad.mjs`, which reads what is on the screen and not only the page's classes.
