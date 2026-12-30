@@ -1,5 +1,7 @@
 # STATE
 
+**Second play round (30 December, night):** he played the copy (tunnel and feel liked; he could not land). Four builds are under way from `5c942cf`: `feat/ground`, `feat/strike`, `feat/tour-orbits`, `feat/breakwater-root`, each with its spec in `docs/specs/2026-12-30-*.md`; script `range/out/2026-12-30-round/build2.js`. This branch stays as he played it and can go live alone on his yes.
+
 ## Where it stands
 
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
