@@ -472,7 +472,8 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       // L is a switch, so it is only asked for while the laser is off; the follow tip is told once a flight.
       const said = ['PAVEWAY AWAY'];
       if (!e.touch && !e.laser.active) said.push('PRESS L FOR THE LASER');
-      if (!this.followTold) said.push(e.followHint());
+      const follow = this.followTold ? '' : e.followHint();
+      if (follow) said.push(follow);
       this.followTold = true;
       e.message(said.join(' · '));
     }

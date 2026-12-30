@@ -322,6 +322,51 @@ check('on the phone, holding the cap follows and holds, and letting go returns',
   cap.release(); assert(!frame(), 'let go, the view returns at once');
 });
 
+check('a cap that offers a weapon in the air does nothing until the finger says which: held follows it, let go at once does the press', () => {
+  const w = world(), cap = new cameras.WeaponCap(), m = missileAt(w, w.mig, { back: 900 });
+  assert.equal(typeof cap.wait, 'function', 'a cap can wait before its press does anything');
+  const frame = () => { w.held = !!cap.update(1 / 60); w.weapon = cap.weapon; return w.frame(); };
+  let taps = 0; const tap = () => taps++;
+  cap.wait(m, 'seeker', tap); assert(!frame(), 'not at once');
+  cap.lift('seeker', true)?.(); assert.equal(taps, 1, 'a tap does the press'); assert(!frame());
+  cap.wait(m, 'seeker', tap); for (let i = 0; i < 20; i++) frame();
+  assert(w.on, 'held, it follows the weapon in the air'); cap.lift('seeker', true)?.(); assert.equal(taps, 1, 'and nothing is pressed'); assert(!frame());
+  cap.wait(m, 'seeker', tap); cap.lift('seeker', false)?.(); assert.equal(taps, 1, 'a finger the system takes back presses nothing');
+  cap.wait(m, 'seeker', tap); cap.lift('bomb', true)?.(); assert.equal(taps, 1, 'and another cap does not press it');
+  cap.start?.('seeker'); cap.press(m); assert.equal(cap.lift('seeker', true), null, 'a press that released a weapon has nothing left to do');
+  // Frames that come late while a finger is down count for more than the finger was there: the finger's own time decides.
+  cap.wait(m, 'seeker', tap); cap.update(.1); cap.update(.1); cap.lift('seeker', true, .06)?.(); assert.equal(taps, 2, 'a tap is a tap when the page is late with it');
+  cap.wait(m, 'seeker', tap); cap.update(1 / 60); cap.lift('seeker', true, .5)?.(); assert.equal(taps, 2, 'and a long press is not one, however few frames were drawn');
+});
+
+check('an offering cap gives a tap longer than a release takes the view, and the view is not taken while it could still be a tap', () => {
+  const w = world(), cap = new cameras.WeaponCap(), m = missileAt(w, w.mig, { back: 900 });
+  const frames = (n) => { for (let i = 0; i < n; i++) { w.held = !!cap.update(1 / 60); w.weapon = cap.weapon; w.frame(); } };
+  let taps = 0; const tap = () => taps++;
+  cap.wait(m, 'seeker', tap); frames(15); assert(!w.on, 'at a quarter of a second it has not taken the view');
+  cap.lift('seeker', true, .26)?.(); assert.equal(taps, 1, 'and lifted then, it presses'); frames(1); assert(!w.on);
+  cap.wait(m, 'seeker', tap); frames(20); assert(w.on, 'at a third of a second it has');
+  cap.lift('seeker', true, .33)?.(); assert.equal(taps, 1, 'and lifting presses nothing'); frames(1);
+});
+
+check('a second cap does not press for a finger still on the first: each is judged when its own finger leaves', () => {
+  const w = world(), cap = new cameras.WeaponCap(), m = missileAt(w, w.mig, { back: 900 });
+  assert.equal(typeof cap.start, 'function', 'a cap says when a finger lands on it');
+  let bombs = 0, missiles = 0;
+  const offered = (name) => { cap.start(name); cap.wait(m, name, () => (name === 'bomb' ? bombs++ : missiles++)); };
+  const off = (name, held) => cap.lift(name, true, held)?.();
+  // Held well past a tap, and the other cap tapped.
+  offered('bomb'); for (let i = 0; i < 60; i++) cap.update(1 / 60); offered('seeker'); off('seeker', .06); off('bomb', 1.2); assert.deepEqual([bombs, missiles], [0, 1]);
+  // The other cap lands early, and the first finger then stays.
+  offered('bomb'); offered('seeker'); off('seeker', .06); off('bomb', 1); assert.deepEqual([bombs, missiles], [0, 2]);
+  // Two quick taps that overlap are both taps.
+  offered('bomb'); offered('seeker'); off('bomb', .12); off('seeker', .08); assert.deepEqual([bombs, missiles], [1, 3]);
+  // A press that releases, landing over a quick tap, leaves it owed.
+  offered('bomb'); cap.start('seeker'); cap.press(m); off('bomb', .1); off('seeker', .05); assert.deepEqual([bombs, missiles], [2, 3]);
+  // Leaving the page drops everything.
+  offered('bomb'); cap.release(); off('bomb', .05); assert.equal(bombs, 2);
+});
+
 check('buildings: the view stays above the roofs it passes and sees over what stands in the way', () => {
   const block = new THREE.BoxGeometry(40, 60, 40); block.translate(0, 30, 0); block.computeBoundingBox();
   const library = { manifest: { assets: { settlement_0_0: 1, mobile_settlement_0_0: 1, tree: 1 } }, bounds: () => block.boundingBox, parts: () => [{ geometry: block }] };

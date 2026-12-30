@@ -61,7 +61,9 @@ transparency to .88 and .80, with the blur off and the grain kept.
 - Lit `#bdf6d4` over an `rgba(74,214,132,.95)` fringe and an `rgba(53,196,106,.50)` bloom, with an
   `rgba(53,196,106,.10)` wash on the cap behind it: a system that is live and powered. It is applied
   to the glyphs of a legend and never to a dot, and only to the gun while it is
-  firing, the seeker while it is powered, and the reheat band while the lever is past the gate. One
+  firing, the seeker while it is powered, the reheat band while the lever is past the gate and, on the
+  rebuilt page, a weapon cap (on the desktop the legend beside its readout) while its weapon is in the
+  air (on the seeker's cap the `HOLD` under its state, and the state above it goes back to the ink when the seeker is off). One
   fill takes it, and one only: the throttle fill above the idle gate lights with the reheat hatch,
   ruled on 10 September, because the lever covers about eleven of the hatch's seventeen pixels at the
   top stop and the fill is then the only cue that the reheat is lit.
@@ -99,7 +101,11 @@ transparency to .88 and .80, with the blur off and the grain kept.
 
 - No decorative motion. The stall warning flashes at .7 s steps and is still under reduced motion.
   Every other movement on screen comes from the simulation, bar the load gauge's bar, which moves
-  only when the load does: no sweep, no spinner, nothing animated while a stage is running.
+  only when the load does: no sweep, no spinner, nothing animated while a stage is running. On the
+  rebuilt page two more, each saying something: the plain buttons' grounds fade over 1.5 s once the
+  aircraft is 100 m above the ground, and the ring round an offering cap fills as its hold takes
+  (.3 s on a cap already offering a weapon in the air, where anything shorter is a tap; .18 s on the
+  press that released it). With reduced motion both change at once.
 
 ## States
 
@@ -119,7 +125,10 @@ transparency to .88 and .80, with the blur off and the grain kept.
   for one fact. On touch it is a deliberate departure from the two paused and crashed rows of the
   spec's copy table.
 - Aircraft notices are capitals on both tiers and say what the tier can do: `HOLD U TO FOLLOW` on
-  a keyboard, `HOLD THE CAP TO FOLLOW` on the phone. A hint gives directions from the nose in words
+  a keyboard, `HOLD THE CAP TO FOLLOW` on the phone. The rebuilt page's notices leave that out, since
+  the control says it: `HOLD` over an eye on the cap (the seeker's cap keeps its state word, which
+  says what a tap does, with `HOLD` beside the eye under it), and `HOLD U` beside the weapon's readout with
+  the key drawn as a key. A hint gives directions from the nose in words
   and kilometres (`The range is 4 km ahead and to the left`), never a bearing the screen does not
   show. Air targets are named in capitals like every other label (`MIG-15`, `TU-95 BEAR`).
 
@@ -145,9 +154,9 @@ transparency to .88 and .80, with the blur off and the grain kept.
 | kill confirmation | `#killConfirmation` | top centre, white lettering over a slightly larger red outline; names air, ground or naval destruction for 2.4 seconds; queued once per target, paired with a short metallic cue through the existing mute control |
 | status text | `#status` | paused, lost, landed, a graphics reset; its controls (RESUME, ISLAND TOUR, FLY AGAIN, CHANGE AIRCRAFT, RELOAD) are caps, `#status .key`, built by `stopScreen` in `src/hud.js`; the one the screen is for is larger and shows its key; on touch the stop veil is `#hud`'s own background colour, so it dims the render under the HUD's text and under everything `#touch` draws rather than over them |
 | island tour | `#tour` | the whole screen is one way out (tap, click, Escape or P); all else is hidden, the place's name comes and goes at the foot in the HUD's own lettering, and END TOUR is a `.key`; it stands above the pause screen until a frame after it ends, so that a second tap presses nothing |
-| plain text control | `#buttons button`, `#touch .text` | no border, no background |
+| plain text control | `#buttons button`, `#touch .text` | no border, no background; on the rebuilt page each stands on a ground, the `.key` material drawn behind the word, from ENTER until the aircraft is 100 m above the ground (`body.aloft`, set in `src/hud.js`), and again at the next sortie; the ground takes no room and the touch area is the button's own |
 | panel | `#quadrant` | touch only; a .72 film over a 14 px blur; radius 15 |
-| switch cap | `#touchWeapons .key`, `#start`, `#status .key`, `#error .key` | the caps are touch only; ENTER and the stop-screen and failure caps are the same `.key` material on both tiers; 62 x 62 on touch, radius 10, its own .52 film over an 8 px blur; a column of three, SEEKER, BOMB, GUN; legend line and numeral line; states resting, lit, locked, dim, reloading (the amber numeral), pressed |
+| switch cap | `#touchWeapons .key`, `#start`, `#status .key`, `#error .key` | the caps are touch only; ENTER and the stop-screen and failure caps are the same `.key` material on both tiers; 62 x 62 on touch, radius 10, its own .52 film over an 8 px blur; a column of three, SEEKER, BOMB, GUN; legend line and numeral line; states resting, lit, locked, dim, reloading (the amber numeral), pressed, and on the rebuilt page watch: lit, `HOLD` over an eye, the number kept, a ring that fills while it is held; a lock does not take it away (the cap keeps the lock colour, since the seeker finds its target again moments after a launch), a tap on it does what a press did and a hold follows the weapon in the air |
 | gate legend | `#quadrant .gate` | touch only; 8 px, etched on the panel beside the slot; monochrome, because the string is the signal and never a lit legend |
 | throttle quadrant | `#quadrant.panel` | touch only; a 26 px slot cut into a panel, with etched ticks, the MIL detent, the reheat hatch, the fill and a metal lever |
 | HUD halo | `#hud` text-shadow, `#markers` drop-shadow | both tiers; the tight dark halo every HUD text block and marker stroke stands on; no band, no box |

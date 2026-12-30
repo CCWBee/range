@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { Flight } from '../physics.js';
 import { ChaseCamera } from '../src/camera.js';
+import { JERSEY } from '../src/jersey.js';
 import { Hud } from '../src/hud.js';
 
 const V3 = (...v) => new THREE.Vector3(...v);
@@ -257,6 +258,39 @@ try {
   assert.deepEqual(rows('typhoon', {}), ['GUN 150', 'PAVEWAY 4', 'MISSILE 2']);
   assert.deepEqual(rows('wyvern', {}), ['GUN 400', 'TORPEDO 1', 'ROCKETS 16']);
   assert.deepEqual(rows('typhoon', { bombs: 0 }), ['GUN 150', 'PAVEWAY RELOAD 25 S', 'MISSILE 2']);
+  });
+  check('the buttons stand on their ground until the aircraft is well away, once a sortie', () => {
+  const hud = new Hud(), own = new Flight(), aloft = () => document.body.classList.contains('aloft'), floor = JERSEY.seaLevel;
+  const update = (set) => { Object.assign(own, set); hud.update(own, camera, input, instructor, effects, {}); };
+  const at = (height, set = {}) => { own.position.set(6000, floor + height, 9000); update(set); };
+  hud.reset(); assert(!aloft(), 'a sortie starts with them');
+  at(1.9, { onGround: true }); assert(!aloft(), 'on the ground');
+  at(60, { onGround: false }); assert(!aloft(), 'just off it');
+  at(200); assert(aloft(), 'well away, they go');
+  writes = []; at(200); assert(!writes.some((w) => w.startsWith('body')), 'and it is said once');
+  at(1.9, { onGround: true, landed: true }); assert(aloft(), 'they do not come back on landing');
+  hud.reset(); assert(!aloft(), 'the next sortie starts with them again');
+  at(300, { crashed: true, onGround: false }); assert(!aloft(), 'a wreck thrown up is not a climb');
+  });
+  check('beside the weapon a hold would follow stands the key, and nowhere else', () => {
+  document.body.dataset.watch = '';
+  try {
+    const hud = new Hud(), own = new Flight(), text = (id) => document.getElementById(id).text;
+    own.reset(); hud.update(own, camera, input, instructor, effects, {});
+    assert.deepEqual(['gunRow', 'bombRow', 'missileRow'].map(text), ['GUN 150', 'PAVEWAY 4', 'MISSILE 2'], 'each weapon has a row of its own');
+    const shown = () => ['bombWatch', 'missileWatch'].filter((id) => !document.getElementById(id).hidden);
+    const held = (id) => document.getElementById(id).classList.contains('held');
+    const bomb = { guided: true, mesh: { parent: {} } }, missile = { mesh: { parent: {} } };
+    const look = (last, followed = null) => { effects.lastMunition = last; writes = []; hud.updateEngagement(flight, camera, input, engagement, !!followed, followed); return writes.filter((w) => /Watch/.test(w)); };
+    look(null); assert.deepEqual(shown(), [], 'nothing in the air');
+    look(bomb); assert.deepEqual(shown(), ['bombWatch']); assert(!held('bombWatch'));
+    assert.deepEqual(look(bomb), [], 'and nothing is written while nothing changes');
+    look(missile); assert.deepEqual(shown(), ['missileWatch'], 'the last one released');
+    look(missile, missile); assert(held('missileWatch'), 'held, it says so');
+    missile.expired = true; look(missile, missile); assert.deepEqual(shown(), ['missileWatch'], 'through the hold on its hit');
+    look(missile); assert.deepEqual(shown(), [], 'and it is gone with the hold');
+    Object.assign(flight, { crashed: true }); look(bomb); assert.deepEqual(shown(), [], 'a wreck has the view'); flight.crashed = false;
+  } finally { delete document.body.dataset.watch; delete effects.lastMunition; }
   });
   if (failures.length) throw failures[0];
 } finally {
