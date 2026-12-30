@@ -11,11 +11,12 @@ from numba import njit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n2, fbm2
 from picture_bays import sst
+import regent_tunnel
 
 SEA = -82.6
 # x0, z0, x1, z1. The finer tiles that go with them are FINE.
 BOXES = dict(corbiere=(1880, 2180, 2560, 2960), breakwater=(-560, -13060, 560, -12180), archirondel=(820, -12010, 1122, -11600),
-             orgueil=(2040, -12010, 2480, -11560), elizabeth=(3180, -5420, 4320, -4640), aubin=(2300, -3140, 2670, -2740), regent=(2980, -6530, 3390, -6160), rocco=(540, 1290, 690, 1480), portelet=(3470, -2020, 4290, -1290))
+             orgueil=(2040, -12010, 2480, -11560), elizabeth=(3180, -5420, 4320, -4640), aubin=(2300, -3140, 2670, -2740), regent=(2980, -6530, 3390, -6110), rocco=(540, 1290, 690, 1480), portelet=(3470, -2020, 4290, -1290))
 # Crags and narrow banks need squares of five metres, where the land about them is drawn in squares of ten.
 FINE = [(905, -11800, 1000, -11690), (2130, -11930, 2400, -11640), (3520, -5000, 3600, -4925), (3770, -5070, 3840, -5015)]
 UPPER = [(3573, -4992), (3580, -4971), (3588, -4967), (3581, -4954), (3576, -4943), (3579, -4934), (3553, -4932), (3554, -4941), (3538, -4961), (3535, -4973), (3538, -4984), (3546, -4995), (3567, -4992)]
@@ -159,7 +160,9 @@ def regent(x, z, y, sd, rk):
     """The hill as the fort's builders left it: level under the walls, and cut away steeply round them, bare to the town."""
     ring = line('Fort Regent'); d = away(x, z, ring); n = blocks(x, z, 15, 681); tail = sst(-6418, -6434, z) * (1 - sst(3104, 3116, x)); top = 49.8 - 6 * tail
     y = np.where(d < 0, mix(y, top, sst(-1, -5, d)), y); up = top - 1.25 * np.maximum(0, d) + 2.2 * n * sst(0, 5, d); on = (d < 30) & (up > y); y = np.where(on, up, y); town = np.clip(sst(-6262, -6300, z - .9 * (3240 - x)) + sst(3200, 3160, x), 0, 1)
-    cut = on & (d > 0); return y, np.where(cut & (town > .5), 14., sd), np.where(cut, BARE * town, rk)
+    cut = on & (d > 0); return regent_tunnel.cut(x, z, y, SLOT), np.where(cut & (town > .5), 14., sd), np.where(cut, BARE * town, rk)
+# Whether a point counts as in the tunnel's cuttings: by where it is, or as `regent_tunnel.pieces` asks for one side of their walls.
+SLOT = None
 
 def rocco(x, z, y, sd, rk):
     """The tower's rock as the map has it, a low ridge that shows on both sides of its battery. All round it is the bay's sand."""

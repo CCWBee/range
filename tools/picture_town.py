@@ -7,9 +7,10 @@ import sys, os, json, gzip, zlib
 import numpy as np
 from shapely.geometry import Polygon
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from picture_land import World, X0, Z0, SPAN, N, STEP
+from picture_land import World, X0, Z0, SPAN, N, STEP, QUAY
 from shared_town_light import read_table
 from shared_town_common import read_extract
+import regent_tunnel
 BAKE, OUT = sys.argv[1], sys.argv[2]
 w = World(BAKE); drawn = lambda x, z: w.heights(np.asarray(x, 'f8').reshape(-1, 1), np.asarray(z, 'f8').reshape(-1, 1))[0].ravel()
 parts = {}; order = []
@@ -48,7 +49,7 @@ for i in range(len(B['id'])):
 put('houses', np.array(rows, '<f4')); put('rooms', np.array(bits, '<u4')); put('outlines', np.array(flat, '<f4'))
 
 # --- lamps: x, y, z, candela, then colour and kind
-T = read_table('lamps'); x, z = np.asarray(T['x'], 'f8'), np.asarray(T['z'], 'f8'); y = np.maximum(drawn(x, z), T['ground'])
+T = read_table('lamps'); x, z = np.asarray(T['x'], 'f8'), np.asarray(T['z'], 'f8'); h = drawn(x, z); y = regent_tunnel.harbour(x, z, np.maximum(h, T['ground']), h, QUAY + .06)
 # Coloured strings hang from post to post round the long bay: bulbs of five colours, sagging between the posts.
 KIND = 5; bay = [i for i in range(len(x)) if T['kind'][i] == KIND and 1200 < x[i] < 2560 and -5700 < z[i] < -2560]
 STRING = np.array([[1, .13, .06], [1, .62, .10], [.20, 1, .28], [.16, .40, 1], [1, .85, .60]]); bulbs = []; left = set(bay); at = min(bay, key=lambda i: z[i]); k = 0
@@ -68,9 +69,12 @@ tone = np.c_[np.round(np.asarray(T['colour'], 'f8').reshape(-1, 3) * 255), T['ki
 # --- the road each car follows, lifted to the drawn ground
 P = json.load(open('rebuild/shared/town/town.json'))['paths']; a = np.frombuffer(gzip.decompress(open('rebuild/shared/town/paths.bin.gz', 'rb').read()), '<f4').reshape(-1, 4)
 n = P['count']; h = np.concatenate([drawn(a[:n][i:i + 20000, 0], a[:n][i:i + 20000, 2]) for i in range(0, n, 20000)]); lift = np.maximum(h, a[:n, 1])
+lift = regent_tunnel.harbour(a[:n, 0], a[:n, 2], lift, h, QUAY + .06)
+# In the tunnel under the fort, and in the cuttings before it, the road's own height stands and not the hill's.
+lift, bore = regent_tunnel.cars(a[:n, 0], a[:n, 2], a[:n, 3], lift, h)
 # Sixteen bits each, as steps from the row above, pack to a third of the floats: 0.2 m on the plan and 5 mm up.
 q = np.c_[np.round((a[:n, 0] + 7000) / 20000 * 65535), np.round((lift + 100) * 256), np.round((a[:n, 2] + 14000) / 20000 * 65535), np.round((a[:n, 3] / (2 * np.pi) % 1) * 65535)].astype('i8')
-print('road lifted by over half a metre at', int((h - a[:n, 1] > .5).sum()), 'of', n)
+print('road lifted by over half a metre at', int((lift - a[:n, 1] > .5).sum()), 'of', n, 'and', int(bore.sum()), 'in the tunnel')
 full = np.zeros((P['size'][0] * P['size'][1], 4), 'i8'); full[:n] = q; step = np.diff(full, axis=0, prepend=0) & 65535
 put('roads', np.stack([step & 255, step >> 8]).astype('u1').transpose(0, 2, 1))
 
@@ -83,6 +87,7 @@ for name, keep in (('town', order[:-1]), ('roads', order[-1:])):
     lo = min(head[k]['at'] for k in keep); hi = max(head[k]['at'] + parts[k].nbytes for k in keep)
     for k in keep: head[k]['at'] -= lo
     data = gzip.compress(bytes(body[lo:hi]), 9, mtime=0); open(f'{OUT}/{name}.bin.gz', 'wb').write(data); print(name, len(data))
+head['bore'] = regent_tunnel.bore()
 json.dump(head, open(f'{OUT}/town.json', 'w'), separators=(',', ':'))
 print(len(rows), 'buildings', missing, 'without an outline', raised, 'raised clear of a slope', len(flat), 'corners', len(x), 'lamps', len(bulbs), 'bulbs')
 
@@ -103,4 +108,6 @@ for c in place['plants']:
 open(f'{OUT}/plants.bin', 'wb').write(np.vstack(out).tobytes()); json.dump(place, open(f'{OUT}/place.json', 'w'), separators=(',', ':'))
 im = np.array(Image.open(f'{OUT}/shore_far.webp').convert('RGB')); n = im.shape[0]; g = X0 + (np.arange(n) + .5) * SPAN / n, Z0 + (np.arange(n) + .5) * SPAN / n
 made = cv2.remap(w.made, *np.meshgrid(((g[0] - X0) / STEP).astype('f4'), ((g[1] - Z0) / STEP).astype('f4')), cv2.INTER_LINEAR); im[..., 1] = np.where(made > .02, np.minimum(im[..., 1], np.round((1 - made) * 255)), im[..., 1])
+# The road through the tunnel's cuttings is tarmac too, though the ground it was cut into is rock.
+im[..., 1][regent_tunnel.road(*np.meshgrid(*g))] = 0
 Image.fromarray(im).save(f'{OUT}/shore_far.webp', lossless=True, method=6); print(cleared, 'plants cleared from hard ground,', at, 'left')

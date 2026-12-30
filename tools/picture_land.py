@@ -9,7 +9,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picture_noise import n2, fbm2, ridge2, r2, sst
 from picture_bays import masks, moat, haven, skerry, ROCCO
-import picture_sites
+import picture_sites, regent_tunnel
 
 SEA = -82.6; X0, Z0, SPAN = -7000.0, -14000.0, 20000.0
 N = 4097; STEP = SPAN / 4096
@@ -430,7 +430,7 @@ class World:
         v['parcels'] = [field(*p) for p in v['parcels']]
         s.tilt = s.drains(bake); s.towns(v)
         def bounds(a): return np.array([[*p.min(0), *p.max(0)] for p in a])
-        v['roads'] = list(v['roads']) + [(RANGE_TRACK, 5.5, 1)]
+        v['roads'] = [r for r in v['roads'] if not regent_tunnel.painted(r[0])] + [(RANGE_TRACK, 5.5, 1)]
         v['roads'] = [(eased(p), w, k) if k else (p, w, k) for p, w, k in v['roads']]
         s.pb = bounds([p[0][0] for p in v['parcels']]); s.lb = bounds([l[0] for l in v['lines']]); s.rb = bounds([r[0] for r in v['roads']]); s.bb = bounds(v['builds']); s.ub = bounds([u[0] for u in s.uses])
     def drains(s, bake):
@@ -591,10 +591,15 @@ def build(w, out, L, i, j, made, touched=None):
                 if c is not None: big[b * 512:b * 512 + 512, a * 512:a * 512 + 512] = c
         im = cv2.resize(big, (512, 512), interpolation=cv2.INTER_AREA)
     save(w, out, L, i, j, im); made.append((L, i, j)); return im
-def index(out):
+def index(out, w):
     idx = {f[:-5]: 0 for f in sorted(os.listdir(out)) if f.endswith('.tile')}
     for k in idx:
         b = open(f'{out}/{k}.tile', 'rb').read(12); _, lo, hi = struct.unpack('<Iff', b); idx[k] = [round(lo, 1), round(hi, 1)]
+        # Where the hill is cut upright the tile's squares give way to pieces that carry their own heights.
+        L, i, j = map(int, k.split('_')); x, z, s = rect(L, i, j)
+        if L in (5, 6) and any(x < q.bounds[2] and x + s > q.bounds[0] and z < q.bounds[3] and z + s > q.bounds[1] for q in regent_tunnel.slots):
+            def drawn(X, Z, within): picture_sites.SLOT = within; h = w.heights(X[None], Z[None])[0][0]; picture_sites.SLOT = None; return h
+            p = regent_tunnel.pieces(x, z, s, HN, drawn); idx[k] += [p] if p else []
     json.dump(idx, open(f'{out}/index.json', 'w'), separators=(',', ':'))
     return idx
 SEABED = (.012, .016, .02)
@@ -617,7 +622,11 @@ if __name__ == '__main__':
         # Paints only the tiles that picture_sites changes, and the coarser ones over them.
         touched = {(L, i, j) for L in (5, 6, 7) for i in range(1 << L) for j in range(1 << L) if (L == 5 or leaf_level(L - 1, i // 2, j // 2) >= L) and moved(w, L, i, j)}
         touched |= {(L, i >> 5 - L, j >> 5 - L) for q, i, j in touched if q == 5 for L in range(5)}
-        made = []; build(w, out, 0, 0, 0, made, touched); index(out); print(len(made), 'tiles:', ' '.join('_'.join(map(str, m)) for m in sorted(made))); sys.exit()
+        made = []; build(w, out, 0, 0, 0, made, touched); index(out, w); print(len(made), 'tiles:', ' '.join('_'.join(map(str, m)) for m in sorted(made))); sys.exit()
+    # --tiles 6_32_24 5_16_12: paints only these again, the finest first, and a coarser one from the finer pictures as they are kept.
+    if '--tiles' in sys.argv:
+        for L, i, j in sorted((tuple(map(int, k.split('_'))) for k in sys.argv[sys.argv.index('--tiles') + 1:]), reverse=True): build(w, out, L, i, j, [], {(L, i, j)})
+        index(out, w); sys.exit()
     # --blocks 2,4 3,4: paints only these blocks of 2.5 km again and keeps every other tile.
     only = [tuple(map(int, b.split(','))) for b in sys.argv[sys.argv.index('--blocks') + 1:]] if '--blocks' in sys.argv else None
     if only is None:
@@ -642,6 +651,6 @@ if __name__ == '__main__':
                 if not got: nxt[i, j] = None; continue
                 im = cv2.resize(big, (512, 512), interpolation=cv2.INTER_AREA); nxt[i, j] = im; save(w, out, L, i, j, im); made.append((L, i, j))
         top = nxt
-    idx = index(out)
+    idx = index(out, w)
     size = sum(os.path.getsize(f'{out}/{k}.tile') for k in idx)
     print(len(made), 'tiles', np.bincount([m[0] for m in made]), round(size / 1e6, 1), 'MB', round(time.time() - t), 's')
