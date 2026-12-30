@@ -11,7 +11,7 @@ import { Engagement } from '../src/engagement.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
 import { Hud } from '../src/hud.js';
 import { Touch, seekerPress, releaseBomb } from '../src/touch.js';
-import { BUTTON, DEAD, FULL, FLOOR, PadLink, Reading, StickFlight, bit, buttonNames, curve, menuStep, padWords } from '../src/pad.js';
+import { BUTTON, DEAD, FULL, FLOOR, PadLink, Reading, SHAPES, StickFlight, bit, buttonNames, curve, markup, menuStep, padInUse, padWords, unshaped } from '../src/pad.js';
 import { Pilot, watchHold } from './sortie_pilot.mjs';
 
 const V3 = (...v) => new THREE.Vector3(...v), clamp = THREE.MathUtils.clamp, DEG = Math.PI / 180;
@@ -57,7 +57,7 @@ function axisFor(y) {
   push(pad, 'x', false); r.read(pad); push(pad, 'x'); r.read(pad); assert(r.hit('x'), 'until it has been let go');
   pad.axes = [.5, -.25, .1, 1]; r.read(pad); assert.deepEqual([r.lx, r.ly, r.rx, r.ry], [.5, -.25, .1, 1]);
   assert.equal(buttonNames(pad.id).a, 'A');
-  assert.equal(buttonNames('DualSense Wireless Controller Extended Gamepad').a, 'Cross');
+  assert.equal(buttonNames('DualSense Wireless Controller Extended Gamepad').a, SHAPES.cross);
   assert.equal(buttonNames('Xbox Wireless Controller Extended Gamepad').x, 'X');
   assert.equal(buttonNames('Pro Controller (Vendor: 057e Product: 2009)').a, 'B', 'by place on the pad, not by the letter');
   assert.deepEqual([menuStep(-1, 4, 1), menuStep(0, 4, -1), menuStep(0, 4, 1), menuStep(3, 4, 1), menuStep(0, 0, 1)], [0, 0, 1, 3, -1]);
@@ -99,7 +99,11 @@ function axisFor(y) {
   assert(lines.size > 25, `only ${lines.size} lines were reached`);
   assert([...lines].some((line) => wrong.test(line)), 'and the check sees them in the lines as they are');
   assert.equal(padWords('LOCKED. PRESS 5 TO FIRE.', names), 'LOCKED. PRESS A TO FIRE.');
-  assert.equal(padWords('MISSILE AWAY · HOLD U TO FOLLOW', buttonNames('dualsense')), 'MISSILE AWAY · HOLD CIRCLE TO FOLLOW');
+  const sony = buttonNames('054c-09cc-Wireless Controller'), said = [...lines].map((line) => padWords(line, sony));
+  assert.equal(padWords('MISSILE AWAY · HOLD U TO FOLLOW', sony), `MISSILE AWAY · HOLD ${SHAPES.circle} TO FOLLOW`);
+  assert.equal(padWords('LOCKED. PRESS 5 TO FIRE.', sony), `LOCKED. PRESS ${SHAPES.cross} TO FIRE.`);
+  assert.deepEqual(said.filter((line) => /(hold|press) (a|b|x|y|lb|rb|lt|rt)\b|\b(LB|RB|LT|RT)\b|\bMenu\b/i.test(line)), [], 'no line names an Xbox button to a PlayStation pad');
+  assert(said.some((line) => /\bR1\b/.test(line)) && said.some((line) => line !== unshaped(line)), 'and the lines do name its own');
   assert.equal(padWords('PRESS L FOR THE LASER · HOLD U TO FOLLOW', names), 'HOLD B TO FOLLOW');
   pass('every hint and notice names the controller\'s button, or says nothing of a key or the phone', { lines: lines.size });
 }
@@ -252,6 +256,30 @@ function upright(a, seconds, hz, aimed) {
 }
 
 // ------------------------------------------------------------------------------- the link, and a sortie through it
+
+{
+  // Both families by the string each browser writes: Chromium's numbers after the name, Firefox's before it, WebKit's name alone.
+  const families = {
+    playstation: ['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)',
+      'Wireless Controller (Vendor: 054c Product: 09cc)', '054c-09cc-Wireless Controller', '54c-9cc-Wireless Controller',
+      'DUALSHOCK 4 Wireless Controller Extended Gamepad', 'DUALSHOCK4 Wireless Controller Extended Gamepad'],
+    dualsense: ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0df2)',
+      '054c-0ce6-Wireless Controller', 'DualSense Wireless Controller Extended Gamepad'],
+    xbox: ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', '045e-02ea-Xbox One Controller', 'xinput',
+      'Xbox Wireless Controller Extended Gamepad', 'Pad (STANDARD GAMEPAD Vendor: 1234 Product: 054c)', '046d-c216-Logitech Dual Action', ''],
+  };
+  for (const [family, ids] of Object.entries(families)) for (const id of ids) {
+    const n = buttonNames(id), drawn = markup([n.a, n.b, n.x, n.y].join(' '));
+    if (family === 'xbox') assert.deepEqual([n.a, n.b, n.x, n.y, n.lb, n.rb, n.lt, n.rt, n.menu, n.view], ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Menu', 'View'], id);
+    else {
+      assert.deepEqual([n.lb, n.rb, n.lt, n.rt, n.menu, n.view], ['L1', 'R1', 'L2', 'R2', 'Options', family === 'dualsense' ? 'Create' : 'Share'], id);
+      assert.deepEqual([...drawn.matchAll(/aria-label="(\w+)"/g)].map((m) => m[1]), ['Cross', 'Circle', 'Square', 'Triangle'], id);
+      assert(/<svg /.test(drawn) && drawn === drawn.replace(/[\uE000-\uE003]/g, ''), `${id}: drawn as shapes`);
+    }
+  }
+  assert.equal(markup('A < B'), 'A &lt; B');
+  pass('both families are told from each browser\'s id string, and a PlayStation pad\'s shapes are drawn', { ids: Object.values(families).flat().length });
+}
 
 // The page as far as PadLink asks for it, and the input as far as it writes to it.
 export function standIn(pad) {
@@ -420,4 +448,26 @@ function padCockpit(world) {
   assert.equal(link.said, 'Controller disconnected.');
   input.setPaused(false); link.frame(1 / 60); assert.equal(link.said, '', 'and says so only until it goes on');
   pass('every button does its one thing; a controller that goes away pauses the game and lets go of everything', {});
+}
+{
+  // One controller put down for another in flight: the names follow the one in the hand, and it can be asked for.
+  const { link, pad, stand, flight } = sortie(), line = { textContent: '', innerHTML: '' };
+  Object.assign(flight, { onGround: false }); flight.velocity.set(0, 0, -150);
+  assert.equal(padInUse(), null, 'none in use before one is touched');
+  link.frame(1 / 60);
+  push(pad, 'y'); link.frame(1 / 60); push(pad, 'y', false); link.frame(1 / 60);
+  assert.equal(padInUse(), pad);
+  link.hud.words(line, 'LOCKED. PRESS 5 TO FIRE.');
+  assert.equal(line.textContent, 'LOCKED. PRESS A TO FIRE.');
+  const other = Object.assign(fakePad(), { index: 1, id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)' });
+  stand.pads.push(other); push(other, 'y'); link.frame(1 / 60);
+  assert.equal(padInUse(), other, 'the one a button is pressed on');
+  link.hud.words(line, 'LOCKED. PRESS 5 TO FIRE.');
+  assert(line.innerHTML.includes('aria-label="Cross"'), `the line draws the cross: ${line.innerHTML}`);
+  push(other, 'y', false); link.frame(1 / 60);
+  other.id = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)'; link.frame(1 / 60);
+  line.textContent = ''; link.hud.words(line, 'LOCKED. PRESS 5 TO FIRE.');
+  assert.equal(line.textContent, 'LOCKED. PRESS A TO FIRE.', 'and one swapped in the same place');
+  link.giveBack(); assert.equal(padInUse(), null, 'none in use once the mouse has the aircraft');
+  pass('a controller swapped in flight changes the names, and the one in use can be asked for', {});
 }

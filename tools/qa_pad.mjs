@@ -72,6 +72,12 @@ async function level(tier) {
   };
   // A presses only what the focus was brought to.
   const go = async (id) => { const there = await to(id); if (there) await press('a'); return there; };
+  const top = () => g.run("['helpToggle','pauseButton'].map((id)=>document.getElementById(id).textContent).join(' / ')");
+  // What each cap shows above its name: a word, or the shape drawn there.
+  const caps = () => g.run("['gunButton','bombButton','seekerButton'].map((id)=>{const t=document.querySelector('#'+id+' .padName');return !t||!t.getClientRects().length?'':t.querySelector('svg')?.getAttribute('aria-label')??t.textContent})");
+  // The drawn shapes under a selector: each one's width and height as a share of the type it stands in.
+  const sizes = (selector) => g.run(`[...document.querySelectorAll('${selector} svg.shape')].filter((s)=>s.getClientRects().length).map((s)=>{const r=s.getBoundingClientRect(),f=parseFloat(getComputedStyle(s.parentElement).fontSize);return [r.width/f,r.height/f]})`);
+  const inLine = (list) => list.length > 0 && list.flat().every((n) => n > .6 && n < 1.4);
   const tap = async (x, y) => { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(250); };
 
   try {
@@ -167,7 +173,6 @@ async function level(tier) {
     s = await state();
     const sheet = await g.run("(()=>{const e=(id)=>document.getElementById(id),shows=(id)=>e(id)?getComputedStyle(e(id)).display:'';return{pad:shows('padList'),keys:shows('keyList'),shown:e('help').getClientRects().length,text:e('padList')?.innerText.slice(0,80)}})()");
     say('View shows the controller\'s own sheet', s.help && sheet.shown && sheet.pad === 'grid' && sheet.keys === 'none', sheet);
-    const top = () => g.run("['helpToggle','pauseButton'].map((id)=>document.getElementById(id).textContent).join(' / ')");
     if (!phone) say('the buttons at the top name the controller\'s', await top() === 'HIDE CONTROLS · VIEW / PAUSE · MENU', await top());
     await picture('sheet');
     const [help] = await box('#help'), size = await g.run('[innerWidth,innerHeight]');
@@ -177,9 +182,48 @@ async function level(tier) {
     say('and View puts it away', opened && !(await state()).help);
 
     if (phone) {
-      const caps = await g.run("['gunButton','bombButton','seekerButton'].map((id)=>[document.getElementById(id).getAttribute('data-pad'),getComputedStyle(document.getElementById(id),'::before').content])");
-      say('the caps step back and name their buttons', caps.map((c) => c[0]).join() === 'RT,X,A' && caps.every((c) => c[1].includes(c[0])) && Number(await g.run("getComputedStyle(document.getElementById('touchWeapons')).opacity")) < .8, caps);
+      const names = await caps();
+      say('the caps step back and name their buttons', names.join() === 'RT,X,A' && Number(await g.run("getComputedStyle(document.getElementById('touchWeapons')).opacity")) < .8, names);
     }
+
+    // A PlayStation controller taken up in its place: its own names, the face buttons drawn.
+    const sonyId = phone ? 'DUALSHOCK 4 Wireless Controller Extended Gamepad' : 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)';
+    await g.run(ALOFT); await g.run(`__pad.id='${sonyId}';true`); await frames(); await sleep(200);
+    await g.run("range.engagement.message('MISSILE AWAY · HOLD U TO FOLLOW');true"); await fly(.4);
+    const line = await g.run("({html:document.getElementById('hint').innerHTML,text:document.getElementById('hint').textContent})");
+    say('a PlayStation pad taken up in flight: the watch words draw the circle', /aria-label="Circle"/.test(line.html) && /HOLD +TO FOLLOW/.test(line.text), line);
+    const drawn = await sizes('#hint');
+    say('and the circle is drawn at the size of its words', inLine(drawn), drawn);
+    await picture('sony-line');
+    if (phone) {
+      const names = await caps();
+      say('the caps name R2, the square and the cross', names.join() === 'R2,Square,Cross', names);
+      const onCaps = await sizes('#touchWeapons');
+      say('its shapes on the caps are at the size of their words', onCaps.length === 2 && inLine(onCaps), onCaps);
+      // A cap that is showing its weapon in the air names the button that follows it.
+      await g.run("document.getElementById('bombButton').classList.add('watch');true"); await frames();
+      const watching = await g.run("['.padName','.padWatch'].map((c)=>{const t=document.querySelector('#bombButton '+c);return !t||!t.getClientRects().length?'':t.querySelector('svg')?.getAttribute('aria-label')??t.textContent})");
+      say('a cap in its watching state names the circle and not the square', watching.join() === ',Circle', watching);
+      await g.run("document.getElementById('bombButton').classList.remove('watch');true"); await frames();
+    } else {
+      say('the buttons at the top say SHARE and OPTIONS', await top() === 'CONTROLS · SHARE / PAUSE · OPTIONS', await top());
+      // The seeker's own line, held at a lock.
+      await g.run("(()=>{const s=range.engagement.seeker;window.__seeker=[s.enabled,s.status,s.locked];for(const [k,v] of [['enabled',true],['status','LOCKED. PRESS 5 TO FIRE.'],['locked',true]])Object.defineProperty(s,k,{get:()=>v,set(){},configurable:true,enumerable:true});return true})()");
+      await frames(8); await sleep(200);
+      const lock = await g.run("({html:document.getElementById('weaponState').innerHTML,text:document.getElementById('weaponState').textContent})"), size = await sizes('#weaponState');
+      say('the seeker\'s lock line draws the cross', /aria-label="Cross"/.test(lock.html) && /PRESS +TO FIRE/.test(lock.text) && inLine(size), { lock, size });
+      await picture('sony-lock');
+      await g.run("(()=>{const s=range.engagement.seeker;['enabled','status','locked'].forEach((k,i)=>Object.defineProperty(s,k,{value:__seeker[i],writable:true,configurable:true,enumerable:true}));return true})()");
+      await frames(8);
+    }
+    await press('view'); await sleep(300);
+    const sony = await g.run("[...document.querySelectorAll('#padList dt')].map((e)=>[...e.querySelectorAll('svg')].map((s)=>s.getAttribute('aria-label')).join('')||e.textContent).join()");
+    say('its sheet draws the four shapes and names L1, R1, L2, R2 and Options', ['Cross', 'Circle', 'Square', 'Triangle', 'R1 / L1', 'R2', 'L2', 'Options', 'Share'].every((n) => sony.includes(n)) && !/\bRB\b|\bRT\b|Menu/.test(sony), sony);
+    const onSheet = await sizes('#padList');
+    say('the sheet\'s shapes are at the size of its words', inLine(onSheet), onSheet);
+    await picture('sony-sheet');
+    await press('view'); await sleep(300);
+    await g.run("__pad.id='Xbox Wireless Controller Extended Gamepad';true"); await frames(); await sleep(200);
 
     // Pause and its screen.
     await press('menu'); await sleep(400);

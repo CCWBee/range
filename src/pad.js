@@ -123,13 +123,39 @@ export class StickFlight {
   }
 }
 
-// The names printed on the buttons, by what the controller calls itself.
+// The four face buttons of a PlayStation pad carry shapes and not letters. In a line of text each shape is one character of
+// its own, which `markup` draws.
+export const SHAPES = { cross: '\uE000', circle: '\uE001', square: '\uE002', triangle: '\uE003' };
+const DRAWN = [['Cross', 'M3.5 3.5l9 9M12.5 3.5l-9 9'], ['Circle', 'M8 2.8a5.2 5.2 0 1 0 .01 0z'], ['Square', 'M3.5 3.5h9v9h-9z'], ['Triangle', 'M8 2.6l6 10.4H2z']];
+const SHAPE = /[\uE000-\uE003]/g;
+const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+export const unshaped = (text) => String(text).replace(SHAPE, '');
+export function markup(text) {
+  return String(text).replace(/[&<>]/g, (c) => ESCAPED[c]).replace(SHAPE, (c) => {
+    const [name, d] = DRAWN[c.charCodeAt(0) - 0xe000];
+    return `<svg class="shape" viewBox="0 0 16 16" role="img" aria-label="${name}"><path d="${d}"/></svg>`;
+  });
+}
+
+// Writes a line into an element with its shapes drawn. An element already saying it is left alone.
+function write(el, text) {
+  const plain = unshaped(text);
+  if (el.padText === text && el.textContent === plain) return;
+  el.padText = text;
+  if (plain === text) el.textContent = text; else el.innerHTML = markup(text);
+}
+
+// The names printed on the buttons, by what the controller calls itself. Each browser writes `id` its own way: the maker's
+// and product's numbers in one of two forms, or only the maker's name for the model. A pad that is not known reads as an
+// Xbox one. The places are the standard mapping's, so `a` is always the bottom button.
 const XBOX = { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', menu: 'Menu', view: 'View', up: 'D-pad up', down: 'D-pad down' };
-const PLAYSTATION = { ...XBOX, a: 'Cross', b: 'Circle', x: 'Square', y: 'Triangle', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', view: 'Create' };
+const PLAYSTATION = { ...XBOX, a: SHAPES.cross, b: SHAPES.circle, x: SHAPES.square, y: SHAPES.triangle, lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', menu: 'Options', view: 'Share' };
+const DUALSENSE = { ...PLAYSTATION, view: 'Create' };
 const NINTENDO = { ...XBOX, a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', menu: 'Plus', view: 'Minus' };
+const maker = (id, number) => new RegExp(`vendor: *0*${number}\\b|^0*${number}-`, 'i').test(id);
 export function buttonNames(id = '') {
-  if (/054c|dualsense|dualshock|playstation/i.test(id)) return PLAYSTATION;
-  if (/057e|nintendo|joy-con|pro controller/i.test(id)) return NINTENDO;
+  if (maker(id, '54c') || /dualsense|dualshock|playstation/i.test(id)) return /dualsense|product: *0(ce6|df2)\b|^0*54c-0*(ce6|df2)-/i.test(id) ? DUALSENSE : PLAYSTATION;
+  if (maker(id, '57e') || /nintendo|joy-con|^pro controller/i.test(id)) return NINTENDO;
   return XBOX;
 }
 
@@ -170,6 +196,10 @@ export function padWords(text, names) {
 // Where a menu's focus goes from `index` of `count`: it stops at both ends.
 export const menuStep = (index, count, way) => (count < 1 ? -1 : index < 0 ? 0 : clamp(index + way, 0, count - 1));
 
+// The Gamepad the player is using now, or null: none there, or a mouse, a key or a finger has had the aircraft since.
+let link = null;
+export const padInUse = () => (link?.used && link.present ? link.current : null);
+
 const REPEAT_AFTER = .4, REPEAT = .15, PUSHED = .55;
 const EASE = 1.2;          // seconds over which the tilt takes the aim back
 const LOOK = [2.9, 1.1];   // how far round and up the right stick looks, in radians
@@ -192,6 +222,8 @@ export class PadLink {
     this.flying = false;     // it has the aircraft
     this.ready = true;       // both sticks have been at rest since the aircraft was last given back
     this.index = -1;
+    this.id = '';
+    this.current = null;     // the Gamepad as last read
     this.screen = '';
     this.said = '';          // what the pause screen says of a controller that has gone
     this.manualGear = false;
@@ -206,6 +238,8 @@ export class PadLink {
       if (out === undefined) { if (this.cache.size > 200) this.cache.clear(); this.cache.set(text, out = padWords(text, this.names)); }
       return out;
     };
+    this.writer = (el, text) => write(el, this.say(text));
+    link = this;
     this.bind();
   }
 
@@ -277,8 +311,10 @@ export class PadLink {
     if (!this.input.paused) this.said = '';
     const pad = this.pick();
     if (!pad) { if (this.present) this.gone(); return; }
-    const fresh = pad.index !== this.index;
-    if (fresh) { this.index = pad.index; this.names = buttonNames(pad.id); this.cache.clear(); this.label(); }
+    this.current = pad;
+    // Another controller, or another in the same place: every name changes with it.
+    const fresh = pad.index !== this.index || pad.id !== this.id;
+    if (fresh) { this.index = pad.index; this.id = pad.id; this.names = buttonNames(pad.id); this.cache.clear(); this.label(); this.printed(); }
     this.present = true;
     const r = this.reading, screen = this.where();
     if (screen !== this.screen) { this.screen = screen; r.letGo(); this.release(); this.way = 0; }
@@ -304,7 +340,7 @@ export class PadLink {
     this.used = true;
     this.moved = 0;
     this.page.body.classList.add('pad');
-    this.hud.words = this.say;
+    this.hud.words = this.writer;
     this.printed();
     if (this.input.paused && this.game.running() && !this.hud.end) this.game.repaint();
   }
@@ -526,10 +562,19 @@ export class PadLink {
     this.input.worldAim.lerp(this.from, clamp(this.easing / EASE, 0, 1)).normalize();
   }
 
-  // The buttons' names wherever the page prints one, and the sheet's words for this aircraft's weapons.
+  // The buttons' names wherever the page prints one, and the sheet's words for this aircraft's weapons. A cap names the
+  // button that does its work, and the one that follows its weapon while the cap is showing that.
   label() {
-    for (const el of this.page.querySelectorAll('[data-button]')) el.textContent = this.names[el.getAttribute('data-button')];
-    for (const [id, name] of [['gunButton', 'rt'], ['bombButton', 'x'], ['seekerButton', 'a']]) this.$(id)?.setAttribute('data-pad', this.names[name]);
+    for (const el of this.page.querySelectorAll('[data-button]')) write(el, this.names[el.getAttribute('data-button')]);
+    for (const [id, name] of [['gunButton', 'rt'], ['bombButton', 'x'], ['seekerButton', 'a']]) {
+      const cap = this.$(id);
+      if (!cap) continue;
+      for (const [part, button] of [['padName', name], ['padWatch', 'b']]) {
+        let tag = cap.querySelector(`.${part}`);
+        if (!tag) { tag = this.page.createElement('span'); tag.className = part; cap.appendChild(tag); }
+        write(tag, this.names[button]);
+      }
+    }
     const help = this.flight.spec.help;
     for (const [id, text] of [['padGun', help.gun], ['padBomb', help.bomb], ['padMissile', help.seeker ? 'Missile seeker, then fire' : help.missile]]) {
       const el = this.$(id);

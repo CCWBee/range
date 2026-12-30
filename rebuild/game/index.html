@@ -659,7 +659,11 @@ body.pad button:focus,body.pad input:focus{outline:2px solid var(--focus);outlin
 body.pad #status kbd{display:none}
 /* The phone's caps stay, stepped back, each naming the button that does its work. */
 body.pad.touch #quadrant,body.pad.touch #touchWeapons{opacity:.55}
-body.pad #touchWeapons .key::before{content:attr(data-pad);position:absolute;top:4px;left:0;right:0;font-size:9px;font-weight:500;letter-spacing:.14em;line-height:1}
+.key .padName,.key .padWatch{display:none;position:absolute;top:4px;left:0;right:0;font-size:9px;font-weight:500;letter-spacing:.14em;line-height:1;pointer-events:none}
+body.pad .key .padName,body.pad .key.watch .padWatch{display:block}
+body.pad .key.watch .padName{display:none}
+/* A PlayStation pad's face buttons, drawn in the line they are named in. */
+.shape{display:inline-block;width:1em;height:1em;vertical-align:-.13em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
 /* The sheet on a phone: the controller's only, in two columns across the middle of the screen. */
 body.touch.pad #help:not(.hidden){display:block;pointer-events:auto;z-index:2;box-sizing:border-box;left:50%;right:auto;transform:translateX(-50%);
  top:calc(8px + var(--in-top));width:min(620px,calc(var(--w) - 24px));max-height:calc(var(--h) - 16px - var(--in-top) - var(--in-bottom));padding:14px 18px;text-shadow:none}
