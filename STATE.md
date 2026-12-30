@@ -5,6 +5,27 @@
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
 **The rebuilt game is live at range.charlesbee.org since 28 December 2026** (Charles, that evening: "go live with range and anything else i believe were mission complete"): build `a0db17d10831` from `4d4ae01`, Worker version `ea5e5603-7eea-4a1a-939b-73619f3a3e39`. The branch is not pushed. `master` and GitHub Pages still hold the older game. The test address was not put up. Flights at the public address: every step passes but the console line, which is Cloudflare's own counter script being blocked. **Open:** the phone level stopped for 757 and 1,403 ms in the first take-off on an Intel UHD (`1228-215509-aee7`), against 184 ms from local files on the same machine; on an RTX 5070 Ti the live address and local files are alike, about 0.1 s (`1228-221344-9393`). Cause unknown. What each choice was and why: `rebuild/picture/PLAN.md`. Times: `docs/notes/frame-costs.md`. This file as it was before the join, with the older game's branches in full: the end of `docs/notes/state-history.md`.
 
+### The picture held to the phone, and the countdown, live
+
+30 December 2026, `19dba05`. **Live at range.charlesbee.org since about 5:35pm** (Charles: "yes release it"): build `70003b7bb144`, Worker version `b09b0c16-4d19-44eb-8f08-e7fe0afeb296`; back to `66d46362-25a8-496f-a3a8-7a1c7396b39e`. Not pushed. The release check passes at the address. Specs: `docs/specs/2026-12-29-picture-held-second-pass.md`, `docs/specs/2026-12-29-sound-card.md`.
+
+- Not seen on a real phone: the tilt fix. Asked of him: Portrait Orientation Lock on against off, and whether the music player goes when he leaves the game.
+- Known and not mended: on a wide page a first reading short of the hold at ENTER is taken as level (RECENTRE clears it); after RECENTRE upright, turning the phone to match reads as a bank until RECENTRE again.
+- Not run on this build: the desktop sortie, the tour's checks and the full `qa_playtest`.
+
+### The play round, being built
+
+30 December 2026. His words after playing: "The tunnel between fort regent isn't there so traffic amusingly mounts the hill, you can't pull verticle, when you roll it's very hard to uninvert, landings hard as hell, controller support would be good, ... when you start out there should be a button background to pause re-centre etc that fade after takeoff to what it is now so people see it and get it, also make sure holding to watch munition is idk more obvious", then "you invert then you can't hnivert and lawn dart". Four branches from `19dba05`, each built, reviewed and mended by its own workflow (script `E:/claude-projects/range/out/2026-12-30-round/build.js`). Resume each with that script, its run id and the same args. Nothing here goes live without a new yes.
+
+| Branch | Worktree | Spec in `docs/specs/` | Run |
+|---|---|---|---|
+| `feat/handling` | `island-tour` | `2026-12-30-handling.md` | `wf_b4ccb966-a57` |
+| `feat/buttons` | `joined` | `2026-12-30-buttons-and-watching.md` | `wf_257a8fda-f76` |
+| `feat/controller` | `whole` | `2026-12-30-controller.md` | `wf_ed8aabbb-0a5` |
+| `feat/tunnel` | `landmarks` | `2026-12-30-fort-regent-tunnel.md` | `wf_1ac8ab33-a52` |
+
+Next: join them one at a time (handling, buttons, controller, tunnel), run the chain and both sorties on the joined build, look at the pictures, then a copy for him to try.
+
 ### The island tour, live
 
 29 December 2026, branch `feat/island-tour`, which holds `feat/iphone-screen` as well, so one release carried both. **Live at range.charlesbee.org since 29 December 2026, 9:12am** (Charles, asked whether to release them: "1 yes"): build `3439f1edfff4` from `9c9ea92`, Worker version `624ca975-66d3-46a8-bbde-bf9569248058`. Back: `npx wrangler rollback ea5e5603-7eea-4a1a-939b-73619f3a3e39 --cwd deploy/site`. The release check passes at the address, and the tour starts, runs and gives back the same paused flight there on both levels. Not pushed. ISLAND TOUR on the pause screen flies the camera round 17 places in about 8 minutes 40 seconds and round again; a click, a tap, Escape or P gives back the same paused flight. How it works and how it is checked: `CLAUDE.md`, "The island tour".
