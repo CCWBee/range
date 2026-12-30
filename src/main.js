@@ -142,7 +142,7 @@ canvas.addEventListener('webglcontextrestored', async () => {
 let running = false;
 let elapsed = 0;
 const sim = new Sim();
-let hudTimer = 0;
+let hudTimer = 0, wrecked = false;
 let hudWritten = false;
 let lastFrame = performance.now();
 let stressed = false;
@@ -567,7 +567,9 @@ function drawFrame(dt, stepSim, aim, rest) {
   }
 
   // Ten times a second; the part of a period left over counts towards the next.
-  hudTimer += dt;
+  // A crash begins a period, so that it is seen and felt for a tenth of a second before its screen.
+  hudTimer = flight.crashed && !wrecked ? 0 : hudTimer + dt;
+  wrecked = flight.crashed;
   hudWritten = running && hudTimer >= 0.1;
   if (hudWritten) {
     hudTimer %= 0.1;
@@ -633,7 +635,7 @@ function tick(now, given = 0) {
   }
   if (moving) work?.end();
   if (stepSim) card?.count(engagement.countdown());
-  rumble.update(stepSim);
+  rumble.update(stepSim, hud.end === 'lost');
   // The game was replaced on the server while this page was open: said once a sortie, and the flight goes on.
   if (stepSim && !told && view.outdated) { told = true; engagement.message('NEW VERSION OUT · RELOAD THE PAGE'); }
   // The frame rate is a developer readout, not an instrument: shown with ?fps=1 or in the map camera.

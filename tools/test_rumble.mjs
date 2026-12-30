@@ -31,8 +31,8 @@ function stand(m, { hz = 60, how = '', make } = {}) {
   const V = (...v) => new THREE.Vector3(...v), clock = { t: 1000 }, calls = [], pad = { connected: true, index: 0, vibrationActuator: make ? make(calls, clock) : motors(calls, clock, how) };
   const flight = { elapsed: 5, crashed: false, onGround: false, legs: [{ contact: false }, { contact: false }, { contact: false }], reheat: 0, gearPosition: 0, bombs: 4, rounds: 150, velocity: V(0, 0, -200), position: V(0, 700, 0), impact: 0, alpha: .03, alphaShift: 0, ias: 200, brake: false };
   const world = { flight, effects: { targets: [{ position: V(0, 0, -900), destroyed: false }] }, engagement: { seeker: { locked: false }, remaining: 2, rocketsRemaining: 16, airTargets: [{ position: V(0, 700, -4000), destroyed: false }] } };
-  const s = { world, flight, calls, clock, pad, inUse: pad, flying: true }; s.r = new m.Rumble(world, () => s.inUse, () => clock.t); s.r.gun = false;
-  s.frame = (ms = 1000 / hz) => { clock.t += ms; if (s.flying) flight.elapsed += ms / 1000; s.r.update(s.flying); };
+  const s = { world, flight, calls, clock, pad, inUse: pad, flying: true, lost: false }; s.r = new m.Rumble(world, () => s.inUse, () => clock.t); s.r.gun = false;
+  s.frame = (ms = 1000 / hz) => { clock.t += ms; if (s.flying) flight.elapsed += ms / 1000; s.r.update(s.flying, s.lost); };
   s.run = (seconds, each) => { const n = calls.length; for (let i = 0, e = Math.round(seconds * hz); i < e; i++) { each?.(i); s.frame(); } return calls.slice(n); };
   s.run(.1); return s;
 }
@@ -45,10 +45,14 @@ const DO = {
   reheat: (s) => { s.flight.reheat = .5; }, gear: (s) => { s.flight.gearPosition = .5; s.frame(); s.flight.gearPosition = 1; },
   touchdown: (s) => { s.flight.impact = 5.5; s.flight.legs[1].contact = true; }, kill: (s) => { s.world.effects.targets[0].destroyed = true; s.world.effects.targets[0].position.copy(s.flight.position); }, crash: (s) => { s.flight.crashed = true; },
 };
+// The stretches with anything in the hand, from one moment to another, in steps of a millisecond.
+const stretches = (calls, from, to) => { const all = []; let on = 0; for (let t = from; t <= to; t++) { const f = felt(calls, t), is = f.strong > 0 || f.weak > 0; if (is) on++; if ((!is || t === to) && on) { all.push(on); on = 0; } } return all; };
+// Frames of `low` to `high` ms, by chance but the same each time.
+const uneven = (seed, low, high) => () => { seed = seed * 16807 % 2147483647; return low + (high - low) * seed / 2147483647; };
 // How each must come out: the most each motor reaches, whether it is there in the first frame, and the longest it may last.
 const SHAPE = {
   lock: { strong: [0, 0], weak: [.4, .7], most: .25 }, missile: { strong: [.8, .95], weak: [.6, .8], most: .8 }, rocket: { strong: [.4, .7], weak: [.6, .9], most: .12 }, bomb: { strong: [.6, .85], weak: [0, 0], most: .25 },
-  reheat: { strong: [.3, .5], weak: [.1, .3], most: 1, late: true }, gear: { strong: [.25, .45], weak: [0, 0], most: .15 }, touchdown: { strong: [.8, .95], weak: [.3, .5], most: .25 }, kill: { strong: [.7, .9], weak: [0, 0], most: .5 }, crash: { strong: [1, 1], weak: [1, 1], most: .1 },
+  reheat: { strong: [.3, .5], weak: [.1, .3], most: 1, late: true }, gear: { strong: [.25, .45], weak: [0, 0], most: .15 }, touchdown: { strong: [.8, .95], weak: [.3, .5], most: .25 }, kill: { strong: [.7, .9], weak: [0, 0], most: .5 }, crash: { strong: [1, 1], weak: [1, 1], most: .3 },
 };
 
 const checks = {
@@ -66,6 +70,29 @@ const checks = {
     const landing = (sink) => { const l = stand(m); l.flight.impact = sink; l.flight.legs[1].contact = true; l.frame(); return l.calls.at(-1).strong; }; assert(landing(.5) < landing(2) && landing(2) < landing(5) && landing(.5) > .15, 'a landing is as hard as it was');
     const kill = (far) => { const l = stand(m); l.world.engagement.airTargets[0].position.set(0, 700, -far); l.world.engagement.airTargets[0].destroyed = true; l.frame(); return l.calls.at(-1).strong; }; assert(kill(400) > kill(2000) && kill(2000) > kill(3900) && kill(9000) > .15, 'a kill is lighter from far away');
   },
+  async 'a lock is two ticks with a rest between them however late the frames come'(m) {
+    for (const [low, high] of [[7, 7], [16.7, 16.7], [50, 50], [70, 70], [100, 100], [140, 140], [200, 200], [30, 70], [20, 80], [10, 200]]) for (let seed = 1; seed < 60; seed++) {
+      const s = stand(m), next = uneven(seed, low, high), n = s.calls.length, at = s.clock.t; DO.lock(s); for (let t = 0; t < 1200;) { const ms = next(); s.frame(ms); t += ms; }
+      const got = stretches(s.calls.slice(n), at, s.clock.t), told = `frames of ${low} to ${high} ms, ${seed}`; assert.equal(got.length, 2, `${told}: ${got.length} ticks`); assert(got.every((ms) => ms >= 55), `${told}: ${got}`);
+      const c = s.calls.slice(n); assert(c.length >= 4 && c[2].t - c[1].t >= 60, `${told}: a rest of ${c[2]?.t - c[1]?.t}`);
+    }
+  },
+  async 'a held gun has no hole in it on a slow picture'(m) {
+    for (const [low, high] of [[66, 66], [83, 83], [71, 95], [100, 100], [88, 112], [100, 200], [200, 200], [16, 200]]) for (let seed = 1; seed < 9; seed++) {
+      const s = stand(m), next = uneven(seed, low, high), from = s.clock.t; s.r.gun = true; while (s.clock.t < from + 5000) s.frame(next());
+      const first = s.calls.find((c) => c.t > from).t, got = stretches(s.calls, Math.ceil(first), Math.floor(s.clock.t)); assert.equal(got.length, 1, `frames of ${low} to ${high} ms: ${got.length} pieces`);
+      s.r.gun = false; s.frame(); assert(s.calls.at(-1).stop && s.calls.at(-1).t === s.clock.t);
+    }
+  },
+  async 'the runway is felt joint by joint, and the brakes stay under the warning of a stall'(m) {
+    const roll = (hz, v, brake) => { const s = stand(m, { hz }); s.flight.onGround = true; s.flight.legs[1].contact = true; s.run(1); s.flight.brake = brake; s.flight.velocity.set(0, 0, -v); s.run(.5); const from = s.clock.t, c = s.run(4); return { c, on: stretches(s.calls, Math.ceil(from), Math.floor(s.clock.t)) }; };
+    for (const v of [30, 50, 70, 90]) { const beats = RATES.map((hz) => roll(hz, v, true).on.length); assert(Math.max(...beats) - Math.min(...beats) <= 1 && Math.abs(beats[1] - 4 * v / 20) <= 1.5, `${v} m/s: ${beats} beats in four seconds`); }
+    for (const hz of RATES) for (const v of [30, 60, 90]) for (const brake of [false, true]) {
+      const { c, on } = roll(hz, v, brake), told = `${v} m/s at ${hz}${brake ? ', braked' : ''}`; assert(on.every((ms) => ms < 600), `${told}: ${on}`); assert(on.reduce((a, b) => a + b, 0) < 2600, `${told}: ${on.reduce((a, b) => a + b, 0)} ms of 4000`); assert(c.length / 4 <= 24, `${told}: ${c.length}`);
+    }
+    const strong = (v) => Math.max(0, ...plays(roll(60, v, true).c).map((c) => c.strong)), words = stand(m); words.flight.alpha = .28; const warning = Math.max(...plays(words.run(1)).map((c) => c.strong));
+    assert(strong(80) > .1 && strong(80) < warning, `the brakes ${strong(80)}, the warning ${warning}`); assert(strong(30) < strong(60) * .6, 'and they fade as it slows');
+  },
   async 'no lasting level passes a third, and no two feelings add up to a roar'(m) {
     const names = Object.keys(m.FEEL).filter((n) => n !== 'crash'), event = (name, age) => ({ name, age, force: 1 }), full = { gun: true, buffet: 1, runway: 1, brakes: 1 };
     for (let t = 0; t < 1; t += .01) { const o = m.mix([], { ...full, time: t }); assert(o.strong <= .35 && o.weak <= .35, `the levels alone: ${JSON.stringify(o)}`); }
@@ -74,7 +101,7 @@ const checks = {
     const at = (alpha) => { const s = stand(m); s.flight.alpha = alpha; const c = plays(s.run(1)); return c.length ? Math.max(...c.map((x) => x.strong)) : 0; }, grow = [.235, .255, .27, .29, .31, .34].map(at);
     assert.equal(grow[0], 0, 'nothing below the edge'); for (let i = 1; i < grow.length; i++) assert(grow[i] > grow[i - 1], `it grows: ${grow}`); assert(grow[1] <= .13 && grow[2] <= .16 && grow.at(-1) > .3, `faint first: ${grow}`);
     const slow = stand(m); slow.flight.alpha = .36; slow.flight.ias = 45; assert(Math.max(...plays(slow.run(1)).map((c) => c.strong)) > .3, 'a slow stall is felt as well as a fast one');
-    const roll = (v, brake) => { const s = stand(m); s.flight.onGround = true; s.flight.legs[1].contact = true; s.run(1); s.flight.brake = brake; s.flight.velocity.set(0, 0, -v); return plays(s.run(1)).at(-1) || { strong: 0, weak: 0 }; };
+    const roll = (v, brake) => { const s = stand(m); s.flight.onGround = true; s.flight.legs[1].contact = true; s.run(1); s.flight.brake = brake; s.flight.velocity.set(0, 0, -v); const c = plays(s.run(1)), most = (k) => Math.max(0, ...c.map((x) => x[k])); return { strong: most('strong'), weak: most('weak') }; };
     assert.equal(roll(0, false).weak, 0); assert(roll(25, false).weak < roll(70, false).weak && roll(70, false).strong === 0 && roll(70, true).strong > .1, 'the runway by its speed, the brakes over it');
   },
   async 'level flight is silent, and so is an engine that only runs'(m) {
@@ -111,10 +138,18 @@ const checks = {
     const s = stand(m); s.flying = false; s.run(.2); DO.bomb(s); DO.kill(s); s.flight.legs[1].contact = true; s.run(.2); s.flying = true; assert.equal(s.run(1).length, 0);
     const a = stand(m); a.flight.elapsed = 0; a.flight.bombs = 3; a.flight.gearPosition = 1; a.flight.legs[1].contact = true; a.world.engagement.remaining = 1; assert.equal(a.run(1).length, 0, 'a new sortie begins in silence');
   },
+  async 'a crash is ended by its screen and is the largest of the great knocks'(m) {
+    // How much of the strong motor a feeling has: its level by its time, as it was sent.
+    const much = (name, hz, delay) => { const s = stand(m, { hz }), n = s.calls.length; DO[name](s); s.frame(); const at = s.clock.t; let sum = 0, shown = 0; while (s.clock.t < at + 1200) { if (name === 'crash' && !shown && s.clock.t + 1000 / hz >= at + delay - .01) { s.lost = true; shown = s.clock.t + 1000 / hz; } s.frame(); } const c = s.calls.slice(n); for (let t = at; t < s.clock.t; t++) sum += felt(c, t).strong / 1000; return { sum, c, at, shown }; };
+    for (const hz of RATES) {
+      const others = ['missile', 'rocket', 'bomb', 'touchdown', 'kill'].map((name) => much(name, hz).sum);
+      for (const delay of [100, 117, 150]) { const { sum, c, at, shown } = much('crash', hz, delay), told = `screen after ${delay} ms at ${hz}`; assert(sum > Math.max(...others), `${told}: ${sum.toFixed(3)} beside ${others.map((v) => v.toFixed(3))}`); assert(c.at(-1).stop && c.at(-1).t - shown <= 101 && c.filter((x) => x.stop).length === 1, `${told}: ${c.at(-1).t - shown} ms after the screen, ${c.at(-1).t - at} in all`); }
+    }
+  },
   async 'a crash is felt alone, once'(m) {
     for (const hz of RATES) {
-      const s = stand(m, { hz }); DO.missile(s); s.r.gun = true; s.run(.1); const n = s.calls.length, t = s.clock.t; s.flight.crashed = true; s.flight.brake = true; s.flight.onGround = true; s.frame(); DO.kill(s); s.world.engagement.airTargets[0].destroyed = true; s.run(3);
-      const after = s.calls.slice(n); assert(after[0].strong === 1 && after[0].weak === 1); assert(after.at(-1).stop && after.at(-1).t - t <= 100 + 2000 / hz, `over in ${after.at(-1).t - t}`); assert.equal(after.filter((c) => c.stop).length, 1); assert(plays(after).every((c) => c.strong === 1));
+      const s = stand(m, { hz }); DO.missile(s); s.r.gun = true; s.run(.1); const n = s.calls.length, t = s.clock.t; s.flight.crashed = true; s.flight.brake = true; s.flight.onGround = true; s.frame(); DO.kill(s); s.world.engagement.airTargets[0].destroyed = true; s.run(.1); s.lost = true; s.run(3);
+      const after = s.calls.slice(n); assert(after[0].strong === 1 && after[0].weak === 1); assert(after.at(-1).stop && after.at(-1).t - t <= 200 + 2000 / hz, `over in ${after.at(-1).t - t}`); assert.equal(after.filter((c) => c.stop).length, 1); assert(plays(after).every((c) => c.strong === 1));
     }
   },
   async 'motors that refuse, throw, never answer or are not there do no harm'(m) {
@@ -151,27 +186,29 @@ const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)
 for (const [name, check] of Object.entries(checks)) { await check(real); pass(name); }
 
 // Spoiled copies: [what is changed, into what, the check that must notice].
-const source = readFileSync(new URL('../src/rumble.js', import.meta.url), 'utf8').replace(/\r/g, ''), names = Object.keys(checks), SPOILED = {
-  'a crash that goes on': ['strong: [[1, 0, 0, .1, 0]]', 'strong: [[1, 0, 0, .6, 0]]', 0], 'one tick for a lock': [', [.6, .13, 0, .06, 0]', '', 0], 'a gun over the ceiling': ['ceiling: .34', 'ceiling: .6', 1, ['weak: .33', 'weak: .5']],
-  'feelings that add up': ['strong = Math.max(strong, e.force * most(f.strong, e.age))', 'strong += e.force * most(f.strong, e.age)', 1], 'a buffet that fades with the air': ['flight.ias > 30', 'flight.ias > 60', 1], 'a hum of the reheat': ['if (!strong && !weak)', 'if (this.reader.world.flight.reheat > .5) this.out.weak = .2; if (!this.out.weak && !strong && !weak)', 2, ['const { strong, weak } = mix(', 'let { strong, weak } = mix('], ['const sharp', 'if (this.reader.world.flight.reheat > .5) weak = .2; const sharp']],
-  'a level sent only when it changes': ['since < SEND.renew && ', '', 3], 'a level sent every frame': ['if (this.sounding && !sharp && since < SEND.renew', 'if (false && since < SEND.renew', 3], 'a stop that is never sent': ['if (!this.sounding) return;', 'return;', 4], 'a pause that is not heard': ['this.say : null) || !go)', 'this.say : null))', 4],
-  'a new sortie taken for a landing': ['if (this.reader.look(go ? this.say : null) || !go)', 'this.reader.look(go ? this.say : null); if (!go)', 4], 'a wreck that still rumbles': ["if (name === 'crash')", "if (name === '')", 5], 'a refusal left loose': ['answer?.then?.(this.heard, this.failed)', 'answer?.then?.(this.heard)', 6], 'a throw let through': ["catch { this.failed(); }", 'catch (e) { throw e; }', 6],
-  'a late answer that hits the next': ['if (motors === this.motors) this.halt(); if (motors === this.last) this.setAble(false);', 'this.refused.add(this.motors); this.setAble(false);', 6], 'a first press that is missed': ['pad.buttons.map(() => 0)', 'pad.buttons.map((b) => b.value)', 7], 'a mouse that is not noticed': ["['mousemove', ", '[', 7],
+const source = readFileSync(new URL('../src/rumble.js', import.meta.url), 'utf8').replace(/\r/g, ''), SPOILED = {
+  'a crash that goes on': ['strong: [[1, 0, 0, .3, 0]]', 'strong: [[1, 0, 0, .6, 0]]', 'each feeling has its shape and its length'], 'a crash that does not hear of its screen': ['time - this.shown >= AFTER * 1000', 'false', 'a crash is ended by its screen and is the largest of the great knocks'], 'a crash of a tenth of a second': ['strong: [[1, 0, 0, .3, 0]]', 'strong: [[1, 0, 0, .1, 0]]', 'a crash is ended by its screen and is the largest of the great knocks'],
+  'a tick passed over by a late frame': ['if (step > e.age && step < age)', 'if (false)', 'a lock is two ticks with a rest between them however late the frames come'], 'an effect too short for a slow picture': ['length: 300, ', 'length: 160, ', 'a held gun has no hole in it on a slow picture'], 'a runway with no rest in it': ['const joint = Math.max(0, Math.cos(2 * Math.PI * (levels.rolled || 0) / L.runway.slab));', 'const joint = 1;', 'the runway is felt joint by joint, and the brakes stay under the warning of a stall'], 'brakes louder than the warning': ['strong: .14, fast: 60', 'strong: .2, fast: 25', 'the runway is felt joint by joint, and the brakes stay under the warning of a stall'],
+  'one tick for a lock': [', [.6, .13, 0, .06, 0]', '', 'each feeling has its shape and its length'], 'a gun over the ceiling': ['ceiling: .34', 'ceiling: .6', 'no lasting level passes a third, and no two feelings add up to a roar', ['weak: .33', 'weak: .5']],
+  'feelings that add up': ['strong = Math.max(strong, e.force * most(f.strong, e.age))', 'strong += e.force * most(f.strong, e.age)', 'no lasting level passes a third, and no two feelings add up to a roar'], 'a buffet that fades with the air': ['flight.ias > 30', 'flight.ias > 60', 'no lasting level passes a third, and no two feelings add up to a roar'], 'a hum of the reheat': ['if (!strong && !weak)', 'if (this.reader.world.flight.reheat > .5) this.out.weak = .2; if (!this.out.weak && !strong && !weak)', 'level flight is silent, and so is an engine that only runs', ['const { strong, weak } = mix(', 'let { strong, weak } = mix('], ['const sharp', 'if (this.reader.world.flight.reheat > .5) weak = .2; const sharp']],
+  'a level sent only when it changes': ['since < SEND.renew && ', '', 'a held gun has no hole in it, is not sent too often and is gone in a frame'], 'a level sent every frame': ['if (this.sounding && !sharp && since < SEND.renew', 'if (false && since < SEND.renew', 'a held gun has no hole in it, is not sent too often and is gone in a frame'], 'a stop that is never sent': ['if (!this.sounding) return;', 'return;', 'it stops for a pause, the tour, the switch, a lost controller and another hand, and says no more'], 'a pause that is not heard': ['this.say : null) || !go)', 'this.say : null))', 'it stops for a pause, the tour, the switch, a lost controller and another hand, and says no more'],
+  'a new sortie taken for a landing': ['if (this.reader.look(go ? this.say : null) || !go)', 'this.reader.look(go ? this.say : null); if (!go)', 'it stops for a pause, the tour, the switch, a lost controller and another hand, and says no more'], 'a wreck that still rumbles': ["if (name === 'crash')", "if (name === '')", 5], 'a refusal left loose': ['answer?.then?.(this.heard, this.failed)', 'answer?.then?.(this.heard)', 'motors that refuse, throw, never answer or are not there do no harm'], 'a throw let through': ["catch { this.failed(); }", 'catch (e) { throw e; }', 'motors that refuse, throw, never answer or are not there do no harm'],
+  'a late answer that hits the next': ['if (motors === this.motors) this.halt(); if (motors === this.last) this.setAble(false);', 'this.refused.add(this.motors); this.setAble(false);', 'motors that refuse, throw, never answer or are not there do no harm'], 'a first press that is missed': ['pad.buttons.map(() => 0)', 'pad.buttons.map((b) => b.value)', 'the controller in use is the one that moved last, until another hand'], 'a mouse that is not noticed': ["['mousemove', ", '[', 'the controller in use is the one that moved last, until another hand'],
 };
 for (const [name, [was, now, which, ...more]] of Object.entries(SPOILED)) {
   let text = source; for (const [a, b] of [[was, now], ...more]) { assert(text.includes(a), `nothing to spoil for ${name}: ${a}`); text = text.replace(a, b); }
-  const m = await import(`data:text/javascript,${encodeURIComponent(text)}`); let caught = null; try { await checks[names[which]](m); await turn(); if (loose.length) throw new Error(loose[0]); } catch (error) { caught = error; } loose.length = 0;
-  assert(caught, `${name} is not noticed by "${names[which]}"`);
+  const m = await import(`data:text/javascript,${encodeURIComponent(text)}`); let caught = null; try { await checks[which](m); await turn(); if (loose.length) throw new Error(loose[0]); } catch (error) { caught = error; } loose.length = 0;
+  assert(caught, `${name} is not noticed by "${which}"`);
 }
 pass('each of the spoiled copies is noticed', { copies: Object.keys(SPOILED).length });
 
 // The whole sortie at sixty frames a second, on the desktop level, with every call kept.
 {
   const snapshot = Function(`return (${/^(function snapshot\(r\) \{[\s\S]*?^\})/m.exec(readFileSync(new URL('./qa_sortie.mjs', import.meta.url), 'utf8').replace(/\r/g, ''))[1]})`)();
-  const clock = { t: 0 }, calls = [], events = [], parts = [], pad = { index: 0, connected: true, vibrationActuator: motors(calls, clock) }; let r = null, frames = 0, still = 0, quiet = 0, guns = 0, shots = 0;
+  const clock = { t: 0 }, calls = [], events = [], parts = [], pad = { index: 0, connected: true, vibrationActuator: motors(calls, clock) }; let r = null, frames = 0, still = 0, quiet = 0, guns = 0, shots = 0, wrecked = 0;
   const each = (world, hands) => {
     if (!r) { r = new real.Rumble(world, () => pad, () => clock.t); const say = r.say; r.say = (name, force) => { events.push({ t: clock.t, name, force }); say(name, force); }; }
-    const { flight } = world; clock.t += 1000 / 60; frames++; r.gun = hands.gun && flight.rounds > 0 && !flight.crashed; r.update(true); if (r.gun) shots++; if (r.gun && r.sounding) guns++;
+    const { flight } = world; clock.t += 1000 / 60; frames++; r.gun = hands.gun && flight.rounds > 0 && !flight.crashed; if (!flight.crashed) wrecked = clock.t; r.update(true, clock.t - wrecked > 100); if (r.gun) shots++; if (r.gun && r.sounding) guns++;
     // Steady flight: no hard turn, no trigger, nothing just happened.
     if (!flight.onGround && !flight.crashed && flight.alpha - flight.alphaShift < .235 && !r.gun && !r.events.some((e) => e.name)) { quiet++; if (r.sounding) still++; }
   };
@@ -181,10 +218,12 @@ pass('each of the spoiled copies is noticed', { copies: Object.keys(SPOILED).len
   assert.equal(calls.filter((c) => c.t > landed - 200 && c.t < parts.at(-1).t && !c.stop && c.strong > .4).length, 0, 'a new sortie begins in silence');
   assert(count('bomb') >= 1 && count('missile') >= 1 && count('lock') >= count('missile') && count('kill') >= 3 && count('touchdown') >= 1 && count('reheat') >= 1 && count('gear') >= 2 && count('crash') === 1, JSON.stringify(events.map((e) => e.name)));
   assert(shots > 0 && guns === shots, 'the gun is felt in every frame it fires'); assert.equal(still, 0, `steady flight is silent, ${still} frames of ${quiet}`); assert(quiet > frames / 4);
-  assert(last.stop && last.t - crash.t <= 134, `after the crash nothing: ${last.t - crash.t}`); assert(calls.every((c) => c.stop || (c.strong <= 1 && c.weak <= 1 && c.length <= 5000)));
+  assert(last.stop && last.t - crash.t <= 217, `after the crash nothing: ${last.t - crash.t}`); assert(calls.every((c) => c.stop || (c.strong <= 1 && c.weak <= 1 && c.length <= 5000)));
   let most = 0; for (let i = 0, k = 0; i < calls.length; i++) { while (calls[i].t - calls[k].t >= 1000) k++; most = Math.max(most, i - k + 1); } assert(most <= 24, `${most} calls in a second`);
+  // The landing, from the first touch until it stands: the hand rests all the way along it.
+  const touch = events.filter((e) => e.name === 'touchdown' && e.t < landed).at(-1), roll = Math.max(...stretches(calls, Math.round(touch.t) + 300, Math.floor(landed))); assert(roll < 1200, `the landing roll is felt for ${roll} ms without a rest`);
   let on = 0; for (let t = 0, i = 0, c = null; t < clock.t; t += 10) { while (i < calls.length && calls[i].t <= t) c = calls[i++]; if (c && !c.stop && t < c.t + c.length) on += 10; }
-  const said = Object.fromEntries([...new Set(events.map((e) => e.name))].map((n) => [n, count(n)])); pass('a whole sortie', { seconds: Math.round(clock.t / 1000), felt: +(on / clock.t).toFixed(3), calls: calls.length, most, ...said });
+  const said = Object.fromEntries([...new Set(events.map((e) => e.name))].map((n) => [n, count(n)])); pass('a whole sortie', { seconds: Math.round(clock.t / 1000), felt: +(on / clock.t).toFixed(3), calls: calls.length, most, roll, ...said });
   const at = process.argv.indexOf('--out'); if (at > 0 && /test_rumble/.test(process.argv[1])) { const out = path.resolve(process.argv[at + 1]); mkdirSync(out, { recursive: true }); writeFileSync(path.join(out, 'sortie.json'), JSON.stringify({ end: clock.t, parts, events, calls })); }
 }
 process.off('unhandledRejection', hear);

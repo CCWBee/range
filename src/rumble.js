@@ -9,7 +9,7 @@ export const FEEL = {
   // Two light ticks: the seeker has it.
   lock: { strong: [], weak: [[.6, 0, 0, .06, 0], [.6, .13, 0, .06, 0]] },
   // A hard kick, and the motor heard running away.
-  missile: { strong: [[.9, 0, 0, .09, .18]], weak: [[.7, 0, 0, .12, .55]] },
+  missile: { strong: [[.9, 0, 0, .09, .15]], weak: [[.7, 0, 0, .12, .55]] },
   rocket: { strong: [[.55, 0, 0, .04, .04]], weak: [[.8, 0, 0, .04, .05]] },
   // One deep knock, as the aircraft jumps.
   bomb: { strong: [[.75, 0, 0, .07, .11]], weak: [] },
@@ -18,10 +18,11 @@ export const FEEL = {
   // The legs lock, up or down.
   gear: { strong: [[.35, 0, 0, .05, .06]], weak: [] },
   touchdown: { strong: [[.9, 0, 0, .06, .14]], weak: [[.4, 0, 0, .05, .09]] },
-  kill: { strong: [[.8, 0, 0, .1, .3]], weak: [] },
-  // Everything, once. It is over as the lost sortie's screen comes up.
-  crash: { strong: [[1, 0, 0, .1, 0]], weak: [[1, 0, 0, .1, 0]] },
+  kill: { strong: [[.8, 0, 0, .1, .2]], weak: [] },
+  // Everything, once. The lost sortie's screen ends it, `AFTER` seconds from when it comes up; this is the most if none comes.
+  crash: { strong: [[1, 0, 0, .3, 0]], weak: [[1, 0, 0, .3, 0]] },
 };
+export const AFTER = .08;
 export const LEVEL = {
   ceiling: .34,                   // no lasting level goes over this
   least: .04,                     // under this a motor is left still
@@ -29,16 +30,17 @@ export const LEVEL = {
   // `faint` at the edge of the wing's limit and `trace` by `words`, where the warning is written; from there it grows to
   // `most` at the stall. It shudders.
   buffet: { faint: .1, trace: .18, words: .35, most: .34, beat: 5.5, depth: .35 },
-  // The runway's grain grows up to `fast` metres a second; the brakes lie over it.
-  runway: { weak: .24, fast: 80 },
-  brakes: { strong: .2, fast: 25 },
+  // The runway is slabs of `slab` metres. Each joint is felt and the hand rests between two, so the beat slows with the aircraft; it
+  // grows up to `fast` metres a second. The brakes give the joints weight, under the warning of a stall, and fade as the aircraft slows.
+  runway: { weak: .24, fast: 80, slab: 20 },
+  brakes: { strong: .14, fast: 60 },
 };
 export const HARD = 5.5;          // metres a second of sink that a landing gear just bears
 const NEAR = 300, FAR = 4000, FAINT = .3;   // a kill, by its distance in metres
 export const SEND = {
   gap: 50,                        // ms between two effects at the least, unless something begins or ends
   renew: 100,                     // ms after which an unchanged level is sent again
-  length: 160,                    // ms an effect lasts, so that a late frame leaves no hole
+  length: 300,                    // ms an effect lasts: `renew` and a frame of up to 200 leave no hole. Every end is a stop of its own
   change: .05,                    // a smaller difference is not felt
 };
 
@@ -53,16 +55,20 @@ const pulse = ([peak, at, rise, hold, fall], age) => {
 const edge = (flight) => { const t = clamp((flight.alpha - flight.alphaShift - .24) / .1, 0, 1); return flight.ias > 30 ? t * t * (3 - 2 * t) : 0; };
 const most = (pulses, age) => { let v = 0; for (const p of pulses) v = Math.max(v, pulse(p, age)); return v; };
 const LENGTH = Object.fromEntries(Object.entries(FEEL).map(([name, f]) => [name, Math.max(...[...f.strong, ...f.weak].map(([, at, rise, hold, fall]) => at + rise + hold + fall))]));
-export const lengthOf = (name) => LENGTH[name];
+// The moments of a feeling that no frame may pass over, however late it comes: the top of a swell, and between two pulses on one motor
+// the end of the first and the start of the next. Without them a slow picture runs two ticks into one.
+const STEPS = Object.fromEntries(Object.entries(FEEL).map(([name, f]) => [name, [f.strong, f.weak].flatMap((pulses) => pulses.flatMap(([, at, rise, hold, fall], i) => [
+  ...(rise ? [at + rise] : []), ...(i + 1 < pulses.length ? [at + rise + hold + fall, pulses[i + 1][1]] : [])])).sort((a, b) => a - b)]));
 
 // Both motors for what is happening: `events` as {name, age, force} (no name: an empty place) over `levels` as
-// {gun, buffet, runway, brakes, time}. The stronger of two things is felt and never their sum, so nothing adds up to a roar.
+// {gun, buffet, runway, brakes, rolled, time}. The stronger of two things is felt and never their sum, so nothing adds up to a roar.
 export function mix(events, levels, out = {}) {
   const L = LEVEL, { faint, trace, words, most: top, beat, depth } = L.buffet, b = levels.buffet || 0;
   const near = b <= .01 ? 0 : b <= words ? faint + (trace - faint) * b / words : trace + (top - trace) * (b - words) / (1 - words);
   const shudder = near * (1 - depth * (.5 - .5 * Math.cos(2 * Math.PI * beat * (levels.time || 0))));
-  let strong = Math.min(L.ceiling, Math.max(shudder, (levels.brakes || 0) * L.brakes.strong, levels.gun ? L.gun.strong : 0));
-  let weak = Math.min(L.ceiling, Math.max((levels.runway || 0) * L.runway.weak, levels.gun ? L.gun.weak : 0));
+  const joint = Math.max(0, Math.cos(2 * Math.PI * (levels.rolled || 0) / L.runway.slab));
+  let strong = Math.min(L.ceiling, Math.max(shudder, joint * (levels.brakes || 0) * L.brakes.strong, levels.gun ? L.gun.strong : 0));
+  let weak = Math.min(L.ceiling, Math.max(joint * (levels.runway || 0) * L.runway.weak, levels.gun ? L.gun.weak : 0));
   for (const e of events) if (e.name) {
     const f = FEEL[e.name];
     strong = Math.max(strong, e.force * most(f.strong, e.age)); weak = Math.max(weak, e.force * most(f.weak, e.age));
@@ -107,7 +113,7 @@ export class Reader {
   // The levels that last, into `out`.
   levels(out, gun, time) {
     const { flight } = this.world, down = flight.onGround && !flight.crashed, speed = down ? Math.hypot(flight.velocity.x, flight.velocity.z) : 0;
-    out.time = time; out.gun = gun && !flight.crashed; out.buffet = flight.onGround || flight.crashed ? 0 : edge(flight);
+    out.rolled = (out.rolled || 0) + speed * clamp(time - (out.time ?? time), 0, .25); out.time = time; out.gun = gun && !flight.crashed; out.buffet = flight.onGround || flight.crashed ? 0 : edge(flight);
     out.runway = Math.min(1, speed / LEVEL.runway.fast); out.brakes = flight.brake ? Math.min(1, speed / LEVEL.brakes.fast) : 0;
     return out;
   }
@@ -156,7 +162,7 @@ export class Rumble {
     this.onAble = null;
     this.events = Array.from({ length: 8 }, () => ({ name: '', at: 0, age: 0, force: 0 }));
     this.levels = {}; this.out = {}; this.effect = { startDelay: 0, duration: SEND.length, strongMagnitude: 0, weakMagnitude: 0 };
-    this.motors = null; this.sounding = false; this.sent = 0; this.begun = false; this.shooting = false;
+    this.motors = null; this.sounding = false; this.sent = 0; this.shown = 0; this.begun = false; this.shooting = false;
     this.refused = new WeakSet();
     this.say = (name, force) => {
       let slot = this.events[0];
@@ -174,8 +180,8 @@ export class Rumble {
   // The switch.
   set(wanted) { this.wanted = wanted; if (!wanted) this.stop(); }
 
-  // Once a frame, flying or not: `flying` false is a pause, the tour, the menu or a lost view.
-  update(flying) {
+  // Once a frame, flying or not: `flying` false is a pause, the tour, the menu or a lost view; `lost` is the lost sortie's screen.
+  update(flying, lost = false) {
     const pad = this.pad(), motors = pad?.vibrationActuator || null, time = this.time = this.now();
     if (pad && motors !== this.last) { this.last = motors; this.can = canPlay(motors); }
     const able = !!motors && this.can && !this.refused.has(motors);
@@ -183,7 +189,12 @@ export class Rumble {
     if (motors !== this.motors) { this.stop(); this.take(motors); }
     const go = flying && able && this.wanted;
     if (this.reader.look(go ? this.say : null) || !go) { this.stop(); return; }
-    for (const e of this.events) if (e.name) { e.age = (time - e.at) / 1000; if (e.age >= LENGTH[e.name]) e.name = ''; }
+    this.shown = lost ? this.shown || time : 0;
+    for (const e of this.events) if (e.name) {
+      let age = (time - e.at) / 1000;
+      for (const step of STEPS[e.name]) if (step > e.age && step < age) { age = step; e.at = time - step * 1000; this.begun = true; break; }
+      e.age = age; if (age >= LENGTH[e.name] || (e.name === 'crash' && lost && time - this.shown >= AFTER * 1000)) e.name = '';
+    }
     const { strong, weak } = mix(this.events, this.reader.levels(this.levels, this.gun, time / 1000), this.out);
     const sharp = this.begun || this.levels.gun !== this.shooting, since = time - this.sent, effect = this.effect;
     this.begun = false; this.shooting = this.levels.gun;
