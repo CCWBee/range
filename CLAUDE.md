@@ -237,6 +237,9 @@ no pill labels, no decorative dots, no emoji icons.
 - The new page's screens: `node tools/qa_panel.mjs --out DIR` photographs every screen at 1920 x 1080, 1440 x 810 and 844 x 390 over the runway, the sky and cloud,
   presses every control and fails on text over text, text off its box, a console error or a missing file; then `python tools/contrast.py DIR` here. `--still` takes the picture
   `rebuild/game/loading.webp` is made from (take it again if the start view changes); `--time` weighs the panel shown against hidden. Through the oracle only.
+- The new page's buttons and caps: `node tools/qa_buttons.mjs --out DIR [--parts phone,desktop,shots]` flies off and fires with real touches and keys, and fails on a button
+  ground that is not there at ENTER or does not fade, on anything that moves as it goes, or on a cap that does not say to hold, follow on a hold or press on a tap; `shots` photographs each state at every size with the notch on either side, then
+  `python tools/contrast.py DIR/contrast --check` here. Through the oracle only. The page says it has these by `data-watch` on its body; the older page has no such mark.
 - Stop screens: `node tools/qa_stop_screens.mjs` drives pause, lost and landed in both built pages with real clicks, taps and
   keys, and fails on a button that does nothing or a pointer lock not handed back or not taken again. Through the oracle only.
 - Boot timeline: `node tools/qa_boot.mjs [--tier desktop|mobile] [--throttle 4]` prints each gauge
