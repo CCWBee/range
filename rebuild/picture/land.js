@@ -154,7 +154,7 @@ export class Land {
   constructor(scene, base, { deepest = 7, keep = 190, coarse = false, detail = 1, round = 900 } = {}) {
     Object.assign(this, { base, deepest, keep, coarse, detail, round });
     this.group = new THREE.Group(); scene.add(this.group);
-    this.tiles = new Map(); this.active = 0; this.ready = []; this.spare = []; this.dropped = 0; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1; this.refused = new Refused();
+    this.tiles = new Map(); this.active = 0; this.ready = []; this.spare = []; this.dropped = 0; this.bytes = 0; this.loaded = 0; this.frame = 0; this.missing = 1; this.refused = new Refused(); this.cuts = new Map();
     const position = new Float32Array((N * N + 4 * N) * 3), edge = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 3; position[k] = i / (N - 1); position[k + 2] = j / (N - 1); }
     for (let i = 0; i < N; i++) edge.push(i);
@@ -285,9 +285,21 @@ export class Land {
   // Only the uniforms differ between tiles, so they share one program.
   stuff(map = null, place = new THREE.Vector3()) { return material({ surfaced: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.lamplight, map: { value: map }, place: { value: place } } }); }
 
+  // Where the hill is cut upright, as at the mouths of a tunnel, some squares of a tile give way to pieces with their own corners. Such
+  // a tile is drawn in its finest squares on every level, and has its own triangles.
+  cut(key, L) {
+    const p = this.index[key]?.[2]; if (!p) return null; if (this.cuts.has(key)) return this.cuts.get(key);
+    const gone = new Set(p.gone), all = this.fine.array, a = [], first = N * N + 4 * N, n = p.at.length / 3, position = new Float32Array((first + n) * 3), h = new Float32Array(n);
+    for (let i = 0; i < all.length; i += 6) if (!gone.has(i / 6)) for (let c = 0; c < 6; c++) a.push(all[i + c]);
+    for (const i of p.tri) a.push(first + i);
+    position.set(this.position.array); for (let i = 0; i < n; i++) { position[(first + i) * 3] = p.at[i * 3]; position[(first + i) * 3 + 2] = p.at[i * 3 + 1]; h[i] = p.at[i * 3 + 2]; }
+    const made = { position: new THREE.BufferAttribute(position, 3), index: new THREE.BufferAttribute(new Uint16Array(a), 1), h }; this.cuts.set(key, made); return made;
+  }
+
   finish({ tile, h, image, L }, renderer) {
-    const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j);
-    const face = L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough, k = this.spare.findIndex((m) => m.geometry.index === face);
+    const [, i, j] = tile.key.split('_').map(Number), [x, z, s] = this.rect(L, i, j), cut = this.cut(tile.key, L);
+    if (cut) { const own = new Float32Array(h.length + cut.h.length); own.set(h); own.set(cut.h, h.length); h = own; }
+    const face = cut ? cut.index : L >= 5 && !this.coarse ? this.fine : L >= 6 ? this.middle : this.rough, k = this.spare.findIndex((m) => m.geometry.index === face);
     if (k >= 0) {
       // A tile let go of earlier hands its buffers over, so flying on makes no new ones.
       const mesh = this.spare.splice(k, 1)[0], map = mesh.material.uniforms.map.value, a = mesh.geometry.attributes.h;
@@ -296,7 +308,7 @@ export class Land {
     }
     const map = new THREE.Texture(); map.flipY = false; map.generateMipmaps = true;
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = this.coarse ? 2 : 8; map.colorSpace = THREE.NoColorSpace; this.send(map, image, renderer);
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', cut ? cut.position : this.position); geometry.setAttribute('h', new THREE.BufferAttribute(h, 1));
     geometry.setIndex(face);
     const m = this.stuff(map, new THREE.Vector3(x, z, s));
     const mesh = new THREE.Mesh(geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2; mesh.visible = false;

@@ -9,6 +9,7 @@ Built from `docs/notes/landmarks-survey.md`, list B, with the kit in `tools/land
 |---|---|---|
 | Elizabeth Castle, the Hermitage and its breakwater | `east_elizabeth` | 19 houses, `landmark_1` |
 | Fort Regent | `east_regent` | 6 houses, `landmark_5` |
+| Fort Regent tunnel, harbour end and Green Street end | `east_tunnel` | none |
 | Mont Orgueil, Gorey Pier, Gorey quay | `east_orgueil` | 9 houses under the castle, 2 on the pier, the 13 of the quay's row, `landmark_2` |
 | St Catherine's Breakwater | `east_breakwater` | nothing was drawn; `landmark_6` |
 | Archirondel Tower, Seymour Tower | `east_seatowers` | a house each |
