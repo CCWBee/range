@@ -8,10 +8,10 @@ import { bindSettings, sensible } from '../rebuild/game/settings.js';
 import { stage } from '../src/stage.js';
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)), kept = globalThis.document;
-function page(kind, saved = null, blocked = false) {
+function page(kind, saved = null, blocked = false, rumble = undefined, rumbled = null) {
   const made = {}, element = (id) => made[id] ||= { id, value: '', on: {}, attributes: {}, turned: false, addEventListener(t, f) { this.on[t] = f; }, setAttribute(n, v) { this.attributes[n] = v; }, get classList() { return { toggle: (n, v) => { this.turned = v; } }; } };
-  globalThis.document = { getElementById: element }; const box = { [`range.sensitivity`]: saved }, asked = [], input = { sensitivity: 1 };
-  bindSettings({ input, view: { mobile: kind === 'phone' }, setLevel: (t) => asked.push(t) }, () => { if (blocked) throw new Error('refused'); return { getItem: (k) => box[k], setItem: (k, v) => { box[k] = v; } }; });
+  globalThis.document = { getElementById: element }; const box = { [`range.sensitivity`]: saved, 'range.rumble': rumbled }, asked = [], input = { sensitivity: 1 };
+  bindSettings({ input, view: { mobile: kind === 'phone' }, setLevel: (t) => asked.push(t), rumble }, () => { if (blocked) throw new Error('refused'); return { getItem: (k) => box[k], setItem: (k, v) => { box[k] = v; } }; });
   return { made, input, asked, box, slide: (v) => { made.sensitivity.value = v; made.sensitivity.on.input(); }, click: (id) => made.detailSwitch.on.click({ target: { id } }) };
 }
 for (const [saved, want] of [[null, 1], ['1.4', 1.4], ['9', 1], ['', 1], ['fast', 1]]) assert.equal(page('desktop', saved).input.sensitivity, want, `${saved}`);
@@ -33,6 +33,15 @@ pass('the slider sets the sensitivity and a later visit finds it');
     s.on.pointermove(at(0)); assert.equal(p.input.sensitivity, .5); s.on.pointermove(at(900)); assert.equal(p.input.sensitivity, 2);
   } finally { Object.assign(stage, { turns: false, quarter: 0, W: 0, H: 0 }); }
   pass('in a turned picture the slider is dragged along the picture');
+}
+
+{ // The rumble's switch: there only with motors to switch, on at first, and found again as it was left.
+  const motors = (able = true) => ({ able, wanted: null, set(on) { this.wanted = on; } });
+  for (const [saved, want] of [[null, true], ['on', true], ['off', false], ['maybe', true]]) { const r = motors(), p = page('desktop', null, false, r, saved); assert.equal(r.wanted, want, `${saved}`); assert.equal(p.made.rumbleSwitch.attributes['aria-checked'], String(want)); assert.equal(p.made.rumbleState.textContent, want ? 'ON' : 'OFF'); assert.equal(p.made.rumbleSwitch.hidden, false); }
+  const r = motors(false), p = page('desktop', null, false, r), b = p.made.rumbleSwitch; assert.equal(b.hidden, true, 'no motors, no switch'); r.onAble(true); assert.equal(b.hidden, false); r.onAble(false); assert.equal(b.hidden, true);
+  b.on.click(); assert.equal(r.wanted, false); assert.equal(p.box['range.rumble'], 'off'); assert.equal(b.attributes['aria-checked'], 'false'); b.on.click(); assert.equal(r.wanted, true); assert.equal(p.box['range.rumble'], 'on');
+  const shut = motors(), q = page('desktop', null, true, shut); assert.equal(shut.wanted, true); q.made.rumbleSwitch.on.click(); assert.equal(shut.wanted, false, 'a browser that remembers nothing still obeys');
+  pass('the rumble switch is shown with motors and remembered');
 }
 
 for (const [kind, other, same, there] of [['desktop', 'detailLow', 'detailHigh', 'phone'], ['phone', 'detailHigh', 'detailLow', 'desktop']]) {

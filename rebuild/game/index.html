@@ -614,7 +614,8 @@ body.touch #killConfirmation.watching{top:calc(var(--in-top) + 14px)}
 .target-mark .target-distance{font-size:12px;letter-spacing:.04em}
 .target-mark[opacity="1"]{fill:var(--lock-core);stroke-width:3}
 .target-mark[opacity="1"] text{font-weight:500}
-/* The pause screen's one setting, under its buttons and only there: the throttle's slot and lever laid flat. */
+/* The pause screen's settings, under its buttons and only there: the throttle's slot and lever laid flat, and a switch for the rumble,
+   which is there only with a controller that has motors. */
 #settings{display:none;position:absolute;top:calc(var(--stop-top,29%) + 142px);left:50%;transform:translateX(-50%);align-items:center;gap:14px;min-height:44px;
  font-size:12px;font-weight:500;letter-spacing:.13em;color:var(--ink);text-shadow:var(--halo)}
 body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
@@ -627,6 +628,12 @@ body:has(#returnMenu):not(:has(#flyAgain)) #settings{display:flex}
  box-shadow:0 0 0 1px var(--metal-contour),inset 0 1px 0 var(--metal-spec),inset 0 -1px 0 var(--metal-shade),0 2px 5px var(--metal-drop)}
 #sensitivity:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 body.touch #settings{top:calc(var(--stop-top,29%) + 122px)}
+#rumbleSwitch{display:flex;align-items:center;gap:12px;min-height:44px;margin:0 0 0 22px;padding:0 2px;border:0;background:transparent;font:inherit;letter-spacing:inherit;
+ color:inherit;text-shadow:inherit;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#rumbleSwitch[hidden]{display:none}
+#rumbleSwitch[aria-checked="true"] .switchKnob{left:30px}
+#rumbleState{min-width:30px;text-align:left}
+#rumbleSwitch:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 /* Three buttons in the row on a phone, between the throttle and the weapons. */
 body.touch #status .actions{gap:10px}
 body.touch #status .actions .key{padding:0 14px}
@@ -741,7 +748,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <dt>P, Esc</dt><dd>Pause</dd>
 <dt>M</dt><dd>Sound on / off</dd>
 </dl><p id="helpCredits"><a href="rebuild/game/credits.html" target="_blank" rel="noopener">Credits</a></p></div>
-<div id="status" role="status"></div><div id="settings"><label for="sensitivity">SENSITIVITY</label><input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1"></div>
+<div id="status" role="status"></div><div id="settings"><label for="sensitivity">SENSITIVITY</label><input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1"><button type="button" id="rumbleSwitch" role="switch" aria-checked="true" aria-label="Rumble" hidden>RUMBLE<span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><span id="rumbleState" aria-hidden="true">ON</span></button></div>
 <script>/* load-gauge: the one writer of #loading, and it only moves forwards. The bundle's data scripts
    (tools/build.py) call RANGE_LOAD, RANGE_PART and RANGE_TEX as the page arrives, so the download
    itself moves the gauge and the library is decoded a slice at a time rather than in one block at
