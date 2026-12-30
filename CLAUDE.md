@@ -38,6 +38,9 @@ thesis, tokens and the primitive registry.
   import map puts `rebuild/game/view.js` in the place of `src/view.js`. The members, and who owns which file, are in `rebuild/picture/PLAN.md`, "The game in this picture".
   `rebuild/game/settings.js` holds that page's settings: how far the aircraft answers the hand (`input.sensitivity`, 1 on the published page) and the level.
   `rebuild/picture/picture.js` is the picture with no page in it; `rebuild/picture/main.js` is the page with the fixed poses.
+- `src/pad.js`: a game controller (`docs/specs/2026-12-30-controller.md`, `docs/notes/controller.md`). Its mapping is pure; `PadLink` is the only part that touches the page and the shell gives it a few hooks.
+  The stick reaches the instructor as the keyboard's demands and an aim (`StickFlight`), `control.js` untouched. The last thing touched has the aircraft. The page's `#padList` is its controls sheet, and `padWords` rewrites any hint or notice
+  that names a key or the phone, so a new line of that kind goes in its table (`tools/test_pad.mjs` lists the lines it holds).
 - `src/pace.js`: a phone's even thirty draws a second and the drawing size that follows the work. Only a view with `paced` uses it, which is the
   rebuilt picture's phone level; the published game keeps `src/quality.js`. `?size=1.5` holds a size, `?pace=off` draws on every refresh.
 - The weapon camera (U, or the held weapon cap) is `MunitionCamera` in `src/camera.js`, with nothing of the page in it: it takes
@@ -155,6 +158,8 @@ no pill labels, no decorative dots, no emoji icons.
   shows each check failing on a spoiled copy; `--rebuild` checks that a build repeats byte for byte.
   `python tools/typhoon_sheet.py --set all --out out/typhoon` draws the preview sheets offscreen; `--before DIR` adds a
   sheet against an earlier build, `--plain` leaves the national markings off.
+- A controller: `node tools/test_pad.mjs` (chained) holds the mapping and flies the stick on both aircraft, a whole sortie among it. `node tools/qa_pad.mjs --out DIR [--tier phone] [--over DIR]` (oracle, no build needed) pretends
+  `navigator.getGamepads` in the rebuilt page on both levels: every button, the menus, taking over and giving back, and going away. It waits on frames drawn, not on the clock, so a slow machine passes. Only the owner's controller can show a phone.
 - Render cost and before/after pixels: `node tools/qa_render_counts.mjs --out DIR [--tier desktop|mobile]
   [--poses coast,landing,...] [--stress]`, then `--compare DIRA DIRB`. It reports whole-frame triangles and
   draw calls (`renderer.info`, both shadow passes included) and stores the framebuffer, so `--compare` counts
@@ -505,3 +510,6 @@ no pill labels, no decorative dots, no emoji icons.
   and the emulated one does not. The recorder therefore stands round `touch.onOrientation` and adds no listener of its own. The check is the sortie in `tools/qa_playtest.mjs`.
 - The phone sortie loses the aircraft at take-off ("terrain") under the held picture: its pilot (`tools/sortie_page.mjs`, `tiltFor` and the pose set before ENTER) holds the phone upright, which is 90 degrees from the hold, so no tilt frame
   is taken. The pilot has to hold it on its side (neutral beta 0, gamma -50). The check is `node tools/qa_sortie.mjs --tier phone`.
+- A stick let go that leaves the aircraft on its back, or diving into the ground: an aim at the angle it was left at, asked for while still banked, makes the instructor pull before it has rolled. `StickFlight.steer` in `src/pad.js` asks for no pull past
+  60 degrees of bank. The check is the pair of rules flown side by side in `tools/test_pad.mjs`. A change to how `control.js` turns toward a large angle moves this.
+- Phone pictures upside down from one test machine and upright from another: it has an orientation sensor of its own, and the held picture follows it. `tools/qa_pad.mjs` swallows the browser's own sensor events before the page sees them.
