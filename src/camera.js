@@ -289,9 +289,10 @@ export class WeaponCap {
   press(weapon) { this.weapon = weapon; this.age = 0; this.waiting = null; }
   // A press on a cap that offers a weapon in the air: nothing is done yet. `tap` is what the press does if it proves to be one.
   wait(weapon, cap, tap) { this.press(weapon); this.waiting = { cap, tap }; }
-  // The finger leaves a cap, or the system takes it back (`tapped` false). Returns what a tap has still to do.
-  lift(cap, tapped = true) {
-    const waiting = this.waiting, short = this.age < HOLD_TAKES;
+  // The finger leaves a cap, or the system takes it back (`tapped` false). Returns what a tap has still to do. `held` is
+  // the finger's own time on the cap in seconds, since frames that come late must not make a hold of a tap.
+  lift(cap, tapped = true, held = this.age) {
+    const waiting = this.waiting, short = held < HOLD_TAKES;
     this.release();
     return tapped && short && waiting?.cap === cap ? waiting.tap : null;
   }

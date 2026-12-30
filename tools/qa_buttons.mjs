@@ -27,9 +27,11 @@ async function open(phone) {
   const hold = (gamma) => send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 0, gamma });
   if (phone) await hold(-50);
   const box = (id) => run(`(()=>{const b=document.getElementById('${id}')?.getBoundingClientRect();return b&&b.width?{x:b.left,y:b.top,w:b.width,h:b.height,cx:b.left+b.width/2,cy:b.top+b.height/2}:null})()`);
-  const down = async (id, finger = 1) => { const b = await box(id); if (!b) throw new Error(`there is no #${id} to press`); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: finger, x: b.cx, y: b.cy }] }); };
-  const up = () => send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const tap = async (id) => { await down(id); await sleep(60); await up(); };
+  // A time given to a touch is the time the page reads off it, in seconds since 1970.
+  const down = async (id, finger = 1, timestamp) => { const b = await box(id); if (!b) throw new Error(`there is no #${id} to press`); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: finger, x: b.cx, y: b.cy }], timestamp }); };
+  const up = (timestamp) => send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp });
+  // A tap is on the glass for 60 ms however long the page takes to hear of it.
+  const tap = async (id) => { const at = Date.now() / 1000; await down(id, 1, at); await sleep(60); await up(at + .06); };
   const click = async (id) => { const b = await box(id); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: b.cx, y: b.cy, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); };
   const key = (type, code, k, vk) => send('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: vk });
   const shot = async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
@@ -54,6 +56,8 @@ const CAPS = `(()=>Object.fromEntries(['bombButton','seekerButton'].map((id)=>{c
   ring:!s||getComputedStyle(ring.closest('svg')).display==='none'?null:s.visibility==='hidden'||+s.opacity===0?0:1-parseFloat(s.strokeDashoffset)/parseFloat(s.strokeDasharray)}]})))()`;
 const named = (id, name) => `document.getElementById('${id}').querySelector('.name').textContent==='${name}'`;
 const tagged = (id, held = false) => `!document.getElementById('${id}').hidden&&document.getElementById('${id}').classList.contains('held')===${held}`;
+// A button's ground has finished fading.
+const faded = (id) => `getComputedStyle(document.getElementById('${id}'),'::before').visibility==='hidden'`;
 const LOOK = `({bombs:range.flight.bombs,missiles:range.engagement.remaining,flying:range.effects.bombs.length,rockets:range.engagement.missiles.length,following:!!range.followingMunition,seeker:range.engagement.seeker.enabled,
   agl:Math.round(range.flight.position.y),ground:range.flight.onGround,crashed:range.flight.crashed,hint:document.getElementById('hint').textContent,notice:range.engagement.notice,paused:range.paused})`;
 // Behind the bomber, so that the seeker finds it for itself and finds it again after a launch.
@@ -105,9 +109,13 @@ async function phonePart() {
   check('a hold on the offering cap follows that bomb and drops no other', s.following && s.bombs === 3 && s.flying === 1, s);
   await p.up(); await sleep(250); s = await run(LOOK);
   check('and lifting it drops none either', s.bombs === 3 && !s.following, s);
-  // A tap does what a press did: the second bomb.
-  await p.tap('bombButton'); await sleep(100); await p.come("document.getElementById('bombButton').querySelector('.value').textContent==='2'"); s = await run(LOOK); c = await run(CAPS);
-  check('a tap drops the second bomb, without taking the view', s.bombs === 2 && s.flying === 2 && !s.following && c.bombButton.value === '2', { ...s, cap: c.bombButton });
+  // A tap does what a press did: the second bomb. The page is kept busy while the finger is down, as slow frames keep a
+  // phone, so that the frames count far longer than the finger was on the glass.
+  const late = 'new Promise((r)=>{const end=performance.now()+200;while(performance.now()<end);requestAnimationFrame(()=>requestAnimationFrame(r))})';
+  const pressedAt = Date.now() / 1000;
+  await p.down('bombButton', 1, pressedAt); for (let i = 0; i < 3; i++) await run(late); await p.up(pressedAt + .06);
+  await sleep(100); await p.come("document.getElementById('bombButton').querySelector('.value').textContent==='2'"); s = await run(LOOK); c = await run(CAPS);
+  check('a tap drops the second bomb, late as the page is with it, without taking the view', s.bombs === 2 && s.flying === 2 && !s.following && c.bombButton.value === '2', { ...s, cap: c.bombButton });
   // The hold on a hit, and the cap once it is over with the finger still down.
   await put(p, SKY); await sleep(600); await run('range.flight.position.y=260;range.flight.velocity.y=0;true'); await p.down('bombButton'); await sleep(600);
   await p.until('range.effects.bombs.length===0', 30); await sleep(1200); s = await run(LOOK); c = await run(CAPS);
@@ -135,7 +143,7 @@ async function phonePart() {
   // Every sortie starts with the grounds, and reduced motion changes them without the fade.
   await put(p, RUNWAY); await sleep(400); let g = await p.grounds();
   check('the next sortie starts with them again', g.every((x) => x.ground === 1), g.map((x) => x.ground));
-  await run(`range.flight.position.y=400;range.flight.onGround=range.flight.grounded=false;range.flight.velocity.set(0,0,-150);true`); await sleep(2100);
+  await run(`range.flight.position.y=400;range.flight.onGround=range.flight.grounded=false;range.flight.velocity.set(0,0,-150);true`); await p.come(faded('recentre'));
   await run(`range.flight.position.y=2;range.flight.onGround=range.flight.landed=true;range.flight.velocity.set(0,0,0);true`); await sleep(600); g = await p.grounds();
   check('and they do not come back on landing', g.every((x) => x.ground === 0), g.map((x) => x.ground));
   await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -152,7 +160,7 @@ async function desktopPart() {
   await p.click('start'); await p.until('range.input.running', 20); await run('range.input.virtualLock=true;true'); await sleep(600);
   const at = await p.grounds();
   check('desktop: at ENTER the row of buttons stands on a button\'s ground', at.every((g) => g.ground === 1), at);
-  await put(p, SKY); await sleep(2300); const after = await p.grounds();
+  await put(p, SKY); await p.come(faded('pauseButton')); const after = await p.grounds();
   check('desktop: and it fades once well away, nothing moved', after.every((g, i) => g.ground === 0 && g.at === at[i].at && g.font === at[i].font), after.map((g, i) => [g.ground, at[i].at, g.at]));
   const TAG = `(()=>{const q=(id)=>{const e=document.getElementById(id),r=e&&e.getBoundingClientRect();return e&&r.width?{text:e.textContent.trim().replace(/\\s+/g,' '),key:e.querySelector('kbd')?.textContent,held:e.classList.contains('held'),x:r.left,right:r.right,cy:r.top+r.height/2}:null};
     const row=(id)=>{const e=document.getElementById(id),r=e&&e.getBoundingClientRect();return r&&r.width?{x:r.left,cy:r.top+r.height/2,text:e.textContent}:null};return{bomb:q('bombWatch'),missile:q('missileWatch'),bombRow:row('bombRow'),missileRow:row('missileRow'),following:!!range.followingMunition,hint:document.getElementById('hint').textContent,notice:range.engagement.notice}})()`;
@@ -169,7 +177,8 @@ async function desktopPart() {
   check('desktop: let go, the view returns and the key stands again', !t.following && !!t.bomb && !t.bomb.held, t);
   await run(loosed); await p.come(tagged('missileWatch')); t = await run(TAG);
   check('desktop: the key moves to the weapon released last', !t.bomb && t.missile?.key === 'U' && !!t.missileRow && Math.abs(t.missile.cy - t.missileRow.cy) < 4, t);
-  await p.until('range.engagement.missiles.length===0', 90);   // a missile that meets nothing flies for 36 s await p.come("document.getElementById('missileWatch').hidden"); t = await run(TAG);
+  // A missile that meets nothing flies for 36 seconds.
+  await p.until('range.engagement.missiles.length===0', 90); await p.come("document.getElementById('missileWatch').hidden"); t = await run(TAG);
   check('desktop: and it goes when the weapon has', !t.missile && !t.bomb, t);
   check('desktop: no console errors', !p.logs.some((l) => /^(error|assert)/.test(l)), p.logs.filter((l) => /^(error|assert)/.test(l)).slice(0, 5));
   await p.close();

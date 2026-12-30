@@ -676,11 +676,11 @@ export class Touch {
     // browsers refuse. touchmove is cancelled as well so nothing scrolls under a held finger.
     const swallow = (element) => element.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
     const press = (element, down, up) => {
-      let active = null;
+      let active = null, since = 0;
       swallow(element);
       element.addEventListener('pointerdown', (event) => {
         event.preventDefault();
-        active = event.pointerId;
+        active = event.pointerId; since = event.timeStamp;
         element.classList.add('pressed');
         down(event);
       });
@@ -688,14 +688,14 @@ export class Touch {
         if (active === null || event.pointerId !== active) return;
         active = null;
         element.classList.remove('pressed');
-        if (up) up(event);
+        if (up) up(event, (event.timeStamp - since) / 1000);
       };
       window.addEventListener('pointerup', release);
       window.addEventListener('pointercancel', release);
     };
     press(el.gun, () => { input.gunHeld = true; }, () => { input.gunHeld = false; });
-    press(el.bomb, () => this.fire('bomb'), (event) => this.fire('releaseWeapon', { cap: 'bomb', tapped: event.type === 'pointerup' }));
-    press(el.seeker, () => this.fire('seeker'), (event) => this.fire('releaseWeapon', { cap: 'seeker', tapped: event.type === 'pointerup' }));
+    press(el.bomb, () => this.fire('bomb'), (event, held) => this.fire('releaseWeapon', { cap: 'bomb', tapped: event.type === 'pointerup', held }));
+    press(el.seeker, () => this.fire('seeker'), (event, held) => this.fire('releaseWeapon', { cap: 'seeker', tapped: event.type === 'pointerup', held }));
     press(el.pause, () => this.fire('pause'));
     press(el.recentre, () => this.recentre(true));
 

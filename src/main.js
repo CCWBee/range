@@ -479,7 +479,7 @@ if (touch) {
   };
   touch.on('bomb', () => watchRelease('bomb', ()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
   touch.on('seeker', () => watchRelease('seeker', ()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
-  touch.on('releaseWeapon', ({ cap, tapped }) => weaponCap.lift(cap, tapped)?.());
+  touch.on('releaseWeapon', ({ cap, tapped, held }) => weaponCap.lift(cap, tapped, held)?.());
   window.addEventListener('blur', () => weaponCap.release());
   touch.on('pause', () => { if (running) input.setPaused(true); });
   touch.on('resume', () => { input.setPaused(false); audio.start(); });

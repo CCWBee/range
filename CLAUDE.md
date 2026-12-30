@@ -508,3 +508,5 @@ no pill labels, no decorative dots, no emoji icons.
   and the emulated one does not. The recorder therefore stands round `touch.onOrientation` and adds no listener of its own. The check is the sortie in `tools/qa_playtest.mjs`.
 - The phone sortie loses the aircraft at take-off ("terrain") under the held picture: its pilot (`tools/sortie_page.mjs`, `tiltFor` and the pose set before ENTER) holds the phone upright, which is 90 degrees from the hold, so no tilt frame
   is taken. The pilot has to hold it on its side (neutral beta 0, gamma -50). The check is `node tools/qa_sortie.mjs --tier phone`.
+- A quick tap on a weapon's cap that follows the weapon and fires nothing: the press was timed by the frames drawn while the finger was down, and two slow ones make 0.2 s of a 60 ms tap. The cap's own
+  two events time it (`held` in `releaseWeapon`). A browser check gives its touches a `timestamp`, or a slow machine reads them as holds. The check is the late tap in `tools/qa_buttons.mjs`.

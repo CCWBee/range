@@ -334,6 +334,9 @@ check('a cap that offers a weapon in the air does nothing until the finger says 
   cap.wait(m, 'seeker', tap); cap.lift('seeker', false)?.(); assert.equal(taps, 1, 'a finger the system takes back presses nothing');
   cap.wait(m, 'seeker', tap); cap.lift('bomb', true)?.(); assert.equal(taps, 1, 'and another cap does not press it');
   cap.press(m); assert.equal(cap.lift('seeker', true), null, 'a press that released a weapon has nothing left to do');
+  // Frames that come late while a finger is down count for more than the finger was there: the finger's own time decides.
+  cap.wait(m, 'seeker', tap); cap.update(.1); cap.update(.1); cap.lift('seeker', true, .06)?.(); assert.equal(taps, 2, 'a tap is a tap when the page is late with it');
+  cap.wait(m, 'seeker', tap); cap.update(1 / 60); cap.lift('seeker', true, .5)?.(); assert.equal(taps, 2, 'and a long press is not one, however few frames were drawn');
 });
 
 check('buildings: the view stays above the roofs it passes and sees over what stands in the way', () => {

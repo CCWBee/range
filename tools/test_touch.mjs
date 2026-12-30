@@ -824,6 +824,21 @@ for (const [turn, angle] of [[0, 90], [90, 0], [180, 270], [270, 180]]) onPhone(
   if (turn === 270) pass('the lever and a drag answer along the picture\'s axes at every turn');
 });
 
+onPhone(({ t }) => {
+  // How long a finger was on a weapon's cap is read off its own two events, not off when the page got round to them.
+  const lifted = [];
+  t.on('releaseWeapon', (what) => lifted.push(what));
+  const touched = (type, target, at) => {
+    const event = Object.assign(new Event(type), { pointerId: 9 });
+    Object.defineProperty(event, 'timeStamp', { value: at });
+    target.dispatchEvent(event);
+  };
+  touched('pointerdown', t.el.bomb, 1000); touched('pointerup', window, 1060);
+  touched('pointerdown', t.el.seeker, 2000); touched('pointercancel', window, 2500);
+  assert.deepEqual(lifted, [{ cap: 'bomb', tapped: true, held: .06 }, { cap: 'seeker', tapped: false, held: .5 }]);
+  pass('a cap says how long the finger was on it');
+});
+
 onPhone(({ t, pauses }) => {
   // The older page, whose picture does not turn: going upright pauses it as before.
   const portrait = matchMedia('(orientation: portrait)');
