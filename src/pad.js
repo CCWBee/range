@@ -7,6 +7,8 @@
 //   the nose asked for alone    the aim is put behind the aircraft in its own plane of symmetry, which asks for no roll at all
 //   the wings asked for alone   the pitch holds the angle of climb
 import * as THREE from '../vendor/three.module.js';
+import { RUNWAY } from '../control.js';
+import { restPose } from '../physics.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp, DEG = Math.PI / 180;
@@ -21,6 +23,9 @@ export const DEAD = .12, FULL = .95, FLOOR = .06, TRIGGER = .35;
 const UPRIGHT_FROM = 25 * DEG, UPRIGHT_TO = 60 * DEG;
 // Steeper than this there is no heading to hold. SETTLE is how long after the nose is let go the angle is still being read.
 const STEEP = 75 * DEG, SETTLE = .8;
+// The rate of sink that is still a landing, in metres a second at the wheels and for each metre above it. LEVEL is as far above the
+// horizon as a climb may be and still mean landing, with the throttle shut over the runway.
+const SINK = .8, SINK_RISE = .24, LEVEL = 3 * DEG;
 // Behind and a little above, in the aircraft's own frame.
 const BEHIND = 170 * DEG;
 // A stick that has not moved for REST_AFTER seconds, both its axes within WORN of the middle, is resting where it is: a worn one
@@ -106,7 +111,7 @@ export class StickFlight {
   constructor() {
     this.direction = V3(0, 0, -1);
     this.keys = { pitch: 0, roll: 0, yaw: 0, throttle: 0, brake: false, airbrake: false };
-    this.pitch = this.roll = this.throttle = 0;
+    this.pitch = this.roll = this.throttle = 0; this.flare = -1; this.room = 1; this.down = false;
     this.forward = V3(); this.up = V3(); this.right = V3(); this.path = V3();
     this.reset();
   }
@@ -132,6 +137,7 @@ export class StickFlight {
     const speed = flight.velocity.length(), path = this.path;
     if (speed >= 40) path.copy(flight.velocity).divideScalar(speed); else path.copy(forward);
     const angle = Math.asin(clamp(path.y, -1, 1));
+    this.approach(flight, angle, speed);
     if (this.fresh) { this.climb = angle; this.fresh = false; }
     if (this.pitch) { this.settle = SETTLE; this.climb = angle; }
     else if (this.settle > 0) { this.settle -= dt; this.climb = angle; }
@@ -146,16 +152,30 @@ export class StickFlight {
     const flat = Math.hypot(path.x, path.z);
     if (Math.abs(angle) > STEEP || flat < .2) return out.copy(path);
     const over = clamp((bank - UPRIGHT_FROM) / (UPRIGHT_TO - UPRIGHT_FROM), 0, 1);
-    const want = this.climb + (angle - this.climb) * over * over * (3 - 2 * over);
+    const held = this.down && this.climb < LEVEL ? this.flare : Math.max(this.climb, this.flare);
+    const want = held + (angle - held) * over * over * (3 - 2 * over);
     const c = Math.cos(want) / flat;
     return out.set(path.x * c, Math.sin(want), path.z * c);
+  }
+
+  // Over the runway and just short of it with the wheels down, `flare` is the steepest way down that is still a landing from this height,
+  // and -1 where there is none. Let go, the aircraft comes down no faster, and a push past it does nothing (`room`). With the throttle shut over
+  // the runway it comes down at that and no slower, or it would float to the far end (`down`).
+  approach(flight, angle, speed) {
+    this.flare = -1; this.room = 1; this.down = false;
+    if (flight.gearPosition < .9 || flight.airborneTime < 12) return;
+    const p = flight.position, height = p.y - restPose(flight.spec).height, wide = Math.abs(p.x - RUNWAY.x);
+    if (height > 30 || wide > 150 || p.z > RUNWAY.south + 400 || p.z < RUNWAY.north - 400) return;
+    this.flare = -Math.asin(clamp((SINK + SINK_RISE * Math.max(0, height)) / Math.max(speed, 40), 0, .5));
+    this.room = clamp((angle - this.flare) / (2 * DEG), 0, 1);
+    this.down = flight.throttle < .02 && height < 16 && wide < 40 && p.z < RUNWAY.south + 60 && p.z > RUNWAY.north;
   }
 
   // What the keyboard would be holding. On the ground the stick's sideways part steers the nose wheel. The shoulder that closes
   // the throttle brakes once it is shut; `parked` holds the brakes on a sortie that has landed.
   commands(flight, parked = false) {
     const k = this.keys, ground = flight.onGround, shut = flight.throttle <= .001;
-    k.pitch = this.pitch;
+    k.pitch = !ground && this.pitch < 0 ? this.pitch * this.room : this.pitch;
     k.roll = ground ? 0 : this.roll;
     k.yaw = ground ? this.roll : 0;
     k.throttle = this.throttle;
@@ -629,7 +649,12 @@ export class PadLink {
       if (!cap) continue;
       for (const [part, button] of [['padName', name], ['padWatch', 'b']]) {
         let tag = cap.querySelector(`.${part}`);
-        if (!tag) { tag = this.page.createElement('span'); tag.className = part; cap.appendChild(tag); }
+        if (!tag) {
+          tag = this.page.createElement('span'); tag.className = part;
+          // What follows a weapon stands where the cap says to hold, in place of the eye.
+          const cue = part === 'padWatch' && cap.querySelector('.cue'), eye = part === 'padWatch' && !cue && cap.querySelector('.eye');
+          if (cue) cue.appendChild(tag); else if (eye) eye.after(tag); else cap.appendChild(tag);
+        }
         write(tag, this.names[button]);
       }
     }

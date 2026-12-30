@@ -31,7 +31,8 @@ const BEFORE = `(()=>{const calls=window.__calls=[],pad={id:'Wireless Controller
   const say=(type)=>{const e=new Event(type);e.gamepad=pad;dispatchEvent(e)};
   window.__plug=(on)=>{window.__there=pad.connected=on;say(on?'gamepadconnected':'gamepaddisconnected')};
   window.__motors=(on)=>{pad.vibrationActuator=on?{...motors}:null};
-  window.__hand=()=>{const b=pad.buttons[0];b.pressed=!b.pressed;b.value=Number(b.pressed);pad.axes[0]=pad.axes[0]?0:.4};
+  // Taken up by a new press on a button that does nothing in the game: any other would also fire, steer or switch something.
+  window.__hand=()=>{const b=pad.buttons[10];b.pressed=false;b.value=0;requestAnimationFrame(()=>requestAnimationFrame(()=>{b.pressed=true;b.value=1}))};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__hidden=performance.now()},true);document.addEventListener('webglcontextlost',()=>{window.__lost=performance.now()},true);
   window.__gap=0;window.__slow=0;window.__beat=0;window.__stops=[];{let last=0;const beat=(t)=>{if(last)window.__gap=Math.max(window.__gap,t-last);last=t;const from=performance.now();if(window.__beat&&from-window.__beat>200)window.__stops.push([window.__beat,from]);window.__beat=from;while(performance.now()-from<window.__slow);requestAnimationFrame(beat)};requestAnimationFrame(beat)}
   window.__loose=[];addEventListener('unhandledrejection',(e)=>__loose.push(String(e.reason)));

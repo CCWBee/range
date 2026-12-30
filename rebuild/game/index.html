@@ -719,7 +719,9 @@ body.pad #status kbd{display:none}
 body.pad.touch #quadrant,body.pad.touch #touchWeapons{opacity:.55}
 .key .padName,.key .padWatch{display:none;position:absolute;top:4px;left:0;right:0;font-size:9px;font-weight:500;letter-spacing:.14em;line-height:1;pointer-events:none}
 body.pad .key .padName,body.pad .key.watch .padWatch{display:block}
-body.pad .key.watch .padName{display:none}
+body.pad .key.watch .padName,body.pad .key.watch .eye{display:none}
+.key.watch .padWatch{position:static;font-size:11px;letter-spacing:0;color:var(--lit-core);text-shadow:var(--lit-glow)}
+.key.watch.locked .padWatch{color:var(--lock-core);text-shadow:var(--lock-glow)}
 /* A PlayStation pad's face buttons, drawn in the line they are named in. */
 .shape{display:inline-block;width:1em;height:1em;vertical-align:-.13em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
 /* The sheet on a phone: the controller's only, in two columns across the middle of the screen. */

@@ -154,7 +154,7 @@ no pill labels, no decorative dots, no emoji icons.
   budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
   asserts); CI runs both.
 - How it flies in the hand: `node tools/test_handling.mjs [folder]` (chained, about a minute; a folder with an earlier `control.js`, `physics.js`, `src` and `vendor` should fail). `node tools/landing_pilot.mjs FOLDER [many] [--each]` lands both aircraft
-  many times with a late, unsteady hand, by tilt and by mouse, and says what lost each one; `node tools/probe_invert.mjs FOLDER` (a full path) prints how it comes back from upside down. After a change to `followHand`, `carryOver` or `righting`, run all three.
+  many times with a late, unsteady hand, by tilt, mouse and controller, and says what lost each one; `node tools/probe_invert.mjs FOLDER` (a full path) prints how it comes back from upside down. After a change to `followHand`, `carryOver` or `righting`, run all three.
 - The three open bays: `node tools/test_bays.mjs [folder]` (chained) and `python tools/test_bays.py [folder]` (needs OpenCV; not in the chain) read the painted ground and shore maps and fail on
   rock the map does not have. The bays' edges are in `tools/bays.json`; after changing them, delete `reef.npy` from the bake folder and bake again, or the old mask is used. Run `picture_place.py` after `picture_kit.py`:
   it takes away the plants whose ground has gone.
@@ -553,6 +553,8 @@ no pill labels, no decorative dots, no emoji icons.
   (`WeaponCap` in `src/camera.js`); nothing runs it on another cap's account. The checks are the two-finger ones in `tools/qa_buttons.mjs --parts fingers`.
 - A stick let go that leaves the aircraft on its back, or diving into the ground: an aim at the angle it was left at, asked for while still banked, makes the instructor pull before it has rolled. `StickFlight.steer` in `src/pad.js` asks for no pull past
   60 degrees of bank. The check in `tools/test_pad.mjs` reads the aim it gives at each bank, and flies it. How the other rule fares depends on `control.js`, so no check measures it.
+- A controller landing that hits hard, or floats off the far end: a stick let go held the angle it was left at, down into the runway or level along it. `approach` in `src/pad.js` bounds the way down near the runway with the wheels down, and brings it down once the
+  throttle is shut over it. Making the stick softer there lost more, as the thumb then stops the sink late. The checks are the two on landing in `tools/test_pad.mjs` (92 in 100 for the Typhoon over 200, 75 before).
 - A controller that takes the game with nobody touching it, or an aircraft that never comes upright with the stick let go: a worn stick rests off the middle, so "moved" and the demand are both judged from where it rests, not from nought.
   No button answering at all: one controller listed twice by the browser, so nothing may change which is in use on a button merely held. A controller going after the mouse has taken over froze the game with no pause screen, because the sim was running on its hold.
   The checks are in `tools/test_pad.mjs` and the second page of each level in `tools/qa_pad.mjs`.

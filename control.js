@@ -49,7 +49,7 @@ export function aimFromAngles(flight, azimuth, elevation) {
 }
 
 // The runway: its middle line, which runs along z, and the z of its two ends.
-const RUNWAY = { x: AIRPORT.centre[0], south: Math.max(...AIRPORT.runway.map((p) => p[1])), north: Math.min(...AIRPORT.runway.map((p) => p[1])) };
+export const RUNWAY = { x: AIRPORT.centre[0], south: Math.max(...AIRPORT.runway.map((p) => p[1])), north: Math.min(...AIRPORT.runway.map((p) => p[1])) };
 // The help on an approach aims this far past the near end, down a path this steep.
 const TOUCH_AT = 140, GLIDE = 3.2 * DEG;
 

@@ -86,7 +86,8 @@ async function level(tier) {
   const go = async (id) => { const there = await to(id); if (there) await press('a'); return there; };
   const top = () => g.run("['helpToggle','pauseButton'].map((id)=>document.getElementById(id).textContent).join(' / ')");
   // What each cap shows above its name: a word, or the shape drawn there.
-  const caps = () => g.run("['gunButton','bombButton','seekerButton'].map((id)=>{const t=document.querySelector('#'+id+' .padName');return !t||!t.getClientRects().length?'':t.querySelector('svg')?.getAttribute('aria-label')??t.textContent})");
+  // Read as it is with nothing of its own in the air, when it names the button that follows that.
+  const caps = () => g.run("['gunButton','bombButton','seekerButton'].map((id)=>{const e=document.getElementById(id),t=e.querySelector('.padName'),up=e.classList.contains('watch');e.classList.remove('watch');const said=!t||!t.getClientRects().length?'':t.querySelector('svg')?.getAttribute('aria-label')??t.textContent;if(up)e.classList.add('watch');return said})");
   // The drawn shapes under a selector: each one's width and height as a share of the type it stands in.
   const sizes = (selector) => g.run(`[...document.querySelectorAll('${selector} svg.shape')].filter((s)=>s.getClientRects().length).map((s)=>{const r=s.getBoundingClientRect(),f=parseFloat(getComputedStyle(s.parentElement).fontSize);return [r.width/f,r.height/f]})`);
   const inLine = (list) => list.length > 0 && list.flat().every((n) => n > .6 && n < 1.4);

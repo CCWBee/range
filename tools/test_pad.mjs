@@ -13,6 +13,9 @@ import { Hud } from '../src/hud.js';
 import { Touch, seekerPress, releaseBomb } from '../src/touch.js';
 import { BUTTON, DEAD, FULL, FLOOR, PadLink, Reading, SHAPES, StickFlight, bit, buttonNames, curve, markup, menuStep, padInUse, padWords, unshaped } from '../src/pad.js';
 import { Pilot, watchHold } from './sortie_pilot.mjs';
+import { load, tally } from './landing_pilot.mjs';
+import { AIRPORT } from '../src/airport.js';
+import { fileURLToPath } from 'node:url';
 
 const V3 = (...v) => new THREE.Vector3(...v), clamp = THREE.MathUtils.clamp, DEG = Math.PI / 180;
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
@@ -579,6 +582,27 @@ await held('a stick resting off the centre takes nothing, and holds nothing off'
     pad.axes[0] = x; link.stop(); link.reset(); frames(w, 30); pad.axes[0] = 1; frames(w);
     assert(link.flying, `${where}: and in a new sortie begun by hand`);
   }
+});
+
+await held('an unsteady thumb brings both aircraft home', async () => {
+  const game = await load(fileURLToPath(new URL('..', import.meta.url))), rate = (airframe, many) => tally(game, { airframe, stick: true }, many);
+  const typhoon = rate('typhoon', 60), wyvern = rate('wyvern', 20);
+  assert(typhoon.landed >= .88, `the Typhoon landed ${Math.round(typhoon.landed * 100)} in 100: ${JSON.stringify(typhoon.ends)}`);
+  assert(wyvern.landed >= .95, `the Wyvern landed ${Math.round(wyvern.landed * 100)} in 100: ${JSON.stringify(wyvern.ends)}`);
+  return { typhoon: typhoon.landed, wyvern: wyvern.landed };
+});
+
+await held('let go or pushed in a dive over the runway, wheels down, it comes down as a landing; anywhere else it dives as asked', () => {
+  const dive = (z, push, gear = true) => {
+    const flight = new Flight(), stick = new StickFlight(); flight.reset();
+    flight.position.set(AIRPORT.spawn[0], 12, z); flight.velocity.set(0, -8, -80); flight.attitude.setFromAxisAngle({ x: 1, y: 0, z: 0 }, -.02);
+    Object.assign(flight, { onGround: false, grounded: false, gear, gearPosition: gear ? 1 : 0, airborneTime: 60, throttle: 0 });
+    stick.pitch = push; const way = stick.steer(1 / 120, flight).clone(), keys = stick.commands(flight);
+    stick.pitch = 0; stick.settle = 0; stick.climb = -.2; return { sink: -80 * stick.steer(1 / 120, flight).y, push: keys.pitch, way };
+  };
+  const over = dive(-900, -.6), away = dive(4000, -.6), clean = dive(-900, -.6, false);
+  assert(over.sink > .5 && over.sink < 6 && over.push === 0, `over the runway: ${over.sink.toFixed(1)} m/s, a push of ${over.push}`);
+  for (const [name, r] of Object.entries({ away, clean })) assert(r.sink > 12 && r.push === -.6, `${name}: ${r.sink.toFixed(1)} m/s, a push of ${r.push}`);
 });
 
 await held('let go to where it rests off the centre, the aircraft comes upright', () => {
