@@ -107,3 +107,17 @@ Weight, near / middle / far triangles and packed KB on desktop / phone: 5,183 / 
 
 1. The hill needs a flat top at 50 to 52 m under the whole outline and steep sides, as the surface heights show.
 2. The west and north-west sides are bare rock with scrub, not grass. Grass belongs on the glacis at the south.
+
+## The road tunnel's mouths
+
+Modules `tools/regent_tunnel.py` and `tools/landmarks/sites/east_tunnel.py`. Looked at on 30 December 2026, nothing downloaded.
+
+| Source | What it gives |
+|---|---|
+| <https://www.history.je/the-tunnel-is-opened-beneath-fort-regent> and <https://onthisdayinjersey.substack.com/p/fort-regent-tunnel-opens-for-traffic> | 830 ft (253 m) long, 29 ft (almost 9 m) wide, 22 ft (7 m) high; one bore with a lane each way; concrete lining; opened 25 February 1970; property cleared at both ends |
+| OpenStreetMap, way 112342623 | The line, 213 m at the picture's plan scale of .85 (251 m of life), and the roads that meet it |
+| gov.je, the tunnel's smoke test, 2025 | The panels inside had been taken down |
+
+- **No photograph of either road portal was found.** The two Commons pictures named for a tunnel at the fort show the fort's own passages. So these are estimates: granite facing, the arch and its concrete surround, the lamps, the cuttings' length (26 m and 28 m) and splay, and the road's height at each face.
+- The east face stands 4 m out from the mapped end, so that Rue de l'Est over it keeps its width.
+- The bore is 8 m wide and 6.4 m high in the picture, a little under life, and is built 27 m deep behind each face with a dark end. Cars are drawn 22 m into it.

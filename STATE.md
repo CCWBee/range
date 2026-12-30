@@ -89,6 +89,7 @@ The rebuilt game:
 - The gauge after a refused file has not been looked at in a browser. FLY AGAIN on the phone shows the crash for a frame or two. A sortie begun far from the runway shows coarse ground for about a second.
 - Proposals nobody has approved: MAIN MENU, SENSITIVITY, HIGH DETAIL, LOW DETAIL, the phone's RESUME, and LAUNCH INHIBITED for a bomb on the ground.
 - For the owner's eye: the runway is drier at rolling speed, the flame from behind, dark ramp and cloud skies, the ends of the bays, and whether the green shallows belong on every sandy coast.
+- The tunnel under Fort Regent is built on `feat/tunnel`, not merged or live. Its mouths are estimates: a photograph of either would settle the facing and the arch. Outside the harbour, 297 street lamps still stand over 0.35 m above the drawn ground (9.6 m at the most) and some cars up to 1.3 m, for the cause in `CLAUDE.md`, "Cars or street lamps hanging over a road".
 - The range vehicle is still the old plain shape, and the Wyvern is not in the new game.
 - A hit that cannot be foreseen stops the hit camera at once. `tools/test_fight.mjs` failed once in 14 runs on a Paveway's earth, cause not found.
 - The test address: its real database, limits, schedule and take-down have not been tried on the account, the `key` command among them.

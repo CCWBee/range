@@ -61,6 +61,7 @@ Heights are metres above the page's sea, the same on desktop and phone to within
 | Portelet | A crescent of sand, a spit out to the islet, clear water between the bay's mapped sides, a low skirt round the islet and two small reefs | The islet itself, turf and rock, in `sites/portelet.py` |
 | La Rocco | The mapped ridge, 5.6 under the tower and 1 to 5 to the east of it | The battery wall, and only rock that touches it |
 | Fort Regent | The hill level at 49.8 inside the outline (43 at the western tail), cut away steeply round it | Walls from 40 up, and floors above 50 |
+| Fort Regent tunnel | A cutting with upright sides at each end, road at 5.0 at the harbour face and 20.9 at the other; the hill behind is whole (`tools/regent_tunnel.py`) | Walls stand on the cutting's edge; the hill's height there is read from the tile's pieces, not from `s.land` |
 
 Rock of a site's own that the ground now has (Mont Orgueil, La Rocco, Archirondel, the Hermitage) can go or shrink.
 The aircraft still meets the older, simpler ground: about 4 at La Corbière, 18 at Mont Orgueil and 4 at Elizabeth Castle, so it can pass through the top of those rocks.

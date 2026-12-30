@@ -18,6 +18,7 @@ The mapped seamarks quote a 2011 light list, so every light is marked `needsCurr
 - Every lamp except the 18 mapped ones: placed by rule, brightness and colour by road class. The mix of sodium and white lamps is an estimate.
 - Shares of lit rooms, pane strengths, room colours; roof and wall shares by district; which buildings are offices or shops where the map does not say.
 - Traffic: speeds and the ratio of flow between road classes.
+- The tunnel under Fort Regent (map way 112342623): the road's height through it and the look of its two mouths. Its length, width, height and lining are from two written accounts of its opening in 1970. No photograph of a mouth was found.
 - Boats: sizes, kinds and which berths are empty. Pontoon lines are mapped. Rows of moorings are not.
 - Landmark parts without a published size, marked "estimate" in `landmarks.json`. No outside model, picture or texture was used.
 
