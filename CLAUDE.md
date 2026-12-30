@@ -30,6 +30,9 @@ thesis, tokens and the primitive registry.
   is drawn between the last two steps, so code that draws reads a blended `flight.position` and code that
   decides never runs per frame. `Effects` is split the same way: `step` decides, `draw` paints.
   `src/damage.js`: what every store does to hit points, the one place a store's effect is set.
+  A held phone and a mouse have a law each in `control.js`. The mouse gives a place to turn to. The phone's aim goes round with the aircraft, so `aimFromTilt` hangs what the hand asks (`lean`, `lift`, `climb`, `pull`) on the
+  direction it returns, and `followHand` flies by those: a lean is a level turn, a pull up to `HAUL_FROM` of its range an angle of climb, and past it a pull that goes on over the top. Copying that vector loses them, and the aim is then
+  flown as a mouse's. `Instructor.over` tells upside down through the vertical (let go on) from upside down by a roll (righted); `flyApproach` is the help on the last kilometres, for a phone only.
   `src/`: renderer modules (loader, world,
   aircraft, effects, engagement, camera, input, touch, hud, audio, post, main) and the Jersey data
   modules (jersey, roads, landcover, landmarks), which the bundler transforms per tier.
@@ -143,6 +146,8 @@ no pill labels, no decorative dots, no emoji icons.
   `python tools/test_build.py` tests the bundler's helpers (texture encoding, the phone settlement
   budget, the minified three.js, the JSON.parse data modules, the import-form and unique-stem
   asserts); CI runs both.
+- How it flies in the hand: `node tools/test_handling.mjs [folder]` (chained, about a minute; a folder with an earlier `control.js`, `physics.js`, `src` and `vendor` should fail). `node tools/landing_pilot.mjs FOLDER [many] [--each]` lands both aircraft
+  many times with a late, unsteady hand, by tilt and by mouse, and says what lost each one; `node tools/probe_invert.mjs FOLDER` (a full path) prints how it comes back from upside down. After a change to `followHand` or `carryOver`, run all three.
 - The three open bays: `node tools/test_bays.mjs [folder]` (chained) and `python tools/test_bays.py [folder]` (needs OpenCV; not in the chain) read the painted ground and shore maps and fail on
   rock the map does not have. The bays' edges are in `tools/bays.json`; after changing them, delete `reef.npy` from the bake folder and bake again, or the old mask is used. Run `picture_place.py` after `picture_kit.py`:
   it takes away the plants whose ground has gone.
@@ -337,6 +342,8 @@ no pill labels, no decorative dots, no emoji icons.
 
 ## Gotchas
 
+- A phone landing lost as 'gear' though the wheels had come down: `autoGear` drew them up again at any moment's climb above 50 m. It now does so only soon after take-off or when going away fast. The check is in `tools/test_handling.mjs`.
+- A phone's aim that moves with the nose is not a place to turn to: flown by the mouse's law, a lean from upside down pulled the aircraft round for ever into the ground, and a bank past what the wing can hold level lost height without end.
 - The ground shuddering under a steady aircraft, worst at 144 Hz: a frame that draws whole 120 Hz steps
   moves by one step here and none there. `Sim.present` draws between steps and `Sim.restore` puts the
   true positions back before the next step. Anything new that moves in the step and is looked at closely
