@@ -230,7 +230,8 @@ for (const angle of [90, -90, 175, -175]) {
   const f = airborne({ V: 200, bank: angle / DEG });
   const ins = new Instructor();
   const { forward, up, right } = f.basis();
-  const target = forward.clone().addScaledVector(up, .5).normalize();
+  // Far enough from the horizon to be meant: nearer than about 40 degrees to it, upside down, the wings come level first.
+  const target = forward.clone().add(up).normalize();
   const aim = { direction: target, active: true };
   const first = ins.update(dt, f, aim, {});
   assert(first.pitch > .8 && Math.abs(first.roll) < .15, `bank ${angle}: pull without forced upright roll`);
@@ -514,6 +515,7 @@ await import('./test_typhoon.mjs');
 await import('./test_wyvern.mjs');
 await import('./test_damage.mjs');
 await import('./test_sim.mjs');
+await import('./test_handling.mjs');
 await import('./test_tiers.mjs');
 await import('./test_typhoon_model.mjs');
 await import('./test_picture_jet.mjs');

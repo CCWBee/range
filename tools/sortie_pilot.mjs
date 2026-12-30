@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
 
-const V = (a) => new THREE.Vector3(...a), clamp = THREE.MathUtils.clamp, SEA = -82.6, RUNWAY = 11.3, G = 9.81;
+const V = (a) => new THREE.Vector3(...a), clamp = THREE.MathUtils.clamp, SEA = -82.6, RUNWAY = 11.3, G = 9.81, CLIMB = Math.sin(17 * Math.PI / 180);
 const flat = (v) => new THREE.Vector3(v.x, 0, v.z).normalize(), under = (p) => Math.max(SEA, groundHeight(p.x, p.z));
 const up = (heading, degrees) => { const e = degrees * Math.PI / 180; return flat(heading).multiplyScalar(Math.cos(e)).setY(Math.sin(e)); };
 const across = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -37,7 +37,9 @@ export class Pilot {
       const from = Math.atan2(s.v.x, -s.v.z), off = Math.atan2(Math.sin(Math.atan2(to.x, -to.z) - from), Math.cos(Math.atan2(to.x, -to.z) - from)); if (Math.abs(off) > 1.05 && s.speed > 40) { const h = from + Math.sign(off) * 1.05, w = Math.hypot(to.x, to.z); to = new THREE.Vector3(Math.sin(h) * w, to.y, -Math.cos(h) * w); }
       for (const t of [1.5, 3, 5]) { const at = s.p.clone().addScaledVector(s.v, t); if (at.y - under(at) < 90) { to = up(to.lengthSq() ? to : s.v, 22); break; } }
     }
-    await this.c.steer(to.normalize().toArray()); await this.c.lever(power ?? clamp(trim + (speed - s.speed) * .03, 0, 1.12)); await this.c.trigger(!!this.pull); if (this.pull && s.drawn) this.most = Math.max(this.most || 0, s.drawn.rounds); return s;
+    // On a phone the last part of the pull is a loop, so a climb is asked for below it.
+    to.normalize(); if (this.phone && to.y > CLIMB) to.copy(flat(to)).multiplyScalar(Math.sqrt(1 - CLIMB * CLIMB)).setY(CLIMB);
+    await this.c.steer(to.toArray()); await this.c.lever(power ?? clamp(trim + (speed - s.speed) * .03, 0, 1.12)); await this.c.trigger(!!this.pull); if (this.pull && s.drawn) this.most = Math.max(this.most || 0, s.drawn.rounds); return s;
   }
   // Flown until `done` says so. Time is the simulation's own, so a slow machine is not a slow pilot.
   async until(done, way, what, { seconds = 90, ...how } = {}) {
@@ -102,9 +104,10 @@ export class Pilot {
     if (!this.s.missiles) await this.until((s) => s.missiles > 0, (s) => up(s.v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -.4), s.p.y < 900 ? 6 : 0), 'the missile reload', { seconds: 40 });
     // Down to near its height first, no steeper than one in three: a dive on to something low at this speed ends in the sea.
     await this.until((s) => s.p.y - at().p.y < 450, (s) => { const d = flat(s.v); d.y = -.3; return d; }, `coming down to ${name}`, { speed: 230 });
+    // A lean on a phone is a level turn, which at full speed is too wide to come round on to something that circles: slower, then.
     if (!this.s.seeker.on) { await this.c.press('seeker'); await this.c.tick(); } const chase = (s) => { const t = at(), d = t.p.distanceTo(s.p), w = t.p.clone().addScaledVector(t.v, clamp(d / 700, 0, 5)).sub(s.p); return w; };
     for (let k = 0; ; k++) {
-      await this.until((s) => { const d = s.p.distanceTo(at().p); return s.seeker.locked && s.seeker.target.includes(name) && d < 2300 && d > 700 && s.nose.dot(at().p.clone().sub(s.p).normalize()) > .95; }, chase, `a lock on ${name}`, { speed: 300, seconds: 150 });
+      await this.until((s) => { const d = s.p.distanceTo(at().p); return s.seeker.locked && s.seeker.target.includes(name) && d < 2300 && d > 700 && s.nose.dot(at().p.clone().sub(s.p).normalize()) > .95; }, chase, `a lock on ${name}`, { speed: this.phone ? 200 : 300, seconds: 150 });
       const had = this.s.missiles; await this.c.press('missile'); await this.c.tick(); await this.look(); if (this.s.missiles === had - 1) break; await this.c.hold(false); if (!this.s.seeker.on) await this.c.press('seeker'); if (k > 3) { this.check(`missile at ${name}`, false, { notice: this.s.notice }); return; }
     }
     await this.watch(`missile on ${name}`, { keep, picture: picture || `missile-${name.toLowerCase()}`, gone: () => true, drawn: (d) => d.missiles, hit: (w) => w.struck?.includes(name) && w.destroyed === kills });
