@@ -97,6 +97,8 @@ view.begin({ effects, engagement, flight });
 // switches the intro copy and the HUD layout before the sortie starts.
 const touch = touchWanted ? new Touch(input, canvas) : null;
 engagement.touch = !!touch;
+// A page whose caps and weapon list say to hold marks its body, and the line at the foot then leaves it out.
+engagement.watchSaid = document.body.dataset.watch !== undefined;
 if (touch) document.body.classList.add('touch');
 
 const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
@@ -463,16 +465,21 @@ if (!view.skins) $('skinSwitch').style.display = 'none';
 
 $('start').onclick = launch;
 if (touch) {
-  const watchRelease = (action) => {
+  const watchRelease = (cap, action) => {
+    const earlier = weaponCap.waiting?.tap;
     weaponCap.release();
+    earlier?.();   // a second cap pressed before the first proved a tap
     if(input.paused || input.devCamera) return;
+    // On a cap that offers a weapon in the air a hold follows it, and only a tap goes on to do what the press does.
+    const flying = touch.offered[cap];
+    if(flying && !flying.expired) return weaponCap.wait(flying, cap, () => { if(!input.paused && !input.devCamera) action(); });
     const previous=effects.lastMunition;
     action();
     if(effects.lastMunition!==previous) weaponCap.press(effects.lastMunition);
   };
-  touch.on('bomb', () => watchRelease(()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
-  touch.on('seeker', () => watchRelease(()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
-  touch.on('releaseWeapon', () => weaponCap.release());
+  touch.on('bomb', () => watchRelease('bomb', ()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
+  touch.on('seeker', () => watchRelease('seeker', ()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
+  touch.on('releaseWeapon', ({ cap, tapped }) => weaponCap.lift(cap, tapped)?.());
   window.addEventListener('blur', () => weaponCap.release());
   touch.on('pause', () => { if (running) input.setPaused(true); });
   touch.on('resume', () => { input.setPaused(false); audio.start(); });
@@ -560,7 +567,7 @@ function drawFrame(dt, stepSim, aim, rest) {
     hud.updateMarkers(flight, camera, input, effects, detachedView);
     hud.updateEngagement(flight, camera, input, engagement, detachedView, munitionCamera.target, munitionCamera.watched);
     hud.updateKillConfirmation(input.paused ? 0 : dt, effects, munitionCamera.target);
-    if (touch?.active) touch.render(flight, effects, engagement);
+    if (touch?.active) touch.render(flight, effects, engagement, munitionCamera);
   }
 
   // Ten times a second; the part of a period left over counts towards the next.

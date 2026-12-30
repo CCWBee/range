@@ -227,6 +227,59 @@ globalThis.document ||= new EventTarget();
 }
 
 {
+  // A cap with a weapon of its own in the air says to hold it, on the page whose caps can. A lock does not take that away, since
+  // the seeker finds its target again moments after a launch; the cap keeps the lock's colour. Writes are counted, since this runs
+  // every frame.
+  let writes = 0;
+  const element = () => {
+    const classes = new Set(), children = {}; let text = '';
+    return { classes, dataset: {}, style: {}, addEventListener() {}, setAttribute() { writes++; }, removeAttribute() { writes++; },
+      get textContent() { return text; }, set textContent(v) { writes++; text = String(v); },
+      classList: { contains: (c) => classes.has(c), toggle: (c, on) => { if (classes.has(c) === !!on) return; writes++; if (on) classes.add(c); else classes.delete(c); },
+        add: (c) => { writes++; classes.add(c); }, remove: (c) => { writes++; classes.delete(c); } },
+      querySelector: (s) => children[s] ||= element(), getBoundingClientRect: () => ({ top: 0, height: 100 }) };
+  };
+  const found = {}, lookup = document.getElementById, body = Object.getOwnPropertyDescriptor(document, 'body');
+  const saved = Object.fromEntries(['screen', 'matchMedia', 'localStorage'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  document.getElementById = (id) => found[id] ||= element();
+  Object.defineProperty(document, 'body', { value: { dataset: { watch: '' } }, configurable: true });
+  try {
+    const t = new Touch(new Input(element()), element()), flight = airborne(), name = (id) => found[id].querySelector('.name').textContent, value = (id) => found[id].querySelector('.value').textContent;
+    const has = (id, c) => found[id].classes.has(c), weapon = () => ({ mesh: { parent: {} } });
+    const seeker = { enabled: true, warm: 1, locked: false, target: null }, engagement = { seeker, remaining: 2, rocketsRemaining: 16, missiles: [] }, effects = { bombs: [], reload: {} };
+    const view = { target: null, over: false }, draw = () => t.render(flight, effects, engagement, view);
+    flight.bombs = 3; draw();
+    assert.deepEqual([name('bombButton'), name('seekerButton')], ['PAVEWAY', 'SEARCH'], 'nothing in the air');
+    const bomb = { ...weapon(), guided: true }; effects.bombs.push(bomb); draw();
+    assert.equal(name('bombButton'), 'HOLD'); assert.equal(value('bombButton'), '3', 'the number stays');
+    assert(has('bombButton', 'watch') && has('bombButton', 'lit') && !has('bombButton', 'dim')); assert.equal(t.offered.bomb, bomb);
+    assert.equal(name('seekerButton'), 'SEARCH', 'only the cap that let it go');
+    writes = 0; draw(); assert.equal(writes, 0, 'an unchanged frame writes nothing to the caps');
+    flight.bombs = 0; effects.reload.bombs = 2; draw();
+    assert(has('bombButton', 'watch') && !has('bombButton', 'dim') && has('bombButton', 'reloading'), 'the last bomb away is still offered, its countdown amber');
+    assert.equal(value('bombButton'), '23 s');
+    const missile = weapon(); engagement.missiles.push(missile); seeker.locked = true; seeker.target = {}; draw();
+    assert.deepEqual([name('seekerButton'), t.offered.seeker, has('seekerButton', 'watch'), has('seekerButton', 'locked')], ['HOLD', missile, true, true], 'a lock found again leaves the offer, in its own colour');
+    engagement.missiles.length = 0; draw(); assert.equal(name('seekerButton'), 'FIRE', 'with nothing in the air the lock reads as it did');
+    engagement.missiles.push(missile); seeker.locked = false; draw(); assert.equal(name('seekerButton'), 'HOLD'); assert(!has('seekerButton', 'locked'));
+    // Gone off: held through the hold on the hit, plain when the finger lifts or the hold ends.
+    effects.bombs.length = 0; flight.bombs = 3; view.target = bomb; found.bombButton.classes.add('pressed'); draw();
+    assert.equal(name('bombButton'), 'HOLD', 'held while the hit is watched'); assert.equal(t.offered.bomb, null);
+    view.target = null; view.over = true; draw(); assert.equal(name('bombButton'), 'PAVEWAY', 'the hold over, it is a plain cap'); assert(!has('bombButton', 'watch') && !has('bombButton', 'lit'));
+    effects.bombs.push({ ...weapon(), guided: true }); draw(); assert.equal(name('bombButton'), 'PAVEWAY', 'a finger still down from the last hold is offered nothing');
+    found.bombButton.classes.delete('pressed'); view.over = false; draw(); assert.equal(name('bombButton'), 'HOLD', 'let go with one in the air, it is offered again');
+    flight.crashed = true; draw(); assert.equal(name('bombButton'), 'PAVEWAY', 'a wreck has the view');
+    // A page whose caps have nothing to draw it with stays as it was.
+    document.body.dataset = {}; flight.crashed = false; const old = new Touch(new Input(element()), element()); old.render(flight, effects, engagement, view);
+    assert.equal(name('bombButton'), 'PAVEWAY'); assert.equal(old.offered.bomb, null);
+    pass('a cap with its weapon in the air says to hold it');
+  } finally {
+    document.getElementById = lookup; if (body) Object.defineProperty(document, 'body', body); else delete document.body;
+    for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+  }
+}
+
+{
   // The vocabulary is a ceiling, so a future state word cannot be added that will not fit: eight
   // glyphs on a cap legend, five on a gate legend, three on a count and four on a countdown ("25 s").
   for (const legend of CAP_LEGENDS) assert(legend.length <= 8, `cap legend ${legend} is over 8 glyphs`);

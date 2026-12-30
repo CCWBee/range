@@ -146,6 +146,12 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   assert.match(engagement.notice, /HOLD U TO FOLLOW$/, 'a new flight is told again');
   t.bombs = 3;
   assert.equal(fx.lastMunition.guided, true);
+  // Where the weapon's own control says to hold it, the line says only what was released.
+  engagement.watchSaid = true; fx.reset(); fx.dropBomb(inAir('typhoon'), aircraft);
+  assert.equal(engagement.notice, 'PAVEWAY AWAY · PRESS L FOR THE LASER', 'the second half is gone');
+  engagement.touch = true; fx.reset(); fx.dropBomb(inAir('typhoon'), aircraft);
+  assert.equal(engagement.notice, 'PAVEWAY AWAY');
+  engagement.touch = false; engagement.watchSaid = false; fx.reset();
   const w = inAir('wyvern');
   released.length = 0;
   assert(fx.dropBomb(w, aircraft));

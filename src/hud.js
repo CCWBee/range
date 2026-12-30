@@ -4,6 +4,7 @@
 // Every element is an instrument with a job. Nothing here is a badge, a pill or a decorative dot.
 import * as THREE from '../vendor/three.module.js';
 import { clearSight, predictBombImpact } from './engagement.js';
+import { groundHeight } from '../physics.js';
 import { JERSEY } from './jersey.js';
 import { stage } from './stage.js';
 
@@ -30,6 +31,9 @@ const CRASH_REASONS = {
 
 export const RANGE_CENTRE = V3(-1000, 0, -4200);
 const AIRFIELD_CENTRE = V3(0, 0, -900);
+
+// Metres above the ground or the sea at which the aircraft is well away, and the plain buttons lose their grounds.
+const WELL_AWAY = 100;
 
 // The two leg boundaries, exported so the desktop and the touch hint read the same numbers. They
 // disagreed at the boundary otherwise, which is worse than either line being wrong on its own.
@@ -85,6 +89,10 @@ export class Hud {
       weaponState: $('weaponState'), laserState: $('laserState'),
     };
     this.el.envelopeCircle = this.el.seekerEnvelope?.querySelector('circle');
+    // A page whose body says so has a row for each weapon and a place beside two of them for the key that follows.
+    this.rows = document.body?.dataset?.watch !== undefined ? { list: ['gunRow', 'bombRow', 'missileRow'].map($), bomb: $('bombWatch'), missile: $('missileWatch') } : null;
+    // Whether the aircraft has been well away this sortie.
+    this.aloft = false;
     // The sortie's end screen: 'lost', 'landed' or null.
     this.end = null;
     this.statusHtml = '';
@@ -117,7 +125,8 @@ export class Hud {
 
   setStatus(html) { this.statusHtml = html || ''; this.el.status.innerHTML = this.statusHtml; }
 
-  reset() { this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; this.followed = null; setHidden(this.el.killConfirmation, true); }
+  // Every sortie starts with the buttons on their grounds (index.html).
+  reset() { this.aloft = false; document.body?.classList?.remove('aloft'); this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; this.followed = null; setHidden(this.el.killConfirmation, true); }
 
   // `followed` is the weapon the view is on. Following another ends the last one's message, and any screen that
   // stops the game covers it.
@@ -236,10 +245,16 @@ export class Hud {
     // One row a store. A spent one shows its reload in place of its count: "PAVEWAY RELOAD 23 S".
     const count = (n, reload, total) => n > 0 ? n : `RELOAD ${Math.max(0, Math.ceil(total - (reload || 0)))} S`;
     const reload = effects.reload || {};
-    setText(el.weapons, (flight.spec.rockets
+    const rows = flight.spec.rockets
       ? [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `TORPEDO ${count(flight.bombs, reload.bombs, 25)}`, `ROCKETS ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`]
-      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `PAVEWAY ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`]
-    ).join('\n'));
+      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `PAVEWAY ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
+    if (this.rows) rows.forEach((row, i) => setText(this.rows.list[i], row));
+    else setText(el.weapons, rows.join('\n'));
+    // Once well away, and then not again until another sortie: coming down to land brings nothing back.
+    const { x, y, z } = flight.position;
+    if (!this.aloft && !flight.onGround && !flight.crashed && y - Math.max(groundHeight(x, z), JERSEY.seaLevel) > WELL_AWAY) {
+      this.aloft = true; document.body?.classList?.add('aloft');
+    }
 
     this.updateHint(flight, input, effects, { ...options, instructor });
     this.updateEnd(flight, options);
@@ -445,6 +460,19 @@ export class Hud {
     return this.floor;
   }
 
+  // The key U beside the readout of the weapon a hold would follow: the last one released while it flies, and the one
+  // being followed until the view gives it up.
+  updateWatch(flight, input, last, followed) {
+    if (!this.rows) return;
+    const weapon = followed || (last && !last.expired && last.mesh?.parent ? last : null);
+    const by = weapon && !flight.crashed && !input.devCamera ? ('guided' in weapon ? 'bomb' : 'missile') : null;
+    for (const name of ['bomb', 'missile']) {
+      const tag = this.rows[name];
+      setHidden(tag, by !== name);
+      tag.classList.toggle('held', by === name && !!followed);
+    }
+  }
+
   setFps(text) { setText(this.el.fps, text); }
 
   updateEngagement(flight,camera,input,e,detachedView=false,munition=null,watched=null){
@@ -527,5 +555,6 @@ export class Hud {
     setText(el.weaponState,s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY');
     el.weaponState.classList.toggle('locked',s.locked);
     setText(el.laserState,'');
+    this.updateWatch(flight,input,e.effects.lastMunition,munition);
   }
 }

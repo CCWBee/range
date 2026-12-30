@@ -58,6 +58,13 @@ body:not(.ready) #intro>:not(h1):not(#loading){opacity:0;visibility:hidden}
 #hint.warning{font-size:15px;font-weight:500;letter-spacing:.13em;color:var(--lock-core);animation:stall-flash .7s steps(2,end) infinite}
 @media(prefers-reduced-motion:reduce){#hint.warning{animation:none}}
 #weapons{white-space:pre-line}
+#weapons .follow{display:inline-flex;align-items:center;gap:6px;height:18px;margin-right:14px;vertical-align:top;position:relative;top:3px;color:var(--lit-core);font-size:11px;font-weight:500;letter-spacing:.13em;text-shadow:var(--halo)}
+#weapons .follow[hidden]{display:none}
+#weapons .follow .eye{width:16px;height:10px;fill:none;stroke:currentColor;stroke-width:1.2}
+#weapons .follow .eye circle{fill:currentColor;stroke:none}
+#weapons .follow kbd{display:inline-flex;align-items:center;justify-content:center;width:19px;height:18px;border-radius:5px;font:inherit;letter-spacing:0;color:var(--ink);text-shadow:none;background:var(--light-cap),var(--cap-glass);
+ box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 3px 8px var(--cap-glass-drop)}
+#weapons .follow.held kbd{background:var(--light-cap-press),var(--cap-glass-press);box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut);transform:translateY(1px)}
 #markers{position:absolute;inset:0;pointer-events:none}
 #help{position:absolute;top:100px;right:30px;width:320px;padding:22px;font-size:14px;line-height:1.8}
 #help p{margin:0 0 14px;color:var(--ink-2)}
@@ -72,7 +79,7 @@ body:not(.ready) #intro>:not(h1):not(#loading){opacity:0;visibility:hidden}
 #credits:focus-visible,#helpCredits a:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
 #buttons{position:absolute;top:60px;right:32px;display:flex;gap:10px}
 /* Plain ink legends on the canopy, the same treatment as the touch build's RECENTRE and PAUSE, with
-   a mouse hover the phone has no use for. */
+   a mouse hover the phone has no use for. Both stand on a button's ground until the aircraft is well away. */
 #buttons button{border:0;background:transparent;font-size:12px;font-weight:500;letter-spacing:.13em;padding:8px 6px;color:var(--ink);text-shadow:var(--halo)}
 #buttons button:hover{color:var(--ink-pressed)}
 #status{position:absolute;top:var(--stop-top,29%);left:50%;transform:translateX(-50%);text-align:center;font-size:28px;letter-spacing:.08em;line-height:1.6;pointer-events:none;color:var(--ink)}
@@ -574,8 +581,8 @@ body.touch .switch+.switch{margin-top:-8px}
  display:flex;flex-direction:column;gap:8px;width:62px;pointer-events:none}
 #touchWeapons .key{width:62px;height:var(--cap)}
 
-/* ---- RECENTRE and PAUSE stay plain legends on the canopy band: a panel here would add a third
-   dark box to a screen whose fourth banned tell is a wall of them. */
+/* ---- RECENTRE and PAUSE are plain legends on the canopy band once the aircraft is well away: a panel
+   that stayed would add a third dark box to a screen whose fourth banned tell is a wall of them. */
 #touchTop{position:absolute;top:calc(6px + var(--in-top));right:calc(var(--inset-right) - 12px);display:flex;gap:6px}
 #touch .text{border:0;background:transparent;color:var(--ink);font-size:9px;font-weight:500;letter-spacing:.14em;padding:14px 12px;min-height:44px;text-shadow:var(--halo)}
 #touch .text.pressed{color:var(--ink-pressed)}
@@ -601,6 +608,43 @@ body.touch .switch+.switch{margin-top:-8px}
  #start,#status .key{transition:none}
  #start:hover,#start:active,#status .key:hover,#status .key:active{transform:none}
  body.touch #hint.warning{animation:none}}
+
+/* ---- the grounds. Until the aircraft is well away the plain buttons stand on a button's ground, so that
+   they are seen for what they are: the cap's own material, drawn behind the word and taking no room.
+   body.aloft (src/hud.js) fades it, and a new sortie brings it back at once. */
+#buttons{--ground:0 -3px}
+#touchTop{--ground:4px 6px}
+#buttons button,#touch .text{position:relative;z-index:0}
+#buttons button::before,#touch .text::before{content:"";position:absolute;inset:var(--ground);z-index:-1;border-radius:10px;pointer-events:none;
+ background:var(--light-cap),var(--cap-glass);
+ box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),
+  0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 6px 16px var(--cap-glass-drop)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #buttons button::before,#touch .text::before{-webkit-backdrop-filter:var(--cap-backdrop);backdrop-filter:var(--cap-backdrop)}}
+#buttons button:active::before,#touch .text.pressed::before{background:var(--light-cap-press),var(--cap-glass-press);
+ box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
+body.aloft #buttons button::before,body.aloft #touch .text::before{opacity:0;visibility:hidden;transition:opacity 1.5s ease,visibility 0s 1.5s}
+@media (prefers-reduced-transparency:reduce){
+ #buttons button::before,#touch .text::before{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-motion:reduce){
+ body.aloft #buttons button::before,body.aloft #touch .text::before{transition:none}}
+
+/* ---- a cap with its weapon in the air says to hold it: lit, HOLD over an eye, the number kept, and a
+   ring round it that fills as the hold takes. */
+.key .eye,.key .ring{display:none}
+.key.watch{gap:2px;line-height:1}
+.key.watch .eye{display:block;width:17px;height:10px;fill:none;stroke:var(--lit-core);stroke-width:1.2}
+.key.watch .eye circle{fill:var(--lit-core);stroke:none}
+.key.watch.reloading .value{color:var(--advisory)}
+.key.watch .ring{display:block;position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--lit-core);pointer-events:none}
+.key.watch.locked .eye{stroke:var(--lock-core)}
+.key.watch.locked .eye circle{fill:var(--lock-core)}
+.key.watch.locked .ring{stroke:var(--lock-core)}
+.ring .track{stroke-width:1;opacity:.45}
+.ring .fill{stroke-width:2.5;stroke-dasharray:100;stroke-dashoffset:0;opacity:0}
+.key.watch.pressed .ring .fill{opacity:1;animation:hold-takes .18s linear forwards}
+@keyframes hold-takes{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.key.watch.pressed .ring .fill{animation-timing-function:steps(1,end)}}
 /* touch:end */
 #killConfirmation{position:absolute;top:clamp(76px,18vh,150px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);text-align:center;font-size:clamp(20px,2.7vw,28px);font-weight:500;letter-spacing:.06em;color:#fff;line-height:1.2;isolation:isolate;pointer-events:none;text-shadow:0 1px 3px #100503}
 #killConfirmation::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#af332b;-webkit-text-stroke:4px #af332b;paint-order:stroke fill;text-shadow:0 1px 5px #160705}
@@ -649,7 +693,7 @@ body.touch #endTour{top:calc(6px + var(--in-top));right:calc(var(--inset-right) 
 body.touch #detailSwitch{display:none}
 body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 </style></head>
-<body>
+<body data-watch>
 <script>/* An offer to install would stand over the flight; the browser's own menu still has it. */addEventListener('beforeinstallprompt',(e)=>e.preventDefault())</script>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
@@ -700,7 +744,9 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <div id="systems">
  <div id="weaponState">WEAPONS READY</div>
  <div id="gear">GEAR DOWN</div>
- <div id="weapons"></div>
+ <div id="weapons"><span id="gunRow"></span>
+<span id="bombWatch" class="follow" hidden><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg> HOLD <kbd>U</kbd></span><span id="bombRow"></span>
+<span id="missileWatch" class="follow" hidden><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg> HOLD <kbd>U</kbd></span><span id="missileRow"></span></div>
  <div id="laserState" hidden></div>
  <div id="fps"></div>
 </div>
@@ -709,7 +755,7 @@ body:not(.touch) #detailSwitch .switchLegend{font-size:12px}
 <div id="buttons" class="hidden"><button id="sound">MUTE</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
 <div id="touch" class="hidden">
 <div id="quadrant" class="panel" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0" tabindex="0"><div id="throttleSlot"><div id="throttleTicks"></div><div id="throttleReheat"></div><div id="throttleFill"></div><div id="throttleTick"></div><div id="throttleLever"></div></div><span class="gate mil">MIL</span><span id="throttleLabel" class="gate idle">IDLE</span><span id="throttleValue">0</span></div>
-<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button id="bombButton" class="key"><span class="name">PAVEWAY</span><span class="value">4</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
+<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg><span class="value">2</span><svg class="ring" viewBox="0 0 62 62" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/><path class="fill" pathLength="100" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/></svg></button><button id="bombButton" class="key"><span class="name">PAVEWAY</span><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg><span class="value">4</span><svg class="ring" viewBox="0 0 62 62" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/><path class="fill" pathLength="100" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/></svg></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
 <div id="touchTop"><button id="soundTouch" class="text">MUTE</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
 <div id="tour" class="hidden"><p id="tourName" aria-live="polite"></p><button type="button" id="endTour">END TOUR</button></div>

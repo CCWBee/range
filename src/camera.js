@@ -281,13 +281,23 @@ export class MunitionCamera {
   }
 }
 
-// The phone's weapon cap, held to follow what it released. A tap shorter than a moment only releases the weapon.
+// The phone's weapon cap, held to follow what it released, or what it has in the air already. A tap shorter than a moment only
+// releases the weapon.
+const HOLD_TAKES = .18;
 export class WeaponCap {
-  constructor() { this.weapon = null; this.age = 0; }
-  press(weapon) { this.weapon = weapon; this.age = 0; }
-  release() { this.weapon = null; }
+  constructor() { this.weapon = null; this.age = 0; this.waiting = null; }
+  press(weapon) { this.weapon = weapon; this.age = 0; this.waiting = null; }
+  // A press on a cap that offers a weapon in the air: nothing is done yet. `tap` is what the press does if it proves to be one.
+  wait(weapon, cap, tap) { this.press(weapon); this.waiting = { cap, tap }; }
+  // The finger leaves a cap, or the system takes it back (`tapped` false). Returns what a tap has still to do.
+  lift(cap, tapped = true) {
+    const waiting = this.waiting, short = this.age < HOLD_TAKES;
+    this.release();
+    return tapped && short && waiting?.cap === cap ? waiting.tap : null;
+  }
+  release() { this.weapon = null; this.waiting = null; }
   // Seconds of real time. Returns whether the cap now asks for the weapon's view.
-  update(dt) { this.age += dt; return !!this.weapon && this.age >= .18; }
+  update(dt) { this.age += dt; return !!this.weapon && this.age >= HOLD_TAKES; }
 }
 
 export class ChaseCamera {

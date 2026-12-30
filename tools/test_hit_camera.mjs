@@ -322,6 +322,20 @@ check('on the phone, holding the cap follows and holds, and letting go returns',
   cap.release(); assert(!frame(), 'let go, the view returns at once');
 });
 
+check('a cap that offers a weapon in the air does nothing until the finger says which: held follows it, let go at once does the press', () => {
+  const w = world(), cap = new cameras.WeaponCap(), m = missileAt(w, w.mig, { back: 900 });
+  assert.equal(typeof cap.wait, 'function', 'a cap can wait before its press does anything');
+  const frame = () => { w.held = !!cap.update(1 / 60); w.weapon = cap.weapon; return w.frame(); };
+  let taps = 0; const tap = () => taps++;
+  cap.wait(m, 'seeker', tap); assert(!frame(), 'not at once');
+  cap.lift('seeker', true)?.(); assert.equal(taps, 1, 'a tap does the press'); assert(!frame());
+  cap.wait(m, 'seeker', tap); for (let i = 0; i < 20; i++) frame();
+  assert(w.on, 'held, it follows the weapon in the air'); cap.lift('seeker', true)?.(); assert.equal(taps, 1, 'and nothing is pressed'); assert(!frame());
+  cap.wait(m, 'seeker', tap); cap.lift('seeker', false)?.(); assert.equal(taps, 1, 'a finger the system takes back presses nothing');
+  cap.wait(m, 'seeker', tap); cap.lift('bomb', true)?.(); assert.equal(taps, 1, 'and another cap does not press it');
+  cap.press(m); assert.equal(cap.lift('seeker', true), null, 'a press that released a weapon has nothing left to do');
+});
+
 check('buildings: the view stays above the roofs it passes and sees over what stands in the way', () => {
   const block = new THREE.BoxGeometry(40, 60, 40); block.translate(0, 30, 0); block.computeBoundingBox();
   const library = { manifest: { assets: { settlement_0_0: 1, mobile_settlement_0_0: 1, tree: 1 } }, bounds: () => block.boundingBox, parts: () => [{ geometry: block }] };

@@ -164,9 +164,10 @@ export class Engagement {
     return next;
   }
   message(text){this.notice=text;this.noticeTime=3;}
-  // How to follow a munition on this tier: hold U on a keyboard, keep holding the cap on the phone.
-  // main.js sets touch when the phone layer exists; notices are upper case on both tiers.
-  followHint(){return this.touch?'HOLD THE CAP TO FOLLOW':'HOLD U TO FOLLOW';}
+  // How to follow a munition on this tier: hold U on a keyboard, keep holding the cap on the phone. Nothing where the weapon's
+  // own control says it (watchSaid). main.js sets both; notices are upper case on both tiers.
+  followHint(){return this.watchSaid?'':this.touch?'HOLD THE CAP TO FOLLOW':'HOLD U TO FOLLOW';}
+  away(said){this.message([said,this.followHint()].filter(Boolean).join(' · '));}
   toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;}
   // Off says nothing of its own; a notice still saying it is on goes with it.
   laserOff(){this.laser.active=false;if(this.notice===LASER_ON)this.noticeTime=0;}
@@ -199,7 +200,7 @@ export class Engagement {
     this.missiles.push({mesh,position:mesh.position,velocity:flight.velocity.clone().addScaledVector(flight.basis().forward,30),target:s.target,age:0,trail:0});
     this.effects.lastMunition=this.missiles[this.missiles.length-1];
     this.effects.missileLaunch?.(position,flight.velocity,flight.basis().forward);
-    this.remaining--;s.locked=false;s.dwell=0;this.message(`MISSILE AWAY · ${this.followHint()}`);return true;
+    this.remaining--;s.locked=false;s.dwell=0;this.away('MISSILE AWAY');return true;
   }
   launchRocket(flight){
     if(flight.onGround||flight.crashed||this.rocketsRemaining<=0)return false;
@@ -208,7 +209,7 @@ export class Engagement {
     const rocket={mesh,position:mesh.position,velocity:flight.velocity.clone().addScaledVector(flight.basis().forward,25),age:0,rocket:true,trail:0};
     this.missiles.push(rocket);this.effects.lastMunition=rocket;this.rocketsRemaining--;
     this.effects.missileLaunch?.(rocket.position,rocket.velocity,flight.basis().forward);
-    this.message(`ROCKET AWAY · ${this.followHint()}`);return true;
+    this.away('ROCKET AWAY');return true;
   }
   update(dt,flight,aim){
     if(flight.spec.rockets&&this.rocketsRemaining===0&&!flight.crashed){
