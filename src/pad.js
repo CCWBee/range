@@ -239,7 +239,7 @@ const SAID = [
   [/raise the circle above the centre and hold it there\./g, () => 'pull the left stick back and hold it there.'],
   [/STALL\. TILT THE PHONE FORWARDS\./g, () => 'STALL. PUSH THE LEFT STICK FORWARDS.'],
   [/([Pp])ress G to/g, (n, p) => `${p}ress ${n.down} to`],
-  [/Level the phone and let it settle\./g, () => 'Level the wings and let it settle.'],
+  [/Level the phone and let the aircraft settle\./g, () => 'Level the wings and let the aircraft settle.'],
   [/Throttle back to descend\./g, (n) => `Throttle back with ${n.lb} to descend.`],
   [/Tap ROCKET over the targets\./g, (n) => `Press ${n.a} over the targets.`],
   [/Tap PAVEWAY over the target\./g, (n) => `Press ${n.x} over the target.`],
@@ -247,7 +247,7 @@ const SAID = [
   [/Space fires the gun\. Press 5 to fire a rocket\./g, (n) => `${n.rt} fires the gun. Press ${n.a} to fire a rocket.`],
   [/Press T to select a target, L to switch on the laser and 2 to drop a Paveway\./g, (n) => `Press ${n.up} to select a target and ${n.x} to drop a Paveway.`],
   [/Press B to slow down\./g, (n) => `Hold ${n.lb} at idle to slow down.`],
-  [/Keep the runway threshold in the circle\./g, () => 'Keep the runway threshold ahead.'],
+  [/Keep the runway threshold in the circle\./g, () => 'Keep the start of the runway ahead.'],
   [/Just before touchdown, raise the circle to the horizon\./g, () => 'Just before touchdown, ease the left stick back.'],
 ];
 export function padWords(text, names) {
@@ -659,7 +659,7 @@ export class PadLink {
       }
     }
     const help = this.flight.spec.help;
-    for (const [id, text] of [['padGun', help.gun], ['padBomb', help.bomb], ['padMissile', help.seeker ? 'Missile seeker, then fire' : help.missile]]) {
+    for (const [id, text] of [['padGun', help.gun], ['padBomb', help.bomb], ['padMissile', help.seeker ? 'Missile seeker, press again to fire' : help.missile]]) {
       const el = this.$(id);
       if (el) el.textContent = text;
     }

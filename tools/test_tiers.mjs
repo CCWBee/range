@@ -120,9 +120,9 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
     assert.match(desktop(f, effects(hits)), /^Return to runway 08/, `${airframe}, ${hits} destroyed: ${desktop(f, effects(hits))}`);
     // The phone's line follows the lever and not the height: with it back, asking for it again would be asking for a stall.
     f.throttle = .5; assert.equal(phone(f, effects(hits)).text, 'Throttle back to descend.');
-    f.throttle = 0; assert.equal(phone(f, effects(hits)).text, 'Level the phone and let it settle.');
+    f.throttle = 0; assert.equal(phone(f, effects(hits)).text, 'Level the phone and let the aircraft settle.');
     f.position.y = 30;
-    assert.match(desktop(f, effects(hits)), /^Just before touchdown/); assert.equal(phone(f, effects(hits)).text, 'Level the phone and let it settle.');
+    assert.match(desktop(f, effects(hits)), /^Just before touchdown/); assert.equal(phone(f, effects(hits)).text, 'Level the phone and let the aircraft settle.');
     f.position.set(0, 94, -6000);
     assert.doesNotMatch(desktop(f, effects(0)), /runway 08/, 'flying away from the runway is not landing on it');
   }

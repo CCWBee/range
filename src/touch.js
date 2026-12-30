@@ -715,7 +715,7 @@ export class Touch {
     if (watching) return silent;
     const leg = landingLeg(flight, effects);
     // A lever that gives no more than the way down needs is far enough back, and is not asked for again.
-    if (leg === 'final') return say(flight.slopeToSpare() < -.05 ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
+    if (leg === 'final') return say(flight.slopeToSpare() < -.05 ? 'Level the phone and let the aircraft settle.' : 'Throttle back to descend.');
     if (this.missed && this.comingIn(flight)) return say(`Slow to ${flight.spec.gearSpeed} km/h for the gear.`);
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');

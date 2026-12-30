@@ -12,7 +12,7 @@ import path from 'node:path';
 import { openGame } from './game_page.mjs';
 
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
-const out = path.resolve(flag('--out', 'out/buttons')), parts = flag('--parts', 'phone,fingers,desktop,shots').split(','), over = flag('--over'), site = flag('--site');
+const out = path.resolve(flag('--out', 'out/buttons')), parts = flag('--parts', 'phone,fingers,wyvern,desktop,shots').split(','), over = flag('--over'), site = flag('--site');
 mkdirSync(path.join(out, 'contrast'), { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 600)); };
@@ -211,6 +211,36 @@ async function fingersPart() {
   await p.close();
 }
 
+// The other aircraft's rockets and torpedo, on the phone's caps and beside the desktop's rows. Its rockets go one to a press,
+// so a tap with one in the air must still send the next.
+async function wyvernPart() {
+  const p = await open(true); const { run } = p, stores = "({torpedoes:range.flight.bombs,rockets:range.engagement.rocketsRemaining,flying:range.effects.bombs.length,away:range.engagement.missiles.length,following:!!range.followingMunition})";
+  check('wyvern: it is chosen on the first screen', await run("range.setAircraft('wyvern')"));
+  await p.tap('start'); await p.until('range.input.running', 20); await put(p, SKY); await sleep(900); let c = await run(CAPS);
+  check('wyvern: with nothing in the air the caps name its weapons', c.bombButton.name === 'TORPEDO' && c.seekerButton.name === 'ROCKET' && !c.bombButton.eye && !c.seekerButton.eye, c);
+  await p.tap('seekerButton'); await p.come(offering('seekerButton')); let s = await run(stores); c = await run(CAPS); const cue = await run(CUE);
+  check('wyvern: a rocket away, its cap says to hold it, with what is left', s.rockets === 15 && s.away === 1 && c.seekerButton.name === 'HOLD' && c.seekerButton.eye && c.seekerButton.value === '15' && cue.fits, { s, cap: c.seekerButton, cue });
+  writeFileSync(path.join(out, 'wyvern-rocket.png'), await p.shot());
+  await p.tap('seekerButton'); await p.come('range.engagement.rocketsRemaining===14'); s = await run(stores);
+  check('wyvern: a tap with that one in the air sends the next', s.rockets === 14 && !s.following, s);
+  await p.down('seekerButton'); await sleep(400); await p.come('!!range.followingMunition'); s = await run(stores);
+  check('wyvern: a hold follows the rocket and sends none', s.following && s.rockets === 14, s);
+  await p.up(); await p.come('!range.followingMunition'); await p.until('range.engagement.missiles.length===0', 60); await p.come(named('seekerButton', 'ROCKET')); c = await run(CAPS);
+  check('wyvern: the cap is plain again once they have gone', c.seekerButton.name === 'ROCKET' && !c.seekerButton.eye, c.seekerButton);
+  await put(p, SKY); await sleep(600); const before = (await run(stores)).torpedoes; await p.tap('bombButton'); await p.come(offering('bombButton')); s = await run(stores); c = await run(CAPS);
+  check('wyvern: the torpedo away, its cap says to hold it', s.flying === 1 && s.torpedoes === before - 1 && c.bombButton.name === 'HOLD' && c.bombButton.eye && c.seekerButton.name === 'ROCKET', { s, cap: c.bombButton });
+  await p.down('bombButton'); await sleep(400); await p.come('!!range.followingMunition'); s = await run(stores);
+  check('wyvern: and a hold follows it', s.following, s); writeFileSync(path.join(out, 'wyvern-torpedo.png'), await p.shot()); await p.up();
+  check('wyvern: no console errors', !p.logs.some((l) => /^(error|assert)/.test(l)), p.logs.filter((l) => /^(error|assert)/.test(l)).slice(0, 5));
+  await p.close();
+  const d = await open(false); await d.run("range.setAircraft('wyvern')"); await d.click('start'); await d.until('range.input.running', 20); await put(d, SKY); await sleep(600);
+  const beside = `Object.fromEntries(['bombWatch','missileWatch'].map((id)=>{const e=document.getElementById(id);return[id,e.getBoundingClientRect().width?e.textContent.trim().replace(/\\s+/g,' '):'']}))`;
+  await d.run("range.input.fire('missile');true"); await d.come(tagged('missileWatch')); const rocket = await d.run(beside);
+  await d.run("range.input.fire('bomb');true"); await d.come(tagged('bombWatch')); const torpedo = await d.run(beside);
+  check('wyvern: on the desktop HOLD U stands beside whichever went last', rocket.missileWatch === 'HOLD U' && !rocket.bombWatch && torpedo.bombWatch === 'HOLD U' && !torpedo.missileWatch, { rocket, torpedo });
+  await d.close();
+}
+
 async function desktopPart() {
   const p = await open(false); const { run } = p;
   await p.click('start'); await p.until('range.input.running', 20); await run('range.input.virtualLock=true;true'); await sleep(600);
@@ -299,7 +329,7 @@ async function shotsPart() {
   await states(d, '1440x810'); console.log('photographed 1440x810'); await d.close();
 }
 
-for (const [name, part] of [['phone', phonePart], ['fingers', fingersPart], ['desktop', desktopPart], ['shots', shotsPart]]) if (parts.includes(name)) {
+for (const [name, part] of [['phone', phonePart], ['fingers', fingersPart], ['wyvern', wyvernPart], ['desktop', desktopPart], ['shots', shotsPart]]) if (parts.includes(name)) {
   try { await part(); } catch (error) { check(`${name}: the run came to its end`, false, String(error.stack || error).slice(0, 500)); }
 }
 console.log(failed ? `FAIL ${failed} checks` : 'PASS the buttons and the caps'); process.exit(failed ? 1 : 0);
