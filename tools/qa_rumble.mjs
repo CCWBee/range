@@ -1,7 +1,8 @@
 // Rumble in the built page, with a pretended controller whose motors only write down what they are asked: silence with none in use and in
 // cruising flight, each feeling a page can be made to give, every way it must stop and how soon, the RUMBLE switch, and motors that refuse.
-//   node tools/release.mjs && node tools/qa_rumble.mjs --out DIR [--site dist/site] [--break stop|gun|refuse]
-// `--break` serves a spoiled copy and must fail: `stop` never stops a motor, `gun` never hears of the trigger, `refuse` leaves a refusal unhandled.
+//   node tools/release.mjs && node tools/qa_rumble.mjs --out DIR [--site dist/site] [--break stop|gun|refuse|short|skip]
+// `--break` serves a spoiled copy and must fail: `stop` never stops a motor, `gun` never hears of the trigger, `refuse` leaves a refusal unhandled,
+// `short` has effects that a slow picture outlasts, `skip` lets a frame pass over a tick.
 // Browser job, about a minute and a half. What it feels like only a hand can say.
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ setTimeout(() => { console.log('FAIL no end after 10 minutes'); process.exit(1);
 
 let site = path.resolve(flag('--site', 'dist/site'));
 if (broken) {
-  const [file, was, now] = { stop: ['rumble', '    this.sounding = false;', '    return;'], gun: ['main', 'rumble.gun = ', ''], refuse: ['rumble', 'answer?.then?.(this.heard, this.failed)', 'answer?.then?.(this.heard)'] }[broken];
+  const [file, was, now] = { stop: ['rumble', '    this.sounding = false;', '    return;'], gun: ['main', 'rumble.gun = ', ''], refuse: ['rumble', 'answer?.then?.(this.heard, this.failed)', 'answer?.then?.(this.heard)'], short: ['rumble', 'length: 300', 'length: 160'], skip: ['rumble', 'if (step > e.age && step < age)', 'if (false)'] }[broken];
   const copy = path.join(mkdtempSync(path.join(tmpdir(), 'spoiled-')), 'site'); cpSync(site, copy, { recursive: true }); site = copy;
   const name = path.join(copy, 'game/src', readdirSync(path.join(copy, 'game/src')).find((n) => new RegExp(`^${file}\\.\\w+\\.js$`).test(n))), text = readFileSync(name, 'utf8');
   if (!text.includes(was)) throw new Error('nothing to spoil'); writeFileSync(name, text.replace(was, now));
@@ -32,7 +33,7 @@ const BEFORE = `(()=>{const calls=window.__calls=[],pad={id:'Wireless Controller
   window.__motors=(on)=>{pad.vibrationActuator=on?{...motors}:null};
   window.__hand=()=>{const b=pad.buttons[0];b.pressed=!b.pressed;b.value=Number(b.pressed);pad.axes[0]=pad.axes[0]?0:.4};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__hidden=performance.now()},true);document.addEventListener('webglcontextlost',()=>{window.__lost=performance.now()},true);
-  window.__gap=0;window.__slow=0;window.__beat=0;{let last=0;const beat=(t)=>{if(last)window.__gap=Math.max(window.__gap,t-last);last=t;const from=window.__beat=performance.now();while(performance.now()-from<window.__slow);requestAnimationFrame(beat)};requestAnimationFrame(beat)}
+  window.__gap=0;window.__slow=0;window.__beat=0;window.__stops=[];{let last=0;const beat=(t)=>{if(last)window.__gap=Math.max(window.__gap,t-last);last=t;const from=performance.now();if(window.__beat&&from-window.__beat>200)window.__stops.push([window.__beat,from]);window.__beat=from;while(performance.now()-from<window.__slow);requestAnimationFrame(beat)};requestAnimationFrame(beat)}
   window.__loose=[];addEventListener('unhandledrejection',(e)=>__loose.push(String(e.reason)));
 })()`;
 const g = await openGame({ live: true, site, query: '&tier=desktop&touch=0&size=.35', before: BEFORE });
@@ -44,6 +45,9 @@ const steady = async (under = 70, wait = 1000) => { let gap = 0; for (let i = 0;
 const during = async (code, ms) => { const t = await g.run(`(()=>{const t=performance.now();${code};return t})()`); await sleep(ms); return since(t); };
 const click = async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); };
 const box = (id) => g.run(`(()=>{const b=document.getElementById('${id}')?.getBoundingClientRect();return b&&b.width?{x:b.left+b.width/2,y:b.top+b.height/2}:null})()`), press = async (id) => { const b = await box(id); if (b) await click(b.x, b.y); return !!b; };
+// How long each effect of a held level had to last before the next, since `from`, and the holes: those that ran out first. A frame of up to 200 ms
+// must leave none; a hole in which the page stood still for longer is told apart.
+const held = async (from) => g.run(`(()=>{const c=__calls.filter((c)=>c.t>=${from}&&!c.stop),gaps=[],holes=[],stood=[];for(let i=1;i<c.length;i++){const a=c[i-1],n=c[i].t-a.t;gaps.push(Math.round(n));if(n>=a.d)(__stops.some(([p,q])=>p<c[i].t&&q>a.t)?stood:holes).push(Math.round(n))}return{gaps,holes,stood}})()`);
 // Level and steady over the sea at 700 m, well away from everything, wheels up, half power, with the controller in the hand.
 const LEVEL = `(()=>{const r=range,f=r.flight;r.input.virtualLock=true;r.reset();r.input.setPaused(false);f.position.set(-9000,700,2000);f.attitude.set(0,0,0,1);f.velocity.set(0,0,-210);f.gear=false;f.gearPosition=0;f.onGround=f.grounded=false;f.airborneTime=30;f.setThrottle(.62);f.spool=.62;r.input.worldAim=null;if(__there)__hand()})()`;
 // What the page does after the tour or a lost context can hold it for seconds, so a check begins once frames come again, at whatever rate.
@@ -67,8 +71,8 @@ try {
   calls = await during('', 2000); check('level flight: the hand feels nothing', !calls.length && !(await g.run('range.flight.crashed')), calls.slice(0, 4));
 
   // The trigger: a tight buzz, never over a third, renewed for as long as it is held, and kept to its rate.
-  calls = await during('range.input.gunHeld=true', 1500); let plays = calls.filter((c) => !c.stop), gaps = plays.slice(1).map((c, i) => c.t - plays[i].t), longest = await frame();
-  check('the gun buzzes in the frame it fires and is renewed before it runs out', plays.length > 5 && plays[0].t < 30 + longest && plays.every((c) => c.w > .2 && c.w <= .35 && c.s <= .35 && c.type === 'dual-rumble') && gaps.every((n, i) => n < Math.max(plays[i].d, longest + 30)), { frame: longest, first: plays[0], longest: Math.max(...gaps), sent: plays.length });
+  let from = await now(); calls = await during('range.input.gunHeld=true', 1500); let plays = calls.filter((c) => !c.stop), lasted = await held(from), longest = await frame();
+  check('the gun buzzes in the frame it fires and is renewed before it runs out', plays.length > 5 && plays[0].t < 30 + longest && plays.every((c) => c.w > .2 && c.w <= .35 && c.s <= .35 && c.type === 'dual-rumble') && !lasted.holes.length, { frame: longest, first: plays[0], longest: Math.max(...lasted.gaps), sent: plays.length, holes: lasted.holes, stood: lasted.stood });
   calls = await during('range.input.gunHeld=false', 600); check('and is gone when it is let go', calls.length === 1 && calls[0].stop && calls[0].t <= 30 + await frame(), calls);
 
   // Dry: the last rounds go while the trigger is still down.
@@ -84,8 +88,8 @@ try {
     return { ok: parts === '|.|.' && ons.every((c) => c.s < .1) && ons.at(-1).t - ons[0].t < 300 + 4 * gap, parts, frame: gap, calls: all };
   };
   let seen = await lock(150); check('a lock is two light ticks on a picture so slow that a frame is longer than a tick', seen.ok && seen.frame > 140, seen);
-  await fly(); await g.run('__slow=150'); await sleep(500); calls = await during('window.__gap=0;range.input.gunHeld=true', 2500); plays = calls.filter((c) => !c.stop); gaps = plays.slice(1).map((c, i) => c.t - plays[i].t); longest = await frame(); await g.run('__slow=0;range.input.gunHeld=false');
-  check('and the held gun has no hole in it there', longest > 140 && plays.length > 5 && calls.every((c) => !c.stop) && gaps.every((n, i) => n < Math.max(plays[i].d, longest > 250 ? longest + 30 : 0)), { frame: longest, longest: Math.max(...gaps), lasts: plays[0]?.d, sent: plays.length });
+  await fly(); await g.run('__slow=150'); await sleep(500); from = await now(); calls = await during('window.__gap=0;range.input.gunHeld=true', 2500); lasted = await held(from); longest = await frame(); await g.run('__slow=0;range.input.gunHeld=false');
+  check('and the held gun has no hole in it at frames of up to 200 ms', lasted.gaps.length > 5 && calls.every((c) => !c.stop) && !lasted.holes.length && lasted.stood.length < lasted.gaps.length / 2, { frame: longest, lasts: calls[0]?.d, ...lasted });
   seen = await lock(0); check('a lock is two light ticks', seen.ok, seen);
   calls = await during("range.input.fire('missile')", 1400); check('a missile kicks and runs out', calls[0]?.s > .6 && calls[0].t < 60 && calls.filter((c) => c.s > .3).at(-1).t < 300 && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, calls.map((c) => (c.stop ? 'stop' : [c.t, +c.s.toFixed(2), +c.w.toFixed(2)])));
   await fly(); calls = await during("range.input.fire('bomb')", 700); check('a bomb is one deep knock', calls[0]?.s > .5 && calls.every((c) => c.stop || c.w < .1) && calls.at(-1).stop && calls.at(-1).t < 400, calls);
