@@ -6,6 +6,7 @@
 // from a sample, and the aim direction the instructor is handed. The class owns the overlay.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
+import { AIRPORT } from './airport.js';
 import { RANGE_CENTRE, RANGE_LEG_RADIUS, landingLeg, stallWarning, leavingBox } from './hud.js';
 import { stage, wayUp, apart } from './stage.js';
 
@@ -16,9 +17,10 @@ const DEG = Math.PI / 180;
 // Deadzones, tilt limits and what they map to.
 export const ROLL_DEAD = 2 * DEG, ROLL_LIMIT = 40 * DEG, AZIMUTH_MAX = 50 * DEG;
 export const PITCH_DEAD = 2 * DEG, PITCH_LIMIT = 25 * DEG, ELEVATION_MAX = 25 * DEG;
-// Pushing away reaches further than pulling: a held pull past 25 degrees is a loop waiting to
-// happen, a held push to 55 is a dive the instructor can fly.
+// Pushing away reaches further than pulling: a held push to 55 is a dive the instructor can fly. A pull is an angle of climb up to
+// HAUL_FROM of its range; from there to HAUL_FULL it turns into a pull that goes on for as long as it is held.
 export const ELEVATION_DOWN = 55 * DEG;
+export const HAUL_FROM = .7, HAUL_FULL = .85;
 const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 // Where the picture is held to the phone: in flight, a way up within this many degrees of end for end from level for this many
 // seconds is a phone turned over and not a bank. The portrait lock note stands for this many seconds of flight.
@@ -44,6 +46,8 @@ export const countdown = (seconds, elapsed = 0) => String(Math.max(1, Math.ceil(
 // The key the first flight is remembered under. Absent or unreadable means a first flight, so a
 // private window and a refused localStorage both get the coaching.
 const FLOWN_KEY = 'range.flown';
+// And the key that says the last landing lost the aircraft: whoever it was is told of the wheels on the way in, until one ends well.
+const MISSED_KEY = 'range.missed';
 
 // Earth-up in the device frame: the third row of Rz(alpha) Rx(beta) Ry(gamma). Alpha drops out,
 // which is why the compass never enters the steering.
@@ -90,16 +94,35 @@ export function shape(tilt, dead, limit) {
   return Math.sign(tilt) * (0.6 * x + 0.4 * x * x);
 }
 
+// What the phone asks for. The direction is for whatever wants to know where the aim is; the instructor flies by the rest, since the
+// aim goes round with the aircraft and is no place to turn to. `lean` and `lift` are fractions of the range, right and pulled being
+// positive; `climb` is the angle of the path, `pull` how much of the going pull there is and `strain` how hard it is.
+class TiltAim extends THREE.Vector3 {
+  constructor() { super(); this.azimuth = 0; this.lean = 0; this.lift = 0; this.climb = 0; this.pull = 0; this.strain = 0; }
+  clone() { return Object.assign(new TiltAim(), this); }
+}
+const _forward = V3(), _up = V3();
+
 // The aim the instructor is handed: the path heading plus the azimuth, at an absolute elevation
 // above the horizon. Neutral tilt is therefore level flight, and a held pull is a climb at that
-// angle rather than a pitch rate.
+// angle. In the last part of the pull it is ahead of the nose and above it, wherever that points, so that
+// nothing happens to it as the heading swaps ends at the top of a loop.
 export function aimFromTilt(flight, azimuth, elevation) {
-  const speed = flight.velocity.length();
-  let ref = speed >= 40 ? flight.velocity : flight.basis().forward;
-  if (Math.hypot(ref.x, ref.z) < 0.15 * ref.length()) ref = flight.basis().forward;
+  const speed = flight.velocity.length(), forward = _forward.set(0, 0, -1).applyQuaternion(flight.attitude), aim = new TiltAim();
+  let ref = speed >= 40 ? flight.velocity : forward;
+  if (Math.hypot(ref.x, ref.z) < 0.15 * ref.length()) ref = forward;
   const heading = Math.hypot(ref.x, ref.z) > 1e-6 ? Math.atan2(ref.x, -ref.z) + azimuth : azimuth;
   const c = Math.cos(elevation);
-  return V3(Math.sin(heading) * c, Math.sin(elevation), -Math.cos(heading) * c);
+  aim.set(Math.sin(heading) * c, Math.sin(elevation), -Math.cos(heading) * c);
+  aim.azimuth = azimuth;
+  aim.lean = clamp(azimuth / AZIMUTH_MAX, -1, 1);
+  aim.lift = clamp(elevation / (elevation < 0 ? ELEVATION_DOWN : ELEVATION_MAX), -1, 1);
+  aim.climb = Math.min(elevation, HAUL_FROM * ELEVATION_MAX);
+  const past = clamp((aim.lift - HAUL_FROM) / (HAUL_FULL - HAUL_FROM), 0, 1);
+  aim.pull = past * past * (3 - 2 * past);
+  aim.strain = clamp((aim.lift - HAUL_FROM) / (1 - HAUL_FROM), 0, 1);
+  if (aim.pull > 0 && !flight.onGround) aim.lerp(_up.set(0, 1, 0).applyQuaternion(flight.attitude).multiplyScalar(.4).add(forward), aim.pull * (1 - Math.abs(aim.lean))).normalize();
+  return aim;
 }
 
 // The one label of the seeker button, from the engagement state.
@@ -126,7 +149,10 @@ export function seekerParts(seeker, remaining, reloadTime = 0) {
 export function autoGear(flight) {
   if (flight.onGround || flight.crashed) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z);
-  if (flight.gear && flight.airborneTime > 3 && agl > 50 && flight.verticalSpeed > 0) flight.gear = false;
+  // Up after a take-off, once it is going away fast, or in a climb it has the power to keep up: a moment's climb on the approach leaves
+  // the wheels where they are.
+  const leaving = flight.airborneTime < 25 || flight.ias > 1.08 * flight.spec.gearSpeed / 3.6 || (flight.verticalSpeed > 4 && flight.slopeToSpare() > .04);
+  if (flight.gear && leaving && flight.airborneTime > 3 && agl > 50 && flight.verticalSpeed > 0) flight.gear = false;
   else if (!flight.gear && agl < 200 && flight.ias < flight.spec.gearSpeed / 3.6 && flight.verticalSpeed < 0) flight.gear = true;
   return flight.gear;
 }
@@ -214,7 +240,8 @@ export class Touch {
     // A player who has flown before is not coached. Read once, and a storage that throws (a
     // private window, blocked site data) reads as a first flight.
     this.veteran = false;
-    try { this.veteran = localStorage.getItem(FLOWN_KEY) === '1'; } catch { /* first flight */ }
+    this.missed = false; this.landing = false;
+    try { this.veteran = localStorage.getItem(FLOWN_KEY) === '1'; this.missed = localStorage.getItem(MISSED_KEY) === '1'; } catch { /* first flight */ }
     this.flownWritten = false;
     this.handlers = {};
     this.labels = {};
@@ -348,6 +375,21 @@ export class Touch {
     if (this.flownWritten) return;
     this.flownWritten = true;
     try { localStorage.setItem(FLOWN_KEY, '1'); } catch { /* nothing to remember it with */ }
+  }
+
+  // Whether the last landing lost the aircraft: one lost on the last leg, or put down with its wheels up.
+  markLanding(flight) {
+    if (!flight.crashed && !(flight.landed && flight.onGround)) { this.landing = landingLeg(flight) === 'final'; return; }
+    const missed = flight.crashed && (this.missed || this.landing || flight.crashReason === 'gear');
+    if (missed === this.missed) return;
+    this.missed = missed;
+    try { if (missed) localStorage.setItem(MISSED_KEY, '1'); else localStorage.removeItem(MISSED_KEY); } catch { /* this visit only */ }
+  }
+
+  // On the way in to the airfield with the wheels up, low and slow enough for them to be next.
+  comingIn(flight) {
+    const { position: p, velocity: v } = flight, dx = AIRPORT.centre[0] - p.x, dz = AIRPORT.centre[1] - p.z, away = Math.hypot(dx, dz);
+    return !flight.gear && p.y < 700 && away < 6000 && flight.ias < 167 && v.y < 2 && v.x * dx + v.z * dz > .8 * away * Math.hypot(v.x, v.z);
   }
 
   // Older iOS keeps Web Audio under the ringer switch until a media element has played, so a
@@ -508,6 +550,7 @@ export class Touch {
       this.fire('notice', 'TILT UNAVAILABLE. DRAG TO AIM.');
     }
     if (flight.crashed || (flight.landed && flight.onGround)) this.markFlown();
+    this.markLanding(flight);
   }
 
   // Once a simulation step, before the instructor reads the aim: tilt into the saved aim, the slider
@@ -630,8 +673,10 @@ export class Touch {
     if (flight.gear && flight.airborneTime < 6) return silent;
     if (leavingBox(flight)) return say('Turn back towards the airfield.');
     if (watching) return silent;
-    const leg = landingLeg(flight, effects), low = flight.position.y < 60;
-    if (leg === 'final') return say(low ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
+    const leg = landingLeg(flight, effects);
+    // A lever that gives no more than the way down needs is far enough back, and is not asked for again.
+    if (leg === 'final') return say(flight.slopeToSpare() < -.05 ? 'Level the phone and let it settle.' : 'Throttle back to descend.');
+    if (this.missed && this.comingIn(flight)) return say(`Slow to ${flight.spec.gearSpeed} km/h for the gear.`);
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap PAVEWAY over the target.');

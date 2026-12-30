@@ -3,10 +3,13 @@
 // Output is the cmd object for Flight.step: {pitch, roll, yaw, throttle, brake, airbrake}.
 import * as THREE from './vendor/three.module.js';
 import { qMax, pMax, pitchPower, restPose, G0, groundHeight } from './physics.js';
+import { AIRPORT } from './src/airport.js';
 
 const clamp = THREE.MathUtils.clamp;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WORLD_UP = V3(0, 1, 0);
+const DEG = Math.PI / 180, lerp = THREE.MathUtils.lerp;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function smoothstep(x, a, b) {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -45,11 +48,133 @@ export function aimFromAngles(flight, azimuth, elevation) {
   return dir.normalize();
 }
 
+// The runway: its middle line, which runs along z, and the z of its two ends.
+const RUNWAY = { x: AIRPORT.centre[0], south: Math.max(...AIRPORT.runway.map((p) => p[1])), north: Math.min(...AIRPORT.runway.map((p) => p[1])) };
+// The help on an approach aims this far past the near end, down a path this steep.
+const TOUCH_AT = 140, GLIDE = 3.2 * DEG;
+
 export class Instructor {
   constructor() {
     this.mode = 'assist';
     this.state = { regime: 'ground', bankDesired: 0, stallGuard: 0, alphaLimited: false, gLimited: false, active: false };
     this.stallLatched = false;
+    // How far the aircraft is into going over the top, 0 to 1: it came to be upside down through the vertical and not by a roll,
+    // so it is let go on. How much of an approach the instructor is flying, and how much of its way down; how far a roll back from upside
+    // down has the mouse's aim; and how far a held phone is under the stall guard. All 0 to 1, and all back to 0 on the ground.
+    this.over = 0;
+    this.approach = 0;
+    this.descent = 0;
+    this.righting = 0;
+    this.stalling = 0;
+    // What the hand's law and the approach ask for, kept here so that neither makes an object every step.
+    this.ask = { p: 0, q: 0, bank: 0, climb: 0, airbrake: false, power: 0 };
+  }
+
+  // Whether the aircraft is coming upside down over the top: raised past a steep climb, dropped once it is the right way up.
+  // `allowed` caps it.
+  carryOver(dt, vhat, up, allowed) {
+    const steep = smoothstep(Math.asin(clamp(vhat.y, -1, 1)), .7, 1.15);
+    const round = vhat.y < -.2 ? up.y > .15 : vhat.y < .4 && up.y > .6;
+    const want = round ? 0 : Math.min(allowed, Math.max(this.over, steep));
+    this.over += clamp(want - this.over, -4 * dt, 4 * dt);
+  }
+
+  // A held phone. Its aim goes round with the aircraft, so it is not a place to turn to: a lean is a bank, as far as the wing can hold
+  // level and no further; the first part of a pull is an angle of climb, and the rest of it a pull that goes on over the top.
+  // Leaves the roll and pitch rates it wants in `ask`. `sustained` is the steepest bank the wing holds with something to spare.
+  followHand(dt, flight, hand, up, right, vhat, V, lift, sustained, pull, quickness, height) {
+    const ask = this.ask, gamma = Math.asin(clamp(vhat.y, -1, 1));
+    // Bank has no meaning with the nose straight up or down, so what depends on it fades there.
+    const flat = Math.hypot(right.y, up.y), known = smoothstep(flat, .1, .35);
+    const c = up.y / Math.max(flat, .25), s = right.y / Math.max(flat, .25), phi = Math.atan2(-right.y, up.y);
+    const turning = smoothstep(Math.abs(hand.lean), .15, .5);
+
+    // The pull that goes on. It needs speed to begin, less of it the further up it has come, and going over the top needs the height to
+    // come round again below.
+    const risen = smoothstep(gamma, .1, 1), begun = Math.max(smoothstep(quickness, 1.5 - .4 * risen, 1.9 - .6 * risen), this.over), haul = hand.pull * (1 - turning) * begun;
+    const radius = V * V / (G0 * Math.max(1, Math.min(lift, pull * V / G0) - .5));
+    const room = up.y < 0 ? smoothstep((height - 60) / (radius * (1 + Math.cos(gamma))), 1, 1.3) : 1;
+    this.carryOver(dt, vhat, up, this.stallLatched ? 0 : haul * room);
+
+    // The bank. A pull tightens a turn: more bank, up to nearly all the wing has. Sinking below what is asked eases it.
+    const tight = Math.min(80 * DEG, .97 * Math.acos(clamp(1 / Math.max(lift, 1), 0, 1)));
+    const sag = clamp(Math.min(hand.climb, 0) - gamma - .03, 0, .4);
+    const most = Math.max(.35, lerp(sustained, Math.max(tight, sustained), turning * hand.lift)) * (1 - 1.2 * sag);
+    this.stalling += clamp((this.stallLatched ? 1 : 0) - this.stalling, -3 * dt, 3 * dt);
+    ask.bank = (1 - this.stalling) * most * Math.tanh(6 * hand.azimuth / most);
+    ask.climb = hand.climb * (hand.climb > 0 ? 1 - .5 * turning : 1);
+    this.flyApproach(dt, flight, hand, vhat, V);
+    // The pitch: towards the climb asked for by whichever side of the aircraft is up, and what holds the height in a bank.
+    const off = ask.climb - gamma, gain = 1.2 + .8 * known * smoothstep(quickness, 1.15, 2) * (1 + (1 - flight.gearPosition) * 2 * smoothstep(Math.abs(off), .08, .3));
+    // A climb is eased and not thrown away. On its back and still climbing steeply, the horizon is nearest the way the nose is going
+    // round, so it goes on to that and rolls once it is near.
+    const back = smoothstep(-c, 0, .5), steep = back * smoothstep(gamma, 30 * DEG, 50 * DEG);
+    const least = hand.climb < 0 ? -.6 : lerp(-.25, -.6, back);
+    // In a dive near the vertical every way out is a pull, whichever side is up.
+    const rise = clamp(clamp(gain * off, least, .6) * lerp(c / Math.max(c * c, .06), 1, smoothstep(-gamma, 45 * DEG, 65 * DEG)), -.6, .6);
+    ask.p = lerp(clamp(4 * wrap(ask.bank - phi), -3.5, 3.5) * known * (1 - steep), hand.lean, this.over);
+    const turn = clamp(G0 / V * Math.cos(gamma) * s * s * c / Math.max(c * c, .03), -.2, .5);
+    const rightWayUp = lerp(smoothstep(c, 0, .6), 1, this.over);
+    // Slow, the path answers late, and an approach left to that rises and falls about its line. The rate the path turns at settles it.
+    const bend = G0 / V * (flight.load * up.y - Math.cos(gamma));
+    ask.q = lerp(rise + turn - 1.2 * bend * this.descent, pull * lerp(.5 + .5 * hand.strain, 1, smoothstep(-gamma, .1, .5)), haul * rightWayUp);
+  }
+
+  // The last kilometres, for a phone: with the wheels down, the runway ahead and the hand nearly level, the instructor lines up and
+  // keeps the speed from falling too low. With the lever back, or the hand asking for down, it comes down to the near end and flares;
+  // with power on and the hand level it stays level. Any larger movement of the hand, a pull with power on, or full power, takes it back at once.
+  flyApproach(dt, flight, hand, vhat, V) {
+    const ask = this.ask, p = flight.position, south = vhat.z < 0, spec = flight.spec;
+    const before = south ? p.z - RUNWAY.south : RUNWAY.north - p.z, across = south ? p.x - RUNWAY.x : RUNWAY.x - p.x;
+    const track = south ? Math.atan2(vhat.x, -vhat.z) : Math.atan2(-vhat.x, vhat.z), wide = Math.abs(across);
+    const height = p.y - restPose(spec).height;
+    let help = 0; ask.power = 0;
+    ask.airbrake = flight.onGround && flight.landed && flight.throttle < .02;
+    if (!flight.onGround && flight.gearPosition > .9 && flight.airborneTime > 12) {
+      help = (1 - smoothstep(before, 5500, 7000)) * smoothstep(before, -1000, -800) * (1 - smoothstep(height, 380, 480))
+        * (1 - smoothstep(Math.abs(track), 35 * DEG, 50 * DEG)) * (1 - smoothstep(wide, 60 + .2 * Math.max(0, before), 100 + .3 * Math.max(0, before)))
+        * (1 - smoothstep(Math.abs(hand.lean), .3, .5)) * (1 - smoothstep(hand.lift, hand.lift > 0 ? .2 : 0, .4)) * (1 - smoothstep(-hand.lift, .25, .45))
+        * (1 - smoothstep(flight.throttle / spec.throttleMax, .75, .9));
+    }
+    // Slow, the engine is run up until the wheels are nearly down, whatever else: it is what an approach with the lever closed lacks.
+    const slack = 1.3 - V / flight.stallSpeed;
+    ask.power = help * clamp(5 * slack, 0, .7) * smoothstep(height, 4, 12);
+    if (this.stallLatched) help = 0;
+    // A lever too far back to stay level means coming down, and so does a push. Once begun it goes on until there is power enough
+    // to climb away on, or a little of it and a pull: an unsteady hand on a lever that is only just enough would else begin and end it all the way in.
+    const spare = flight.slopeToSpare(), weak = 1 - smoothstep(spare, -.025, -.012);
+    const begun = this.descent > .5 ? 1 - Math.max(smoothstep(spare, .05, .08), smoothstep(hand.lift, .03, .08) * smoothstep(spare, 0, .04)) : 0;
+    const down = help * Math.max(weak, smoothstep(-hand.lift, .02, .05), begun);
+    this.approach += clamp(help - this.approach, -8 * dt, dt);
+    this.descent += clamp(down - this.descent, (hand.lift > 0 ? -8 : -4) * dt, 2 * dt);
+    if (this.approach < 1e-4) return;
+    const low = 1 - smoothstep(height, 6, 30), togo = Math.max(before + TOUCH_AT, 200);
+    const off = -Math.atan2(across, Math.max(350, .35 * togo)) - track, bank = clamp(2.2 * off, -30 * DEG, 30 * DEG);
+    const slope = Math.atan2(height, togo), path = clamp(GLIDE - 2 * slope, -8 * DEG, lerp(-2, 3, smoothstep(before, 0, 400)) * DEG);
+    // The flare: the sink allowed at a height, down to a gentle one at the wheels.
+    const flare = -Math.asin(clamp((.6 + .16 * Math.max(0, height)) / V, 0, .5));
+    const most = lerp(30, 5, low) * DEG;
+    ask.bank = lerp(ask.bank, clamp(bank + .2 * ask.bank, -most, most), this.approach);
+    ask.airbrake = this.descent > .5 && flight.throttle < .02 && height < 12 && before < 0;
+    ask.climb = lerp(ask.climb, Math.max(path, flare) + .12 * ask.climb * (1 - low), this.descent);
+  }
+
+  // A mouse's aim `t`, `ex` radians to the side and `by` above the canopy's floor. Leaves the rates in `ask` and their share in `righting`.
+  rightMouse(dt, allowed, t, vhat, up, V, phi, phiDes, ex, by, qSmall) {
+    // Upside down by a roll, with the aim near the horizon ahead: the right way up first, by the shorter way, and then to the
+    // aim. Coming over the top towards an aim above the canopy it is a loop or a reversal, and goes on as it is.
+    this.carryOver(dt, vhat, up, allowed && by > 0 ? 1 : 0);
+    // An aim far to the side is for a pull, unless the aircraft is falling away below it, when rolled over it would only fall
+    // faster, or the aim is under the canopy's floor, when it would hang there and push.
+    const above = Math.asin(clamp(t.y, -1, 1)), gamma = Math.asin(clamp(vhat.y, -1, 1)), falling = Math.max(smoothstep(-gamma, 3 * DEG, 8 * DEG) * smoothstep(above - gamma, 5 * DEG, 12 * DEG), smoothstep(.2 - by, 0, .15));
+    // It grows until the bank is one to turn at: a share held still would balance the roll towards the aim, and hang there.
+    const knife = 1.6 - .15 * falling, begun = Math.max(smoothstep(Math.abs(phi), knife, 1.95), this.righting > 0 ? this.righting + (Math.abs(phi) > Math.max(1, Math.abs(phiDes) + .08) ? 3 : -4) * dt : 0);
+    this.righting = allowed ? Math.min(begun, 1, (1 - this.over) * (1 - smoothstep(Math.abs(above), 36 * DEG, 44 * DEG))
+      * Math.max(falling, 1 - smoothstep(Math.abs(ex), 36 * DEG, 60 * DEG))) : 0;
+    this.ask.p = clamp(4 * wrap(phiDes - phi), -3.5, 3.5);
+    // With the aim to the side or behind, the height of the aim and not the way to it.
+    const aside = smoothstep(Math.abs(ex), 36 * DEG, 60 * DEG), climb = 1.5 * (above - gamma) * Math.cos(phi) + clamp(G0 / V * Math.tan(phi) * Math.sin(phi), 0, .4);
+    this.ask.q = Math.min(lerp(qSmall, climb, aside), .05 + 2 * smoothstep(Math.cos(phi), 0, .5));
   }
 
   // aim = {direction: Vector3 | null, active: boolean}; keys = {pitch, roll, yaw, throttle, brake, airbrake}.
@@ -75,7 +200,7 @@ export class Instructor {
 
     // The target: the cursor ray, or with hands off the horizontal projection of the path.
     let t;
-    if (active) t = aim.direction.clone().normalize();
+    if (active) t = V3(aim.direction.x, aim.direction.y, aim.direction.z).normalize();
     else {
       t = V3(flight.velocity.x, 0, flight.velocity.z);
       if (t.length() < 1) t = V3(forward.x, 0, forward.z);
@@ -163,18 +288,33 @@ export class Instructor {
     const rollToAim = Math.atan2(bx * (by < 0 ? -1 : 1), Math.max(.04, Math.abs(by)));
     pDem = THREE.MathUtils.lerp(pDem, clamp(3.5 * rollToAim, -3.5, 3.5), bodyAim);
     qDem = THREE.MathUtils.lerp(qDem, 3.8 * bodyPitch, bodyAim);
-    const aimYaw = bodyAim * clamp(2.4 * Math.atan2(bx, Math.max(.1, ahead)), -.6, .6);
+    let aimYaw = bodyAim * clamp(2.4 * Math.atan2(bx, Math.max(.1, ahead)), -.6, .6);
+
+    // `lean` marks an aim that goes round with the aircraft, as a held phone's does.
+    const hand = active && aim.direction.lean !== undefined ? aim.direction : null;
+    if (flight.onGround) this.over = this.approach = this.descent = this.righting = this.stalling = 0;
+    if (hand) {
+      this.followHand(dt, flight, hand, up, right, frame.vhat, V, nAvail, phiMax, pull, ias / vs, agl);
+      pDem = this.ask.p; qDem = this.ask.q; phiDes = this.ask.bank; aimYaw = 0;
+    } else {
+      this.approach = this.descent = 0;
+      this.rightMouse(dt, active && !latched, t, frame.vhat, up, V, phi, phiDes, ex, by, qSmall);
+      pDem = lerp(pDem, this.ask.p, this.righting); qDem = lerp(qDem, this.ask.q, this.righting); aimYaw *= 1 - this.righting;
+    }
 
     // Keyboard on top, before the guard and the caps so they still win.
     const keyRoll = Math.abs(k.roll) > 0.05;
     // Direct pitch takes precedence over a saved mouse target, avoiding opposed demands.
     if (Math.abs(k.pitch) > .05) qDem = k.pitch * (k.pitch > 0 ? pull : push);
     if (qDem > 0) qDem *= 1 - guard;
-    if (latched) qDem = Math.min(qDem, -0.15);
+    // On its back a held phone is not pushed away from the ground's side: the nose falls by itself.
+    if (hand) qDem = lerp(qDem, Math.min(qDem, -0.15 * clamp(3 * up.y, 0, 1)), this.stalling);
+    else if (latched) qDem = Math.min(qDem, -0.15);
     // `pullArrest` keeps the pull to a rate the elevators can stop before the cap, with that share of their power.
     // Slow, they cannot stop what the slope alone allows: the nose goes past the cap, is thrown back, and it repeats.
     // From twice the stalling speed they can, and the slope is the whole law.
-    let alphaCap = 12 * (cap - alpha);
+    // A held phone is kept a little further off, out of the stall warning's reach: its owner has only the warning to go by.
+    let alphaCap = 12 * (cap - (hand ? .025 * (1 - flight.gearPosition) : 0) - alpha);
     const slow = 1 - smoothstep(ias / vs, 1.7, 2);
     if (aero.pullArrest && slow > 0 && alpha < cap) {
       const arrest = Math.sqrt(2 * aero.pullArrest * pitchPower(flight) * (cap - alpha));
@@ -223,7 +363,7 @@ export class Instructor {
         yaw: groundCmd.yaw + (flightCmd.yaw - groundCmd.yaw) * b,
       };
     }
-    cmd.throttle = k.throttle; cmd.brake = k.brake; cmd.airbrake = k.airbrake;
+    cmd.throttle = k.throttle; cmd.brake = k.brake; cmd.airbrake = k.airbrake || (!!hand && this.ask.airbrake); cmd.power = hand ? this.ask.power : 0;
 
     state.regime = flight.onGround ? 'ground' : latched ? 'stall' : !active ? 'level'
       : w > 0.5 ? 'large' : pushCone ? 'push' : 'small';

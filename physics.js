@@ -205,6 +205,9 @@ export function restPose(spec) {
 // With the gear retracted a leg's "wheel" point sits on the fuselage underside (`belly`); a contact
 // there is a crash ('gear'), so the belly touching the ground is caught by the same code path.
 const TRAVEL = 0.35;
+// What a touchdown may be before it loses the aircraft: the sink in m/s, the bank and the nose down in radians, and the speed over
+// ground that is not paved, which is more for an aircraft that is already down and running off the end.
+const TOUCHDOWN = { sink: 6.5, bank: 18 * Math.PI / 180, nose: -7 * Math.PI / 180, rough: 25, overrun: 40 };
 
 function groundAt(x, z) {
   return onPavement(x, z) ? 0 : terrainHeight(x, z);
@@ -265,6 +268,13 @@ export class Flight {
     return Math.sqrt(2 * mass * G0 / (RHO0 * this.spec.aero.area * maxLift(this.spec, gearPosition)));
   }
 
+  // The climb, as a slope, that the lever where it stands could keep up at an approach's speed: below nothing, the aircraft must come down.
+  slopeToSpare() {
+    const spec = this.spec, a = spec.aero, speed = 1.3 * this.stallSpeed, lift = maxLift(spec, this.gearPosition) / (1.3 * 1.3);
+    const drag = spec.cd0 + a.cdGear * this.gearPosition + a.cdBomb * this.bombs + a.induced * lift * lift;
+    return spec.thrust(this.throttle, 0, speed, speed / 340, 1) / (this.mass * G0) - drag / lift;
+  }
+
   basis() {
     return {
       forward: V3(0, 0, -1).applyQuaternion(this.attitude),
@@ -284,15 +294,15 @@ export class Flight {
 
   // cmd = {pitch, roll, yaw, throttle, brake, airbrake}: pitch positive pull, roll positive right
   // wing down, yaw positive nose right, all -1..1; throttle a rate -1..1 (0.40 per second);
-  // brake and airbrake booleans.
+  // brake and airbrake booleans. `power` is the least the engine runs at, whatever the lever says.
   step(dt, cmd = {}) {
     if (this.crashed) return;
     this.elapsed += dt;
 
     // Engine: throttle integrates from the key, spool lags it, reheat lights after the spool.
     this.setThrottle(this.throttle + (cmd.throttle || 0) * dt * 0.40);
-    const spoolTau = this.throttle > this.spool ? (this.spool < 0.5 ? 2.4 : 1.6) : 1.0;
-    this.spool += (this.throttle - this.spool) * (1 - Math.exp(-dt / spoolTau));
+    const asked = Math.max(this.throttle, cmd.power || 0), spoolTau = asked > this.spool ? (this.spool < 0.5 ? 2.4 : 1.6) : 1.0;
+    this.spool += (asked - this.spool) * (1 - Math.exp(-dt / spoolTau));
     const reheatTarget = this.spec.reheat && this.spool > 1 ? clamp((this.spool - 1) / 0.12, 0, 1) : 0;
     this.reheat += (reheatTarget - this.reheat) * (1 - Math.exp(-dt / 0.6));
 
@@ -424,11 +434,11 @@ export class Flight {
         touchdown = true;
         this.impact = Math.abs(vel.y);
         if (gp < 0.9) this.crash('gear');
-        else if (vel.y < -5.5) this.crash('impact');
-        else if (Math.abs(bank) > 15 * Math.PI / 180 || pitchAttitude < -6 * Math.PI / 180) this.crash('attitude');
+        else if (vel.y < -TOUCHDOWN.sink) this.crash('impact');
+        else if (Math.abs(bank) > TOUCHDOWN.bank || pitchAttitude < TOUCHDOWN.nose) this.crash('attitude');
       }
       if (pen >= TRAVEL && closing > 3) this.crash('impact');
-      if (!pavement && groundSpeed > 25) this.crash('terrain');
+      if (!pavement && groundSpeed > (this.landed ? TOUCHDOWN.overrun : TOUCHDOWN.rough)) this.crash('terrain');
       if (this.crashed) return;
       const k = mount.k, share = mount.share * mass;
       let fz = k * pen + 2 * 0.7 * Math.sqrt(k * share) * closing;
