@@ -59,7 +59,8 @@ export class Smoke {
 
   // One puff of a recipe's part. `carry` is the speed of what it came off, which the air takes from it at `hold` a second.
   puff(p, at, { away = [0, 0], push = 1, wait = 0, scale = 1, carry = null, hold = 1.1, lay = null, foot = null, kindled = 0, fire = p.fire[0], thick = p.thick, wind = 1, floor = -Infinity } = {}) {
-    if (this.live.length >= this.most * 1.25) this.live.shift();
+    // With no room left, the one nearest its end makes way: it is the faintest, and a burst just thrown keeps its dust.
+    if (this.live.length >= this.most * 1.25) { let last = 0; for (let i = 1; i < this.live.length; i++) if (this.live[i].age / this.live[i].life > this.live[last].age / this.live[last].life) last = i; this.live.splice(last, 1); }
     const r = this.dice, kept = carry && wait ? Math.exp(-hold * wait) : 1, gone = carry ? (1 - kept) / hold : 0, c = carry ? [carry.x, carry.y, carry.z] : [0, 0, 0];
     this.live.push({
       p, age: -wait, life: mix(p.life[0], p.life[1], r()), scale, sized: mix(.8, 1.2, r()), hold, lay, foot, kindled, fire, thick, wind, floor,
