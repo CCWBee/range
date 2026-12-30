@@ -1,6 +1,6 @@
 # STATE
 
-**Second play round (30 December, night):** he played the copy (tunnel and feel liked; he could not land). Four builds are under way from `5c942cf`: `feat/ground`, `feat/strike`, `feat/tour-orbits`, `feat/breakwater-root`, each with its spec in `docs/specs/2026-12-30-*.md`; script `range/out/2026-12-30-round/build2.js`. This branch stays as he played it and can go live alone on his yes.
+**Second play round (30 December, night):** he played the copy (tunnel and feel liked; he could not land). Four builds are under way from `5c942cf`: `feat/ground`, `feat/strike`, `feat/tour-orbits`, `feat/breakwater-root`, each with its spec in `docs/specs/2026-12-30-*.md`; script `range/out/2026-12-30-round/build2.js`, runs feat/ground wf_cc388d10-db0, feat/strike wf_2379a888-d8a, feat/tour-orbits wf_386e1966-b35, feat/breakwater-root wf_2559d948-a4f. This branch stays as he played it and can go live alone on his yes.
 
 ## Where it stands
 
