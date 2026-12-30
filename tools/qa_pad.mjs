@@ -78,11 +78,15 @@ async function level(tier) {
   // The drawn shapes under a selector: each one's width and height as a share of the type it stands in.
   const sizes = (selector) => g.run(`[...document.querySelectorAll('${selector} svg.shape')].filter((s)=>s.getClientRects().length).map((s)=>{const r=s.getBoundingClientRect(),f=parseFloat(getComputedStyle(s.parentElement).fontSize);return [r.width/f,r.height/f]})`);
   const inLine = (list) => list.length > 0 && list.flat().every((n) => n > .6 && n < 1.4);
+  // Which of these are on the screen.
+  const shown = (...ids) => g.run(`${JSON.stringify(ids)}.filter((id)=>document.getElementById(id)?.getClientRects().length).join()`);
   const tap = async (x, y) => { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(250); };
 
   try {
     let s = await state();
     say('with no controller the page is as it was', !s.pad && !s.padLock, s);
+    const lines = await shown('introKeys', 'introTouch', 'introPad');
+    say('and its first screen says only how to fly it without one', lines === (phone ? 'introTouch' : 'introKeys'), lines);
     // A browser shows a controller to a page at its first press, with the button still down.
     await set('a', true);
     await g.run('__there(true)'); await frames(); await set('a', false); await frames(); await sleep(150);
@@ -271,6 +275,11 @@ async function level(tier) {
       say('and the buttons at the top name the keys again', then.padfly && /CONTROLS · I \/ PAUSE · P$/.test(await top()), await top());
       say('and nothing jumps', then.padfly && turned(then.v, s.v) < 8 && Math.abs(s.throttle - then.throttle) < .02, { turned: turned(then.v, s.v), throttle: [then.throttle, s.throttle] });
       await picture('mouse');
+      await g.run("document.getElementById('helpToggle').click();true"); await frames(); await sleep(300);
+      const lists = await shown('keyList', 'padList');
+      say('and the sheet has the keys on it and nothing of a controller', lists === 'keyList', lists);
+      await picture('keys-sheet');
+      await g.run("document.getElementById('helpToggle').click();true"); await frames(); await sleep(300);
     } else {
       await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 420, y: 200 }] });
       for (let i = 1; i <= 5; i++) { await g.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 420 + i * 5, y: 200 }] }); await sleep(30); }
