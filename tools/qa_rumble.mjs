@@ -87,12 +87,13 @@ try {
     const parts = all.map((c) => (c.w > .2 ? '|' : '.')).join('').replace(/[|]+/g, '|').replace(/[.]+/g, '.').replace(/^[.]/, ''), ons = all.filter((c) => c.w > .2);
     return { ok: parts === '|.|.' && ons.every((c) => c.s < .1) && ons.at(-1).t - ons[0].t < 300 + 4 * gap, parts, frame: gap, calls: all };
   };
-  let seen = await lock(150); check('a lock is two light ticks on a picture so slow that a frame is longer than a tick', seen.ok && seen.frame > 140, seen);
-  await fly(); await g.run('__slow=150'); await sleep(500); from = await now(); calls = await during('window.__gap=0;range.input.gunHeld=true', 2500); lasted = await held(from); longest = await frame(); await g.run('__slow=0;range.input.gunHeld=false');
+  let seen = await lock(175); check('a lock is two light ticks on a picture so slow that a frame is longer than a tick', seen.ok && seen.frame > 140, seen);
+  await fly(); await g.run('__slow=175'); await sleep(500); from = await now(); calls = await during('window.__gap=0;range.input.gunHeld=true', 2500); lasted = await held(from); longest = await frame(); await g.run('__slow=0;range.input.gunHeld=false');
   check('and the held gun has no hole in it at frames of up to 200 ms', lasted.gaps.length > 5 && calls.every((c) => !c.stop) && !lasted.holes.length && lasted.stood.length < lasted.gaps.length / 2, { frame: longest, lasts: calls[0]?.d, ...lasted });
   seen = await lock(0); check('a lock is two light ticks', seen.ok, seen);
-  calls = await during("range.input.fire('missile')", 1400); check('a missile kicks and runs out', calls[0]?.s > .6 && calls[0].t < 60 && calls.filter((c) => c.s > .3).at(-1).t < 300 && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, calls.map((c) => (c.stop ? 'stop' : [c.t, +c.s.toFixed(2), +c.w.toFixed(2)])));
-  await fly(); calls = await during("range.input.fire('bomb')", 700); check('a bomb is one deep knock', calls[0]?.s > .5 && calls.every((c) => c.stop || c.w < .1) && calls.at(-1).stop && calls.at(-1).t < 400, calls);
+  // A slow frame moves the times of a weapon by its own length and no more.
+  calls = await during("window.__gap=0;range.input.fire('missile')", 1400); longest = await frame(); check('a missile kicks and runs out', calls[0]?.s > .6 && calls[0].t < 60 + longest && calls.filter((c) => c.s > .3).at(-1).t < 300 + 2 * longest && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, [`frame ${longest}`, ...calls.map((c) => (c.stop ? 'stop' : [c.t, +c.s.toFixed(2), +c.w.toFixed(2)]))]);
+  await fly(); calls = await during("range.input.fire('bomb')", 900); longest = await frame(); check('a bomb is one deep knock', calls[0]?.s > .5 && calls.every((c) => c.stop || c.w < .1) && calls.at(-1).stop && calls.at(-1).t < 300 + 2 * longest, { frame: longest, calls });
 
   // Every way out.
   await fly(); await stops('PAUSE', 'range.setPaused(true)');
