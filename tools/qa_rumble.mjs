@@ -48,6 +48,8 @@ const box = (id) => g.run(`(()=>{const b=document.getElementById('${id}')?.getBo
 // How long each effect of a held level had to last before the next, since `from`, and the holes: those that ran out first. A frame of up to 200 ms
 // must leave none; a hole in which the page stood still for longer is told apart.
 const held = async (from) => g.run(`(()=>{const c=__calls.filter((c)=>c.t>=${from}&&!c.stop),gaps=[],holes=[],stood=[];for(let i=1;i<c.length;i++){const a=c[i-1],n=c[i].t-a.t;gaps.push(Math.round(n));if(n>=a.d)(__stops.some(([p,q])=>p<c[i].t&&q>a.t)?stood:holes).push(Math.round(n))}return{gaps,holes,stood}})()`);
+// The switch as the page has it, once a frame has had the time to put it so.
+const switched = (as) => g.until(`(()=>{const e=document.getElementById('rumbleSwitch'),b=e?.getBoundingClientRect();return !!(${as})})()`, 3);
 // Level and steady over the sea at 700 m, well away from everything, wheels up, half power, with the controller in the hand.
 const LEVEL = `(()=>{const r=range,f=r.flight;r.input.virtualLock=true;r.reset();r.input.setPaused(false);f.position.set(-9000,700,2000);f.attitude.set(0,0,0,1);f.velocity.set(0,0,-210);f.gear=false;f.gearPosition=0;f.onGround=f.grounded=false;f.airborneTime=30;f.setThrottle(.62);f.spool=.62;r.input.worldAim=null;if(__there)__hand()})()`;
 // What the page does after the tour or a lost context can hold it for seconds, so a check begins once frames come again, at whatever rate.
@@ -97,7 +99,7 @@ try {
 
   // Every way out.
   await fly(); await stops('PAUSE', 'range.setPaused(true)');
-  check('with a controller in use the pause screen has the switch, on', await g.run("(()=>{const e=document.getElementById('rumbleSwitch');return !!e&&e.getBoundingClientRect().width>0&&e.getAttribute('aria-checked')==='true'})()")); await photo('pause-on');
+  check('with a controller in use the pause screen has the switch, on', await switched("b?.width>0&&e.getAttribute('aria-checked')==='true'")); await photo('pause-on');
   await fly(); await stops('the page hidden', async () => {
     await g.send('Emulation.setFocusEmulationEnabled', { enabled: false }); const { targetId } = await g.browser('Target.createTarget', { url: 'about:blank' }); await g.browser('Target.activateTarget', { targetId }); let way = 'another tab';
     if (!await g.until("document.visibilityState==='hidden'", 2)) { way = 'minimised'; const { windowId } = await g.browser('Browser.getWindowForTarget', { targetId: g.target }); await g.browser('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } }); await g.until("document.visibilityState==='hidden'", 3); g.minimised = windowId; }
@@ -116,14 +118,14 @@ try {
   { const hit = calls.find((c) => c.s === 1)?.t; check('and it is felt for longer than a tenth of a second', stop?.t - hit >= 150, { from: hit, to: stop?.t }); } await g.run('range.input.gunHeld=false');
 
   // The switch: off by a click, kept over a new load, and gone with motors that are not there.
-  await fly(); await g.run('range.setPaused(true)'); await sleep(300); const there = await press('rumbleSwitch'); await sleep(200);
+  await fly(); await g.run('range.setPaused(true)'); await switched('b?.width>0'); const there = await press('rumbleSwitch'); await switched("e?.getAttribute('aria-checked')==='false'");
   check('a click turns it off and it is remembered', there && await g.run("document.getElementById('rumbleSwitch').getAttribute('aria-checked')==='false'&&localStorage.getItem('range.rumble')==='off'&&range.paused")); await photo('pause-off');
   await fly(); calls = await during("range.input.gunHeld=true;range.input.fire('bomb')", 500); check('off, nothing is asked of the motors', !calls.length, calls.length); await g.run('range.input.gunHeld=false');
-  await g.run('range.setPaused(true);__motors(false);__hand()'); await sleep(300); check('a controller with no motors: no switch', await g.run("(()=>{const e=document.getElementById('rumbleSwitch');return !!e&&!e.getBoundingClientRect().width})()")); await photo('pause-no-motors');
-  await g.run('__motors(true);__hand()'); await sleep(300); await press('rumbleSwitch'); await sleep(200); check('back on by a click', await g.run("localStorage.getItem('range.rumble')==='on'"));
+  await g.run('range.setPaused(true);__motors(false);__hand()'); check('a controller with no motors: no switch', await switched('!!e&&!b.width')); await photo('pause-no-motors');
+  await g.run('__motors(true);__hand()'); await switched('b?.width>0'); await press('rumbleSwitch'); check('back on by a click', await g.until("localStorage.getItem('range.rumble')==='on'", 3));
   for (const how of ['throws', 'rejects']) {
-    await g.run(`__motors(true);window.__refuse='${how}'`); await fly(); calls = await during('range.input.gunHeld=true', 900); await g.run("range.input.gunHeld=false;range.setPaused(true);window.__refuse=''"); await sleep(300);
-    check(`motors whose playEffect ${how}: asked once and the switch goes`, calls.filter((c) => !c.stop).length === 1 && await g.run("(()=>{const e=document.getElementById('rumbleSwitch');return !!e&&!e.getBoundingClientRect().width})()"), calls);
+    await g.run(`__motors(true);window.__refuse='${how}'`); await fly(); calls = await during('range.input.gunHeld=true', 900); await g.run("range.input.gunHeld=false;range.setPaused(true);window.__refuse=''");
+    check(`motors whose playEffect ${how}: asked once and the switch goes`, calls.filter((c) => !c.stop).length === 1 && await switched('!!e&&!b.width'), calls);
   }
   // The most asked for in any one second of all this.
   const most = await g.run('(()=>{let most=0;for(const c of __calls){const n=__calls.filter((d)=>d.t>=c.t&&d.t<c.t+1000).length;if(n>most)most=n}return most})()'), types = await g.run('[...new Set(__calls.filter((c)=>!c.stop).map((c)=>c.type+" "+c.d))]'); check('about twenty effects a second at the most', most > 5 && most <= 24, { most, types });
