@@ -9,10 +9,10 @@ import { openGame } from './game_page.mjs';
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/release')), site = flag('--site', 'dist/site'), report = { opened: [] }; mkdirSync(out, { recursive: true });
 setTimeout(() => { console.log('FAIL no end after 25 minutes'); process.exit(1); }, 1500000).unref(); let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, typeof data === 'string' ? data : JSON.stringify(data).slice(0, 900)); };
 const walk = (d) => readdirSync(path.join(site, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : [`${d}${e.name}`])), files = walk(''), fetched = new Set();
-// The address, whether the hand is a finger, and the level it must open at. A mouse is said in the address, as a browser with no screen may
-// call its pointer a finger; a finger is found out by the page.
 // What the credits page must lead to: the map files, both licences and the way back to the game.
 const BEHIND = [/map-data\.[^/]*zip$/, /THREE-LICENSE\./, /OFL-BarlowCondensed\./, /\/(index\.html)?$/];
+// The address, whether the hand is a finger, and the level it must open at. A mouse is said in the address, as a browser with no screen may
+// call its pointer a finger; a finger is found out by the page.
 const WAYS = [['/', false, false], ['/', true, true], ['/index.html', false, false], ['/mobile.html', true, true], ['/mobile.html', false, true], ['/mobile.html', false, false, '&tier=desktop'], ['/index.html', true, false, '&desktop=1']], only = flag('--ways')?.split(',').map(Number);
 for (const [i, [at, phone, low, query = '']] of WAYS.entries()) {
   if (only && !only.includes(i)) continue; const name = `${at}${query && '?' + query.slice(1)} ${phone ? 'on a phone' : 'with a mouse'}`; let g;
