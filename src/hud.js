@@ -345,6 +345,8 @@ export class Hud {
       hint = options.hint !== undefined ? options.hint : 'STALL. LOWER THE NOSE.';
       voice = 'warning';
     }
+    // `words` rewrites what names a key or the phone while a controller is in the hand (src/pad.js).
+    if (this.words && hint) hint = this.words(hint);
     if (this.el.hint.className !== voice) this.el.hint.className = voice;
     setText(this.el.hint, hint);
   }
@@ -524,7 +526,8 @@ export class Hud {
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
     setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*stage.height/2);
     const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
-    setText(el.weaponState,s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY');
+    const state=s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY';
+    setText(el.weaponState,this.words?this.words(state):state);
     el.weaponState.classList.toggle('locked',s.locked);
     setText(el.laserState,'');
   }
