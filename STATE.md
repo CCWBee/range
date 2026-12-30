@@ -28,12 +28,15 @@
 **All five are joined on `feat/play-round`** (worktree `iphone-hold`), on top of the live build `19dba05`. Not released, not pushed, and it needs a new yes from Charles: the one of 30 December was for the tilt fix and the countdown.
 
 - Joined in this order: tunnel `3afcd86`, handling `a817f68`, mouse landing `852dee1`, buttons `f660d64`, controller `2526821`, rumble `d01b75b`, controller landings `1caeb13`. Also a mend to a phone's smoke and dust, `3db8b9c`.
-- Landings out of 200 with a late, unsteady hand on `1caeb13`: Typhoon by controller 92%, 75% before its landing help; Wyvern by controller 100%. By tilt and by mouse they were measured before the join (Typhoon 100% and 97%, Wyvern 99.5% and 100%).
-- Checks on `1caeb13`, sent to the oracle at 9:27pm on 30 December: rumble `1230-212747-99ed`, controller `1230-212749-13c4`, chain `1230-212752-93db`, desktop sortie `1230-212754-2a17`, phone sortie `1230-212756-fdbe`, panels and buttons `1230-212759-a593`, island, phone screen and release `1230-212801-7cce`. Results go here.
+- Landings out of 200 with a late, unsteady hand on `2b496a4`: Typhoon by tilt 100%, mouse 97%, controller 92%; the Wyvern's (99.5, 100 and 100%) do not matter here, as the new game does not have it. From fully upside down the phone is upright in 1.7 s; a full pull goes to 90 degrees.
+- Checks on `6171df2` (the same game as `2b496a4`; only check scripts changed after it): chain 592 PASS, controller 146, buttons 51, rumble 32 (on `1caeb13`), island, phone screen and release 167, tour 50, panels pass. Awkward (`1230-213052-d9db`) still to be read.
+- Both sorties fail on one line only, a stop in the first take-off (623 ms desktop, 678 ms phone, limit 250). It is not from this round: `probe_takeoff --over` with the live version, in turns on the same machines, stops now and then in both (GTX 1660: new 605, 203, 223, live 799, 215, 213; HP: new 73, 438, 72, live 83, 64, 87, 410). Still open: what the browser does there.
 - On `d01b75b` before it: chain 590 PASS. Three controller checks failed (two read the caps while a missile was in the air, one was real: the watch button lay over the cap's own words) and three rumble checks (the check picked the controller up with the button that also fires). Mended in `1caeb13`.
 - Only his hands can show: tilt and landings on the iPhone, whether 0.3 s of holding to watch a weapon feels right, the DualShock, how the rumble feels, and whether a Home Screen page on an iPhone is given a controller at all.
 
-Next: read those results, check the tour and the Wyvern's rocket and torpedo caps in a browser, put up a private copy for him, then ask for the release.
+A private copy of `2b496a4` (build `2edd75eca2b5`) is at `range/out/play-2026-12-30`, served by `range/out/2026-12-30-round/serve_play.py` on 8794: `http://localhost:8794` on this PC, `http://charlespc.tail3979bd.ts.net:8794/` on his phone (no tilt there).
+
+Next: he tries it, then a new yes for the release.
 
 ### The island tour, live
 
