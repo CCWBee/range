@@ -13,7 +13,7 @@
 - Known and not mended: on a wide page a first reading short of the hold at ENTER is taken as level (RECENTRE clears it); after RECENTRE upright, turning the phone to match reads as a bank until RECENTRE again.
 - Not run on this build: the desktop sortie, the tour's checks and the full `qa_playtest`.
 
-### The play round, being built
+### The play round, joined and being checked
 
 30 December 2026. His words after playing: "The tunnel between fort regent isn't there so traffic amusingly mounts the hill, you can't pull verticle, when you roll it's very hard to uninvert, landings hard as hell, controller support would be good, ... when you start out there should be a button background to pause re-centre etc that fade after takeoff to what it is now so people see it and get it, also make sure holding to watch munition is idk more obvious", then "you invert then you can't hnivert and lawn dart". Five branches from `19dba05`, each built, reviewed and mended by its own workflow (script `E:/claude-projects/range/out/2026-12-30-round/build.js`). Resume each with that script, its run id and the same args. Nothing here goes live without a new yes.
 
@@ -25,7 +25,15 @@
 | `feat/tunnel` | `landmarks` | `2026-12-30-fort-regent-tunnel.md` | `wf_1ac8ab33-a52` |
 | `feat/haptics` | `game` | `2026-12-30-rumble.md` | `wf_4702246b-ad8` |
 
-Next: join them one at a time (handling, buttons, controller, tunnel), run the chain and both sorties on the joined build, look at the pictures, then a copy for him to try.
+**All five are joined on `feat/play-round`** (worktree `iphone-hold`), on top of the live build `19dba05`. Not released, not pushed, and it needs a new yes from Charles: the one of 30 December was for the tilt fix and the countdown.
+
+- Joined in this order: tunnel `3afcd86`, handling `a817f68`, mouse landing `852dee1`, buttons `f660d64`, controller `2526821`, rumble `d01b75b`, controller landings `1caeb13`. Also a mend to a phone's smoke and dust, `3db8b9c`.
+- Landings out of 200 with a late, unsteady hand on `1caeb13`: Typhoon by controller 92%, 75% before its landing help; Wyvern by controller 100%. By tilt and by mouse they were measured before the join (Typhoon 100% and 97%, Wyvern 99.5% and 100%).
+- Checks on `1caeb13`, sent to the oracle at 9:27pm on 30 December: rumble `1230-212747-99ed`, controller `1230-212749-13c4`, chain `1230-212752-93db`, desktop sortie `1230-212754-2a17`, phone sortie `1230-212756-fdbe`, panels and buttons `1230-212759-a593`, island, phone screen and release `1230-212801-7cce`. Results go here.
+- On `d01b75b` before it: chain 590 PASS. Three controller checks failed (two read the caps while a missile was in the air, one was real: the watch button lay over the cap's own words) and three rumble checks (the check picked the controller up with the button that also fires). Mended in `1caeb13`.
+- Only his hands can show: tilt and landings on the iPhone, whether 0.3 s of holding to watch a weapon feels right, the DualShock, how the rumble feels, and whether a Home Screen page on an iPhone is given a controller at all.
+
+Next: read those results, check the tour and the Wyvern's rocket and torpedo caps in a browser, put up a private copy for him, then ask for the release.
 
 ### The island tour, live
 
