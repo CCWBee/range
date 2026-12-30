@@ -174,15 +174,15 @@ function upright(a, seconds, hz, aimed) {
     const a = made(), good = upright(a, 10, 120), where = `${airframe} on its back, path ${path}, left at ${kept}`;
     assert(good.at !== null && good.at < 3, `${where}: upright in ${good.at}`);
     assert(Math.abs(a.climb() - kept) < 6, `${where}: climbing at ${a.climb().toFixed(1)}`);
-    // The other rule: the kept angle asked for however it is banked.
-    const b = made(), bad = upright(b, 10, 120, (dt, aim) => {
-      const v = b.flight.velocity, flat = Math.hypot(v.x, v.z), c = Math.cos(kept * DEG) / flat;
-      aim.direction = V3(v.x * c, Math.sin(kept * DEG), v.z * c); aim.active = true;
-    });
-    assert(bad.at === null || bad.at > 2 * good.at, `${where}: the other rule was upright in ${bad.at}`);
-    report.push([airframe, path, kept, bank, +good.at.toFixed(1), bad.at === null ? 'never' : +bad.at.toFixed(1)]);
+    // The aim itself, whatever the instructor makes of it: no climb or dive of its own past sixty of bank, all of the kept one under
+    // twenty-five, and part of it between.
+    const asked = (at) => { const c = made(); c.flight.attitude.setFromEuler(new THREE.Euler(path * DEG, 0, -at * DEG, 'YXZ')); return Math.asin(c.stick.steer(1 / 120, c.flight).y) / DEG; };
+    for (const at of [bank, 90, 61, -90]) assert(Math.abs(asked(at) - path) < .5, `${where}: at ${at} of bank the aim asks for ${asked(at).toFixed(1)}`);
+    for (const at of [24, 0, -20]) assert(Math.abs(asked(at) - kept) < .5, `${where}: at ${at} of bank the aim asks for ${asked(at).toFixed(1)}`);
+    assert(asked(42) > path + 2 && asked(42) < kept - 2, `${where}: half way it asks for ${asked(42).toFixed(1)}`);
+    report.push([airframe, path, kept, bank, +good.at.toFixed(1)]);
   }
-  pass('left climbing and rolled on to its back, it is upright in under three seconds, where asking for the climb at once is not', { rows: report.length, first: report[0], dive: report.at(-1) });
+  pass('left climbing and rolled on to its back, it is upright in under three seconds: the aim asks for no pull until the bank is off', { rows: report.length, first: report[0], dive: report.at(-1) });
 }
 {
   // Hands off with no aim at all flattens out: the climb is kept by the aim the stick gives.
@@ -462,7 +462,8 @@ function padCockpit(world) {
   link.hud.words(line, 'LOCKED. PRESS 5 TO FIRE.');
   assert.equal(line.textContent, 'LOCKED. PRESS A TO FIRE.');
   const other = Object.assign(fakePad(), { index: 1, id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)' });
-  stand.pads.push(other); push(other, 'y'); link.frame(1 / 60);
+  stand.pads.push(other); for (let i = 0; i < 30; i++) link.frame(1 / 60);
+  push(other, 'y'); link.frame(1 / 60);
   assert.equal(padInUse(), other, 'the one a button is pressed on');
   link.hud.words(line, 'LOCKED. PRESS 5 TO FIRE.');
   assert(line.innerHTML.includes('aria-label="Cross"'), `the line draws the cross: ${line.innerHTML}`);
@@ -473,3 +474,270 @@ function padCockpit(world) {
   link.giveBack(); assert.equal(padInUse(), null, 'none in use once the mouse has the aircraft');
   pass('a controller swapped in flight changes the names, and the one in use can be asked for', {});
 }
+
+// ------------------------------------------------------------------------------- the rules of the hands
+// Each is run whether or not the one before it held, and every one that did not is named at the end. Buttons are pressed by their
+// numbers in the standard mapping, not by the module's own names for them.
+
+const broken = [];
+async function held(name, run) {
+  try { pass(name, (await run()) || {}); }
+  catch (error) { const why = String(error.message).split('\n')[0]; broken.push(name); console.log('FAIL', name, JSON.stringify(why)); }
+}
+const at = (pad, index, down = true) => { pad.buttons[index].pressed = down; pad.buttons[index].value = down ? 1 : 0; };
+// A sortie with the game's own answers counted, and the shell's steps.
+function world() {
+  const w = sortie(), { link } = w, asked = { seeker: 0, bomb: 0 };
+  link.input.canvas = {};
+  Object.assign(link.game, { seeker: () => asked.seeker++, bomb: () => asked.bomb++ });
+  return Object.assign(w, { asked });
+}
+const frames = (w, n = 1) => { for (let i = 0; i < n; i++) w.link.frame(1 / 60); };
+function aloft(w, { bank = 0, climb = 0, speed = 200, height = 1500 } = {}) {
+  const f = w.flight;
+  f.reset(); f.position.set(-1000, height, 2000);
+  f.attitude.setFromEuler(new THREE.Euler(climb * DEG, 0, -bank * DEG, 'YXZ'));
+  f.velocity.copy(f.basis().forward).multiplyScalar(speed);
+  Object.assign(f, { onGround: false, grounded: false, gear: false, gearPosition: 0, airborneTime: 60, ias: speed, throttle: .7 });
+}
+function fly(w, seconds) {
+  const { link, flight, effects, engagement, instructor, sim } = w, input = link.input;
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    link.frame(1 / 60);
+    if (!link.flying && input.worldAim) { input.aimState.direction = input.worldAim; input.aimState.active = true; }
+    sim.advance(1 / 60, { flight, effects, engagement, instructor, aim: input.aimState, steer: link.flying ? (step) => link.steer(step) : null,
+      commands: () => (link.flying ? link.commands() : NONE), firing: () => input.gunHeld, after: link.flying ? () => link.sighted() : null });
+  }
+}
+const bankOf = (f) => { const b = f.basis(); return Math.atan2(-b.right.y, b.up.y) / DEG; };
+const tap = (w, index, pad = w.pad) => { at(pad, index); frames(w, 2); at(pad, index, false); frames(w, 2); };
+const mouse = (w) => w.stand.send('mousemove', { movementX: 40, movementY: 0 });
+const phone = (w) => (w.link.touch = { active: true, sensors: true, throttle: 0, roll: 0, pitch: 0, renderThrottle() {}, onOrientation() {} });
+function drag(w, far = 60) {
+  w.stand.send('pointerdown', { target: w.link.input.canvas, pointerId: 1, clientX: 100, clientY: 100 });
+  w.stand.send('pointermove', { pointerId: 1, clientX: 100 + far, clientY: 100 });
+  w.stand.send('pointerup', { pointerId: 1 });
+}
+const later = () => new Promise((r) => setTimeout(r, 0));
+
+await held('each button of the standard mapping does its own thing, by its number', () => {
+  const w = world(), { link, pad, flight, asked, stand } = w, input = link.input, fired = () => input.fired.at(-1);
+  let sheet = 0; link.hud.toggleHelp = () => sheet++;
+  aloft(w); frames(w);
+  tap(w, 0); assert.deepEqual([asked.seeker, asked.bomb], [1, 0], '0, the bottom face button, is the seeker');
+  tap(w, 2); assert.deepEqual([asked.seeker, asked.bomb], [1, 1], '2, the left one, is the bomb');
+  at(pad, 1); frames(w); assert(input.watchHeld && asked.bomb === 1, '1, the right one, watches'); at(pad, 1, false); frames(w);
+  tap(w, 3); assert.equal(fired(), 'camera', '3 is the camera');
+  tap(w, 12); assert.equal(fired(), 'target');
+  tap(w, 13); assert.equal(fired(), 'gear');
+  tap(w, 8); assert.equal(sheet, 1, '8 is the sheet');
+  at(pad, 7); frames(w); assert(input.gunHeld, '7 fires'); at(pad, 7, false); frames(w);
+  at(pad, 6); frames(w); assert(input.zoomHeld, '6 zooms'); at(pad, 6, false); frames(w);
+  flight.throttle = .5; at(pad, 5); frames(w); assert.equal(link.stick.throttle, 1, '5 opens the throttle'); at(pad, 5, false);
+  at(pad, 4); frames(w); assert.equal(link.stick.throttle, -1, '4 closes it'); at(pad, 4, false); frames(w);
+  tap(w, 9); assert(input.paused, '9 pauses');
+});
+
+await held('the press that shows a controller to the page does nothing else', () => {
+  const w = world(), { link, pad } = w;
+  aloft(w); at(pad, 3); frames(w, 3);
+  assert(link.used, 'it says which thing is in the hand');
+  assert.deepEqual(link.input.fired, [], 'and works nothing');
+});
+
+await held('what is held across a change of screen does nothing until it is let go', () => {
+  const w = world(), { link, pad } = w, input = link.input;
+  aloft(w); frames(w);
+  input.setPaused(true); frames(w); at(pad, 5); at(pad, 1); frames(w);
+  input.setPaused(false); frames(w, 3);
+  assert(!link.flying && !input.watchHeld, `held from the pause screen it flies ${link.flying}, watches ${input.watchHeld}`);
+  at(pad, 5, false); at(pad, 1, false); frames(w); at(pad, 5); frames(w);
+  assert(link.flying, 'pressed again it takes the aircraft');
+});
+
+await held('a stick still held over does not take the aircraft back from the mouse', () => {
+  const w = world(), { link, pad } = w;
+  aloft(w); frames(w); pad.axes[0] = 1; frames(w); assert(link.flying);
+  mouse(w); frames(w, 300);
+  assert(!link.flying, 'held over, it stays with the mouse');
+  pad.axes[0] = 0; frames(w); pad.axes[0] = 1; frames(w);
+  assert(link.flying, 'let go and pushed again, it takes over');
+});
+
+await held('a stick resting off the centre takes nothing, and holds nothing off', () => {
+  for (const rest of [.13, .15, .18, .22]) for (const [x, y] of [[rest, 0], [0, -rest]]) {
+    const w = world(), { link, pad, stand, flight } = w, where = `resting at ${x} ${y}`;
+    aloft(w); pad.axes[0] = x; pad.axes[1] = y; fly(w, 10);
+    assert(!link.used && !link.flying && !stand.classes.has('pad'), `${where}, untouched: used ${link.used}, flying ${link.flying}`);
+    assert(Math.abs(bankOf(flight)) < 5, `${where}, untouched: banked ${bankOf(flight).toFixed(0)}`);
+    pad.axes[0] = 1; frames(w); assert(link.flying, `${where}: pushed over, it takes the aircraft`);
+    // Released, a worn stick may come nearer the middle than it was found: that is at rest too.
+    pad.axes[0] = -Math.sign(x) * .05; pad.axes[1] = -Math.sign(y) * .05; frames(w); assert(!link.stick.roll && !link.stick.pitch, `${where}: just past the true middle it asks for ${link.stick.roll} ${link.stick.pitch}`);
+    pad.axes[1] = y;
+    pad.axes[0] = x; frames(w, 30); mouse(w); frames(w, 30); assert(!link.flying, `${where}: given back, it stays given back`);
+    pad.axes[0] = -1; frames(w); assert(link.flying, `${where}: and takes over again`);
+    pad.axes[0] = x; link.stop(); link.reset(); frames(w, 30); pad.axes[0] = 1; frames(w);
+    assert(link.flying, `${where}: and in a new sortie begun by hand`);
+  }
+});
+
+await held('let go to where it rests off the centre, the aircraft comes upright', () => {
+  const w = world(), { link, pad, flight } = w;
+  aloft(w); pad.axes[0] = .15; frames(w, 3);
+  pad.axes[0] = 1; fly(w, 1.2); assert(Math.abs(bankOf(flight)) > 60);
+  pad.axes[0] = .15; fly(w, 4);
+  assert(link.flying && Math.abs(bankOf(flight)) < 8, `banked ${bankOf(flight).toFixed(0)} four seconds after`);
+  return { bank: +bankOf(flight).toFixed(1) };
+});
+
+await held('a stick that comes back off the centre after a push is taken to be resting there within a few seconds', () => {
+  const w = world(), { link, pad, flight } = w;
+  aloft(w); frames(w, 3);
+  pad.axes[0] = 1; fly(w, 1.2);
+  pad.axes[0] = .17; pad.axes[1] = .1; fly(w, 8);
+  assert(link.flying && !link.stick.roll && !link.stick.pitch, `it still asks for ${link.stick.roll.toFixed(2)} of roll`);
+  assert(Math.abs(bankOf(flight)) < 8, `banked ${bankOf(flight).toFixed(0)}`);
+});
+
+await held('a stick held hard over, a light pull beside it, is never taken to be at rest', () => {
+  const w = world(), { link, pad } = w;
+  aloft(w, { height: 6000 }); frames(w, 3);
+  pad.axes[0] = -1; pad.axes[1] = .2; frames(w, 600);
+  assert(link.stick.roll === -1 && link.stick.pitch > 0, `roll ${link.stick.roll}, pull ${link.stick.pitch}`);
+});
+
+await held('one controller listed twice works as one', () => {
+  for (const lag of [0, 1, 4]) {
+    const w = world(), { link, pad, flight, stand } = w, input = link.input, late = [];
+    pad.id = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)';
+    const two = Object.assign(fakePad('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), { index: 1 });
+    stand.pads.push(two);
+    // The second entry says what the first said `lag` frames ago.
+    const step = (n) => { for (let i = 0; i < n; i++) {
+      late.push(pad.buttons.map((b) => ({ ...b })));
+      if (late.length > lag) two.buttons = late.shift();
+      two.axes = pad.axes; fly(w, 1 / 60);
+    } };
+    aloft(w); step(30);
+    tap(w, 3); step(30);
+    let gun = 0, changed = 0, id = link.id;
+    at(pad, 7); for (let i = 0; i < 120; i++) { step(1); gun += input.gunHeld ? 1 : 0; if (link.id !== id) { changed++; id = link.id; } }
+    at(pad, 7, false); step(30);
+    assert(gun >= 119 - lag && changed <= 1, `lag ${lag}: the gun held on ${gun} frames of 120, the controller changed ${changed} times`);
+    const from = input.fired.length;
+    for (let i = 0; i < 10; i++) { at(pad, 3); step(3); at(pad, 3, false); step(9); }
+    assert.equal(input.fired.length - from, 10, `lag ${lag}: camera presses answered of ten`);
+    flight.throttle = .3; at(pad, 5); step(60); at(pad, 5, false); step(30);
+    assert(flight.throttle > .6, `lag ${lag}: the throttle is at ${flight.throttle}`);
+    at(pad, 9); step(30);
+    assert(input.paused, `lag ${lag}: Menu pauses`);
+  }
+});
+
+await held('a button held on a second controller does not pass the aircraft to and fro', () => {
+  const w = world(), { link, pad, stand } = w, two = Object.assign(fakePad(), { index: 1 });
+  stand.pads.push(two); aloft(w); frames(w, 3); pad.axes[1] = .4; frames(w, 30);
+  let changes = 0, was = link.index, gun = 0;
+  const step = (n) => { for (let i = 0; i < n; i++) { frames(w); if (link.index !== was) { changes++; was = link.index; } gun += link.input.gunHeld ? 1 : 0; } };
+  // Pressed at once: the one in use keeps the aircraft.
+  at(two, 4); at(pad, 7); step(60);
+  assert(changes === 0 && gun === 60, `at once: ${changes} changes, the gun on ${gun} frames of 60`);
+  // Pressed alone the other is taken up, and held it does not take the aircraft back from a new press on the first.
+  at(two, 4, false); at(pad, 7, false); step(30); at(two, 4); step(60);
+  assert(changes === 1 && link.index === 1, `alone: ${changes} changes, in use ${link.index}`);
+  at(pad, 7); step(30); at(pad, 7, false); step(3); gun = 0; at(pad, 7); step(60);
+  assert(changes === 2 && link.index === 0 && gun === 60, `taken back: ${changes} changes, in use ${link.index}, the gun on ${gun} frames of 60`);
+  return { changes, gun };
+});
+
+await held('the controller in use going while another lies there pauses and says so', () => {
+  const w = world(), { link, pad, stand } = w, input = link.input, two = Object.assign(fakePad(), { index: 1 });
+  stand.pads.push(two); aloft(w); frames(w, 3); pad.axes[1] = .4; at(pad, 7); frames(w, 30); assert(link.flying);
+  stand.pads[0] = null; frames(w, 60);
+  assert(input.paused && link.said === 'Controller disconnected.' && !link.flying && !input.gunHeld, `paused ${input.paused}, said "${link.said}", flying ${link.flying}`);
+  assert.equal(padInUse(), null);
+});
+
+await held('a controller going after the mouse has taken over, on a desktop with no lock, pauses too', () => {
+  const w = world(), { link, pad, stand } = w, input = link.input;
+  aloft(w); frames(w, 3); pad.axes[1] = .4; frames(w, 3); pad.axes[1] = 0; frames(w, 3); mouse(w); frames(w, 3);
+  assert(!link.flying && input.padLock, 'the sim runs under the hold still');
+  stand.pads[0] = null; frames(w, 3);
+  assert(input.paused, 'the hold goes with it, so the game is paused and not left standing');
+});
+
+await held('D-pad down makes the undercarriage the player\'s only while the controller has the aircraft', () => {
+  const w = world(), { link, pad, flight } = w;
+  phone(w); aloft(w); frames(w, 3);
+  tap(w, 13); tap(w, 13);
+  assert(!link.flying && !link.manualGear, `with the tilt flying, manual gear is ${link.manualGear}`);
+  assert.deepEqual(link.input.fired.slice(-2), ['gear', 'gear'], 'and the button still works it');
+  pad.axes[0] = .6; frames(w); pad.axes[0] = 0; frames(w); tap(w, 13);
+  assert(link.flying && link.manualGear, 'while it flies the gear is the player\'s');
+  drag(w); frames(w);
+  assert(!link.flying && !link.manualGear, `given back, manual gear is ${link.manualGear}`);
+  flight.gear = false;
+});
+
+await held('a finger dragged gives the aircraft back, eased, with the lever where the throttle is', () => {
+  const w = world(), { link, pad, flight } = w, input = link.input, touch = phone(w);
+  aloft(w); frames(w, 3); flight.throttle = .6; pad.axes[0] = .6; frames(w);
+  assert.equal(touch.throttle, flight.throttle, 'the lever stands where the throttle is while the controller flies');
+  drag(w, 4); assert(link.flying, 'a tap is no drag');
+  Object.assign(touch, { roll: .4, pitch: .2 }); flight.throttle = .45;
+  drag(w);
+  assert(!link.flying && !link.used, 'the drag gives it back');
+  assert.deepEqual([touch.roll, touch.pitch, touch.throttle], [0, 0, .45], 'the tilt starts afresh and the lever is at the throttle');
+  const from = input.worldAim.clone(), off = V3(1, 0, 0);
+  const eased = () => { input.worldAim.copy(off); link.ease(1 / 60); return input.worldAim.angleTo(from) / DEG; };
+  assert(eased() < 5, 'the tilt takes the aim from where the aircraft was going');
+  for (let i = 0; i < 90; i++) eased();
+  assert(input.worldAim.angleTo(off) < 1e-6, 'and then has all of it');
+});
+
+await held('a controller with no standard mapping is not read', () => {
+  const w = world(), { link, pad, stand } = w;
+  pad.mapping = ''; aloft(w); frames(w); at(pad, 0); at(pad, 5); pad.axes[1] = 1; frames(w, 30);
+  assert(!link.used && !link.flying && !stand.classes.has('pad') && padInUse() === null && w.asked.seeker === 0);
+});
+
+await held('the sound is woken in the moment a controller shows itself', () => {
+  const w = world(), { link, stand } = w;
+  let woken = 0; link.audio.context = { state: 'suspended', resume() { woken++; } };
+  stand.send('gamepadconnected');
+  assert.equal(woken, 1);
+});
+
+await held('a sortie begun by a button asks for the tilt at a finger\'s lift or a click, and again if it was refused', async () => {
+  const w = world(), { link, pad, stand } = w, touch = phone(w);
+  let running = false, gesture = false, asks = 0, heard = 0;
+  link.game.running = () => running;
+  stand.page.activeElement = { matches: () => true, closest: () => null, click() { running = true; }, focus() {} };
+  Object.assign(touch, { sensors: false, onOrientation: () => heard++ });
+  stand.events.DeviceOrientationEvent = { requestPermission: () => { asks++; return gesture ? Promise.resolve('granted') : Promise.reject(new Error('NotAllowedError')); } };
+  frames(w, 3); tap(w, 0);
+  assert(running && link.flying, 'the button began the sortie');
+  stand.send('touchend'); await later();
+  assert.equal(asks, 1, 'a finger lifted asks');
+  gesture = true; stand.send('click'); await later();
+  assert.equal(asks, 2, 'refused, the next touch asks again');
+  stand.send('deviceorientation'); assert.equal(heard, 1, 'and once granted the sensors are listened to');
+  stand.send('touchend'); await later();
+  assert.equal(asks, 2, 'and it is not asked again');
+});
+
+await held('the mouse taking over with no pointer lock is told to click', () => {
+  const w = world(), { link, pad } = w, input = link.input;
+  aloft(w); frames(w, 3); pad.axes[1] = .4; frames(w, 3); pad.axes[1] = 0; frames(w, 3);
+  assert(!input.padLet, 'not while the controller flies');
+  mouse(w); frames(w, 3);
+  assert(input.padLet, 'once the mouse has it');
+  pad.axes[1] = .4; frames(w, 3);
+  assert(!input.padLet, 'and not once the stick has it again');
+  const hud = Object.assign(Object.create(Hud.prototype), { scratch: V3(), el: { hint: { textContent: '', className: '' } }, words: null });
+  const line = (clickWanted) => { hud.updateHint(w.flight, { locked: true, clickWanted, freeLook: false, keys: new Set(), devCamera: false }, { rangeHit: 0, engagement: null }, {}); return hud.el.hint.textContent; };
+  assert(/^Click the view to take the controls/.test(line(true)), `the line is "${line(true)}"`);
+  assert(!/Click the view/.test(line(false)));
+});
+
+assert.deepEqual(broken, [], 'the rules of the hands');

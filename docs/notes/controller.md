@@ -61,8 +61,10 @@ Everything else reads as an Xbox pad, except Nintendo's (`057e`, or its names), 
 - A button press is not user activation for full screen. [Bug: <https://bugs.webkit.org/show_bug.cgi?id=264179>,
   <https://bugs.webkit.org/show_bug.cgi?id=235052>; the standard question is open at <https://github.com/whatwg/html/issues/10347>]
 - So the page wakes its sound inside `gamepadconnected`, and again on the first key, tap or finger after a sortie begun by a
-  button. A sortie begun by a button on a phone cannot ask for the tilt sensors or for full screen; it asks for the tilt at
-  the first tap after it. A Home Screen page is already full screen. [Inferred]
+  button. A sortie begun by a button on a phone cannot ask for the tilt sensors or for full screen. It asks for the tilt when
+  a finger next lifts from the screen, after a drag or a tap (RESUME among them), or at a click, and goes on asking at each
+  until the browser answers. A Home Screen page is already full screen. [Inferred: which of those iOS counts as the hand is
+  for the phone to show]
 
 - A browser may refuse `navigator.vibrate` on a page no finger has touched, and logs it each time. Nothing else follows from
   it, and an iPhone has no vibration to give. [Seen in the browser check.]
@@ -79,11 +81,27 @@ takes a demand of a twentieth or less as none, and then follows its aim, so the 
 
 - Both axes at rest: the heading it has, at the angle of climb it was left at.
 - While banked past 60 degrees the aim asks for no climb or dive of its own, so the aircraft rolls upright first and pulls
-  after. Asking for the kept angle at once leaves a Typhoon on its back for nearly eight seconds and a Wyvern or a dive there
-  until it meets the ground; `tools/test_pad.mjs` holds both rules side by side.
+  after. Asked for at once, the kept angle left a Typhoon on its back for nearly eight seconds and a Wyvern or a dive there
+  until it met the ground, with the instructor as it stood when this was built. `tools/test_pad.mjs` holds the aim itself, so
+  the check does not depend on how the instructor turns toward a large angle.
 - The nose alone: the aim is put behind the aircraft in its own plane of symmetry, which asks for no roll, so a held stick
   flies a wings-level loop. (The keyboard with no aim rolls upright part of the way round.)
 - The angle kept is the one the path has 0.8 s after the nose is let go; the path is still coming round to the nose until then.
+
+## Worn sticks, and controllers in each other's way
+
+These are choices, not facts about any browser.
+
+- A stick rests where it lay when the controller was first seen, or where it has not moved for 3 s, as long as both its axes
+  are within 0.25 of the middle. It is read from there, with both ends still reached, and anything within the dead zone of the
+  true middle is at rest too. A thumb that held a light deflection perfectly still for 3 s would be read as a rest; the next
+  push past it answers.
+- The controller in use stays in use while it is there. Another takes over at a button newly pressed on it, once the first has
+  had no new press for a quarter of a second, so that one controller listed twice (a real one and the one a remapping program
+  makes of it) says everything once.
+- When the one in use goes, the game pauses, though another is connected.
+- D-pad down takes the undercarriage over from the automatic rule only while the controller flies.
+- On a desktop, once the mouse takes over with no pointer lock, the cursor shows and the hint asks for a click.
 
 ## Only the owner's controller can prove
 
@@ -93,4 +111,5 @@ takes a demand of a twentieth or less as none, and then follows its aim, so the 
 4. Tilt takes over again after a drag, and the sensors' permission is asked at the first tap of a sortie begun by a button.
 5. What its `id` says for the DualShock 4. A name with neither word in it reads as an Xbox pad.
 6. That the drawn shapes read at the size of the words on the caps.
-7. How the sticks feel: the dead zone (0.12), the curve and the 0.8 s are choices, set by figures and not by a hand.
+7. How the sticks feel: the dead zone (0.12), the curve, the 0.8 s and the figures for a resting stick (0.25 and 3 s) are
+   choices, set by figures and not by a hand.

@@ -654,7 +654,7 @@ function tick(now, given = 0) {
       hud.setFps(`${Math.round(1000 / mean)} FPS`);
     } else hud.setFps('');
   }
-  canvas.classList.toggle('unlocked', !input.locked);
+  canvas.classList.toggle('unlocked', !input.locked || input.clickWanted);
 }
 
 // ------------------------------------------------------------------------------- staging

@@ -20,8 +20,11 @@ const AT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 
 const BEFORE = `(()=>{
   const pad={id:'Xbox Wireless Controller Extended Gamepad',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
   let there=false;
-  Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[there?pad:null,null,null,null]});
+  Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[there?pad:null,window.__second||null,null,null]});
   window.__pad=pad;
+  // Where a browser asks leave for the tilt, it gives it only to the player's own hand.
+  window.__asked=[];
+  if(window.DeviceOrientationEvent)DeviceOrientationEvent.requestPermission=()=>{const hand=navigator.userActivation.isActive;__asked.push(hand);return hand?Promise.resolve('granted'):Promise.reject(new Error('NotAllowedError'))};
   window.__there=(on)=>{there=on;dispatchEvent(new Event(on?'gamepadconnected':'gamepaddisconnected'));return true};
   // No reading from a sensor the machine itself may have: the picture is held as the emulated phone stands.
   for(const type of ['deviceorientation','devicemotion'])addEventListener(type,(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true);
@@ -379,6 +382,132 @@ async function level(tier) {
   }
 }
 
-for (const tier of ['desktop', 'phone']) if (!only || only === tier) await level(tier);
+// The hands in each other's way, on a page of its own: a stick that rests off the centre, the mouse left with no pointer lock, one
+// controller listed twice, a second one lying there, and on a phone the undercarriage and the leave for the tilt.
+async function hands(tier) {
+  const phone = tier === 'phone';
+  const g = await openGame({ phone, live: true, before: BEFORE, over });
+  const say = (name, ok, data) => check(`${tier}: ${name}`, ok, data);
+  const state = () => g.run(STATE);
+  const frames = (n = 4) => g.run(`new Promise((r)=>{let n=${n};const f=()=>(--n>0?requestAnimationFrame(f):r(true));requestAnimationFrame(f)})`);
+  const fly = (seconds) => g.run(`new Promise((r)=>{const end=__flown+${seconds};const f=()=>(__flown>=end?r(true):requestAnimationFrame(f));requestAnimationFrame(f)})`);
+  const set = (name, down) => g.run(`(()=>{const b=__pad.buttons[${AT[name]}];b.pressed=${down};b.value=${down ? 1 : 0};return true})()`);
+  const press = async (name) => { await set(name, true); await frames(); await sleep(80); await set(name, false); await frames(); await sleep(80); };
+  const sticks = (lx = 0, ly = 0) => g.run(`(__pad.axes=[${lx},${ly},0,0],true)`);
+  const picture = async (name) => { const { data } = await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); writeFileSync(path.join(out, `${tier}-${name}.jpg`), Buffer.from(data, 'base64')); };
+  const middle = (id) => g.run(`(()=>{const r=document.getElementById('${id}')?.getBoundingClientRect();return r&&r.width?{x:r.x+r.width/2,y:r.y+r.height/2}:null})()`);
+  const tap = async (x, y) => { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(300); };
+  const drag = async () => {
+    await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 420, y: 200 }] });
+    for (let i = 1; i <= 5; i++) { await g.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 420 + i * 8, y: 200 }] }); await sleep(30); }
+    await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(350);
+  };
+  const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(600); };
+  const view = () => g.run("({hint:document.getElementById('hint').textContent,cursor:getComputedStyle(document.querySelector('canvas')).cursor})");
+  try {
+    if (!phone) {
+      // A worn stick: it rests off the centre, and nobody has touched it.
+      await g.run('__pad.axes=[.14,0,0,0];__there(true)'); await frames(10); await sleep(200);
+      let s = await state();
+      const lines = await g.run("['introKeys','introPad'].filter((id)=>document.getElementById(id).getClientRects().length).join()");
+      say('a stick resting off the centre and not touched is not in the hand', !s.pad && lines === 'introKeys', { pad: s.pad, lines });
+      await press('a'); await sleep(600);
+      s = await state();
+      say('a press on ENTER begins the sortie for it', s.running && s.padfly && s.padLock && !s.pointer, s);
+      await g.run(ALOFT); await fly(3);
+      s = await state();
+      say('hands off, it flies straight though the stick rests off the centre', Math.abs(s.bank) < 5, { bank: s.bank });
+      await sticks(1, 0); await fly(.8); const banked = (await state()).bank;
+      await sticks(.14, 0); await fly(3.5);
+      s = await state();
+      say('let go to where it rests, it comes upright', banked > 40 && Math.abs(s.bank) < 8, { banked, bank: s.bank });
+
+      // The mouse takes over with no pointer lock.
+      await g.run(ALOFT); await fly(.5);
+      const held = await view();
+      say('while the controller flies there is no cursor and no line about one', held.cursor === 'none' && !/Click the view/.test(held.hint), held);
+      for (let i = 0; i < 5; i++) { await g.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 500 + i * 12, y: 400 }); await sleep(30); }
+      await sleep(400); await frames(10);
+      s = await state();
+      const loose = await view();
+      say('the mouse has it, the game runs on, the cursor shows and the line asks for a click', !s.padfly && !s.pointer && !s.paused && s.locked && loose.cursor !== 'none' && /^Click the view to take the controls/.test(loose.hint), { ...loose, paused: s.paused });
+      await picture('loose-mouse');
+      await click(700, 450); await frames(10);
+      s = await state();
+      const taken = await view();
+      say('the click takes the lock, and both are gone', s.pointer && taken.cursor === 'none' && !/Click the view/.test(taken.hint), { ...taken, pointer: s.pointer });
+
+      // One controller listed twice, as a program that remaps it leaves it.
+      await g.run(`document.exitPointerLock();true`); await sleep(400);
+      await g.run(`window.__second={id:'Xbox 360 Controller (XInput STANDARD GAMEPAD)',index:1,connected:true,mapping:'standard',axes:__pad.axes,buttons:__pad.buttons};true`);
+      await frames(20); await sleep(300);
+      await press('a'); await sleep(500);
+      s = await state();
+      say('two entries, one controller: A on the pause screen resumes', !s.paused && s.running, s);
+      await g.run(ALOFT); await fly(.5);
+      const rounds = (await state()).rounds;
+      await set('rt', true); await fly(.5);
+      s = await state();
+      await set('rt', false); await frames();
+      say('and the trigger fires and stays fired while held', s.gun && s.rounds < rounds, { gun: s.gun, fired: rounds - s.rounds });
+      await press('menu'); await sleep(300);
+      say('and Menu pauses', (await state()).paused);
+      await g.run('window.__second=null;true'); await frames(); await press('a'); await sleep(500);
+
+      // A second one lying untouched, and the one in use goes.
+      await g.run(`window.__second={id:'Xbox 360 Controller (XInput STANDARD GAMEPAD)',index:1,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};true`);
+      await g.run(ALOFT); await sticks(.6, 0); await fly(.4); await sticks(); await fly(.6);
+      await g.run('__there(false)'); await frames(); await sleep(500);
+      s = await state();
+      say('the one in use goes while another lies there: paused, and said', s.paused && !s.padfly && /Controller disconnected\./.test(s.status), s);
+    } else {
+      // A sortie begun by a button has had no tap to ask for the tilt with.
+      await g.run('__there(true)'); await frames(); await press('a'); await sleep(900);
+      const gesture = () => g.run('__asked.filter(Boolean).length');
+      let s = await state();
+      say('a sortie begun by a button has had no hand to ask for the tilt with', s.running && s.padfly && (await gesture()) === 0, { s, asked: await g.run('__asked') });
+      await g.run(ALOFT); await sticks(.6, 0); await fly(.4); await sticks(); await fly(.4);
+      await drag();
+      s = await state();
+      say('a drag alone asks for it', !s.padfly && (await gesture()) > 0, { asked: await g.run('__asked'), padfly: s.padfly });
+      // A browser counts a touch as the player's hand for a few seconds after it: the next sortie begins once that is over.
+      await sleep(5500);
+
+      // Out to the aircraft choice and in again by a button, then the pause screen's RESUME under a finger.
+      await press('menu'); await sleep(400);
+      for (let i = 0; i < 6 && (await state()).focus !== 'returnMenu'; i++) await press('down');
+      await press('a'); await sleep(900);
+      await press('a'); await sleep(900);
+      const before = await gesture();
+      await press('menu'); await sleep(400);
+      const resume = await middle('resume');
+      if (resume) await tap(resume.x, resume.y);
+      s = await state();
+      say('in another, RESUME by a finger asks for it', s.running && !s.paused && !!resume && (await gesture()) > before, { before, asked: await g.run('__asked'), paused: s.paused });
+
+      // The sensors answer a sample of the run's own, so that the tilt flies.
+      await g.run('range.touch.simulate(0,-50);true'); await g.run(ALOFT); await fly(.3);
+      await drag();
+      const LOW = '(()=>{const f=range.flight;f.attitude.identity();f.position.set(-1000,70,2000);f.velocity.set(0,-6,-75);f.gear=false;f.gearPosition=0;f.throttle=.4;f.airborneTime=30;return true})()';
+      await g.run(LOW); await fly(.3);
+      say('low, slow and coming down under the tilt, the wheels come down by themselves', (await state()).gear === true);
+      await g.run(ALOFT); await fly(.3); await press('down'); await press('down'); await drag();
+      await g.run(LOW); await fly(.3);
+      s = await state();
+      say('and still do after D-pad down was pressed on the controller put down', !s.padfly && s.gear === true, { gear: s.gear, padfly: s.padfly });
+      await picture('gear-after');
+    }
+    const errors = g.logs.filter((l) => /^(error|assert)/.test(l) && !/navigator\.vibrate|NotAllowedError/.test(l));
+    say('no error from the page in all that', !errors.length, errors.slice(0, 4));
+  } catch (error) {
+    say('the run of the hands reached its end', false, String(error.stack || error));
+    await picture('broke-hands').catch(() => {});
+  } finally {
+    await g.close();
+  }
+}
+
+for (const tier of ['desktop', 'phone']) if (!only || only === tier) { await level(tier); await hands(tier); }
 console.log(failed ? `FAIL ${failed} checks` : 'PASS the controller on both levels');
 process.exit(failed ? 1 : 0);

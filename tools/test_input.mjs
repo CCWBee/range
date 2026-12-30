@@ -274,7 +274,11 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   assert.equal(input.pendingMouse.x, 0, 'a mouse moved on the pause screen aims nothing');
   input.byPad = true; input.requestLock(); input.byPad = false;
   assert(!input.paused && asked === 0, 'RESUME pressed by a controller asks for no lock');
+  assert(!input.clickWanted, 'no click is asked for while the controller has it');
+  input.padLet = true;
+  assert(input.clickWanted, 'the mouse flying with no lock wants a click');
   send('mousedown', { button: 0 });
+  assert(!input.clickWanted, 'and not once it has the lock');
   assert(asked === 1 && input.pointerHeld && !input.gunHeld, 'a click takes the real lock and is no shot');
   input.exitLock();
   assert(input.paused, 'leaving the real lock pauses, hold or no hold');

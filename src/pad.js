@@ -23,6 +23,30 @@ const UPRIGHT_FROM = 25 * DEG, UPRIGHT_TO = 60 * DEG;
 const STEEP = 75 * DEG, SETTLE = .8;
 // Behind and a little above, in the aircraft's own frame.
 const BEHIND = 170 * DEG;
+// A stick that has not moved for REST_AFTER seconds, both its axes within WORN of the middle, is resting where it is: a worn one
+// does not come back to nought. STILL is as much as it may shake and be still.
+const WORN = .25, REST_AFTER = 3, STILL = .004;
+// Another controller takes over at a new press on it, once the one in use has had no new press for this long, in seconds: one
+// controller listed twice says everything twice, not always in the same frame.
+const SWAP = .25;
+
+// Which of the sixteen buttons are down, a bit each.
+function downOf(buttons) {
+  let mask = 0;
+  for (let i = 0; i < 16; i++) {
+    const b = buttons[i];
+    if (b && (i === BUTTON.lt || i === BUTTON.rt ? b.value > TRIGGER : b.pressed)) mask |= 1 << i;
+  }
+  return mask;
+}
+
+// What an axis asks for with its resting place taken for the middle, both ends still reached. Within the dead zone of the true
+// middle it is at rest wherever it was thought to rest.
+function centred(v, rest) {
+  if (!(Math.abs(v) > DEAD)) return v || 0;
+  const from = v - rest;
+  return from / (from > 0 ? 1 - rest : 1 + rest);
+}
 
 export function curve(v) {
   const m = Math.abs(v);
@@ -32,24 +56,43 @@ export function curve(v) {
 }
 
 // What one controller says now, and what of it is new. Nothing is made in reading it. After letGo, whatever is down does nothing
-// until it has been let go.
+// until it has been let go. The sticks are read from where each of them rests.
 export class Reading {
-  constructor() { this.lx = this.ly = this.rx = this.ry = 0; this.raw = this.held = this.pressed = this.released = this.stale = 0; }
+  constructor() {
+    this.lx = this.ly = this.rx = this.ry = 0; this.raw = this.held = this.pressed = this.released = this.stale = 0;
+    this.rest = [0, 0, 0, 0];    // where the sticks rest
+    this.still = [0, 0, 0, 0];   // where each has been since it last moved,
+    this.since = [0, 0];         // and for how long
+  }
 
-  read(pad) {
-    const buttons = pad.buttons, axes = pad.axes;
-    let raw = 0;
-    for (let i = 0; i < 16; i++) {
-      const b = buttons[i];
-      if (b && (i === BUTTON.lt || i === BUTTON.rt ? b.value > TRIGGER : b.pressed)) raw |= 1 << i;
+  // A controller first seen: a stick near the middle rests where it lies.
+  meet(pad) {
+    for (let i = 0; i < 4; i += 2) {
+      const x = pad.axes[i] || 0, y = pad.axes[i + 1] || 0, near = Math.abs(x) <= WORN && Math.abs(y) <= WORN;
+      this.still[i] = x; this.still[i + 1] = y; this.since[i >> 1] = 0;
+      this.rest[i] = near ? x : 0; this.rest[i + 1] = near ? y : 0;
     }
+  }
+
+  // Each stick as a whole: one held hard over is not resting, however still its other axis is.
+  settle(axes, dt) {
+    for (let i = 0; i < 4; i += 2) {
+      const x = axes[i] || 0, y = axes[i + 1] || 0, stick = i >> 1;
+      if (Math.abs(x - this.still[i]) > STILL || Math.abs(y - this.still[i + 1]) > STILL) { this.still[i] = x; this.still[i + 1] = y; this.since[stick] = 0; }
+      else if ((this.since[stick] += dt) >= REST_AFTER && Math.abs(x) <= WORN && Math.abs(y) <= WORN) { this.rest[i] = x; this.rest[i + 1] = y; }
+    }
+  }
+
+  read(pad, dt = 0) {
+    const axes = pad.axes, rest = this.rest, raw = downOf(pad.buttons);
     this.raw = raw;
     this.stale &= raw;
     const held = raw & ~this.stale;
     this.pressed = held & ~this.held;
     this.released = this.held & ~held;
     this.held = held;
-    this.lx = axes[0] || 0; this.ly = axes[1] || 0; this.rx = axes[2] || 0; this.ry = axes[3] || 0;
+    this.settle(axes, dt);
+    this.lx = centred(axes[0], rest[0]); this.ly = centred(axes[1], rest[1]); this.rx = centred(axes[2], rest[2]); this.ry = centred(axes[3], rest[3]);
     return this;
   }
 
@@ -221,6 +264,8 @@ export class PadLink {
     this.used = false;       // it is the thing in the hand: its words, its sheet, a focus ring
     this.flying = false;     // it has the aircraft
     this.ready = true;       // both sticks have been at rest since the aircraft was last given back
+    this.masks = [0, 0, 0, 0];   // the buttons down on each controller at the last frame
+    this.quiet = 0;          // seconds since the one in use had a button newly pressed
     this.index = -1;
     this.id = '';
     this.current = null;     // the Gamepad as last read
@@ -272,31 +317,38 @@ export class PadLink {
       if (this.drag?.id === event.pointerId && Math.hypot(event.clientX - this.drag.x, event.clientY - this.drag.y) > DRAGGED) { this.drag = null; this.giveBack(); }
     });
     on('pointerup', () => { this.drag = null; });
-    on('click', () => this.askTilt());
+    for (const type of ['click', 'touchend']) on(type, () => this.askTilt());
   }
 
-  // A phone asks for its tilt sensors from inside a tap. A sortie begun by a button asks at the first tap after it.
+  // A phone gives its tilt sensors only to a finger or a click. A sortie begun by a button asks at the next one, and goes on
+  // asking at each until there is an answer.
   askTilt() {
     if (this.input.byPad || !this.launched || !this.touch?.active || this.touch.sensors) return;
-    this.launched = false;
-    const Orientation = this.events.DeviceOrientationEvent;
-    Orientation?.requestPermission?.().then((state) => {
+    this.events.DeviceOrientationEvent?.requestPermission?.().then((state) => {
+      this.launched = false;
       if (state === 'granted') this.events.addEventListener('deviceorientation', this.touch.onOrientation, true);
     }).catch(() => {});
   }
 
-  pick() {
+  // The controller to read. The one in use stays in use while it is there, and null is the answer once it has gone, whatever else
+  // is connected. Another takes over at a button newly pressed on it, not at one merely held.
+  pick(dt) {
     let pads;
     try { pads = this.device.getGamepads(); } catch { return null; }
-    let first = null, current = null, pressing = null;
+    let first = null, current = null, holding = null, other = null, mine = 0;
     for (let i = 0; i < pads.length; i++) {
       const pad = pads[i];
-      if (!pad || pad.connected === false || pad.mapping !== 'standard') continue;
-      if (pad.index === this.index) { current = pad; continue; }
+      if (!pad || pad.connected === false || pad.mapping !== 'standard') { this.masks[i] = 0; continue; }
+      const down = downOf(pad.buttons), fresh = down & ~this.masks[pad.index];
+      this.masks[pad.index] = down;
+      if (pad.index === this.index) { current = pad; mine = fresh; continue; }
       first ||= pad;
-      for (let b = 0; b < pad.buttons.length; b++) if (pad.buttons[b].pressed) { pressing ||= pad; break; }
+      if (down) holding ||= pad;
+      if (fresh) other ||= pad;
     }
-    return pressing || current || first;
+    if (this.index < 0) return holding || first;
+    this.quiet = mine ? 0 : this.quiet + dt;
+    return current && other && this.quiet > SWAP ? other : current;
   }
 
   where() {
@@ -309,16 +361,16 @@ export class PadLink {
   frame(dt) {
     if (!this.watching) return;
     if (!this.input.paused) this.said = '';
-    const pad = this.pick();
+    const pad = this.pick(dt);
     if (!pad) { if (this.present) this.gone(); return; }
     this.current = pad;
     // Another controller, or another in the same place: every name changes with it.
     const fresh = pad.index !== this.index || pad.id !== this.id;
-    if (fresh) { this.index = pad.index; this.id = pad.id; this.names = buttonNames(pad.id); this.cache.clear(); this.label(); this.printed(); }
+    if (fresh) { this.index = pad.index; this.id = pad.id; this.quiet = 0; this.reading.meet(pad); this.names = buttonNames(pad.id); this.cache.clear(); this.label(); this.printed(); }
     this.present = true;
     const r = this.reading, screen = this.where();
     if (screen !== this.screen) { this.screen = screen; r.letGo(); this.release(); this.way = 0; }
-    r.read(pad);
+    r.read(pad, dt);
     // The press that shows a controller to the page does nothing else: it says which thing is in the hand.
     if (fresh) { if (r.raw) this.take(); r.letGo(); }
     const moved = Math.abs(r.lx) > DEAD || Math.abs(r.ly) > DEAD || Math.abs(r.rx) > DEAD || Math.abs(r.ry) > DEAD;
@@ -338,6 +390,7 @@ export class PadLink {
   take() {
     if (this.used) return;
     this.used = true;
+    this.input.padLet = false;
     this.moved = 0;
     this.page.body.classList.add('pad');
     this.hud.words = this.writer;
@@ -381,6 +434,7 @@ export class PadLink {
 
   // Whatever takes the aircraft back starts from where it is going and from the throttle it has, so that nothing jumps.
   giveBack() {
+    this.input.padLet = true;
     if (this.flying) {
       this.stop();
       const input = this.input, speed = this.flight.velocity.length();
@@ -416,7 +470,8 @@ export class PadLink {
   gone() {
     this.present = false;
     this.index = -1;
-    const flew = this.flying || this.used, input = this.input;
+    // On a desktop the sim may be running on the controller's hold with no pointer lock, the mouse flying: the hold goes too.
+    const input = this.input, flew = this.flying || this.used || (input.padLock && !input.pointerHeld && !this.touch?.active);
     this.giveBack();
     this.release();
     this.reading.stale = this.reading.raw = this.reading.held = 0;
@@ -438,7 +493,8 @@ export class PadLink {
     if (r.hit('y')) input.fire('camera');
     if (r.hit('a')) this.game.seeker();
     if (r.hit('x')) this.game.bomb();
-    if (r.hit('down')) { this.manualGear = true; input.fire('gear'); }
+    // A phone's undercarriage is automatic. The button takes it over only while the controller flies, and that ends with it.
+    if (r.hit('down')) { if (this.flying) this.manualGear = true; input.fire('gear'); }
     if (r.hit('up')) input.fire('target');
     if (r.hit('rt')) { input.gunHeld = true; mine.gun = true; }
     else if (mine.gun && !r.down('rt')) { input.gunHeld = false; mine.gun = false; }

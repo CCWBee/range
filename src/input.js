@@ -51,6 +51,8 @@ export class Input {
     this.padLock = false;
     this.byPad = false;
     this.watchHeld = false;
+    // Set by the controller's side when the keys, the mouse or a finger take the aircraft from it, cleared when it takes it.
+    this.padLet = false;
     // While the view is unavailable a click must not take the controls back.
     this.suspended = false;
     // A stop screen with buttons has the cursor. `released`: the page gave the lock back itself, so
@@ -71,6 +73,8 @@ export class Input {
 
   get pointerHeld() { return document.pointerLockElement === this.canvas; }
   get locked() { return this.virtualLock || this.padLock || this.pointerHeld; }
+  // The mouse flying on the controller's hold with no pointer lock: past the edge of the screen it gives no more movement.
+  get clickWanted() { return this.padLet && this.padLock && !this.virtualLock && !this.pointerHeld; }
   // C on the desktop; on the phone the touch layer sets touchLook for as long as a finger drags.
   get freeLook() { return this.keys.has('KeyC') || !!this.touchLook; }
 
