@@ -9,13 +9,13 @@
 
 30 December 2026, `19dba05`. **Live at range.charlesbee.org since about 5:35pm** (Charles: "yes release it"): build `70003b7bb144`, Worker version `b09b0c16-4d19-44eb-8f08-e7fe0afeb296`; back to `66d46362-25a8-496f-a3a8-7a1c7396b39e`. Not pushed. The release check passes at the address. Specs: `docs/specs/2026-12-29-picture-held-second-pass.md`, `docs/specs/2026-12-29-sound-card.md`.
 
-- Not seen on a real phone: the tilt fix. Asked of him: Portrait Orientation Lock on against off, and whether the music player goes when he leaves the game.
+- Not seen on a real phone: the tilt fix. Asked of him: Portrait Orientation Lock on against off. He says the music player does go when he leaves the game (30 December).
 - Known and not mended: on a wide page a first reading short of the hold at ENTER is taken as level (RECENTRE clears it); after RECENTRE upright, turning the phone to match reads as a bank until RECENTRE again.
 - Not run on this build: the desktop sortie, the tour's checks and the full `qa_playtest`.
 
 ### The play round, being built
 
-30 December 2026. His words after playing: "The tunnel between fort regent isn't there so traffic amusingly mounts the hill, you can't pull verticle, when you roll it's very hard to uninvert, landings hard as hell, controller support would be good, ... when you start out there should be a button background to pause re-centre etc that fade after takeoff to what it is now so people see it and get it, also make sure holding to watch munition is idk more obvious", then "you invert then you can't hnivert and lawn dart". Four branches from `19dba05`, each built, reviewed and mended by its own workflow (script `E:/claude-projects/range/out/2026-12-30-round/build.js`). Resume each with that script, its run id and the same args. Nothing here goes live without a new yes.
+30 December 2026. His words after playing: "The tunnel between fort regent isn't there so traffic amusingly mounts the hill, you can't pull verticle, when you roll it's very hard to uninvert, landings hard as hell, controller support would be good, ... when you start out there should be a button background to pause re-centre etc that fade after takeoff to what it is now so people see it and get it, also make sure holding to watch munition is idk more obvious", then "you invert then you can't hnivert and lawn dart". Five branches from `19dba05`, each built, reviewed and mended by its own workflow (script `E:/claude-projects/range/out/2026-12-30-round/build.js`). Resume each with that script, its run id and the same args. Nothing here goes live without a new yes.
 
 | Branch | Worktree | Spec in `docs/specs/` | Run |
 |---|---|---|---|
@@ -23,6 +23,7 @@
 | `feat/buttons` | `joined` | `2026-12-30-buttons-and-watching.md` | `wf_257a8fda-f76` |
 | `feat/controller` | `whole` | `2026-12-30-controller.md` | `wf_ed8aabbb-0a5` |
 | `feat/tunnel` | `landmarks` | `2026-12-30-fort-regent-tunnel.md` | `wf_1ac8ab33-a52` |
+| `feat/haptics` | `game` | `2026-12-30-rumble.md` | in the map, `E:/claude-projects/project-management/2026-11-28-portfolio-round.md` |
 
 Next: join them one at a time (handling, buttons, controller, tunnel), run the chain and both sorties on the joined build, look at the pictures, then a copy for him to try.
 
