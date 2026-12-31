@@ -503,8 +503,9 @@ export class Hud {
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
       // of a second of lag is invisible while the per-frame terrain-sampling cost drops by six.
       const wanted=!munition||(only?t===only:!struck);
+      const taken=!!e.taken?.(t);
       const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<this.markerFloor()
-        &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y-8>o.y0);
+        &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y+(taken?11:-8)>o.y0);
       let visible=onScreen;
       if(onScreen){
         if(t._sightAt===undefined||now-t._sightAt>100){t._sight=clearSight(camera.position,sightV.copy(t.position).setY(t.position.y+2));t._sightAt=now;}
@@ -516,7 +517,7 @@ export class Hud {
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
         setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
         // The bomb's own diamond, on every target that has one on its way.
-        setAttr(g.children[3],'visibility',e.taken?.(t)?'inherit':'hidden');
+        setAttr(g.children[3],'visibility',taken?'inherit':'hidden');
         const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*8.4+12;
         labelled.push(l);
       }

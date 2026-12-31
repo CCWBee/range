@@ -189,6 +189,9 @@ try {
   assert(mark(b).getAttribute('visibility') === 'visible' && !shown(mark(b), 1), 'beside it the health stays and the name gives way');
   b.position.copy(at(900, 360)); b._sightAt = undefined; hud.updateEngagement(flight, camera, input, engagement, true, null);
   assert(shown(mark(b), 1), 'and clear of it both are drawn');
+  const above = () => { b.position.copy(at(1400, 298)); b._sightAt = undefined; hud.updateEngagement(flight, camera, input, engagement, true, null); return mark(b).getAttribute('visibility'); };
+  assert.equal(above(), 'visible', 'just above the list the bar stands clear of it'); engagement.taken = (t) => t === b; assert.equal(above(), 'hidden', 'and the diamond of a bomb on its way would not'); delete engagement.taken;
+  b.position.copy(at(900, 360)); b._sightAt = undefined;
 
   // Following a weapon: its own target, then the hit with no words on it.
   a.position.copy(at(700, 360)); a._sightAt = undefined;
