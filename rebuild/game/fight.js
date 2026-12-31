@@ -22,6 +22,8 @@ const COLUMN = { shapes: [3, 4, 1], at: [1.0, 1.6], life: [5, 8], size: [1.5, 8.
 const SCRAP = { shapes: [3, 8], at: [0, 0], life: [1.2, 2.2], size: [.3, 1.3, .8], speed: [.2, .2], drag: 1, lift: .4, fall: 0, dark: [.04, .038, .038], fire: [1.6, .05], wear: .9, thick: 1.1 };
 const STEAM = { shapes: [8, 7, 4], at: [2.2, .4], life: [2.0, 3.6], size: [1.6, 6.5, 1.4], speed: [1.4, 2.6], drag: .8, lift: 1.6, fall: 0, dark: [.20, .21, .23], fire: [0, 1], wear: .95, thick: .75 };
 const TYRE = { shapes: [8, 7], at: [.3, .2], life: [.8, 1.5], size: [.5, 2.4, .6], speed: [1.6, .8], drag: 1.6, lift: .3, fall: 0, dark: [.34, .35, .37], fire: [0, 1], wear: .95, thick: .7 };
+// Turf and wet earth thrown up from off the runway.
+const TURF = { shapes: [5, 6, 8, 7], at: [.35, .2], life: [.7, 1.6], size: [.4, 2.3, .7], speed: [2.2, 3.4], drag: 1.3, lift: 0, fall: 5, dark: [.075, .062, .042], fire: [0, 1], wear: .9, thick: 1.2 };
 // A burst in the air: fire thrown every way, black smoke through it, and no ground under it.
 const AIR = { lasts: 6, parts: [
   { name: 'fireball', shapes: [0, 1, 2], count: 13, at: [1.6, .4], when: [0, .06], life: [.8, 1.7], size: [1.5, 6.0, .28], speed: [12, 9], drag: 2.6, lift: 1.5, fall: 0, dark: [.03, .027, .025], fire: [30, .22], wear: .8, thick: 1.9 },
@@ -242,7 +244,15 @@ export class Fight {
   wheels(flight, dt) {
     if (!dt) return; const down = flight.legs.some((l) => l.contact); if (down && !this.touching && Math.hypot(flight.velocity.x, flight.velocity.z) > 30 && !flight.crashed) for (const leg of flight.spec.gear.legs.slice(1)) { const at = V3(leg.x, 0, leg.z).applyQuaternion(flight.attitude).add(flight.position); at.y = groundHeight(at.x, at.z) + .2; for (let i = 0; i < 5; i++) this.smoke.puff(TYRE, at, { away: [this.dice() - .5, this.dice() - .5], wait: i * .03, carry: flight.velocity.clone().multiplyScalar(.12) }); }
     this.touching = down;
+    // Skin along the tarmac throws sparks behind it, harder pressed the more of them; skin or a wheel on grass throws up earth.
+    const fast = Math.hypot(flight.velocity.x, flight.velocity.z); this.scraped = Math.min(.12, (this.scraped || 0) + dt); if (this.scraped < .045 || flight.crashed || fast < 6) return; const n = Math.min(1, fast / 60); this.scraped = 0;
+    for (const s of flight.scrapes) if (s.contact && s.load > 0) {
+      const at = s.at.clone(); at.y = groundHeight(at.x, at.z) + .08; const pressed = Math.min(1, .35 + s.load / 60000);
+      if (s.paved) this.spray(at, 9 * n * pressed + 1, 5 + 7 * n, flight.velocity.clone().multiplyScalar(.55), .55); else this.turf(at, flight, 2, n);
+    }
+    flight.legs.forEach((l, i) => { if (!l.contact || l.paved || flight.scrapes[i].contact) return; const leg = flight.spec.gear.legs[i], at = V3(leg.x, 0, leg.z).applyQuaternion(flight.attitude).add(flight.position); at.y = groundHeight(at.x, at.z) + .1; this.turf(at, flight, 1, n); });
   }
+  turf(at, flight, many, n) { for (let i = 0; i < many; i++) if (!this.phone || this.dice() < .4) this.smoke.puff(TURF, at, { away: [this.dice() - .5, this.dice() - .5], scale: .6 + .5 * n, carry: flight.velocity.clone().multiplyScalar(.2) }); }
   // Flashes and sparks.
   lights(dt, air) {
     let n = 0; for (const f of this.flashes) {
