@@ -4,6 +4,8 @@
 
 **Second play round (30 December, night):** he played the copy (tunnel and feel liked; he could not land). Four builds are under way from `5c942cf`: `feat/ground`, `feat/strike`, `feat/tour-orbits`, `feat/breakwater-root`, each with its spec in `docs/specs/2026-12-30-*.md`; script `range/out/2026-12-30-round/build2.js`, runs feat/ground wf_cc388d10-db0, feat/strike wf_2379a888-d8a, feat/tour-orbits wf_386e1966-b35, feat/breakwater-root wf_2559d948-a4f. This branch stays as he played it and is live.
 
+**Joining the round (31 December):** the branch is `feat/second-round`, in the `iphone-hold` worktree. In it: `feat/breakwater-root` (`bd04161`, reviewed, four small faults left, none in the way). Still to come: `feat/ground`, `feat/strike`, `feat/tour-orbits`, then the tour in the menu. Left by the breakwater: smooth rock heaps at the foot of its sea wall; a step of .4 to 1.2 m on the phone's coarsest ground past 1.5 km; the old bank still in tile 2_1_0 (seen only past 10 km); a hard edge where the paving meets the hill. Any other change to the east pack or the ground means building both packs and `phone_plants` again: they cannot be merged as files. The phone's east pack has about 16 KB to spare.
+
 ## Where it stands
 
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
