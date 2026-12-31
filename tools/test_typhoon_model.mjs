@@ -47,7 +47,7 @@ assert.deepEqual(said, [], 'the aircraft asks for nothing that is missing');
 const hinged = ['jet_canard_l', 'jet_canard_r', 'jet_elevon_l', 'jet_elevon_r', 'jet_rudder', 'jet_airbrake', 'jet_nozzle_l', 'jet_nozzle_r',
   'jet_gear_nose', 'jet_gear_main_l', 'jet_gear_main_r', 'jet_door_nose', 'jet_door_main_l', 'jet_door_main_r'];
 assert.deepEqual(Object.keys(aircraft.pivoted).sort(), [...hinged].sort(), 'every moving part is on a hinge');
-assert.equal(aircraft.stores.length, 4);
+assert.equal(aircraft.stores.length, 6);
 assert.equal(aircraft.missileStores.length, 2);
 assert(aircraft.wheels[0] && aircraft.wheels[1] && aircraft.wheels[2], 'each leg has a tyre that spins');
 const drawn = [], foreign = [];
@@ -56,8 +56,9 @@ aircraft.root.traverse((m) => {
   (m.geometry.userData.typhoon ? drawn : foreign).push(m.name || m.parent?.name || 'unnamed');
 });
 assert(drawn.length > 20, 'the aircraft draws the new parts');
-assert.deepEqual(foreign, [], 'nothing of the present aircraft is left on the new one');
-pass('the page assembles it from this file alone', { hinged: hinged.length, meshes: drawn.length });
+assert.deepEqual(foreign.sort(), [...Array(6).fill('brimstone'), 'triple rack', 'triple rack'],
+  'only the new stores and their racks are built separately');
+pass('the page assembles the packed aircraft with its two racks', { hinged: hinged.length, meshes: drawn.length });
 
 const flight = (gear, extra = {}) => {
   const f = new Flight();

@@ -165,7 +165,7 @@ export class Fight {
       const age = t.respawnTime || 0, k = clamp(age < 16 ? 1 : 1.2 - (age - 16) * .06, 0, 1), at = this.a.copy(t.position); at.y += .35 + this.bodies.lift(t); const burn = this.burns.mark(t, at, 9); if (k > .12) { this.hearth(t, at, 1.45, on, { strength: k, seed: i, floor: t.position.y, wide: 1.15 }); this.burns.light(burn, at.x, at.y + 2.2, at.z, 3.6 * k * (.9 + .1 * Math.sin(this.time * 13) * Math.sin(this.time * 7.1)), k); for (const l of lit) l.set(at.x + .6, at.y + 1.6, at.z + .8, 3.5 * k); } else this.column(t, at, 1.5, on, { floor: t.position.y, thin: .5 });
     });
     for (const p of effects.pits) if (!this.under(p.position).wet) this.burns.mark(p, p.position, p.size * .62, 1);
-    this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
+    this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight, effects.bombs); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
     for (const [key, t] of this.trails) if (this.time - t.used > 1) this.trails.delete(key);
     this.burns.end(); smoke.place(camera); flames.end(camera); glints.end();
   }
@@ -185,8 +185,18 @@ export class Fight {
       if (!(p.burn > 0)) continue; const size = part ? .85 : .34 * p.mesh.scale.x; this.torn(at, this.b.copy(p.velocity).negate(), size, p.spin.x, { tongues: part && !this.phone ? 2 : 1, strength: Math.min(1, p.burn) }); this.trail(p, SCRAP, at, dt, { every: .06, scale: part ? 2 : 1, carry: p.velocity.clone().multiplyScalar(.15) });
     }
   }
-  weapons(missiles, shots, lag, dt, flight) {
+  weapons(missiles, shots, lag, dt, flight, stores) {
     const puff = this.smoke.info.blasts.missile.parts.find((p) => p.every);
+    // Pool the exhaust with the other effects. A round still dropping clear has no plume.
+    for (const m of stores) {
+      if (!m.burning) continue;
+      const back = this.b.copy(m.velocity).normalize().negate();
+      const at = this.a.copy(m.position).addScaledVector(back, .855);
+      const length = 1.65 + .15 * Math.sin(this.time * 71);
+      this.flames.add(at.x, at.y, at.z, .15, back.x * length, back.y * length, back.z * length, { seed: 3, strength: 1, white: .8, quick: 7 });
+      this.glints.add(at.x, at.y, at.z, .43, .95, .59, .29, { least: 1.4 });
+      this.trail(m, puff, at.addScaledVector(back, .75), dt, { every: .065, scale: .56, thick: .65, over: .65 });
+    }
     for (const m of missiles) {
       const way = this.b.copy(m.velocity).normalize(), at = V3().copy(m.position).addScaledVector(way, -1.45), lit = m.age < 6;
       if (!this.trails.has(m)) { this.flashes.push({ at: at.clone(), carry: m.velocity.clone(), age: .02, size: 3, power: .6 }); for (let i = 0; i < 5; i++) this.smoke.puff(THIN, at, { scale: 1.5, carry: m.velocity.clone().multiplyScalar(.5 - i * .09), hold: 2, wait: i * .02 }); }

@@ -17,9 +17,9 @@ for (const mobile of [false, true]) {
     await page.eval(`range.${mobile ? "touchDemo('cloud')" : "stage('cloud')"};range.input.setPaused(false);range.input.setPaused(true)`);
     const hud = await page.eval(`(()=>{
       const visible=id=>!!document.getElementById(id).getClientRects().length;
-      return {menu:visible('returnMenu'),heading:visible('heading'),laser:visible('laserState'),resume:!!document.getElementById('resume'),pause:getComputedStyle(document.getElementById(document.body.classList.contains('touch')?'pauseTouch':'pauseButton')).visibility};
+      return {menu:visible('returnMenu'),heading:visible('heading'),mark:document.getElementById('nextMark').getAttribute('visibility')==='visible',resume:!!document.getElementById('resume'),pause:getComputedStyle(document.getElementById(document.body.classList.contains('touch')?'pauseTouch':'pauseButton')).visibility};
     })()`);
-    assert.deepEqual(hud, { menu: true, heading: false, laser: false, resume: true, pause: 'hidden' });
+    assert.deepEqual(hud, { menu: true, heading: false, mark: false, resume: true, pause: 'hidden' });
     assert(await page.eval(`getComputedStyle(document.getElementById('markers')).display==='none'`), 'Pause menu hides flight markers');
     writeFileSync(new URL(mobile ? 'mobile-paused.png' : 'desktop-paused.png', out), await page.screenshot());
     const menu = await page.eval(`(()=>{
@@ -42,7 +42,7 @@ for (const mobile of [false, true]) {
       assert.deepEqual(power,{max:'100',power:1,label:'MAX',reheat:false});
     }
     await page.eval(`range.stage('cloud');range.renderOnce(0)`);
-    assert(await page.eval(`document.getElementById('bombAim').getAttribute('visibility')==='hidden'`),'No misleading Paveway predictor on the Wyvern');
+    assert(await page.eval(`document.getElementById('nextMark').getAttribute('visibility')==='hidden'`),'No misleading Brimstone mark on the Wyvern');
     const errors = page.logs.filter(l => l.startsWith('EXC') || l.startsWith('error'));
     assert.equal(errors.length, 0, errors.join('\n'));
     console.log('PASS pause, clean HUD, menu, aircraft switch and restart', mobile ? 'mobile' : 'desktop');

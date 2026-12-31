@@ -3,7 +3,7 @@
 // the page with real input and the bare simulation with none of the page (`--dry`).
 //
 // A cockpit gives it: look() where everything is now; steer([x,y,z]) a direction in the world; lever(0 to 1.12); brake(on); trigger(on);
-// press(name) with gear, laser, seeker, missile or bomb; hold(on) the weapon view; tick() a short wait; picture(name).
+// press(name) with gear, target, seeker, missile or bomb; hold(on) the weapon view; tick() a short wait; picture(name).
 // look() also gives `hold`, kept by watchHold after every frame of the game, as a reading may come many frames after what it tells of.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
@@ -48,7 +48,7 @@ export class Pilot {
   where(s = this.s) { return `at ${s.p.toArray().map(Math.round)}, ${Math.round(s.speed)} m/s, ${Math.round(s.agl)} m up, notice "${s.notice}", ${s.targets.filter((t) => t.hp < t.max || t.destroyed).map((t) => `${t.name} ${t.hp}`)}`; }
 
   async takeOff() {
-    let s = await this.look(); this.check('it starts parked', s.ground && s.speed < 2 && s.bombs === 4 && s.rounds === 150 && s.missiles === 2, s);
+    let s = await this.look(); this.check('it starts parked', s.ground && s.speed < 2 && s.bombs === 6 && s.rounds === 150 && s.missiles === 2, s);
     const line = (s) => new THREE.Vector3(RUNWAY, s.p.y, s.p.z - 900).sub(s.p);
     await this.until((s) => s.ias > 74, line, 'the take-off roll', { power: 1.12, low: true }); const climb = (s) => up(line(s), 11);
     await this.until((s) => !s.ground && s.agl > 45, climb, 'the take-off', { power: 1.12, low: true }); await this.c.picture('climb');
@@ -75,7 +75,7 @@ export class Pilot {
   async gun(name, { passes = 12, picture } = {}) {
     let passed = 0, first, fired = null, spent = false, drawn = 0, asked = 0, last = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
     for (let k = 0; k < passes; k++) {
-      await this.lineUp(at, { far: at().air ? 2300 : this.phone ? 3800 : 2700, high: at().air ? 160 : 420, speed: 200 }); first ??= at().hp; const lean = new THREE.Vector3(), reach = at().ship ? 1500 : at().air ? 900 : 1150, near = at().ship ? 520 : at().air ? 240 : 380;
+      await this.lineUp(at, { far: at().air ? (this.phone ? 3900 : 2300) : this.phone ? 3800 : 2700, high: at().air ? 160 : 420, speed: 200 }); first ??= at().hp; const lean = new THREE.Vector3(), reach = at().ship ? 1500 : at().air ? 900 : 1150, near = at().ship ? 520 : at().air ? 240 : 380;
       await this.until((s) => at().destroyed || s.p.distanceTo(at().p) < Math.min(reach * .8, near + s.speed * early(this.late)) || s.agl < 70 + Math.max(0, -s.v.y) * early(this.late), (s) => {
         const { off, miss, way } = this.shotAt(s, at()); if (off.length() < .06) lean.addScaledVector(off, .09).clampLength(0, .05); way.add(lean); const open = s.p.distanceTo(at().p) < reach && miss < (at().ship ? 16 : 7) && s.rounds > 0; if (this.pull) asked += s.time - last; last = s.time; this.pull = open; if (open) fired ??= s.rounds; spent ||= s.rounds < fired; return way;
       }, `the gun run on ${name}`, { speed: 185, low: true, seconds: 40 }).catch(async (e) => { this.pull = false; await this.c.trigger(false); throw e; });
@@ -87,20 +87,23 @@ export class Pilot {
     await this.c.picture(picture || `gun-${name}`); await this.until((s) => s.agl > 350 || s.v.y > 25, (s) => up(s.v, 18), 'climbing away', { speed: 260, low: true });
   }
 
-  // Dropped with the laser on the target; `keep` seconds after it strikes the weapon view is let go, or never.
+  // Released with the target marked; `keep` seconds after it strikes the weapon view is let go, or never.
   async bomb(name, { keep = null, picture } = {}) {
     await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
-    await this.lineUp(at, { far: 5200, high: 760, speed: 220 }); const level = (s) => { const d = flat(at().p.clone().sub(s.p)); d.y = clamp((at().p.y + 760 - s.p.y) / 900, -.12, .12); return d; }, falls = (s) => { const h = s.p.y - at().p.y; return s.speed * (s.v.y + Math.sqrt(s.v.y ** 2 + 2 * G * h)) / G; };
-    // The laser takes whatever on the ground is nearest the aim, so the aim is put right on the target first.
-    const point = async () => { for (let k = 0; k < 4; k++) { await this.fly((s) => at().p.clone().sub(s.p), { speed: 220, low: true }); await this.c.tick(); } await this.look(); };
-    if (!this.phone) { for (let k = 0; k < 6 && !this.s.laser; k++) { await this.until((s) => across(s.p, at().p) < 4700 - k * 150, level, 'closing', { speed: 220 }); await point(); await this.c.press('laser'); await this.c.tick(); await this.look(); } this.check(`the laser goes on for ${name}`, this.s.laser && (name === 'ship') === this.s.laser.includes('COASTER'), { laser: this.s.laser, notice: this.s.notice }); }
-    const s = await this.until((s) => across(s.p, at().p) < falls(s) * .97, level, 'the bomb run', { speed: 220 }); const bombs = s.bombs; if (this.phone) await point(); await this.c.press('bomb');
-    await this.watch(`Paveway on ${name}`, { keep, picture: picture || `paveway-${name}`, gone: (s) => s.bombs === bombs - 1, drawn: (d) => d.bombs, hit: (w) => (name === 'ship' ? w.struck?.includes('COASTER') : w.struck?.startsWith('TARGET')) && w.destroyed });
+    await this.lineUp(at, { far: 5200, high: 760, speed: 220 });
+    const aim = s => at().p.clone().sub(s.p);
+    await this.until(s => across(s.p, at().p) < 3800, aim, 'closing', { speed: 220, low: true });
+    for (let i=0; i<4; i++) { await this.fly(aim, { speed: 220, low: true }); await this.c.tick(); }
+    if (!this.phone) { await this.c.press('target'); await this.c.tick(); }
+    await this.look();
+    this.check('a matching target is marked before release', name === 'ship' ? this.s.next?.includes('COASTER') : this.s.next?.startsWith('TARGET'), this.s.next);
+    const bombs = this.s.bombs; await this.c.press('bomb');
+    await this.watch(`Brimstone on ${name}`, { keep, picture: picture || `brimstone-${name}`, gone: (s) => s.bombs === bombs - 1, drawn: (d) => d.bombs, hit: (w) => (name === 'ship' ? w.struck?.includes('COASTER') : w.struck?.startsWith('TARGET')) && w.destroyed });
   }
-  // With nothing for the laser ahead of it: flying away from the range, a bomb falls where it likes.
+  // With everything behind, the press must be refused.
   async miss() {
     await this.look(); const middle = new THREE.Vector3(-900, 0, -4200), away = (s) => { const d = flat(s.p.clone().sub(middle)); d.y = clamp((900 - s.p.y) / 900, -.2, .25); return d; }; await this.until((s) => across(s.p, middle) > 3500 && s.p.y > 500 && flat(s.v).dot(flat(s.p.clone().sub(middle))) > .95, away, 'flying off to miss', { speed: 240 });
-    if (!this.phone && this.s.laser) await this.c.press('laser'); const bombs = this.s.bombs; await this.c.press('bomb'); await this.watch('a bomb that misses', { picture: 'miss', gone: (s) => s.bombs === bombs - 1, drawn: (d) => d.bombs, seconds: 1, hit: (w) => w.struck === null });
+    const bombs = this.s.bombs; await this.c.press('bomb'); await this.c.tick(); await this.look(); this.check('a refused press keeps the store', this.s.bombs === bombs && !!this.s.notice, this.s.notice);
   }
 
   async missile(name, { kills = true, picture, keep = null } = {}) {
@@ -110,6 +113,7 @@ export class Pilot {
     // Down to near its height first, no steeper than one in three: a dive on to something low at this speed ends in the sea.
     await this.until((s) => s.p.y - at().p.y < 450, (s) => { const d = flat(s.v); d.y = -.3; return d; }, `coming down to ${name}`, { speed: 230 });
     // A lean on a phone is a level turn, which at full speed is too wide to come round on to something that circles: slower, then.
+    if (this.phone && name === 'HIND') await this.lineUp(at, { far: 3900, high: 160, speed: 200 });
     if (!this.s.seeker.on) { await this.c.press('seeker'); await this.c.tick(); } const chase = (s) => { const t = at(), d = t.p.distanceTo(s.p), w = t.p.clone().addScaledVector(t.v, clamp(d / 700, 0, 5)).sub(s.p); return w; };
     for (let k = 0; ; k++) {
       await this.until((s) => { const d = s.p.distanceTo(at().p); return s.seeker.locked && s.seeker.target.includes(name) && d < 2300 && d > 700 && s.nose.dot(at().p.clone().sub(s.p).normalize()) > .95; }, chase, `a lock on ${name}`, { speed: this.phone ? 200 : 300, seconds: 150 });

@@ -9,6 +9,7 @@ import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
 import { SPECS, specOf } from './airframes.js';
 import { inject } from './loader.js';
+import { storeMesh, tripleRacks } from './brimstone.js';
 import { WyvernModel } from './wyvern.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -200,14 +201,9 @@ export class Aircraft {
   }
 
   buildStores() {
-    if (!this.library.has('bomb')) return;
-    for (const [x, y, z] of PYLONS) {
-      const bomb = this.library.asset('bomb');
-      bomb.position.set(x, y, z);
-      bomb.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      this.root.add(bomb);
-      this.stores.push(bomb);
-    }
+    this.storePaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 });
+    this.stores = tripleRacks(this.root, PYLONS, this.storePaint);
+    for (const seat of this.stores) seat.add(storeMesh('near', this.storePaint));
     this.addPart('jet_detail');
     this.addPart('jet_pylons');
     this.missileStores=[];

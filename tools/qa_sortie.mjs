@@ -24,7 +24,7 @@ function snapshot(r) {
   }
   return {
     p: a(f.position), v: a(f.velocity), nose: a(f.basis().forward), ias: f.ias, throttle: f.throttle, ground: f.onGround, landed: f.landed, crashed: f.crashed, reason: f.crashReason, gear: f.gear, gearAt: f.gearPosition,
-    rounds: f.rounds, bombs: f.bombs, missiles: E.remaining, laser: E.laser.active ? E.laser.target?.name : null, seeker: { on: E.seeker.enabled, locked: E.seeker.locked, target: E.seeker.target?.name || '' }, notice: E.noticeTime > 0 ? E.notice : '', time: E.elapsed,
+    rounds: f.rounds, bombs: f.bombs, missiles: E.remaining, next: E.next?.name, seeker: { on: E.seeker.enabled, locked: E.seeker.locked, target: E.seeker.target?.name || '' }, notice: E.noticeTime > 0 ? E.notice : '', time: E.elapsed,
     paused: !!r.paused, following: !!r.followingMunition, weapon: w ? { age: w.age, gone: !!w.expired, ...(w.strike ? { struck: w.strike.target?.name ?? null, destroyed: !!w.strike.target?.destroyed } : {}) } : null,
     targets: [...E.airTargets, ...e.targets].map((t, id) => ({ id, name: t.name, air: id < air, ship: !!t.ship, p: a(t.position), v: t.velocity ? a(t.velocity) : [0, 0, 0], hp: t.hp, max: t.maxHp, destroyed: t.destroyed })), drawn,
   };
@@ -41,11 +41,11 @@ async function play(cockpit, page = null) {
     try { await go(); } catch (error) { check(name, false, String(error.message || error)); await cockpit.picture(`failed-${name}`); if ((await pilot.look()).crashed) throw new Error('lost before its time'); }
   };
   await part('take-off', () => pilot.takeOff());
-  await part('vehicle', () => pilot.bomb('vehicle', { picture: 'paveway-vehicle' }));
+  await part('vehicle', () => pilot.bomb('vehicle', { picture: 'brimstone-vehicle' }));
   await part('strafe-ship', () => pilot.gun('ship'));
   await part('strafe-vehicle', () => pilot.gun('vehicle'));
   await part('strafe-hind', () => pilot.gun('HIND'));
-  await part('ship', () => pilot.bomb('ship', { keep: 1.2, picture: 'paveway-ship' }));
+  await part('ship', () => pilot.bomb('ship', { keep: 1.2, picture: 'brimstone-ship' }));
   await part('miss', () => pilot.miss());
   await part('mig', () => pilot.missile('MIG', { picture: 'missile-mig' }));
   await part('hurt-bear', () => pilot.missile('BEAR', { kills: false, picture: 'missile-bear-hurt' }));

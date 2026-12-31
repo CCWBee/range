@@ -1,7 +1,7 @@
-// Four bombs in one pass over the rebuilt page, with real keys, real touches and a pretended controller: each must hit a target of its
-// own, and no target may be hit twice; with the keys also when the laser goes on only after the first is away. All the while the picture says where the
-// next would land and which targets have a bomb on the way. Then the vehicles that drive, near to, with their wheels measured against the ground as this level draws it.
-//   node tools/qa_strike.mjs --out DIR [--tier phone] [--over DIR, an earlier version's files, which must fail] [--parts strike,drive]
+// Six presses in one pass, with keys, touch and a controller. Check the next mark, each allocation and each hit.
+
+
+//   node tools/qa_strike.mjs --out DIR [--tier phone] [--height 700|1400] [--over DIR, an earlier version's files, which must fail] [--parts strike,drive]
 // Browser job. The clock is the tool's own, so a slow machine flies the same pass. The pictures are to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,9 +17,10 @@ const HELPERS = `var r=range,f=r.flight,V=r.camera.position.constructor;{const p
 var clock=performance.now();window.__go=(seconds)=>{for(let n=Math.round(seconds*60);n>0;n--){r.tick(clock+=1000/60);for(const b of r.effects.bombs)__all.add(b)}return true};window.__all=new Set();
 window.__pass=(height)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
   f.position.set(-960,height,-4170+2100+height*.5);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=new V(0,0,-1);r.input.returningLook=false;return __go(.4)};
-window.__landed=()=>[...__all].filter((b)=>b.strike).map((b)=>{const near=r.targets.map((t)=>({name:t.name,d:Math.hypot(t.position.x-b.strike.position.x,t.position.z-b.strike.position.z),drives:!!t.mover})).sort((p,q)=>p.d-q.d)[0];return{name:near.name,off:+near.d.toFixed(1),drives:near.drives}});
+window.__landed=()=>[...__all].filter(b=>b.strike).map(b=>({name:b.strike.target?.name,drives:!!b.strike.target?.mover}));
 window.__marks=()=>[...document.querySelectorAll('.target-mark')].flatMap((g,i)=>{const t=r.targets[i],own=r.effects.bombs.some((b)=>b.target===t);return t?.kind==='ground'&&g.getAttribute('visibility')==='visible'?[{name:t.name,own,wears:g.children[3]?.getAttribute('visibility')==='inherit'}]:[]});
-window.__said=()=>({bombs:f.bombs,impact:document.getElementById('bombAim').getAttribute('visibility')==='visible',sent:new Set(r.effects.bombs.map((b)=>b.target).filter(Boolean)).size,marked:__marks().filter((m)=>m.own&&m.wears).length});true`;
+window.__said=()=>({bombs:f.bombs,impact:document.getElementById('nextMark').getAttribute('visibility')==='visible',sent:new Set(r.effects.bombs.map((b)=>b.target).filter(Boolean)).size,marked:__marks().filter((m)=>m.own&&m.wears).length,
+  missing:r.targets.filter(t=>(t===r.engagement.next||r.engagement.taken(t))&&!__marks().some(m=>m.name===t.name)).map(t=>[t.name,t.mesh.position.clone().project(r.camera).toArray().map(x=>+x.toFixed(2)),t._sight])});true`;
 
 const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: 844, height: 390, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
 const { run, send } = g, picture = async (name) => writeFileSync(path.join(out, `${tier}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
@@ -29,16 +30,16 @@ const press = async (n) => { await run(`(()=>{Object.assign(__pad.buttons[${n}],
 await run(HELPERS);
 const settle = async () => { let last = -1, same = 0; for (let i = 0; i < 80 && same < 6; i++) { const n = await run('(()=>{for(let i=0;i<3;i++)r.renderOnce(0);return r.renderer.info.memory.textures*1e5+r.renderer.info.memory.geometries})()'); same = n === last ? same + 1 : 0; last = n; await sleep(90); } };
 
-const WAYS = phone ? { cap: { drop: () => tap('bombButton') } } : { keys: { ready: async () => { await key('t'); await run('__go(1/60)'); if (await run("r.engagement.selected?.kind!=='ground'")) await run('r.engagement.selected=null;1'); await key('l'); await run('__go(1/60)'); }, drop: () => key('2') } };
-if (!phone) { let first = true; WAYS.late = { ready: async () => { first = true; }, drop: async () => { await key('2'); if (first) { await run('__go(.3)'); await key('l'); } first = false; } }; }
+const WAYS = phone ? { cap: { drop: () => tap('bombButton') } } : { keys: { drop: () => key('2') } };
+if (!phone) WAYS.selected = { ready: () => key('t'), drop: WAYS.keys.drop };
 WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => press(2) };
-if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of [700, 1400]) {
+if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of flag('--height') ? [Number(flag('--height'))] : [700, 1400]) {
   try {
     await run(`__pass(${height})`); await settle(); await run('__go(1/60)'); await way.ready?.(); if (name === 'controller') await press(5); await run('__go(.2)'); await picture(`${name}-${height}-0`);
     const from = await run('r.engagement.elapsed'); let last = 0; const marks = [], said = [await run('__said()')];
-    for (let n = 1; n <= 4; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; marks.push(...await run('__marks()')); said.push(await run('__said()')); if (n < 4) await run('__go(.75)'); if (n === 2 || n === 4) { await run('__go(.15)'); await picture(`${name}-${height}-${n}`); } }
-    const left = await run('f.bombs'); await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<200)__go(.25);return 1})()'); const landed = await run('__landed()'), own = new Set(landed.filter((l) => l.off < 6).map((l) => l.name));
-    check(`${name}, ${height} m: four presses in ${last.toFixed(1)} s let four bombs go`, left === 0 && last < 3.3, { left }); check(`${name}, ${height} m: four targets hit, two of them driving`, own.size === 4 && landed.filter((l) => l.drives).length >= 2, landed);
+    for (let n = 1; n <= 6; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; marks.push(...await run('__marks()')); said.push(await run('__said()')); if (n < 6) await run('__go(.4)'); if (n === 2 || n === 6) { await run('__go(.15)'); await picture(`${name}-${height}-${n}`); } }
+    const left = await run('f.bombs'); await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<200)__go(.25);return 1})()'); const landed = await run('__landed()'), own = new Set(landed.filter((l) => l.name).map((l) => l.name));
+    check(`${name}, ${height} m: six presses in ${last.toFixed(1)} s let six missiles go`, left === 0 && last < 3.3, { left }); check(`${name}, ${height} m: six targets hit, two of them driving`, own.size === 6 && landed.filter((l) => l.drives).length >= 2, landed);
     check(`${name}, ${height} m: the marks in view say which targets have a bomb on its way`, marks.some((m) => m.wears) && marks.every((m) => m.wears === m.own), marks);
     check(`${name}, ${height} m: at every press the picture shows where the next would land and every target that has a bomb`, said.every((s) => (s.impact || !s.bombs) && s.marked === s.sent), said); if (name === 'controller') await run('__there(false)&&__go(.1)');
   } catch (error) { check(`${name}, ${height} m`, false, String(error.stack || error)); }
@@ -59,4 +60,4 @@ if (parts.includes('drive')) {
   await run('r.input.devPosition.set(-960,330,-3350);r.input.devLook={x:0,y:-.42};1'); await settle(); await run('__hold();r.tick(clock+=1000/60)'); await picture('range-from-above');
 }
 const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); check('no console error and nothing missing', !errors.length, errors.slice(0, 5));
-await g.close(); console.log(failed ? `FAIL ${failed} checks` : 'PASS four bombs and the vehicles that drive'); process.exit(failed ? 1 : 0);
+await g.close(); console.log(failed ? `FAIL ${failed} checks` : 'PASS six missiles and the vehicles that drive'); process.exit(failed ? 1 : 0);

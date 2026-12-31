@@ -44,10 +44,13 @@ assert(fight instanceof Fight); assert(effects.targets.length >= 6 && engagement
 flight.position.set(0, 900, -2500); flight.velocity.set(0, 0, -180); flight.attitude.identity(); flight.gear = false; flight.gearPosition = 0; flight.onGround = flight.grounded = false; flight.airborneTime = 30; flight.throttle = flight.spool = .8;
 aircraft.update(0, flight); const near = (p, m) => p.distanceTo(new THREE.Vector3(...m).applyQuaternion(flight.attitude).add(flight.position)) < 1e-6;
 const world = { flight, instructor, engagement, effects, aim: { active: false, direction: new THREE.Vector3(0, 0, -1) }, commands: () => ({}), firing: () => false };
-sim.advance(.1, world); aircraft.update(0, flight); assert(effects.dropBomb(flight, aircraft)); assert(near(effects.bombs[0].position, MOUNTS.bombs[0]), 'the bomb starts where it hung'); assert(!jet.stores[0].visible && jet.stores[1].visible);
+sim.advance(.1, world); aircraft.update(0, flight); const seat = jet.stores[0].getWorldPosition(new THREE.Vector3());
+assert(near(seat, new THREE.Vector3(...MOUNTS.bombs[0]).add(jet.stores[0].position).toArray()));
+assert(effects.dropBomb(flight, aircraft)); const away = effects.bombs[0];
+assert(away.position.distanceTo(seat)<1e-6, 'the missile starts where it hung'); assert(!jet.stores[0].visible && jet.stores[1].visible);
 assert(near(aircraft.releaseMissile(1), MOUNTS.missiles[1])); assert(!jet.rails[1].visible && jet.rails[0].visible);
 let struck = 0; for (let i = 0; i < 60 * 40 && !struck; i++) { sim.advance(1 / 60, world); sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs); fight.frame({ stepped: true, lag: 0, hitFlash: 0 }); fight.update({ flight, camera: null, dt: 1 / 60, clock: i / 60 }); sim.restore(flight); if (!effects.bombs.length) struck = i / 60; }
-assert(struck > 5, 'the bomb falls and goes off'); assert(effects.world.blastImpulse.value.w > 0); aircraft.resetStores(); aircraft.resetMissiles(); assert(jet.stores.every((s) => s.visible) && jet.rails.every((s) => s.visible));
+assert(struck > 0 && away.strike?.target === away.target && away.target.destroyed, 'the released missile hits its marked target'); assert(effects.world.blastImpulse.value.w > 0); aircraft.resetStores(); aircraft.resetMissiles(); assert(jet.stores.every((s) => s.visible) && jet.rails.every((s) => s.visible));
 assert.equal(aircraft.setType('wyvern'), false); assert.equal(aircraft.setType('typhoon'), true); pass('a sortie runs over the rebuilt aircraft', { struck: +struck.toFixed(1), aircraft: calls });
 
 { // Flying and turning keep the history of the picture; a view that changes over, however near, drops it.

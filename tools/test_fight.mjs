@@ -30,6 +30,30 @@ async function world(phone = false) {
 }
 const seen = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }, count = (w) => ({ smoke: w.fight.smoke.geometry.instanceCount, flames: w.fight.flames.geometry.instanceCount, glints: w.fight.glints.geometry.instanceCount });
 const finite = (w) => { for (const d of [w.fight.smoke, w.fight.flames, w.fight.glints]) for (const a of Object.values(d.at)) for (let i = 0; i < d.geometry.instanceCount * 4; i++) assert(Number.isFinite(a.array[i])); };
+for (const phone of [false, true]) {
+  const w = await world(phone), { flight, aircraft, effects, fight, picture: { jet } } = w;
+  flight.position.set(-960,700,-1170); w.frame();
+  assert.equal(jet.stores.length,6);
+  assert.equal(new Set(jet.stores.map(s=>s.parent)).size,2);
+  assert.equal(new Set(jet.stores.map(s=>s.getWorldPosition(V3()).toArray().join())).size,6);
+  for (const level of Object.keys(jet.levels)) {
+    jet.show(level);
+    for (const seat of jet.stores) assert.equal(seat.children.filter(seen).length,1);
+  }
+  for (let i=0;i<6;i++) {
+    assert(effects.dropBomb(flight,aircraft));
+    assert.equal(jet.stores.filter(seen).length,5-i);
+  }
+  assert.equal(new Set(effects.bombs.map(b=>b.target)).size,6);
+  w.frame(); assert.equal(fight.bodies.bombs.filter(seen).length,6);
+  assert(effects.bombs.every(b=>!b.burning && !fight.trails.has(b)));
+  w.run(.6); finite(w);
+  assert(effects.bombs.every(b=>b.burning && fight.trails.has(b)));
+  effects.reload.bombs=24.99; w.frame();
+  assert.equal(jet.stores.filter(seen).length,6);
+  fight.reset(); assert.equal(fight.trails.size,0); assert(!fight.bodies.bombs.some(seen));
+  pass('six separate stores, smoke after ignition and a clean reload',{phone});
+}
 
 for (const phone of [false, true]) {
   const w = await world(phone), { fight, engagement, effects, flight } = w, objects = () => { let n = 0; for (const s of [w.picture.scene, w.picture.aloft, w.picture.points]) s.traverse((o) => { if (o.isMesh) n++; }); return n; };
@@ -59,8 +83,8 @@ for (const phone of [false, true]) {
   { const s = fight.smoke, soil = (l) => l.filter((q) => q.p.name === 'thrown earth' || q.p.name === 'hanging dust').length; s.clear(); s.burst('soil', V3(0, 50, 0)); const thrown = soil(s.live), filler = { ...s.info.blasts.soil.parts.at(-1), name: 'filler', life: [.5, .5] }; s.step(.2);
     while (s.live.length < s.most * 1.25) s.puff(filler, V3(0, 50, 0)); s.step(.3); for (let i = 0; i < 40; i++) s.puff(filler, V3(0, 50, 0)); assert(thrown > 10 && s.live.length >= s.most * 1.25 && soil(s.live) === thrown, `a fresh burst keeps its dust when the smoke is full: ${soil(s.live)} of ${thrown}`); s.clear(); }
   // On the ground and at sea.
-  const pad = effects.targets.find((t) => !t.ship), ship = effects.targets.find((t) => t.ship); w.look = pad; effects.detonate('paveway', pad.position.clone(), pad); w.run(2); const stand = fight.bodies.stands.find((s) => s.target === pad); assert(!seen(stand.whole) && seen(stand.wreck)); assert(count(w).flames >= 4 && fight.bodies.shards.some(seen)); assert(fight.smoke.live.some((s) => s.p.name === 'thrown earth' || s.p.name === 'hanging dust'));
-  fight.smoke.clear(); w.look = ship; effects.detonate('paveway', ship.position.clone().add(V3(60, 0, 0)).setY(SEA)); w.frame(); w.run(.2); assert(fight.smoke.live.some((s) => s.p.name === 'column'), 'water goes up'); effects.damage(ship, 99, ship.position); w.run(2); assert(seen(fight.bodies.stands.find((s) => s.target === ship).whole)); assert(count(w).flames >= 3);
+  const pad = effects.targets.find((t) => !t.ship), ship = effects.targets.find((t) => t.ship); w.look = pad; effects.detonate('brimstone', pad.position.clone(), pad); w.run(2); const stand = fight.bodies.stands.find((s) => s.target === pad); assert(!seen(stand.whole) && seen(stand.wreck)); assert(count(w).flames >= 4 && fight.bodies.shards.some(seen)); assert(fight.smoke.live.some((s) => s.p.name === 'thrown earth' || s.p.name === 'hanging dust'));
+  fight.smoke.clear(); w.look = ship; effects.detonate('brimstone', ship.position.clone().add(V3(60, 0, 0)).setY(SEA)); w.frame(); w.run(.2); assert(fight.smoke.live.some((s) => s.p.name === 'column'), 'water goes up'); effects.damage(ship, 99, ship.position); w.run(2); assert(seen(fight.bodies.stands.find((s) => s.target === ship).whole)); assert(count(w).flames >= 3);
   assert.equal(objects(), made, 'nothing is made once the game runs'); const u = new Set(); w.picture.scene.traverse((o) => { if (o.isMesh && !o.material.depthWrite) u.add(o); }); assert(![...u].some((m) => w.followed.has(m)), 'a disc of blades is not followed as if it were solid');
   fight.reset(); effects.reset(); engagement.reset(); w.look = flight; flight.position.set(0, 1500, 4000); w.frame(); const c = count(w); assert(c.smoke === 0 && c.flames === 0, `a new sortie is clean: ${JSON.stringify(c)}`); fight.off = true; w.frame(); assert(![fight.smoke, fight.flames, fight.glints].some((d) => d.mesh.visible)); assert(!w.picture.scene.children.some((o) => /mig|mi24|target|ship/.test(o.name) && o.visible));
   pass(`${phone ? 'phone' : 'desktop'}: gun, missile, bomb, three kills, a vehicle and the ship are drawn, and a new sortie is clean`, { meshes: made });

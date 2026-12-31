@@ -136,7 +136,7 @@ async function controls(g, s, name, hold) {
   const state = () => g.run("({rounds:range.flight.rounds,bombs:range.flight.bombs,seeker:!!range.engagement.seeker.enabled,sound:document.getElementById('soundTouch').textContent,frame:!!range.touch.frame})");
   const was = await state(); const [gl, gt, gr, gb] = await picOf(g, 'gunButton'); await finger(g, 'touchStart', (gl + gr) / 2, (gt + gb) / 2); await sleep(600); await finger(g, 'touchEnd');
   await tap(g, 'bombButton'); await sleep(500); await tap(g, 'seekerButton'); await sleep(500); const armed = await state();
-  check(`${name}: GUN fires, PAVEWAY drops and SEEKER turns on`, armed.rounds < was.rounds && armed.bombs < was.bombs && armed.seeker !== was.seeker, { was, armed });
+  check(`${name}: GUN fires, BRIMSTONE launches and SEEKER turns on`, armed.rounds < was.rounds && armed.bombs < was.bombs && armed.seeker !== was.seeker, { was, armed });
   await tap(g, 'soundTouch'); await sleep(300); const muted = (await state()).sound; await tap(g, 'soundTouch'); await sleep(300);
   check(`${name}: MUTE answers both ways`, was.sound === 'MUTE' && muted === 'UNMUTE' && (await state()).sound === 'MUTE', { muted });
   await tap(g, 'recentre'); await sleep(300); const dropped = !(await state()).frame; await tilt(g, hold);

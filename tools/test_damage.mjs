@@ -1,5 +1,5 @@
 // One damage model for every store. Run: node tools/test_damage.mjs (chained from test_flight.mjs).
-// Rounds, rockets, missiles, Paveways, torpedoes and falling wrecks all take hit points through the
+// Rounds, rockets, missiles, Brimstones, torpedoes and falling wrecks all take hit points through the
 // same call, on targets in the air, on the ground and at sea, so the bar over a target means the same
 // whatever was fired at it.
 import assert from 'node:assert/strict';
@@ -36,7 +36,7 @@ function rocketAt(w, target, offset = 0) {
 {
   // Direct hits: the number it takes is hit points over damage, for every store on every target.
   const report = {};
-  for (const store of ['round', 'rocket', 'missile', 'paveway', 'torpedo']) {
+  for (const store of ['round', 'rocket', 'missile', 'brimstone', 'torpedo']) {
     report[store] = {};
     for (const name of ['mig', 'bear', 'hind', 'pad', 'ship']) {
       const w = world(), target = w.targets[name];
@@ -86,10 +86,10 @@ function rocketAt(w, target, offset = 0) {
     w.effects.detonate(store, target.position.clone().add(V3(offset, 0, 0)));
     return target.maxHp - target.hp;
   };
-  assert.equal(near('paveway', 'pad', 34), 3, 'a Paveway 34 m from a range vehicle destroys it');
+  assert.equal(near('brimstone', 'pad', 8), 3, 'a Brimstone 8 m from a range vehicle destroys it');
   assert(near('rocket', 'pad', 15) > 0 && near('rocket', 'pad', 15) < 3, 'a rocket 15 m off damages it');
   assert.equal(near('rocket', 'pad', 25), 0, 'and 25 m off does nothing');
-  assert(near('paveway', 'mig', 20) > 0, 'a blast reaches an aircraft as it reaches a vehicle');
+  assert(near('brimstone', 'mig', 10) > 0, 'a blast reaches an aircraft as it reaches a vehicle');
   assert(targetRadius({ ship: true }) > targetRadius({ kind: 'air' }));
   // Two near misses add up.
   const w = world(), { pad } = w.targets, beside = pad.position.clone().add(V3(14, 0, 0));
@@ -170,7 +170,7 @@ function rocketAt(w, target, offset = 0) {
   }
   // Fire near the ground stands on it: pieces lying there, a burning vehicle, and the flash of the strike itself.
   const low = world(); low.effects.library = { has: (n) => n === 'debris' || n === 'wreck', asset: () => new THREE.Group() };
-  const pad = low.targets.pad; low.effects.detonate('paveway', pad.position.clone(), pad);
+  const pad = low.targets.pad; low.effects.detonate('brimstone', pad.position.clone(), pad);
   const cut = (p) => (groundHeight(p.position.x, p.position.z) - p.position.y) / p.size;
   assert(low.effects.rocketGlow.live.every((p) => cut(p) < -.4), 'the flash clears the ground');
   assert(low.effects.debris.some((p) => p.burn > 0), 'pieces are burning');

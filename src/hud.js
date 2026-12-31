@@ -451,18 +451,28 @@ export class Hud {
     held.sort((a, b) => a.p.x - b.p.x);
     let shift = 0;
     for (let i = 0; i < held.length; i++) { const { p } = held[i], x = i ? Math.max(p.x, held[i - 1].p.x + APART) : p.x; shift += x - p.x; p.x = x; }
-    for (const { g, p } of held) { p.x -= shift / held.length; this.place(g, p, !this.covered(p, 9, 9, 9)); }
+    // Keep edge cues clear of the touch controls, including the last one in a ripple.
+    const middle = stage.width / 2;
+    for (let i = 0; i < held.length; i++) {
+      const { g, p } = held[i];
+      p.x = clamp(p.x - shift / held.length, 26, stage.width - 26);
+      const step = p.x < middle ? APART : -APART;
+      while (Math.abs(p.x - middle) > APART && (this.covered(p, 9, 9, 9) ||
+        (i && Math.abs(held[i-1].p.x - p.x) < APART - .01))) p.x += step;
+      this.place(g, p, !this.covered(p, 9, 9, 9));
+    }
     held.length = 0;
   }
 
-  // Where a place ahead that lies below the picture is marked: on the lower edge, on the line to it from the middle. Null for one
-  // that is behind, or off to the side.
+  // Follow the line from the centre to the lower or side edge. Never show a cue behind the camera.
   under(worldPoint, camera, out) {
     camera.updateWorldMatrix(true, false);
     const { x, y, z } = this.scratch.copy(worldPoint).project(camera), middle = stage.height / 2, down = -y * middle, line = this.edge - middle;
-    if (!(z <= 1 && z >= -1 && down > line)) return null;
-    out.x = stage.width / 2 * (1 + x * line / down); out.y = this.edge;
-    return out.x > 25 && out.x < stage.width - 25 ? out : null;
+    if (!(z <= 1 && z >= -1 && (down > line || Math.abs(x) > 1))) return null;
+    const scale = Math.max(down / line, Math.abs(x));
+    out.x = clamp(stage.width / 2 * (1 + x / scale), 26, stage.width - 26);
+    out.y = middle + down / scale;
+    return out;
   }
 
   // The key U beside the readout of the weapon a hold would follow: the last one released while it flies, and the one

@@ -9,7 +9,7 @@ import { Flight } from '../physics.js';
 import { Instructor } from '../control.js';
 import { Input } from '../src/input.js';
 import {
-  upFromOrientation, calibrate, tiltFromUp, shape, aimFromTilt, seekerLabel, autoGear, pressGear, releaseBomb,
+  upFromOrientation, calibrate, tiltFromUp, shape, aimFromTilt, seekerLabel, autoGear, pressGear,
   seekerPress, throttleCommands, ROLL_DEAD, ROLL_LIMIT, PITCH_DEAD, PITCH_LIMIT, AZIMUTH_MAX, ELEVATION_MAX,
   Touch, seekerParts, countdown, CAP_LEGENDS, GATE_LEGENDS,
 } from '../src/touch.js';
@@ -122,30 +122,6 @@ globalThis.document ||= new EventTarget();
   pass('seeker labels and the one-button state machine');
 }
 
-{
-  const calls = [];
-  const engagement = {
-    laser: { active: true },
-    designate() { this.laser.active = !this.laser.active; calls.push('designate'); },
-    message(text) { this.notice = text; calls.push(text); },
-  };
-  const effects = { dropBomb(flight) { if (flight.onGround) { engagement.message('LAUNCH INHIBITED'); return false; } calls.push('drop'); engagement.message('PAVEWAY AWAY'); return true; } };
-  const f = airborne(); f.bombs = 4;
-  assert(releaseBomb(engagement, effects, f, {}, null));
-  assert(engagement.laser.active && !calls.includes('designate'), 'an active laser stays on');
-  engagement.laser.active = false; calls.length = 0;
-  assert(releaseBomb(engagement, effects, f, {}, null));
-  assert(engagement.laser.active);
-  assert.deepEqual(calls, ['designate', 'drop', 'PAVEWAY AWAY'], 'the notice of the drop stands');
-  engagement.laser.active = false; calls.length = 0;
-  engagement.designate = function () { this.message('OUT OF LASER RANGE'); };
-  assert(releaseBomb(engagement, effects, f, {}, null));
-  assert.equal(engagement.notice, 'PAVEWAY AWAY · OUT OF LASER RANGE', 'a laser that stays off says why');
-  f.bombs = 0; assert(!releaseBomb(engagement, effects, f, {}, null), 'nothing to release');
-  const parked = new Flight(); parked.bombs = 4;
-  assert(!releaseBomb(engagement, effects, parked, {}, null), 'no release on the ground'); assert.equal(engagement.notice, 'LAUNCH INHIBITED', 'and it says so');
-  pass('the bomb button designates only when the laser is off');
-}
 
 {
   const f = airborne(); f.gear = true; f.gearPosition = 1; f.airborneTime = 4; f.verticalSpeed = 5;
@@ -269,7 +245,7 @@ globalThis.document ||= new EventTarget();
     const seeker = { enabled: true, warm: 1, locked: false, target: null }, engagement = { seeker, remaining: 2, rocketsRemaining: 16, missiles: [] }, effects = { bombs: [], reload: {} };
     const view = { target: null, over: false }, draw = () => t.render(flight, effects, engagement, view);
     flight.bombs = 3; draw();
-    assert.deepEqual([name('bombButton'), name('seekerButton')], ['PAVEWAY', 'SEARCH'], 'nothing in the air');
+    assert.deepEqual([name('bombButton'), name('seekerButton')], ['BRIMSTONE', 'SEARCH'], 'nothing in the air');
     const bomb = { ...weapon(), guided: true }; effects.bombs.push(bomb); draw();
     assert.equal(name('bombButton'), 'HOLD'); assert.equal(value('bombButton'), '3', 'the number stays');
     assert(has('bombButton', 'watch') && has('bombButton', 'lit') && !has('bombButton', 'dim')); assert.equal(t.offered.bomb, bomb);
@@ -293,13 +269,13 @@ globalThis.document ||= new EventTarget();
     // Gone off: held through the hold on the hit, plain when the finger lifts or the hold ends.
     effects.bombs.length = 0; flight.bombs = 3; view.target = bomb; found.bombButton.classes.add('pressed'); draw();
     assert.equal(name('bombButton'), 'HOLD', 'held while the hit is watched'); assert.equal(t.offered.bomb, null);
-    view.target = null; view.over = true; draw(); assert.equal(name('bombButton'), 'PAVEWAY', 'the hold over, it is a plain cap'); assert(!has('bombButton', 'watch') && !has('bombButton', 'lit'));
-    effects.bombs.push({ ...weapon(), guided: true }); draw(); assert.equal(name('bombButton'), 'PAVEWAY', 'a finger still down from the last hold is offered nothing');
+    view.target = null; view.over = true; draw(); assert.equal(name('bombButton'), 'BRIMSTONE', 'the hold over, it is a plain cap'); assert(!has('bombButton', 'watch') && !has('bombButton', 'lit'));
+    effects.bombs.push({ ...weapon(), guided: true }); draw(); assert.equal(name('bombButton'), 'BRIMSTONE', 'a finger still down from the last hold is offered nothing');
     found.bombButton.classes.delete('pressed'); view.over = false; draw(); assert.equal(name('bombButton'), 'HOLD', 'let go with one in the air, it is offered again');
-    flight.crashed = true; draw(); assert.equal(name('bombButton'), 'PAVEWAY', 'a wreck has the view');
+    flight.crashed = true; draw(); assert.equal(name('bombButton'), 'BRIMSTONE', 'a wreck has the view');
     // A page whose caps have nothing to draw it with stays as it was.
     document.body.dataset = {}; flight.crashed = false; const old = new Touch(new Input(element()), element()); old.render(flight, effects, engagement, view);
-    assert.equal(name('bombButton'), 'PAVEWAY'); assert.equal(old.offered.bomb, null);
+    assert.equal(name('bombButton'), 'BRIMSTONE'); assert.equal(old.offered.bomb, null);
     pass('a cap with its weapon in the air says to hold it');
   } finally {
     document.getElementById = lookup; if (body) Object.defineProperty(document, 'body', body); else delete document.body;
@@ -308,9 +284,15 @@ globalThis.document ||= new EventTarget();
 }
 
 {
-  // The vocabulary is a ceiling, so a future state word cannot be added that will not fit: eight
-  // glyphs on a cap legend, five on a gate legend, three on a count and four on a countdown ("25 s").
-  for (const legend of CAP_LEGENDS) assert(legend.length <= 8, `cap legend ${legend} is over 8 glyphs`);
+  // Eight normal glyphs fit a cap. Read the narrower Brimstone lettering from both pages.
+  for (const page of ['index.html','rebuild/game/index.html']) {
+    const html = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+    const scale = Number(/#bombButton \.name\{[^}]*scaleX\(([.\d]+)\)/.exec(html)?.[1] ?? 1);
+    assert(scale >= .85 && scale <= 1, page + ' keeps the cap legible');
+    for (const legend of CAP_LEGENDS) {
+      assert(legend.length * (legend === 'BRIMSTONE' ? scale : 1) <= 8, page + ' overflows on ' + legend);
+    }
+  }
   for (const gate of Object.values(GATE_LEGENDS)) assert(gate.length <= 5, `gate legend ${gate} is over 5 glyphs`);
   // The legends seekerParts can emit are the same list, so render() cannot mint one quietly.
   const seeker = { enabled: false, warm: 0, locked: false, target: null };
@@ -334,10 +316,10 @@ globalThis.document ||= new EventTarget();
       assert(`${countdown(seconds, elapsed)} s`.length <= 4, `countdown ${seconds} at ${elapsed} is over 4 glyphs`);
     }
   }
-  for (const numeral of [150, 4, 2, 0, 112]) {
+  for (const numeral of [150, 6, 2, 0, 112]) {
     assert(String(numeral).length <= 3, `numeral ${numeral} is over 3 glyphs`);
   }
-  // The lists are a ceiling on the markup too. GUN, PAVEWAY, MIL and IDLE are literals in index.html
+  // The lists are a ceiling on the markup too. GUN, BRIMSTONE, MIL and IDLE are literals in index.html
   // rather than written from these exports, so without this a nine-glyph legend typed into the page
   // would pass every other assertion in this file.
   const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');

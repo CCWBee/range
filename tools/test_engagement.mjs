@@ -5,12 +5,11 @@ import { Flight, bombStep, groundHeight } from '../physics.js';
 import { Instructor } from '../control.js';
 import { Input } from '../src/input.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
-import { AAM, Engagement, heatSignature, missileStep, guidedBombStep, predictBombImpact, proximityPass, timeToHit } from '../src/engagement.js';
+import { AAM, Engagement, heatSignature, missileStep, proximityPass, timeToHit } from '../src/engagement.js';
 import { Effects } from '../src/effects.js';
 import { Hud } from '../src/hud.js';
 import { Aircraft } from '../src/aircraft.js';
 import { JERSEY } from '../src/jersey.js';
-import { releaseBomb } from '../src/touch.js';
 
 const V3=(...v)=>new THREE.Vector3(...v), dt=1/120;
 const pass=(name,data={})=>console.log('PASS',name,JSON.stringify(data));
@@ -105,22 +104,6 @@ delete globalThis.window;delete globalThis.document;
   pass('heat aspect, finite motor, interception and lock loss',{rear,front,interceptSeconds:times});
 }
 
-{
-  const report=[];
-  for(const active of [false,true])for(const step of [1/60,1/120]) {
-    const b={position:V3(-1000,600,-2600),velocity:V3(0,-2,-180),guided:true,age:0};
-    const laser={active,point:V3(-850,1,-4400)};
-    let t=0;for(;t<30;t+=step)if(guidedBombStep(b,laser,step))break;
-    const miss=b.position.distanceTo(laser.point);
-    assert(active?miss<8:miss>140,'Laser must correct a release that misses ballistically');
-    report.push({laser:active,step,missMetres:+miss.toFixed(2)});
-  }
-  const b={position:V3(0,500,0),velocity:V3(0,-2,-180),guided:true,age:2};
-  const reference={position:b.position.clone(),velocity:b.velocity.clone()};
-  for(let i=0;i<120;i++){guidedBombStep(b,{active:false,point:V3(400,0,-1000)},dt);bombStep(reference,dt);}
-  assert(b.position.distanceTo(reference.position)<1e-9,'Laser off must return to pure ballistics');
-  pass('laser correction, ballistics and frame independence',report);
-}
 
 {
   // Real gameplay objects with mesh-only stand-ins: release, damage, wrecks and reset together.
@@ -135,34 +118,21 @@ delete globalThis.window;delete globalThis.document;
   assert(e.launch(f)&&released===1&&e.remaining===1,'Launch must consume one visible store');
   for(let i=0;i<1800&&!e.airTargets[0].destroyed;i++)e.update(dt,f,null);
   assert(e.airTargets[0].destroyed&&e.airTargets[0].engine===0,'Missile must kill the looping air target and its heat signature');
-  const ground=effects.targets[0];effects.detonate('paveway',ground.position);
+  const ground=effects.targets[0];effects.detonate('brimstone',ground.position);
   assert(ground.destroyed&&ground.wreck&&!ground.mesh.visible&&effects.rangeHit===1,'Blast must leave a persistent ground wreck');
   e.update(2,f,null);assert(e.airTargets[0].destroyed,'Air target must stay destroyed');
   e.reset();effects.reset();assert(e.remaining===2&&released===0&&!ground.destroyed&&!e.airTargets[0].destroyed);
   pass('connected seeker, release, looping target kill, ground wreck and reset');
   const ship=effects.targets.find(t=>t.ship);
-  effects.detonate('paveway',ship.position);effects.update(.1,f,new THREE.PerspectiveCamera(),0);
+  effects.detonate('brimstone',ship.position);effects.update(.1,f,new THREE.PerspectiveCamera(),0);
   assert(ship.destroyed&&ship.mesh.visible&&ship.smokeSource&&ship.mesh.position.y<ship.home.y,'Ship must retain its burning, settling hull');
-  // The designator lets go of a target once it is destroyed, so the next release can take another.
   effects.reset();e.reset();
-  const dead=effects.targets[0],next=effects.targets[1],overhead=airborne();
-  overhead.position.copy(dead.position).add(V3(0,900,600));
-  e.selected=dead;e.designate(overhead,null);
-  assert(e.laser.active&&e.laser.target===dead);
-  effects.detonate('paveway',dead.position,dead);e.update(dt,overhead,null);
-  assert(!e.laser.active,'A destroyed target must not hold the laser');
-  assert.equal(e.noticeTime,0,'and the notice that said it was on goes with it');
-  e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
-  assert(e.laser.active&&e.laser.target===next,'and one press designates the next target');
-  // A minute later it stands again, and it must not draw the laser away from what is aimed at now.
-  e.laserOff();dead.destroyed=false;dead.hp=dead.maxHp;
-  e.selected=dead;effects.detonate('paveway',dead.position,dead);e.update(dt,overhead,null);dead.destroyed=false;dead.hp=dead.maxHp;
-  e.designate(overhead,{direction:next.position.clone().sub(overhead.position).normalize()});
-  assert.equal(e.laser.target,next,'a target killed and back again is no longer the selected one');
-  // The phone has no key that selects, so its cap always asks for what is ahead.
-  e.laserOff();e.selected=dead;const load=effects.dropBomb;effects.dropBomb=()=>true;
-  releaseBomb(e,effects,Object.assign(overhead,{bombs:4}),{},{direction:next.position.clone().sub(overhead.position).normalize()});effects.dropBomb=load;
-  assert.equal(e.laser.target,next,'PAVEWAY on the phone takes the target ahead, not the last one designated');
+  const dead=effects.targets[0],overhead=airborne();
+  overhead.position.copy(dead.position).add(V3(0,900,3000));
+  overhead.velocity.set(0,0,-150);
+  e.chosen=dead;assert.equal(e.seek(overhead),dead);
+  effects.detonate('brimstone',dead.position,dead);e.update(dt,overhead,null);
+  assert(e.next && e.next!==dead,'a destroyed target gives way to a live one');
   // A lost aircraft's seeker goes quiet and cannot be switched on again.
   const tones=[];e.audio={seeker:(on)=>tones.push(on)};
   e.toggleSeeker(overhead);e.update(dt,overhead,null);assert.equal(tones.at(-1),true);
@@ -170,18 +140,18 @@ delete globalThis.window;delete globalThis.document;
   assert(!e.seeker.enabled&&tones.at(-1)===false,'A crash must silence the seeker');
   e.toggleSeeker(overhead);assert(!e.seeker.enabled,'and a wreck cannot warm it again');
   e.audio=null;
-  pass('the laser leaves a destroyed target and a crash silences the seeker');
+  pass('selection leaves a destroyed target and a crash silences the seeker');
   // The last bomb away is remembered past the reload, until the next sortie.
   aircraft.releaseStore=()=>overhead.position.clone();overhead.crashed=false;overhead.bombs=2;effects.reset();
   assert(effects.dropBomb(overhead,aircraft)&&!effects.bombsSpent);assert(effects.dropBomb(overhead,aircraft)&&effects.bombsSpent);
-  overhead.bombs=4;assert(effects.bombsSpent,'a reload does not clear it');effects.reset();assert(!effects.bombsSpent,'a new sortie does');
+  overhead.bombs=6;assert(effects.bombsSpent,'a reload does not clear it');effects.reset();assert(!effects.bombsSpent,'a new sortie does');
   pass('the last bomb away is remembered until the next sortie');
   let bombReloads=0;aircraft.resetStores=()=>bombReloads++;
   f.bombs=0;f.rounds=0;e.remaining=0;
   for(let i=0;i<110;i++){effects.update(.1,f,null,0);e.update(.1,f,null);}
   assert.equal(f.rounds,0);assert.equal(f.bombs,0);assert.equal(e.remaining,0);
   for(let i=0;i<150;i++){effects.update(.1,f,null,0);e.update(.1,f,null);}
-  assert.equal(f.rounds,150);assert.equal(f.bombs,4);assert.equal(e.remaining,2);assert.equal(bombReloads,1);
+  assert.equal(f.rounds,150);assert.equal(f.bombs,6);assert.equal(e.remaining,2);assert.equal(bombReloads,1);
   effects.reset();assert(!ship.destroyed&&ship.mesh.position.equals(ship.home));
   pass('burning ship target, empty-store reload timers and reset');
 }
@@ -355,20 +325,6 @@ delete globalThis.window;delete globalThis.document;
   pass('one confirmation per destroyed air, ground and naval target, cleared on restart');
 }
 {
-  for (const vy of [0, 80]) {
-    const position=V3(6000,1590,-4000),velocity=V3(0,vy,-200);
-    const impact=predictBombImpact(position,velocity,null);
-    const actual={position:position.clone(),velocity:velocity.clone(),guided:true,age:0};
-    let landed=false;
-    for(let i=0;i<7200;i++) if(guidedBombStep(actual,null,1/120)){landed=true;break;}
-    assert(landed && impact && impact.y < -82,'prediction must reach the sea');
-    assert(impact.distanceTo(actual.position)<12,'bounded prediction agrees with flight integration');
-    assert.equal(position.y,1590,'predictor must not mutate the aircraft');
-  }
-  assert.equal(predictBombImpact(V3(6000,1590,-4000),V3(0,600,-200),null),null,'hide a prediction that times out');
-  pass('climbing bomb prediction reaches impact or hides, never marks a point in the air');
-}
-{
   // Gunnery against moving air traffic: the target is swept over the same frame as the round, so
   // what is hit does not depend on the frame length. The MiG's 200 m/s is 6.7 m a frame at 30 fps,
   // more than the 5.2 m hit radius, so a test at the end position alone misses a round that crossed
@@ -468,16 +424,6 @@ delete globalThis.window;delete globalThis.document;
   const e=new Engagement(library,scene,fx,{resetMissiles(){}},null);
   assert.deepEqual(fx.targets.filter((t)=>!t.ship).map((t)=>t.name).slice(0,3),['TARGET 1','TARGET 2','TARGET 3']);
   const target=fx.targets[0],f=airborne(V3(0,0,-1));
-  const above=(dy,dz)=>f.position.copy(target.position).add(V3(0,dy,dz));
-  const designate=()=>{e.message('');e.selected=target;e.designate(f,null);return e.notice;};
-  above(900,7000);assert.equal(designate(),'OUT OF LASER RANGE');
-  above(-600,600);assert.equal(designate(),'TARGET HIDDEN');
-  above(900,600);assert.equal(designate(),'LASER ON');
-  e.designate(f,null);assert(!e.laser.active&&e.noticeTime===0,'switched off, it says nothing and the old notice goes');
-  designate();above(900,7600);e.update(dt,f,null);assert.equal(e.notice,'LASER LOST: OUT OF RANGE');
-  above(900,600);designate();above(-600,600);e.update(dt,f,null);assert.equal(e.notice,'LASER LOST: TARGET HIDDEN');
-  for(const t of fx.targets)t.destroyed=true;
-  above(900,600);assert.equal(designate(),'NO TARGET');
   for(const t of fx.targets)t.destroyed=false;
   // The lock names the fire key only on a keyboard, airborne, fast enough and with a missile to fire.
   const bandit={name:'post',mesh:new THREE.Group(),rotors:[],position:V3(0,1000,-900),velocity:V3(),engine:1,throttle:1,destroyed:false,hp:1,maxHp:1,
@@ -499,7 +445,7 @@ delete globalThis.window;delete globalThis.document;
   e.message('');e.noticeTime=0;e.reloadTime=19.999;e.update(dt,f,null);
   assert(e.remaining===2&&e.notice==='','a reload is silent');
   e.toggleSeeker(f);e.toggleSeeker(f);assert.equal(e.notice,'','and so is the seeker switch');
-  pass('laser and lock notices name their reason, and keys only where they work');
+  pass('lock notices name their reason, and keys only where they work');
 }
 await import('./test_hit_camera.mjs');
 console.log('ALL ENGAGEMENT CHECKS PASS');

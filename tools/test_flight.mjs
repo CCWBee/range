@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Flight, bombStep, qMax, terrainHeight, onPavement, RANGE_PADS, PAVEMENT } from '../physics.js';
 import { Instructor, aimFromAngles } from '../control.js';
 import * as THREE from '../vendor/three.module.js';
+import { SPECS } from '../src/airframes.js';
 import { Input } from '../src/input.js';
 import { ChaseCamera } from '../src/camera.js';
 import { JERSEY } from '../src/jersey.js';
@@ -22,7 +23,7 @@ function simulate(f, seconds, input) {
   for (let t = 0; t < seconds - dt / 2; t += dt) f.step(dt, typeof input === 'function' ? input(f, t) : input);
 }
 // An aircraft in the air: clean, throttle as given, wheels clear.
-function airborne({ x = AIRPORT.spawn[0], y = 1000, z = -500, V = 160, throttle = 0.8, gear = false, bombs = 4, pitch = 0, bank = 0 } = {}) {
+function airborne({ x = AIRPORT.spawn[0], y = 1000, z = -500, V = 160, throttle = 0.8, gear = false, bombs = SPECS.typhoon.bombs, pitch = 0, bank = 0 } = {}) {
   const f = new Flight();
   f.position.set(x, y, z); f.velocity.set(0, 0, -V);
   f.attitude.setFromEuler(new THREE.Euler(pitch, 0, -bank, 'YXZ'));
@@ -163,7 +164,7 @@ function approach(vy, gear = true) {
   let peak = 0, reached = null;
   simulate(clean, 1, (f, t) => { const p = -f.omega.z; peak = Math.max(peak, p); if (reached === null && p >= 3) reached = t; return { roll: 1 }; });
   assert(reached !== null, `full roll input must reach 3 rad/s within 1 s (peak ${peak})`);
-  const dirty = airborne({ V: 75, gear: true, bombs: 4 });
+  const dirty = airborne({ V: 75, gear: true });
   let dirtyPeak = 0;
   simulate(dirty, 3, f => { dirtyPeak = Math.max(dirtyPeak, Math.abs(f.omega.z)); return { roll: 1 }; });
   assert(dirtyPeak < 1.6 && !dirty.crashed, `dirty roll rate ${dirtyPeak}`);

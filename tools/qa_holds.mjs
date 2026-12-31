@@ -29,8 +29,9 @@ window.__arm = (s) => {
   let t = window.__target = null;
   if (s.bomb) {
     t = r.targets.find((x) => !!x.ship === (s.bomb === 'ship')); place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); for (let i = 0; i < 20; i++) r.renderOnce(1 / 60);
-    if (!s.wide) { Object.assign(E.laser, { active: true, target: t }); E.laser.point.copy(t.position).add(new V(0, 1, 0)); } else E.designate = () => {}; // the one button marks what is ahead, and this bomb is to miss
-    release('bomb', r.dropBomb); delete E.designate;
+    E.chosen = t; E.seek(r.flight);
+    release('bomb', r.dropBomb);
+    if (s.wide) Object.assign(r.effects.lastMunition, { turned: true, target: { destroyed: true, position: t.position.clone().add(new V(900,0,0)) } });
   } else {
     t = E.airTargets[s.air ?? 0]; const u = t.velocity.clone(), along = u.clone().setY(0).normalize().applyAxisAngle(new V(0, 1, 0), (s.off || 0) * Math.PI / 180), start = new V();
     const away = s.off > 120 || s.off < -120 ? 3 : 4.2; start.copy(t.position).addScaledVector(u, away).addScaledVector(along, s.off ? -1700 : -2300).add(new V(0, 50, 0));

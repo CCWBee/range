@@ -1,5 +1,5 @@
 // The view after a hit, photographed in the built page: eight frames over the four seconds for a missile on each of
-// the three aircraft, a Paveway on a range vehicle and a torpedo on the ship. The weapons are released and flown by
+// the three aircraft, a Brimstone on a range vehicle and a torpedo on the ship. The weapons are released and flown by
 // the game itself with the key held down; only the start is placed.
 //
 //   node tools/qa_hit_camera.mjs --out DIR [--dist DIR] [--tier desktop|mobile] [--scenes mig,bear,...]
@@ -20,7 +20,7 @@ const { launch, sleep } = await import(process.env.JFD_DESIGN_QA
 // `hp` is set before the shot: the Tu-95 takes two missiles, so one of its two scenes starts it with one already in it.
 const SCENES = {
   mig: { target: 0 }, bear: { target: 1, hp: 10 }, hind: { target: 2 }, 'bear-survives': { target: 1 },
-  paveway: { ground: true }, torpedo: { ship: true },
+  brimstone: { ground: true }, torpedo: { ship: true },
   // The Mi-24 thrown down at once, so that it strikes inside the hold, over land and then over the bay.
   'strike-land': { target: 2, down: 50 }, 'strike-sea': { target: 2, down: 50, elapsed: 62 },
 };
@@ -51,7 +51,7 @@ window.__arm = (scene) => {
     release('bomb', r.dropBomb); r.input.worldAim = new V(.6, .5, .6).normalize();
   } else if (scene.ground) {
     t = r.targets.find((x) => !x.ship); place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190);
-    Object.assign(r.engagement.laser, { active: true, target: t }); r.engagement.laser.point.copy(t.position).add(new V(0, 1, 0));
+    r.engagement.chosen = t; r.engagement.seek(r.flight);
     release('bomb', r.dropBomb);
   } else {
     r.engagement.update(1 / 120, f, null);

@@ -36,7 +36,7 @@ const STATE = `(()=>{const i=range.input,f=range.flight,e=range.engagement,body=
   return {pad:body.contains('pad'),padfly:body.contains('padfly'),padLock:!!i.padLock,locked:i.locked,pointer:!!document.pointerLockElement,paused:i.paused,running:!!i.running,
     focus:at?.id||at?.tagName,outline:at?getComputedStyle(at).outlineStyle:'none',bank:Math.atan2(-basis.right.y,basis.up.y)*180/Math.PI,climb:Math.asin(f.velocity.y/Math.max(1,f.velocity.length()))*180/Math.PI,
     throttle:f.throttle,rounds:f.rounds,bombs:f.bombs,gear:f.gear,ground:f.onGround,crashed:f.crashed,gun:!!i.gunHeld,zoom:!!i.zoomHeld,watch:!!i.watchHeld,following:!!range.followingMunition,
-    look:i.look.x,seeker:e.seeker.enabled,laser:e.laser.active,fov:range.camera.fov,away:range.camera.position.distanceTo(f.position),lever:range.touch?.throttle,
+    look:i.look.x,seeker:e.seeker.enabled,marked:!!e.next,fov:range.camera.fov,away:range.camera.position.distanceTo(f.position),lever:range.touch?.throttle,
     hint:document.getElementById('hint').textContent,status:document.getElementById('status').innerText,help:!hidden('help'),tour:!!range.tour,level:document.getElementById('sensitivity').value,
     v:[f.velocity.x,f.velocity.y,f.velocity.z]}})()`;
 // Up and away from the field, level at 200 m/s heading down the runway's line.

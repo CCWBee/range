@@ -91,7 +91,7 @@ export class Reader {
       if (engagement.seeker.locked && !was.locked) say('lock', 1);
       if (engagement.remaining < was.missiles) say('missile', 1);
       if (engagement.rocketsRemaining < was.rockets) say('rocket', 1);
-      if (flight.bombs < was.bombs) say('bomb', 1);
+      if (flight.bombs < was.bombs) say(flight.spec?.store?.asset === 'brimstone' ? 'missile' : 'bomb', 1);
       if (reheat && !was.reheat) say('reheat', 1);
       if (still && !was.still) say('gear', 1);
       if (wheels && !was.wheels && Math.hypot(flight.velocity.x, flight.velocity.z) > 30) say('touchdown', .25 + .75 * clamp(flight.impact / HARD, 0, 1));

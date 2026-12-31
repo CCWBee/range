@@ -10,7 +10,7 @@ import { Effects } from '../src/effects.js';
 import { Engagement } from '../src/engagement.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
 import { Hud } from '../src/hud.js';
-import { Touch, autoGear, pressGear, seekerPress, releaseBomb } from '../src/touch.js';
+import { Touch, autoGear, pressGear, seekerPress } from '../src/touch.js';
 import { BUTTON, DEAD, FULL, FLOOR, PadLink, Reading, SHAPES, StickFlight, bit, buttonNames, curve, markup, menuStep, padInUse, padWords, unshaped } from '../src/pad.js';
 import { Pilot, watchHold } from './sortie_pilot.mjs';
 import { load, tally } from './landing_pilot.mjs';
@@ -94,7 +94,7 @@ function axisFor(y) {
       lines.add(touch.hint(f, effects, false, { state: { stallGuard: guard } }, false).text);
     }
   }
-  for (const said of ['LOCKED. PRESS 5 TO FIRE.', 'PRESS L FOR THE LASER · HOLD U TO FOLLOW', 'PRESS L FOR THE LASER', 'HOLD THE CAP TO FOLLOW', 'MISSILE AWAY · HOLD U TO FOLLOW',
+  for (const said of ['LOCKED. PRESS 5 TO FIRE.', 'BRIMSTONE AWAY · HOLD U TO FOLLOW', 'BRIMSTONE AWAY', 'HOLD THE CAP TO FOLLOW', 'MISSILE AWAY · HOLD U TO FOLLOW',
     'Turn the phone to match the picture, or press RECENTRE.', 'TILT UNAVAILABLE. DRAG TO AIM.', 'Click the view to take the controls. The aircraft flies towards the circle.']) lines.add(said);
   const wrong = /tilt|\bphone\b|RECENTRE|\btap\b|press [0-9GLTB]\b|\bCtrl\b|\bShift\b|\bSpace\b|\bQ and E\b|circle|the cap\b|HOLD U\b|\b2 to\b|slide the throttle/i;
   const bad = [...lines].map((line) => padWords(line, names)).filter((line) => wrong.test(line));
@@ -107,7 +107,7 @@ function axisFor(y) {
   assert.equal(padWords('LOCKED. PRESS 5 TO FIRE.', sony), `LOCKED. PRESS ${SHAPES.cross} TO FIRE.`);
   assert.deepEqual(said.filter((line) => /(hold|press) (a|b|x|y|lb|rb|lt|rt)\b|\b(LB|RB|LT|RT)\b|\bMenu\b/i.test(line)), [], 'no line names an Xbox button to a PlayStation pad');
   assert(said.some((line) => /\bR1\b/.test(line)) && said.some((line) => line !== unshaped(line)), 'and the lines do name its own');
-  assert.equal(padWords('PRESS L FOR THE LASER · HOLD U TO FOLLOW', names), 'HOLD B TO FOLLOW');
+  assert.equal(padWords('BRIMSTONE AWAY · HOLD U TO FOLLOW', names), 'BRIMSTONE AWAY · HOLD B TO FOLLOW');
   pass('every hint and notice names the controller\'s button, or says nothing of a key or the phone', { lines: lines.size });
 }
 
@@ -313,12 +313,12 @@ function sortie() {
   input.fire = (name) => {
     input.fired.push(name);
     if (name === 'gear') pressGear(flight);
-    if (name === 'target') engagement.designate(flight, input.aimState);
+    if (name === 'target') engagement.select(flight, input.aimState);
   };
   link = new PadLink({ input, touch: null, audio: {}, hud: { end: false, words: null, el: { help: { classList: { contains: () => true } } }, toggleHelp() {} },
     flight, instructor, page: stand.page, events: stand.events, device: stand.device, game: {
       running: () => true, touring: () => false, lost: () => false, seeker: () => seekerPress(engagement, flight),
-      bomb: () => releaseBomb(engagement, effects, flight, craft, input.aimState), endTour() {}, repaint() {},
+      bomb: () => effects.dropBomb(flight, craft), endTour() {}, repaint() {},
     } });
   link.watching = true;
   return { effects, flight, engagement, instructor, sim, chase, watch, pad, stand, link, scene, craft };
@@ -389,7 +389,7 @@ function padCockpit(world) {
     look: async () => ({ ...snapshot(state), hold: { from: kept.from, to: kept.to } }), picture: async () => {},
     steer: async (d) => hands.aim.set(...d), lever: async (x) => { hands.lever = x; }, brake: async (on) => { hands.brake = on; },
     trigger: async (on) => { push(pad, 'rt', on); }, hold: async (on) => { push(pad, 'b', on); frame(); },
-    press: async (name) => tap({ gear: 'down', seeker: 'a', missile: 'a', bomb: 'x', laser: 'up' }[name]),
+    press: async (name) => tap({ gear: 'down', seeker: 'a', missile: 'a', bomb: 'x', target: 'up' }[name]),
     tick: async () => { for (let i = 0; i < 4; i++) { frame(); flown.frames++; } },
   };
 }

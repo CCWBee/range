@@ -40,7 +40,7 @@ function fly(airframe) {
 // same time. Everything else is as it was.
 const PINNED = {
   typhoon: {
-    start: { bombs: 4, rounds: 150, mass: 15200, stall: 64.58264757151831 }, maxThrottle: 1.12, minThrottle: 0,
+    start: { bombs: 6, rounds: 150, mass: 15200, stall: 64.58264757151831 }, maxThrottle: 1.12, minThrottle: 0,
     run: { x: 11.3, y: 18.4176, z: -838.5728, v: 79.3169, mass: 15200, spool: 1.11783, reheat: 0.97119, throttle: 1.12 },
     climb: { x: 391.2565, y: 1634.7124, z: -6304.1002, v: 297.147, mass: 14200, mach: 0.89056, reheat: 0.83333, alpha: -0.00735 },
   },
@@ -68,16 +68,16 @@ pass('flight.spec follows the airframe, and the Typhoon is the default', {});
 // The Typhoon's figures, byte for byte.
 const T = SPECS.typhoon, W = SPECS.wyvern;
 assert.equal(T.throttleMax, 1.12); assert.equal(W.throttleMax, 1);
-assert.equal(T.bombs, 4); assert.equal(W.bombs, 1);
+assert.equal(T.bombs, 6); assert.equal(W.bombs, 1);
 assert.equal(T.rounds, 150); assert.equal(W.rounds, 400);
 assert.equal(T.cd0, 0.021); assert.equal(W.cd0, 0.0275);
 assert.equal(T.gun.period, 0.065); assert.equal(W.gun.period, 0.08);
 assert.equal(T.gun.speed, 1020); assert.equal(W.gun.speed, 840);
 assert.deepEqual(T.gun.muzzles, [0]); assert.deepEqual(W.gun.muzzles, [-2.55, -2, 2, 2.55]);
-assert.equal(MASS_FULL, 15200, 'the exported full mass is the Typhoon table entry at four bombs');
-for (let b = 0; b <= 4; b++) assert.equal(massWith(T, b), 15200 - 250 * (4 - b), `Typhoon mass with ${b} bombs`);
+assert.equal(MASS_FULL, 15200, 'the exported full mass is the Typhoon table entry fully loaded');
+for (let b = 0; b <= 6; b++) assert.equal(massWith(T, b), 14200 + (1000 / 6) * b, `Typhoon mass with ${b} bombs`);
 for (let b = 0; b <= 1; b++) assert.equal(massWith(W, b), 9500 + 850 * b, `Wyvern mass with ${b} bombs`);
-pass('masses, stores, rounds and drag are the pre-table figures', { typhoon: massWith(T, 4), wyvern: massWith(W, 1) });
+pass('masses, stores, rounds and drag are the pre-table figures', { typhoon: massWith(T, 6), wyvern: massWith(W, 1) });
 
 // The thrust functions, against the expressions physics.js carried before the table.
 for (const spool of [0, 0.3, 0.9, 1, 1.12]) for (const reheat of [0, 0.5, 1]) for (const speed of [0, 30, 40, 80, 250]) for (const mach of [0, 0.4, 0.9]) {
@@ -89,7 +89,7 @@ for (const spool of [0, 0.3, 0.9, 1, 1.12]) for (const reheat of [0, 0.5, 1]) fo
 pass("the Typhoon's thrust matches the pre-table expression over a grid", {});
 
 // Every entry has every field, so a third airframe cannot be added half-described.
-const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'designator', 'rockets', 'separateModel', 'keepInPicture', 'skins', 'gearSpeed', 'help', 'text'];
+const SHAPE = ['throttleMax', 'reheat', 'propeller', 'bombs', 'rounds', 'mass', 'cd0', 'aero', 'inertia', 'limits', 'gear', 'tips', 'thrust', 'gun', 'store', 'rockets', 'separateModel', 'keepInPicture', 'skins', 'gearSpeed', 'help'];
 for (const [name, spec] of Object.entries(SPECS)) {
   for (const key of SHAPE) assert(key in spec, `${name} lacks ${key}`);
   assert.deepEqual(Object.keys(spec).sort(), [...SHAPE].sort(), `${name} carries only the documented fields`);
@@ -104,7 +104,6 @@ for (const [name, spec] of Object.entries(SPECS)) {
   // Above 1.3 times the clean-weight stalling speed with the wheels down.
   const stall = Math.sqrt(2 * massWith(spec, spec.bombs) * 9.81 / (1.225 * spec.aero.area * (spec.aero.clMax + spec.aero.flapLift)));
   assert(spec.gearSpeed > 1.3 * stall * 3.6, `${name}'s gear speed leaves a margin over the stall`);
-  assert(spec.designator || typeof spec.text.noDesignator === 'string', `${name} says why it has no designator`);
   assert(!spec.store.torpedo || typeof spec.store.away === 'string', `${name}'s torpedo has a release notice`);
 }
 pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
@@ -133,24 +132,15 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
 
   // Stores: the release index counts up from the airframe's own capacity, and the notice is its own.
   const t = inAir('typhoon');
+  t.position.copy(fx.targets[0].position).add(new THREE.Vector3(0,800,3000));
   released.length = 0;
-  assert(fx.dropBomb(t, aircraft));
-  assert.equal(released[0], 0); assert.equal(t.bombs, 3);
-  assert.equal(engagement.notice, 'PAVEWAY AWAY · PRESS L FOR THE LASER · HOLD U TO FOLLOW');
-  // L is asked for only while the laser is off; the follow tip is for the first drop of a flight.
-  engagement.laser.active = true; fx.dropBomb(t, aircraft);
-  assert.equal(engagement.notice, 'PAVEWAY AWAY');
-  engagement.laser.active = false; engagement.touch = true; fx.dropBomb(t, aircraft);
-  assert.equal(engagement.notice, 'PAVEWAY AWAY', 'the phone has no L');
-  engagement.touch = false; fx.reset(); fx.dropBomb(inAir('typhoon'), aircraft);
-  assert.match(engagement.notice, /HOLD U TO FOLLOW$/, 'a new flight is told again');
-  t.bombs = 3;
-  assert.equal(fx.lastMunition.guided, true);
-  // Where the weapon's own control says to hold it, the line says only what was released.
-  engagement.watchSaid = true; fx.reset(); fx.dropBomb(inAir('typhoon'), aircraft);
-  assert.equal(engagement.notice, 'PAVEWAY AWAY · PRESS L FOR THE LASER', 'the second half is gone');
-  engagement.touch = true; fx.reset(); fx.dropBomb(inAir('typhoon'), aircraft);
-  assert.equal(engagement.notice, 'PAVEWAY AWAY');
+  for (let i=0;i<6;i++) {
+    assert(fx.dropBomb(t, aircraft));
+    assert.equal(released[i], i);
+    assert.equal(engagement.notice, i ? 'BRIMSTONE AWAY' : 'BRIMSTONE AWAY · HOLD U TO FOLLOW');
+  }
+  assert(!fx.dropBomb(t, aircraft));
+  assert.equal(engagement.notice, 'BRIMSTONE RELOADING');
   engagement.touch = false; engagement.watchSaid = false; fx.reset();
   const w = inAir('wyvern');
   released.length = 0;
@@ -171,13 +161,8 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   }
   pass("reload refills the airframe's own capacity without a notice", {});
 
-  // The designator: only the Typhoon has one.
-  { const f = inAir('wyvern'); engagement.laser.active = true; engagement.designate(f, null);
-    assert.equal(engagement.laser.active, false); assert.equal(engagement.notice, SPECS.wyvern.text.noDesignator); }
-  { const f = inAir('typhoon'); engagement.laser.active = true; engagement.designate(f, null);
-    assert.equal(engagement.laser.active, false, 'L again switches it off'); }
   // The missile key: a rocket on the Wyvern, the heat-seeking missile on the Typhoon.
   { const f = inAir('wyvern'); engagement.rocketsRemaining = 16; assert(engagement.launch(f)); assert.equal(engagement.rocketsRemaining, 15); }
   { const f = inAir('typhoon'); engagement.rocketsRemaining = 16; assert(!engagement.launch(f)); assert.equal(engagement.rocketsRemaining, 16, 'no rocket on the Typhoon'); }
-  pass("designate and launch follow the airframe's designator and rockets", {});
+  pass("launch follows the airframe's rockets", {});
 }

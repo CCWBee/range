@@ -7,12 +7,12 @@ import { loadLandmarkHeads } from '../picture/landmarks.js';
 
 export class QuietLibrary {
   constructor(manifest, heights) { this.manifest = manifest; this.heights = heights; this.textures = {}; }
-  has(name) { return Object.hasOwn(this.manifest.assets, name); }
+  has(name) { return name === 'brimstone' || Object.hasOwn(this.manifest.assets, name); }
   parts() { return []; }
   texture() { return null; }
   pivot() { return null; }
   asset(name) { const g = new THREE.Group(); g.name = name; return g; }
-  bounds(name) { if (!this.has(name)) return null; const b = this.manifest.assets[name][0].bounds; return new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])); }
+  bounds(name) { if (!Object.hasOwn(this.manifest.assets, name)) return null; const b = this.manifest.assets[name][0].bounds; return new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])); }
   // The grid src/rooftops.js would read off the building itself, or nothing where it has none. Tenths of a metre.
   roofs(name) {
     if (this.own?.has(name)) return this.own.get(name); if (!Object.hasOwn(this.manifest.roofs, name)) return null; const [from, columns, count] = this.manifest.roofs[name];

@@ -74,7 +74,9 @@ check('with nothing it can reach the press spends nothing and says why', () => {
   const said = {};
   for (const [name, way] of Object.entries(WAYS)) {
     const none = (what, w, pattern) => { w.step(.3); w.effects.audio = { missileLaunch() { throw new Error('it is heard'); } }; const had = w.flight.bombs; w.engagement.message(''); const gone = way.drop(w); assert(!gone && w.flight.bombs === had && !w.effects.bombs.length, `${name}: one is spent with ${what}`); assert.match(w.engagement.notice, pattern, what); said[what] = w.engagement.notice; };
-    none('all behind', pass(V3(0, 0, 1), 3000, 700), /NO TARGET AHEAD/);
+    // pass() always points towards the range. Fly away for this case.
+    const behind = pass(NORTH, 3000, 700); behind.fly(NORTH.clone().negate());
+    none('all behind', behind, /NO TARGET AHEAD/);
     none('all too far', pass(NORTH, 14000, 700), /TOO FAR/);
     const near = pass(NORTH, 3000, 700); for (const t of near.effects.targets.slice(1)) t.destroyed = true; near.flight.position.copy(near.effects.targets[0].position).add(V3(0, 90, 150)); none('one under the nose', near, /TOO CLOSE/);
     const empty = pass(NORTH, 3000, 700); for (const t of empty.effects.targets) t.destroyed = true; none('none standing', empty, /NO TARGETS? LEFT/);
@@ -121,7 +123,10 @@ check('one between two does not flicker, and the mark goes with the aircraft', (
 check('one the player picked is first, in every way of flying, and only once', () => {
   for (const [name, way] of Object.entries(WAYS)) {
     const w = pass(NORTH, 3000, 700), { engagement: e, effects } = w; w.step(.3); way.ready(w); const far = effects.targets.slice(0, 5).filter((t) => t !== e.next).at(-1), at = far.position.clone().sub(w.flight.position).normalize();
-    e.select(w.flight, { direction: at }); assert.equal(e.chosen, far, name); assert.equal(e.next, far, 'the mark goes to it'); w.step(.4); assert.equal(e.next, far, 'and stays'); assert(way.drop(w)); assert.equal(effects.lastMunition.target, far); assert.equal(e.chosen, null); assert(way.drop(w)); assert.notEqual(effects.lastMunition.target, far);
+    e.select(w.flight, { direction: at }); assert.equal(e.chosen, far, name); assert.equal(e.next, far, 'the mark goes to it'); w.step(.4); assert.equal(e.next, far, 'and stays'); assert(way.drop(w)); assert.equal(effects.lastMunition.target, far); assert.equal(e.chosen, null);
+    e.select(w.flight, { direction: far.position.clone().sub(w.flight.position).normalize() });
+    assert.notEqual(e.next, far, 'selecting the same target again cannot steal the next round');
+    assert(way.drop(w)); assert.notEqual(effects.lastMunition.target, far);
   }
 });
 check('a second goes to the one that needs it most, and only when each that stands has one', () => {
@@ -144,7 +149,10 @@ check('what is said to be in reach is hit, over the whole of the reach', () => {
   for (const height of [60, 150, 500, 1500, 3000, 5000]) for (const climb of [-25, 0, 20]) for (const speed of [90, 170, 300]) for (const off of [0, 25, 50, 75]) for (const back of [500, 900, 1400, 2200, 4000, 7000]) {
     if (climb < 0 && height < 500) continue; asked++;
     const w = world({ at: V3(), towards: NORTH, height, speed, climb }), t = w.effects.targets[asked % 6]; for (const o of w.effects.targets) if (o !== t) o.destroyed = true;
-    const go = V3(Math.sin(asked), 0, Math.cos(asked)); w.flight.position.copy(t.position).addScaledVector(go, -back).setY(height + groundHeight(t.position.x, t.position.z)); w.fly(go.clone().applyAxisAngle(UP, off * DEG * (asked % 2 ? 1 : -1))); w.step(.02);
+    const go = V3(Math.sin(asked), 0, Math.cos(asked)); const start = w.flight.position.copy(t.position).addScaledVector(go, -back);
+    // Height above the ground under the aircraft. The target can be on lower ground across the island.
+    start.y = height + groundHeight(start.x, start.z);
+    w.fly(go.clone().applyAxisAngle(UP, off * DEG * (asked % 2 ? 1 : -1))); w.step(.02);
     if (!WAYS.keys.drop(w)) continue; sent++; w.finish(); if (t.destroyed) hit++; else missed.push(`${height} m up, ${climb} degrees, ${speed} m/s, ${off} off, ${back} m`);
   }
   assert(sent > asked * .55, `${sent} of ${asked} in reach`); assert(hit === sent, `${sent - hit} of ${sent} missed: ${missed.slice(0, 4).join('; ')}`); return { asked, sent, hit };

@@ -38,9 +38,9 @@ export class Bodies {
   constructor(picture, things, { phone = false } = {}) {
     const { scene, finish, jet } = picture, follow = (o) => { if (finish.add && !picture.plainly) finish.add(o, { moves: true }); scene.add(o); return o; }; this.things = things; this.stands = []; this.land = picture.land;
     this.make = (name) => { const g = stand(things, name); scene.add(g); return g; };
-    // One bomb is the picture's own spare, already followed; the rest are copies of it. A missile is a copy of one on its rail.
+    // The first Brimstone already has a camera track. The air-to-air pair use the model on the rail.
     const bomb = () => { const b = jet.loose.clone(true); b.visible = false; return follow(b); }, rail = jet.rails[0].children[0];
-    this.bombs = [jet.loose, bomb(), bomb(), bomb()]; this.missiles = [0, 1].map(() => { const m = rail.clone(true); m.visible = false; return follow(m); });
+    this.bombs = jet.stores.map((_, i) => i ? bomb() : jet.loose); this.missiles = [0, 1].map(() => { const m = rail.clone(true); m.visible = false; return follow(m); });
     // Torn sheet: a few bent plates, no two alike.
     const dice = seeded(5), state = bodyState(), skin = hull({ colour: [.045, .043, .042], metal: .35, rough: .8, state }); this.shards = [];
     const shapes = [0, 1, 2].map(() => {

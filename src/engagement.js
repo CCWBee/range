@@ -134,7 +134,12 @@ export function brimstoneStep(m,point,dt) {
     const steer=to.addScaledVector(forward,-to.dot(forward)),demand=steer.length();
     if(demand>0)steer.multiplyScalar(Math.min(BRIMSTONE.turn*clamp(speed*speed/62500,.15,1),demand*speed*4)/demand);
     const pace=Math.max(60,speed+((m.burning?BRIMSTONE.thrust:0)-speed*speed*BRIMSTONE.drag-9.81*forward.y)*dt);
-    m.velocity.addScaledVector(steer,dt).normalize().multiplyScalar(pace);
+    m.velocity.addScaledVector(steer,dt).normalize();
+    // Ease into the last part of the arcade animation. A fast pass can otherwise
+    // carry the model past its marker and make it loop back across the camera.
+    const blend=clamp(1-m.position.distanceTo(point)/700,0,1);
+    if(blend>0)m.velocity.lerp(_way.copy(point).sub(m.position).normalize(),1-Math.exp(-10*blend*dt)).normalize();
+    m.velocity.multiplyScalar(pace);
   }
   m.position.addScaledVector(m.velocity,dt);
   return m.age>BRIMSTONE.life||m.position.y<=MAX_GROUND&&m.position.y<=Math.max(JERSEY.seaLevel,groundHeight(m.position.x,m.position.z));
@@ -215,7 +220,10 @@ export class Engagement {
     const was=this.next,standing=this.effects.targets.filter(t=>!t.destroyed);this.next=null;this.refused='';this.sought=0;
     if(flight.spec.store.torpedo||flight.crashed||flight.onGround)return null;
     const outOf=t=>this.outOf(t,flight.position,flight.velocity);
-    if(this.chosen?.kind==='ground'&&!this.chosen.destroyed&&!outOf(this.chosen))return this.next=this.chosen;
+    if(this.chosen?.kind==='ground'){
+      if(this.chosen.destroyed||this.taken(this.chosen))this.chosen=null;
+      else if(!outOf(this.chosen))return this.next=this.chosen;
+    }
     const free=standing.filter(t=>!this.taken(t)),near=free.filter(t=>!outOf(t));
     if(near.length){
       const rank=t=>this.rank(t,flight)-(t===was?BETTER:0);

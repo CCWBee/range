@@ -198,11 +198,11 @@ async function sortie(g, cockpit, page, notes) {
     await pilot.takeOff();
     await lookBack(g, cockpit, 'in the climb');
   });
-  await part('vehicle', () => pilot.bomb('vehicle', { picture: 'paveway-vehicle' }));
+  await part('vehicle', () => pilot.bomb('vehicle', { picture: 'brimstone-vehicle' }));
   await part('strafe-ship', () => pilot.gun('ship'));
   await part('strafe-vehicle', () => pilot.gun('vehicle'));
   await part('strafe-hind', () => pilot.gun('HIND'));
-  await part('ship', () => pilot.bomb('ship', { keep: 1.2, picture: 'paveway-ship' }));
+  await part('ship', () => pilot.bomb('ship', { keep: 1.2, picture: 'brimstone-ship' }));
   await part('miss', () => pilot.miss());
   await part('mig', () => pilot.missile('MIG', { picture: 'missile-mig' }));
   await part('hurt-bear', () => pilot.missile('BEAR', { kills: false, picture: 'missile-bear-hurt' }));

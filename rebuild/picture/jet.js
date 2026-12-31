@@ -4,6 +4,7 @@ import { material, shared } from './glsl.js';
 import { Engines, FIRELIGHT, fire } from './engines.js';
 import { loadKit } from './models.js';
 export { loadKit };
+import { storeMesh, tripleRacks } from '../../src/brimstone.js';
 import { MOUNTS } from './mounts.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -49,9 +50,9 @@ void main(){
  // ground; and an upright face, such as the fin, is not a different paint from the body it stands on.
  falls+=fill(vec3(0.,1.,0.))*(.30*sat(.25-N.y)*mix(.45,1.,smoothstep(2.,25.,wp.y))+.20*(1.-smoothstep(.1,.6,abs(N.y))));
  falls*=mix(.16,1.,open_)*(1.+1.05*sat(.35+.75*N.y));falls=mix(vec3(dot(falls,vec3(.25,.6,.15)))*vec3(.82,.93,1.12),falls,.26);
- // A bomb let go is small and dark, and is told from the ground by its lit top, black belly and pale nose. The aircraft itself
+ // A missile in flight is small and dark, and is told from the ground by its lit top, black belly and pale nose. The aircraft itself
  // takes less of the day up among the cloud than low down in front of the openings.
- if(craft<.9){falls*=mix(.26,2.9,smoothstep(-.25,.85,N.y));c=mix(c,vec3(.34,.33,.29),(1.-smoothstep(-1.02,-.98,lp.z))*.9);}
+ if(craft<.9){falls*=mix(.26,2.9,smoothstep(-.25,.85,N.y));c*=shade;}
  else falls*=mix(1.,.66,smoothstep(450.,850.,wp.y));
  vec3 o=min(c,vec3(.95))*falls*(1.-bare*.75)+day.specular*(1.+.9*bare),own=vec3(0.);
 #ifdef PAINTED
@@ -114,10 +115,11 @@ export class Jet {
       return cache[m] = hull({ colour: d.c, metal: d.m, rough: d.r, opacity: d.o, skin: /typhoon/.test(m) ? skin : null, burner: m === 'typhoon_burner' });
     };
     const assemble = (name, choose = pick) => { const g = new THREE.Group(); g.name = name; for (const p of kit.parts[name] || []) { const m = new THREE.Mesh(p.geometry, choose(p.material)); m.renderOrder = 1; m.name = p.material; m.userData.shut = p.shut; g.add(m); } return g; };
-    this.stores = MOUNTS.bombs.map((p) => { const g = new THREE.Group(); g.position.set(...p); this.root.add(g); return g; });
+    const finish = hull({ craft: .7, metal: .16, rough: .6 });
+    this.stores = tripleRacks(this.root, MOUNTS.bombs, finish);
     const rails = this.rails = MOUNTS.missiles.map((p) => { const g = new THREE.Group(); g.position.set(...p); this.root.add(g); return g; });
     for (const level of LEVELS) {
-      const pre = PREFIX[level]; if (!kit.parts[pre + 'bomb']) continue;
+      const pre = PREFIX[level]; if (!kit.parts[pre + 'asraam']) continue;
       const body = new THREE.Group(), hinges = {}, morphs = [], legs = [], drawn = [body]; body.name = level; this.root.add(body);
       const names = level === 'far' ? ['jet_far'] : Object.keys(kit.parts).filter((n) => n.startsWith(pre + 'jet_') && n !== 'jet_far');
       // What hangs on a leg comes after the legs.
@@ -129,11 +131,11 @@ export class Jet {
         hinge.position.copy(at); hinge.add(part); (on ? on.hinge : body).add(hinge); hinges[bare] = { hinge, axis: V3(...pivot.axis).normalize(), range: pivot.range };
         if (LEGS.includes(bare)) legs[LEGS.indexOf(bare)] = { travel: 0, parts: part.children.map((m) => ({ geometry: m.geometry, long: m.geometry.attributes.position.array.slice() })) };
       }
-      this.stores.forEach((g) => { const b = assemble(pre + 'bomb'); g.add(b); drawn.push(b); }); rails.forEach((g) => { const b = assemble(pre + 'asraam'); g.add(b); drawn.push(b); });
+      this.stores.forEach((g) => { const b = storeMesh(level, finish); g.add(b); drawn.push(b); }); rails.forEach((g) => { const b = assemble(pre + 'asraam'); g.add(b); drawn.push(b); });
       this.levels[level] = { body, hinges, morphs, legs, drawn };
     }
     this.show(this.levels.near ? 'near' : 'mid');
-    const bomb = {}; this.loose = assemble(this.levels.near ? 'bomb' : 'mid_bomb', (m) => bomb[m] ||= hull({ colour: [.21, .21, .19], skin, craft: .7 })); this.loose.visible = false; scene.add(this.loose);
+    this.loose = storeMesh('near', finish); this.loose.visible = false; scene.add(this.loose);
   }
 
   // Draws one level and hides the others.

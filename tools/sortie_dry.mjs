@@ -7,7 +7,7 @@ import { Effects } from '../src/effects.js';
 import { Engagement } from '../src/engagement.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
 import { Sim, STEP } from '../src/sim.js';
-import { aimFromTilt, autoGear, pressGear, releaseBomb, seekerPress, throttleCommands } from '../src/touch.js';
+import { aimFromTilt, autoGear, pressGear, seekerPress, throttleCommands } from '../src/touch.js';
 import { watchHold } from './sortie_pilot.mjs';
 
 export async function dryCockpit(snapshot, { phone = false, trace = false, wait = 0, each = null } = {}) {
@@ -29,8 +29,8 @@ export async function dryCockpit(snapshot, { phone = false, trace = false, wait 
     look: async () => (run(wait), { ...snapshot(world), hold: { from: kept.from, to: kept.to } }), picture: async () => {},
     steer: async (d) => { next.aim = V3(...d); if (wait) { run(wait); hands.aim = next.aim; } }, lever: async (x) => { next.lever = x; }, brake: async (on) => { next.brake = on; }, trigger: async (on) => { next.gun = on; }, hold: async (on) => { hands.view = next.view = on; },
     press: async (name) => {
-      if (name === 'gear') pressGear(flight); else if (name === 'laser') engagement.designate(flight, aim); else if (name === 'seeker') engagement.toggleSeeker(flight);
-      else if (phone) { hands.view = next.view = true; if (name === 'bomb') releaseBomb(engagement, effects, flight, aircraft, aim); else seekerPress(engagement, flight); } else if (name === 'bomb') effects.dropBomb(flight, aircraft); else engagement.launch(flight);
+      if (name === 'gear') pressGear(flight); else if (name === 'target') engagement.select(flight, aim); else if (name === 'seeker') engagement.toggleSeeker(flight);
+      else if (phone) { hands.view = next.view = true; if (name === 'bomb') effects.dropBomb(flight, aircraft); else seekerPress(engagement, flight); } else if (name === 'bomb') effects.dropBomb(flight, aircraft); else engagement.launch(flight);
     },
     again: () => { flight.reset(); effects.reset(); engagement.reset(); instructor.mode = 'assist'; instructor.stallLatched = false; sim.reset(); watch.reset(); Object.assign(hands, next = { aim: V3(0, 0, -1), lever: 0, brake: false, gun: false, view: false }); },
     tick: async () => {

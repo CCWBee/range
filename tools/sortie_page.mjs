@@ -6,7 +6,7 @@ import { upFromOrientation, PITCH_DEAD, PITCH_LIMIT, ROLL_DEAD, ROLL_LIMIT, AZIM
 import { watchHold } from './sortie_pilot.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DEG = 180 / Math.PI;
-const CODES = { Shift: ['ShiftLeft', 16], Control: ['ControlLeft', 17], ' ': ['Space', 32], Alt: ['AltLeft', 18], x: ['KeyX', 88], u: ['KeyU', 85], g: ['KeyG', 71], l: ['KeyL', 76], p: ['KeyP', 80], 3: ['Digit3', 51], 5: ['Digit5', 53] };
+const CODES = { Shift: ['ShiftLeft', 16], Control: ['ControlLeft', 17], ' ': ['Space', 32], Alt: ['AltLeft', 18], x: ['KeyX', 88], u: ['KeyU', 85], g: ['KeyG', 71], t: ['KeyT', 84], p: ['KeyP', 80], 3: ['Digit3', 51], 5: ['Digit5', 53] };
 // The way a phone is held: neutral, and turned from there by a roll and a pitch. The game reads the same angles a sensor would send.
 const HELD = 50 / DEG, unshape = (want, dead, limit) => { const m = Math.min(1, Math.abs(want)); return m < .002 ? 0 : Math.sign(want) * (dead + (limit - dead) * (Math.sqrt(.36 + 1.6 * m) - .6) / .8); };
 export function tiltFor(roll, pitch) {
@@ -46,7 +46,7 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
     async brake(on) { braking = on; if (!phone) await (on ? down('Control') : up('Control')); },
     async trigger(on) { if (on === gun) return; gun = on; if (!phone) return on ? down(' ') : up(' '); if (on) { const b = await box('gunButton'); await lay(3, b.x, b.y); } else await lift(3); },
     async press(name) {
-      if (!phone) { if (name === 'seeker') { await down('Alt'); await tap('x'); await up('Alt'); } else await tap({ gear: 'g', laser: 'l', missile: '5', bomb: '3' }[name]); await sleep(60); return; }
+      if (!phone) { if (name === 'seeker') { await down('Alt'); await tap('x'); await up('Alt'); } else await tap({ gear: 'g', target: 't', missile: '5', bomb: '3' }[name]); await sleep(60); return; }
       const b = await box(name === 'bomb' ? 'bombButton' : 'seekerButton'); await lay(4, b.x, b.y); if (name === 'seeker') { await sleep(60); await lift(4); } else view = true; await sleep(60);
     },
     async hold(on) { if (!phone) return on ? down('u') : up('u'); if (!on && view) { view = false; await lift(4); } },

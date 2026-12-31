@@ -38,12 +38,7 @@ try {
         worstError=Math.max(worstError,Math.hypot(m.e-(point.x*.5+.5)*innerWidth,m.f-(-point.y*.5+.5)*innerHeight));samples++;
       }else if(el.getAttribute('visibility')!=='hidden')throw Error('Behind-camera lock remains visible');
     }
-    const hiddenGuides=['reticle','nose','fpm','pipper','bombAim','seekerEnvelope'].every(id=>document.getElementById(id).getAttribute('visibility')==='hidden');
-    // Laser stays attached to its own world anchor through a detached view too.
-    r.engagement.laser.active=true;r.engagement.laser.point.copy(t.position);r.camera.lookAt(t.position);
-    r.hud.updateEngagement(r.flight,r.camera,r.input,r.engagement,true);
-    const laser=document.getElementById('laserMark').transform.baseVal.consolidate().matrix;
-    const laserError=Math.hypot(laser.e-innerWidth/2,laser.f-innerHeight/2);
+    const hiddenGuides=['reticle','nose','fpm','pipper','nextMark','seekerEnvelope'].every(id=>document.getElementById(id).getAttribute('visibility')==='hidden');
     r.input.keys.delete('KeyU');r.renderOnce(0);
     const returned=r.followingMunition===null;
     // The launched missile owns its track after leaving the rail. Switching off or moving
@@ -51,6 +46,12 @@ try {
     Object.assign(r.engagement.seeker,{target:t,enabled:true,locked:true});
     r.engagement.launch(r.flight);const missile=r.effects.lastMunition;
     missile.position.set(100,1000,-1600);missile.velocity.set(0,0,-500);
+    // The next mark returns with the aircraft view, attached to the displayed vehicle.
+    const next=r.effects.targets[0];r.engagement.next=next;
+    r.camera.lookAt(next.mesh.position.clone().add(v(0,1,0)));r.camera.updateMatrixWorld(true);
+    r.hud.updateMarkers(r.flight,r.camera,r.input,r.effects,false);
+    const mark=document.getElementById('nextMark').transform.baseVal.consolidate().matrix;
+    const markError=Math.hypot(mark.e-innerWidth/2,mark.f-innerHeight/2);
     Object.assign(r.engagement.seeker,{target:null,enabled:false,locked:false});
     r.input.keys.add('KeyU');r.renderOnce(0);
     const trackedPoint=t.position.clone().project(r.camera);
@@ -64,11 +65,11 @@ try {
     for(let i=0;i<3;i++){r.hud.updateKillConfirmation(i?2.5:0,r.effects);messages.push(document.getElementById('killConfirmation').textContent);}
     r.hud.updateKillConfirmation(2.5,r.effects);
     const expired=document.getElementById('killConfirmation').hidden;
-    return {units,followed,returned,worstError,samples,hiddenGuides,laserError,missileTrackError,missileTrackVisible,messages,expired};
+    return {units,followed,returned,worstError,samples,hiddenGuides,markError,missileTrackError,missileTrackVisible,messages,expired};
   })()`);
   assert.deepEqual(result.units,{speed:'360',alt:'100',vs:'-12'});
   assert(result.followed&&result.returned&&result.hiddenGuides&&result.expired);
-  assert(result.samples>=3&&result.worstError<.1&&result.laserError<.1);
+  assert(result.samples>=3&&result.worstError<.1&&result.markError<.1);
   assert(result.missileTrackVisible&&result.missileTrackError<.1);
   assert.deepEqual(result.messages,['AIR TARGET DESTROYED!','GROUND TARGET DESTROYED!','NAVAL TARGET DESTROYED!']);
   const sound=await page.eval(`(async()=>{

@@ -461,7 +461,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     flight.bombs--;
     // Remembered past the reload, so the way home does not turn back to the range half way.
     if (flight.bombs === 0) this.bombsSpent = true;
-    const mesh = this.library.has(store.asset)
+    const mesh = !torpedo && aircraft.storePaint ? aircraft.stores[index].children[0].clone() : this.library.has(store.asset)
       ? this.library.asset(store.asset)
       : new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2, 8), new THREE.MeshStandardMaterial({ color: 0x2c2f2c }));
     mesh.position.copy(origin);
