@@ -55,7 +55,7 @@
     range.flight.crashed = true; hudUpdate(); r.crashHint = $('hint').textContent;
     range.flight.crashed = false; range.input.virtualLock = false;
     check('directions in words', /The range is \d+ km (ahead|behind|to the)/.test(r.cruiseHint), r.cruiseHint);
-    check('reload in place', /PAVEWAY RELOAD 23 S/.test(r.weapons) && !/BOMBS/.test(r.weapons), r.weapons);
+    check('reload in place', /BRIMSTONE RELOAD 23 S/.test(r.weapons) && !/BOMBS/.test(r.weapons), r.weapons);
     check('one crash instruction', r.crashHint === '', r.crashHint);
   }
 
