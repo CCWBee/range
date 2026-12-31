@@ -1,28 +1,42 @@
 // The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
-//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,play,ways,odd,shapes,labels,runway,first] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break leaves|turned|jump|bare|unnamed|held|flight|key|drawn|burns|chord|size|ahead|shadow|steady] [--line MBIT] [--over DIR] [--beside steady] [--only Escape --times 8]
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,quarters,film,look,calm,play,ways,odd,shapes,labels,runway,first,both] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break leaves|turned|jump|bare|unnamed|held|flight|key|drawn|burns|chord|size|ahead|shadow|steady|slack|landed|quick|row|begins|tilt|locks|engine|sounds|focus|enter|repeats|sleeps|mute|lost|muted|eye|card|under|idle] [--line MBIT] [--over DIR] [--beside steady] [--only Escape --times 8] [--from flight|menu]
 //   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
 //   quarters a picture at the start, each quarter and the end of the circle about every place that is gone about
 //   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown. `--over` flies an earlier version, to set its stops beside these in one job
 //   film     Corbière and Mont Orgueil flown at twelve pictures a second, as film-NAME-000.jpg and so on
 //   look     looking round by a drag and by the stick, and from place to place by the arrows, their keys and the controller: a drag never leaves, the view comes back, no jump is seen and no bare ground, and the arrows are named and keep the focus
+//   calm     with less movement asked for, an arrow goes through the dark even to a place near enough to be flown to
 //   ways     in and out by the button, a click or tap, Escape and P, from a flight with a fight in the air; what is not to be touched is compared, and the picture
 //   odd      what a person or a phone may do in the middle of it: other keys, a hidden page, a turned screen, a lost picture, an end in the dark, twice over, a size stepped down
+//            `ways` and `odd` go in from the paused flight and then from the first screen; `--from` takes one of the two. From the first screen nothing may be begun, asked for or heard of a flight, and one begun after it is the one begun without it
 //   labels   the name and the button over every place, in the form tools/contrast.py reads
 //   runway   the place the paused aircraft stands on, from straight above: nothing of it may be left there
 //   first    the first seconds of the first tour in a new browser, four times over: the longest frames while the dark lifts, measured and not judged. `--beside` sets the same with those breaks beside it, turn about
-//   shapes   the pause screen and the tour at the sizes of a phone's screen
-// `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, P left to reach it and so on (`leaves`, `turned`, `jump`, `bare` and `unnamed` with `--parts look`). The part must then fail.
+//   both     the first seconds of a first tour from the pause screen and from the first screen, turn about: no bare ground from the second, and no longer a stop than from the first
+//   sound    what is heard from ENTER until the aircraft first moves, in a new page and again from the first screen, with a tour before it and without; `ways` from the first screen has it too (`--break idle`)
+//   shapes   the first screen, the pause screen and the tour at the sizes of a phone's screen
+// `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, P left to reach it and so on (`leaves`, `turned`, `jump`, `bare`, `unnamed`, `slack` and `landed` with `--parts look`, `quick` with `--parts calm`). The part must then fail.
+// From the first screen (`--from menu`): `ways` has begins, tilt (phone), locks (desktop), engine, sounds, idle (desktop), focus, enter (desktop), sleeps (phone) and eye; `odd` has repeats and mute (desktop), lost, muted, card and under; `shapes` has row; `both` has bare.
 // Browser job, through the oracle only. The pictures still have to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openGame } from './game_page.mjs';
 
-const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/tour')), phone = flag('--tier') === 'phone', broken = flag('--break'), site = flag('--site');
+const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/tour')), phone = flag('--tier') === 'phone', broken = flag('--break'), site = flag('--site'), from = flag('--from');
 const parts = (broken ? flag('--parts', 'ways') : flag('--parts', 'stills')).split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
 const SPOIL = { leaves: ['src/main.js', '    else if (press && !hand.moved && (hand.on || !hand.beside)) act', '    if (press) act'], turned: ['src/main.js', '  tour.look.step(dt);\n', ''], jump: ['src/main.js', "else { tour.dusk = TOUR_DARK; $('tour').classList.remove('open'); }", 'else { tourLand(); tour.open = true; }'], bare: ['src/main.js', 'view.whole || tour.waited > TOUR_WAIT', 'true'], unnamed: ['src/main.js', 'if (view.tour) {', "if (view.tour) { $('tourOn').removeAttribute('aria-label');"],
    held: ['rebuild/picture/land.js', 'this.held = on ?', 'this.held = false ?'], flight: ['src/main.js', '  tour.clock += dt;\n', '  tour.clock += dt; flight.position.y += dt;\n'], key: ['src/main.js', '    event.stopImmediatePropagation();\n', ''], drawn: ['rebuild/picture/picture.js', 'o.visible = was;', 'o.visible = false;'], burns: ['rebuild/game/fight.js', 'this.burns.cover()', 'this.burns.hide()'],
-  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' else view.foresee(tour.time, tour.look, tour.trip?.rate);', ''], shadow: ['rebuild/picture/picture.js', ' under.value.y = 1e5;', ''], steady: ['rebuild/picture/picture.js', 'function steady(seen = true) { hurry = !seen; }', 'function steady() {}'] };
+  chord: ['src/main.js', '    event.stopImmediatePropagation();\n    if (chord) return;\n', '    if (chord) return;\n    event.stopImmediatePropagation();\n'], size: ['src/main.js', 'tour.sizes();', ''], ahead: ['src/main.js', ' else view.foresee(tour.time, tour.look, tour.trip?.rate);', ''], shadow: ['rebuild/picture/picture.js', ' under.value.y = 1e5;', ''], steady: ['rebuild/picture/picture.js', 'function steady(seen = true) { hurry = !seen; }', 'function steady() {}'],
+  // An arrow pressed while the view is held turned, and with less movement asked for.
+  slack: ['src/main.js', 'if (!tour.look.held) tour.look.release();', 'tour.look.release();'], landed: ['src/main.js', 'if (!tour.look.held) tour.look.turn(0, 0);', 'tour.look.turn(0, 0);'], quick: ['src/main.js', "matchMedia('(prefers-reduced-motion: reduce)').matches ? null : view.tour.trip", 'view.tour.trip'],
+  // From the first screen.
+  idle: ['src/main.js', '  audio.stand();\n', ''],
+  under: ['src/main.js', "$('tour').className = 'over';", "$('tour').className = 'hidden';"],
+  row: ['src/main.js', "$('menuTour').disabled = false;", "{ $('menuTour').disabled = false; $('menuTour').parentElement.style.display = 'block'; }"],
+  begins: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { launch(); input.setPaused(true);'], tilt: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { touch?.enter(); audio.start();'], locks: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { input.requestLock(); audio.start();'], engine: ['src/main.js', 'audio.glide(speed);', 'audio.update({ spool: .1, crashed: false, velocity: { length: () => speed } }, false);'],
+  sounds: ['src/main.js', '  audio.update(flight, true);\n  touch?.syncWakeLock(input.paused', '  touch?.syncWakeLock(input.paused'], focus: ['src/main.js', "running ? 'startTour' : 'menuTour'", "'startTour'"], enter: ['src/main.js', "if (document.activeElement?.id !== 'menuTour') launch();", 'launch();'], repeats: ['src/main.js', "  $('menuTour').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });\n", ''],
+  sleeps: ['src/touch.js', 'const want = (this.active || watched) && !paused;', 'const want = this.active && !paused;'], mute: ['src/main.js', "if (!running && !event.repeat) input.fire('mute'); ", ''], lost: ['src/main.js', '  endTour(); view.lost();', '  view.lost();'], muted: ['src/audio.js', '  start() {\n', '  start() {\n    if (this.master) this.master.gain.value = 0.5;\n'], eye: ['src/main.js', '  camera.position.copy(tour.eye); camera.quaternion.copy(tour.turn); camera.fov = tour.lens;', '  '], card: ['src/main.js', "card?.enter(aircraft.type || 'typhoon'); }\n  tour =", '}\n  tour ='] };
 const spoil = (how) => how && ((name, text) => { const [file, was, now] = SPOIL[how]; if (name !== file) return text; const plain = text.replace(/\r\n/g, '\n'); if (!plain.includes(was)) throw new Error(`nothing to spoil in ${file}`); return plain.replace(was, now); }), rewrite = spoil(broken);
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l)), READY = "document.body.classList.contains('ready')&&!!window.range";
 const photo = async (g, name, format = 'jpeg') => writeFileSync(path.join(out, `${name}.${format === 'png' ? 'png' : 'jpg'}`), Buffer.from((await g.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 88 } : {}) })).data, 'base64'));
@@ -51,7 +65,7 @@ const STATE = `(()=>{const r=range,f=r.flight,n=(v)=>v&&v.toArray?v.toArray():v,
   aim:n(r.instructor.aim?.direction),seeker:!!r.engagement.seeker,laser:!!r.effects.laser,debris:r.effects.debris.length,blasts:r.effects.blasts.length,wrecks:r.targets.map((o)=>!!o.mesh?.visible),end:!!r.hud.end,map:!!r.input.devCamera,keys:[...r.input.keys],gun:r.input.gunHeld,
   eye:n(r.camera.position),look:n(r.camera.quaternion),lens:r.camera.fov,paused:r.paused,running:r.input.running,status:document.getElementById('status').innerText},(k,v)=>typeof v==='number'?+v.toFixed(9):v)})()`;
 // The tour is open once the dark over its first view has gone.
-const opened = (g) => g.until("!!range.tour&&range.tour.open&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 12);
+const opened = (g) => g.until("!!range.tour&&range.tour.open&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 120);
 // What the picture has switched on, the ground's own tiles left out and the cars too, which drive on through any pause, and how the scorch marks lie.
 const DRAWN = `(()=>{const p=range.view.picture,on=[];let n=0;p.scene.traverse((o)=>{for(let q=o;q;q=q.parent)if(q===p.land.group)return;n++;if(o.visible&&!o.material?.uniforms?.roads)on.push(n+' '+(o.name||o.material?.type||o.type)+' '+(o.geometry?.instanceCount??o.count??'')+' under '+(o.parent?.name||o.parent?.type||''))});return JSON.stringify({on,burns:range.view.fight.burns.pool.map((b)=>[!!b.key,b.born??0,b.mesh.visible,b.key?+b.mesh.geometry.attributes.position.array.reduce((s,v)=>s+v,0).toFixed(2):0]),drawing:[range.renderer.domElement.width,range.renderer.domElement.height]})})()`;
 const RESTED = "(async()=>{const go=performance.now(),v=range.view;while(!(v.whole&&v.picture.land.settled&&v.picture.rested)&&performance.now()-go<40000)await new Promise((r)=>setTimeout(r,100));return Math.round(performance.now()-go)})()";
@@ -166,7 +180,7 @@ async function ways() {
 }
 
 // The first controller of the page, as the browser would list it.
-const PAD = "(()=>{const pad=window.__pad={id:'Xbox 360 Controller (STANDARD GAMEPAD)',index:0,connected:true,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};window.__padThere=false;navigator.getGamepads=()=>[window.__padThere?pad:null,null,null,null];window.__button=(i,on)=>{pad.buttons[i]={pressed:on,touched:on,value:on?1:0}}})()";
+const PAD = "(()=>{const pad=window.__pad={id:'Xbox 360 Controller (STANDARD GAMEPAD)',index:0,connected:true,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};window.__padThere=false;navigator.getGamepads=()=>[window.__padThere?pad:null,null,null,null];window.__reads=0;window.__button=(i,on)=>{pad.buttons[i]={get pressed(){window.__reads++;return on},touched:on,value:on?1:0}}})()";
 // Three frames, which is long enough for a button to be read however slow the picture.
 const DRAWN3 = 'new Promise((r)=>{let n=0;const f=()=>++n>3?r(0):requestAnimationFrame(f);f()})';
 async function look() {
@@ -187,6 +201,13 @@ async function look() {
     if (!await g.run('!!range.tour')) throw new Error('the tour was left');
     const names = await g.run('range.view.tour.sights.map((s)=>s.name)'), here = async () => { const ok = await g.until("range.tour&&range.tour.open&&range.tour.to<0&&!range.tour.trip&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 15); if (!ok) console.log('not there'); await sleep(400); return g.run(turned); };
     const go = async (what, to, how) => { const t = Date.now(); await how(); await g.until(`document.getElementById('tourName').textContent===${JSON.stringify(to)}&&(range.tour.to>=0||range.tour.trip)`, 8); const now = await g.run(turned), there = await here(); check(`${what}: to ${to}`, now?.name === to && there?.name === to && there.shown, { at: now?.name, there, ms: Date.now() - t }); return now; };
+    // An arrow while the view is still held turned: along the way and through the dark, it stays turned until it is let go.
+    for (const [what, k] of [['along the way', 4], ['through the dark', 6]]) {
+      await set(`range.view.tour.sights[${k}].at+1`); const from = [W * .3, H * .5], held = [W * .3 + 150, H * .5]; await drag(g, [from, held], { up: false }); const at = await g.run(turned);
+      if (phone) { const touch = (type, touchPoints) => g.send('Input.dispatchTouchEvent', { type, touchPoints }), one = { x: held[0], y: held[1], id: 0 }, [x, y] = await middle(g, 'tourOn'); await touch('touchStart', [one, { x, y, id: 1 }]); await sleep(60); await touch('touchEnd', [{ x, y, id: 1 }]); } else await key(g, 'ArrowRight', 'ArrowRight');
+      const gone = await g.until('range.tour.to>=0', 8), there = await g.until("range.tour.open&&range.tour.to<0&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 90), now = await g.run(turned); check(`an arrow while the view is held turned, ${what}: it stays turned`, gone && there && at.x > .3 && now.x === at.x && now.y === at.y && now.name === names[k + 1], { at, now });
+      await drag(g, [held], { down: false }); check(`and let go it comes back, ${what}`, await g.until('!range.tour.look.x&&!range.tour.look.y', 60));
+    }
     await set('range.view.tour.sights[4].at+1'); await go('the arrow on', names[5], () => pressOn(g, 'tourOn')); await photo(g, 'look-hop'); await go('the arrow back', names[4], () => pressOn(g, 'tourBack'));
     await set('range.view.tour.sights[4].to-4'); await go('a short way on', names[5], () => pressOn(g, 'tourOn'));
     await go('three presses together', names[8], async () => { for (let k = 0; k < 3; k++) await pressOn(g, 'tourOn'); });
@@ -195,14 +216,14 @@ async function look() {
       await g.run("document.getElementById('tourOn').focus({focusVisible:true});0"); await photo(g, 'look-focus', 'png'); await go('Enter on the arrow', names[9], () => key(g, 'Enter', 'Enter')); const kept = await go('the right key', names[10], () => key(g, 'ArrowRight', 'ArrowRight')); check('the focus stays on the arrow', kept?.focus === 'tourOn' && (await g.run(turned))?.focus === 'tourOn', kept); await go('the left key', names[9], () => key(g, 'ArrowLeft', 'ArrowLeft'));
     } else await set('range.view.tour.sights[9].at+1');
     const spoken = (await g.send('Accessibility.getFullAXTree')).nodes.filter((n) => n.role?.value === 'button' && !n.ignored).map((n) => n.name?.value); check('a screen reader hears the arrows by name', ['Previous place', 'Next place', 'END TOUR'].every((n) => spoken.includes(n)), spoken);
-    await g.run("window.__padThere=true;dispatchEvent(new Event('gamepadconnected'));0"); await sleep(400); const push = async (i) => { await g.run(`__button(${i},true);0`); await g.run(DRAWN3); await g.run(`__button(${i},false);0`); await g.run(DRAWN3); }; await push(13); await sleep(300);
-    await go('the pad to the right', names[10], () => push(15)); await go('the pad to the left', names[9], () => push(14));
+    await g.run("window.__padThere=true;dispatchEvent(new Event('gamepadconnected'));0"); await sleep(400); await push(g, 13); await sleep(300);
+    await go('the pad to the right', names[10], () => push(g, 15)); await go('the pad to the left', names[9], () => push(g, 14));
     await g.run('__pad.axes[2]=1;0'); await g.until('!range.tour||range.tour.look.x>2.2', 20); const stick = await g.run(turned); check('the right stick looks round', !!stick && stick.x > 2, stick); await g.run('__pad.axes[2]=0;0'); await g.until('!range.tour||!range.tour.look.x', 60); const rest = await g.run(turned); check('and let go it comes back', !!rest && rest.x === 0, rest);
     const rows = await g.run('window.__hops'), jumps = [], openings = []; let bare = 0, dark = 0;
     for (let i = 1; i < rows.length; i++) { const p = rows[i - 1], r = rows[i], far = Math.hypot(r[1] - p[1], r[2] - p[2], r[3] - p[3]); if (far > 60 + r[0] * .5 && !r[10]) { if (r[4] < .97) jumps.push([Math.round(far), p[4], r[4], Math.round(r[0])]); else dark++; } if (r[4] < .9 && r[5]) bare++;
       if (r[7] && !p[7]) { let k = i; while (k > 1 && !rows[k - 1][7]) k--; openings.push([Math.round(r[9] - rows[k][9]), r[6]]); } }
     check('the eye is seen to jump nowhere', !jumps.length && dark >= (phone ? 3 : 5), { jumps, inTheDark: dark, frames: rows.length }); check('no bare ground is seen, and a place is opened on once its ground has come', !bare && openings.length >= 4 && openings.every(([ms, lacking]) => !lacking || ms > 3700), { bare, openings });
-    await push(1); await g.until('!range.tour', 5); await sleep(900); check('the controller’s back button leaves', !(await g.run('!!range.tour'))); await g.run('window.__padThere=false;0'); await g.run(RESTED); const now = await g.run(STATE), plain = (s) => { const o = JSON.parse(s); delete o.status; return JSON.stringify(o); }; check('nothing of the flight has changed', plain(now) === plain(was), differs(JSON.parse(was), JSON.parse(now)));
+    await push(g, 1); await g.until('!range.tour', 5); await sleep(900); check('the controller’s back button leaves', !(await g.run('!!range.tour'))); await g.run('window.__padThere=false;0'); await g.run(RESTED); const now = await g.run(STATE), plain = (s) => { const o = JSON.parse(s); delete o.status; return JSON.stringify(o); }; check('nothing of the flight has changed', plain(now) === plain(was), differs(JSON.parse(was), JSON.parse(now)));
     check('look: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
   } finally { await g.close(); }
 }
@@ -242,15 +263,152 @@ async function odd() {
   } finally { await g.close(); }
 }
 
+// ---- from the first screen, with no flight begun.
+// What a page would ask a phone or a browser for is counted here, and a screen that is kept awake is written down.
+const ASKED = "(()=>{const a=window.__asked={tilt:0,lock:0,full:0,awake:0};if(window.DeviceOrientationEvent)DeviceOrientationEvent.requestPermission=()=>{a.tilt++;return Promise.resolve('granted')};const lock=Element.prototype.requestPointerLock;Element.prototype.requestPointerLock=function(...v){a.lock++;return lock.apply(this,v)};Element.prototype.requestFullscreen=function(){a.full++;return Promise.reject(new Error('no'))};Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{const l=new EventTarget();a.awake++;l.release=async()=>{if(!l.gone){l.gone=true;a.awake--}};return l}}})})()";
+// Under a mouse a button stands a pixel higher, which is not its place; a finger leaves nothing over it.
+const MENU_BOXES = `()=>Object.fromEntries([...document.querySelectorAll('#intro h1,#start,#menuTour,#intro .switch,#intro small,#credits')].filter((e)=>e.getClientRects().length).map((e)=>{const at=e.style.cssText;if(!${phone})e.style.cssText+=';transform:none;transition:none';const b=e.getBoundingClientRect();e.style.cssText=at;return[/^intro(Pad|Keys|Touch)$/.test(e.id)?'says':e.id||e.tagName,[b.left,b.top,b.right,b.bottom].map((v)=>+v.toFixed(1))]}))`;
+// All that must be as it was once the tour is over: the flight that has not begun, the first screen, and what was asked for.
+const MENU = `(()=>{const o=JSON.parse(${STATE}),t=range.touch,{tilt,lock,full}=window.__asked;o.panel=(${MENU_BOXES})();o.there=['intro','veil'].map((id)=>{const e=document.getElementById(id);return[e.className,getComputedStyle(e).visibility,getComputedStyle(e).opacity,e.inert]});o.asked={tilt,lock,full};o.away=['hud','buttons','touch','help'].map((id)=>document.getElementById(id).classList.contains('hidden'));o.held=t?[t.active,!!t.frame,t.sensors,range.input.virtualLock]:null;o.body=[...document.body.classList].filter((c)=>c!=='pad').sort();return JSON.stringify(o)})()`;
+// What is heard: the engine's tone and the air, and what lets both through.
+const HEARD = "(()=>{const a=range.audio;return a.context?{tone:Math.round(a.engine.frequency.value),engine:+a.engineGain.gain.value.toFixed(5),air:+a.noiseGain.gain.value.toFixed(5),all:+a.master.gain.value.toFixed(4),gun:!!a.gunActive,running:a.context.state==='running',at:a.context.currentTime}:null})()";
+// Once the sound has had so long, by its own clock, to come to what it was told.
+const heardIn = async (g, seconds) => { const was = await g.run(HEARD); if (was) await g.until(`range.audio.context.currentTime>${was.at + seconds}`, 20); return g.run(HEARD); };
+const focused = 'document.activeElement?.id';
+// A button is down until the game has read it, and the one before it has been read as up. It is let go at once, so that what it did can still be seen being done.
+const push = async (g, i) => {
+  await g.until('window.__up===undefined||window.__reads>window.__up+2', 20); const n = await g.run(`(()=>{const n=window.__reads;__button(${i},true);return n})()`);
+  await g.until(`window.__reads>${n}`, 20); await g.run(`(()=>{__button(${i},false);window.__up=window.__reads;return 0})()`);
+};
+const toTour = async (g, name) => { const ok = await opened(g); check(`${name}: the dark lifts`, ok); if (!ok) throw new Error('the tour did not open'); };
+const closed = "document.getElementById('tour').className==='hidden'";
+// The page's own loop is stopped, so that every frame from here on is asked for.
+const FROZEN = '(()=>{window.requestAnimationFrame=()=>0;return new Promise((r)=>setTimeout(r,400))})()';
+
+// A flight from its first moment and four seconds on, so that two of them are the same steps.
+async function begun(g) {
+  await g.run(FROZEN); await pressOn(g, 'start'); await g.until('range.input.running', 20);
+  const read = `(()=>{const o=JSON.parse(${STATE}),t=range.touch,r=range;o.clock=[r.engagement.elapsed,r.flight.airborneTime];o.tilt=t?[t.active,t.frame,t.roll,t.pitch,t.throttle]:null;return JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toFixed(6):v)})()`, all = [await g.run(read)];
+  if (phone) await g.run('range.touch.simulate(4,-52);range.touch.simulate(6,-50);0');
+  for (const n of [1, 30, 90, 120]) { await g.run(`for(let i=0;i<${n};i++)range.renderOnce(1/60);0`); all.push(await g.run(read)); } return all;
+}
+
+// With less movement asked for, a place near enough to be flown to is gone to through the dark as well.
+async function calm() {
+  const g = await openGame({ phone, live: true, site, rewrite, before: SENSOR, first: ({ send }) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }) }); try {
+    await start(g); await g.run('range.setPaused(true)'); await sleep(600); await pressOn(g, 'startTour'); check('with less movement asked for: the dark lifts', await opened(g) && await g.run("matchMedia('(prefers-reduced-motion: reduce)').matches"));
+    const near = await g.run('(()=>{const t=range.view.tour,s=t.sights[4];range.tour.time=s.at+1;return{from:s.name,to:t.sights[5].name,flown:!!t.trip(s.at+1,5)}})()'); check('the next place is one that would be flown to', near.flown, near); await sleep(1500);
+    await g.run("(()=>{const w=window.__calm=[];const box=document.getElementById('tour'),go=()=>{const t=range.tour,p=range.camera.position;if(t)w.push([p.x,p.y,p.z,+getComputedStyle(box,'::before').opacity,t.trip?1:0,t.time]);requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()");
+    await pressOn(g, 'tourOn'); await g.until('range.tour.to>=0', 8); const there = await g.until("range.tour.open&&range.tour.to<0&&!range.tour.trip&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 90), rows = await g.run('window.__calm'), name = await g.run("document.getElementById('tourName').textContent");
+    const seen = rows.map((r, i) => (i ? [Math.hypot(...[0, 1, 2].map((c) => r[c] - rows[i - 1][c])), r[3]] : [0, 1])).filter(([far, dark]) => far > 60 && dark < .97), flown = rows.filter((r) => r[4]).length, dark = Math.max(...rows.map((r) => r[3]));
+    check('with less movement asked for an arrow goes through the dark and flies nowhere', there && name === near.to && !flown && dark > .97 && !seen.length, { name, flown, dark, seen }); check('calm: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+// From ENTER on, before a mouse has taken hold of the view, the aircraft stands and is heard faintly; a phone's is under way at once. A tour before it changes neither, nor does a flight.
+async function sound() {
+  const all = [];
+  for (const tours of [false, true]) { const g = await openGame({ phone, live: true, site, rewrite, before: `${SENSOR};${ASKED}` }); try {
+    for (const time of ['the first', 'the second']) {
+      const name = `${time} flight ${tours ? 'after a tour' : 'with no tour'}`; if (tours) { await pressOn(g, 'menuTour'); await toTour(g, name); await pressOn(g, 'endTour'); await g.until(closed, 10); }
+      await pressOn(g, 'start'); await g.until('range.input.running', 20); const h = await heardIn(g, 2.5), on = await g.run('({paused:range.paused,lock:!!document.pointerLockElement})'), near = (v, to) => Math.abs(v - to) < to * .1; all.push(h);
+      check(`${name}: the aircraft is heard from ENTER on`, !!h && h.running && h.all > .45 && !on.paused && (phone ? h.engine > .01 && h.air > .035 : !on.lock && near(h.engine, .005) && near(h.air, .03) && near(h.tone, 440)), { ...h, ...on });
+      await g.run('range.setPaused(true)'); await g.until("document.getElementById('returnMenu')", 10); const quiet = await heardIn(g, 2.5); check(`${name}: and paused it is silent`, quiet?.engine < 1e-4 && quiet?.air < 1e-4, quiet); await sleep(600); await pressOn(g, 'returnMenu'); await g.until('!range.input.running', 10); await sleep(500);
+    }
+    check(`sound${tours ? ', with tours' : ''}: no error and no missing file`, !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); } }
+  check('and all four are heard alike', all.length === 4 && all.every((h) => h && ['tone', 'engine', 'air', 'all'].every((k) => Math.abs(h[k] - all[0][k]) <= all[0][k] * .1)), all);
+}
+
+async function menuWays() {
+  let plain = null; const open = () => openGame({ phone, live: true, site, rewrite, before: `${PAD};${SENSOR};${ASKED}` });
+  { const g = await open(); try { await g.run(RESTED); plain = await begun(g); } finally { await g.close(); } }
+  const g = await open(); try {
+    await away(g); await g.run(RESTED); await sleep(1500);
+    let was = await g.run(MENU); const drew = await g.run(DRAWN), before = await g.send('Page.captureScreenshot', { format: 'png' }), lit = await g.run("[document.getElementById('start').disabled,document.getElementById('menuTour').disabled]"); check('from the first screen: the tour’s button is lit with ENTER', !lit[0] && !lit[1], lit);
+    const pressed = () => pressOn(g, 'menuTour'), byKey = async (code, k) => { await g.run("document.getElementById('start').focus({focusVisible:true});0"); await key(g, 'Tab', 'Tab'); const on = await g.run(focused); check('the Tab key goes from ENTER to the tour’s button', on === 'menuTour', on); await key(g, code, k); };
+    const pad = async () => { await g.run("window.__padThere=true;dispatchEvent(new Event('gamepadconnected'));0"); await g.run(DRAWN3); await push(g, 3); await g.run("document.getElementById('start').focus();0"); await push(g, 15); const on = await g.run(focused); check('the controller goes from ENTER to the tour’s button', on === 'menuTour', on); /* the line under them is the controller's now */ was = JSON.stringify({ ...JSON.parse(was), panel: await g.run(`(${MENU_BOXES})()`) }); await push(g, 0); };
+    const all = [['a press, and END TOUR', pressed, () => pressOn(g, 'endTour')], ['a press, and a press anywhere', pressed, () => press(g, g.size.width * .1, g.size.height * .42)], ...(phone ? [] : [['Enter, and Escape', () => byKey('Enter', 'Enter'), () => key(g, 'Escape', 'Escape')], ['Space, and P', () => byKey('Space', ' '), () => key(g, 'KeyP', 'p')]]), ['the controller, and its back button', pad, () => push(g, 1)]];
+    for (const [name, go, leave] of all) {
+      await go(); await g.until('!!range.tour||range.input.running', 6);
+      const on = await g.run(`({on:!!range.tour,running:range.input.running,paused:range.paused,focus:${focused},seen:['intro','veil','hud','touch','buttons'].filter((id)=>{const e=document.getElementById(id);return e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'}),asked:{...__asked},lock:!!document.pointerLockElement})`);
+      check(`${name}: it begins with no flight begun, and the first screen away`, on.on && !on.running && !on.paused && !on.seen.length && on.focus === 'endTour', on); check(`${name}: no tilt, no pointer and no full screen is asked for`, !on.asked.tilt && !on.asked.lock && !on.asked.full && !on.lock, on.asked);
+      if (!on.on) throw new Error('no tour began'); await toTour(g, name);
+      const h = await heardIn(g, 1.5); check(`${name}: the air is heard and no engine`, !!h && h.running && h.engine < 1e-4 && h.air > .04 && h.all > .4 && !h.gun, h); if (phone) check(`${name}: the screen is kept awake`, await g.run('__asked.awake') === 1, await g.run('__asked.awake'));
+      await g.run('range.tour.time=230;0'); await g.until('!range.tour||range.tour.time>234', 40); await leave();
+      await g.until('!range.tour', 6); const quick = await g.run(`new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(()=>r({on:!!range.tour,running:range.input.running,intro:getComputedStyle(document.getElementById('intro')).visibility,focus:${focused},lacking:range.view.picture.land.lacking}))))`); check(`${name}: two frames later the first screen stands with its ground, the focus on the button`, !quick.on && !quick.running && quick.intro === 'visible' && quick.focus === 'menuTour' && !quick.lacking, quick);
+      const end = await heardIn(g, 2.5); check(`${name}: nothing sounds there`, !!end && end.engine < 1e-4 && end.air < 1e-4 && !end.gun, end); if (phone) check(`${name}: and the screen may sleep again`, await g.run('__asked.awake') === 0, await g.run('__asked.awake'));
+      await away(g); await g.run(RESTED); await g.until(closed, 10); const now = await g.run(MENU), draws = await g.run(DRAWN); check(`${name}: the first screen, and all of the flight not begun, are as they were`, now === was && draws === drew, { ...differs(JSON.parse(was), JSON.parse(now)), ...differs(JSON.parse(drew), JSON.parse(draws)) });
+      if (name === all[0][0]) { await sleep(600); const after = await g.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, 'menu-before.png'), Buffer.from(before.data, 'base64')); writeFileSync(path.join(out, 'menu-after.png'), Buffer.from(after.data, 'base64')); }
+    }
+    await g.run('window.__padThere=false;document.activeElement.blur();0'); await sleep(300);
+    // ENTER in the very moment the tour is left, before another picture is drawn: the move to the aircraft sets out from the first screen's view all the same.
+    await pressOn(g, 'menuTour'); await toTour(g, 'and once more'); await g.run('range.tour.time=120;0'); await g.until('!range.tour||range.tour.time>121', 20); await g.run(FROZEN); await g.run("range.endTour();document.getElementById('tour').className='hidden';0");
+    const after = await begun(g); check('a flight begun after it is the one begun without it: place, clock, stores, camera and tilt', after.length === plain.length && after.every((s, i) => s === plain[i]), after.map((s, i) => (s === plain[i] ? 'the same' : differs(JSON.parse(plain[i]), JSON.parse(s)))));
+    check('ways from the first screen: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+async function menuOdd() {
+  const g = await openGame({ phone, live: true, site, rewrite, before: `${PAD};${SENSOR};${ASKED}` }); try {
+    await away(g); await g.run(RESTED); await sleep(1500); let was = await g.run(MENU), drew = await g.run(DRAWN); const [x, y] = [g.size.width / 2, g.size.height / 2];
+    const same = async (name) => { await away(g); await g.until(closed, 10); await g.run(RESTED); const now = await g.run(MENU), draws = await g.run(DRAWN), left = await g.run(`({tour:!!range.tour,touring:document.body.classList.contains('touring'),focus:${focused}})`); check(`from the first screen, ${name}: it is as it was`, now === was && draws === drew && !left.tour && !left.touring && left.focus === 'menuTour', { ...differs(JSON.parse(was), JSON.parse(now)), ...differs(JSON.parse(drew), JSON.parse(draws)), ...left }); };
+    const on = async (seconds = 150) => { await pressOn(g, 'menuTour'); await toTour(g, 'from the first screen'); await g.run(`range.tour.time=${seconds};0`); await g.until(`!range.tour||range.tour.time>${seconds + 1.5}`, 30); };
+    await pressOn(g, 'menuTour'); await sleep(450); await pressOn(g, 'endTour'); await same('ended in the dark');
+    await twice(g, await middle(g, 'menuTour'), await middle(g, 'menuTour')); check('a second press straight after the first does not end it', await g.run('!!range.tour')); await opened(g); await Promise.all([press(g, x, y), sleep(130).then(() => press(g, x, y))]); await same('ended by a double press');
+    const where = await middle(g, 'start'); await on(); await g.run("(()=>{const t=window.__downs=[];addEventListener('pointerdown',(e)=>t.push(Math.round(e.timeStamp)),true);return 0})()"); await twice(g, where, where); await g.until('window.__downs.length>1', 10); const downs = await g.run('window.__downs'); check('the second of two presses where ENTER is begins no flight', downs.length > 1 && await g.until(closed, 10) && !await g.run('range.input.running'), { apart: downs[1] - downs[0] }); if (await g.run('range.input.running')) throw new Error('a flight began'); await same('left by two presses where ENTER is');
+    for (let i = 0; i < 3; i++) { await on(100 + i * 90); await press(g, x, y); await g.until(closed, 10); } await same('three tours one after another');
+    if (!phone) {
+      const say = (type, more = {}) => g.send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: String.fromCharCode(13) } : {}), ...more });
+      await g.run("document.getElementById('menuTour').focus();0"); await say('keyDown'); for (let k = 0; k < 4; k++) { await sleep(150); await say('keyDown', { autoRepeat: true }); } await say('keyUp'); check('Enter held down on the button opens it and does not end it, and no flight begins', await g.run('!!range.tour&&!range.input.running')); await toTour(g, 'Enter held');
+      await say('keyDown'); for (let k = 0; k < 4; k++) { await sleep(150); await say('keyDown', { autoRepeat: true }); } const open = await g.run('!!range.tour'); await say('keyUp'); check('and held down on END TOUR it ends it and does not open it again', !open); if (open) await g.run('range.endTour();0'); await same('after a key held down');
+      await on(); await key(g, 'KeyM', 'm'); const quiet = await heardIn(g, .6); await key(g, 'KeyM', 'm'); const loud = await heardIn(g, .6); check('the sound’s key answers in it', quiet?.all < .01 && loud?.all > .45, { quiet, loud }); await key(g, 'KeyM', 'm'); await key(g, 'Escape', 'Escape'); await same('after the sound’s key');
+      await on(); const still = await heardIn(g, .6); check('muted it stays muted at the next', still?.all < .01, still); await key(g, 'KeyM', 'm'); await key(g, 'Escape', 'Escape'); await same('and heard again');
+    }
+    await on(); await g.run("(()=>{const set=(v)=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>v?'hidden':'visible'});document.dispatchEvent(new Event('visibilitychange'))};set(true);window.__show=()=>{set(false);delete document.hidden;delete document.visibilityState};return 0})()"); await sleep(1500); const gone = await g.run('({awake:__asked.awake,sound:range.audio.context.state})'); await g.run('window.__show();0'); await g.until("range.audio.context.state==='running'", 5); await sleep(300); const shown = await g.run('({tour:!!range.tour,running:range.input.running,awake:__asked.awake,sound:range.audio.context.state})');
+    check('a page hidden and shown goes on with it, its sound back and the screen kept awake', gone.sound === 'suspended' && shown.tour && !shown.running && shown.sound === 'running' && (!phone || (!gone.awake && shown.awake === 1)), { gone, shown }); await press(g, x, y); await same('after a hidden page');
+    const turn = (w, h, a) => g.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: g.size.dsf, mobile: phone, ...(phone ? { screenOrientation: { type: a ? 'landscapePrimary' : 'portraitPrimary', angle: a } } : {}) });
+    await on(); await turn(g.size.height, g.size.width, 0); await sleep(1500); const upright = await g.run('({aspect:range.camera.aspect,turn:+(document.documentElement.dataset.turn||0),tour:!!range.tour})'); await photo(g, 'menu-upright'); await pressOn(g, 'endTour'); await g.until(closed, 10); await sleep(500); const menu = await g.run(`({turn:+(document.documentElement.dataset.turn||0),running:range.input.running,off:Object.entries((${MENU_BOXES})()).filter(([,b])=>b[0]<0||b[1]<0||b[2]>innerWidth||b[3]>innerHeight).map(([n])=>n)})`); await photo(g, 'menu-upright-after'); await turn(g.size.width, g.size.height, 90); await sleep(1500);
+    check('the tour goes on in a turned page, and the first screen stands in one', upright.tour && upright.turn === (phone ? 90 : 0) && !menu.running && !menu.off.length, { upright, menu }); await same('after a turned screen');
+    await on(); await g.run('(()=>{const s=range.sizes;s.at=s.list.length-1;s.failed.fill(2);return s.size})()'); await sleep(600); await pressOn(g, 'endTour'); await same('after a smaller drawing size');
+    await on(); await g.run("(()=>{const x=range.renderer.getContext().getExtension('WEBGL_lose_context');window.__lose=x;x.loseContext();return 0})()"); await sleep(1200); check('a lost picture ends it, and no flight has begun', await g.run('!range.tour&&!range.input.running&&!range.paused')); await g.run('window.__lose.restoreContext();0');
+    await g.until("!range.contextLost&&document.getElementById('status').innerText===''", 60); await g.run("document.getElementById('menuTour').focus();0"); await sleep(1500); await same('after a lost picture');
+    // Another level is another load of the page: with a tour before it and one after, and a flight from there.
+    const other = !phone; await g.run(`setTimeout(()=>range.setLevel('${other ? 'phone' : 'desktop'}'),0);0`); check('the level changes after a tour', await g.until(`window.range?.view?.mobile===${other}&&${READY}`, 240)); await sleep(1500); await g.run(RESTED); was = await g.run(MENU); drew = await g.run(DRAWN); await on(); await photo(g, 'menu-other-level'); await pressOn(g, 'endTour'); await same('at the other level');
+    await pressOn(g, 'start'); check('and ENTER flies', await g.until('range.input.running&&!range.tour', 10));
+    // Muted in a flight and back at the first screen, the tour is silent.
+    await g.run("document.getElementById('sound').click();range.setPaused(true);0"); await sleep(400); await pressOn(g, 'returnMenu'); await g.until('!range.input.running', 10); await sleep(500); await pressOn(g, 'menuTour'); await toTour(g, 'after a muted flight'); const muted = await heardIn(g, 1); check('after a flight that was muted it is silent', !!muted && muted.all < .01, muted); await pressOn(g, 'endTour'); await g.until('!range.tour', 5); const end = await g.run(`({focus:${focused},running:range.input.running})`); check('and it comes back to the first screen', end.focus === 'menuTour' && !end.running, end);
+    const errors = errorsOf(g).filter((l) => !/context/i.test(l)); check('odd from the first screen: no error and no missing file', !errors.length && !g.missing.length, { errors, missing: g.missing });
+  } finally { await g.close(); }
+}
+
+// The first tour in a new browser, from the pause screen and from the first screen by turns.
+async function both() {
+  const seen = { startTour: [], menuTour: [] }; let gpu;
+  for (let n = 0; n < 6; n++) { const id = n % 2 ? 'menuTour' : 'startTour', g = await openGame({ phone, live: true, site, rewrite, before: `${SENSOR};${ASKED}` }); try {
+    gpu = g.gpu; if (id === 'startTour') { await start(g); await g.run('range.setPaused(true)'); await sleep(900); }
+    await g.run("(()=>{const w=window.__first=[];let last=performance.now();const box=document.getElementById('tour'),go=()=>{const now=performance.now(),l=range.view.picture.land;if(range.tour)w.push([Math.round(now-last),+range.tour.time.toFixed(2),l.lacking|0,l.bare?1:0,+getComputedStyle(box,'::before').opacity,Math.round(now)]);last=now;requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()");
+    await pressOn(g, id); await g.until('range.tour?.time>2.5', 40); if (n < 2) await photo(g, `both-${id}`); const f = await g.run('window.__first'), lit = f.filter((r) => r[1] > 0), k = f.findIndex((r) => r[1] > 0);
+    seen[id].push({ dark: f[k][5] - f[0][5], bare: lit.filter((r) => r[3]).length, lacking: lit.filter((r) => r[2]).length, first: f[k][2], most: Math.max(...f.slice(1).map((r) => r[0])) });
+  } finally { await g.close(); } }
+  const most = (id) => Math.max(...seen[id].map((s) => s.most)), middleOf = (id) => seen[id].map((s) => s.most).sort((a, b) => a - b)[1];
+  check('from the first screen no bare ground is seen', seen.menuTour.every((s) => !s.bare && (!s.first || s.dark > 3700)), { gpu, ...seen }); check('and no stop is longer than from the pause screen', middleOf('menuTour') <= most('startTour') * 1.1 + 17, { menu: middleOf('menuTour'), paused: most('startTour') });
+}
+
 const SCREENS = phone ? { home: [852, 393, 59, 21], tall: [932, 430, 59, 21], small: [667, 375, 0, 0], bars: [734, 286, 59, 21], low: [700, 256, 59, 21] } : { wide: [1920, 1080, 0, 0], narrow: [1280, 720, 0, 0] };
 async function shapes() {
   for (const [name, [width, height, side, below]] of Object.entries(SCREENS)) {
-    const g = await openGame({ phone, live: true, site, size: { width, height, dsf: phone ? 2 : 1 }, before: "addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true)", first: ({ send }) => (phone ? send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: side, right: side, bottom: below } }) : null) }); try {
+    const g = await openGame({ phone, live: true, site, size: { width, height, dsf: phone ? 2 : 1 }, rewrite, before: SENSOR, first: ({ send }) => (phone ? send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: side, right: side, bottom: below } }) : null) }); try {
+      // The first screen: the tour's button beside ENTER, nothing else where it was not before, and nothing over anything.
+      const menu = await g.run(`(${MENU_BOXES})()`), without = await g.run(`(()=>{const e=document.getElementById('menuTour');if(e)e.style.display='none';const o=(${MENU_BOXES})();if(e)e.style.display='';return o})()`); await photo(g, `shape-${name}-menu`, 'png');
+      const pairs = Object.entries(menu), across = pairs.flatMap(([n, a], i) => pairs.slice(i + 1).filter(([, b]) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1).map(([m]) => `${n} over ${m}`)), { menuTour: tourBox, ...others } = menu;
+      check(`${name}: the first screen has the tour beside ENTER, large enough and clear of the edges`, !!tourBox && tourBox[3] - tourBox[1] >= 44 && tourBox[0] > menu.start[2] && Math.abs((tourBox[1] + tourBox[3]) - (menu.start[1] + menu.start[3])) <= 2 && tourBox[2] - tourBox[0] < menu.start[2] - menu.start[0] && !across.length && pairs.every(([, b]) => b[0] >= side && b[1] >= 0 && b[2] <= width - side && b[3] <= height - below), { across, menu });
+      check(`${name}: and nothing else there stands elsewhere for it`, JSON.stringify(others) === JSON.stringify(without), { others, without });
       await start(g); await g.run('range.setPaused(true)'); await sleep(700); await photo(g, `shape-${name}-paused`, 'png');
       const box = "(e)=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom].map(Math.round)}", row = await g.run(`(()=>{const box=${box},o={};for(const e of document.querySelectorAll('#status .key'))o[e.id]=box(e);for(const n of ['quadrant','seekerButton','bombButton','gunButton','settings','telemetry','systems','flightstate','soundTouch','recentre','brand']){const e=document.getElementById(n),b=e.getBoundingClientRect();if(b.width&&getComputedStyle(e).visibility!=='hidden')o[n]=box(e)}return o})()`);
       const list = Object.entries(row), over = []; list.forEach(([n, a], i) => list.slice(i + 1).forEach(([m, b]) => { if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1) over.push(`${n} over ${m}`); }));
       check(`${name}: three buttons in one row, over nothing else`, ['resume', 'startTour', 'returnMenu'].every((n) => row[n] && row[n][3] - row[n][1] >= 44) && Math.abs(row.resume[1] - row.returnMenu[1]) < 8 && !over.length, { over, row });
-      await pressOn(g, 'startTour'); await opened(g); await g.run('range.tour.time=(range.view.tour.sights[2].from+range.view.tour.sights[2].to)/2;0'); await sleep(6000); await g.until("document.getElementById('tourName').classList.contains('shown')", 20); await sleep(900); await photo(g, `shape-${name}-tour`, 'png');
+      await pressOn(g, 'startTour'); await opened(g); await g.run('range.tour.time=(range.view.tour.sights[2].from+range.view.tour.sights[2].to)/2;0'); await sleep(6000); await g.until("document.getElementById('tourName').classList.contains('shown')", 90); await sleep(900); await photo(g, `shape-${name}-tour`, 'png');
       const at = await g.run(`(()=>{const box=${box};return{end:box(document.getElementById('endTour')),back:box(document.getElementById('tourBack')),on:box(document.getElementById('tourOn')),name:box(document.getElementById('tourName')),says:document.getElementById('tourName').textContent}})()`), clear = (b) => b[0] >= side && b[1] >= 0 && b[2] <= width - (side ? side - 12 : 0) && b[3] <= height - below;
       check(`${name}: the name and the way out stand clear of the edges`, clear(at.end) && clear(at.name) && !!at.says && (!phone || (at.end[3] - at.end[1] >= 44 && at.end[2] - at.end[0] >= 44)), at); check(`${name}: the arrows are large enough, beside the name and clear of the edges`, [at.back, at.on].every((b) => b && clear(b) && b[2] - b[0] >= 44 && b[3] - b[1] >= 44) && at.back[2] <= at.on[0] + 1 && at.on[2] <= at.name[0], at); check(`${name}: no error`, !errorsOf(g).length, errorsOf(g));
     } finally { await g.close(); }
@@ -258,5 +416,5 @@ async function shapes() {
 }
 
 setTimeout(() => { console.log('FAIL no end after 45 minutes'); process.exit(1); }, 2700000).unref();
-for (const n of parts) { try { await { stills: () => stills(), quarters: () => stills(true), film, look, play, ways, odd, shapes, labels, runway, first }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+for (const n of parts) { try { await { stills: () => stills(), quarters: () => stills(true), film, look, calm, play, both, ways: async () => { if (from !== 'menu') await ways(); if (from !== 'flight') { await sound(); await menuWays(); } }, odd: async () => { if (from !== 'menu') await odd(); if (from !== 'flight') await menuOdd(); }, sound, shapes, labels, runway, first }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
 console.log(failed ? 'FAIL' : 'PASS', 'tour,', failed, 'failed'); process.exit(failed ? 1 : 0);

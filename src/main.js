@@ -197,6 +197,7 @@ function start() {
   $('buttons').classList.remove('hidden');
   hud.show();
   audio.start();
+  audio.stand();
   card?.enter(aircraft.type || 'typhoon');
   const stood = camera.clone();
   chase.update(1 / 60, flight, null, true, true);
@@ -270,36 +271,38 @@ function setPauseUi(paused) {
   $('resume')?.focus();
 }
 
-// The island tour: from the pause screen the eye goes round the island on its own way (view.tour) and round again, until any click or
-// tap, Escape or P. A drag only looks round, and the arrows go from place to place. The flight stays paused all the while and nothing of it is touched, so what comes back is the same pause screen.
+// The island tour: from the first screen or the pause screen the eye goes round the island on its own way (view.tour) and round again, until any click or
+// tap, Escape or P. A drag only looks round, and the arrows go from place to place. A flight stays paused all the while and one not begun is not begun, and nothing of it is touched, so what comes back is the same screen.
 let tour = null, refit = false;
 const tourHands = new Map();   // the fingers down on it, or the mouse
 const TOUR_WAIT = 4;   // seconds at the most behind the dark for the ground of a view
 const TOUR_DRAG = 8;   // pixels a finger or the mouse has moved before it is a drag and no longer a tap
 const TOUR_DARK = .4;  // seconds in which it grows dark before the eye goes elsewhere
 function startTour() {
-  if (tour || !view.tour || !running || !input.paused || contextLost || hud.end || flight.crashed) return;
+  if (tour || !view.tour || contextLost || (running ? !input.paused || hud.end || flight.crashed : $('start').disabled)) return;
+  // The press that opens it from the first screen may be the first of all, and a browser gives sound only to a press.
+  if (!running) { audio.start(); card?.enter(aircraft.type || 'typhoon'); }
   tour = { since: performance.now(), look: view.tour.look(), to: -1, trip: null, dusk: 0, time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov, sizes: sizes?.keep() };
   view.alone(true); sizes?.again(); card?.count(0);
   document.body.classList.add('touring');
   $('tour').className = '';
   $('endTour').focus({ preventScroll: true });
-  touch?.syncWakeLock(false);   // nothing touches the screen from here on
+  touch?.syncWakeLock(false, true);   // nothing touches the screen from here on
 }
 
 // To the place before or after: on along the way where that is soon done, and otherwise through the dark.
 function tourGo(way) {
   if (!tour) return;
-  tour.to = view.tour.beside(tour.time, way, tour.to); tour.look.release();
+  tour.to = view.tour.beside(tour.time, way, tour.to); if (!tour.look.held) tour.look.release();   // a view still held turned stays turned
   if (!tour.open) { tourLand(); return; }
   if (tour.dusk) return;
-  const trip = view.tour.trip(tour.time, tour.to, tour.trip?.rate);
+  const trip = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : view.tour.trip(tour.time, tour.to, tour.trip?.rate);
   if (trip) tour.trip = trip; else { tour.dusk = TOUR_DARK; $('tour').classList.remove('open'); }
 }
 
 // Behind the dark the eye is put down at the place, and the ground there is waited for.
 function tourLand() {
-  tour.time = view.tour.comes(tour.time, tour.to); tour.trip = null; tour.dusk = tour.waited = 0; tour.open = false; tour.look.turn(0, 0);
+  tour.time = view.tour.comes(tour.time, tour.to); tour.trip = null; tour.dusk = tour.waited = 0; tour.open = false; if (!tour.look.held) tour.look.turn(0, 0);
   view.unveil(false);
 }
 
@@ -314,10 +317,10 @@ function endTour() {
   audio.update(flight, true);
   touch?.syncWakeLock(input.paused || contextLost);
   document.body.classList.remove('touring');
-  // It lies over the pause screen a moment longer, or the second tap of two would press what is under it. A tap that waited behind a slow picture comes in before the next is drawn.
+  // It lies over the screen it was opened from a moment longer, or the second tap of two would press what is under it. A tap that waited behind a slow picture comes in before the next is drawn.
   $('tour').className = 'over'; $('tourName').textContent = '';
   setTimeout(() => requestAnimationFrame(() => { if (!tour) $('tour').className = 'hidden'; }), 450);
-  $('startTour')?.focus({ preventScroll: true });
+  $(running ? 'startTour' : 'menuTour')?.focus({ preventScroll: true });
 }
 
 function tourFrame(dt) {
@@ -331,11 +334,11 @@ function tourFrame(dt) {
   if (tour.open && !tour.trip && !tour.dusk) tour.to = -1;
   tour.clock += dt;
   const { x, y, z } = camera.position; view.tour.place(camera, tour.time, tour.look);
-  if (tour.dusk) view.foresee(view.tour.sights[tour.to].at, null, 0); else view.foresee(tour.time, tour.look, tour.trip?.rate);
+  if (tour.dusk) view.foresee(view.tour.sights[tour.to].at, tour.look.held ? tour.look : null, 0); else view.foresee(tour.time, tour.look, tour.trip?.rate);
   const name = tour.to >= 0 ? view.tour.sights[tour.to].name : tour.open ? view.tour.named(tour.time) : '';
   if (name !== tour.name) { tour.name = name; if (name) $('tourName').textContent = name; $('tourName').classList.toggle('shown', !!name); }
   const speed = dt > 0 && tour.open ? Math.min(250, Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z) / dt) : 0;
-  audio.update({ spool: .1, crashed: false, velocity: { length: () => speed } }, false);
+  audio.glide(speed);
   view.draw({ dt, elapsed: tour.clock, flight, camera, stepped: false, lag: 0, hitFlash: 0 });
 }
 
@@ -388,10 +391,14 @@ if (view.tour) {
   $('tour').addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); });
   // The click of a key, or of a screen reader, which has no pointer before it.
   $('tour').addEventListener('click', (event) => { if (!event.detail || performance.now() - answered > 700) act(event.target.closest('button'), event.timeStamp); });
-  // No key reaches the paused flight, or P would resume it and R begin it again; the sound's still answers, and the browser's own do.
+  // A key still held when the button takes the focus must not press it.
+  $('menuTour').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
+  $('menuTour').onclick = startTour;
+  // No key reaches the paused flight, or P would resume it and R begin it again; the sound's still answers, with no flight begun too, and the browser's own do.
   window.addEventListener('keydown', (event) => {
     const chord = event.ctrlKey || event.metaKey || event.altKey;
-    if (!tour || (event.code === 'KeyM' && !chord)) return;
+    if (!tour) return;
+    if (event.code === 'KeyM' && !chord) { if (!running && !event.repeat) input.fire('mute'); return; }
     event.stopImmediatePropagation();
     if (chord) return;
     if (event.repeat) event.preventDefault();
@@ -423,7 +430,8 @@ function returnToMenu() {
 }
 
 input.on('pause', setPauseUi);
-input.on('start', launch);
+// The Enter key flies from the first screen, but on the tour's button it is that button's.
+input.on('start', () => { if (document.activeElement?.id !== 'menuTour') launch(); });
 // Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
 const armed = () => input.locked && !input.paused && !input.devCamera;
 input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
@@ -682,7 +690,7 @@ function loop(now) {
   if (dt) tick(now, dt);
 }
 // Coming back into view, a phone may have changed how often it refreshes its screen, and a picture left standing is drawn afresh.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { pace?.measure(); view.changed(); if (tour) touch?.syncWakeLock(false); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { pace?.measure(); view.changed(); if (tour) touch?.syncWakeLock(false, true); } });
 
 // One animation frame's work, apart from scheduling the next. Separate so tools/qa_black_frames.mjs
 // can drive the real per-frame order with synthetic timestamps: headless Chrome throttles
@@ -981,6 +989,7 @@ gauge(1);
 await new Promise((resolve) => setTimeout(resolve, 20));
 $('loading').classList.add('hidden');
 $('start').disabled = false;
+if (view.tour) $('menuTour').disabled = false;
 // The loading cover fades to the live scene (index.html, #cover); once it has, it goes, so its
 // decoder is not kept running under the flight.
 document.body.classList.add('ready');

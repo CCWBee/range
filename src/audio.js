@@ -28,13 +28,13 @@ export class Audio {
     this.context = context;
     context.resume();
     this.master = context.createGain();
-    this.master.gain.value = 0.5;
+    this.master.gain.value = this.muted ? 0 : 0.5;
     this.master.connect(context.destination);
 
     this.engine = context.createOscillator();
     this.engine.type = 'sawtooth';
     this.engineGain = context.createGain();
-    this.engineGain.gain.value = 0.005;
+    this.engineGain.gain.value = 0;   // silent until it is said what is to be heard
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 650;
@@ -52,7 +52,7 @@ export class Audio {
     source.buffer = buffer;
     source.loop = true;
     this.noiseGain = context.createGain();
-    this.noiseGain.gain.value = 0.03;
+    this.noiseGain.gain.value = 0;
     source.connect(this.noiseGain).connect(this.master);
     source.start();
     this.seekerTone=context.createOscillator();this.seekerTone.type='sine';
@@ -111,6 +111,24 @@ export class Audio {
     this.toward(this.engine.frequency, 28 + flight.spool * 68 + speed * 0.06, now, 0.2, 0.03);
     this.toward(this.engineGain.gain, paused || flight.crashed ? 0 : 0.012 + flight.spool * 0.045, now, 0.15, 0.00005);
     this.toward(this.noiseGain.gain, paused || flight.crashed ? 0 : 0.04 + flight.spool * 0.18 + speed * 0.0003, now, 0.2, 0.0002);
+  }
+
+  // The aircraft stands and nothing of it has moved yet: a faint tone and a little air.
+  stand() {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.toward(this.engine.frequency, 440, now, 0.2);
+    this.toward(this.engineGain.gain, 0.005, now, 0.15);
+    this.toward(this.noiseGain.gain, 0.03, now, 0.2);
+  }
+
+  // The air alone, at so many metres a second: an eye that goes about with no aircraft round it.
+  glide(speed) {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.setGun(false);
+    this.toward(this.engineGain.gain, 0, now, 0.15);
+    this.toward(this.noiseGain.gain, 0.058 + speed * 0.0003, now, 0.2, 0.0002);
   }
 
   gun() {

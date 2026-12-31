@@ -36,8 +36,11 @@ body:not(.ready) #intro>:not(h1):not(#loading){opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){#cover,#intro>*{transition:none}}
 /* ENTER takes the shared cap material from the .key rule below; the desktop side sizes it for the
    mouse and adds a hover lift, one of the affordances the phone build has no use for. */
-#start{display:inline-flex;align-items:center;justify-content:center;margin:26px 0 0;padding:0 26px;min-height:46px;font-size:14px;font-weight:500;letter-spacing:.16em}
-#start:hover:not(:disabled),#status .key:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 2px 3px var(--panel-contact),0 10px 22px var(--cap-glass-drop)}
+#enter{display:flex;align-items:center;gap:14px;padding:26px 0 0;width:max-content}
+#start{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0 26px;min-height:46px;font-size:14px;font-weight:500;letter-spacing:.16em}
+/* The tour is the smaller of the two, as it is beside RESUME. */
+#menuTour{min-height:44px;padding:0 16px;font-size:12px;font-weight:500;letter-spacing:.16em;line-height:1;white-space:nowrap}
+#start:hover:not(:disabled),body:not(.touch) #menuTour:hover:not(:active),#status .key:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),0 0 0 1px var(--cut),0 2px 3px var(--panel-contact),0 10px 22px var(--cap-glass-drop)}
 #intro small{display:block;margin-top:22px;font-size:13px;font-weight:500;line-height:1.5;letter-spacing:.04em;color:var(--ink)}
 /* The HUD shares the touch build's ink, halo and state ramp so the two read as one product; the
    desktop side keeps its screen-edge vignette (below) and its fuller layout, showing the secondary
@@ -372,7 +375,9 @@ body.touch #veil{background:linear-gradient(90deg,var(--veil-intro) 0,var(--veil
 body.touch:not(.ready) #veil{background:linear-gradient(90deg,var(--veil-intro),var(--veil-clear) 58%)}
 body.touch #intro{top:calc(22px + var(--in-top));left:var(--inset-left);width:min(300px,calc(var(--w) * .76))}
 body.touch h1{font-size:clamp(40px,calc(var(--h) * .1),72px);letter-spacing:.22em;margin:0 0 22px}
-body.touch #start{display:inline-flex;align-items:center;justify-content:center;margin:0 0 14px;padding:0 18px;
+body.touch #enter{gap:10px;padding:0;margin:0 0 14px}
+body.touch #menuTour{padding:0 13px;font-size:11px}
+body.touch #start{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0 18px;
  min-height:44px;border:0;border-radius:10px;font-size:13px;font-weight:500;letter-spacing:.16em;color:var(--ink)}
 /* Two element selectors, because #intro small and body.touch #intro small would otherwise win on
    specificity and keep their margin and their grey. */
@@ -487,7 +492,7 @@ body.touch .switch+.switch{margin-top:-8px}
    surface under the same light. The cut edge stays, or a pressed cap loses its outline over bright
    cloud. scale(.985), not .96: a four per cent shrink on a 62 px cap is a 2.5 px jump that reads as a
    web button. */
-.key.pressed,#start:active,#status .key:active{background:var(--light-cap-press),var(--cap-glass-press);
+.key.pressed,#start:active,#menuTour:active,#status .key:active{background:var(--light-cap-press),var(--cap-glass-press);
  box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut);
  transform:translateY(1px) scale(.985)}
 .key.pressed .name{color:var(--ink-pressed)}
@@ -611,7 +616,7 @@ body.touch .switch+.switch{margin-top:-8px}
  #tour::before,#tourName{transition:none}
  .switchKnob{transition:none}
  #start,#status .key{transition:none}
- #start:hover,#start:active,#status .key:hover,#status .key:active{transform:none}
+ #start:hover,#start:active,body:not(.touch) #menuTour:hover:not(:active),#menuTour:active,#status .key:hover,#status .key:active{transform:none}
  body.touch #hint.warning{animation:none}}
 
 /* ---- the grounds. Until the aircraft is well away the plain buttons stand on a button's ground, so that
@@ -696,7 +701,7 @@ body.touch #status .actions .key{padding:0 14px}
 body.touch #status .actions .main{min-width:150px}
 /* The island tour has the screen to itself: the place's name where the speed stood, with the two arrows that go to the one before and after, and the way out
    where PAUSE is. A tap anywhere else leaves, and a drag looks round. */
-body.touring #hud,body.touring #touch,body.touring #status,body.touring #buttons,body.touring #settings,body.touring #help{visibility:hidden}
+body.touring #intro,body.touring #veil,body.touring #hud,body.touring #touch,body.touring #status,body.touring #buttons,body.touring #settings,body.touring #help{visibility:hidden}
 #tour{position:absolute;inset:0;z-index:1;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink);text-shadow:var(--halo);-webkit-tap-highlight-color:transparent}
 #tour.over>*{display:none}
 #tour::before{content:'';position:absolute;inset:0;background:#05090c;transition:opacity .9s ease;pointer-events:none}
@@ -753,7 +758,7 @@ body.touch.pad:has(#help:not(.hidden)) :is(#status,#settings,#touchTop,#brand){v
 <canvas id="view" aria-label="RANGE flight simulation"></canvas>
 <img id="cover" src="rebuild/game/loading.webp" alt="" aria-hidden="true">
 <div id="veil"></div>
-<div id="intro"><h1>RANGE</h1><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingLine"><span id="loadingStage">Loading</span><span id="loadingPart" aria-hidden="true">0%</span></span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div><button id="start" disabled>ENTER AIRCRAFT</button><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small><small id="introPad">Left stick to fly</small><a id="credits" href="rebuild/game/credits.html" target="_blank" rel="noopener">CREDITS</a></div>
+<div id="intro"><h1>RANGE</h1><div id="loading" role="progressbar" aria-label="Loading RANGE" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingLine"><span id="loadingStage">Loading</span><span id="loadingPart" aria-hidden="true">0%</span></span><span id="loadingSlot" aria-hidden="true"><span id="loadingFill"></span></span></div><div id="enter"><button id="start" disabled>ENTER AIRCRAFT</button><button type="button" id="menuTour" class="key" disabled>ISLAND TOUR</button></div><label id="skinControl" for="skinChoice">Skin <select id="skinChoice"><option value="grey">RAF grey</option><option value="heritage">WWII heritage</option></select></label><div id="aircraftSwitch" class="switch" role="radiogroup" aria-label="Aircraft"><button type="button" id="aircraftTyphoon" class="switchLegend" role="radio" aria-checked="true" tabindex="0">TYPHOON</button><span id="aircraftTrack" class="switchTrack" aria-hidden="true"><span id="aircraftKnob" class="switchKnob"></span></span><button type="button" id="aircraftWyvern" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">WYVERN</button></div><div id="skinSwitch" class="switch" role="radiogroup" aria-label="Skin"><button type="button" id="skinGrey" class="switchLegend" role="radio" aria-checked="true" tabindex="0">RAF GREY</button><span id="skinTrack" class="switchTrack" aria-hidden="true"><span id="skinKnob" class="switchKnob"></span></span><button type="button" id="skinHeritage" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">HERITAGE</button></div><div id="detailSwitch" class="switch" role="radiogroup" aria-label="Detail"><button type="button" id="detailHigh" class="switchLegend" role="radio" aria-checked="true" tabindex="0">HIGH DETAIL</button><span class="switchTrack" aria-hidden="true"><span class="switchKnob"></span></span><button type="button" id="detailLow" class="switchLegend" role="radio" aria-checked="false" tabindex="-1">LOW DETAIL</button></div><small id="introKeys">Move the mouse to steer</small><small id="introTouch">Tilt to fly</small><small id="introPad">Left stick to fly</small><a id="credits" href="rebuild/game/credits.html" target="_blank" rel="noopener">CREDITS</a></div>
 <div id="hud" class="hidden">
 <div id="brand">RANGE</div>
 <div id="location">JERSEY · CHANNEL ISLANDS</div>

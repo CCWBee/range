@@ -78,7 +78,7 @@ const clear = (all, s, words = {}) => {
 async function screen(name) {
   const s = SCREENS[name], g = await openGame({ phone: true, live: true, site, wait: false, flags: ROOMY, size: { width: s.width, height: s.height, dsf: 2 }, before: phoneOf(s.home), first: ({ send }) => send('Emulation.setSafeAreaInsetsOverride', { insets: s.insets }) });
   try {
-    const ready = await g.until(READY, 200); await sleep(1500); await photo(g, `${name}-enter`); const start = await g.run(boxes(['start', 'introTouch', 'credits'])); check(`${name}: the start screen is clear of the edges`, ready && start.start && !clear(start, s).length, { start, wrong: clear(start, s) });
+    const ready = await g.until(READY, 200); await sleep(1500); await photo(g, `${name}-enter`); const start = await g.run(boxes(['start', 'menuTour', 'introTouch', 'credits'])); check(`${name}: the start screen is clear of the edges`, ready && start.start && start.menuTour && !clear(start, s).length, { start, wrong: clear(start, s) });
     await tap(g, 'start'); await sleep(2500); await photo(g, `${name}-flying`);
     const asked = await g.run('__asked'), state = await g.run('({running:range.input.running,paused:range.paused})');
     check(`${name}: ENTER flies, asks for tilt first and inside the tap, then for the full screen`, state.running && !state.paused && asked[0]?.[0] === 'tilt' && asked.every((a) => a[1]) && asked[1]?.[0] === 'fullscreen' && asked.length === 2, { asked, ...state });
@@ -93,7 +93,7 @@ async function screen(name) {
 }
 
 // What is on each screen of the held picture, by where it is found. `|first` takes the words ahead of the buttons.
-const INTRO = { title: '#intro h1', start: '#start', introTouch: '#introTouch', credits: '#credits', aircraft: '#aircraftSwitch', skins: '#skinSwitch' };
+const INTRO = { title: '#intro h1', start: '#start', menuTour: '#menuTour', introTouch: '#introTouch', credits: '#credits', aircraft: '#aircraftSwitch', skins: '#skinSwitch' };
 const CAPS = Object.fromEntries(PRESSED.map((n) => [n, `#${n}`])), FLYING = { ...CAPS, brand: '#brand', telemetry: '#telemetry', hint: '#hint' };
 const STOPPED = { ...CAPS, title: '#status|first', resume: '#resume', startTour: '#startTour', returnMenu: '#returnMenu', setting: '#settings label', sensitivity: '#sensitivity', telemetry: '#telemetry', brand: '#brand' };
 const TOUR = { tourName: '#tourName', endTour: '#endTour', tourBack: '#tourBack', tourOn: '#tourOn' };
@@ -174,7 +174,7 @@ async function held(name) {
   try {
     check(`${name}: the start screen comes`, await g.until(READY, 200)); await sleep(1500); await photo(g, `${name}-start`);
     // With no reading yet, an upright page is drawn with the phone's top to the left.
-    await stands(g, begun, begun === UPRIGHT ? 90 : hold, `${name} start`); await layout(g, begun, `${name} start`, INTRO, ['start', 'credits'], { sized: ['start'] });
+    await stands(g, begun, begun === UPRIGHT ? 90 : hold, `${name} start`); await layout(g, begun, `${name} start`, INTRO, ['start', 'menuTour', 'credits'], { sized: ['start', 'menuTour'] });
     // CREDITS opens another view: the tap is caught here, and the page stays.
     await g.run("(document.getElementById('credits').addEventListener('click',(e)=>{e.preventDefault();window.__credits=1}),0)"); await tap(g, 'credits'); await sleep(300); check(`${name}: CREDITS answers a tap`, await g.run('window.__credits===1'));
     await tap(g, 'start'); await sleep(800); await tilt(g, hold); await sleep(1500);
@@ -202,7 +202,7 @@ async function held(name) {
     const paused = await g.run('__paused'); check(`${name}: the flight never paused and the tilt was never recentred by the page`, paused === 0 && await same(), { paused });
     // Paused on a turned picture, then the start screen it leads back to.
     if (at !== UPRIGHT) await turned(UPRIGHT, `${name} before the pause`);
-    await stopped(g, UPRIGHT, name, hold); await photo(g, `${name}-menu`); await stands(g, UPRIGHT, hold, `${name} menu`); await layout(g, UPRIGHT, `${name} menu`, INTRO, ['start', 'credits'], { sized: ['start'] });
+    await stopped(g, UPRIGHT, name, hold); await photo(g, `${name}-menu`); await stands(g, UPRIGHT, hold, `${name} menu`); await layout(g, UPRIGHT, `${name} menu`, INTRO, ['start', 'menuTour', 'credits'], { sized: ['start', 'menuTour'] });
     // Nothing is flying: a phone turned end for end is answered at once.
     await tilt(g, hold + 180); await sleep(400); await stands(g, UPRIGHT, (hold + 180) % 360, `${name} menu, the phone turned end for end`);
     check(`${name}: no error and no missing file`, !g.missing.length && !errorsOf(g).length, { missing: g.missing, errors: errorsOf(g) });
