@@ -1,0 +1,82 @@
+// ENTER in the rebuilt page: the eye goes round from the first screen to its place behind the aircraft, every frame of it written down.
+//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,again,reduced,film] [--over DIR] [--break cut|aim|panel|still]
+//   move     a real press with the power on at once: no jump, the whole aircraft in the picture, the panel gone as it goes, and the aircraft flown by the view behind it from the first frame
+//   again    a new sortie from the screen or the key begins behind the aircraft at once, a pause in the middle of the move takes it up again, and the menu's ENTER makes it once more
+//   reduced  with no movement wanted there is none, and a short fade in its place
+//   film     the move at thirty pictures a second, as film-000.jpg and so on
+// `--break` spoils the page and must fail: `cut` puts the eye there at once, `aim` flies by the eye on its way, `panel` leaves the panel up, `still` moves it with no movement wanted. Browser job, through the oracle only.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { openGame } from './game_page.mjs';
+
+const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/start')), phone = flag('--tier') === 'phone', broken = flag('--break'), over = flag('--over');
+const parts = flag('--parts', 'move,again,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
+let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
+const SPOIL = { cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim ||= camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
+const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
+const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
+// Written down after every frame the page draws: when, where the eye stands from the aircraft, where it looks, its lens, how far the aircraft reaches to the edge, the panel, and where the hand points.
+const WATCH = `(()=>{const w=window.__eye=[],T=range.camera.position.constructor,go=()=>{const c=range.camera,f=range.flight,o=c.position,p=f.position,q=c.quaternion;let edge=0;for(const x of[-5.5,5.5])for(const y of[-1.9,3.4])for(const z of[-8,8]){const v=new T(x,y,z).applyQuaternion(f.attitude).add(p).project(c);edge=Math.max(edge,Math.abs(v.x),Math.abs(v.y),v.z<1?0:9)}
+ const i=document.getElementById('intro'),s=getComputedStyle(i),a=range.input.worldAim;w.push([performance.now(),o.x-p.x,o.y-p.y,o.z-p.z,q.x,q.y,q.z,q.w,c.fov,edge,s.display==='none'?0:+s.opacity,f.velocity.length(),range.input.running?1:0,a?a.x:null,a?a.z:null]);if(w.length<4000)requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()`;
+const middle = (g, id) => g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`);
+async function press(g, id) {
+  const [x, y] = await middle(g, id);
+  if (phone) { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(40); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return; }
+  for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+}
+const photo = async (g, name) => writeFileSync(path.join(out, `${name}.jpg`), Buffer.from((await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 86 })).data, 'base64'));
+const open = (more = {}) => openGame({ phone, live: true, over, rewrite, before: "addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true)", ...more });
+const rowsOf = async (g) => (await g.run('window.__eye')).map((r) => ({ t: r[0], at: r.slice(1, 4), turn: r.slice(4, 8), lens: r[8], edge: r[9], panel: r[10], speed: r[11], on: r[12], aim: r[13], ahead: r[14] }));
+const far = (a, b) => Math.hypot(...a.at.map((v, i) => v - b.at[i])), angle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.turn.reduce((s, v, i) => s + v * b.turn[i], 0)))) * 180 / Math.PI;
+// The part of the record from ENTER on, and what a two second move may do between two of its frames.
+function judge(name, rows) {
+  const k = rows.findIndex((r) => r.on), f = rows.slice(Math.max(0, k - 1)), jumps = []; let edge = 0;
+  for (let i = 1; i < f.length && f[i].t < f[0].t + 3500; i++) { const dt = (f[i].t - f[i - 1].t) / 1000, away = far(f[i], f[i - 1]), turn = angle(f[i], f[i - 1]), lens = Math.abs(f[i].lens - f[i - 1].lens); edge = Math.max(edge, f[i].edge); if (away > 16 * dt + .35 || turn > 40 * dt + 1.2 || lens > 7 * dt + .3) jumps.push([Math.round(f[i].t - f[0].t), +(dt * 1000).toFixed(0), +away.toFixed(2), +turn.toFixed(1), +lens.toFixed(2)]); }
+  check(`${name}: the eye goes round with no jump`, !jumps.length, { jumps, frames: f.length }); check(`${name}: the whole aircraft is in the picture`, edge < .95, { edge: +edge.toFixed(2) });
+  const last = f.findLast((r) => r.t < f[0].t + 3500), there = f.find((r) => far(r, last) < .6); // The game's own clock goes no further than 60 ms in one frame, however late the frame.
+  let ms = 0; for (let i = 2; i < f.length && f[i - 1] !== there; i++) ms += Math.min(60, f[i].t - f[i - 1].t);
+  check(`${name}: it takes about two seconds`, far(f[0], last) > 9 && ms > 1200 && ms < 2300, { ms: Math.round(ms), metres: +far(f[0], last).toFixed(1) });
+  return f;
+}
+
+async function move() {
+  const g = await open(); try {
+    await photo(g, 'move-before'); await g.run(WATCH); await sleep(300);
+    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(4400); await photo(g, 'move-after');
+    const rows = await rowsOf(g), f = judge('ENTER', rows), t = f[0].t, seen = f.filter((r) => r.t > t + 60 && r.t < t + 600), after = f.find((r) => r.t > t + 1100); check('the panel fades as it goes, and is gone', seen.some((r) => r.panel > .05 && r.panel < .95) && after.panel === 0, { seen: seen.slice(0, 12).map((r) => +r.panel.toFixed(2)), after: after.panel });
+    check('it can be flown at once', f.findLast((r) => r.t < t + 4500).speed > 3, { speed: f.findLast((r) => r.t < t + 4500).speed });
+    if (!phone) { const hand = f.find((r) => r.aim !== null); check('the hand points where the aircraft does from the first frame, and it runs straight', !!hand && Math.abs(hand.aim) < .05 && hand.ahead < -.9, hand && { aim: hand.aim, ahead: hand.ahead }); }
+    check('the panel takes no press and no focus afterwards', await g.run("document.getElementById('intro').classList.contains('hidden')&&!document.body.classList.contains('entering')")); check('move: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+async function again() {
+  const g = await open(); try {
+    await g.run(WATCH); await press(g, 'start'); await sleep(700); await g.run('range.setPaused(true)'); await sleep(500); const a = await g.run('range.camera.position.toArray()'); await sleep(700); const b = await g.run('range.camera.position.toArray()'); check('paused on its way, it stands', Math.hypot(...a.map((v, i) => v - b[i])) < 1e-6);
+    await g.run('window.__eye.length=0;range.setPaused(false)'); await sleep(3000); const on = await rowsOf(g), jumps = on.slice(1).filter((r, i) => far(r, on[i]) > 16 * (r.t - on[i].t) / 1000 + .35); check('and goes on from there', !jumps.length && far(on[0], on.at(-1)) > 2, { frames: on.length, jumps: jumps.length });
+    await g.run('window.__eye.length=0;range.reset()'); await sleep(900); const now = (await rowsOf(g)).slice(2); check('a new sortie begins behind the aircraft at once', now.length > 3 && now.every((r) => far(r, on.at(-1)) < 1.5), { off: now.slice(0, 4).map((r) => +far(r, on.at(-1)).toFixed(2)) });
+    await g.run('range.setPaused(true)'); await sleep(600); await press(g, 'returnMenu'); await sleep(1500); const menu = await g.run("(()=>{const i=document.getElementById('intro'),s=getComputedStyle(i);return{shown:s.display!=='none',opacity:+s.opacity,inert:i.inert,focus:document.activeElement?.id}})()"); check('the first screen comes back whole', menu.shown && menu.opacity === 1 && !menu.inert, menu);
+    await g.run('window.__eye.length=0;0'); await sleep(200); await press(g, 'start'); await sleep(4200); judge('ENTER once more', await rowsOf(g)); check('again: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); }
+}
+
+async function reduced() {
+  const g = await open({ first: ({ send }) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }) }); try {
+    await g.run("document.addEventListener('animationstart',(e)=>{(window.__comes||=[]).push([e.target.id,e.animationName,getComputedStyle(e.target).animationDuration])},true);0"); await g.run(WATCH); await sleep(200); await press(g, 'start'); await sleep(2500);
+    const f = await rowsOf(g), k = f.findIndex((r) => r.on), rest = f.slice(k + 1), last = f.at(-1), fades = await g.run('window.__comes||[]'); check('with no movement wanted the eye is there at once', rest.length > 5 && rest.every((r) => far(r, last) < 1.5), { off: rest.slice(0, 5).map((r) => +far(r, last).toFixed(2)) });
+    check('and the view comes up in a short fade', fades.some(([id, name]) => id === 'view' && name === 'comes'), fades); check('reduced: the panel is gone', f.find((r) => r.t > f[k].t + 900).panel === 0); check('reduced: no error', !errorsOf(g).length, errorsOf(g));
+  } finally { await g.close(); }
+}
+
+async function film() {
+  const g = await openGame({ phone, over, rewrite }); try {
+    // The page's clock stands: every picture is asked for, and the fades are put where they would be.
+    await photo(g, 'film-000'); await g.run("(()=>{const real=window.setTimeout;window.__late=[];window.setTimeout=(f,ms,...a)=>ms===700?(window.__late.push(f),0):real(f,ms,...a);range.start();window.setTimeout=real;return 0})()");
+    for (let n = 1; n <= 90; n++) { const t = n * 1000 / 30; await g.run(`(()=>{if(${n}===1)range.flight.throttle=1;range.input.keys.add('ShiftLeft');range.renderOnce(1/30);for(const a of document.getAnimations()){a.pause();a.currentTime=Math.min(${t},(a.effect.getComputedTiming().endTime||0)-.01)}if(${t}>=700)while(window.__late.length)window.__late.pop()();return 0})()`); await photo(g, `film-${String(n).padStart(3, '0')}`); }
+    check('film', !errorsOf(g).length, errorsOf(g));
+  } finally { await g.close(); }
+}
+
+setTimeout(() => { console.log('FAIL no end after 15 minutes'); process.exit(1); }, 900000).unref();
+for (const n of parts) { try { await { move, again, reduced, film }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+console.log(failed ? 'FAIL' : 'PASS', 'start,', failed, 'failed'); process.exit(failed ? 1 : 0);

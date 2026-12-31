@@ -530,6 +530,7 @@ await import('./test_rumble.mjs');
 await import('./test_landmarks.mjs');
 await import('./test_tunnels.mjs');
 await import('./test_tour.mjs');
+await import('./test_start.mjs');
 await import('./test_pavement.mjs');
 await import('./test_loading.mjs');
 await import('./test_frame_log.mjs');

@@ -305,9 +305,13 @@ export class WeaponCap {
   update(dt) { this.age += dt; return !!this.weapon && this.age >= this.takes; }
 }
 
+const ENTRY = 2; // seconds from the first screen to the view behind the aircraft
+
 export class ChaseCamera {
   constructor(aspect) {
     this.camera = new THREE.PerspectiveCamera(51, aspect, 0.8, 65000);
+    this.behind = this.camera.clone(); // where the eye belongs while it is still on its way there
+    this.entry = null;
     this.mode = 0;
     this.fov = 51; // its own, so a camera that borrows the lens leaves nothing behind
     this.smoothForward = V3(0, 0, -1);
@@ -321,8 +325,39 @@ export class ChaseCamera {
 
   toggle() { this.mode = 1 - this.mode; }
 
-  // running false holds the pre-start pose: a low three-quarter view of the parked aircraft.
+  // The eye goes from where the camera is given as standing to its place behind the aircraft in one move, round the aircraft. The aircraft may be
+  // flown meanwhile: the move is made about it, and its end is wherever the view behind it has got to.
+  enter(stood, flight) {
+    this.entry = { time: 0, offset: stood.position.clone().sub(flight.position), lens: stood.fov };
+    this.approach(0, flight);
+  }
+
+  // What the hand flies by: the view behind the aircraft, whether or not the eye has reached it.
+  get pilot() { return this.entry ? this.behind : this.camera; }
+
+  approach(dt, flight) {
+    const { camera, behind, entry } = this, at = flight.position, w = THREE.MathUtils.smootherstep(entry.time += dt, 0, ENTRY);
+    if (w >= 1) { this.entry = null; return; }
+    behind.position.copy(camera.position); behind.quaternion.copy(camera.quaternion); behind.fov = camera.fov; behind.updateMatrixWorld(true);
+    const from = entry.offset, to = V3().copy(camera.position).sub(at), a = Math.atan2(from.x, from.z), b = Math.atan2(to.x, to.z);
+    const turn = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * w, out = lerp(Math.hypot(from.x, from.z), Math.hypot(to.x, to.z), w);
+    camera.position.set(at.x + Math.sin(turn) * out, at.y + lerp(from.y, to.y, w), at.z + Math.cos(turn) * out);
+    camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 2.7);
+    // It looks at the aircraft as it goes, and by as much as the view at the end looks past it, more and more.
+    camera.up.copy(WORLD_UP); const past = camera.quaternion.clone(), eye = camera.position.clone();
+    camera.position.copy(behind.position); camera.lookAt(at.x, at.y + .6, at.z); past.premultiply(camera.quaternion.invert());
+    camera.position.copy(eye); camera.lookAt(at.x, at.y + .6, at.z); camera.quaternion.multiply(new THREE.Quaternion().slerp(past, w));
+    camera.fov = lerp(entry.lens, behind.fov, w); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+  }
+
   update(dt, flight, aim, running, snap = false, input = null) {
+    if (snap || flight.crashed || !running) this.entry = null;
+    this.follow(dt, flight, aim, running, snap, input);
+    if (this.entry) this.approach(dt, flight);
+  }
+
+  // running false holds the pre-start pose: a low three-quarter view of the parked aircraft.
+  follow(dt, flight, aim, running, snap = false, input = null) {
     const camera = this.camera;
     const { forward, up } = flight.basis();
     const speed = flight.velocity.length();

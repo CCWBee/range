@@ -27,6 +27,11 @@ h1{font-weight:400;font-size:clamp(64px,8vw,112px);letter-spacing:.22em;margin:0
 #cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transition:opacity .6s ease}
 body.ready #cover{opacity:0}
 #intro>*{transition:opacity .4s ease .2s}
+/* ENTER: the panel goes as the eye sets off round the aircraft, and the readouts come as it does. With no movement wanted the view behind the aircraft comes up out of the dark instead. */
+@keyframes comes{from{opacity:0}}
+body.entering #intro,body.entering #veil{opacity:0;transition:opacity .5s ease;pointer-events:none}
+body.entering #hud{animation:comes .6s ease .1s backwards}
+@media (prefers-reduced-motion:reduce){body.entering #intro,body.entering #veil{transition:none}body.entering #view{animation:comes .5s ease}body.entering #hud{animation:none}}
 body:not(.ready) #intro>:not(h1):not(#loading){opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){#cover,#intro>*{transition:none}}
 /* ENTER takes the shared cap material from the .key rule below; the desktop side sizes it for the

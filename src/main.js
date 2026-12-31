@@ -192,13 +192,28 @@ function start() {
   sizes?.again();
   running = true;
   input.running = true;
-  $('intro').classList.add('hidden');
-  $('veil').classList.add('hidden');
+  introAway();
   $('buttons').classList.remove('hidden');
   hud.show();
   audio.start();
   card?.enter(aircraft.type || 'typhoon');
+  const stood = camera.clone();
   chase.update(1 / 60, flight, null, true, true);
+  input.worldAim ||= camera.getWorldDirection(V3());
+  if (view.enters && !matchMedia('(prefers-reduced-motion: reduce)').matches) chase.enter(stood, flight);
+}
+
+// The first screen's panel, there or not; and going, while the eye goes round to the aircraft.
+let panelTimer = 0;
+function intro(there) {
+  clearTimeout(panelTimer);
+  for (const e of [$('intro'), $('veil')]) { e.classList.toggle('hidden', !there); e.inert = false; }
+  document.body.classList.remove('entering');
+}
+function introAway() {
+  if (!view.enters) { intro(false); return; }
+  $('intro').inert = true; document.body.classList.add('entering');
+  panelTimer = setTimeout(() => intro(false), 700);
 }
 
 // ENTER, by the button or the key. The portrait check goes after start(), because the touch layer's
@@ -213,7 +228,7 @@ function launch() {
 
 let told = false;
 function reset() {
-  endTour();
+  endTour(); if (running) intro(false);
   told = false;
   view.changed(true); sizes?.again();
   flight.reset();
@@ -402,8 +417,7 @@ function returnToMenu() {
   $('touch').classList.add('hidden');
   $('buttons').classList.add('hidden');
   hud.toggleHelp(false);
-  $('intro').classList.remove('hidden');
-  $('veil').classList.remove('hidden');
+  intro(true);
   $('start').focus();
 }
 
@@ -581,7 +595,7 @@ screenStage.onchange = () => { if (fitted !== pictureSize()) resized(); };
 function frame(dt, stepSim, rest = false) {
   if (tour) { tourFrame(dt); return; }
   if (touch) touch.update(dt, flight);
-  const aim = input.aim(camera), flown = pad.flying;
+  const aim = input.aim(chase.pilot), flown = pad.flying;
   // The controller flies in the place of the tilt and the keys; the tilt, taking over again, eases in from where it left off.
   const steer = flown ? (step) => pad.steer(step) : (step) => { touch.steer(step, flight); pad.ease(step); if (aim.active) aim.direction = input.worldAim; };
   if (stepSim) {
