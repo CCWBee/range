@@ -25,6 +25,9 @@ const STILL = new THREE.Vector3(), _from = new THREE.Vector3(), _ahead = new THR
 const VEHICLE_FIRE = { flame: .55, fires: [[0, 1.6, 0], [.6, 1.2, 1.6], [-.5, 1.3, -1.5]] };
 const SHIP_FIRE = { flame: 1.5, fires: [[0, 1, -14], [1, 1, 1], [0, 6, 16]] };
 
+// Seconds from the last of the heavy stores going to the racks being full again.
+export const STORE_RELOAD = 25;
+
 export const RANGE_PADS = [[-950, -3900], [-1090, -4050], [-800, -4170], [-1040, -4300], [-1220, -4190], [-860, -4430]];
 
 const BILLBOARD_VERTEX = `
@@ -569,7 +572,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       }
     }
     this.reload ||= { bombs: 0, rounds: 0 };
-    if (!flight.crashed) for (const [kind, capacity, seconds] of [['bombs',flight.spec.bombs,25],['rounds',flight.spec.rounds,12]]) {
+    if (!flight.crashed) for (const [kind, capacity, seconds] of [['bombs',flight.spec.bombs,STORE_RELOAD],['rounds',flight.spec.rounds,12]]) {
       if (flight[kind] === 0) {
         this.reload[kind] += dt;
         if (this.reload[kind] >= seconds) {

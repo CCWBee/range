@@ -56,6 +56,23 @@ for (const phone of [false, true]) {
 }
 
 for (const phone of [false, true]) {
+  // The racks refill while the first six are still on their way, so twelve can be in the air, and every one is drawn.
+  const w = await world(phone), { flight, aircraft, effects, fight, engagement } = w;
+  flight.position.set(-960,700,-1170); w.frame();
+  for (let i=0;i<6;i++) assert(effects.dropBomb(flight,aircraft), engagement.refused);
+  effects.reload.bombs=24.999; w.frame();
+  assert.equal(flight.bombs,6,'the racks are full again');
+  for (let i=0;i<6;i++) assert(effects.dropBomb(flight,aircraft), engagement.refused);
+  w.frame();
+  const drawn = fight.bodies.bombs.filter(seen).length;
+  assert.equal(effects.bombs.length,12);
+  assert.equal(drawn,12,`${drawn} of 12 in the air are drawn`);
+  for (const b of effects.bombs) assert(fight.bodies.bombs.some((o)=>seen(o) && o.position.distanceTo(b.position)<4));
+  fight.reset(); assert(!fight.bodies.bombs.some(seen));
+  pass('twelve in the air are twelve drawn',{phone});
+}
+
+for (const phone of [false, true]) {
   const w = await world(phone), { fight, engagement, effects, flight } = w, objects = () => { let n = 0; for (const s of [w.picture.scene, w.picture.aloft, w.picture.points]) s.traverse((o) => { if (o.isMesh) n++; }); return n; };
   w.look = engagement.airTargets[0]; w.frame(); const made = objects(), report = {};
   for (const t of engagement.airTargets) {

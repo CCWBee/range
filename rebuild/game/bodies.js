@@ -5,6 +5,8 @@ import { seeded } from '../picture/glsl.js';
 import { bodyState, hull, openModel } from './enemies.js';
 import { MATERIALS, coaster, wreckOf } from './shapes.js';
 import { stand as standOn } from '../../src/convoy.js';
+import { STORE_RELOAD } from '../../src/effects.js';
+import { BRIMSTONE } from '../../src/engagement.js';
 
 const _at = new THREE.Vector3(), _set = new THREE.Quaternion(), _heading = new THREE.Vector3();
 
@@ -40,7 +42,8 @@ export class Bodies {
     this.make = (name) => { const g = stand(things, name); scene.add(g); return g; };
     // The first Brimstone already has a camera track. The air-to-air pair use the model on the rail.
     const bomb = () => { const b = jet.loose.clone(true); b.visible = false; return follow(b); }, rail = jet.rails[0].children[0];
-    this.bombs = jet.stores.map((_, i) => i ? bomb() : jet.loose); this.missiles = [0, 1].map(() => { const m = rail.clone(true); m.visible = false; return follow(m); });
+    // As many as can be in the air at once: the racks refill while those already away are still flying.
+    this.bombs = Array.from({ length: jet.stores.length * Math.ceil(BRIMSTONE.life / STORE_RELOAD) }, (_, i) => (i ? bomb() : jet.loose)); this.missiles = [0, 1].map(() => { const m = rail.clone(true); m.visible = false; return follow(m); });
     // Torn sheet: a few bent plates, no two alike.
     const dice = seeded(5), state = bodyState(), skin = hull({ colour: [.045, .043, .042], metal: .35, rough: .8, state }); this.shards = [];
     const shapes = [0, 1, 2].map(() => {
