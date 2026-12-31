@@ -87,6 +87,7 @@ async function asked() {
   if (!phone) { console.log('SKIP asked: only a phone asks'); return; }
   const g = await openGame({ phone, live: true, over, rewrite, before: "addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true);DeviceOrientationEvent.requestPermission=()=>new Promise((yes)=>{window.__answer=()=>yes('granted')})" }); try {
     await g.run(WATCH); await sleep(300); await press(g, 'start'); await g.until('!!window.__answer', 5); await sleep(3000); await photo(g, 'asked-waits');
+    const says = await g.run('document.body.innerText'); check('and nothing says there is no tilt while it is being asked for', !/TILT UNAVAILABLE/i.test(says), says.replace(/\s+/g, ' ').slice(0, 300));
     const f = await rowsOf(g), k = f.findIndex((r) => r.on), wait = f.slice(k), off = Math.max(...wait.map((r) => far(r, f[Math.max(0, k - 1)])));
     check('under the question the eye stands where it stood', wait.length > 5 && off < .1, { frames: wait.length, metres: +off.toFixed(3) });
     await g.run('window.__eye.length=0;window.__answer();0'); await sleep(2000); await g.until(MOVED.replace(/&&.*/, ''), 40); judge('after the answer', await rowsOf(g)); check('asked: no error', !errorsOf(g).length, errorsOf(g));
