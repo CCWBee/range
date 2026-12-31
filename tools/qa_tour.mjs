@@ -1,5 +1,5 @@
 // The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
-//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,quarters,film,look,calm,play,ways,odd,shapes,labels,runway,first,both] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break leaves|turned|jump|bare|unnamed|held|flight|key|drawn|burns|chord|size|ahead|shadow|steady|slack|landed|quick|row|begins|tilt|locks|engine|sounds|focus|enter|repeats|sleeps|mute|lost|muted|eye|card] [--line MBIT] [--over DIR] [--beside steady] [--only Escape --times 8] [--from flight|menu]
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,quarters,film,look,calm,play,ways,odd,shapes,labels,runway,first,both] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break leaves|turned|jump|bare|unnamed|held|flight|key|drawn|burns|chord|size|ahead|shadow|steady|slack|landed|quick|row|begins|tilt|locks|engine|sounds|focus|enter|repeats|sleeps|mute|lost|muted|eye|card|under] [--line MBIT] [--over DIR] [--beside steady] [--only Escape --times 8] [--from flight|menu]
 //   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
 //   quarters a picture at the start, each quarter and the end of the circle about every place that is gone about
 //   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown. `--over` flies an earlier version, to set its stops beside these in one job
@@ -15,7 +15,7 @@
 //   both     the first seconds of a first tour from the pause screen and from the first screen, turn about: no bare ground from the second, and no longer a stop than from the first
 //   shapes   the first screen, the pause screen and the tour at the sizes of a phone's screen
 // `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, P left to reach it and so on (`leaves`, `turned`, `jump`, `bare`, `unnamed`, `slack` and `landed` with `--parts look`, `quick` with `--parts calm`). The part must then fail.
-// From the first screen (`--from menu`): `ways` has begins, tilt (phone), locks (desktop), engine, sounds, focus, enter (desktop), sleeps (phone) and eye; `odd` has repeats and mute (desktop), lost, muted and card; `shapes` has row; `both` has bare.
+// From the first screen (`--from menu`): `ways` has begins, tilt (phone), locks (desktop), engine, sounds, focus, enter (desktop), sleeps (phone) and eye; `odd` has repeats and mute (desktop), lost, muted, card and under; `shapes` has row; `both` has bare.
 // Browser job, through the oracle only. The pictures still have to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,6 +30,7 @@ const SPOIL = { leaves: ['src/main.js', '    else if (press && !hand.moved && (h
   // An arrow pressed while the view is held turned, and with less movement asked for.
   slack: ['src/main.js', 'if (!tour.look.held) tour.look.release();', 'tour.look.release();'], landed: ['src/main.js', 'if (!tour.look.held) tour.look.turn(0, 0);', 'tour.look.turn(0, 0);'], quick: ['src/main.js', "matchMedia('(prefers-reduced-motion: reduce)').matches ? null : view.tour.trip", 'view.tour.trip'],
   // From the first screen.
+  under: ['src/main.js', "$('tour').className = 'over';", "$('tour').className = 'hidden';"],
   row: ['src/main.js', "$('menuTour').disabled = false;", "{ $('menuTour').disabled = false; $('menuTour').parentElement.style.display = 'block'; }"],
   begins: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { launch(); input.setPaused(true);'], tilt: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { touch?.enter(); audio.start();'], locks: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { input.requestLock(); audio.start();'], engine: ['src/main.js', 'audio.glide(speed);', 'audio.update({ spool: .1, crashed: false, velocity: { length: () => speed } }, false);'],
   sounds: ['src/main.js', '  audio.update(flight, true);\n  touch?.syncWakeLock(input.paused', '  touch?.syncWakeLock(input.paused'], focus: ['src/main.js', "running ? 'startTour' : 'menuTour'", "'startTour'"], enter: ['src/main.js', "if (document.activeElement?.id !== 'menuTour') launch();", 'launch();'], repeats: ['src/main.js', "  $('menuTour').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });\n", ''],
@@ -338,7 +339,7 @@ async function menuOdd() {
     const on = async (seconds = 150) => { await pressOn(g, 'menuTour'); await toTour(g, 'from the first screen'); await g.run(`range.tour.time=${seconds};0`); await g.until(`!range.tour||range.tour.time>${seconds + 1.5}`, 30); };
     await pressOn(g, 'menuTour'); await sleep(450); await pressOn(g, 'endTour'); await same('ended in the dark');
     await twice(g, await middle(g, 'menuTour'), await middle(g, 'menuTour')); check('a second press straight after the first does not end it', await g.run('!!range.tour')); await opened(g); await Promise.all([press(g, x, y), sleep(130).then(() => press(g, x, y))]); await same('ended by a double press');
-    const where = await middle(g, 'start'); await on(); await Promise.all([press(g, ...where), sleep(130).then(() => press(g, ...where))]); await same('left by two presses where ENTER is');
+    const where = await middle(g, 'start'); await on(); await g.run("(()=>{const t=window.__downs=[];addEventListener('pointerdown',(e)=>t.push(Math.round(e.timeStamp)),true);return 0})()"); await twice(g, where, where); await g.until('window.__downs.length>1', 10); const downs = await g.run('window.__downs'); check('the second of two presses where ENTER is begins no flight', downs.length > 1 && await g.until(closed, 10) && !await g.run('range.input.running'), { apart: downs[1] - downs[0] }); if (await g.run('range.input.running')) throw new Error('a flight began'); await same('left by two presses where ENTER is');
     for (let i = 0; i < 3; i++) { await on(100 + i * 90); await press(g, x, y); await g.until(closed, 10); } await same('three tours one after another');
     if (!phone) {
       const say = (type, more = {}) => g.send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: String.fromCharCode(13) } : {}), ...more });
