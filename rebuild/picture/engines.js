@@ -70,8 +70,9 @@ void main(){
   float k=float(i),at=mouth*.95+step_*k*(1.-.012*k),left=sat((long_*.93-at)/step_);if(left<=0.)break;
   float shake=sin(time*(31.+k*3.7)+k*2.1),r=mouth*(1.10-.045*k)*mix(.74,1.,slant),h=step_*(.56-.016*k)*mix(.66,1.,slant);
   vec3 c=vec3(vec2(shake,sin(time*(27.+k*5.1)+k))*.006*k,at+.012*k*shake),size=vec3(r,r,h),u=(eye-c)/size,v=d/size;
-  float vv=dot(v,v),t=-dot(u,v)/vv;if(t<=0.)continue;vec3 p=u+v*t;
-  // Seen well along the flame its outline is round, not pointed.
+  float vv=dot(v,v),t=-dot(u,v)/vv;if(t<=0.&&dot(u,u)>=1.)continue;vec3 p=u+v*t;
+  // Seen well along the flame its outline is round, not pointed. A ray going away from one the eye is outside has none of it. One the
+  // eye is inside is left to the share of it the ray passes through: dropping it at a stroke would cut the picture in two.
   float e=sat(1.-mix(length(p),pow(pow(abs(p.z),1.2)+pow(length(p.xy)+1e-5,1.2),.8333),smoothstep(.15,.85,A)));if(e<=0.)continue;
   float shown=sat(.5+(t1-t)*sqrt(vv)*.5)*sat(.5+(t-t0)*sqrt(vv)*.5),old=k/8.;
   // How long the ray is in it, held so that one seen end on is not a lamp.
@@ -98,6 +99,10 @@ void main(){
  vec3 c=vec3(1.,.34,.13)*l*mist;c/=1.+.6*c.r;gl_FragColor=glowing(c);
 }`;
 
+// Both lights are drawn on the far walls of a shell round them, and an eye may stand inside one or a step from its wall. A wall
+// cut off by the near plane would leave its light out along a straight edge; nothing here tests depth, so no wall is cut off.
+const UNCLIPPED = 'gl_Position.z=0.;';
+
 export class Engines {
   // `air` is drawn after the cloud. A phone adds the gas up in fewer pieces.
   constructor(air, { volume = null, phone = false } = {}) {
@@ -108,7 +113,7 @@ export class Engines {
       const u = { ...inCloud, ...this.behind_, volume: { value: volume }, eye: { value: V3() }, power: { value: 0 }, long_: { value: 1 }, step_: { value: 1 }, mouth: { value: .37 } };
       const m = new THREE.Mesh(tube, material({
         transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, ...GLOWING, defines: { PIECES: phone ? 3 : 8, HELD: phone ? '.20' : '.40' }, uniforms: u, fragmentShader: PLUME,
-        vertexShader: 'uniform float long_;varying vec3 lp,wp;void main(){lp=vec3(position.xy,mix(-1.25,long_,position.z));wp=(modelMatrix*vec4(lp,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(lp,1.);}',
+        vertexShader: 'uniform float long_;varying vec3 lp,wp;void main(){lp=vec3(position.xy,mix(-1.25,long_,position.z));wp=(modelMatrix*vec4(lp,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(lp,1.);' + UNCLIPPED + '}',
       }));
       m.position.set(...at); m.renderOrder = 22; m.frustumCulled = false; m.visible = false; this.group.add(m);
       m.onBeforeRender = (r, s, camera) => { m.worldToLocal(u.eye.value.setFromMatrixPosition(camera.matrixWorld)); m.material.uniformsNeedUpdate = true; };
@@ -117,7 +122,7 @@ export class Engines {
     this.points = [V3(), V3(), V3(), V3()];
     this.haze = new THREE.Mesh(new THREE.IcosahedronGeometry(13, 2), material({
       transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, ...GLOWING, uniforms: { ...inCloud, ...this.behind_, points: { value: this.points }, mist: { value: 0 } }, fragmentShader: HAZE,
-      vertexShader: 'varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      vertexShader: 'varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;' + UNCLIPPED + '}',
     }));
     this.haze.position.set(0, -.06, 8); this.haze.renderOrder = 21; this.haze.frustumCulled = false; this.haze.visible = false; this.group.add(this.haze);
   }

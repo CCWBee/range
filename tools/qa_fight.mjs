@@ -10,12 +10,13 @@ import { openGame } from './game_page.mjs';
 
 const args = process.argv.slice(2), flag = (n, d = null) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
 const out = path.resolve(flag('--out', 'out/fight')), only = flag('--scenes')?.split(','), phone = flag('--tier') === 'phone', timing = args.includes('--time'); mkdirSync(out, { recursive: true });
-const HOLD = [0, .1, .25, .5, .9, 1.4, 2.0, 2.7, 3.3, 3.9];
+const screen = flag('--screen')?.split('x').map(Number);   // the phone's screen, where not the usual one
+const HOLD = [0, .1, .25, .5, .9, 1.4, 2.0, 2.7, 3.3, 3.9], HARD = 12; // levels of brightness between neighbouring pixels
 const SCENES = {
   mig: { look: 0, off: [-9, 2.2, -11], far: 260 }, bear: { look: 1, off: [-36, 9, -46], far: 900 }, hind: { look: 2, off: [-13, 3, -15], far: 420 }, coaster: { place: 'ship', off: [-55, 16, -50] }, range: { place: 'pad', off: [12, 4.5, 9] },
   gun: { gun: true }, launch: { launch: true }, missile: { kill: 0, follow: [.4, 1.2, 2.2] },
   'kill-mig': { kill: 0, hold: true }, 'kill-bear': { kill: 1, hp: 10, hold: true }, 'kill-hind': { kill: 2, hold: true }, 'hurt-bear': { hurt: 1, off: [-60, 12, 70] },
-  brimstone: { bomb: 'pad', follow: [.2, 1.5, 3], hold: true }, 'bomb-ship': { bomb: 'ship', hold: true }, 'bomb-sea': { burst: 'sea', off: [-70, 14, 60] }, 'bomb-land': { burst: 'land', off: [-60, 12, 50] },
+  brimstone: { bomb: 'pad', follow: [.2, 1.5, 3], hold: true }, 'follow-light': { bomb: 'pad', lights: true }, 'bomb-ship': { bomb: 'ship', hold: true }, 'bomb-sea': { burst: 'sea', off: [-70, 14, 60] }, 'bomb-land': { burst: 'land', off: [-60, 12, 50] },
   'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: [-900, 160, -2900] }, 'crash-sea': { crash: [3400, 60, -3500] }, takeoff: { ramp: true },
   belly: { slide: [11.3, false, 0], off: [-13, 3.2, 11] }, 'belly-grass': { slide: [150, false, 0], off: [-13, 3.2, 11] }, tip: { slide: [11.3, true, 26], off: [11, 2.6, 13] }, 'wheels-grass': { slide: [150, true, 0], off: [-13, 3.2, 11] },  relit: { kill: 0, relight: true, hold: true },
 };
@@ -41,7 +42,7 @@ window.__arm = (s) => {
   // An arrival on the runway or the grass beside it, a moment before it touches.
   if (s.slide) { const [x, gear, bank] = s.slide; place(new V(x, bank ? 3.1 : gear ? 1.9 : 1.2, -700), new V(0, 0, -1), 72); f.velocity.y = -2.5; f.attitude.setFromEuler(new r.camera.rotation.constructor(.06, 0, -bank * Math.PI / 180, 'YXZ')); f.gear = gear; f.gearPosition = gear ? 1 : 0; f.onGround = f.grounded = f.landed = false; f.airborneTime = 60; f.throttle = f.spool = 0; if (r.touch) r.touch.throttle = 0; f.legs.forEach((l) => { l.contact = false; }); r.input.worldAim = null; beside(() => f.position.clone(), s.off); return {}; }
   if (s.ramp) return {};
-  if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); E.chosen = t; E.seek(f); if (!s.idle) release('bomb', r.dropBomb); }
+  if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); E.chosen = t; E.seek(f); if (s.first) r.dropBomb(); if (!s.idle) release('bomb', r.dropBomb); }
   else {
     const t = window.__target = air[s.kill ?? 0], along = () => t.velocity.clone().normalize(), behind = () => place(t.position.clone().addScaledVector(along(), -1500).add(new V(0, 60, 0)), along(), 240); if (s.hp) t.hp = s.hp; behind(); f.throttle = f.spool = .9; __step(20); behind();
     Object.assign(E.seeker, { enabled: true, warm: 1, dwell: 1, target: t, locked: true }); if (s.idle) return {}; if (s.launch) E.launch(f); else release('seeker', () => E.launch(f));
@@ -50,10 +51,22 @@ window.__arm = (s) => {
 };
 // Rounds as they are drawn, by their colour and their length; whatever the lamps and sparks add is not counted.
 window.__rounds = () => { if (!F.glints) return 0; const { tint, tail } = F.glints.at; let n = 0; for (let i = 0; i < F.glints.geometry.instanceCount; i++) if (tint.array[i * 4] > 2.5 && Math.hypot(tail.array[i * 4], tail.array[i * 4 + 1], tail.array[i * 4 + 2]) > 5) n++; return n; };
+// The engines' two lights by themselves, with nothing solid before them, over a grey about as bright as the land at dusk: a large
+// step in brightness between two neighbouring pixels is a hard edge in the light. Nothing else in the picture can make one here.
+window.__lights = async () => {
+  const T = await import('/vendor/three.module.js'), gl = r.renderer, E = r.view.picture.jet.engines, size = gl.getDrawingBufferSize(new T.Vector2()), w = size.x, h = size.y;
+  const far = new T.DataTexture(new Float32Array(w * h).fill(1e5), w, h, T.RedFormat, T.FloatType), to = new T.WebGLRenderTarget(w, h, { type: T.FloatType }); far.needsUpdate = true;
+  const was = gl.getClearColor(new T.Color()), alpha = gl.getClearAlpha(), auto = gl.autoClear, target = gl.getRenderTarget(), px = new Float32Array(w * h * 4);
+  E.behind(far, r.camera); gl.setRenderTarget(to); gl.setClearColor(new T.Color(.03, .03, .03), 1); gl.clear(); gl.autoClear = false; gl.render(E.group, r.camera); gl.readRenderTargetPixels(to, 0, 0, w, h, px);
+  gl.autoClear = auto; gl.setRenderTarget(target); gl.setClearColor(was, alpha); to.dispose(); far.dispose();
+  const seen = (v) => 255 * Math.pow(v / (1 + v), 1 / 2.2), lum = new Float32Array(w * h), ground = seen(.03); for (let i = 0; i < w * h; i++) lum[i] = seen(Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]));
+  let step = 0, edge = 0, lit = 0; for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const v = lum[i], d = Math.max(x + 1 < w ? Math.abs(lum[i + 1] - v) : 0, y + 1 < h ? Math.abs(lum[i + w] - v) : 0); if (v > ground + 3) lit++; if (d > step) step = d; if (d > 8) edge++; }
+  return { step: +step.toFixed(1), edge, lit: +(lit / (w * h)).toFixed(3) };
+};
 window.__cuts = 0; { const cut = r.view.picture.cut; r.view.picture.cut = () => { window.__cuts++; cut(); }; }
 window.__say = () => { const t = window.__target, fired = r.effects.shots.length, cuts = window.__cuts; window.__cuts = 0; return { fired, rounds: __rounds(), bombs: F.bodies?.bombs.filter((o) => o.visible).length || 0, missiles: F.bodies?.missiles.filter((o) => o.visible).length || 0, cuts, smoke: F.smoke?.geometry.instanceCount, flames: F.flames?.geometry.instanceCount, glints: F.glints?.geometry.instanceCount, level: t && F.enemies?.[t.route?.asset]?.shown, calls: r.renderer.info.render.calls, metres: t && +r.camera.position.distanceTo(t.position).toFixed(1), fov: +r.camera.fov.toFixed(1), following: !!r.followingMunition }; };
 true`;
-const g = await openGame({ phone, over: flag('--over'), angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '', rewrite: flag('--break') === 'smoke' ? (file, text) => { if (!file.endsWith('picture/blast.js')) return text; const cut = 'createImageBitmap(await r.blob(), '; if (!text.includes(cut)) throw new Error('nothing was broken'); return text.replace(cut, cut + '0, 0, 1, 1, '); } : null }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
+const g = await openGame({ phone, size: screen ? { width: screen[0], height: screen[1], dsf: 1.5 } : null, over: flag('--over'), angle: flag('--angle', 'd3d11'), query: args.includes('--off') ? '&fight=off' : '', rewrite: flag('--break') === 'smoke' ? (file, text) => { if (!file.endsWith('picture/blast.js')) return text; const cut = 'createImageBitmap(await r.blob(), '; if (!text.includes(cut)) throw new Error('nothing was broken'); return text.replace(cut, cut + '0, 0, 1, 1, '); } : null }); const report = { gpu: g.gpu, tier: phone ? 'phone' : 'desktop', scenes: {}, times: {} }; let failed = false; const fail = (...said) => { failed = true; console.log('FAIL', ...said); };
 console.log(g.gpu); await g.run(HELPERS);
 // Puffs can be counted and still show nothing, so the picture they are cut from is asked for as well, before anything else is done.
 if (!args.includes('--off')) { report.smoke = await g.run('(()=>{const u=F.smoke.mesh.material.uniforms,b=r.view.picture.blasts.mesh.material.uniforms;return [u.a.value,u.b.value,b.a.value,b.b.value].map((t)=>t?.image?.width||0)})()'); console.log('smoke pictures, pixels across', report.smoke.join()); if (report.smoke.slice(2).some((w) => w < 64)) fail('smoke', 'its picture is not there when the game can be entered'); }
@@ -77,6 +90,18 @@ for (const [name, s] of Object.entries(SCENES)) {
     if (s.look != null) {
       await snap('near', '__step(1)', true); await time(`${name} near`); const go = (off) => g.run(`(()=>{const t=__target;beside(()=>t.mesh.position,${JSON.stringify(off)},()=>t.mesh.quaternion);return __step(30)})()`), long = Math.hypot(...s.off);
       await go(s.off.map((v) => v / long * s.far)); await snap('far', '__step(1)'); await go([-s.off[0] * 1.1, -s.off[1] * 1.6, -s.off[2] * 1.1]); await snap('below', '__step(1)');
+    } else if (s.lights) {
+      // The eye that follows a missile from either rack, through its first second: no light may show a hard edge from any place it goes.
+      for (const first of [false, true]) {
+        if (first) await g.run(`__arm(${JSON.stringify({ ...s, first, idle: args.includes('--idle') })})`);
+        let flown = 0; for (const t of [.02, .1, .2, .3, .4, .5, .6, .8, 1]) {
+          const at = `${first ? 'right' : 'left'} rack ${t} s`, code = `__step(${Math.round((t - flown) * 60)})`; flown = t;
+          if ([.02, .2, .3].includes(t)) await snap(`${first ? 'right' : 'left'}-${t}`, code); else await g.run(code);
+          const v = await g.run('__lights()'), followed = await g.run('!!r.followingMunition'); frames.push({ at, ...v }); console.log(name, at, JSON.stringify(v));
+          if (!followed) { if (t >= .3) fail(name, `the weapon camera does not follow at ${at}`); continue; }   // until the hold is taken for one, this is the view from behind
+          if (v.step > HARD) fail(name, `a hard edge in the engines' light at ${at}: a step of ${v.step} levels, ${v.edge} pixels`);
+        }
+      }
     } else if (s.hurt != null || s.place) { const v = await snap('a', '__step(1)', s.hurt == null); if (s.hurt != null && !(v.smoke > (phone ? 3 : 8) && v.flames)) fail(name, 'no trail'); } else if (s.gun) {
       for (const k of [3, 9, 30]) { const v = await snap(k, `__step(${k})`); if (!v.fired || v.rounds < Math.max(1, v.fired - 2)) fail(name, `${v.fired} rounds in the air and ${v.rounds} drawn`); } await time(name);
     } else if (s.launch) { for (const k of [2, 6, 14, 30, 70]) { const v = await snap(k, `__step(${k})`); if (!v.flames || !v.missiles) fail(name, 'no missile and its motor are drawn'); } await time(name); } else if (s.burst || s.burnt) {
