@@ -43,7 +43,7 @@ class Stub {
   get innerHTML() { return this.html; }
   set innerHTML(html) {
     this.html = String(html);
-    // The target mark's three children: the hp tick, the name and the distance.
+    // The target mark's children: the hp tick, the name, the distance and the bomb's diamond.
     let n = 0;
     this.children = (html.match(/<(path|text)/g) || []).map((m) => new Stub(`${this.id}/${m.slice(1)}${n++}`));
   }
@@ -271,6 +271,13 @@ try {
   at(1.9, { onGround: true, landed: true }); assert(aloft(), 'they do not come back on landing');
   hud.reset(); assert(!aloft(), 'the next sortie starts with them again');
   at(300, { crashed: true, onGround: false }); assert(!aloft(), 'a wreck thrown up is not a climb');
+  });
+  check('a target with a bomb on its way wears the diamond of a bomb, and the mark of the laser keeps to one that drives', () => {
+    const [a, b] = airTargets, worn = (t) => hud.targetMarks.get(t).children[3]?.getAttribute('visibility'), sent = [a];
+    engagement.taken = (t) => sent.includes(t); frame(); assert.deepEqual([worn(a), worn(b)], ['inherit', 'hidden']); assert.deepEqual(frame(), [], 'and nothing more is written');
+    sent.length = 0; frame(); assert.equal(worn(a), 'hidden'); delete engagement.taken;
+    const at = () => document.getElementById('laserMark').getAttribute('transform'), mesh = { position: b.position.clone() }; engagement.laser = { active: true, point: V3(), target: { mesh } };
+    frame(); const first = at(); mesh.position.x += 60; frame(); assert.notEqual(at(), first, 'it goes with the target as drawn'); engagement.laser = { active: false, point: V3() }; frame();
   });
   check('beside the weapon a hold would follow stands the key, and nowhere else', () => {
   document.body.dataset.watch = '';

@@ -100,6 +100,7 @@ view.begin({ effects, engagement, flight });
 // switches the intro copy and the HUD layout before the sortie starts.
 const touch = touchWanted ? new Touch(input, canvas) : null;
 engagement.touch = !!touch;
+engagement.oneButton = () => !!touch || !!padInUse();   // the bomb's button marks its own target
 // A page whose caps and weapon list say to hold marks its body, and the line at the foot then leaves it out.
 engagement.watchSaid = document.body.dataset.watch !== undefined;
 if (touch) document.body.classList.add('touch');

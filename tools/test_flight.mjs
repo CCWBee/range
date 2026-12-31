@@ -498,6 +498,8 @@ console.log('ALL PASS');
 }
 
 await import('./test_engagement.mjs');
+await import('./test_strike.mjs');
+await import('./test_convoy.mjs');
 await import('./test_stage.mjs');
 await import('./test_touch.mjs');
 await import('./test_library.mjs');

@@ -418,7 +418,7 @@ export class Hud {
         velocity: flight.velocity.clone().addScaledVector(flight.basis().up, -2),
         guided: true, age: 0,
       };
-      this.bombPrediction = predictBombImpact(predicted.position, predicted.velocity, effects.engagement?.laser);
+      this.bombPrediction = effects.engagement?.prospect ? effects.engagement.prospect(flight).point : predictBombImpact(predicted.position, predicted.velocity, effects.engagement?.laser);
       this.bombPredictionTime = performance.now();
       }
       if (this.bombPrediction) diamond = this.project(this.bombPrediction, camera, projected.diamond);
@@ -489,7 +489,7 @@ export class Hud {
       let g=this.targetMarks.get(t);
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
-        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text>';
+        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="none" d="M0,-9 L9,0 L0,9 L-9,0 Z" visibility="hidden"/>';
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.
@@ -515,6 +515,8 @@ export class Hud {
         const selected=t===e.selected,tick=8*t.hp/t.maxHp;
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
         setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
+        // The bomb's own diamond, on every target that has one on its way.
+        setAttr(g.children[3],'visibility',e.taken?.(t)?'inherit':'hidden');
         const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*8.4+12;
         labelled.push(l);
       }
@@ -552,7 +554,8 @@ export class Hud {
     this.place(el.seekerHead,head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
     setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*stage.height/2);
-    const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
+    const lit=e.laser.target?.mesh?.position;if(lit)point.copy(lit).setY(lit.y+(e.laser.target.ship?5:1));
+    const laser=this.project(lit?point:e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
     const state=s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY';
     if(this.words)this.words(el.weaponState,state);else setText(el.weaponState,state);
     el.weaponState.classList.toggle('locked',s.locked);

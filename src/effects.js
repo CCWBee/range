@@ -468,12 +468,13 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       guided: !torpedo, torpedo, age: 0,
     });
     this.lastMunition = this.bombs[this.bombs.length-1];
-    const e = this.engagement;
+    const e = this.engagement, marked = !!e?.laser.active;
+    if (e && !torpedo) e.dropped?.(this.lastMunition, flight);
     if (e && torpedo) e.message(store.away);
     else if (e) {
       // L is a switch, so it is only asked for while the laser is off; the follow tip is told once a flight.
       const said = ['PAVEWAY AWAY'];
-      if (!e.touch && !e.laser.active) said.push('PRESS L FOR THE LASER');
+      if (!e.touch && !marked) said.push('PRESS L FOR THE LASER');
       const follow = this.followTold ? '' : e.followHint();
       if (follow) said.push(follow);
       this.followTold = true;
@@ -649,7 +650,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
           if(bomb.wake>=.1){bomb.wake-=.1;this.spray.spawn({position:bomb.position.clone().setY(JERSEY.seaLevel+.2),velocity:V3(0,.1,0),size:2,alpha:.6,life:2});}
           for(const t of this.targets)if(t.ship&&!t.destroyed&&t.position.distanceTo(bomb.position)<25){struck=t;impact=true;}
         }
-      } else impact=guidedBombStep(bomb, this.engagement?.laser, dt);
+      } else impact=guidedBombStep(bomb, this.engagement?.steer(bomb), dt);
       if (impact) {
         bomb.expired = true;
         const victim = this.detonate(bomb.torpedo ? 'torpedo' : 'paveway', bomb.position, struck);
