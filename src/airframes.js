@@ -36,7 +36,8 @@
 //                 the weight. `brake` is the grip of the braked mains and
 //                 `steer` the share of the steering law's angle, less for a short wheelbase.
 //                 `rest` pins the parked height and pitch; without it they are solved
-//   tips          body points that end the flight when they touch: nose, propeller, wingtips
+//   tips          body points that scrape when they touch: nose, propeller, wingtips, tail. A fourth number is how
+//                 stiff one is beside the airframe's skin, for a propeller that bends
 //   thrust(...)   newtons from the engine's spool and reheat state, speed, mach and density
 //   gun           `period` seconds between shots, `speed` muzzle velocity in m/s, `muzzles` the
 //                 lateral offsets of each barrel; `wing` mounts them in the wings and converges
@@ -93,7 +94,7 @@ export const SPECS = {
       ],
       rest: { height: 1.645, pitch: 0 }, // the mains compressed 0.225 m
     },
-    tips: [[0, -0.3, -8], [-5.4, -0.1, 3.9], [5.4, -0.1, 3.9]],
+    tips: [[0, -0.3, -8], [-5.4, -0.1, 3.9], [5.4, -0.1, 3.9], [0, -0.3, 6.4]],
     thrust(spool, reheat, speed, mach, thrustScale) {
       return 120000 * (0.04 + 0.96 * Math.min(spool, 1)) * thrustScale * (1 + 0.25 * mach)
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
@@ -154,7 +155,7 @@ export const SPECS = {
         { x: 2.2, y: -2.4, z: -1.3, belly: -1.15, k: 340000, share: 0.38 },
       ],
     },
-    tips: [[0, 0, -5.5], [0, -1.98, -4.92], [-6.7, -0.17, 0.05], [6.7, -0.17, 0.05]],
+    tips: [[0, 0, -5.5], [0, -1.98, -4.92, 0.12], [-6.7, -0.17, 0.05], [6.7, -0.17, 0.05]],
     // The propeller turns 3,560 shp into thrust at 80 per cent, up to what its disc can pull standing
     // still; the jet pipe adds 1,100 lbf.
     thrust(spool, reheat, speed, mach, thrustScale) {

@@ -20,7 +20,7 @@ const WORLD_UP = V3(0, 1, 0);
 // it is read within a step; none is retained across steps. basis() is deliberately NOT scratched:
 // it returns fresh vectors the camera and HUD hold and read after the step.
 const _force = V3(), _torque = V3(), _omegaW = V3(), _vb = V3(), _velDir = V3(), _liftDir = V3(),
-  _gyro = V3(), _predicted = V3(), _tipW = V3();
+  _gyro = V3(), _predicted = V3(), _arm = V3();
 const _invAtt = new THREE.Quaternion();
 
 export const G0 = 9.81;
@@ -202,12 +202,17 @@ export function restPose(spec) {
 // side force alone: the roll moment acts 1.87 m above the contact, so a half-track of 1.15 m
 // tipped at 0.61 g lateral, below what the tyres saturate at, and full rudder on the taxiway
 // rolled it past the attitude limit. At 1.935 m it tips at 1.03 g, above tyre saturation.
-// With the gear retracted a leg's "wheel" point sits on the fuselage underside (`belly`); a contact
-// there is a crash ('gear'), so the belly touching the ground is caught by the same code path.
-const TRAVEL = 0.35;
-// What a touchdown may be before it loses the aircraft: the sink in m/s, the bank and the nose down in radians, and the speed over
-// ground that is not paved, which is more for an aircraft that is already down and running off the end.
-const TOUCHDOWN = { sink: 6.5, bank: 18 * Math.PI / 180, nose: -7 * Math.PI / 180, rough: 25, overrun: 40 };
+// With the gear retracted a leg's point sits on the fuselage underside (`belly`), and the aircraft slides on the three of them. Until
+// the legs are nearly locked they carry nothing: the ground pushes them back in.
+const TRAVEL = 0.35, LOCKED = 0.9;
+// The hardest closing speed, in m/s into the ground's own slope, that a touch may have before it loses the aircraft: on the wheels, on the
+// belly, and at a wingtip, the nose or the tail, which give way. Leaning further than `over` (the cosine) on anything but its wheels it goes over.
+const STRIKE = { wheels: 12, belly: 9, tip: 13, over: 0.3 };
+// The skin against the ground: how quickly it springs (rad/s), its damping, and its rub on tarmac and on grass. A tyre rolls hard on grass.
+const SKIN = { stiff: 14, damping: 0.35, paved: 0.42, grass: 0.55 }, TYRE = { paved: 0.02, grass: 0.16 };
+// Grass is uneven: this much either way, in metres, over a few metres of ground.
+const UNEVEN = 0.05;
+const uneven = (x, z) => UNEVEN * (0.6 * Math.sin(0.83 * x + 0.31 * z) + 0.4 * Math.sin(1.27 * z - 0.45 * x));
 
 function groundAt(x, z) {
   return onPavement(x, z) ? 0 : terrainHeight(x, z);
@@ -221,6 +226,16 @@ export const MAX_GROUND = highest + 2;
 // The ground the aircraft actually stands on, pavement or terrain. The instructor reads it to
 // know how high the aircraft is above the runway.
 export { groundAt as groundHeight };
+
+// How hard a point of the airframe meets the ground: as the whole aircraft closes on it, or a good part of the point's own speed when it is
+// the aircraft tipping over that swings it down.
+const hardness = (velocity, n, closing) => Math.max(-velocity.dot(n), 0.6 * closing);
+
+// Which way the ground faces at a point off the pavement.
+const _slope = V3();
+function facing(x, z, out = _slope) {
+  return out.set(groundAt(x - 1.5, z) - groundAt(x + 1.5, z), 3, groundAt(x, z - 1.5) - groundAt(x, z + 1.5)).normalize();
+}
 
 export class Flight {
   // The airframe's numbers (src/airframes.js). A name the table does not know flies as the Typhoon.
@@ -255,6 +270,10 @@ export class Flight {
       contact: true, compression: leg.share * this.mass * G0 / leg.k / TRAVEL,
       load: leg.share * this.mass * G0, spin: 0,
     }));
+    // Where the skin meets the ground: the belly under each leg, then the points in `tips`. What draws and sounds a scrape reads these.
+    this.scrapes = [...spec.gear.legs, ...spec.tips].map(() => ({ contact: false, load: 0, paved: true, at: V3() }));
+    // Whether the wheels stand as the hand asked, and the last move the game made of them.
+    this.gearByHand = false; this.gearMoved = null;
     // Control surface state and loop memory.
     this.elevon = 0; this.aileron = 0; this.rudderAngle = 0;
     this._pitchIntegral = 0;
@@ -291,6 +310,15 @@ export class Flight {
     this.crashed = true; this.crashReason = reason;
     this.velocity.set(0, 0, 0); this.omega.set(0, 0, 0);
   }
+
+  // The mass a push along `n` at the arm `r` has to move, turning the aircraft as well as lifting it.
+  massAt(r, n, Ix, Iy, Iz) {
+    const t = _arm.copy(r).cross(n).applyQuaternion(_invAtt);
+    return 1 / (1 / this.mass + t.x * t.x / Ix + t.y * t.y / Iy + t.z * t.z / Iz);
+  }
+
+  // Too hard: into level ground, or into ground that rises in front of it.
+  strike(n) { this.crash(n.y < 0.995 && -this.velocity.y < 0.7 * STRIKE.belly ? 'terrain' : 'impact'); }
 
   // cmd = {pitch, roll, yaw, throttle, brake, airbrake}: pitch positive pull, roll positive right
   // wing down, yaw positive nose right, all -1..1; throttle a rate -1..1 (0.40 per second);
@@ -406,48 +434,70 @@ export class Flight {
     // Wheels (spec 2.6). Springs first, then friction against the velocity predicted after the
     // other forces so a parked aircraft holds still against idle thrust instead of creeping.
     const omegaWorld = _omegaW.copy(this.omega).applyQuaternion(this.attitude);
-    const bank = Math.atan2(-right.y, up.y);
-    const pitchAttitude = Math.asin(clamp(forward.y, -1, 1));
     const groundSpeed = Math.hypot(vel.x, vel.z);
-    const contacts = [];
+    const contacts = [], rubs = [], airborne = !this.onGround, locked = gp >= LOCKED;
     let touchdown = false;
     for (let i = 0; i < 3; i++) {
-      const leg = this.legs[i];
-      const mount = spec.gear.legs[i];
-      const wheelBody = V3(mount.x, mount.belly + (mount.y - mount.belly) * gp, mount.z);
-      const rw = wheelBody.applyQuaternion(this.attitude);
+      const leg = this.legs[i], mount = spec.gear.legs[i], scrape = this.scrapes[i];
+      const rw = V3(mount.x, locked ? mount.belly + (mount.y - mount.belly) * gp : mount.belly, mount.z).applyQuaternion(this.attitude);
       const pw = rw.clone().add(this.position);
       const pavement = onPavement(pw.x, pw.z);
       const ground = pavement ? 0 : terrainHeight(pw.x, pw.z);
       // Offshore the height grid is the sea bed, which is far below the surface: a wheel in the
       // water is a crash, not a wheel still waiting for the bed.
       if (ground < JERSEY.seaLevel && pw.y < JERSEY.seaLevel) { this.crash('water'); return; }
-      const pen = ground - pw.y;
+      // A leg that is not locked goes back in as far as the ground pushes it.
+      if (!locked && gp > 0) {
+        const hangs = (mount.belly - mount.y) * gp * up.y, clear = pw.y - ground;
+        if (hangs > clear) { this.gearPosition = Math.min(this.gearPosition, gp * clamp(clear / Math.max(hangs, 1e-6), 0, 1)); this.gear = false; }
+      }
+      const pen = ground + (pavement || !locked ? 0 : uneven(pw.x, pw.z)) - pw.y;
       if (pen <= 0) {
-        leg.contact = false; leg.compression = 0; leg.load = 0;
+        leg.contact = false; leg.compression = 0; leg.load = 0; scrape.contact = false; scrape.load = 0;
         leg.spin *= Math.exp(-dt / 4);
         continue;
       }
       const vPoint = vel.clone().add(omegaWorld.clone().cross(rw));
-      const closing = -vPoint.y;
+      const n = pavement ? WORLD_UP : facing(pw.x, pw.z, V3()), closing = pavement ? -vPoint.y : -vPoint.dot(n);
+      if (hardness(vel, n, closing) > (locked ? STRIKE.wheels : STRIKE.belly)) { this.impact = closing; this.strike(n); return; }
       if (!leg.contact) {
         touchdown = true;
-        this.impact = Math.abs(vel.y);
-        if (gp < 0.9) this.crash('gear');
-        else if (vel.y < -TOUCHDOWN.sink) this.crash('impact');
-        else if (Math.abs(bank) > TOUCHDOWN.bank || pitchAttitude < TOUCHDOWN.nose) this.crash('attitude');
+        if (airborne) this.impact = Math.max(0, -vel.dot(n));
       }
-      if (pen >= TRAVEL && closing > 3) this.crash('impact');
-      if (!pavement && groundSpeed > (this.landed ? TOUCHDOWN.overrun : TOUCHDOWN.rough)) this.crash('terrain');
-      if (this.crashed) return;
-      const k = mount.k, share = mount.share * mass;
-      let fz = k * pen + 2 * 0.7 * Math.sqrt(k * share) * closing;
-      if (pen > TRAVEL) fz += 5 * k * (pen - TRAVEL);
+      leg.contact = true; leg.paved = pavement;
+      if (!locked) { leg.compression = 0; rubs.push({ scrape, rw, vPoint, n, closing, pen: pen * n.y, pavement, pw, give: 1, leg }); continue; }
+      scrape.contact = false; scrape.load = 0;
+      const k = mount.k, share = mount.share * mass, deep = pavement ? pen : pen * n.y;
+      let fz = k * deep + 2 * 0.7 * Math.sqrt(k * share) * closing;
+      // Past its travel the leg is against its stop, which does not throw a landing aircraft back.
+      if (deep > TRAVEL) fz += (closing > 0 || !this.landed ? 5 : 1) * k * (deep - TRAVEL);
       fz = Math.max(0, fz);
-      leg.contact = true; leg.compression = clamp(pen / TRAVEL, 0, 1); leg.load = fz;
-      force.y += fz;
-      torque.add(rw.clone().cross(V3(0, fz, 0)).applyQuaternion(invAttitude));
+      leg.compression = clamp(deep / TRAVEL, 0, 1); leg.load = fz;
+      if (pavement) force.y += fz; else force.addScaledVector(n, fz);
+      torque.add(rw.clone().cross(pavement ? V3(0, fz, 0) : n.clone().multiplyScalar(fz)).applyQuaternion(invAttitude));
       contacts.push({ i, leg, rw, vPoint, fz, pavement, share });
+    }
+    // The nose, the wingtips and the tail.
+    // The nose may be hauled up as far as the wing allows on a take-off run, so the tail is only felt once it is away.
+    const running = !this.landed && this.airborneTime < 5;
+    if (this.position.y < MAX_GROUND + 12) for (let i = 0; i < spec.tips.length; i++) {
+      const [x, y, z, give = 1] = spec.tips[i]; if (running && z > 5) continue;
+      const scrape = this.scrapes[3 + i], rw = V3(x, y, z).applyQuaternion(this.attitude), pw = rw.clone().add(this.position);
+      const pavement = onPavement(pw.x, pw.z), ground = pavement ? 0 : terrainHeight(pw.x, pw.z);
+      // The sea is ground for a wingtip or the nose as it is for the centre of mass.
+      if (ground < JERSEY.seaLevel && pw.y < JERSEY.seaLevel) { this.crash('water'); return; }
+      const pen = ground - pw.y;
+      if (pen <= 0) { scrape.contact = false; scrape.load = 0; continue; }
+      const vPoint = vel.clone().add(omegaWorld.clone().cross(rw)), n = pavement ? WORLD_UP : facing(pw.x, pw.z, V3()), closing = -vPoint.dot(n);
+      if (give === 1 && hardness(vel, n, closing) > STRIKE.tip) { this.impact = closing; this.strike(n); return; }
+      rubs.push({ scrape, rw, vPoint, n, closing, pen: pen * n.y, pavement, pw, give, leg: null });
+    }
+    if (rubs.length && up.y < STRIKE.over && (speed > 12 || up.y < 0)) { this.crash('attitude'); return; }
+    for (const c of rubs) {
+      const m = this.massAt(c.rw, c.n, Ix, Iy, Iz) * c.give, fz = Math.max(0, m * SKIN.stiff * (SKIN.stiff * c.pen + 2 * SKIN.damping * c.closing));
+      c.fz = fz; c.scrape.contact = true; c.scrape.load = fz; c.scrape.paved = c.pavement; c.scrape.at.copy(c.pw); if (c.leg) c.leg.load = fz;
+      force.addScaledVector(c.n, fz);
+      torque.add(c.rw.clone().cross(c.n.clone().multiplyScalar(fz)).applyQuaternion(invAttitude));
     }
     if (contacts.length) {
       const predicted = _predicted.copy(force).divideScalar(mass); predicted.y -= G0;
@@ -459,7 +509,7 @@ export class Flight {
         const dirLat = dirLong.clone().cross(WORLD_UP); // right of the wheel
         const vLong = c.vPoint.dot(dirLong) + predicted.dot(dirLong) * dt;
         const vLat = c.vPoint.dot(dirLat) + predicted.dot(dirLat) * dt;
-        const muLong = (c.pavement ? 0.02 : 0.08) + (this.brake && c.i > 0 ? spec.gear.brake : 0);
+        const muLong = (c.pavement ? TYRE.paved : TYRE.grass) + (this.brake && c.i > 0 ? spec.gear.brake : 0);
         const cap = c.share / dt; // force that would null the velocity in one step
         const fLong = -Math.sign(vLong) * Math.min(muLong * c.fz, cap * Math.abs(vLong));
         const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 2));
@@ -470,15 +520,27 @@ export class Flight {
         c.leg.spin = c.vPoint.dot(dirLong) / 0.31;
       }
     }
-    const anyContact = contacts.length > 0;
-    const allContact = contacts.length === 3;
+    if (rubs.length) {
+      // The skin rubs against whichever way it slides, and no harder than would stop it.
+      const predicted = _predicted.copy(force).divideScalar(mass); predicted.y -= G0;
+      for (const c of rubs) {
+        const slide = c.vPoint.clone().addScaledVector(predicted, dt); slide.addScaledVector(c.n, -slide.dot(c.n));
+        const fast = slide.length(); if (fast < 1e-6) continue; slide.divideScalar(fast);
+        const f = slide.multiplyScalar(-Math.min((c.pavement ? SKIN.paved : SKIN.grass) * c.fz, this.massAt(c.rw, slide, Ix, Iy, Iz) * fast / dt / rubs.length));
+        force.add(f);
+        torque.add(c.rw.clone().cross(f).applyQuaternion(invAttitude));
+      }
+    }
+    const anyContact = this.legs.some((leg) => leg.contact);
+    const allContact = this.legs.every((leg) => leg.contact);
     if (anyContact) {
       if (touchdown && this.airborneTime > 10) this.landed = true;
       this.airborneTime = 0;
     } else this.airborneTime += dt;
     this._groundedTime = allContact ? this._groundedTime + dt : 0;
     this.onGround = anyContact;
-    if (this.onGround) this.gear = true;
+    // Weight on the wheels keeps them down, and a slide on the belly keeps them in.
+    if (anyContact) this.gear = locked;
     this.grounded = allContact && this._groundedTime >= 0.2;
     this.load = force.dot(up) / (mass * G0);
 
@@ -500,14 +562,9 @@ export class Flight {
 
     // Crashes that do not need a wheel.
     if (airframeLoad > spec.limits.breaks[0] || airframeLoad < spec.limits.breaks[1]) this.crash('airframe');
-    else if (this.position.y < JERSEY.seaLevel && terrainHeight(this.position.x,this.position.z) < JERSEY.seaLevel) this.crash('water');
-    else {
-      for (const [x, y, z] of spec.tips) {
-        const pw = _tipW.set(x, y, z).applyQuaternion(this.attitude).add(this.position);
-        // The sea is ground for a wingtip or the nose as it is for the centre of mass.
-        const ground = groundAt(pw.x, pw.z);
-        if (pw.y < Math.max(ground, JERSEY.seaLevel)) { this.crash(ground < JERSEY.seaLevel ? 'water' : 'attitude'); break; }
-      }
+    else if (this.position.y < MAX_GROUND) {
+      const ground = groundAt(this.position.x, this.position.z);
+      if (this.position.y < Math.max(ground, JERSEY.seaLevel)) this.crash(ground < JERSEY.seaLevel ? 'water' : 'terrain');
     }
 
     // Air data and cues for the renderer (spec 2.2 and 2.7).
