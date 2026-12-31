@@ -217,15 +217,20 @@ export class Tour {
   // The moment nearest ahead at which it comes to that place.
   comes(time, index) { const { at } = this.sights[index], d = this.duration; return time + ((((at - time) % d) + d) % d); }
 
-  // On to a place as quickly as can be looked at, or null where that would take too long. `rate` is how fast it is going already.
+  // On to a place as quickly as can be looked at, or null where that would take too long. `rate` is how fast it is going already, and what it sets out at.
   trip(time, index, rate = 1) {
-    const far = this.comes(time, index) - time, n = this.count;
-    for (let long = Math.max(.8, far / 40); long <= QUICK.longest; long += .1) {
-      if (long >= far) return new Trip(time, far, Math.max(far, STEP), 1); const trip = new Trip(time, far, long, rate); let fine = true;
-      for (let u = 0; u <= 1 && fine; u += .02) { const i = ((Math.floor(trip.timeAt(u) / STEP) % n) + n) % n, r = trip.rateAt(u); fine = r > .2 && r * this.pace[i] < QUICK.speed && r * this.swing[i] < QUICK.turn; }
-      if (fine) return trip;
-    }
-    return null;
+    const far = this.comes(time, index) - time;
+    for (let long = Math.max(.8, far / 40); long <= QUICK.longest && long < far; long += .1) { const trip = new Trip(time, far, long, rate); if (this.fine(trip)) return trip; }
+    if (far > QUICK.longest) return null;
+    // So near that there is nothing to hurry for: it eases to the usual pace on its way there, and where that is too short to ease in, a little past it, with the place still in view.
+    const long = Math.max(2 * far / (rate + 1), Math.min(1, Math.abs(rate - 1)) * .8, STEP), trip = new Trip(time, long * (rate + 1) / 2, long, rate), { at, to } = this.sights[index];
+    return at + trip.far - far < to - 1 && this.fine(trip) ? trip : null;
+  }
+
+  // Whether a trip goes no faster and turns no quicker than can be looked at, and never stands or goes back.
+  fine(trip) {
+    const n = this.count; for (let u = 0; u <= 1; u += .02) { const i = ((Math.floor(trip.timeAt(u) / STEP) % n) + n) % n, r = trip.rateAt(u); if (!(r > .2 && r * this.pace[i] < QUICK.speed && r * this.swing[i] < QUICK.turn)) return false; }
+    return true;
   }
 
   // Between two rows of the table, by the curve through the four round it.

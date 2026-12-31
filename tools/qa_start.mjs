@@ -1,18 +1,19 @@
 // ENTER in the rebuilt page: the eye goes round from the first screen to its place behind the aircraft, every frame of it written down.
-//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,again,reduced,film] [--over DIR] [--break cut|aim|panel|still]
+//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,round,again,reduced,film] [--over DIR] [--break cut|aim|panel|still|across]
 //   move     a real press with the power on at once: no jump, the whole aircraft in the picture, the panel gone as it goes, and the aircraft flown by the view behind it from the first frame
+//   round    looked round in on the way by a finger or with C held, to the end on either side: the eye goes with it and never cuts across the aircraft
 //   again    a new sortie from the screen or the key begins behind the aircraft at once, a pause in the middle of the move takes it up again, and the menu's ENTER makes it once more
 //   reduced  with no movement wanted there is none, and a short fade in its place
 //   film     the move at thirty pictures a second, as film-000.jpg and so on
-// `--break` spoils the page and must fail: `cut` puts the eye there at once, `aim` flies by the eye on its way, `panel` leaves the panel up, `still` moves it with no movement wanted. Browser job, through the oracle only.
+// `--break` spoils the page and must fail: `cut` puts the eye there at once, `aim` flies by the eye on its way, `panel` leaves the panel up, `still` moves it with no movement wanted, `across` turns by the shorter way in every frame (with `--parts round`). Browser job, through the oracle only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openGame } from './game_page.mjs';
 
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/start')), phone = flag('--tier') === 'phone', broken = flag('--break'), over = flag('--over');
-const parts = flag('--parts', 'move,again,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
+const parts = flag('--parts', 'move,round,again,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
-const SPOIL = { cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
+const SPOIL = { across: [['src/camera.js', 'const on = b - a - entry.round;', 'entry.round = 0; const on = b - a;']], cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
 const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
 // Written down after every frame the page draws: when, where the eye stands from the aircraft, where it looks, its lens, how far the aircraft reaches to the edge, the panel, and where the hand points.
@@ -53,6 +54,24 @@ async function move() {
   } finally { await g.close(); }
 }
 
+// The hand is sent from inside the page, once a frame and by the game's own clock, so that where the look has got to and where the eye stands are known for every frame, on a slow machine too.
+async function round() {
+  for (const side of [1, -1]) {
+    const g = await open(); try {
+      /* a finger looks round only while the tilt flies */ await g.run(phone ? 'window.__held=setInterval(()=>range.touch.simulate(0,-50),30);0' : 'range.input.virtualLock=true;0'); await press(g, 'start'); await g.until('range.input.running', 5);
+      const rows = await g.run(`(async()=>{const c=range.renderer.domElement,I=range.input,W=${g.size.width},H=${g.size.height},rows=[],frame=()=>new Promise(requestAnimationFrame);c.setPointerCapture=()=>{};const x0=${side}>0?W*.2:W*.95,far=${phone ? 520 : 760};let was=x0,game=0,last=0;
+        const finger=(k,x)=>c.dispatchEvent(new PointerEvent(k,{pointerId:77,pointerType:'touch',clientX:x,clientY:H*.4,bubbles:true,cancelable:true,isPrimary:true})),mouse=(x)=>document.dispatchEvent(new MouseEvent('mousemove',{movementX:x-was,movementY:0,bubbles:true}));
+        last=await frame();${phone ? '' : "Object.defineProperty(I,'pointerHeld',{get:()=>true});I.virtualLock=false;"}${phone ? "finger('pointerdown',x0)" : "document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyC',key:'c',bubbles:true}))"};
+        for(const began=last;game<3000&&last-began<60000;){const now=await frame();game+=Math.min(${LATE},now-last);last=now;const x=x0+${side}*far*Math.min(1,game/800);if(x!==was){${phone ? "finger('pointermove',x)" : 'mouse(x)'};was=x}const p=range.camera.position,f=range.flight.position;rows.push([game,I.look.x,p.x-f.x,p.y-f.y,p.z-f.z])}
+        ${phone ? "finger('pointerup',was)" : "document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyC',key:'c',bubbles:true}))"};return rows})()`);
+      const name = side > 0 ? 'looked round to the right' : 'looked round to the left', cuts = []; let most = 0;
+      // A frame drawn turns by what the hand did since the one before, and by what the move may do in the time: the hand of this frame may only show in the next.
+      const drawn = rows.filter((r, i) => !i || Math.hypot(r[2] - rows[i - 1][2], r[4] - rows[i - 1][4]) > 1e-9); for (let i = 1; i < drawn.length; i++) { const a = drawn[i - 1], b = drawn[i], o = drawn[Math.max(0, i - 2)], d = Math.atan2(b[2], b[4]) - Math.atan2(a[2], a[4]), went = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI, may = Math.abs(b[1] - o[1]) * 57.3 + 200 * (b[0] - a[0] + 17) / 1000 + 2; most = Math.max(most, went); if (went > may) cuts.push([Math.round(b[0]), +b[1].toFixed(2), +went.toFixed(0), +Math.hypot(b[2] - a[2], b[3] - a[3], b[4] - a[4]).toFixed(1)]); }
+      const turned = Math.max(...rows.map((r) => r[1] * side)); check(`${name} on the way: the look goes to its end`, turned > 2.7 && rows.at(-1)[0] >= 3000, { turned: +turned.toFixed(2) }); check(`${name} on the way: the eye never cuts across the aircraft`, drawn.length > 8 && !cuts.length, { cuts, frames: drawn.length, most: +most.toFixed(1) }); check(`${name}: no error`, !errorsOf(g).length, errorsOf(g));
+    } finally { await g.close(); }
+  }
+}
+
 async function again() {
   const g = await open(); try {
     await g.run(WATCH); await press(g, 'start'); await sleep(700); await g.run('range.setPaused(true)'); await sleep(500); const a = await g.run('range.camera.position.toArray()'); await sleep(700); const b = await g.run('range.camera.position.toArray()'); check('paused on its way, it stands', Math.hypot(...a.map((v, i) => v - b[i])) < 1e-6);
@@ -81,5 +100,5 @@ async function film() {
 }
 
 setTimeout(() => { console.log('FAIL no end after 15 minutes'); process.exit(1); }, 900000).unref();
-for (const n of parts) { try { await { move, again, reduced, film }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+for (const n of parts) { try { await { move, round, again, reduced, film }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
 console.log(failed ? 'FAIL' : 'PASS', 'start,', failed, 'failed'); process.exit(failed ? 1 : 0);

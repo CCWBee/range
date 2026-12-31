@@ -132,8 +132,22 @@ pass('a lap is of a length to watch', { seconds: +tour.duration.toFixed(1), plac
     assert(Math.abs(rate - 1) < .1 && Math.abs(was - tour.comes(t, to)) < .05, `it ends at ${rate.toFixed(2)} of the usual pace, ${(was - tour.comes(t, to)).toFixed(2)} s off`);
   }
   assert(flown > 20 && dark > 20, `${flown} flown and ${dark} through the dark`); assert(longest <= 5.01 && speed < 440 && turn < 50 && change < .9, `${longest} s, ${speed.toFixed(0)} m/s, ${turn.toFixed(0)} degrees a second, a change of ${change.toFixed(2)} in a frame`);
-  // Asked again on the way, it goes on from the rate it has.
-  const t = tour.sights[0].to - 2, one = tour.trip(t, 1); if (one) { let at = t; for (let k = 0; k < 40; k++) at = one.step(1 / 60); const on = tour.trip(at, 2, one.rate); if (on) assert(Math.abs(on.rateAt(0) - one.rate) < 1e-9); }
+  // Asked again on the way, on or back, it goes on from the rate it has, as every frame of it shows. `presses` are the seconds between one press and the next, and which way each asks.
+  const played = (start, presses) => {
+    let t = start, to = -1, trip = null, rate = 1, jerk = 0; const asked = [];
+    for (const [wait, way] of [...presses, [6, 0]]) {
+      if (way) { to = tour.beside(t, way, to); const next = tour.trip(t, to, trip?.rate); asked.push({ next, had: trip?.rate ?? 1, left: tour.comes(t, to) - t, to }); if (!next) break; trip = next; }
+      for (let k = 0; k < wait * 60; k++) { const was = t; if (trip) { t = trip.step(1 / 60); if (trip.done) { if (!way) asked.push({ ended: t }); trip = null; to = -1; } } else t += 1 / 60; const r = (t - was) * 60; jerk = Math.max(jerk, Math.abs(r - rate)); rate = r; }
+    }
+    return { asked, jerk };
+  };
+  const portelet = names.indexOf('Portelet Bay'), near = played(tour.sights[portelet].at + 5, [[.7, 1], [.1, 1]]); assert(near.asked[0].next && near.asked[0].to === portelet + 1, 'Portelet Bay to Noirmont Point is not flown');
+  let again = 0, short = 0, past = 0, jerk = 0; for (let start = 0; start < tour.duration; start += .7) for (const first of [.2, .4, .7, 1, 1.5, 2]) for (const [way, second] of [[1, .2], [1, .4], [1, .7], [1, 1], [-1, .3]]) {
+    const { asked, jerk: most } = played(start, [[first, 1], [second, way], [.1, -1]]), later = asked.slice(1).filter((a) => a.next), ended = asked.find((a) => a.ended)?.ended; if (!later.length) continue; jerk = Math.max(jerk, most);
+    for (const { next, had, left, to } of later) { again++; assert(Math.abs(next.rateAt(0) - had) < 1e-9, `asked again ${left.toFixed(2)} s before ${names[to]}, it goes from ${had.toFixed(2)} of the usual pace to ${next.rateAt(0).toFixed(2)} at once`); if (Math.abs(had - 1) > .3 && left < 1) short++; }
+    const last = asked.filter((a) => a.to !== undefined).at(-1); if (last.next && ended) { past = Math.max(past, last.next.far - last.left); assert.equal(tour.named(ended), names[last.to], 'it does not end at the place asked for'); }
+  }
+  assert(again > 100 && short > 5, `${again} asked again, ${short} of them just before the place`); assert(jerk < .5, `a change of ${jerk.toFixed(2)} in a frame`); pass('asked again on the way it goes on from the rate it has, however near the place is', { again, short, change: +jerk.toFixed(2), past: +past.toFixed(1) });
   pass('from place to place: near ones quickly along the way, far ones through the dark', { flown, dark, longest: +longest.toFixed(1), speed: Math.round(speed), turn: Math.round(turn) });
 }
 

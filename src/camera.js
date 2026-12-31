@@ -328,7 +328,7 @@ export class ChaseCamera {
   // The eye goes from where the camera is given as standing to its place behind the aircraft in one move, round the aircraft. The aircraft may be
   // flown meanwhile: the move is made about it, and its end is wherever the view behind it has got to.
   enter(stood, flight) {
-    this.entry = { time: 0, offset: stood.position.clone().sub(flight.position), lens: stood.fov };
+    this.entry = { time: 0, round: 0, offset: stood.position.clone().sub(flight.position), lens: stood.fov };
     this.approach(0, flight);
   }
 
@@ -340,7 +340,9 @@ export class ChaseCamera {
     if (w >= 1) { this.entry = null; return; }
     behind.position.copy(camera.position); behind.quaternion.copy(camera.quaternion); behind.fov = camera.fov; behind.updateMatrixWorld(true);
     const from = entry.offset, to = V3().copy(camera.position).sub(at), a = Math.atan2(from.x, from.z), b = Math.atan2(to.x, to.z);
-    const turn = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * w, out = lerp(Math.hypot(from.x, from.z), Math.hypot(to.x, to.z), w);
+    // Which way round is settled as it sets out. From then on the end is followed as it turns, past half a circle too, where the shorter way would change sides.
+    const on = b - a - entry.round; entry.round += Math.atan2(Math.sin(on), Math.cos(on));
+    const turn = a + entry.round * w, out = lerp(Math.hypot(from.x, from.z), Math.hypot(to.x, to.z), w);
     camera.position.set(at.x + Math.sin(turn) * out, at.y + lerp(from.y, to.y, w), at.z + Math.cos(turn) * out);
     camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 2.7);
     // It looks at the aircraft as it goes, and by as much as the view at the end looks past it, more and more.

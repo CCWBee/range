@@ -60,6 +60,29 @@ pass('ENTER takes the eye round to the aircraft in one smooth move, at 30, 60 an
   pass('it ends in the view behind the aircraft, in about two seconds, and a late frame is no jump', { seconds: +there.toFixed(2) });
 }
 
+{ // Looked round in on the way, to either end and back: the eye follows the hand by its own move and never goes over to the other side of the aircraft.
+  const flat = (v) => Math.atan2(v.x, v.z), short = (x) => Math.atan2(Math.sin(x), Math.cos(x)), found = {};
+  for (const hz of [30, 60, 144]) for (const side of [1, -1]) for (const begin of [0, .2, .6, 1.2]) for (const took of [.4, .8, 1.2]) for (const back of [false, true]) {
+    const run = (move) => {
+      const flight = new Flight(), chase = new ChaseCamera(844 / 390), input = { look: new THREE.Vector2(), freeLook: false, returningLook: false, keys: new Set() }, rows = [];
+      chase.update(1 / 60, flight, null, false, true); const stood = chase.camera.clone(); chase.update(1 / 60, flight, null, true, true); if (move) chase.enter(stood, flight);
+      for (let n = 0; n < 3.4 * hz; n++) {
+        const t = n / hz, k = (t - begin) / took; input.freeLook = t >= begin; input.look.x = side * 2.9 * Math.max(0, Math.min(1, k, back ? 2.2 - k : 1)); chase.update(1 / hz, flight, null, true, false, input);
+        const at = chase.camera.position.clone().sub(flight.position); rows.push({ t, look: input.look.x, at, turn: chase.camera.quaternion.clone() });
+      }
+      return rows;
+    };
+    const on = run(true), plain = run(false), end = on.length - 1; let most = 0;
+    for (let n = 1; n < on.length; n++) {
+      // As far as the hand turned it, and as fast as the move may go over half a circle and what lay between.
+      const a = on[n - 1], b = on[n], went = Math.abs(short(flat(b.at) - flat(a.at))), may = Math.abs(b.look - a.look) + (2.9 + .6) * 1.9 / 2 * 1.05 / hz + .01; most = Math.max(most, went * DEG);
+      assert(went < may, `looked round ${side > 0 ? 'right' : 'left'} at ${hz} frames, the eye goes ${(went * DEG).toFixed(0)} degrees about the aircraft, ${b.at.distanceTo(a.at).toFixed(1)} m, in one frame at ${b.t.toFixed(2)} s`); assert(Math.hypot(b.at.x, b.at.z) > 17);
+    }
+    assert(on[end].at.distanceTo(plain[end].at) < 1e-6 && on[end].turn.angleTo(plain[end].turn) < 1e-6, 'it does not end where the hand looks'); found[hz] = Math.max(found[hz] || 0, +most.toFixed(1));
+  }
+  pass('looked round in on the way, it never cuts across to the other side of the aircraft', { degreesInAFrame: found });
+}
+
 { // The hand flies by the view behind the aircraft from the first moment, and a new sortie or a crash waits for no move.
   const { chase, flight } = enter(60), stand = chase.camera.clone(); stand.position.copy(flight.position).add(V3(13, 4.2, 21)); stand.lookAt(flight.position);
   chase.update(1 / 60, flight, null, true, true); chase.enter(stand, flight); const ahead = chase.pilot.getWorldDirection(V3()), eye = chase.camera.getWorldDirection(V3()); assert(ahead.angleTo(flight.basis().forward) < .1 && eye.angleTo(ahead) > .3, 'what is flown by is not the view behind');
