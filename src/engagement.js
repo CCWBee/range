@@ -5,6 +5,7 @@ import { groundHeight, bombStep, MAX_GROUND } from '../physics.js';
 import { TRAFFIC, trafficPose } from './traffic.js';
 import { JERSEY } from './jersey.js';
 import { targetRadius } from './damage.js';
+import { ahead } from './convoy.js';
 
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=THREE.MathUtils.clamp;
@@ -97,9 +98,9 @@ export function timeToHit(m, target) {
   return Math.max(0,age-m.age);
 }
 
-export function guidedBombStep(b, laser, dt) {
+export function guidedBombStep(b, laser, dt, sees = clearSight) {
   b.age=(b.age||0)+dt;
-  if(laser?.active && b.guided && b.age>.6 && b.velocity.length()>35 && clearSight(b.position,laser.point)) {
+  if(laser?.active && b.guided && b.age>.6 && b.velocity.length()>35 && sees(b.position,laser.point)) {
     const desired=laser.point.clone().sub(b.position).normalize();
     const path=b.velocity.clone().normalize();
     if(path.dot(desired)>.35) {
@@ -117,20 +118,37 @@ export function guidedBombStep(b, laser, dt) {
 }
 
 // Use a bounded prediction, but never label an airborne timeout as an impact. A climbing release
-// can stay aloft far longer than a level drop at the same altitude.
-export function predictBombImpact(position, velocity, laser) {
-  const b = { position: position.clone(), velocity: velocity.clone(), guided: true, age: 0 };
-  for (let i = 0; i < 1200; i++) if (guidedBombStep(b, laser, 1 / 30)) return b.position;
+// can stay aloft far longer than a level drop at the same altitude. `aim(b, seconds)` moves the laser's
+// point on as the bomb falls, for a target that drives. That, and whether the point is in sight, are most of
+// the work, so both are asked five times a second. `b.age` ends as the time it takes to fall.
+export function predictBombImpact(position, velocity, laser, aim = null, age = 0) {
+  const b = { position: position.clone(), velocity: velocity.clone(), guided: true, age };
+  let i = 0, seen = null; const sees = (from, to) => seen ??= clearSight(from, to);
+  for (; i < 1200; i++) { if (i % 6 === 0) { seen = null; aim?.(b, i / 30); } if (guidedBombStep(b, laser, 1 / 30, sees)) { b.position.seconds = i / 30; return b.position; } }
   return null;
 }
 
-const LASER_ON='LASER ON · KEEP THE TARGET IN SIGHT';
+// Where a bomb has to steer to meet a target: a metre up it, where it will stand once the bomb has come that far. `later` is how
+// long from now the bomb is where `b` says.
+function meeting(b, target, later, out) {
+  const speed=Math.max(35,b.velocity.length());ahead(target,later,out);
+  for(let n=0;n<2;n++)ahead(target,later+out.distanceTo(b.position)/speed,out);
+  out.y+=1;return out;
+}
+
+const LASER_ON='LASER ON';
+// How far the designator reaches, how far off the aim a target may lie and still be in view, and how near a bomb must come to
+// one it is said to hit. A target's own size is added to the last.
+const REACH=6500,IN_VIEW=Math.cos(45*DEG),CLOSE=9;
+// How much nearer the aim another target must lie before a mark that nobody put by hand goes over to it, so that it never flickers.
+const NEARER=1*DEG;
 
 export class Engagement {
   constructor(library,scene,effects,aircraft,audio) {
     this.library=library;this.scene=scene;this.effects=effects;this.aircraft=aircraft;this.audio=audio;
     this.airTargets=[];this.missiles=[];this.selected=null;this.elapsed=0;this.remaining=2;
-    this.laser={active:false,point:V3(),target:null};
+    // `held` is a mark put there by hand, which stays until its bomb is away; `chosen` is the target picked with the key.
+    this.laser={active:false,point:V3(),target:null,held:false};this.chosen=null;this.sought=0;
     this.seeker={enabled:false,warm:0,dwell:0,target:null,locked:false,direction:V3(0,0,-1)};
     this.notice='';this.noticeTime=0;
     for(const route of TRAFFIC) if(library.has(route.asset)) {
@@ -170,23 +188,115 @@ export class Engagement {
   away(said){this.message([said,this.followHint()].filter(Boolean).join(' · '));}
   toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;}
   // Off says nothing of its own; a notice still saying it is on goes with it.
-  laserOff(){this.laser.active=false;if(this.notice===LASER_ON)this.noticeTime=0;}
+  laserOff(){if(this.selected!==this.chosen)this.selected=null;this.laser.active=false;this.laser.held=false;if(this.notice===LASER_ON)this.noticeTime=0;}
   select(flight,aim){
     const axis=aim?.direction||flight.basis().forward;
     const choices=[...this.airTargets,...this.effects.targets].filter(t=>!t.destroyed&&clearSight(flight.position,t.position));
     choices.sort((a,b)=>axis.dot(b.position.clone().sub(flight.position).normalize())-axis.dot(a.position.clone().sub(flight.position).normalize()));
-    this.selected=choices[0]||null;this.message(this.selected?`${this.selected.name} SELECTED`:'NO VISIBLE TARGET');
+    this.selected=this.chosen=choices[0]||null;this.message(this.selected?`${this.selected.name} SELECTED`:'NO VISIBLE TARGET');
+    // With the laser on, the mark goes to the one picked.
+    if(this.laser.active&&this.selected?.kind==='ground'&&this.sighted(this.selected,flight))this.mark(this.selected,true);
   }
-  designate(flight,aim){
+
+  // Each bomb goes to the target it was dropped at, wherever that drives, so the mark is free for the next one.
+  taken(target){return this.effects.bombs.some(b=>b.target===target);}
+  sighted(target,flight){return target.position.distanceTo(flight.position)<=REACH&&clearSight(flight.position,target.position);}
+  inView(target,flight,aim){return this.bearing(target,flight,aim)>IN_VIEW;}
+  bearing(target,flight,aim){return (aim?.direction||_forward.set(0,0,-1).applyQuaternion(flight.attitude)).dot(_toward.copy(target.position).sub(flight.position).normalize());}
+  angle(target,flight,aim){return Math.acos(clamp(this.bearing(target,flight,aim),-1,1));}
+  mark(target,held){Object.assign(this.laser,{active:true,target,held});this.laser.point.copy(target.position);this.laser.point.y+=1;this.selected=target;}
+
+  // Where a bomb let go now would land, going for a target or, with none, falling. `hits` says that it gets there, and the point
+  // is then given where the target stands now and not where the two will meet.
+  impact(flight,target){
+    const up=flight.basis().up;return this.foresee(flight.position.clone().addScaledVector(up,-.7),flight.velocity.clone().addScaledVector(up,-2),target);
+  }
+  foresee(position,velocity,target,age=0){
+    const laser={active:!!target,point:V3()},point=predictBombImpact(position,velocity,laser,target?(b,later)=>meeting(b,target,later,laser.point):null,age);
+    if(!point||!target)return {point,target,hits:false};
+    const there=ahead(target,point.seconds,_end),hits=point.distanceTo(there)<CLOSE+targetRadius(target);
+    if(hits)point.sub(there).add(target.position);
+    return {point,target,hits};
+  }
+  nearest(flight,aim,free=true){
+    return this.effects.targets.filter(t=>!t.destroyed&&this.inView(t,flight,aim)&&!(free&&this.taken(t))&&this.sighted(t,flight))
+      .sort((a,b)=>this.bearing(b,flight,aim)-this.bearing(a,flight,aim));
+  }
+  // The standing target nearest the aim. With `now`, for a bomb about to be let go, the nearest that it would reach, if it would
+  // reach any.
+  pick(flight,aim,free=true,now=true){
+    const near=this.nearest(flight,aim,free);
+    if(!now)return near.length?{target:near[0]}:null;
+    let first=null;
+    for(const t of near.slice(0,3)){const found=this.impact(flight,t);if(found.hits)return found;first||=found;}
+    return first;
+  }
+  // What the bomb's one button would do now: with the laser off it marks what is ahead before it lets go.
+  prospect(flight){
+    if(this.laser.active)return this.impact(flight,this.laser.target);
+    return this.oneButton?.()&&(this.own(flight)||this.pick(flight,this.aim)||this.effects.bombs.length&&this.pick(flight,this.aim,false))||this.impact(flight,null);
+  }
+  own(flight){const t=this.chosen;return t?.kind==='ground'&&!t.destroyed&&this.inView(t,flight,this.aim)&&this.sighted(t,flight)?this.impact(flight,t):null;}
+
+  // Told of every guided bomb let go. It keeps the target under the mark, and the mark moves on.
+  dropped(bomb,flight){
+    bomb.target=this.laser.active?this.laser.target:null;if(bomb.target)this.given(bomb.target,flight);
+  }
+  given(target,flight){
+    if(this.chosen===target)this.chosen=null;
+    if(this.laser.target===target){this.laser.held=false;this.moveOn(flight);}
+  }
+  // The laser switched on with bombs already falling free: each takes a target of its own, the one under the mark first, and then
+  // whichever is nearest the aim of those without a bomb that it can still reach.
+  bringIn(flight){
+    const {target}=this.laser,free=this.effects.bombs.filter(b=>b.guided&&!b.target);
+    for(const b of free){
+      const reaches=t=>this.foresee(b.position,b.velocity,t,b.age).hits;
+      b.target=this.chosen===target||!this.taken(target)&&reaches(target)?target:this.nearest(flight,this.aim).find(t=>t!==target&&reaches(t))||target;
+      if(this.chosen===b.target)this.chosen=null;
+    }
+    if(free.some(b=>b.target===target))this.given(target,flight);
+  }
+  moveOn(flight){const next=this.own(flight)||this.pick(flight,this.aim);if(next)this.mark(next.target,false);return !!next;}
+  // A mark that moved there by itself is not left where the player cannot see it, nor on a target that already has its bomb while
+  // another has none, and it goes with the aim to another that a bomb would reach. On the one button it goes out when the bombs are
+  // down, and the next press marks what is ahead then.
+  tend(dt,flight){
+    if(!this.laser.active||this.laser.held||(this.sought+=dt)<.25)return;
+    this.sought=0;
+    if(this.oneButton?.()&&!this.effects.bombs.length){this.laserOff();return;}
+    const {target}=this.laser;if(this.taken(target)||!this.inView(target,flight,this.aim)){this.moveOn(flight);return;}
+    const off=this.angle(target,flight,this.aim)-NEARER;
+    const better=this.own(flight)?.target||this.nearest(flight,this.aim).slice(0,3).find(t=>t!==target&&this.angle(t,flight,this.aim)<off&&this.impact(flight,t).hits);
+    if(better)this.mark(better,false);
+  }
+  // What a falling bomb steers for. Its target gone, it takes the nearest one standing that it can reach, one without a bomb before
+  // one with, or goes on to where the last one stood.
+  steer(bomb){
+    const mark=(bomb.mark||={active:false,point:V3()});mark.active=!!bomb.target;if(!bomb.target)return mark;
+    if(bomb.target.destroyed&&bomb.lost!==bomb.target){
+      const gone=bomb.lost=bomb.target;
+      const next=this.effects.targets.filter(t=>!t.destroyed&&t.position.distanceTo(gone.position)<REACH)
+        .sort((a,b)=>this.taken(a)-this.taken(b)||a.position.distanceTo(gone.position)-b.position.distanceTo(gone.position))
+        .find(t=>this.foresee(bomb.position,bomb.velocity,t,bomb.age).hits);
+      if(next)bomb.target=next;
+    }
+    meeting(bomb,bomb.target,0,mark.point);return mark;
+  }
+  // `button` is the one button, which marks what is ahead for itself; else it is the laser's own key.
+  designate(flight,aim,button=false){
     if(!flight.spec.designator){this.laser.active=false;this.message(flight.spec.text.noDesignator);return;}
     if(this.laser.active){this.laserOff();return;}
-    const axis=aim?.direction||flight.basis().forward;
-    let target=this.selected?.kind==='ground'&&!this.selected.destroyed?this.selected:null;
-    if(!target)target=this.effects.targets.filter(t=>!t.destroyed).sort((a,b)=>axis.dot(b.position.clone().sub(flight.position).normalize())-axis.dot(a.position.clone().sub(flight.position).normalize()))[0];
-    const refused=!target?'NO TARGET':target.position.distanceTo(flight.position)>6500?'OUT OF LASER RANGE':
+    this.aim=aim;
+    let target=button?this.own(flight)?.target:this.selected?.kind==='ground'&&!this.selected.destroyed?this.selected:null;
+    if(!target)target=(this.pick(flight,aim,true,button)||this.pick(flight,aim,false,button))?.target;
+    if(!target)target=this.effects.targets.filter(t=>!t.destroyed&&this.bearing(t,flight,aim)>(button?IN_VIEW:0)).sort((a,b)=>this.bearing(b,flight,aim)-this.bearing(a,flight,aim))[0];
+    const refused=!target?'NO TARGET':target.position.distanceTo(flight.position)>REACH?'OUT OF LASER RANGE':
       !clearSight(flight.position,target.position)?'TARGET HIDDEN':null;
     if(refused){this.message(refused);return;}
-    this.selected=target;this.laser.target=target;this.laser.point.copy(target.position).add(V3(0,1,0));this.laser.active=true;
+    this.mark(target,!button);
+    // The laser switched on after a bomb was let go without it still brings that bomb in.
+    if(!button)this.bringIn(flight);
     this.message(LASER_ON);
   }
   launch(flight){
@@ -212,6 +322,7 @@ export class Engagement {
     this.away('ROCKET AWAY');return true;
   }
   update(dt,flight,aim){
+    this.aim=aim;
     if(flight.spec.rockets&&this.rocketsRemaining===0&&!flight.crashed){
       this.rocketReload=(this.rocketReload||0)+dt;
       if(this.rocketReload>=20){this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets();}
@@ -291,10 +402,13 @@ export class Engagement {
     }
     // A destroyed target frees the designator for the next one, and is not still the chosen one when it comes back.
     if(this.selected?.destroyed)this.selected=null;
+    if(this.chosen?.destroyed)this.chosen=null;
     if(this.laser.active&&this.laser.target?.destroyed)this.laserOff();
+    this.tend(dt,flight);
     if(this.laser.active){
+      if(this.laser.target){this.laser.point.copy(this.laser.target.position);this.laser.point.y+=1;}
       const lost=flight.position.distanceTo(this.laser.point)>7000?'OUT OF RANGE':clearSight(flight.position,this.laser.point)?null:'TARGET HIDDEN';
-      if(lost){this.laser.active=false;this.message(`LASER LOST: ${lost}`);}
+      if(lost){this.laserOff();this.message(`LASER LOST: ${lost}`);}
     }
     for(let i=this.missiles.length-1;i>=0;i--){
       const m=this.missiles[i],before=_before.copy(m.position);
@@ -335,7 +449,7 @@ export class Engagement {
   reset(){
     this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets?.();
     this.reloadTime=0;
-    this.remaining=2;this.selected=null;this.elapsed=0;this.laser.active=false;
+    this.remaining=2;this.selected=this.chosen=null;this.elapsed=0;Object.assign(this.laser,{active:false,target:null,held:false});
     Object.assign(this.seeker,{enabled:false,warm:0,dwell:0,target:null,locked:false,status:''});
     for(const m of this.missiles)this.scene.remove(m.mesh);this.missiles.length=0;
     for(const t of this.airTargets){t.destroyed=false;t.hp=t.maxHp;t.engine=t.route.heat;t.mesh.visible=true;t.age=0;t.impacted=false;this.effects.mend(t);trafficPose(t,0);}

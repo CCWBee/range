@@ -58,9 +58,13 @@ export class Pilot {
   // Out to `far` from a point, then round to face it, at a height above it.
   async lineUp(at, { far = 4200, high = 700, speed = 230 } = {}) {
     const level = (s, to) => { const d = flat(to); d.y = clamp((at().p.y + high - s.p.y) / 900, -.3, .3); return d; };
-    if (across(at().p, this.s.p) < far) await this.until((s) => across(at().p, s.p) > far, (s) => level(s, s.p.clone().sub(at().p)), 'flying out', { speed: 260 });
-    // Read late, the line to something that crosses is always a few degrees behind it.
-    return this.until((s) => flat(s.v).dot(flat(at().p.clone().sub(s.p))) > (this.phone && this.late > .5 ? .996 : .9994), (s) => level(s, at().p.clone().sub(s.p)), 'turning in', { speed });
+    // Read late, the line to something that crosses is always a few degrees behind it. A vehicle that drives is met where it will be.
+    const to = (s) => { const t = at(), d = t.p.clone().sub(s.p); return t.air ? d : d.addScaledVector(t.v, Math.min(12, d.length() / Math.max(80, s.speed))); };
+    // What moves can stay inside the widest turn for ever, so a turn that has not come round in forty seconds is begun again from far out.
+    for (let k = 0; ; k++) {
+      if (across(at().p, this.s.p) < far) await this.until((s) => across(at().p, s.p) > far, (s) => level(s, s.p.clone().sub(at().p)), 'flying out', { speed: 260 });
+      try { return await this.until((s) => flat(s.v).dot(flat(to(s))) > (this.phone && this.late > .5 ? .996 : .9994), (s) => level(s, to(s)), 'turning in', { speed, seconds: k < 3 ? 40 : 90 }); } catch (error) { if (k > 2 || !/not in/.test(error.message)) throw error; }
+    }
   }
 
   // A round goes where the nose points, on top of the speed of the aircraft: the path is steered so that the rounds meet the target.
@@ -71,7 +75,7 @@ export class Pilot {
   async gun(name, { passes = 12, picture } = {}) {
     let passed = 0, first, fired = null, spent = false, drawn = 0, asked = 0, last = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
     for (let k = 0; k < passes; k++) {
-      await this.lineUp(at, { far: at().air ? 2300 : 2700, high: at().air ? 160 : 420, speed: 200 }); first ??= at().hp; const lean = new THREE.Vector3(), reach = at().ship ? 1500 : at().air ? 900 : 1150, near = at().ship ? 520 : at().air ? 240 : 380;
+      await this.lineUp(at, { far: at().air ? 2300 : this.phone ? 3800 : 2700, high: at().air ? 160 : 420, speed: 200 }); first ??= at().hp; const lean = new THREE.Vector3(), reach = at().ship ? 1500 : at().air ? 900 : 1150, near = at().ship ? 520 : at().air ? 240 : 380;
       await this.until((s) => at().destroyed || s.p.distanceTo(at().p) < Math.min(reach * .8, near + s.speed * early(this.late)) || s.agl < 70 + Math.max(0, -s.v.y) * early(this.late), (s) => {
         const { off, miss, way } = this.shotAt(s, at()); if (off.length() < .06) lean.addScaledVector(off, .09).clampLength(0, .05); way.add(lean); const open = s.p.distanceTo(at().p) < reach && miss < (at().ship ? 16 : 7) && s.rounds > 0; if (this.pull) asked += s.time - last; last = s.time; this.pull = open; if (open) fired ??= s.rounds; spent ||= s.rounds < fired; return way;
       }, `the gun run on ${name}`, { speed: 185, low: true, seconds: 40 }).catch(async (e) => { this.pull = false; await this.c.trigger(false); throw e; });

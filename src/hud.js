@@ -69,6 +69,10 @@ export function stopScreen(title, detail, actions) {
 export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
 
 const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'touchTop'];
+// How a mark is drawn whose place is out of the picture, as the aiming circle is.
+const DASHED = '4 3';
+// How far apart two of those stand, middle to middle.
+const APART = 22;
 const meets = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
 // Label order: the selected target first, then the nearest.
@@ -106,10 +110,9 @@ export class Hud {
     this.placed = [];
     this.jetRect = { x0: 0, x1: 0, y0: 0, y1: 0 };
     this.targetMarks=new Map();
-    // The touch layer's marker floor, and the picture's height and turn it was measured at.
-    this.floor = Infinity;
-    this.floorHeight = 0;
-    this.floorTurn = 0;
+    // The lowest a marker may sit, and the line on which one is held that would lie under it (printed).
+    this.floor = this.edge = Infinity;
+    this.heldBelow = [];
   }
 
   show() { this.el.hud.classList.remove('hidden'); }
@@ -368,6 +371,7 @@ export class Hud {
     const el = this.el;
     this.printed();
     const width = stage.width, height = stage.height;
+    this.heldBelow.length = 0;
     // The size moves only with the window, so it is written only then.
     if (this.markerWidth !== width || this.markerHeight !== height) {
       this.markerWidth = width; this.markerHeight = height;
@@ -387,7 +391,7 @@ export class Hud {
     const cursor = input.cursorScreen();
     this.cursorPoint.x = cursor.x; this.cursorPoint.y = cursor.y;
     this.place(el.reticle, this.cursorPoint, input.locked&&!input.freeLook&&!input.returningLook);
-    if (el.reticle) setAttr(el.reticle, 'stroke-dasharray', input.aimOffscreen ? '4 3' : 'none');
+    if (el.reticle) setAttr(el.reticle, 'stroke-dasharray', input.aimOffscreen ? DASHED : 'none');
 
     // The nose cross is the projected body forward.
     const { forward } = flight.basis();
@@ -409,7 +413,7 @@ export class Hud {
     this.place(el.pipper, pipper, !!pipper && !flight.onGround);
 
     // Prediction uses the same guidance and ballistics as a released store.
-    let diamond = null;
+    let diamond = null, held = false;
     if (!flight.spec.store.torpedo && !flight.onGround && flight.bombs > 0 && flight.position.y < 1600 && !flight.crashed) {
       if (this.bombPredictionTime === undefined || performance.now() - this.bombPredictionTime > 100) {
       const predicted = {
@@ -417,19 +421,20 @@ export class Hud {
         velocity: flight.velocity.clone().addScaledVector(flight.basis().up, -2),
         guided: true, age: 0,
       };
-      this.bombPrediction = predictBombImpact(predicted.position, predicted.velocity, effects.engagement?.laser);
+      const found = effects.engagement?.prospect?.(flight);
+      this.bombAimed = !!found?.target;
+      this.bombPrediction = found ? found.point : predictBombImpact(predicted.position, predicted.velocity, effects.engagement?.laser);
       this.bombPredictionTime = performance.now();
       }
       if (this.bombPrediction) diamond = this.project(this.bombPrediction, camera, projected.diamond);
+      // With a target it does not go off the foot of the picture, where a level pass from high up puts it: it is held on the lower
+      // edge, in dashes, which say that the place itself is out of the picture.
+      if (this.bombPrediction && this.bombAimed && !(diamond?.y <= this.edge)) held = !!(diamond = this.under(this.bombPrediction, camera, projected.diamond));
     }
-    // Touch only: the bottom band carries the hint and the three readouts, and #markers has no
-    // backdrop of its own to hide behind, so the diamond is hidden below the coaming rather than
-    // drawn over the ink. At 667 px wide it landed on the heading numeral, and with the home
-    // indicator's inset it enclosed the HDG legend outright. Hidden and not moved: a marker parked
-    // on the coaming reports an impact point the bomb will not reach, and a hidden instrument is
-    // honest where a moved one is not. markerFloor() is Infinity off touch, so the desktop is
-    // untouched.
-    this.place(el.bombAim, diamond, !!diamond && diamond.y <= this.markerFloor());
+    // Over the screen's own print it is hidden and not moved. One held on the edge is placed with the others there (spread).
+    if (held) this.heldBelow.push({ g: el.bombAim, p: diamond });
+    else this.place(el.bombAim, diamond, !!diamond && diamond.y <= this.floor && !this.covered(diamond, 9, 9, 9));
+    if (el.bombAim) setAttr(el.bombAim, 'stroke-dasharray', held ? DASHED : 'none');
   }
 
   // The screen's own print: the readouts, the weapon list and the phone's controls. No target mark is drawn over it.
@@ -438,6 +443,9 @@ export class Hud {
     const now = performance.now(), size = `${stage.width}x${stage.height}@${stage.turn}`;
     if (this.printedSize === size && now - this.printedAt < 250) return this.print;
     this.printedSize = size; this.printedAt = now; this.print = [];
+    // On the phone no mark goes below the foot of the readouts, where the system draws its own bar.
+    const foot = document.body.classList.contains('touch') ? stage.box($('telemetry')).bottom || stage.height - 16 : Infinity;
+    this.floor = foot - 11; this.edge = Math.min(foot, stage.height - 34) - 11;
     for (const id of PRINT) {
       const element = $(id), r = element && stage.box(element);
       if (r?.width > 0 && r.height > 0) this.print.push({ x0: r.left - 6, x1: r.right + 6, y0: r.top - 4, y1: r.bottom + 4 });
@@ -445,19 +453,26 @@ export class Hud {
     return this.print;
   }
 
-  // The lowest a marker may sit on the touch layer. The band holds its alpha flat to 72 px above the
-  // safe-area inset and #hint's own bottom is 52 px above it, so the band's top edge is the hint's
-  // bottom plus twenty, and the diamond's lower vertex is eleven above that. Cached per viewport
-  // height and turn, because reading a rect between the frame's SVG writes forces a reflow and this number
-  // only moves when the window does.
-  markerFloor() {
-    if (!document.body.classList.contains('touch')) return Infinity;
-    if (this.floorHeight !== stage.height || this.floorTurn !== stage.turn) {
-      this.floorHeight = stage.height; this.floorTurn = stage.turn;
-      const hint = stage.box(this.el.hint);
-      this.floor = (hint.bottom || stage.height - 52) - 31;
-    }
-    return this.floor;
+  // Whether a mark this wide to each side, this far up and this far down would touch the screen's print.
+  covered(p, side, up, down) { return this.print.some((o) => p.x - side < o.x1 && p.x + side > o.x0 && p.y - up < o.y1 && p.y + down > o.y0); }
+
+  // Marks held on the lower edge stand side by side in the order of their places, as near those as leaves each to be read.
+  spread(held) {
+    held.sort((a, b) => a.p.x - b.p.x);
+    let shift = 0;
+    for (let i = 0; i < held.length; i++) { const { p } = held[i], x = i ? Math.max(p.x, held[i - 1].p.x + APART) : p.x; shift += x - p.x; p.x = x; }
+    for (const { g, p } of held) { p.x -= shift / held.length; this.place(g, p, !this.covered(p, 9, 9, 9)); }
+    held.length = 0;
+  }
+
+  // Where a place ahead that lies below the picture is marked: on the lower edge, on the line to it from the middle. Null for one
+  // that is behind, or off to the side.
+  under(worldPoint, camera, out) {
+    camera.updateWorldMatrix(true, false);
+    const { x, y, z } = this.scratch.copy(worldPoint).project(camera), middle = stage.height / 2, down = -y * middle, line = this.edge - middle;
+    if (!(z <= 1 && z >= -1 && down > line)) return null;
+    out.x = stage.width / 2 * (1 + x * line / down); out.y = this.edge;
+    return out.x > 25 && out.x < stage.width - 25 ? out : null;
   }
 
   // The key U beside the readout of the weapon a hold would follow: the last one released while it flies, and the one
@@ -488,7 +503,7 @@ export class Hud {
       let g=this.targetMarks.get(t);
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
-        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text>';
+        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="none" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/>';
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.
@@ -497,29 +512,35 @@ export class Hud {
       // Anchor at the rendered object's world origin. Keep the label's gap in screen pixels:
       // adding world Y makes it drift sideways relative to the object when the view rotates.
       const anchor = t.mesh ? t.mesh.getWorldPosition(anchorV) : t.position;
-      const distance=observer.distanceTo(anchor),p=this.project(anchor,camera,g._point);
+      const distance=observer.distanceTo(anchor),taken=!!e.taken?.(t);
+      let p=this.project(anchor,camera,g._point),held=false;
+      // One with a bomb on its way keeps the bomb's diamond when it goes off the foot of the picture, as the impact diamond does.
+      if(taken&&!detachedView&&!(p?.y<=this.edge)){p=this.under(anchor,camera,g._point);held=!!p;}
       // The cheap tests gate the terrain occlusion ray, and the ray (28 groundHeight samples) is
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
       // of a second of lag is invisible while the per-frame terrain-sampling cost drops by six.
       const wanted=!munition||(only?t===only:!struck);
-      const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<this.markerFloor()
-        &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y-8>o.y0);
+      const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<=this.floor&&(held||!this.covered(p,10,18,taken?8:-8));
       let visible=onScreen;
       if(onScreen){
         if(t._sightAt===undefined||now-t._sightAt>100){t._sight=clearSight(camera.position,sightV.copy(t.position).setY(t.position.y+2));t._sightAt=now;}
         visible=t._sight;
       }
-      this.place(g,p,!!visible);
+      if(held&&visible)this.heldBelow.push(g._label);else this.place(g,p,!!visible);
       if(visible){
         const selected=t===e.selected,tick=8*t.hp/t.maxHp;
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
         setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
-        const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.width=Math.max(t.name.length,7)*8.4+12;
+        // The bomb's own diamond, on every target that has one on its way.
+        setAttr(g.children[3],'visibility',taken?'inherit':'hidden');
+        setAttr(g.children[3],'stroke-dasharray',held?DASHED:'none');setAttr(g.children[0],'visibility',held?'hidden':'inherit');
+        const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.width=Math.max(t.name.length,7)*8.4+12;
         labelled.push(l);
       }
     };
     for(let i=0;i<e.effects.targets.length;i++)mark(e.effects.targets[i]);
     for(let i=0;i<e.airTargets.length;i++)mark(e.airTargets[i]);
+    this.spread(this.heldBelow);
     // The range's six pads stand 200 m apart and the MiG loops over them, so their labels used to
     // print on top of each other. The selected target first, then the nearest, and a name and
     // distance show only where they clear every label already placed; a mark that gives way keeps
@@ -530,11 +551,14 @@ export class Hud {
     placed.length=0;
     for(let i=0;i<print.length;i++)placed.push(print[i]);
     if(!detachedView){const jet=this.aircraftRect(e.aircraft,camera);if(jet)placed.push(jet);}
+    // Nor does a name print across the diamond of a bomb on its way to another.
+    const worn=(l,r)=>l.taken&&l.p.x-9<r.x1&&l.p.x+9>r.x0&&l.p.y-10<r.y1&&l.p.y+8>r.y0;
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
       r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-39;r.y1=l.p.y+23;
-      let clear=!struck&&r.x0>=4&&r.x1<=stage.width-4;   // a name the edge would cut gives way too
+      let clear=!struck&&!l.held&&r.x0>=4&&r.x1<=stage.width-4;   // a name the edge would cut gives way too
       for(let j=0;j<placed.length&&clear;j++)if(meets(r,placed[j]))clear=false;
+      for(let j=0;j<labelled.length&&clear;j++)if(j!==i&&worn(labelled[j],r))clear=false;
       if(clear)placed.push(r);
       for(let c=1;c<3;c++){const text=l.g.children[c];if(clear)text.removeAttribute('display');else setAttr(text,'display','none');}
     }
@@ -551,7 +575,8 @@ export class Hud {
     this.place(el.seekerHead,head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
     setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*stage.height/2);
-    const laser=this.project(e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
+    const lit=e.laser.target?.mesh?.position;if(lit)point.copy(lit).setY(lit.y+(e.laser.target.ship?5:1));
+    const laser=this.project(lit?point:e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
     const state=s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY';
     if(this.words)this.words(el.weaponState,state);else setText(el.weaponState,state);
     el.weaponState.classList.toggle('locked',s.locked);

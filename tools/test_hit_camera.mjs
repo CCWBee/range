@@ -90,7 +90,7 @@ const HOLDS = {
   'MiG coming at the eye': (w) => (missileFrom(w, w.mig, Math.PI), w.mig), 'MiG coming at the eye from above': (w) => (missileFrom(w, w.mig, 2.8, { climb: .4 }), w.mig),
   'Tu-95 killed': (w) => { w.bear.hp = 6; missileFrom(w, w.bear, .4); return w.bear; }, 'Tu-95 hurt': (w) => (missileFrom(w, w.bear, .4), w.bear), 'Tu-95 hurt head on': (w) => (missileFrom(w, w.bear, 2.9), w.bear),
   'Mi-24': (w) => (missileFrom(w, w.hind, 1), w.hind), 'Mi-24 by rocket': (w) => (missileAt(w, w.hind, { rocket: true }), w.hind),
-  ship: (w) => (bombAt(w, w.ship, V3(), true), w.ship), 'ship by Paveway': (w) => (bombAt(w, w.ship), w.ship), vehicle: (w) => (bombAt(w, w.pad), w.pad),
+  ship: (w) => (bombAt(w, w.ship, V3(), true), w.ship), 'ship by Paveway': (w) => (bombAt(w, w.ship), w.ship), vehicle: (w) => (bombAt(w, w.pad), w.pad), 'vehicle that drives': (w) => { const { target } = w.effects.convoy.movers[2]; w.effects.step(1 / 120, w.flight); bombAt(w, target, target.velocity.clone()).target = target; return target; },
   'miss on land': (w) => { const b = bombAt(w, w.pad, V3(900, 0, 0)); b.position.y = surface(b.position.x + 60, b.position.z) + 145; return null; }, 'miss at sea': (w) => (strayAt(w, 3400, -4300), null), 'missile into the land': (w) => (strayAt(w, -900, -3900), null),
 };
 const strikeWith = (w) => assert(w.until(() => w.weapon.expired), 'the weapon arrives');

@@ -472,7 +472,7 @@ delete globalThis.window;delete globalThis.document;
   const designate=()=>{e.message('');e.selected=target;e.designate(f,null);return e.notice;};
   above(900,7000);assert.equal(designate(),'OUT OF LASER RANGE');
   above(-600,600);assert.equal(designate(),'TARGET HIDDEN');
-  above(900,600);assert.equal(designate(),'LASER ON · KEEP THE TARGET IN SIGHT');
+  above(900,600);assert.equal(designate(),'LASER ON');
   e.designate(f,null);assert(!e.laser.active&&e.noticeTime===0,'switched off, it says nothing and the old notice goes');
   designate();above(900,7600);e.update(dt,f,null);assert.equal(e.notice,'LASER LOST: OUT OF RANGE');
   above(900,600);designate();above(-600,600);e.update(dt,f,null);assert.equal(e.notice,'LASER LOST: TARGET HIDDEN');
