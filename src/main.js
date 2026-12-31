@@ -197,6 +197,7 @@ function start() {
   $('buttons').classList.remove('hidden');
   hud.show();
   audio.start();
+  audio.stand();
   card?.enter(aircraft.type || 'typhoon');
   const stood = camera.clone();
   chase.update(1 / 60, flight, null, true, true);

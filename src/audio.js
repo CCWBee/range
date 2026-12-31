@@ -113,6 +113,15 @@ export class Audio {
     this.toward(this.noiseGain.gain, paused || flight.crashed ? 0 : 0.04 + flight.spool * 0.18 + speed * 0.0003, now, 0.2, 0.0002);
   }
 
+  // The aircraft stands and nothing of it has moved yet: a faint tone and a little air.
+  stand() {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.toward(this.engine.frequency, 440, now, 0.2);
+    this.toward(this.engineGain.gain, 0.005, now, 0.15);
+    this.toward(this.noiseGain.gain, 0.03, now, 0.2);
+  }
+
   // The air alone, at so many metres a second: an eye that goes about with no aircraft round it.
   glide(speed) {
     if (!this.context) return;

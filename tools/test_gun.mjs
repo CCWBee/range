@@ -126,5 +126,8 @@ function shotsOver(seconds, fps, period, firing = () => true) {
   }
   assert(worst < .002, `the engine is ${worst} off`); assert.deepEqual(order, [], 'a silent gun is not placed');
   audio.setGun(true, flight, camera); assert.deepEqual(order.slice(0, 3), ['gun', 'listener', 'start'], 'the gun is placed before it is heard'); order.length = 0; now += .05; audio.setGun(false, flight, camera); assert.equal(order.length, 2, 'and until it has died away'); now += .2; audio.setGun(false, flight, camera); assert.equal(order.length, 2);
+  // An aircraft that has not moved yet is heard faintly, whatever was heard before it.
+  const gains = () => [audio.engineGain.gain, audio.noiseGain.gain].map((p) => +p.heard(now + 3).toFixed(4));
+  audio.glide(100); assert(gains()[0] === 0 && gains()[1] > .05, 'the air alone'); audio.update(flight, true); assert.deepEqual(gains(), [0, 0], 'and silence'); audio.stand(); assert.deepEqual(gains(), [.005, .03], 'an aircraft that stands is heard');
   console.log('PASS', 'the sound is told only what changed', JSON.stringify({ worst: +worst.toFixed(5), sent: audio.engine.frequency.sent, frames: 2400 }));
 }

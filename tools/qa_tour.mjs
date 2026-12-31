@@ -1,5 +1,5 @@
 // The island tour in the rebuilt page: what it shows, and that the paused flight is found again as it was left.
-//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,quarters,film,look,calm,play,ways,odd,shapes,labels,runway,first,both] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break leaves|turned|jump|bare|unnamed|held|flight|key|drawn|burns|chord|size|ahead|shadow|steady|slack|landed|quick|row|begins|tilt|locks|engine|sounds|focus|enter|repeats|sleeps|mute|lost|muted|eye|card|under] [--line MBIT] [--over DIR] [--beside steady] [--only Escape --times 8] [--from flight|menu]
+//   node tools/qa_tour.mjs --out DIR [--tier phone] [--parts stills,quarters,film,look,calm,play,ways,odd,shapes,labels,runway,first,both] [--laps 2] [--every 6] [--at 12,40.5] [--site dist/site] [--break leaves|turned|jump|bare|unnamed|held|flight|key|drawn|burns|chord|size|ahead|shadow|steady|slack|landed|quick|row|begins|tilt|locks|engine|sounds|focus|enter|repeats|sleeps|mute|lost|muted|eye|card|under|idle] [--line MBIT] [--over DIR] [--beside steady] [--only Escape --times 8] [--from flight|menu]
 //   stills   a picture of the middle of every sight and, with --every, of each so many seconds, once its ground has come
 //   quarters a picture at the start, each quarter and the end of the circle about every place that is gone about
 //   play     the tour in real time for so many laps from a real press: gaps in the ground, stops, the join of two laps, and a picture of each sight as it is flown. `--over` flies an earlier version, to set its stops beside these in one job
@@ -13,9 +13,10 @@
 //   runway   the place the paused aircraft stands on, from straight above: nothing of it may be left there
 //   first    the first seconds of the first tour in a new browser, four times over: the longest frames while the dark lifts, measured and not judged. `--beside` sets the same with those breaks beside it, turn about
 //   both     the first seconds of a first tour from the pause screen and from the first screen, turn about: no bare ground from the second, and no longer a stop than from the first
+//   sound    what is heard from ENTER until the aircraft first moves, in a new page and again from the first screen, with a tour before it and without; `ways` from the first screen has it too (`--break idle`)
 //   shapes   the first screen, the pause screen and the tour at the sizes of a phone's screen
 // `--break` spoils the page on its way: the ground round the aircraft let go, the flight stepped, P left to reach it and so on (`leaves`, `turned`, `jump`, `bare`, `unnamed`, `slack` and `landed` with `--parts look`, `quick` with `--parts calm`). The part must then fail.
-// From the first screen (`--from menu`): `ways` has begins, tilt (phone), locks (desktop), engine, sounds, focus, enter (desktop), sleeps (phone) and eye; `odd` has repeats and mute (desktop), lost, muted, card and under; `shapes` has row; `both` has bare.
+// From the first screen (`--from menu`): `ways` has begins, tilt (phone), locks (desktop), engine, sounds, idle (desktop), focus, enter (desktop), sleeps (phone) and eye; `odd` has repeats and mute (desktop), lost, muted, card and under; `shapes` has row; `both` has bare.
 // Browser job, through the oracle only. The pictures still have to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,6 +31,7 @@ const SPOIL = { leaves: ['src/main.js', '    else if (press && !hand.moved && (h
   // An arrow pressed while the view is held turned, and with less movement asked for.
   slack: ['src/main.js', 'if (!tour.look.held) tour.look.release();', 'tour.look.release();'], landed: ['src/main.js', 'if (!tour.look.held) tour.look.turn(0, 0);', 'tour.look.turn(0, 0);'], quick: ['src/main.js', "matchMedia('(prefers-reduced-motion: reduce)').matches ? null : view.tour.trip", 'view.tour.trip'],
   // From the first screen.
+  idle: ['src/main.js', '  audio.stand();\n', ''],
   under: ['src/main.js', "$('tour').className = 'over';", "$('tour').className = 'hidden';"],
   row: ['src/main.js', "$('menuTour').disabled = false;", "{ $('menuTour').disabled = false; $('menuTour').parentElement.style.display = 'block'; }"],
   begins: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { launch(); input.setPaused(true);'], tilt: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { touch?.enter(); audio.start();'], locks: ['src/main.js', 'if (!running) { audio.start();', 'if (!running) { input.requestLock(); audio.start();'], engine: ['src/main.js', 'audio.glide(speed);', 'audio.update({ spool: .1, crashed: false, velocity: { length: () => speed } }, false);'],
@@ -269,7 +271,7 @@ const MENU_BOXES = `()=>Object.fromEntries([...document.querySelectorAll('#intro
 // All that must be as it was once the tour is over: the flight that has not begun, the first screen, and what was asked for.
 const MENU = `(()=>{const o=JSON.parse(${STATE}),t=range.touch,{tilt,lock,full}=window.__asked;o.panel=(${MENU_BOXES})();o.there=['intro','veil'].map((id)=>{const e=document.getElementById(id);return[e.className,getComputedStyle(e).visibility,getComputedStyle(e).opacity,e.inert]});o.asked={tilt,lock,full};o.away=['hud','buttons','touch','help'].map((id)=>document.getElementById(id).classList.contains('hidden'));o.held=t?[t.active,!!t.frame,t.sensors,range.input.virtualLock]:null;o.body=[...document.body.classList].filter((c)=>c!=='pad').sort();return JSON.stringify(o)})()`;
 // What is heard: the engine's tone and the air, and what lets both through.
-const HEARD = "(()=>{const a=range.audio;return a.context?{engine:+a.engineGain.gain.value.toFixed(5),air:+a.noiseGain.gain.value.toFixed(5),all:+a.master.gain.value.toFixed(4),gun:!!a.gunActive,running:a.context.state==='running',at:a.context.currentTime}:null})()";
+const HEARD = "(()=>{const a=range.audio;return a.context?{tone:Math.round(a.engine.frequency.value),engine:+a.engineGain.gain.value.toFixed(5),air:+a.noiseGain.gain.value.toFixed(5),all:+a.master.gain.value.toFixed(4),gun:!!a.gunActive,running:a.context.state==='running',at:a.context.currentTime}:null})()";
 // Once the sound has had so long, by its own clock, to come to what it was told.
 const heardIn = async (g, seconds) => { const was = await g.run(HEARD); if (was) await g.until(`range.audio.context.currentTime>${was.at + seconds}`, 20); return g.run(HEARD); };
 const focused = 'document.activeElement?.id';
@@ -301,6 +303,21 @@ async function calm() {
     const seen = rows.map((r, i) => (i ? [Math.hypot(...[0, 1, 2].map((c) => r[c] - rows[i - 1][c])), r[3]] : [0, 1])).filter(([far, dark]) => far > 60 && dark < .97), flown = rows.filter((r) => r[4]).length, dark = Math.max(...rows.map((r) => r[3]));
     check('with less movement asked for an arrow goes through the dark and flies nowhere', there && name === near.to && !flown && dark > .97 && !seen.length, { name, flown, dark, seen }); check('calm: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
   } finally { await g.close(); }
+}
+
+// From ENTER on, before a mouse has taken hold of the view, the aircraft stands and is heard faintly; a phone's is under way at once. A tour before it changes neither, nor does a flight.
+async function sound() {
+  const all = [];
+  for (const tours of [false, true]) { const g = await openGame({ phone, live: true, site, rewrite, before: `${SENSOR};${ASKED}` }); try {
+    for (const time of ['the first', 'the second']) {
+      const name = `${time} flight ${tours ? 'after a tour' : 'with no tour'}`; if (tours) { await pressOn(g, 'menuTour'); await toTour(g, name); await pressOn(g, 'endTour'); await g.until(closed, 10); }
+      await pressOn(g, 'start'); await g.until('range.input.running', 20); const h = await heardIn(g, 2.5), on = await g.run('({paused:range.paused,lock:!!document.pointerLockElement})'), near = (v, to) => Math.abs(v - to) < to * .1; all.push(h);
+      check(`${name}: the aircraft is heard from ENTER on`, !!h && h.running && h.all > .45 && !on.paused && (phone ? h.engine > .01 && h.air > .035 : !on.lock && near(h.engine, .005) && near(h.air, .03) && near(h.tone, 440)), { ...h, ...on });
+      await g.run('range.setPaused(true)'); await g.until("document.getElementById('returnMenu')", 10); const quiet = await heardIn(g, 2.5); check(`${name}: and paused it is silent`, quiet?.engine < 1e-4 && quiet?.air < 1e-4, quiet); await sleep(600); await pressOn(g, 'returnMenu'); await g.until('!range.input.running', 10); await sleep(500);
+    }
+    check(`sound${tours ? ', with tours' : ''}: no error and no missing file`, !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+  } finally { await g.close(); } }
+  check('and all four are heard alike', all.length === 4 && all.every((h) => h && ['tone', 'engine', 'air', 'all'].every((k) => Math.abs(h[k] - all[0][k]) <= all[0][k] * .1)), all);
 }
 
 async function menuWays() {
@@ -399,5 +416,5 @@ async function shapes() {
 }
 
 setTimeout(() => { console.log('FAIL no end after 45 minutes'); process.exit(1); }, 2700000).unref();
-for (const n of parts) { try { await { stills: () => stills(), quarters: () => stills(true), film, look, calm, play, both, ways: async () => { if (from !== 'menu') await ways(); if (from !== 'flight') await menuWays(); }, odd: async () => { if (from !== 'menu') await odd(); if (from !== 'flight') await menuOdd(); }, shapes, labels, runway, first }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+for (const n of parts) { try { await { stills: () => stills(), quarters: () => stills(true), film, look, calm, play, both, ways: async () => { if (from !== 'menu') await ways(); if (from !== 'flight') { await sound(); await menuWays(); } }, odd: async () => { if (from !== 'menu') await odd(); if (from !== 'flight') await menuOdd(); }, sound, shapes, labels, runway, first }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
 console.log(failed ? 'FAIL' : 'PASS', 'tour,', failed, 'failed'); process.exit(failed ? 1 : 0);
