@@ -199,7 +199,7 @@ function start() {
   card?.enter(aircraft.type || 'typhoon');
   const stood = camera.clone();
   chase.update(1 / 60, flight, null, true, true);
-  input.worldAim ||= camera.getWorldDirection(V3());
+  input.worldAim = camera.getWorldDirection(V3());
   if (view.enters && !matchMedia('(prefers-reduced-motion: reduce)').matches) chase.enter(stood, flight);
 }
 

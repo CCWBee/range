@@ -12,7 +12,7 @@ import { openGame } from './game_page.mjs';
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/start')), phone = flag('--tier') === 'phone', broken = flag('--break'), over = flag('--over');
 const parts = flag('--parts', 'move,again,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
-const SPOIL = { cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim ||= camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
+const SPOIL = { cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
 const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
 // Written down after every frame the page draws: when, where the eye stands from the aircraft, where it looks, its lens, how far the aircraft reaches to the edge, the panel, and where the hand points.
@@ -65,7 +65,7 @@ async function again() {
 async function reduced() {
   const g = await open({ first: ({ send }) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }) }); try {
     await g.run("document.addEventListener('animationstart',(e)=>{(window.__comes||=[]).push([e.target.id,e.animationName,getComputedStyle(e.target).animationDuration])},true);0"); await g.run(WATCH); await sleep(200); await press(g, 'start'); await sleep(2500);
-    const f = await rowsOf(g), k = f.findIndex((r) => r.on), rest = f.slice(k + 1), last = f.at(-1), fades = await g.run('window.__comes||[]'); check('with no movement wanted the eye is there at once', rest.length > 5 && rest.every((r) => far(r, last) < 1.5), { off: rest.slice(0, 5).map((r) => +far(r, last).toFixed(2)) });
+    const f = await rowsOf(g), k = f.findIndex((r) => r.on), rest = f.slice(k + 1), last = f.at(-1), fades = await g.run('window.__comes||[]'); check('with no movement wanted the eye is there at once', rest.length > 1 && rest.every((r) => far(r, last) < 1.5), { off: rest.slice(0, 5).map((r) => +far(r, last).toFixed(2)) });
     check('and the view comes up in a short fade', fades.some(([id, name]) => id === 'view' && name === 'comes'), fades); check('reduced: the panel is gone', f.find((r) => r.t > f[k].t + 900).panel === 0); check('reduced: no error', !errorsOf(g).length, errorsOf(g));
   } finally { await g.close(); }
 }

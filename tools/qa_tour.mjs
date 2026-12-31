@@ -31,6 +31,8 @@ async function press(g, x, y) {
   if (phone) { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return; }
   await g.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
 }
+// One press straight after another, neither waiting for the picture.
+const twice = (g, ...at) => Promise.all(at.flatMap(([x, y]) => (phone ? [['touchStart', [{ x, y }]], ['touchEnd', []]].map(([type, touchPoints]) => g.send('Input.dispatchTouchEvent', { type, touchPoints })) : ['mousePressed', 'mouseReleased'].map((type) => g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })))));
 const pressOn = async (g, id) => press(g, ...await middle(g, id));
 const key = async (g, code, k) => { for (const type of ['keyDown', 'keyUp']) await g.send('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: { Escape: 27, KeyP: 80, KeyR: 82, KeyV: 86, Space: 32, Enter: 13, Backquote: 192, ArrowLeft: 37, ArrowRight: 39, Tab: 9 }[code], ...(k.length === 1 ? { text: k } : code === 'Enter' ? { text: '\r' } : {}) }); };
 // The finger, or the mouse with its button down, from one point to the next in small steps.
@@ -214,7 +216,7 @@ async function odd() {
     const [x, y] = [g.size.width / 2, g.size.height / 2];
     await on(); await pressOn(g, 'endTour'); await same('beside scorched ground');
     await pressOn(g, 'startTour'); await sleep(450); await pressOn(g, 'endTour'); await same('ended in the dark');
-    await pressOn(g, 'startTour'); await press(g, x, y); check('a second press straight after the first does not end it', await g.run('!!range.tour')); await opened(g); await Promise.all([press(g, x, y), sleep(130).then(() => press(g, x, y))]); await same('ended by a double press');
+    await twice(g, await middle(g, 'startTour'), [x, y]); check('a second press straight after the first does not end it', await g.run('!!range.tour')); await opened(g); await Promise.all([press(g, x, y), sleep(130).then(() => press(g, x, y))]); await same('ended by a double press');
     for (let i = 0; i < 3; i++) { await on(100 + i * 90); await press(g, x, y); await sleep(700); } await same('three tours one after another');
     await on(); await pressOn(g, 'tourOn'); await sleep(520); await pressOn(g, 'endTour'); await same('left in the dark between two places');
     await on(); await drag(g, [[x, y], [x + 120, y - 40]], { up: false }); await g.run('range.endTour();0'); await sleep(300); await drag(g, [[x + 120, y - 40]], { down: false }); await same('ended under a finger that was looking round');
