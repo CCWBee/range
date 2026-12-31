@@ -28,7 +28,7 @@ Published: three to a launcher, on rails (Wikipedia), and the first Typhoon tria
 wing, six in all (BAE Systems). The datasheet shows a faceted fairing over the launcher. Wikipedia gives up to six launchers
 and eighteen missiles for a Typhoon.
 
-In the game: two racks of three on the two stations the bombs had, the middle missile hanging below its neighbours. A rack is
+In the game: two racks of three on the inner two of the four stations the bombs had, the middle missile hanging below its neighbours. A rack is
 a flat beam with a few lugs and no fairing. Its shape and every dimension of it are estimates.
 
 ## How it goes
@@ -40,7 +40,7 @@ a flat beam with a few lugs and no fairing. Its shape and every dimension of it 
 | Speed | about 450 m/s (Wikipedia) | not set: it follows from the thrust, the drag and the aircraft's speed |
 | Range | 20 km or more from a fast jet (Wikipedia) | 8.5 km, a choice |
 | Guidance | inertial, millimetric wave radar and semi-active laser; can engage several targets at once, fire and forget (datasheet) | one press, one missile, one target; no laser |
-| Warhead | tandem shaped charge (datasheet) | destroys what one bomb destroyed, the ship included |
+| Warhead | tandem shaped charge (datasheet) | the damage of one bomb to what it hits, in a smaller blast |
 
 The smoke is thin and laid only while the motor burns.
 
@@ -56,6 +56,6 @@ These are working choices, open to change.
 - The next target wears a bracket; a target with a missile coming wears a diamond. Neither is dropped. Behind land the diamond
   is still drawn; out of the picture or under the readouts and caps, either mark is held clear of them in dashes. When the
   aircraft covers the next target's mark, its name is written clear of the aircraft with a line to the mark.
-- The view that follows a missile stands about 5.5 m from it, behind, above and a little to one side. A missile this small
+- The view that follows a missile stands about 6 m from it, behind, above and a little to one side. A missile this small
   is a speck from the distance the bomb was followed at.
 - No hint asks for a press that would be refused, and the phone's hint does not name the cap while the cap reads HOLD.
