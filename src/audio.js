@@ -1,5 +1,7 @@
 // RANGE audio: one engine tone plus filtered noise, a gun report and a burst for impacts. Built
 // with the Web Audio API, so nothing is fetched and nothing is encoded into the bundle.
+const LAUNCH = .85;   // seconds of the burst a motor lights with
+
 export class Audio {
   constructor() {
     this.context = null;
@@ -12,7 +14,19 @@ export class Audio {
   open() {
     if (this.context || this.opened) return;
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (Context) try { this.opened = new Context(); } catch { /* asked for again at the gesture */ }
+    if (Context) try { this.opened = new Context(); this.launchNoise = this.launchBurst(this.opened); } catch { /* asked for again at the gesture */ }
+  }
+
+  // The noise of a motor lighting. It is worked out sample by sample, long enough to make the frame of a launch late, so it is made
+  // once with the sound and every launch plays it.
+  launchBurst(context) {
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * LAUNCH), context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const t = i / context.sampleRate;
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-t * 4) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 20) * .45;
+    }
+    return buffer;
   }
 
   // Called from a user gesture, which is what browsers require before audio may start. iOS also
@@ -188,15 +202,9 @@ export class Audio {
 
   missileLaunch() {
     if(!this.context)return;
-    const context=this.context,now=context.currentTime,duration=.85;
-    const buffer=context.createBuffer(1,Math.ceil(context.sampleRate*duration),context.sampleRate);
-    const data=buffer.getChannelData(0);
-    for(let i=0;i<data.length;i++){
-      const t=i/context.sampleRate;
-      data[i]=(Math.random()*2-1)*Math.exp(-t*4)+Math.sin(2*Math.PI*95*t)*Math.exp(-t*20)*.45;
-    }
+    const context=this.context,now=context.currentTime,duration=LAUNCH;
     const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
-    source.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(2800,now);
+    source.buffer=this.launchNoise;filter.type='lowpass';filter.frequency.setValueAtTime(2800,now);
     filter.frequency.exponentialRampToValueAtTime(450,now+duration);
     gain.gain.setValueAtTime(.6,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
     source.connect(filter).connect(gain).connect(this.master);source.start(now);
