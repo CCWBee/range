@@ -17,7 +17,7 @@ var clock=performance.now();window.__go=(seconds)=>{for(let n=Math.round(seconds
 window.__pass=(height)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
   f.position.set(-960,height,-4170+2100+height*.5);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=new V(0,0,-1);r.input.returningLook=false;return __go(.4)};
 window.__landed=()=>[...__all].filter((b)=>b.strike).map((b)=>{const near=r.targets.map((t)=>({name:t.name,d:Math.hypot(t.position.x-b.strike.position.x,t.position.z-b.strike.position.z),drives:!!t.mover})).sort((p,q)=>p.d-q.d)[0];return{name:near.name,off:+near.d.toFixed(1),drives:near.drives}});
-window.__marks=()=>[...document.querySelectorAll('.target-mark')].flatMap((g,i)=>{const t=r.targets[i],own=r.effects.bombs.some((b)=>b.target===t);return t.kind==='ground'&&g.getAttribute('visibility')==='visible'?[{name:t.name,own,wears:g.children[3]?.getAttribute('visibility')==='inherit'}]:[]});true`;
+window.__marks=()=>[...document.querySelectorAll('.target-mark')].flatMap((g,i)=>{const t=r.targets[i],own=r.effects.bombs.some((b)=>b.target===t);return t?.kind==='ground'&&g.getAttribute('visibility')==='visible'?[{name:t.name,own,wears:g.children[3]?.getAttribute('visibility')==='inherit'}]:[]});true`;
 
 const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: 844, height: 390, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
 const { run, send } = g, picture = async (name) => writeFileSync(path.join(out, `${tier}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
