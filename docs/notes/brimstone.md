@@ -54,8 +54,11 @@ These are working choices, open to change.
 - The racks refill 25 s after the last has gone and a missile can fly for 45 s, so up to twelve can be in the air. The page
   has a model for each.
 - The next target wears a bracket; a target with a missile coming wears a diamond. Neither is dropped. Behind land the diamond
-  is still drawn; out of the picture or under the readouts and caps, either mark is held clear of them in dashes. When the
-  aircraft covers the next target's mark, its name is written clear of the aircraft with a line to the mark.
+  is still drawn; out of the picture or under the readouts and caps, either mark is held clear of them in dashes.
+- The next target's name stands above its bracket and its distance below it, and no other name is written over the
+  bracket. When the aircraft would be under the letters, the name is written clear of the aircraft and of the bracket, and
+  a line joins them only where it crosses no letters and not the aircraft. A mark behind the aircraft has no line.
 - The view that follows a missile stands about 6 m from it, behind, above and a little to one side. A missile this small
-  is a speck from the distance the bomb was followed at.
+  is a speck from the distance the bomb was followed at. Off the left rack it passes through the left engine's exhaust in
+  its first half second and the picture glows; the eye was left where it is.
 - No hint asks for a press that would be refused, and the phone's hint does not name the cap while the cap reads HOLD.
