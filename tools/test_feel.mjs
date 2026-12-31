@@ -82,6 +82,15 @@ check('a little push or pull with a lean changes the height and not the turn, an
   return out;
 });
 
+check('from one side to the other and back, again and again, it stays about as high as it was', (expect) => {
+  const out = {};
+  for (const [airframe, speed] of [['typhoon', 140], ['typhoon', 200], ['typhoon', 265], ['wyvern', 110]]) {
+    const f = airborne(game, { airframe, speed }), p = pilot(game, f), from = f.position.y; let low = 0, high = 0; for (let i = 0; i < 2400 && !f.crashed; i++) { p.step(i % 600 < 300 ? 30 : -30, 0); low = Math.min(low, f.position.y - from); high = Math.max(high, f.position.y - from); }
+    expect(low > -60 && high < 180 && !f.crashed, shown({ airframe, speed, lost: Math.round(-low), gained: Math.round(high) })); out[`${airframe} ${speed}`] = [Math.round(low), Math.round(high)];
+  }
+  return out;
+});
+
 // The runway's middle line is x = 11 and its near end z = -391. A twin flies the same hand six hundred metres higher, at the same indicated speed
 // with its wheels where the first one's are and from the same bank as the lean begins; nothing near the ground touches it.
 const HIGHER = 600, SPOTS = [

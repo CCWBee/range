@@ -89,7 +89,10 @@ export class Pilot {
 
   // Dropped with the laser on the target; `keep` seconds after it strikes the weapon view is let go, or never.
   async bomb(name, { keep = null, picture } = {}) {
-    await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
+    await this.look();
+    // Sunk by the gun a moment ago, it has to come back first.
+    if (!this.target(name)) await this.until(() => !!this.target(name), (s) => up(s.v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -.4), s.p.y < 900 ? 6 : 0), `the ${name} to come back`, { seconds: 70 });
+    const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
     await this.lineUp(at, { far: 5200, high: 760, speed: 220 }); const level = (s) => { const d = flat(at().p.clone().sub(s.p)); d.y = clamp((at().p.y + 760 - s.p.y) / 900, -.12, .12); return d; }, falls = (s) => { const h = s.p.y - at().p.y; return s.speed * (s.v.y + Math.sqrt(s.v.y ** 2 + 2 * G * h)) / G; };
     // The laser takes whatever on the ground is nearest the aim, so the aim is put right on the target first.
     const point = async () => { for (let k = 0; k < 4; k++) { await this.fly((s) => at().p.clone().sub(s.p), { speed: 220, low: true }); await this.c.tick(); } await this.look(); };
