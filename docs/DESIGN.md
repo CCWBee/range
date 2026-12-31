@@ -134,9 +134,9 @@ transparency to .88 and .80, with the blur off and the grain kept.
 
 ## Per-screen module order
 
-- Intro: title, three lines, ENTER, the aircraft switch, the skin switch, small print, CREDITS (the rebuilt page); until ENTER lights, the load
+- Intro: title, three lines, ENTER with ISLAND TOUR beside it (the rebuilt page), the aircraft switch, the skin switch, small print, CREDITS (the rebuilt page); until ENTER lights, the load
   gauge alone under the title, where ENTER will stand (on touch too; the published page keeps it at the bottom left).
-- Touch intro: title, one line, ENTER, the aircraft switch, the skin switch, one placard line, CREDITS (the rebuilt page). The
+- Touch intro: title, one line, ENTER with ISLAND TOUR beside it (the rebuilt page), the aircraft switch, the skin switch, one placard line, CREDITS (the rebuilt page). The
   skin switch is absent while the Wyvern is chosen: its paint is its own.
 - Play: markers; then brand (top left), location (top right), telemetry (bottom
   left), systems (bottom right), the hint above the telemetry.
@@ -156,7 +156,7 @@ transparency to .88 and .80, with the blur off and the grain kept.
 | island tour | `#tour` | the whole screen is one way out (tap, click, Escape or P); all else is hidden, the place's name comes and goes at the foot in the HUD's own lettering, and END TOUR is a `.key`; it stands above the pause screen until a frame after it ends, so that a second tap presses nothing |
 | plain text control | `#buttons button`, `#touch .text` | no border, no background; on the rebuilt page each stands on a ground, the `.key` material drawn behind the word, from ENTER until the aircraft is 100 m above the ground (`body.aloft`, set in `src/hud.js`), and again at the next sortie; the ground takes no room and the touch area is the button's own |
 | panel | `#quadrant` | touch only; a .72 film over a 14 px blur; radius 15 |
-| switch cap | `#touchWeapons .key`, `#start`, `#status .key`, `#error .key` | the caps are touch only; ENTER and the stop-screen and failure caps are the same `.key` material on both tiers; 62 x 62 on touch, radius 10, its own .52 film over an 8 px blur; a column of three, SEEKER, BOMB, GUN; legend line and numeral line; states resting, lit, locked, dim, reloading (the amber numeral), pressed, and on the rebuilt page watch: lit, `HOLD` over an eye, the number kept, a ring that fills while it is held; a lock does not take it away (the cap keeps the lock colour, since the seeker finds its target again moments after a launch), a tap on it does what a press did and a hold follows the weapon in the air |
+| switch cap | `#touchWeapons .key`, `#start`, `#menuTour`, `#status .key`, `#error .key` | the caps are touch only; ENTER and the stop-screen and failure caps are the same `.key` material on both tiers; 62 x 62 on touch, radius 10, its own .52 film over an 8 px blur; a column of three, SEEKER, BOMB, GUN; legend line and numeral line; states resting, lit, locked, dim, reloading (the amber numeral), pressed, and on the rebuilt page watch: lit, `HOLD` over an eye, the number kept, a ring that fills while it is held; a lock does not take it away (the cap keeps the lock colour, since the seeker finds its target again moments after a launch), a tap on it does what a press did and a hold follows the weapon in the air |
 | gate legend | `#quadrant .gate` | touch only; 8 px, etched on the panel beside the slot; monochrome, because the string is the signal and never a lit legend |
 | throttle quadrant | `#quadrant.panel` | touch only; a 26 px slot cut into a panel, with etched ticks, the MIL detent, the reheat hatch, the fill and a metal lever |
 | HUD halo | `#hud` text-shadow, `#markers` drop-shadow | both tiers; the tight dark halo every HUD text block and marker stroke stands on; no band, no box |

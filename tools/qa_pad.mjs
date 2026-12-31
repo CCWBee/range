@@ -108,10 +108,10 @@ async function level(tier) {
     say('the first press shows the controller to the page and starts nothing', s.pad && !s.running && s.focus === 'start' && s.outline !== 'none', s);
     await picture('intro');
 
-    // Menus: the D-pad and the stick move a focus that can be seen. The desktop has the level to choose; a phone only ENTER.
+    // Menus: the D-pad and the stick move a focus that can be seen, from ENTER to the island tour first.
     await press('down');
     const moved = (await state()).focus;
-    say(phone ? 'with only ENTER to press the focus stays on it' : 'D-pad down moves the focus off ENTER to another button', phone ? moved === 'start' : moved !== 'start' && moved !== 'BODY', { moved });
+    say('D-pad down moves the focus off ENTER to the island tour', moved === 'menuTour', { moved });
     await press('up');
     say('and up is on ENTER', (await state()).focus === 'start');
     await sticks(0, .9); await frames(); await sticks(); await frames(); await sleep(150);

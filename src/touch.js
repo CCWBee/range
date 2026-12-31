@@ -264,6 +264,7 @@ export class Touch {
     this.wakeLock = null;
     this.wakePending = null;
     this.wakeWanted = false;
+    this.watched = false;   // something is looked at with nothing flown, and the screen stays on for that too
     // A player who has flown before is not coached. Read once, and a storage that throws (a
     // private window, blocked site data) reads as a first flight.
     this.veteran = false;
@@ -347,7 +348,7 @@ export class Touch {
     // inside the tap while update() asks again on the very next frame. With only the resolved
     // handle guarding it, the second call lands while the first is still pending and the phone
     // takes two locks, of which release() then frees one.
-    if (!this.active || this.wakeLock || this.wakePending) return this.wakePending || Promise.resolve(this.wakeLock);
+    if (!(this.active || this.watched) || this.wakeLock || this.wakePending) return this.wakePending || Promise.resolve(this.wakeLock);
     try {
       this.wakePending = Promise.resolve(navigator.wakeLock?.request('screen')).then((lock) => {
         if (!lock) return null;
@@ -391,8 +392,9 @@ export class Touch {
 
   // One place, so every pause source is covered: the PAUSE cap, portrait, a hidden tab, a crash and
   // the restart. The edge is detected here and update() calls it every frame.
-  syncWakeLock(paused) {
-    const want = this.active && !paused;
+  syncWakeLock(paused, watched = false) {
+    this.watched = watched;
+    const want = (this.active || watched) && !paused;
     if (want === this.wakeWanted) return Promise.resolve(this.wakeLock);
     this.wakeWanted = want;
     if (want) return this.requestWakeLock();
@@ -854,7 +856,7 @@ export class Touch {
     // The hidden path reads document.visibilityState rather than the paused flag, so the order the
     // two listeners run in cannot matter.
     document.addEventListener('visibilitychange', () => {
-      if (!this.active) return;
+      if (!this.active && !this.watched) return;
       if (document.visibilityState !== 'visible') { this.wakeWanted = false; this.releaseWakeLock(); }
       else if (!this.input.paused) { this.wakeWanted = true; this.requestWakeLock(); }
     });
