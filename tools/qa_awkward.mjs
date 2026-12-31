@@ -64,7 +64,7 @@ const lost = async (name) => {
 await part('crash', async () => { if ((await now()).crashed) await fresh(); else if ((await now()).ground) await pilot.takeOff();
   // Over the island first, or a run that has strayed out to sea says nothing of a crash on land.
   await pilot.until((s) => Math.hypot(s.p.x, s.p.z + 2500) < 2200 && s.p.y - s.agl > -10, (s) => s.v.clone().set(-s.p.x, s.agl < 350 ? 900 : 0, -2500 - s.p.z), 'back over the island', { speed: 230, seconds: 150 });
-  await pilot.crash(); const end = (await now()).status; check('crash: it is on land', !/water/i.test(end), { status: end }); await lost('crash'); });
+  await pilot.crash(); const end = await run('range.flight.crashReason'); check('crash: it is on land', !!end && end !== 'water', { reason: end }); await lost('crash'); });
 await part('sea', async () => { await fresh(); await pilot.until((s) => s.p.x > 3600 || s.p.z < -9000, (s) => s.v.clone().set(1, s.agl < 350 ? .12 : 0, -.2), 'out to sea', { speed: 250, seconds: 120 }); await pilot.crash(); await lost('sea'); check('sea: its fire is out', await run('(()=>{const F=range.view.fight,p=range.flight.position,a=F.flames.at.spot.array;for(let i=0;i<F.flames.geometry.instanceCount;i++)if(Math.hypot(a[i*4]-p.x,a[i*4+2]-p.z)<14)return false;return true})()')); });
 const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); check('no console error and no missing file', !errors.length, errors.slice(0, 6)); await g.close();
 console.log(failed ? `FAIL handled awkwardly, ${failed} of ${report.checks.length} checks` : `PASS handled awkwardly, ${report.checks.length} checks`, report.tier); process.exit(failed ? 1 : 0);
