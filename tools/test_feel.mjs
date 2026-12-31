@@ -67,7 +67,7 @@ check('every five degrees of lean is more bank and more of a turn, with no step 
   for (const [speed] of SPEEDS) {
     const runs = [5, 10, 15, 20, 25, 30, 35, 40].map((roll) => { const r = lean(game, roll, 0, { speed, seconds: 6 }), at = r.rows[Math.round(5 * 20)]; return { roll, bank: at[1], turned: r.turned }; });
     out[speed] = runs.map((r) => `${Math.round(r.bank)}/${Math.round(r.turned)}`).join(' ');
-    runs.forEach((r, i) => { if (!i) { expect(r.bank < 25, shown({ speed, roll: r.roll, bank: r1(r.bank) })); return; } const b = r.bank - runs[i - 1].bank, t = r.turned - runs[i - 1].turned; expect(b > .8 && b < 34 && t > 1.5, shown({ speed, roll: r.roll, moreBank: r1(b), moreTurn: r1(t) })); });
+    runs.forEach((r, i) => { if (!i) { expect(r.bank > 5 && r.bank < 18, shown({ speed, roll: r.roll, bank: r1(r.bank) })); return; } const b = r.bank - runs[i - 1].bank, t = r.turned - runs[i - 1].turned; expect(b > .8 && b < 34 && t > 1.5, shown({ speed, roll: r.roll, moreBank: r1(b), moreTurn: r1(t) })); });
   }
   return out;
 });
@@ -112,7 +112,13 @@ check('near the runway a lean of ten degrees or more is the bank it is at height
   return { flown, compared, furthestOff: r1(most) };
 });
 check('the wheels moving by themselves change nothing the hand is doing', (expect) => {
-  let most = 0;
+  let most = 0, came = 0;
+  // Over the runway, put down by the game's own rule and then for certain after two seconds, beside the same flight with them up.
+  for (const roll of [12, 20, 35]) for (const power of [.4, .7]) for (const z of [600, -500]) {
+    const [kept, worked] = [false, true].map((moves) => { const f = airborne(game, { x: 11, z, height: 170, speed: 105, power }), p = pilot(game, f), banks = []; let down = false; for (let i = 0; i < 960 && f.position.y - game.groundHeight(f.position.x, f.position.z) > 40; i++) { p.step(roll, 0); if (moves) { game.autoGear(f); if (i > 240) f.gear = true; } down ||= f.gearPosition > .9; banks.push(bankOf(f)); } return { banks, down }; });
+    const off = Math.max(...worked.banks.map((b, i) => Math.abs(b - (kept.banks[i] ?? b)))); came += worked.down; most = Math.max(most, off); expect(off < 5, shown({ z, power, roll, off: r1(off) }));
+  }
+  expect(came > 6, shown({ cameDown: came }));
   for (const roll of [12, 20, 35]) for (const speed of [110, 140]) { const runs = [false, true].map((moves) => { const f = airborne(game, { speed, power: .8 }), p = pilot(game, f), banks = []; for (let i = 0; i < 960; i++) { p.step(roll, 0); if (i === 360 && moves) f.gear = true; if (i > 240) banks.push(bankOf(f)); } return banks; }); const off = Math.max(...runs[0].map((b, i) => Math.abs(b - runs[1][i]))); most = Math.max(most, off); expect(off < 5, shown({ roll, speed, off: r1(off) })); }
   return { most: r1(most) };
 });
@@ -128,11 +134,14 @@ check('a firm push over the runway or on the way in goes down by every hand, unt
 // The published load limit is nine. The rate of roll is the airframe's own with what it carries, under the 200 degrees a second taken for one that is clean.
 check('it is still a heavy jet: load, rate of roll, and what a hard turn costs', (expect) => {
   let load = 0, roll = 0, spent = 0;
-  for (const speed of [140, 200, 265, 290]) for (const [x, y] of [[40, 0], [-40, 0], [40, 10], [40, 25], [25, 25], [40, -5], [40, -20], [15, 15]]) for (const bombs of [4, 0]) { const r = lean(game, x, y, { speed, bombs, seconds: 6 }); load = Math.max(load, r.load); roll = Math.max(roll, r.roll); expect(!r.crashed && r.load <= 9 && r.roll <= (bombs ? 125 : 240), shown({ speed, x, y, bombs, load: r1(r.load), roll: Math.round(r.roll), end: r.crashed })); }
+  for (const speed of [140, 200, 265, 290]) for (const [x, y] of [[40, 0], [-40, 0], [40, 10], [40, 25], [25, 25], [40, -5], [40, -20], [15, 15]]) for (const bombs of [4, 0]) { const r = lean(game, x, y, { speed, bombs, seconds: 6 }); load = Math.max(load, r.load); roll = Math.max(roll, r.roll); expect(!r.crashed && r.load <= 9 && r.roll <= (bombs ? 125 : 200), shown({ speed, x, y, bombs, load: r1(r.load), roll: Math.round(r.roll), end: r.crashed })); }
   const hard = lean(game, 40, 0), easy = lean(game, 0, 0); spent = easy.speed - hard.speed; expect(spent > 40, shown({ spent: Math.round(spent) }));
+  // From one side to the other, by a hand that takes a quarter of a second, the load neither snaps off nor on.
+  let quickest = 0; for (const roll of [30, 40]) { const f = airborne(game, {}), p = pilot(game, f), loads = [], over = (s) => { const x = Math.min(1, s / .25); return x * x * (3 - 2 * x); }; for (let i = 0; i < 1200; i++) { const s = (i % 600) / 120; p.step(roll * (s < 2.5 ? (i < 300 ? over(s) : 2 * over(s) - 1) : 1 - 2 * over(s - 2.5)), 0); loads.push(f.load); if (i > 84) quickest = Math.max(quickest, Math.abs(f.load - loads[i - 24]) / .2); } }
+  expect(quickest < 10.5, shown({ gASecond: r1(quickest) }));
   // Out of a full lean the wings come level with no swing past it.
   for (const speed of [140, 200, 265]) { const f = airborne(game, { speed }), p = pilot(game, f); let past = 0; for (let i = 0; i < 720; i++) { p.step(i < 360 ? 40 : 0, 0); if (i > 360) past = Math.min(past, bankOf(f)); } expect(past > -4 && Math.abs(bankOf(f)) < 2, shown({ speed, past: r1(past) })); }
-  return { load: r1(load), roll: Math.round(roll), spent: Math.round(spent) };
+  return { load: r1(load), gASecond: r1(quickest), roll: Math.round(roll), spent: Math.round(spent) };
 });
 
 check('the hand is heard at once and its tremble is not', (expect) => {

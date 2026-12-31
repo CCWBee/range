@@ -140,11 +140,11 @@ export class Instructor {
     const room = up.y < 0 ? smoothstep((height - 60) / (radius * (1 + Math.cos(gamma))), 1, 1.3) : 1;
     this.carryOver(dt, vhat, up, this.stallLatched ? 0 : haul * room);
 
-    // The bank. A lean is a turn: the way round grows evenly with it, and all of it is nearly the hardest turn the wing holds level.
+    // The bank. A lean is a turn: the way round grows evenly with it, gently at first so that a hand's small corrections stay small, and all of it is nearly the hardest turn the wing holds level.
     const wing = Math.min(lift, HAND_LOAD * flight.spec.limits.pull.g), share = lerp(LEAN_SHARE, PULL_SHARE, Math.max(0, hand.lift));
     const most = Math.max(.35, Math.acos(clamp(1 / Math.max(share * wing, 1), 0, 1)));
     this.stalling += clamp((this.stallLatched ? 1 : 0) - this.stalling, -3 * dt, 3 * dt);
-    ask.bank = (1 - this.stalling) * most * (.87 * Math.tanh(6 * hand.lean) + .13 * hand.lean);
+    ask.bank = (1 - this.stalling) * most * (.87 * Math.sign(hand.lean) * Math.tanh(10 * Math.abs(hand.lean) ** 1.38) + .13 * hand.lean);
     // Far steeper than anything asked for, as it is on the way down from a loop, the pull has to go to the height first.
     ask.bank *= 1 - .8 * smoothstep(Math.min(hand.climb, 0) - gamma, .35, .8);
     ask.climb = hand.climb;
@@ -167,7 +167,7 @@ export class Instructor {
     // Leaning, the lift is shared between the turn and the height. A push takes from the share that holds the aircraft up and not from the
     // turn: a little more bank, and for a firm one the nose slices down. Below the climb asked for, the wing's last goes to the height, and
     // the bank gives only the few degrees it lacks.
-    const side = Math.tan(Math.min(Math.abs(ask.bank), 1.5)), firm = smoothstep(-hand.lift, .3, .6), hard = smoothstep(side, .7, 2), high = smoothstep(gamma - Math.max(hand.climb, 0), .015, .06);
+    const side = Math.tan(Math.min(Math.abs(ask.bank), 1.5)), firm = smoothstep(-hand.lift, .3, .6), hard = smoothstep(side, .7, 2), high = smoothstep(gamma - Math.max(hand.climb, 0), .003, .02);
     const weight = Math.max(Math.cos(gamma) + V / G0 * clamp(gain * off, lerp(least, -.5 * G0 / V, hard * (1 - firm)), .6), lerp(-1, lerp(.65, .05, Math.max(firm, high)), hard));
     let load = (weight < 1 ? lerp(weight, Math.cos(gamma), hard * (1 - Math.max(firm, high))) : weight) / Math.max(c, .1);
     if (weight < 1) {
@@ -182,10 +182,11 @@ export class Instructor {
     const rightWayUp = lerp(smoothstep(c, 0, .6), 1, this.over);
     // Slow, the path answers late, and an approach left to that rises and falls about its line. The rate the path turns at settles it.
     const bend = G0 / V * (flight.load * up.y - Math.cos(gamma));
-    // The load the turn needs, and as much again of what it is still short of, so that it comes on with the bank and not after it. Steep or
+    // The load the turn needs, and as much again of what it is still short of, so that it comes on with the bank and not after it. It
+    // comes off as quickly as it came on, or the wings pass level with the turn's load still there and throw the aircraft upwards. Steep or
     // on the way over the top it is the climb asked for that is flown.
     const leaning = smoothstep(Math.abs(hand.lean), .02, .12) * smoothstep(c, -.05, .02) * (1 - smoothstep(Math.abs(gamma), 40 * DEG, 60 * DEG)) * (1 - this.over);
-    const short = Math.min(load, wing) - flight.load, steady = lerp(rise + turn, clamp(G0 / V * (Math.min(load, wing) - Math.cos(gamma) * c + short * (1 + 2 * hard * smoothstep(-short, .2, 1))), -.6, .7), leaning);
+    const short = Math.min(load, wing) - flight.load, steady = lerp(rise + turn, clamp(G0 / V * (Math.min(load, wing) - Math.cos(gamma) * c + Math.max(short * (1 + hard * smoothstep(-short, .2, 1)), -2.4)), -.6, .7), leaning);
     ask.q = lerp(steady - 1.2 * bend * this.descent, pull * lerp(.5 + .5 * hand.strain, 1, smoothstep(-gamma, .1, .5)), haul * rightWayUp);
   }
 
