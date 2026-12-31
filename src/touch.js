@@ -322,7 +322,9 @@ export class Touch {
     const Orientation = window.DeviceOrientationEvent;
     const listen = () => window.addEventListener('deviceorientation', this.onOrientation, true);
     if (Orientation && typeof Orientation.requestPermission === 'function') {
-      Orientation.requestPermission().then((state) => { if (state === 'granted') listen(); }).catch(() => {});
+      // The question lies over the page until it is answered, so whatever is worth seeing waits for that.
+      this.asking = true;
+      Orientation.requestPermission().then((state) => { if (state === 'granted') listen(); }).catch(() => {}).then(() => { this.asking = false; });
     } else listen();
     try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* not offered */ }
     // A lock the browser takes turns the page itself, so no turn of the page is then news of the player's own lock. The turn

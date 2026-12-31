@@ -570,7 +570,15 @@ globalThis.document ||= new EventTarget();
     const layer = Object.assign(Object.create(Touch.prototype), { active: false, input: {}, el: { touch: { classList: classes } }, unlockAudio() {}, requestWakeLock() {}, renderThrottle() {} });
     layer.enter(); assert(layer.active && layer.input.virtualLock); return asked;
   };
+  // Whether the layer says a question is up: until it is answered, whichever way, and never where none is asked.
+  const asks = async (answer) => {
+    set('document', { body: { classList: classes }, documentElement: {} }); set('navigator', {}); set('screen', {}); let settle; const said = [];
+    window.DeviceOrientationEvent = answer === 'none' ? {} : { requestPermission: () => new Promise((yes, no) => { settle = answer === 'fails' ? () => no(new Error('refused')) : () => yes(answer); }) };
+    const layer = Object.assign(Object.create(Touch.prototype), { active: false, input: {}, el: { touch: { classList: classes } }, unlockAudio() {}, requestWakeLock() {}, renderThrottle() {} });
+    layer.enter(); said.push(!!layer.asking); settle?.(); for (let i = 0; i < 6; i++) await null; said.push(!!layer.asking); return said;
+  };
   try {
+    for (const a of ['granted', 'denied', 'fails']) assert.deepEqual(await asks(a), [true, false], a); assert.deepEqual(await asks('none'), [false, false]);
     assert.deepEqual(press(false), ['tilt']); assert.deepEqual(press(true), ['tilt', 'fullscreen']);
   } finally {
     for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } if (tilt) Object.defineProperty(window, 'DeviceOrientationEvent', tilt); else delete window.DeviceOrientationEvent;

@@ -320,13 +320,14 @@ export class ChaseCamera {
     this.lookDirection = V3(0, 0, -1);
     this.viewForward = V3(0, 0, -1);
     this.noisePhase = 0;
+    this.waits = false;
     this.scratch = { desired: V3(), local: V3(), look: V3(), up: V3(), drive: V3() };
   }
 
   toggle() { this.mode = 1 - this.mode; }
 
   // The eye goes from where the camera is given as standing to its place behind the aircraft in one move, round the aircraft. The aircraft may be
-  // flown meanwhile: the move is made about it, and its end is wherever the view behind it has got to.
+  // flown meanwhile: the move is made about it, and its end is wherever the view behind it has got to. It does not set out while `waits` is true.
   enter(stood, flight) {
     this.entry = { time: 0, round: 0, offset: stood.position.clone().sub(flight.position), lens: stood.fov };
     this.approach(0, flight);
@@ -336,7 +337,7 @@ export class ChaseCamera {
   get pilot() { return this.entry ? this.behind : this.camera; }
 
   approach(dt, flight) {
-    const { camera, behind, entry } = this, at = flight.position, w = THREE.MathUtils.smootherstep(entry.time += dt, 0, ENTRY);
+    const { camera, behind, entry } = this, at = flight.position, w = THREE.MathUtils.smootherstep(entry.time += this.waits && !entry.time ? 0 : dt, 0, ENTRY);
     if (w >= 1) { this.entry = null; return; }
     behind.position.copy(camera.position); behind.quaternion.copy(camera.quaternion); behind.fov = camera.fov; behind.updateMatrixWorld(true);
     const from = entry.offset, to = V3().copy(camera.position).sub(at), a = Math.atan2(from.x, from.z), b = Math.atan2(to.x, to.z);
