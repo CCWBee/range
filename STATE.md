@@ -19,6 +19,8 @@ Two builds from `18cd3c4`, script `E:/claude-projects/range/out/2026-12-31-round
 
 Next: join `feat/feel` here as soon as it is done and tested, run the sorties and the landing pilots, and release (camera move, tour in the menu, landings, bombs that spread, the turn). `feat/brimstone` follows as its own release. The word Paveway is also on charlesbee.org's page about RANGE (`site/projects/pages.json`): changing it there needs his yes.
 
+**`feat/brimstone` is stopped, unfinished, at `59f8e8a` (31 December). Do not merge it and do not carry it on.** Model safeguards (`general_harms`) stopped the builder part way and then the mender (`wf_fa70ace3-553`). Several tests fail there and the new weapon is still drawn as the old bomb. What happens to it is the owner's decision. The first release does not depend on it: `feat/second-round` already gives each bomb a target of its own.
+
 ## Where it stands
 
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
