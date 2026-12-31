@@ -291,7 +291,7 @@ export class Hud {
     const reload = effects.reload || {};
     const rows = flight.spec.rockets
       ? [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `TORPEDO ${count(flight.bombs, reload.bombs, 25)}`, `ROCKETS ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`]
-      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `BRIMSTONE ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
+      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `${engagement?.salvo ? "SALVO" : "BRIMSTONE"} ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
     if (this.rows) rows.forEach((row, i) => setText(this.rows.list[i], row));
     else setText(el.weapons, rows.join('\n'));
     // Once well away, and then not again until another sortie: coming down to land brings nothing back.
@@ -380,7 +380,7 @@ export class Hud {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
       // Nothing is asked for that a press would refuse.
-      hint = effects.engagement?.next ? 'Press 2 to fire a Brimstone, or T first to pick its target.' : '';
+      hint = effects.engagement?.next ? (effects.engagement.salvo ? 'Press 2 to fire at boxed targets.' : 'Press 2 to fire a Brimstone, or T first to pick its target.') : '';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Brimstones gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (leg) {
@@ -457,7 +457,7 @@ export class Hud {
     this.place(el.pipper, pipper, !!pipper && !flight.onGround);
 
     // The target the next press would take, wherever it drives.
-    const next = flight.onGround || flight.bombs <= 0 || flight.crashed ? null : effects.engagement?.next;
+    const next = effects.engagement?.salvo || flight.onGround || flight.bombs <= 0 || flight.crashed ? null : effects.engagement?.next;
     let on = null, held = false;
     if (next) {
       point.copy(next.mesh.position).setY(next.mesh.position.y + (next.ship ? 5 : 1)); on = this.project(point, camera, projected.next);
@@ -607,6 +607,47 @@ export class Hud {
     }
   }
 
+  // Brackets are pooled copies of the single-shot mark. Only visible, unclaimed
+  // ground markers can enter the circle, and never more than the remaining load.
+  showSalvo(e, flight, camera, hidden) {
+    const ring = this.salvoRing ||= $('salvoRing');
+    const boxes = this.salvoBoxes ||= [];
+    const targets = e.boxed;
+    targets.length = 0;
+    const active = e.salvo && !hidden && !flight.onGround && !flight.crashed && flight.bombs > 0;
+    const centre = active && this.project(this.work.point.copy(flight.position).addScaledVector(flight.basis().forward,1000), camera, this.projected.nose);
+    this.place(ring, centre, !!centre);
+    if (centre) {
+      const radius = Math.min(stage.height * .42, Math.tan(Math.PI/9) / Math.tan(camera.fov*Math.PI/360) * stage.height/2);
+      setAttr(ring.firstElementChild, 'r', radius.toFixed(1));
+      const candidates = this.salvoCandidates ||= [];
+      candidates.length = 0;
+      for (const l of this.labelled) {
+        if (l.t.kind !== 'ground' || l.taken || this.covered(l.p,14,14,14)) continue;
+        const d = Math.hypot(l.p.x-centre.x, l.p.y-centre.y);
+        if (d > radius || e.outOf(l.t,flight.position,flight.velocity)) continue;
+        l.priority = l.t === e.chosen ? -1 : d;
+        candidates.push(l);
+      }
+      candidates.sort((a,b)=>a.priority-b.priority);
+      for (const l of candidates) {
+        if (targets.length >= flight.bombs) break;
+        const i = targets.length;
+        if (!boxes[i]) {
+          const box = this.el.nextMark.cloneNode(true);
+          box.removeAttribute('id');
+          box.setAttribute('class','salvo-box');
+          box.removeAttribute('stroke-dasharray');
+          this.el.markers.appendChild(box);
+          boxes.push(box);
+        }
+        this.place(boxes[i],l.p);
+        targets.push(l.t);
+      }
+    }
+    for (let i=targets.length;i<boxes.length;i++) this.place(boxes[i],null,false);
+  }
+
   setFps(text) { setText(this.el.fps, text); }
 
   updateEngagement(flight,camera,input,e,detachedView=false,munition=null,watched=null){
@@ -668,6 +709,7 @@ export class Hud {
     for(let i=0;i<e.effects.targets.length;i++)mark(e.effects.targets[i]);
     for(let i=0;i<e.airTargets.length;i++)mark(e.airTargets[i]);
     this.settle(e);
+    if (e.salvo || this.salvoRing) this.showSalvo(e, flight, camera, input.freeLook || detachedView);
     // The range's six pads stand 200 m apart and the MiG loops over them, so their labels used to
     // print on top of each other. The selected target first, then the nearest, and a name and
     // distance show only where they clear every label already placed; a mark that gives way keeps
@@ -679,6 +721,12 @@ export class Hud {
     for(let i=0;i<print.length;i++)placed.push(print[i]);
     const jet=detachedView?null:this.aircraftRect(e.aircraft,camera);
     if(jet)placed.push(jet);
+    if(e.salvo) for(const t of e.boxed){
+      const g=this.targetMarks.get(t),p=g._point;
+      const box=g._box ||= {};
+      box.x0=p.x-MARK;box.x1=p.x+MARK;box.y0=p.y-MARK;box.y1=p.y+MARK;
+      placed.push(box);
+    }
     // Nor does a name print across the diamond of one on its way to another.
     const worn=(l,r)=>l.taken&&l.p.x-9<r.x1&&l.p.x+9>r.x0&&l.p.y-10<r.y1&&l.p.y+8>r.y0;
     // The next target's mark is print too: no other target's name goes over it, and its own name is written above and below it.
@@ -691,10 +739,11 @@ export class Hud {
       // A name the edge would cut gives way too, and none is written over a line already drawn to another.
       const open=(r)=>r.x0>=4&&r.x1<=stage.width-4&&!placed.some(o=>meets(r,o))&&!labelled.some(o=>o!==l&&worn(o,r))&&
         (l.next||!bracket||!meets(r,bracket))&&!lines.some(([from,to])=>crosses(from,to,r));
-      let clear=!struck&&!l.held&&open(r),apart=null;
+      const boxed = e.salvo && e.boxed.includes(l.t);
+      let clear=!boxed&&!struck&&!l.held&&open(r),apart=null;
       // The one the next press would take is not left unnamed for being behind the aircraft: its name is written clear of it and of
       // its own mark, with a line to the mark where one can be drawn that crosses neither letters nor the aircraft.
-      if(!clear&&!struck&&!l.held&&l.selected&&jet&&meets(r,jet)){
+      if(!boxed&&!clear&&!struck&&!l.held&&l.selected&&jet&&meets(r,jet)){
         const m=l.next?b:l.p,k=l.next?bracket:{x0:l.p.x-TICK,x1:l.p.x+TICK,y0:l.p.y-MARK,y1:l.p.y+TICK};
         apart=placeApart(m,k,jet,half,open,(from,to)=>!placed.some(o=>crosses(from,to,o)),stage.width,stage.height);
         if(apart){clear=true;Object.assign(r,apart.r);}

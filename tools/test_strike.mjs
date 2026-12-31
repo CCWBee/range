@@ -70,6 +70,35 @@ check('the first that is sent goes where the aircraft is going, whether the targ
   }
   return n;
 });
+check('salvo spends only displayed boxes, even if a target disappears before the press', () => {
+  const w = pass(NORTH, 3000, 500), { flight, effects, engagement: e } = w;
+  w.step(.1);
+  const drop = () => effects.dropBomb(flight, w.craft);
+  assert(!e.salvo);
+  e.salvo = true;
+  assert(!drop() && flight.bombs === 6);
+  const [a,b,c] = effects.targets;
+  e.boxed.push(a,b,b,c);
+  b.destroyed = true;
+  assert(drop());
+  assert.deepEqual(effects.bombs.map(m=>m.target.name),[a.name,c.name]);
+  assert.equal(effects.lastMunition.target,c);
+  let sounds = 0;
+  effects.audio = { missileLaunch(){ sounds++; } };
+  w.step(.6);
+  assert.equal(sounds,1);
+  assert(effects.bombs.every(m=>m.burning));
+  assert.equal(flight.bombs,4);
+  assert(!drop(), 'an immediate repeat cannot reuse the boxes');
+  e.boxed.push(a,c);
+  assert(!drop(), 'no second shot at an occupied target');
+  flight.bombs=1;
+  e.boxed.push(...effects.targets.slice(3));
+  assert(drop() && flight.bombs===0 && effects.bombs.length===3);
+  assert(!drop() && e.notice==='BRIMSTONE RELOADING');
+  e.reset();
+  assert(!e.salvo && !e.boxed.length);
+});
 check('with nothing it can reach the press spends nothing and says why', () => {
   const said = {};
   for (const [name, way] of Object.entries(WAYS)) {

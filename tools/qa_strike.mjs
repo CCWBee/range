@@ -50,6 +50,40 @@ const settle = async () => { let last = -1, same = 0; for (let i = 0; i < 80 && 
 const WAYS = phone ? { cap: { drop: () => tap('bombButton') } } : { keys: { drop: () => key('2') } };
 if (!phone) WAYS.selected = { ready: () => key('t'), drop: WAYS.keys.drop };
 WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => press(2) };
+if (parts.includes('salvo')) {
+  await run('__pass(400)'); await settle();
+  const mode = await run(`(()=>{
+    r.input.setPaused(true);
+    const button=document.getElementById('salvoMode');
+    const single=button.textContent.includes('SINGLE')&&button.getAttribute('aria-pressed')==='false';
+    button.click();
+    const salvo=document.getElementById('salvoMode');
+    const fits=[...document.querySelectorAll('#status button')].every(b=>{
+      const rect=b.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight;
+    });
+    const active=salvo.textContent.includes('SALVO')&&salvo.getAttribute('aria-pressed')==='true';
+    r.input.virtualLock=true;r.input.setPaused(false);__go(.1);
+    return {single,active,fits};
+  })()`);
+  check('pause switches from single to salvo',mode.single&&mode.active&&mode.fits,mode);
+  const boxes=await run(`(()=>({names:r.engagement.boxed.map(t=>t.name),shown:document.querySelectorAll('.salvo-box[visibility="visible"]').length,ring:document.getElementById('salvoRing').getAttribute('visibility')}))()`);
+  check('each lock has a box',boxes.names.length>=2&&boxes.shown===boxes.names.length&&boxes.ring==='visible',boxes);
+  await picture('salvo-boxes');
+  const before=await run(`(()=>{
+    const boxes=[...document.querySelectorAll('.salvo-box[visibility="visible"]')].map(b=>b.getBoundingClientRect());
+    const text=[...document.querySelectorAll('.target-mark[visibility="visible"] text')].map(t=>t.getBoundingClientRect()).filter(t=>t.width);
+    const clear=!boxes.some(b=>text.some(t=>b.left<t.right&&b.right>t.left&&b.top<t.bottom&&b.bottom>t.top));
+    return {clear, count:boxes.length};
+  })()`);
+  check('target names leave the salvo boxes clear',before.clear,before);
+  await (phone?tap('bombButton'):key('2'));await run('__go(.1)');
+  const shot=await run(`(()=>({names:r.effects.bombs.map(b=>b.target.name),left:f.bombs,diamonds:__said().marked}))()`);
+  check('one press sends one per box',shot.left===6-boxes.shown&&shot.diamonds===boxes.shown&&new Set(shot.names).size===boxes.shown&&shot.names.every(n=>boxes.names.includes(n)),shot);
+  await run('__go(.6)');await picture('salvo-flight');
+  await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<80)__go(.25);return true})()');
+  const hits=await run('__landed()');
+  check('the salvo reaches the boxed vehicles',hits.length===boxes.shown&&hits.every(h=>boxes.names.includes(h.name)),hits);
+}
 if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of flag('--height') ? [Number(flag('--height'))] : [700, 1400]) {
   try {
     await run(`__pass(${height})`); await settle(); await run('__go(1/60)'); await way.ready?.(); if (name === 'controller') await press(5); await run('__watchMarks()&&__go(.2)'); await picture(`${name}-${height}-0`);

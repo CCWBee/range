@@ -258,6 +258,7 @@ const SAID = [
   [/Level the phone and let the aircraft settle\./g, () => 'Level the wings and let the aircraft settle.'],
   [/Throttle back to descend\./g, (n) => `Throttle back with ${n.lb} to descend.`],
   [/Tap ROCKET over the targets\./g, (n) => `Press ${n.a} over the targets.`],
+  [/Tap SALVO to fire at boxed targets\.|Press 2 to fire at boxed targets\./g, (n) => 'Press ' + n.x + ' to fire at boxed targets.'],
   [/Tap BRIMSTONE once for each target\./g, (n) => `Press ${n.x} once for each target.`],
   [/Tilt to turn, pull to climb\./g, () => 'Left stick to turn and climb.'],
   [/Space fires the gun\. Press 5 to fire a rocket\./g, (n) => `${n.rt} fires the gun. Press ${n.a} to fire a rocket.`],
@@ -677,7 +678,7 @@ export class PadLink {
       }
     }
     const help = this.flight.spec.help;
-    for (const [id, text] of [['padGun', help.gun], ['padBomb', help.bomb], ['padMissile', help.seeker ? 'Missile seeker, press again to fire' : help.missile]]) {
+    for (const [id, text] of [['padGun', help.gun], ['padBomb', this.game.salvo?.() ? 'Fire at boxed targets' : help.bomb], ['padMissile', help.seeker ? 'Missile seeker, press again to fire' : help.missile]]) {
       const el = this.$(id);
       if (el) el.textContent = text;
     }
