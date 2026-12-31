@@ -3,15 +3,18 @@
 // enough and with nothing in front of it.
 // The best of the places are gone about: half a circle or more, level, steady, as far off all the way and unhidden. Looking round is left where nothing
 // is seen from inside and comes back by itself, and going quickly from place to place keeps to the same way.
-// Run: node tools/test_tour.mjs (chained from test_flight.mjs).
+// Run: node tools/test_tour.mjs [folder] (chained from test_flight.mjs). A folder with an earlier rebuild/game/tour.js and vendor should fail.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import * as THREE from '../vendor/three.module.js';
-import { Tour, WAY, SIGHTS, LOOK } from '../rebuild/game/tour.js';
 import { QuietLibrary, withLandmarks } from '../rebuild/game/library.js';
 import { Rooftops } from '../src/rooftops.js';
 import { gunzipSync } from 'node:zlib';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const { Tour, WAY, SIGHTS, LOOK } = await import(process.argv[2] ? pathToFileURL(path.resolve(process.argv[2], 'rebuild/game/tour.js')).href : '../rebuild/game/tour.js');
 
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data)), SEA = -82.6, DEG = 180 / Math.PI;
 const read = (p) => readFileSync(new URL(p, import.meta.url)), heads = ['west', 'east'].map((s) => JSON.parse(read(`../rebuild/picture/data/landmarks_${s}.json`))), sites = heads.flatMap((h) => h.sites);
@@ -31,9 +34,37 @@ const packed = gunzipSync(read('../rebuild/game/data/roofs.bin.gz')), library = 
 
 const DRAWN = { 'La Rocco Tower': 'La Rocco Tower', 'La Corbière': 'La Corbière lighthouse', 'Portelet Bay': 'Portelet Tower', 'Noirmont Point': 'Noirmont watch tower', 'St Aubin’s Fort': "St Aubin's Fort", 'Elizabeth Castle': 'Elizabeth Castle', 'Fort Regent': 'Fort Regent', 'Le Hocq': 'Le Hocq Tower', 'Seymour Tower': 'Seymour Tower', 'Mont Orgueil': 'Mont Orgueil', 'Archirondel Tower': 'Archirondel Tower', 'St Catherine’s Breakwater': "St Catherine's Breakwater", 'Jersey Airport': 'Control tower' };
 const tour = new Tour(), eye = () => new THREE.PerspectiveCamera(50, 16 / 9, .8, 65000), a = eye(), b = eye(), far = new THREE.Vector3();
-assert(tour.duration > 300 && tour.duration < 661, `a lap takes ${tour.duration} s`); assert(tour.sights.length >= 15);
+assert(tour.duration > 300 && tour.duration < 654, `a lap takes ${tour.duration} s`); assert(tour.sights.length >= 15);
 for (const s of WAY) assert(!s[4] || SIGHTS[s[4]], s[4]);
 pass('a lap is of a length to watch', { seconds: +tour.duration.toFixed(1), places: tour.sights.length });
+
+const late = [];   // what is measured of the way is said all at once, so that an earlier way shows everything that is wrong with it
+const hold = (name, good, data) => { if (good) pass(name, data); else late.push(`${name} ${JSON.stringify(data)}`); };
+{ // Nothing is named for no longer than this anywhere, the join of two laps included.
+  let longest = [0]; const last = tour.sights.at(-1).to - .3; for (let t = last, from = last; t < last + tour.duration; t += .1) { if (tour.named(t)) from = t; else if (t - from > longest[0]) longest = [t - from, from % tour.duration]; }
+  hold('there is always a place in view again within 25 seconds', longest[0] < 25, { longest: +longest[0].toFixed(1), from: +longest[1].toFixed(1) });
+}
+
+{ // The whole breakwater, from its head to where it comes ashore, is in the picture all round its circle, on a wide screen, a nearly square one and a phone.
+  const s = tour.sights.find((o) => o.name === 'St Catherine’s Breakwater'), arm = sites.find((o) => o.name === "St Catherine's Breakwater"), [x, , z] = arm.at, [long, , wide] = arm.size, y = SEA + 8, out = {};
+  const ends = [[x, y, z + wide], [x + 30, y, z + wide], [x + long, y, z], [x + long - 30, y, z + 20]].map((p) => new THREE.Vector3(...p));
+  for (const [name, aspect] of [['16:9', 16 / 9], ['16:10', 1.6], ['phone', 844 / 390]]) { a.aspect = aspect; a.updateProjectionMatrix(); out[name] = [0, 1, 2, 3, 4].map((k) => { tour.place(a, s.round[0] + (s.round[1] - s.round[0]) * k / 4); return +Math.max(...ends.map((p) => { const q = p.clone().project(a); return q.z < 1 ? Math.max(Math.abs(q.x), Math.abs(q.y)) : 9; })).toFixed(2); }); }
+  a.aspect = 16 / 9; a.updateProjectionMatrix(); hold('the whole breakwater is inside the picture at every quarter of its circle', Object.values(out).flat().every((v) => v < .94), out);
+}
+
+{ // The foot of Mont Orgueil on the eye's side, 35 to 65 m from its middle, at each quarter of its circle and on until its name goes: how much of it the ground and the roofs in front of it hide.
+  const s = tour.sights.find((o) => o.name === 'Mont Orgueil'), [cx, , cz] = SIGHTS['Mont Orgueil'], to = new THREE.Vector3(), p = new THREE.Vector3(), out = [];
+  for (const t of [...[0, 1, 2, 3, 4].map((k) => s.round[0] + (s.round[1] - s.round[0]) * k / 4), (s.round[1] + s.to - .4) / 2, s.to - .4]) {
+    const e = tour.place(a, t).position, w = Math.atan2(e.z - cz, e.x - cx); let gone = 0;
+    for (const far of [35, 50, 65]) for (const side of [-50, -30, -10, 10, 30, 50]) {
+      const x = cx + far * Math.cos(w) - side * Math.sin(w), z = cz + far * Math.sin(w) + side * Math.cos(w); to.set(x, ground(x, z, 7) + 3, z); const d = e.distanceTo(to);
+      for (let q = 1; q < d / 4; q++) { p.copy(e).lerp(to, q * 4 / d); if (p.distanceTo(to) < 14) break; if (p.y < Math.max(ground(p.x, p.z, 7), roofs.height(p.x, p.z)) - .3) { gone++; break; } }
+    }
+    out.push(gone);
+  }
+  hold('the foot of Mont Orgueil is in the open for as long as it is named', Math.max(...out) <= 8, { hidden: out, of: 18 });
+}
+assert(!late.length, late.join('; '));
 
 { // Round the join of two laps, and everywhere else, one hundredth of a second is like the next.
   const h = .01; let speed = 0, pull = 0, turn = 0, twist = 0, roll = 0, zoom = 0; const at = [0, 1, 2].map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 0 })), e = new THREE.Euler();

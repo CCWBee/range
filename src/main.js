@@ -292,16 +292,16 @@ function startTour() {
 // To the place before or after: on along the way where that is soon done, and otherwise through the dark.
 function tourGo(way) {
   if (!tour) return;
-  tour.to = view.tour.beside(tour.time, way, tour.to); tour.look.release();
+  tour.to = view.tour.beside(tour.time, way, tour.to); if (!tour.look.held) tour.look.release();   // a view still held turned stays turned
   if (!tour.open) { tourLand(); return; }
   if (tour.dusk) return;
-  const trip = view.tour.trip(tour.time, tour.to, tour.trip?.rate);
+  const trip = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : view.tour.trip(tour.time, tour.to, tour.trip?.rate);
   if (trip) tour.trip = trip; else { tour.dusk = TOUR_DARK; $('tour').classList.remove('open'); }
 }
 
 // Behind the dark the eye is put down at the place, and the ground there is waited for.
 function tourLand() {
-  tour.time = view.tour.comes(tour.time, tour.to); tour.trip = null; tour.dusk = tour.waited = 0; tour.open = false; tour.look.turn(0, 0);
+  tour.time = view.tour.comes(tour.time, tour.to); tour.trip = null; tour.dusk = tour.waited = 0; tour.open = false; if (!tour.look.held) tour.look.turn(0, 0);
   view.unveil(false);
 }
 
@@ -333,7 +333,7 @@ function tourFrame(dt) {
   if (tour.open && !tour.trip && !tour.dusk) tour.to = -1;
   tour.clock += dt;
   const { x, y, z } = camera.position; view.tour.place(camera, tour.time, tour.look);
-  if (tour.dusk) view.foresee(view.tour.sights[tour.to].at, null, 0); else view.foresee(tour.time, tour.look, tour.trip?.rate);
+  if (tour.dusk) view.foresee(view.tour.sights[tour.to].at, tour.look.held ? tour.look : null, 0); else view.foresee(tour.time, tour.look, tour.trip?.rate);
   const name = tour.to >= 0 ? view.tour.sights[tour.to].name : tour.open ? view.tour.named(tour.time) : '';
   if (name !== tour.name) { tour.name = name; if (name) $('tourName').textContent = name; $('tourName').classList.toggle('shown', !!name); }
   const speed = dt > 0 && tour.open ? Math.min(250, Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z) / dt) : 0;
