@@ -31,6 +31,8 @@ async function press(g, x, y) {
   if (phone) { await g.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(60); await g.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); return; }
   await g.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); for (const type of ['mousePressed', 'mouseReleased']) await g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
 }
+// The tilt sensor of the machine that runs this is kept from the page, or it would say which way up the phone is.
+const SENSOR = "addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true)";
 // One press straight after another, neither waiting for the picture.
 const twice = (g, ...at) => Promise.all(at.flatMap(([x, y]) => (phone ? [['touchStart', [{ x, y }]], ['touchEnd', []]].map(([type, touchPoints]) => g.send('Input.dispatchTouchEvent', { type, touchPoints })) : ['mousePressed', 'mouseReleased'].map((type) => g.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })))));
 const pressOn = async (g, id) => press(g, ...await middle(g, id));
@@ -115,7 +117,7 @@ async function first() {
 }
 
 async function play() {
-  const laps = +flag('--laps', 2), line = +flag('--line', 0), g = await openGame({ phone, live: true, site, rewrite, over: flag('--over') }); try {
+  const laps = +flag('--laps', 2), line = +flag('--line', 0), g = await openGame({ phone, live: true, site, rewrite, over: flag('--over'), before: SENSOR }); try {
     await start(g); await pressOn(g, phone ? 'pauseTouch' : 'pauseButton').catch(() => {}); await g.run('range.setPaused(true)'); await sleep(600); await photo(g, 'play-paused');
     if (line) { await g.send('Network.enable'); await g.send('Network.setCacheDisabled', { cacheDisabled: true }); await g.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: line * 125000, uploadThroughput: 250000 }); }
     await pressOn(g, 'startTour');
