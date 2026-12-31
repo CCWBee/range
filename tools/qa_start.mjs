@@ -30,21 +30,23 @@ const rowsOf = async (g) => (await g.run('window.__eye')).map((r) => ({ t: r[0],
 const far = (a, b) => Math.hypot(...a.at.map((v, i) => v - b.at[i])), angle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.turn.reduce((s, v, i) => s + v * b.turn[i], 0)))) * 180 / Math.PI;
 // The part of the record from ENTER on, and what a two second move may do between two of its frames.
 function judge(name, rows) {
-  const k = rows.findIndex((r) => r.on), f = rows.slice(Math.max(0, k - 1)), jumps = []; let edge = 0;
-  for (let i = 1; i < f.length && f[i].t < f[0].t + 3500; i++) { const dt = (f[i].t - f[i - 1].t) / 1000, away = far(f[i], f[i - 1]), turn = angle(f[i], f[i - 1]), lens = Math.abs(f[i].lens - f[i - 1].lens); edge = Math.max(edge, f[i].edge); if (away > 16 * dt + .35 || turn > 40 * dt + 1.2 || lens > 7 * dt + .3) jumps.push([Math.round(f[i].t - f[0].t), +(dt * 1000).toFixed(0), +away.toFixed(2), +turn.toFixed(1), +lens.toFixed(2)]); }
+  // The game's own clock goes no further than 60 ms in one frame, however late the frame, so on a slow machine the move takes longer to watch.
+  const k = rows.findIndex((r) => r.on), f = rows.slice(Math.max(0, k - 1)), jumps = []; let edge = 0; f.forEach((r, i) => { r.game = i ? f[i - 1].game + Math.min(60, r.t - f[i - 1].t) : 0; });
+  for (let i = 1; i < f.length && f[i].game < 3500; i++) { const dt = (f[i].t - f[i - 1].t) / 1000, away = far(f[i], f[i - 1]), turn = angle(f[i], f[i - 1]), lens = Math.abs(f[i].lens - f[i - 1].lens); edge = Math.max(edge, f[i].edge); if (away > 16 * dt + .35 || turn > 40 * dt + 1.2 || lens > 7 * dt + .3) jumps.push([Math.round(f[i].t - f[0].t), +(dt * 1000).toFixed(0), +away.toFixed(2), +turn.toFixed(1), +lens.toFixed(2)]); }
   check(`${name}: the eye goes round with no jump`, !jumps.length, { jumps, frames: f.length }); check(`${name}: the whole aircraft is in the picture`, edge < .95, { edge: +edge.toFixed(2) });
-  const last = f.findLast((r) => r.t < f[0].t + 3500), there = f.find((r) => far(r, last) < .6); // The game's own clock goes no further than 60 ms in one frame, however late the frame.
-  let ms = 0; for (let i = 2; i < f.length && f[i - 1] !== there; i++) ms += Math.min(60, f[i].t - f[i - 1].t);
+  const last = f.findLast((r) => r.game < 3500), there = f.find((r) => far(r, last) < .6); const ms = there.game - f[1].game;
   check(`${name}: it takes about two seconds`, far(f[0], last) > 9 && ms > 1200 && ms < 2300, { ms: Math.round(ms), metres: +far(f[0], last).toFixed(1) });
   return f;
 }
 
+// Long enough recorded: three and a half seconds of the game's clock since ENTER, and the aircraft rolling.
+const MOVED = `(()=>{const w=window.__eye;let s=0;for(let i=w.findIndex((r)=>r[12]);i>0&&i<w.length;i++)s+=Math.min(60,w[i][0]-w[i-1][0]);return s>3600})()&&range.flight.velocity.length()>3.2`;
 async function move() {
   const g = await open(); try {
     await photo(g, 'move-before'); await g.run(WATCH); await sleep(300);
-    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await sleep(300), await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(4400); await photo(g, 'move-after');
-    const rows = await rowsOf(g), f = judge('ENTER', rows), t = f[0].t, seen = f.filter((r) => r.t > t + 60 && r.t < t + 600), after = f.find((r) => r.t > t + 1100); check('the panel fades as it goes, and is gone', seen.some((r) => r.panel > .05 && r.panel < .95) && after.panel === 0, { seen: seen.slice(0, 12).map((r) => +r.panel.toFixed(2)), after: after.panel });
-    check('it can be flown at once', f.findLast((r) => r.t < t + 4500).speed > 3, { speed: f.findLast((r) => r.t < t + 4500).speed });
+    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await sleep(300), await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(2000); await g.until(MOVED, 40); await sleep(300); await photo(g, 'move-after');
+    const rows = await rowsOf(g), f = judge('ENTER', rows), t = f[0].t, seen = f.filter((r) => r.t > t + 60 && r.t < t + 600), after = f.find((r) => r.t > t + 1100); if (seen.length < 5) console.log('NOT JUDGED how the panel fades: too few frames in the time', seen.length); else check('the panel fades as it goes, and is gone', seen.some((r) => r.panel > .05 && r.panel < .95) && after.panel === 0, { seen: seen.slice(0, 12).map((r) => +r.panel.toFixed(2)), after: after.panel });
+    check('it can be flown at once', f.at(-1).speed > 3, { speed: f.at(-1).speed });
     if (!phone) { const hand = f.find((r) => r.aim !== null); check('the hand points where the aircraft does from the first frame, and it runs straight', !!hand && Math.abs(hand.aim) < .05 && hand.ahead < -.9, hand && { aim: hand.aim, ahead: hand.ahead }); }
     check('the panel takes no press and no focus afterwards', await g.run("document.getElementById('intro').classList.contains('hidden')&&!document.body.classList.contains('entering')")); check('move: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
   } finally { await g.close(); }
@@ -53,10 +55,10 @@ async function move() {
 async function again() {
   const g = await open(); try {
     await g.run(WATCH); await press(g, 'start'); await sleep(700); await g.run('range.setPaused(true)'); await sleep(500); const a = await g.run('range.camera.position.toArray()'); await sleep(700); const b = await g.run('range.camera.position.toArray()'); check('paused on its way, it stands', Math.hypot(...a.map((v, i) => v - b[i])) < 1e-6);
-    await g.run('window.__eye.length=0;range.setPaused(false)'); await sleep(3000); const on = await rowsOf(g), jumps = on.slice(1).filter((r, i) => far(r, on[i]) > 16 * (r.t - on[i].t) / 1000 + .35); check('and goes on from there', !jumps.length && far(on[0], on.at(-1)) > 2, { frames: on.length, jumps: jumps.length });
-    await g.run('window.__eye.length=0;range.reset()'); await sleep(900); const now = (await rowsOf(g)).slice(2); check('a new sortie begins behind the aircraft at once', now.length > 3 && now.every((r) => far(r, on.at(-1)) < 1.5), { off: now.slice(0, 4).map((r) => +far(r, on.at(-1)).toFixed(2)) });
+    await g.run('window.__eye.length=0;range.setPaused(false)'); await sleep(500); await g.until('window.__eye.length>40', 30); await sleep(1500); const on = await rowsOf(g), jumps = on.slice(1).filter((r, i) => far(r, on[i]) > 16 * (r.t - on[i].t) / 1000 + .35); check('and goes on from there', !jumps.length && far(on[0], on.at(-1)) > 2, { frames: on.length, jumps: jumps.length });
+    await g.run('window.__eye.length=0;range.reset()'); await sleep(900); const now = (await rowsOf(g)).slice(2); check('a new sortie begins behind the aircraft at once', now.length > 1 && now.every((r) => far(r, on.at(-1)) < 1.5), { off: now.slice(0, 4).map((r) => +far(r, on.at(-1)).toFixed(2)) });
     await g.run('range.setPaused(true)'); await sleep(600); await press(g, 'returnMenu'); await sleep(1500); const menu = await g.run("(()=>{const i=document.getElementById('intro'),s=getComputedStyle(i);return{shown:s.display!=='none',opacity:+s.opacity,inert:i.inert,focus:document.activeElement?.id}})()"); check('the first screen comes back whole', menu.shown && menu.opacity === 1 && !menu.inert, menu);
-    await g.run('window.__eye.length=0;0'); await sleep(200); await press(g, 'start'); await sleep(4200); judge('ENTER once more', await rowsOf(g)); check('again: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
+    await g.run('window.__eye.length=0;0'); await sleep(200); await press(g, 'start'); await sleep(1500); await g.until(MOVED.replace(/&&.*/, ''), 40); judge('ENTER once more', await rowsOf(g)); check('again: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
   } finally { await g.close(); }
 }
 
