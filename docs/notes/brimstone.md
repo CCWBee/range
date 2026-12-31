@@ -1,0 +1,61 @@
+# Brimstone: what is published, and what the game does
+
+Checked against these pages, read on 31 December 2026:
+
+- MBDA, Brimstone datasheet, 2023: https://mbdainc.com/wp-content/uploads/2025/03/2023-BRIMSTONE-datasheet.pdf
+- Wikipedia, "Brimstone (missile)": https://en.wikipedia.org/wiki/Brimstone_(missile)
+- BAE Systems, "Typhoon fitted with Brimstone missile for the first time": https://www.baesystems.com/en/article/typhoon-fitted-with-brimstone-missile-for-the-first-time
+
+Nothing here is engineering data. Where a published figure and the game differ, or no figure was found, the game's is an
+estimate or a choice and is called one.
+
+## Size and appearance
+
+| | Published | In the game (`src/brimstone.js`) |
+|---|---|---|
+| Length | 1.8 m (datasheet) | 1.80 m |
+| Body diameter | 180 mm (datasheet) | 182 mm |
+| Mass | 50 kg (datasheet) | not modelled by itself: six weigh what the four bombs did |
+| Body colour | dark grey (datasheet pictures) | a lighter grey-green, a choice |
+| Nose | a clear dome over the seeker (datasheet pictures) | dark and opaque, a choice |
+| Yellow band | about a third of the way back (datasheet side view, by eye) | about a sixth of the way back, a choice |
+| Tail fins | four, clipped (datasheet pictures); no span found | four, 0.36 m tip to tip, an estimate |
+| Forward fins | small ones (datasheet pictures); no size found | four, drawn on the nearest level only, an estimate |
+
+## How it is carried
+
+Published: three to a launcher, on rails (Wikipedia), and the first Typhoon trial fit had one launcher of three under each
+wing, six in all (BAE Systems). The datasheet shows a faceted fairing over the launcher. Wikipedia gives up to six launchers
+and eighteen missiles for a Typhoon.
+
+In the game: two racks of three on the two stations the bombs had, the middle missile hanging below its neighbours. A rack is
+a flat beam with a few lugs and no fairing. Its shape and every dimension of it are estimates.
+
+## How it goes
+
+| | Published | In the game (`BRIMSTONE` in `src/engagement.js`) |
+|---|---|---|
+| Leaving | from a rail (Wikipedia) | falls clear for 0.4 s, then lights: the brief's choice, not the real launch |
+| Motor | solid rocket, cast double base propellant (datasheet) | 165 m/s² for 1.5 s, game figures |
+| Speed | about 450 m/s (Wikipedia) | not set: it follows from the thrust, the drag and the aircraft's speed |
+| Range | 20 km or more from a fast jet (Wikipedia) | 8.5 km, a choice |
+| Guidance | inertial, millimetric wave radar and semi-active laser; can engage several targets at once, fire and forget (datasheet) | one press, one missile, one target; no laser |
+| Warhead | tandem shaped charge (datasheet) | destroys what one bomb destroyed, the ship included |
+
+The smoke is thin and laid only while the motor burns.
+
+## Choices made in the game
+
+These are working choices, open to change.
+
+- A press takes the standing target nearest to where the aircraft is going that no missile has and that it can reach. When
+  each has one on the way, a further press sends a second to the one that needs it most.
+- A missile whose target is gone takes another that has none, once, if it can reach it.
+- The racks refill 25 s after the last has gone and a missile can fly for 45 s, so up to twelve can be in the air. The page
+  has a model for each.
+- The next target wears a bracket; a target with a missile coming wears a diamond. Neither is dropped. Behind land the diamond
+  is still drawn; out of the picture or under the readouts and caps, either mark is held clear of them in dashes. When the
+  aircraft covers the next target's mark, its name is written clear of the aircraft with a line to the mark.
+- The view that follows a missile stands about 5.5 m from it, behind, above and a little to one side. A missile this small
+  is a speck from the distance the bomb was followed at.
+- No hint asks for a press that would be refused, and the phone's hint does not name the cap while the cap reads HOLD.

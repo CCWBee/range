@@ -2,7 +2,7 @@
 
 A self-contained three.js flight demo: one Eurofighter Typhoon over Jersey at a wet dusk (Jersey
 Airport, OpenStreetMap roads, buildings, harbour, sea walls and landmarks), a short sortie (take
-off, fly the coast, gun, Paveways and IR missiles, land). Since 12 September 2026 a Westland Wyvern
+off, fly the coast, gun, Brimstones and IR missiles, land). Since 12 September 2026 a Westland Wyvern
 S.4 (sixteen RP-3 rockets, a torpedo) is the alternative aircraft, and the practice traffic is a
 MiG-15, a Tu-95 and a Mi-24 on scripted loops (`src/traffic.js`), all of which respawn. Every mesh
 is authored in Blender, textures are generated or baked, and the deliverable is one HTML file with
@@ -72,18 +72,18 @@ thesis, tokens and the primitive registry.
   lost or landed screen calls `Input.release`, which gives the pointer lock back while the sim runs on (`released`), and a click on
   the view takes no lock until the screen is answered. `tools/test_input.mjs` and `tools/test_hud.mjs` hold this on stand-ins;
   only a real mouse shows what a browser does with the lock.
-- Bombs and their targets: a bomb keeps `bomb.target`, the one under the laser's mark when it was let go, and `Engagement.steer` aims it at where that will be. `dropped` then moves the mark to the next standing target in view without a bomb (`pick`: nearest the aim among those
-  a bomb let go now would reach), so the keys, the phone's cap and the controller all come through `Effects.dropBomb`. `chosen` is what T picked and comes first; `laser.held` is a mark put on by hand, which nothing moves until its bomb has gone.
-  `prospect` is what the impact diamond shows, and on one button (`engagement.oneButton`) it is the target the next press would take. A target with a bomb on its way wears the bomb's diamond (`taken`). A bomb that has lost its target finds another once, in `steer`.
-  A mark that moved by itself follows the aim to another target a bomb would reach, once that is a degree nearer (`tend`). The laser switched on with bombs falling free gives each a target of its own (`bringIn`); anything that hands a bomb a target must then
-  move the mark on (`given`), or the next press doubles up. A level pass from above about 1,100 m has the range under the foot of the picture: `Hud.under` holds the impact diamond and the taken targets' diamonds on the lower edge, in dashes.
-  `prospect` runs ten times a second and foresees up to three falls, so what a fall asks of the ground is asked five times a second of it (`predictBombImpact`); asked at every step it took 1 to 4 ms.
+- Brimstones and their targets (`docs/specs/2026-12-31-brimstone.md`, `docs/notes/brimstone.md`): one press, one missile, one target. `Engagement.seek`, ten times a second, sets `engagement.next`, the target the next press takes (the one picked with T first,
+  else the nearest to the aircraft's way that has none coming and can be reached; when all have one, the one that needs it most), or `refused`, why there is none. A missile keeps `bomb.target`; `steer` aims it where that will be, and one whose target has gone takes another once.
+  `brimstoneStep` and `BRIMSTONE` in `src/engagement.js` are its flight, `src/brimstone.js` its model and racks. The racks refill 25 s (`STORE_RELOAD`) after the last has gone while a missile can fly for 45 s, so twelve can be in the air and `rebuild/game/bodies.js` makes that many.
+  A mark the player depends on is never dropped: `Hud.under` and `spread` hold the bracket (`next`) and the diamonds (`taken`) clear of the picture's edge and the screen's print, in dashes; a diamond is drawn through the land, and the next target's name is written
+  clear of the aircraft when its mark is behind it. No hint asks for a press that would be refused: both tiers go by `engagement.next`, and the phone's also falls silent while its cap reads HOLD.
+  The view that follows one stands close behind it (`MunitionCamera`, for a `guided` weapon).
 - The vehicles that drive are `src/convoy.js`: `WAYS` has one closed way a vehicle, by its place in `effects.targets` (the first two stay on their pads), and a place on a way is a function of its own clock alone, so `ahead` can say where one will be. A vehicle's `position` is its mesh's own vector.
   The page stands each on the ground it draws (`stand`, `drawnGround` in `rebuild/game/bodies.js`, which follows the triangles of the level in use). After any change to a way, to the ground, or to what stands on it: `node tools/test_convoy.mjs`.
 - `src/airframes.js` is the airframe table: `SPECS.typhoon` and `SPECS.wyvern` hold everything that
   differs between the two aircraft (throttle ceiling, reheat, stores, rounds, mass, wing and
   coefficients, inertia, control limits, wheel contacts, strike points, thrust, gun, store and
-  designator, the help wording). `Flight.spec` returns the entry for `flight.airframe`
+  the help wording). `Flight.spec` returns the entry for `flight.airframe`
   (a name the table does not know flies as the Typhoon) and all code reads fields of it; nothing
   compares `airframe === 'wyvern'`. A third aircraft is a new entry there, a mesh in the library and a
   line in `AIRFRAME_LEGENDS` in `src/main.js`. `tools/test_airframes.mjs` pins the figures the
@@ -170,9 +170,9 @@ no pill labels, no decorative dots, no emoji icons.
 - How it flies in the hand: `node tools/test_handling.mjs [folder]` (chained, about a minute; a folder with an earlier `control.js`, `physics.js`, `src` and `vendor` should fail). `node tools/landing_pilot.mjs FOLDER [many] [--each]` lands both aircraft
   many times with a late, unsteady hand, by tilt, mouse and controller, and says what lost each one (`--beginner`: wheels up, 300 to 470 km/h, off the line, the throttle forgotten; by dragged finger too; `--firm=2 --slow=.1`: a thumb twice as heavy and a tenth of a second later); `node tools/probe_invert.mjs FOLDER` (a full path) prints how it comes back from upside down. After a change to `followHand`, `carryOver` or `righting`, run all three.
 - The ground: `node tools/test_ground.mjs [folder]` (chained, about half a minute) slides, bounces, scrapes, runs off the runway and flies into hills; a folder with the version before it should fail most of it. `qa_fight.mjs --scenes belly,belly-grass,tip,wheels-grass` photographs it.
-- Bombs and moving targets: `node tools/test_strike.mjs [folder]` (four bombs on four targets from 18 passes in each way of flying, a target driving across, and what the mark does) and `node tools/test_convoy.mjs [folder] [--spoil way|pace|ground]` (ten minutes of every way: speed, turns, what is solid within 6 m, every wheel
+- Brimstones and moving targets: `node tools/test_strike.mjs [folder]` (six quick presses to six targets from each way of flying, a driving target, and what is refused and what is marked) and `node tools/test_convoy.mjs [folder] [--spoil way|pace|ground]` (ten minutes of every way: speed, turns, what is solid within 6 m, every wheel
   on the ground as each level draws it) are both chained; a folder with an earlier version, and each spoiling, must fail. `node tools/qa_strike.mjs --out DIR [--tier phone] [--over DIR]` (oracle) does it in the page with real keys, taps and a pretended controller, and photographs the vehicles.
-  On the one button a press marks whatever stands ahead, so a script that stages a miss must see that nothing is marked (`tools/qa_holds.mjs`). An `--over` folder must not lie in `out/`, which a job does not take with it.
+  A press takes whatever is marked, so a script that stages a miss must see that nothing is marked (`tools/qa_holds.mjs`). An `--over` folder must not lie in `out/`, which a job does not take with it.
 - The three open bays: `node tools/test_bays.mjs [folder]` (chained) and `python tools/test_bays.py [folder]` (needs OpenCV; not in the chain) read the painted ground and shore maps and fail on
   rock the map does not have. The bays' edges are in `tools/bays.json`; after changing them, delete `reef.npy` from the bake folder and bake again, or the old mask is used. Run `picture_place.py` after `picture_kit.py`:
   it takes away the plants whose ground has gone.

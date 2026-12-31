@@ -1,7 +1,7 @@
 # RANGE
 
 One Eurofighter Typhoon over Jersey at a wet dusk. A self-contained three.js flight demo: take off
-from Jersey Airport, fly the coast, gun and Paveway the practice range, chase a MiG with a
+from Jersey Airport, fly the coast, gun and Brimstone the practice range, chase a MiG with a
 Sidewinder, bring it home. One HTML file, no external assets.
 
 **Play it:** https://range.charlesbee.org on a desktop (mouse aim and keyboard); the same build is
@@ -14,17 +14,17 @@ acceleration.
 ## Controls
 
 Desktop: the aircraft flies towards the circle under the mouse, with an instructor keeping it off
-the stall. Left mouse or Space fires the gun; 2 or 3 releases a Paveway (End selects a target, L
-turns the laser on); Alt+X turns the Sidewinder seeker on and 5 launches when it locks. W and S
+the stall. Left mouse or Space fires the gun; 2 or 3 sends a Brimstone at the marked target, one
+press a target (T, 6 or End picks one to be first); Alt+X turns the Sidewinder seeker on and 5 launches when it locks. W and S
 pitch, Shift and Ctrl work the throttle, Ctrl at idle brakes on the ground, A and D roll, Q and E
 steer, G gear, B airbrake, hold U to follow the last munition, hold Z to zoom, hold C to look
 round, V chase distance, R restart, I the full list, P pause.
 
 Phone: tilt the phone like a wheel to turn (right edge down turns right); pull the top edge towards
 you to climb, push it away to descend; RECENTRE recaptures the neutral pose. The throttle quadrant
-on the left goes to MIL at the mark and into reheat above it. GUN is held, PAVEWAY designates the
-target with the laser and releases, SEEKER turns the seeker on and reads FIRE when it locks. Gear,
-brakes and the laser are automatic.
+on the left goes to MIL at the mark and into reheat above it. GUN is held, BRIMSTONE sends one at
+the marked target with each press, SEEKER turns the seeker on and reads FIRE when it locks. Gear and
+brakes are automatic.
 
 ## How it is built
 
