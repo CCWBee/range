@@ -13,8 +13,8 @@ No official figure was found beyond the load limit. The rest is second hand, and
 | Load limit | 9 g | Eurofighter technical guide, seen only as a search excerpt: <https://www.sldinfo.com/wp-content/uploads/2015/09/EF_TecGuide_2013-1.pdf> | 8.3 at the most in the check, from a lean, a straight pull or both, level or out of a dive. 8.9 in a wider sweep, at the bottom of a loop. A straight pull reached 9.6 level and 10.2 out of a dive on the live version |
 | Turn, at once | above 30 degrees a second | An enthusiast's page quoting the maker: <http://ukarmedforcescommentary.blogspot.com/p/eurofighter-typhoon.html> | 18.5 from a full lean at 200 m/s, 16 at 265, 15 at 140 |
 | Turn, kept up | above 20 degrees a second (23 in another, weaker page) | The same page; <https://grokipedia.com/page/Eurofighter_Typhoon> | 17 to 18.5 after eight seconds at 200 m/s, the speed still falling |
-| Rate of roll | none from the maker; "over 100 degrees a second" | The weaker page above | about 164 degrees a second with no bombs, 107 with four. The check allows 200 and 125; 198 was the most in the sweep |
-| The same for an F-16 | about 308 to 324 clean, about 40% less with heavy stores | Forum posts, not checked: <http://www.f-16.net/forum/viewtopic.php?t=10416>, <https://www.f-16.net/forum/viewtopic.php?f=23&t=56546> | about 40% less with four bombs |
+| Rate of roll | none from the maker; "over 100 degrees a second" | The weaker page above | about 164 degrees a second with no bombs, 107 with a full load. The check allows 200 and 125; 198 was the most in the sweep |
+| The same for an F-16 | about 308 to 324 clean, about 40% less with heavy stores | Forum posts, not checked: <http://www.f-16.net/forum/viewtopic.php?t=10416>, <https://www.f-16.net/forum/viewtopic.php?f=23&t=56546> | about 40% less with a full load |
 | How it answers | care-free handling: the computer holds the limits, a little overshoot allowed | <https://www.flightglobal.com/fixed-wing/1999/06/agile-thinking/>, read through a summarising fetch | the same: the wing's own limit and the load limit are the only things kept from the hand at height |
 | Load coming on | limited in rate | <https://janes.migavia.com/?id=97%3Atyphoon&view=article> | about 7 g a second into and out of a turn, 8.7 at the most from one full lean to the other. The live version comes off at 5.5 and on at 4, the one before it at 14 both ways |
 | Delay before it answers | 0.10 s for the best grade, in search excerpts of MIL-F-8785C, which could not be opened. A study suggested 0.15: <https://ntrs.nasa.gov/citations/19870007416> | not confirmed at the source | see below |
@@ -25,7 +25,7 @@ word on the pitch, whatever it was asked for. A mouse and a key keep the airfram
 
 ## What a lean gives
 
-From 200 m/s with full dry power and four bombs, ten seconds of lean and nothing else.
+From 200 m/s with full dry power and a full load, ten seconds of lean and nothing else.
 
 | | before | live | now |
 |---|---|---|---|
@@ -93,7 +93,7 @@ and reads up to 12 m less, and 94 m less for the longest pull.
 
 ## Where the time goes
 
-A lean of 20 degrees made in one step, at 200 m/s with four bombs. A real hand takes a tenth to a fifth of a second to make it, which comes on top.
+A lean of 20 degrees made in one step, at 200 m/s with a full load. A real hand takes a tenth to a fifth of a second to make it, which comes on top.
 
 | Part | live | now |
 |---|---|---|
