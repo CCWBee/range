@@ -506,7 +506,8 @@ async function hands(tier) {
       // The sensors answer a sample of the run's own, so that the tilt flies.
       await g.run('range.touch.simulate(0,-50);true'); await g.run(ALOFT); await fly(.3);
       await drag();
-      const LOW = '(()=>{const f=range.flight;f.attitude.identity();f.position.set(-1000,70,2000);f.velocity.set(0,-6,-75);f.gear=false;f.gearPosition=0;f.throttle=.4;f.airborneTime=30;return true})()';
+      // On the way in: low and slow a kilometre beside the runway used to bring the wheels down too, and is a pass now.
+      const LOW = '(()=>{const f=range.flight;f.attitude.identity();f.position.set(11,70,1200);f.velocity.set(0,-6,-75);f.gear=false;f.gearPosition=0;f.throttle=.4;f.airborneTime=30;return true})()';
       await g.run(LOW); await fly(.3);
       say('low, slow and coming down under the tilt, the wheels come down by themselves', (await state()).gear === true);
       await g.run(ALOFT); await fly(.3); await press('down'); await press('down'); await drag();

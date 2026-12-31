@@ -150,11 +150,20 @@ check('whoever lost the last landing is told of the wheels and the last kilometr
     const final = (y, gear = true, lever = .5) => { const f = homeward(); f.throttle = lever; f.gear = gear; f.gearPosition = gear ? 1 : 0; f.position.set(11, y, 600); f.velocity.set(0, -5, -82); f.ias = 82; return f; };
     const lost = (t, f, reason) => { t.markLanding(f); f.crashed = true; f.crashReason = reason; f.velocity.set(0, 0, 0); t.markLanding(f); };
     const t = layer(); expect(said(t, homeward()) === '', `flown before, nothing is said on the way in: ${said(t, homeward())}`);
-    lost(t, final(40), 'impact'); expect(/^Slow to 335 km\/h for the gear/.test(said(t, homeward())), `after a lost landing: ${said(t, homeward())}`);
+    lost(t, final(40), 'impact'); expect(/^Throttle back and line up with the runway/.test(said(t, homeward())), `after a lost landing: ${said(t, homeward())}`);
     expect(/Throttle back/.test(said(t, final(120))) && /Throttle back/.test(said(t, final(30))) && /Level the phone/.test(said(t, final(120, true, 0))), 'the last kilometre is spoken'); expect(kept['range.missed'] === '1', 'it is remembered');
     const down = final(1.6); down.onGround = down.landed = true; t.markLanding(down); expect(said(t, homeward()) === '' && !kept['range.missed'], 'until one ends well');
-    lost(t, homeward(), 'airframe'); expect(said(t, homeward()) === '', 'an aircraft lost elsewhere is no landing'); lost(t, final(2, false), 'gear'); expect(said(t, homeward()) !== '', 'one put down with its wheels up is');
+    lost(t, homeward(), 'airframe'); expect(said(t, homeward()) === '', 'an aircraft lost elsewhere is no landing'); 
+    // The wheels come down by themselves now, and a slide on the belly is a landing: only a lost last leg is remembered.
+    const slid = final(1.6, false); slid.onGround = slid.landed = true; t.markLanding(slid); expect(said(t, homeward()) === '', 'one slid in on its belly is a landing');
   } finally { if (saved) Object.defineProperty(globalThis, 'localStorage', saved); else delete globalThis.localStorage; }
+});
+
+// Wheels up at first, 300 to 470 km/h, off the line, late and heavy with the hand and the throttle closed when it is remembered.
+check('a beginner arriving hot is down and stopped nine times in ten, by tilt, drag, mouse and controller', (expect) => {
+  const out = {};
+  for (const airframe of ['typhoon', 'wyvern']) for (const hand of ['tilt', 'drag', 'mouse', 'stick']) { const { landed, ends } = tally(game, { airframe, beginner: true, mouse: hand === 'mouse', drag: hand === 'drag', stick: hand === 'stick' }, 30); out[`${airframe} ${hand}`] = ends; expect(landed >= .9, shown({ airframe, hand, landed: r1(landed * 100), ends })); }
+  return out;
 });
 
 const LANDINGS = 60;
@@ -163,10 +172,12 @@ check('a person lands it by tilt nine times in ten, and by mouse as well', (expe
   for (const airframe of ['typhoon', 'wyvern']) for (const mouse of [false, true]) { const { landed, ends } = tally(game, { airframe, mouse }, LANDINGS); out[`${airframe} ${mouse ? 'mouse' : 'tilt'}`] = ends; expect(landed >= .9, shown({ airframe, mouse, landed: r1(landed * 100), ends })); }
   return out;
 });
-check('flown into the runway nose down, banked or with the wheels up it is still lost, and a go-around wins at once', (expect) => {
+// A bank of forty degrees near the ground and a landing with the wheels up were both lost while any touch but the wheels' ended it. Now the tip
+// scrapes and the belly slides, and both are landings; what is still lost is a dive into the runway.
+check('flown into the runway nose down it is still lost, banked or with the wheels up it slides, and a go-around wins at once', (expect) => {
   const out = {};
   for (const airframe of ['typhoon', 'wyvern']) for (const mouse of [false, true]) {
-    const near = (f) => f.position.y < 40 && f.position.z < -300, tried = (name, spoil) => { const ends = [1, 2, 3, 4, 5].map((seed) => land(game, { airframe, mouse, seed, spoil }).end); out[`${airframe} ${mouse ? 'mouse' : 'tilt'} ${name}`] = ends.join(' '); expect(!ends.includes('LANDED') && !ends.includes('still flying'), shown({ airframe, mouse, name, ends })); };
+    const near = (f) => f.position.y < 40 && f.position.z < -300, tried = (name, spoil) => { const ends = [1, 2, 3, 4, 5].map((seed) => land(game, { airframe, mouse, seed, spoil }).end); out[`${airframe} ${mouse ? 'mouse' : 'tilt'} ${name}`] = ends.join(' '); const landed = ends.filter((e) => e === 'LANDED').length; expect(name === 'nose down' ? !landed && !ends.includes('still flying') : landed >= 4, shown({ airframe, mouse, name, ends })); };
     tried('nose down', (f, d) => (near(f) ? { ...d, pull: -22, climb: -30 } : d)); tried('wheels up', (f, d) => ({ ...d, gear: false })); if (!mouse) tried('banked', (f, d) => (near(f) && f.position.y < 22 ? { ...d, roll: 40 } : d));
   }
   // From the flare, with the help at its fullest: power and a pull. The help is gone within half a second, it never touches, and climbs
@@ -197,6 +208,41 @@ check('level with power on is level, over the runway with the wheels down too', 
   let most = 0;
   for (const airframe of ['typhoon', 'wyvern']) for (const height of [60, 120, 200]) for (const power of [.35, .5, .7]) { let low = height; const f = comeIn({ airframe, out: 3500, height, lever: power, seconds: 45 }, () => [0, power], (g) => { low = Math.min(low, g.position.y); }); most = Math.max(most, height - low); expect(!f.crashed && !f.landed && height - low < 15, shown({ airframe, height, power, low: r1(low), end: f.crashReason })); }
   return { mostLost: r1(most) };
+});
+// Faster than the wheels are for, level, the lever set once for the speed or moved to keep it. The wheels came down for it, and their drag and
+// the help on the way in then took it down or slowed it by a third.
+check('a level pass over the runway is left to the player, by every hand', (expect) => {
+  const out = {};
+  for (const [airframe, cases] of [['typhoon', [[.2, 505], [0, 350], [0, 440]]], ['wyvern', [[.3, 317], [.4, 365], [0, 330]]]]) for (const [lever, kmh] of cases) for (const height of [60, 100]) for (const hand of ['tilt', 'mouse', 'stick']) for (const from of [0, 90]) {
+    const V = kmh / 3.6, f = airborne({ airframe, speed: V, height: height + from, power: lever || .2 }), ins = new Instructor(), layer = phoneLayer(game, f.throttle), stick = new game.StickFlight(), aim = { active: true, direction: V3(0, 0, -1) }; f.position.x = 11; f.position.z = 7000; f.airborneTime = 60; f.ias = V;
+    let low = Infinity, slow = Infinity, wheels = 0, set = f.throttle;
+    for (let t = 0; t < 110 && !f.crashed && f.position.z > -2200; t += dt) {
+      // The hand holds a height, and where the lever is not left alone the speed.
+      const rate = Math.max(-5, Math.min(5, (height - f.position.y) * .15)), climb = Math.asin(rate / V) / DEG, off = climb - pathOf(f); if (!lever) set = Math.max(.05, Math.min(.6, .18 + (airframe === 'wyvern' ? .12 : 0) + (V - f.ias) * .02));
+      f.setThrottle(set); let keys = {}; aim.active = true;
+      if (hand === 'tilt') { layer.hold(0, Math.max(-9, Math.min(9, climb * 1.6 + off * 1.5))); layer.throttle = set; layer.steer(dt, f); aim.direction = layer.input.worldAim; keys = layer.commands(f); }
+      else if (hand === 'mouse') aim.direction = V3(0, Math.sin(climb * DEG), -Math.cos(climb * DEG));
+      else { stick.pitch = Math.abs(off) < .5 ? 0 : Math.max(-.5, Math.min(.5, off / 8)); aim.direction = stick.steer(dt, f, ins.stallLatched); aim.active = !!aim.direction; keys = stick.commands(f); }
+      f.step(dt, ins.update(dt, f, aim, keys)); game.autoGear(f); if (f.gear) wheels += dt; if (f.position.z < 3000) { low = Math.min(low, f.position.y); slow = Math.min(slow, f.ias); }
+    }
+    expect(!f.crashed && low > height - 12 && slow > .85 * V && wheels < 6, shown({ airframe, hand, lever, kmh, height, from, wheels: r1(wheels), low: r1(low), slowest: Math.round(slow * 3.6), end: f.crashReason })); out[`${airframe} ${hand}`] = Math.max(out[`${airframe} ${hand}`] ?? 0, r1(wheels));
+  }
+  return { mostWheels: out };
+});
+// A touch counts as a landing at once, after which an aim above the horizon keeps it down. With the power on it means going again.
+check('after a touch, full power and a pull take it off again as quickly as on a take-off', (expect) => {
+  const out = {}, away = (airframe, hand, landing) => {
+    const f = airborne({ airframe, speed: airframe === 'wyvern' ? 62 : 78, power: 0 }), ins = new Instructor(), layer = phoneLayer(game, 0), aim = { active: true, direction: V3(0, 0, -1) }, stand = game.restPose(f.spec).height; let touched = null;
+    f.position.set(11, stand + .5, -650); f.velocity.y = -1.5; f.attitude.setFromEuler(new THREE.Euler(.09, 0, 0, 'YXZ')); f.gear = true; f.gearPosition = 1; f.airborneTime = landing ? 60 : 5; f.ias = -f.velocity.z;
+    for (let t = 0; t < 40 && !f.crashed; t += dt) {
+      const going = touched !== null; let keys = { throttle: going ? 1 : 0 };
+      if (hand === 'tilt') { layer.hold(0, going ? 16 : 2); layer.throttle = going ? f.spec.throttleMax : 0; layer.steer(dt, f); aim.direction = layer.input.worldAim; keys = layer.commands(f); } else { const c = (going ? 15 : -1) * DEG; aim.direction = V3(0, Math.sin(c), -Math.cos(c)); }
+      f.step(dt, ins.update(dt, f, aim, keys)); game.autoGear(f); if (f.onGround) touched ??= t; if (touched !== null && f.position.y > stand + 5) return t - touched;
+    }
+    return Infinity;
+  };
+  for (const airframe of ['typhoon', 'wyvern']) for (const hand of ['tilt', 'mouse']) { const again = away(airframe, hand, true), first = away(airframe, hand, false); expect(again < first + 2, shown({ airframe, hand, again: r1(again), first: r1(first) })); out[`${airframe} ${hand}`] = [r1(again), r1(first)]; }
+  return out;
 });
 check('a gentle go-around wins as well: a small pull with some power on, and the wheels come up', (expect) => {
   let most = 0, wheels = 0;

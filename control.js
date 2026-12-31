@@ -53,6 +53,45 @@ export const RUNWAY = { x: AIRPORT.centre[0], south: Math.max(...AIRPORT.runway.
 // The help on an approach aims this far past the near end, down a path this steep.
 const TOUCH_AT = 140, GLIDE = 3.2 * DEG;
 
+// Passing by: faster than the wheels are for and going no lower, with the throttle not shut. One begun may slow a little. With the wheels
+// already down it takes the power to keep it up, and close to the ground it is a landing.
+export function passing(flight) {
+  const { position: p, velocity: v } = flight, over = Math.hypot(v.x, v.z), limit = flight.spec.gearSpeed / 3.6;
+  if (over < .85 * limit || flight.trend < -.015 * over || flight.throttle < .02) return false;
+  // Above the ground, or above the runway where the ground before it is lower.
+  const height = p.y - Math.max(0, groundHeight(p.x, p.z)), begun = (flight.gear || flight.by > .3) && height > 30;
+  if (over < limit && !begun) return false;
+  // Seconds from the ground, it is coming down whatever it did before.
+  return height + 7 * v.y > 0 && (!flight.gear || (flight.slopeToSpare(over) > -.04 && height > 30));
+}
+
+// Coming in to land, whoever flies and however fast: near the runway or over it, low, roughly lined up, going no more than level, and
+// not passing by at speed.
+export function arriving(flight, past = 1300) {
+  const { position: p, velocity: v } = flight, over = Math.hypot(v.x, v.z), south = v.z < 0;
+  const before = south ? p.z - RUNWAY.south : RUNWAY.north - p.z, wide = Math.abs(p.x - RUNWAY.x), limit = flight.spec.gearSpeed / 3.6;
+  if (v.y > 2 || before > 4500 || before < -past || wide > 100 + .3 * Math.max(0, before) || Math.abs(v.x) > .5 * over) return false;
+  if (over > 1.6 * limit || (flight.gear ? over > limit && v.y > -1 && flight.throttle > .75 * flight.spec.throttleMax : flight.by > .3)) return false;
+  return p.y - groundHeight(p.x, p.z) < 330;
+}
+
+// Wheels down, or held up by the hand on the way in, for a landing on the belly.
+export const landing = (flight) => flight.gear || flight.gearByHand;
+
+// The sink of a flare at a height, in m/s: down to a gentle one at the wheels, and quicker for an aircraft that is well over its landing speed.
+export const landingSink = (flight, V, height) => { const hot = smoothstep(V / flight.stallSpeed, 1.4, 1.9); return lerp(.6, 1.6, hot) + lerp(.16, .24, hot) * Math.max(0, height); };
+
+// The steepest way down, as an angle, that near the runway is still a landing from this height: short of it the aircraft is kept above the
+// ground it has to cross. A fast one comes down quicker, or the runway would be gone before it touched. Null where there is no such limit.
+export function gentlest(flight, V) {
+  const p = flight.position, before = flight.velocity.z < 0 ? p.z - RUNWAY.south : RUNWAY.north - p.z;
+  if (!landing(flight) || before > 2500 || !arriving(flight, 2800)) return null;
+  // Off the far end the ground falls away, and the height is above that.
+  const height = p.y - restPose(flight.spec).height - (before < RUNWAY.north - RUNWAY.south ? Math.min(0, groundHeight(p.x, p.z)) : 0); if (height > 150) return null;
+  const sink = lerp(1.1, 2, smoothstep(V / flight.stallSpeed, 1.3, 1.8)) + .17 * Math.max(0, height) + .012 * Math.max(0, before), way = Math.asin(clamp(sink / Math.max(V, 40), 0, .5));
+  return -(before > 60 ? Math.min(way, Math.max(-.07, 1.3 * Math.atan2(height - 3, before))) : way);
+}
+
 export class Instructor {
   constructor() {
     this.mode = 'assist';
@@ -104,6 +143,8 @@ export class Instructor {
     ask.bank = (1 - this.stalling) * most * Math.tanh(6 * hand.azimuth / most);
     ask.climb = hand.climb * (hand.climb > 0 ? 1 - .5 * turning : 1);
     this.flyApproach(dt, flight, hand, vhat, V);
+    // An unsteady hand cannot fly it into the ground near the runway; a firm push still can.
+    const floor = gentlest(flight, V); if (floor !== null) ask.climb = lerp(Math.max(ask.climb, floor), ask.climb, smoothstep(-hand.lift, .68, .8));
     // The pitch: towards the climb asked for by whichever side of the aircraft is up, and what holds the height in a bank.
     const off = ask.climb - gamma, gain = 1.2 + .8 * known * smoothstep(quickness, 1.15, 2) * (1 + (1 - flight.gearPosition) * 2 * smoothstep(Math.abs(off), .08, .3));
     // A climb is eased and not thrown away. On its back and still climbing steeply, the horizon is nearest the way the nose is going
@@ -120,6 +161,14 @@ export class Instructor {
     ask.q = lerp(rise + turn - 1.2 * bend * this.descent, pull * lerp(.5 + .5 * hand.strain, 1, smoothstep(-gamma, .1, .5)), haul * rightWayUp);
   }
 
+  // Brings a fast arrival down for every hand: the airbrake while it is well over its landing speed with the lever well back, and once it
+  // has touched with the lever shut the airbrake and the wheel brakes, through any bounce. Opening the throttle gives it all back.
+  slow(flight, V) {
+    const p = flight.position, height = p.y - restPose(flight.spec).height, down = flight.landed && flight.throttle < .02, ask = this.ask;
+    ask.brake = down && flight.onGround;
+    ask.slow = down ? flight.onGround || height < 25 : !flight.onGround && landing(flight) && flight.throttle < .35 && height < 250 && V > 1.4 * flight.stallSpeed && arriving(flight);
+  }
+
   // The last kilometres, for a phone: with the wheels down, the runway ahead and the hand nearly level, the instructor lines up and
   // keeps the speed from falling too low. With the lever back, or the hand asking for down, it comes down to the near end and flares;
   // with power on and the hand level it stays level. Any larger movement of the hand, a pull with power on, or full power, takes it back at once.
@@ -129,11 +178,13 @@ export class Instructor {
     const track = south ? Math.atan2(vhat.x, -vhat.z) : Math.atan2(-vhat.x, vhat.z), wide = Math.abs(across);
     const height = p.y - restPose(spec).height;
     let help = 0; ask.power = 0;
-    ask.airbrake = flight.onGround && flight.landed && flight.throttle < .02;
-    if (!flight.onGround && flight.gearPosition > .9 && flight.airborneTime > 12) {
-      help = (1 - smoothstep(before, 5500, 7000)) * smoothstep(before, -1000, -800) * (1 - smoothstep(height, 380, 480))
+    ask.airbrake = false;
+    if (!flight.onGround && landing(flight) && (flight.airborneTime > 12 || flight.landed) && !(flight.by > .5)) {
+      // Over the runway with the lever shut it is landing, and a small pull is an unsteady hand.
+      const shut = flight.throttle < .02 && before < 100 && height < 40;
+      help = (1 - smoothstep(before, 5500, 7000)) * smoothstep(before, ...(shut ? [-1800, -1600] : [-1000, -800])) * (1 - smoothstep(height, 380, 480))
         * (1 - smoothstep(Math.abs(track), 35 * DEG, 50 * DEG)) * (1 - smoothstep(wide, 60 + .2 * Math.max(0, before), 100 + .3 * Math.max(0, before)))
-        * (1 - smoothstep(Math.abs(hand.lean), .3, .5)) * (1 - smoothstep(hand.lift, hand.lift > 0 ? .2 : 0, .4)) * (1 - smoothstep(-hand.lift, .25, .45))
+        * (1 - smoothstep(Math.abs(hand.lean), .3, .5)) * (1 - smoothstep(hand.lift, ...(shut ? [.45, .65] : [hand.lift > 0 ? .2 : 0, .4]))) * (1 - smoothstep(-hand.lift, .25, .45))
         * (1 - smoothstep(flight.throttle / spec.throttleMax, .75, .9));
     }
     // Slow, the engine is run up until the wheels are nearly down, whatever else: it is what an approach with the lever closed lacks.
@@ -142,7 +193,9 @@ export class Instructor {
     if (this.stallLatched) help = 0;
     // A lever too far back to stay level means coming down, and so does a push. Once begun it goes on until there is power enough
     // to climb away on, or a little of it and a pull: an unsteady hand on a lever that is only just enough would else begin and end it all the way in.
-    const spare = flight.slopeToSpare(), weak = 1 - smoothstep(spare, -.025, -.012);
+    // Above the wheels' own speed a lever that is not shut may yet be a pass: it slows first, and the hand says whether it comes down.
+    const quick = flight.throttle < .02 ? 0 : smoothstep(V * 3.6 / spec.gearSpeed, .92, 1);
+    const spare = flight.slopeToSpare(), weak = (1 - smoothstep(spare, -.025, -.012)) * (1 - quick);
     const begun = this.descent > .5 ? 1 - Math.max(smoothstep(spare, .05, .08), smoothstep(hand.lift, .03, .08) * smoothstep(spare, 0, .04)) : 0;
     const down = help * Math.max(weak, smoothstep(-hand.lift, .02, .05), begun);
     this.approach += clamp(help - this.approach, -8 * dt, dt);
@@ -152,7 +205,7 @@ export class Instructor {
     const off = -Math.atan2(across, Math.max(350, .35 * togo)) - track, bank = clamp(2.2 * off, -30 * DEG, 30 * DEG);
     const slope = Math.atan2(height, togo), path = clamp(GLIDE - 2 * slope, -8 * DEG, lerp(-2, 3, smoothstep(before, 0, 400)) * DEG);
     // The flare: the sink allowed at a height, down to a gentle one at the wheels.
-    const flare = -Math.asin(clamp((.6 + .16 * Math.max(0, height)) / V, 0, .5));
+    const flare = -Math.asin(clamp(landingSink(flight, V, height) / V, 0, .5));
     const most = lerp(30, 5, low) * DEG;
     ask.bank = lerp(ask.bank, clamp(bank + .2 * ask.bank, -most, most), this.approach);
     ask.airbrake = this.descent > .5 && flight.throttle < .02 && height < 12 && before < 0;
@@ -163,11 +216,19 @@ export class Instructor {
   // aircraft floats until the runway is gone. It sinks as gently as in a flare. An aim above that, or any power, holds it off, and one that
   // comes down faster is pulled out as before.
   settle(flight, t, V, vhat) {
-    if (flight.gearPosition < .9 || flight.throttle > .02 || flight.airborneTime < 12) return;
-    const p = flight.position, height = p.y - restPose(flight.spec).height;
+    if (!landing(flight) || (flight.airborneTime < 12 && !flight.landed)) return;
+    const p = flight.position, height = p.y - restPose(flight.spec).height; this.soften(flight, t, V);
+    if (flight.throttle > .02) return;
     if (height > 16 || p.z > RUNWAY.south + 60 || p.z < RUNWAY.north || Math.abs(p.x - RUNWAY.x) > 40) return;
-    const above = Math.asin(clamp(t.y, -1, 1)), sink = -Math.asin(clamp((.6 + .16 * Math.max(0, height)) / V, 0, .5)); if (above <= sink) return;
+    const above = Math.asin(clamp(t.y, -1, 1)), sink = -Math.asin(clamp(landingSink(flight, V, height) / V, 0, .5)); if (above <= sink) return;
     const share = (1 - smoothstep(height, 11, 16)) * (1 - smoothstep(above, 2.5 * DEG, 5 * DEG)) * smoothstep(Math.asin(clamp(vhat.y, -1, 1)) - sink, -1.5 * DEG, 0), flat = Math.max(Math.hypot(t.x, t.z), 1e-6), to = lerp(above, sink, share);
+    t.set(t.x / flat * Math.cos(to), Math.sin(to), t.z / flat * Math.cos(to));
+  }
+
+  // Near the runway an aim a little too steep to land on is flown no steeper than a flare. One well below that is meant, and is flown.
+  soften(flight, t, V) {
+    const below = Math.asin(clamp(t.y, -1, 1)), least = gentlest(flight, V); if (least === null || below >= least) return;
+    const to = lerp(least, below, smoothstep(least - below, 9 * DEG, 14 * DEG)), flat = Math.max(Math.hypot(t.x, t.z), 1e-6);
     t.set(t.x / flat * Math.cos(to), Math.sin(to), t.z / flat * Math.cos(to));
   }
 
@@ -348,7 +409,8 @@ export class Instructor {
     // rate-limited action at Vr, and after touchdown the nose is lowered at the same rate.
     const Vr = 1.12 * vs;
     let groundPitch = 0;
-    const cursorUp = active && ey > 0.02 && !flight.landed;
+    // After a landing an aim left above the horizon keeps it down, unless there is the power on to go again.
+    const cursorUp = active && ey > 0.02 && (!flight.landed || flight.throttle > .6 * spec.throttleMax);
     if (ias >= Vr && (cursorUp || k.pitch > 0)) {
       groundPitch = Math.min(clamp(Math.max(8 * ey, 0.7 * k.pitch), 0, 0.7), 0.12 / pull);
     } else if (flight.legs[1].contact && !flight.legs[0].contact && k.pitch <= 0) {
@@ -356,7 +418,7 @@ export class Instructor {
         // Mains down, tail up: hold it nearly level while the wing could still fly, so the aircraft
         // does not bounce back into the air as the tail drops, then let the tail down gently.
         const attitude = Math.asin(clamp(forward.y, -1, 1));
-        const rate = clamp(2 * ((ias > 0.9 * vs ? 0.03 : restPose(spec).pitch) - attitude), -0.12, 0.12);
+        const rate = clamp(2 * ((ias > 0.9 * vs ? lerp(.03, -.03, smoothstep(ias / vs, 1.15, 1.4)) : restPose(spec).pitch) - attitude), -0.12, 0.12);
         groundPitch = rate >= 0 ? rate / pull : rate / push;
       } else groundPitch = -0.12 / push;
     }
@@ -376,7 +438,7 @@ export class Instructor {
         yaw: groundCmd.yaw + (flightCmd.yaw - groundCmd.yaw) * b,
       };
     }
-    cmd.throttle = k.throttle; cmd.brake = k.brake; cmd.airbrake = k.airbrake || (!!hand && this.ask.airbrake); cmd.power = hand ? this.ask.power : 0;
+    cmd.throttle = k.throttle; cmd.brake = k.brake; this.slow(flight, V); cmd.brake ||= this.ask.brake; cmd.airbrake = k.airbrake || this.ask.slow || (!!hand && this.ask.airbrake); cmd.power = hand ? this.ask.power : 0;
 
     state.regime = flight.onGround ? 'ground' : latched ? 'stall' : !active ? 'level'
       : w > 0.5 ? 'large' : pushCone ? 'push' : 'small';

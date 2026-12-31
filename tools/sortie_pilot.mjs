@@ -52,7 +52,7 @@ export class Pilot {
     const line = (s) => new THREE.Vector3(RUNWAY, s.p.y, s.p.z - 900).sub(s.p);
     await this.until((s) => s.ias > 74, line, 'the take-off roll', { power: 1.12, low: true }); const climb = (s) => up(line(s), 11);
     await this.until((s) => !s.ground && s.agl > 45, climb, 'the take-off', { power: 1.12, low: true }); await this.c.picture('climb');
-    if (!this.phone) await this.c.press('gear'); s = await this.until((s) => !s.gear && s.agl > 250, climb, 'the gear up', { power: 1.12, low: true }); this.check('it takes off and the gear comes up', !s.gear, { speed: s.speed });
+    s = await this.until((s) => !s.gear && s.agl > 250, climb, 'the gear up', { power: 1.12, low: true }); this.check('it takes off and the gear comes up', !s.gear, { speed: s.speed });
   }
 
   // Out to `far` from a point, then round to face it, at a height above it.

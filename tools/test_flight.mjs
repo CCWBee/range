@@ -87,13 +87,18 @@ function approach(vy, gear = true) {
   assert(land.landed && !land.crashed && touchdown, `A gentle geared touchdown on runway must survive (${land.crashReason})`);
   simulate(land, 40, { brake: true, throttle: -1 });
   assert(land.velocity.length() < 1 && land.stopped, 'Wheel brakes must stop the aircraft');
-  const hard = approach(-7);
+  // Seven metres a second and any touch with the wheels up used to end it. A touch is judged by how hard it is now: the wheels
+  // take seven and not fourteen, and the belly slides.
+  const firm = approach(-7);
+  simulate(firm, 4, { brake: true });
+  assert(!firm.crashed && firm.landed, `A 7 m/s touchdown is firm and no more, got ${firm.crashReason}`);
+  const hard = approach(-14);
   simulate(hard, 4, { brake: true });
-  assert(hard.crashed && hard.crashReason === 'impact', `A 7 m/s touchdown must crash with impact, got ${hard.crashReason}`);
+  assert(hard.crashed && hard.crashReason === 'impact', `A 14 m/s touchdown must crash with impact, got ${hard.crashReason}`);
   const noGear = approach(-2, false);
-  simulate(noGear, 4, { brake: true });
-  assert(noGear.crashed && noGear.crashReason === 'gear', `Gear-up touchdown must crash with gear, got ${noGear.crashReason}`);
-  pass('touchdown and braking', { touchdownVy: round(touchdown.vy, 2), touchdownSpeed: round(touchdown.speed, 1), stopRun: round(touchdown.z - land.position.z, 0), hard: hard.crashReason, noGear: noGear.crashReason });
+  simulate(noGear, 40, { brake: true, throttle: -1 });
+  assert(!noGear.crashed && noGear.landed && noGear.gearPosition === 0 && noGear.velocity.length() < 1, `A gentle touchdown with the wheels up slides and stops, got ${noGear.crashReason} at ${noGear.velocity.length()}`);
+  pass('touchdown and braking', { touchdownVy: round(touchdown.vy, 2), touchdownSpeed: round(touchdown.speed, 1), stopRun: round(touchdown.z - land.position.z, 0), hard: hard.crashReason, noGear: round(noGear.position.z, 0) });
 }
 
 // --- 4. Hard landing rejection (original) -------------------------------------------------
@@ -497,6 +502,7 @@ console.log('ALL PASS');
   pass('gear follows this step\'s contact', {});
 }
 
+await import('./test_ground.mjs');
 await import('./test_engagement.mjs');
 await import('./test_stage.mjs');
 await import('./test_touch.mjs');

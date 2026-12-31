@@ -16,7 +16,8 @@ const SCENES = {
   gun: { gun: true }, launch: { launch: true }, missile: { kill: 0, follow: [.4, 1.2, 2.2] },
   'kill-mig': { kill: 0, hold: true }, 'kill-bear': { kill: 1, hp: 10, hold: true }, 'kill-hind': { kill: 2, hold: true }, 'hurt-bear': { hurt: 1, off: [-60, 12, 70] },
   paveway: { bomb: 'pad', follow: [1.5, 5], hold: true }, 'bomb-ship': { bomb: 'ship', hold: true }, 'bomb-sea': { burst: 'sea', off: [-70, 14, 60] }, 'bomb-land': { burst: 'land', off: [-60, 12, 50] },
-  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: [-900, 160, -2900] }, 'crash-sea': { crash: [3400, 60, -3500] }, takeoff: { ramp: true }, relit: { kill: 0, relight: true, hold: true },
+  'strike-land': { kill: 2, down: 50, hold: true }, 'strike-sea': { kill: 2, down: 50, elapsed: 62, hold: true }, burnt: { burnt: true, off: [17, 6, 13] }, crash: { crash: [-900, 160, -2900] }, 'crash-sea': { crash: [3400, 60, -3500] }, takeoff: { ramp: true },
+  belly: { slide: [11.3, false, 0], off: [-13, 3.2, 11] }, 'belly-grass': { slide: [150, false, 0], off: [-13, 3.2, 11] }, tip: { slide: [11.3, true, 26], off: [11, 2.6, 13] }, 'wheels-grass': { slide: [150, true, 0], off: [-13, 3.2, 11] },  relit: { kill: 0, relight: true, hold: true },
 };
 const HELPERS = `
 var r = range, f = r.flight, V = r.camera.position.constructor, F = r.view.fight;
@@ -37,6 +38,8 @@ window.__arm = (s) => {
   if (s.burst) { const p = s.burst === 'sea' ? new V(3400, -82.6, -4300) : new V(-1000, 0, -4120); place(p.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => p.clone().add(new V(0, 12, 0)), s.off); __step(90); window.__fire = () => { r.detonate('paveway', p.clone()); return true; }; return {}; }
   if (s.burnt) { window.__target = pad; place(pad.position.clone().add(new V(1500, 700, 1500)), new V(0, 0, -1), 200); beside(() => pad.position.clone().add(new V(0, 3, 0)), s.off); __step(60); r.detonate('paveway', pad.position.clone()); return {}; }
   if (s.crash) { place(new V(...s.crash), new V(0, -.3, -1).normalize(), 250); beside(() => f.position.clone(), [-34, 14, 30]); return {}; }
+  // An arrival on the runway or the grass beside it, a moment before it touches.
+  if (s.slide) { const [x, gear, bank] = s.slide; place(new V(x, bank ? 3.1 : gear ? 1.9 : 1.2, -700), new V(0, 0, -1), 72); f.velocity.y = -2.5; f.attitude.setFromEuler(new r.camera.rotation.constructor(.06, 0, -bank * Math.PI / 180, 'YXZ')); f.gear = gear; f.gearPosition = gear ? 1 : 0; f.onGround = f.grounded = f.landed = false; f.airborneTime = 60; f.throttle = f.spool = 0; if (r.touch) r.touch.throttle = 0; f.legs.forEach((l) => { l.contact = false; }); r.input.worldAim = null; beside(() => f.position.clone(), s.off); return {}; }
   if (s.ramp) return {};
   if (s.bomb) { const t = window.__target = s.bomb === 'ship' ? ship : pad; place(t.position.clone().add(new V(-1500, 700, 300)), new V(1, 0, -.2).normalize(), 190); __step(20); Object.assign(E.laser, { active: true, target: t }); E.laser.point.copy(t.position).add(new V(0, 1, 0)); if (!s.idle) release('bomb', r.dropBomb); }
   else {
@@ -80,6 +83,9 @@ for (const [name, s] of Object.entries(SCENES)) {
       if (s.burst) await g.run('__fire()'); let at = 0; for (const t of s.burst ? [.05, .2, .5, 1, 2, 3.5, 5] : [1, 6, 15, 30]) { await snap(t, `__step(${Math.round((t - at) * 60)})`, true); at = t; if (t === 1 || t === 6) await time(`${name} ${t}s`); }
     } else if (s.crash) {
       const t = await g.run('(()=>{let n=0;while(!f.crashed&&n++<900){f.velocity.y=Math.min(f.velocity.y,-70);__step();}return n})()'); if (t >= 900) fail(name, 'it never crashed'); for (const k of [2, 14, 30, 60, 120, 240]) await snap(k, `(()=>{for(let i=0;i<${k};i++){__watch();r.tick(performance.now())}})()`);
+    } else if (s.slide) {
+      let at = 0; for (const k of [20, 50, 100, 200, 420]) { await snap(k, `__step(${k - at})`); at = k; const v = await g.run('({crashed:f.crashReason,sparks:F.sparks.length,turf:F.smoke.live.filter(q=>q.p.fall===5).length,ground:f.onGround,gear:f.gearPosition,speed:f.velocity.length()})'); frames.push(v); console.log(name, k, JSON.stringify(v)); const [x, wheels] = s.slide;
+        if (v.crashed) fail(name, v.crashed); if (k === 50 && !(x > 100 ? v.turf : wheels ? true : v.sparks)) fail(name, 'nothing comes off the ground'); if (!wheels && v.gear) fail(name, 'the wheels came through the belly'); }
     } else if (s.ramp) { await snap('a', '__step(20)'); await time(name); } else {
       let flown = 0; for (const t of s.follow || []) { const v = await snap('fly' + t, `__step(${Math.round((t - flown) * 60)})`); flown = t; if (!v.following) fail(name, 'the weapon camera does not follow'); if (v.cuts > 6) fail(name, `the picture started afresh ${v.cuts} times`); if (!(s.bomb ? v.bombs : v.missiles)) fail(name, 'the weapon is not drawn'); if (s.kill != null) await time(`${name} in flight ${t}s`); }
       if (s.hold) {

@@ -22,9 +22,8 @@ const setHidden = (el, hidden) => { if (el.hidden !== hidden) el.hidden = hidden
 
 const CRASH_REASONS = {
   impact: 'Too hard',
-  gear: 'Gear was up',
-  attitude: 'Wing or nose hit the ground',
-  terrain: 'Off the paved surface, too fast',
+  attitude: 'Rolled over on the ground',
+  terrain: 'Flew into rising ground',
   water: 'Hit the water',
   airframe: 'The airframe broke up',
 };
@@ -43,8 +42,8 @@ export const RANGE_LEG_RADIUS = 2600;
 export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || ((flight.bombs === 0 || !!effects.bombsSpent) && !flight.spec.rockets));
 
 // How far along the way home, for both tiers' words. 'final': the wheels are down and the aircraft is low and heading at
-// the runway, so it is landing whatever it still carries. 'gear': near enough, low enough and slow enough for the
-// wheels to be the next thing. 'home': on the way. Null while there is still something to do at the range.
+// the runway, so it is landing whatever it still carries. 'gear': near enough and low enough for the wheels, which
+// come down by themselves, to be the next thing. 'home': on the way. Null while there is still something to do at the range.
 export function landingLeg(flight, effects) {
   const dx = AIRFIELD_CENTRE.x - flight.position.x, dz = AIRFIELD_CENTRE.z - flight.position.z, away = Math.hypot(dx, dz);
   const { x, y, z } = flight.velocity, over = Math.hypot(x, z);
@@ -325,13 +324,13 @@ export class Hud {
       if (speed < 3) hint = 'Line up on runway 08. Hold Shift for full power.';
       else if (flight.ias < vr * 0.93) hint = 'Keep straight with Q and E.';
       else if (flight.ias < vr * 1.04) hint = `Rotate at ${Math.round(vr * 3.6 / 10) * 10} km/h: raise the circle above the centre and hold it there.`;
-      else hint = 'Once airborne, press G to raise the gear.';
+      else hint = 'Once airborne, climb straight ahead.';
     } else if (leavingBox(flight)) {
       hint = 'Turn back towards the airfield.';
     } else if (leg === 'final') {
       hint = flight.position.y < 60 ? 'Just before touchdown, raise the circle to the horizon.' : HOME;
     } else if (flight.gear && flight.position.y > 60 && !leg) {
-      hint = 'Press G to raise the gear, then climb straight ahead.';
+      hint = 'Climb straight ahead.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
@@ -339,7 +338,7 @@ export class Hud {
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Bombs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (leg) {
-      hint = leg === 'gear' ? `At ${flight.spec.gearSpeed} km/h, press G to lower the gear. Keep the runway threshold in the circle.` : HOME;
+      hint = leg === 'gear' ? 'Press B to slow down. Keep the runway threshold in the circle.' : HOME;
     } else {
       hint = `The range is ${where(RANGE_CENTRE)}.`;
       if (torpedo && flight.bombs > 0) hint += ' Fly low and level towards the ship, then drop the torpedo.';

@@ -11,7 +11,7 @@ import { Input } from './input.js';
 import { Hud, stopScreen, CHANGE_AIRCRAFT } from './hud.js';
 import { Audio } from './audio.js';
 import { Engagement } from './engagement.js';
-import { Touch, autoGear, seekerPress, releaseBomb } from './touch.js';
+import { Touch, autoGear, pressGear, seekerPress, releaseBomb } from './touch.js';
 import { nextPixelRatio } from './quality.js';
 import { DeskSizes, Pace, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
@@ -361,7 +361,7 @@ input.on('start', launch);
 // Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
 const armed = () => input.locked && !input.paused && !input.devCamera;
 input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
-input.on('gear', () => { if (armed() && !flight.onGround && !flight.crashed) flight.gear = !flight.gear; });
+input.on('gear', () => { if (armed()) pressGear(flight); });
 input.on('camera', () => { if (!input.paused) chase.toggle(); });
 input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker(flight);});
 input.on('missile',()=>{if(armed())engagement.launch(flight);});
@@ -540,7 +540,7 @@ function frame(dt, stepSim, rest = false) {
       steer: flown || touch?.active ? steer : null,
       commands: () => input.devCamera ? {} : flown ? pad.commands() : touch?.active ? touch.commands(flight) : input.commands(flight),
       firing: () => !input.devCamera && !input.released && input.gunFiring(),
-      after: flown || touch?.active ? () => { if (touch?.active && !pad.manualGear) autoGear(flight); if (flown) pad.sighted(); } : null,
+      after: () => { autoGear(flight); if (flown) pad.sighted(); },
     });
     audio.update(flight, false);
   } else if (touch?.active && !flown) steer(dt);
