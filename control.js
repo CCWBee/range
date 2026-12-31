@@ -94,9 +94,9 @@ export function gentlest(flight, V) {
 }
 
 // Of what the wing gives before its warning: the share a full lean takes, and the share with a full pull as well. `HAND_LOAD` is the most of the
-// airframe's own pull a held phone asks for in a turn, `HAND_MOST` the most it is given in anything, and `HEIGHT_FIRST` the weight carried
-// before the bank when a full turn sinks. `HAND_ROLL` is the quickest roll it asks for, in radians a second.
-const LEAN_SHARE = .86, PULL_SHARE = .97, HAND_LOAD = .85, HAND_MOST = .88, HEIGHT_FIRST = 1.3, HAND_ROLL = 3.2;
+// airframe's own pull a held phone asks for, in a turn or out of one, and `HEIGHT_FIRST` the weight carried before the bank when a full
+// turn sinks. `HAND_ROLL` is the quickest roll it asks for, in radians a second.
+const LEAN_SHARE = .86, PULL_SHARE = .97, HAND_LOAD = .85, HEIGHT_FIRST = 1.3, HAND_ROLL = 3.2;
 
 export class Instructor {
   constructor() {
@@ -202,7 +202,7 @@ export class Instructor {
     const short = Math.min(load, wing) - flight.load, steady = lerp(rise + turn, clamp(G0 / V * (Math.min(load, wing) - Math.cos(gamma) * c + Math.max(short * (1 + hard * (short > 0 ? .5 : smoothstep(-short, .2, 1))), -2.4)), -.6, .7), leaning);
     ask.q = lerp(steady - 1.2 * bend * this.descent, pull * lerp(.5 + .5 * hand.strain, 1, smoothstep(-gamma, .1, .5)), haul * rightWayUp);
     // Whatever it was for, no more than the load a held phone is given, and back under it if gathering speed took it over.
-    const limit = HAND_MOST * flight.spec.limits.pull.g;
+    const limit = HAND_LOAD * flight.spec.limits.pull.g;
     ask.q = Math.min(ask.q, G0 / V * (limit - Math.cos(gamma) * up.y + 1.5 * Math.min(0, limit - flight.load)));
   }
 

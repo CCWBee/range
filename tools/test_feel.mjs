@@ -183,6 +183,16 @@ check('a firm push over the runway or on the way in goes down by every hand, unt
   return out;
 });
 
+check('a firm push made low over the runway and let go is flown out of', (expect) => {
+  // In level flight the ground looks for ever away until the dive has begun, and then it is too late.
+  let sink = 0;
+  for (const height of [30, 45, 60]) for (const push of [-17, -18]) for (const seconds of [1.5, 2.5]) {
+    const f = airborne(game, { x: 11, z: -450, height, speed: 82, power: .02, gear: true }), p = pilot(game, f); let most = 0; for (let i = 0; i < 960 && !f.crashed && !f.onGround; i++) { p.step(0, i * dt < seconds ? push : 6); most = Math.max(most, -f.velocity.y); }
+    sink = Math.max(sink, most); expect(!f.crashed, shown({ height, push, seconds, sink: Math.round(most), end: f.crashReason }));
+  }
+  return { fastestDown: r1(sink) };
+});
+
 // The published load limit is nine. The rate of roll is the airframe's own with what it carries, under the 200 degrees a second taken for one that is clean.
 check('it is still a heavy jet: load, rate of roll, and what a hard turn costs', (expect) => {
   let load = 0, roll = 0, spent = 0;
