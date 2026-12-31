@@ -526,6 +526,7 @@ await import('./test_wyvern.mjs');
 await import('./test_damage.mjs');
 await import('./test_sim.mjs');
 await import('./test_handling.mjs');
+await import('./test_feel.mjs');
 await import('./test_tiers.mjs');
 await import('./test_typhoon_model.mjs');
 await import('./test_picture_jet.mjs');

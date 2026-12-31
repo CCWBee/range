@@ -172,7 +172,11 @@ export class StickFlight {
     this.flare = -1; this.room = 1; this.down = this.near = false; this.arrest = 0;
     if (!landing(flight) || (flight.airborneTime < 12 && !flight.landed)) return;
     const p = flight.position, height = p.y - restPose(flight.spec).height, wide = Math.abs(p.x - RUNWAY.x), least = gentlest(flight, speed);
-    if (least !== null) { this.flare = least; this.room = clamp((angle - least) / (2 * DEG), 0, 1); }
+    if (least !== null) {
+      // A push of nearly all the stick is meant, and is flown until the ground is seconds away.
+      const away = height / Math.max(1, -flight.velocity.y), meant = clamp((-this.pitch - .6) / .25, 0, 1) * clamp((away - 5) / 3, 0, 1);
+      this.flare = least; this.room = Math.max(meant, clamp((angle - least) / (2 * DEG), 0, 1));
+    }
     // With the throttle shut it goes on past the far end, where there is nothing else to do but land.
     const end = RUNWAY.north - (flight.throttle < .02 ? PAST : 0);
     if (height > 30 || wide > 150 || p.z > RUNWAY.south + 400 || p.z < Math.min(end, RUNWAY.north - 400)) return;

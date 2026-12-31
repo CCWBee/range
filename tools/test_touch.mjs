@@ -552,7 +552,27 @@ globalThis.document ||= new EventTarget();
     const layer = Object.assign(Object.create(Touch.prototype), { active: false, input: {}, el: { touch: { classList: classes } }, unlockAudio() {}, requestWakeLock() {}, renderThrottle() {} });
     layer.enter(); assert(layer.active && layer.input.virtualLock); return asked;
   };
+  // Whether the layer says a question is up: until it is answered, whichever way, and never where none is asked.
+  const asks = async (answer) => {
+    set('document', { body: { classList: classes }, documentElement: {} }); set('navigator', {}); set('screen', {}); let settle; const said = [];
+    window.DeviceOrientationEvent = answer === 'none' ? {} : { requestPermission: () => new Promise((yes, no) => { settle = answer === 'fails' ? () => no(new Error('refused')) : () => yes(answer); }) };
+    const layer = Object.assign(Object.create(Touch.prototype), { active: false, input: {}, el: { touch: { classList: classes } }, unlockAudio() {}, requestWakeLock() {}, renderThrottle() {} });
+    layer.enter(); said.push(!!layer.asking); settle?.(); for (let i = 0; i < 6; i++) await null; said.push(!!layer.asking); return said;
+  };
+  // How many times it is said that there is no tilt: ten seconds into the question, just after the answer, and two seconds after it.
+  const told = async (answer) => {
+    set('document', { body: { classList: classes }, documentElement: {} }); set('navigator', {}); set('screen', {}); let settle, now = 1000, said = 0; const counts = [], clock = performance.now;
+    window.DeviceOrientationEvent = { requestPermission: () => new Promise((yes) => { settle = () => yes(answer); }) };
+    const layer = Object.assign(Object.create(Touch.prototype), { active: false, sensors: false, fallbackNoted: false, maxThrottle: 1, waited: false, input: {}, handlers: { notice: () => { said++; } }, el: { touch: { classList: classes } },
+      unlockAudio() {}, requestWakeLock() {}, renderThrottle() {}, syncWakeLock() {}, markLanding() {} });
+    const after = (ms) => { now += ms; layer.update(1 / 60, { spec: { throttleMax: 1 } }); counts.push(said); };
+    performance.now = () => now;
+    try { layer.enter(); after(10000); settle(); for (let i = 0; i < 6; i++) await null; after(100); after(2000); } finally { performance.now = clock; }
+    return counts;
+  };
   try {
+    for (const a of ['granted', 'denied']) assert.deepEqual(await told(a), [0, 0, 1], `${a}: the wait for a reading begins at the answer`);
+    for (const a of ['granted', 'denied', 'fails']) assert.deepEqual(await asks(a), [true, false], a); assert.deepEqual(await asks('none'), [false, false]);
     assert.deepEqual(press(false), ['tilt']); assert.deepEqual(press(true), ['tilt', 'fullscreen']);
   } finally {
     for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } if (tilt) Object.defineProperty(window, 'DeviceOrientationEvent', tilt); else delete window.DeviceOrientationEvent;

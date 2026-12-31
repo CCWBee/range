@@ -93,7 +93,9 @@ npx wrangler deploy
 
 ## The rebuilt game: release, check, go back
 
-**Live now, since 30 December 2026, about 5:35pm:** build `70003b7bb144` from `19dba05`, Worker version `b09b0c16-4d19-44eb-8f08-e7fe0afeb296`, with the picture held to the phone and the seconds to impact in the phone's sound card. Back: `npx wrangler rollback 66d46362-25a8-496f-a3a8-7a1c7396b39e --cwd deploy/site`. The release check passed at the address, 34 of 34, on its second run: the first asked for one file before it had spread.
+**Live now, since 31 December 2026, 4:39pm:** build `3ebfed3ef979`, Worker version `a91029f1-d52f-4c9a-aacd-c73cdbd7ef20`. Back to the one before: `npx wrangler rollback 437ff4b7-fe88-4665-9438-22067d9d3e6e --cwd deploy/site` (live from 1:54am that day).
+
+**Before those, from 30 December 2026, about 5:35pm:** build `70003b7bb144` from `19dba05`, Worker version `b09b0c16-4d19-44eb-8f08-e7fe0afeb296`, with the picture held to the phone and the seconds to impact in the phone's sound card. Back: `npx wrangler rollback 66d46362-25a8-496f-a3a8-7a1c7396b39e --cwd deploy/site`. The release check passed at the address, 34 of 34, on its second run: the first asked for one file before it had spread.
 
 **Before it, from 29 December 2026, 9:12am:** build `3439f1edfff4` from `9c9ea92`, Worker version `624ca975-66d3-46a8-bbde-bf9569248058`, with the island tour and the iPhone screen. The rebuilt game's first release, 28 December 2026, about 9:53pm: build `a0db17d10831` from `4d4ae01`, Worker version `ea5e5603-7eea-4a1a-939b-73619f3a3e39`. What is said above about the bundle and the proxy describes the older game, which GitHub Pages still serves at ccwbee.github.io/range/. The proxy version it replaced is `68e9c9e0-acd5-4c22-859e-5e8ef7e33e5c`; neither way back has been tried.
 

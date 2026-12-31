@@ -1,8 +1,9 @@
 // ENTER in the rebuilt page: the eye goes round from the first screen to its place behind the aircraft, every frame of it written down.
-//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,round,again,reduced,film] [--over DIR] [--break cut|aim|panel|still|across]
+//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,round,again,asked,reduced,film] [--over DIR] [--break cut|aim|panel|still|across]
 //   move     a real press with the power on at once: no jump, the whole aircraft in the picture, the panel gone as it goes, and the aircraft flown by the view behind it from the first frame
 //   round    looked round in on the way by a finger or with C held, to the end on either side: the eye goes with it and never cuts across the aircraft
 //   again    a new sortie from the screen or the key begins behind the aircraft at once, a pause in the middle of the move takes it up again, and the menu's ENTER makes it once more
+//   asked    on a phone that asks before it gives its tilt, the eye stands still under the question, and the whole move is seen after the answer
 //   reduced  with no movement wanted there is none, and a short fade in its place
 //   film     the move at thirty pictures a second, as film-000.jpg and so on
 // `--break` spoils the page and must fail: `cut` puts the eye there at once, `aim` flies by the eye on its way, `panel` leaves the panel up, `still` moves it with no movement wanted, `across` turns by the shorter way in every frame (with `--parts round`). Browser job, through the oracle only.
@@ -11,7 +12,7 @@ import path from 'node:path';
 import { openGame } from './game_page.mjs';
 
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/start')), phone = flag('--tier') === 'phone', broken = flag('--break'), over = flag('--over');
-const parts = flag('--parts', 'move,round,again,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
+const parts = flag('--parts', 'move,round,again,asked,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
 const SPOIL = { across: [['src/camera.js', 'const on = b - a - entry.round;', 'entry.round = 0; const on = b - a;']], cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
 const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
@@ -82,6 +83,17 @@ async function again() {
   } finally { await g.close(); }
 }
 
+async function asked() {
+  if (!phone) { console.log('SKIP asked: only a phone asks'); return; }
+  const g = await openGame({ phone, live: true, over, rewrite, before: "addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true);DeviceOrientationEvent.requestPermission=()=>new Promise((yes)=>{window.__answer=()=>yes('granted')})" }); try {
+    await g.run(WATCH); await sleep(300); await press(g, 'start'); await g.until('!!window.__answer', 5); await sleep(3000); await photo(g, 'asked-waits');
+    const says = await g.run('document.body.innerText'); check('and nothing says there is no tilt while it is being asked for', !/TILT UNAVAILABLE/i.test(says), says.replace(/\s+/g, ' ').slice(0, 300));
+    const f = await rowsOf(g), k = f.findIndex((r) => r.on), wait = f.slice(k), off = Math.max(...wait.map((r) => far(r, f[Math.max(0, k - 1)])));
+    check('under the question the eye stands where it stood', wait.length > 5 && off < .1, { frames: wait.length, metres: +off.toFixed(3) });
+    await g.run('window.__eye.length=0;window.__answer();0'); await sleep(2000); await g.until(MOVED.replace(/&&.*/, ''), 40); judge('after the answer', await rowsOf(g)); check('asked: no error', !errorsOf(g).length, errorsOf(g));
+  } finally { await g.close(); }
+}
+
 async function reduced() {
   const g = await open({ first: ({ send }) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }) }); try {
     await g.run("document.addEventListener('animationstart',(e)=>{(window.__comes||=[]).push([e.target.id,e.animationName,getComputedStyle(e.target).animationDuration])},true);0"); await g.run(WATCH); await sleep(200); await press(g, 'start'); await sleep(2500);
@@ -100,5 +112,5 @@ async function film() {
 }
 
 setTimeout(() => { console.log('FAIL no end after 15 minutes'); process.exit(1); }, 900000).unref();
-for (const n of parts) { try { await { move, round, again, reduced, film }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
+for (const n of parts) { try { await { move, round, again, asked, reduced, film }[n](); } catch (error) { check(n, false, String(error.stack || error).slice(0, 900)); } }
 console.log(failed ? 'FAIL' : 'PASS', 'start,', failed, 'failed'); process.exit(failed ? 1 : 0);

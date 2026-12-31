@@ -624,6 +624,7 @@ function frame(dt, stepSim, rest = false) {
 function drawFrame(dt, stepSim, aim, rest) {
   if (stepSim) effects.draw(dt, flight, camera, (1 - sim.blend) * STEP);
   // A pause or a lost view holds the picture still. Before the first click nothing steps either, but V still answers.
+  chase.waits = !!touch?.asking;
   chase.update(stepSim || !(input.paused || contextLost) ? dt : 0, flight, aim, running, false, input);
   // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
   const heldCap = weaponCap.update(dt) && !input.paused;

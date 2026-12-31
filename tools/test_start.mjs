@@ -83,6 +83,14 @@ pass('ENTER takes the eye round to the aircraft in one smooth move, at 30, 60 an
   pass('looked round in on the way, it never cuts across to the other side of the aircraft', { degreesInAFrame: found });
 }
 
+{ // A question over the page holds the eye where it stood, and the whole move is seen once that is answered.
+  const flight = new Flight(), chase = new ChaseCamera(844 / 390); chase.update(1 / 60, flight, null, false, true); const stood = chase.camera.clone(); chase.update(1 / 60, flight, null, true, true); chase.waits = true; chase.enter(stood, flight);
+  for (let i = 0; i < 300; i++) { chase.update(1 / 60, flight, null, true); assert(chase.camera.position.distanceTo(stood.position) < 1e-6, `the eye left ${(i / 60).toFixed(2)} s into the question`); }
+  chase.waits = false; let frames = 0, step = 0, was = chase.camera.position.clone(); while (chase.entry && frames < 600) { chase.update(1 / 60, flight, null, true); frames++; step = Math.max(step, chase.camera.position.distanceTo(was)); was = chase.camera.position.clone(); }
+  assert(frames > 100 && frames < 140, `the move took ${frames} frames`); assert(step < 1.2, `${step.toFixed(2)} m in one frame`);
+  pass('a question over the page is answered before the eye sets out, and then the whole move is seen', { seconds: +(frames / 60).toFixed(2), metresInAFrame: +step.toFixed(2) });
+}
+
 { // The hand flies by the view behind the aircraft from the first moment, and a new sortie or a crash waits for no move.
   const { chase, flight } = enter(60), stand = chase.camera.clone(); stand.position.copy(flight.position).add(V3(13, 4.2, 21)); stand.lookAt(flight.position);
   chase.update(1 / 60, flight, null, true, true); chase.enter(stand, flight); const ahead = chase.pilot.getWorldDirection(V3()), eye = chase.camera.getWorldDirection(V3()); assert(ahead.angleTo(flight.basis().forward) < .1 && eye.angleTo(ahead) > .3, 'what is flown by is not the view behind');
