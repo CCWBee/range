@@ -93,8 +93,10 @@ export class MunitionCamera {
     const path = target.velocity.clone().normalize();
     if (fresh) this.direction.copy(path);
     else this.direction.lerp(path, 1 - Math.exp(-dt * 3)).normalize();
-    const bomb = !!target.guided;
-    const offset = this.direction.clone().multiplyScalar(bomb ? -42 : -30).add(V3(0, bomb ? 18 : 9, 0));
+    // A Brimstone is under two metres long: the eye stays close behind it and a little to one side, or it is only a speck.
+    const small = !!target.guided, way = this.direction;
+    const offset = way.clone().multiplyScalar(small ? -5 : -30).add(V3(0, small ? 2 : 9, 0));
+    if (small) offset.add(V3(-way.z, 0, way.x).setLength(1.6));
     if (fresh) { this.offset.copy(offset); this.zoom.start(0); }
     else if (!this.stand) this.offset.lerp(offset, 1 - Math.exp(-dt * 4));
     eye.copy(target.position).add(this.offset);

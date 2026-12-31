@@ -52,6 +52,35 @@ function world(hz = 60) {
   };
   return w;
 }
+// A Brimstone as the game lets it go, followed on a phone's screen: how many pixels long it is drawn.
+function followedLength() {
+  const w = world(), { flight, effects, engagement, camera, view, sim } = w, width = 844, height = 390;
+  camera.aspect = width / height; camera.fov = 58; camera.updateProjectionMatrix();
+  flight.reset(); flight.position.set(-1000, 600, -1500); flight.velocity.set(0, 0, -190); flight.attitude.identity();
+  flight.onGround = flight.grounded = false; flight.gear = false; flight.gearPosition = 0; flight.airborneTime = 30; flight.throttle = flight.spool = .8;
+  engagement.seek(flight); assert(effects.dropBomb(flight, engagement.aircraft), engagement.refused);
+  const weapon = effects.lastMunition, sizes = [];
+  for (let i = 1; i <= 180; i++) {
+    sim.advance(1 / 60, { flight, engagement, effects, aim: { active: false }, instructor: { update: () => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }) }, commands: () => ({}), firing: () => false });
+    effects.draw(1 / 60, flight, null);
+    sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
+    view.update(camera, weapon, true, 1 / 60); camera.updateMatrixWorld(true);
+    if (!weapon.expired && i % 12 === 0) {
+      const along = weapon.velocity.clone().normalize(), px = (k) => { const p = weapon.position.clone().addScaledVector(along, k).project(camera); return [(p.x + 1) / 2 * width, (1 - p.y) / 2 * height]; };
+      const a = px(.93), b = px(-.87), middle = px(0);
+      sizes.push({ long: Math.hypot(a[0] - b[0], a[1] - b[1]), off: Math.hypot(middle[0] - width / 2, middle[1] - height / 2), eye: camera.position.distanceTo(weapon.position) });
+    }
+    sim.restore(flight);
+  }
+  return sizes;
+}
+check('a Brimstone followed on a phone is seen as a missile', () => {
+  const sizes = followedLength(), least = Math.min(...sizes.map((s) => s.long)), off = Math.max(...sizes.map((s) => s.off));
+  assert(sizes.length >= 10, `${sizes.length} looks`);
+  assert(least >= 30, `drawn ${least.toFixed(1)} px long at the least, from ${Math.max(...sizes.map((s) => s.eye)).toFixed(0)} m`);
+  assert(off < 40, `in the middle of the picture: ${off.toFixed(0)} px off`);
+  return { least: +least.toFixed(1), most: +Math.max(...sizes.map((s) => s.long)).toFixed(1) };
+});
 function missileAt(w, target, { back = 260, rocket = false } = {}) {
   const along = target.velocity.lengthSq() > 1 ? target.velocity.clone().normalize() : V3(0, 0, -1);
   const mesh = new THREE.Group(); mesh.position.copy(target.position).addScaledVector(along, -back).add(V3(0, rocket ? 1.5 : 4, 0)); w.scene.add(mesh);
