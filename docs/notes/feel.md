@@ -43,8 +43,11 @@ one is a tenth more load, and the turn after six seconds goes 5, 16, 34, 51, 61,
 
 The start of the range was tried four ways, and two things pull against each other. A steep start (21 and 51) made an unsteady hand overcorrect near
 the ground and lost the Wyvern two or three landings in a hundred. One that begins from nothing (12 and 44) kept the landings and could not hold the
-gun on the HIND: small corrections did nothing, and 8 of 12 attacks were given up. This one lands as before and gives up 2 in 23, and none once the pilot of the test
-leans half as much again to aim, as a person would. The version held back gives up 12 in 23.
+gun on the HIND: small corrections did nothing, and 8 of 12 attacks were given up. The straight start costs some landings (see the end) and keeps the aim.
+
+Aim by tilt at the HIND, the test's pilot in the gun's range, 40 passes: the shot is within 7 m for 20% of the time on the version held back, 37% on the first
+build, 31% now. What is missed is to the side, the turn lagging a target that circles, never the height. With a pilot who reads everything a tenth of
+a second later still it is 26%, 15% and 8%, so a slow hand has to lean further ahead of it than in the first build, whose extra ten degrees of bank helped by accident.
 
 ## What is still taken from the hand, and why
 
@@ -54,7 +57,7 @@ leans half as much again to aim, as a person would. The version held back gives 
 - Diving far more steeply than asked, as on the way down out of a loop, the wings come up so that the pull goes to the height.
 - The bank that would put a wingtip on the ground, or in the sea, is not given. The height is taken 0.7 s ahead. It knows the ground below and not
   the ground in front: of 144 full and half leans held for 20 seconds at 12 to 30 m over the airfield, 2 flew into rising ground (73 on the live
-  version).
+  version, none in the first build, which drifted upwards as it turned).
 - On the way in the approach's line keeps the wings level for a phone within about 2 degrees of level, and lets go of them a degree at a time until it
   has none at 9. It goes by the phone itself and not by the player's setting.
 - Near the runway a push of less than about 16 degrees of phone is held to a way down that can be flared. One of 18 or more is flown until the ground is
@@ -63,7 +66,8 @@ leans half as much again to aim, as a person would. The version held back gives 
 - Gone: the softened middle of the range, the bank taken back as soon as the path was below what was asked (`sag`), the halved climb in a turn, the
   approach's line and its bank while the hand leans.
 
-Without a quick release of the load as the wings pass level, turning from side to side climbed 569 m in 20 seconds. It now gains 41 m at the most.
+Without a quick release of the load as the wings pass level, turning from side to side climbed 569 m in 20 seconds. It now gains 41 m at the most in the check, at 30 degrees of phone and three speeds,
+and 27 m at a full 40, where the first build gained 201.
 
 ## A nod, and a lean out of a climb
 
@@ -84,7 +88,8 @@ Height gained after a pull at 200 m/s, when the phone is brought level and leane
 | 25 degrees, 3 s, lean 40 | 784 m | 1,681 m | 843 m |
 
 A small lean still rises about twice as far as on the live version, which came down by pushing to about 2 g the other way. This one stays above nought. That is a
-choice, and `little` and the floor under `load` in `followHand` are where to change it. The first build's figures and the live ones are for fifteen seconds of lean.
+choice, and `little` and the floor under `load` in `followHand` are where to change it. All are for fifteen seconds of lean, with the hand moving as quickly as a hand does; the check moves it at once
+and reads up to 12 m less, and 94 m less for the longest pull.
 
 ## Where the time goes
 
