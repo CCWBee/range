@@ -82,7 +82,38 @@ else {
   check('let go without the laser it falls free, and the laser switched on then brings it in', () => {
     const w = ready(), { engagement: e, effects } = w; e.laserOff(); effects.dropBomb(w.flight, w.craft); const free = effects.lastMunition; assert.equal(free.target, null); w.step(1); assert.equal(e.steer(free).active, false);
     const twin = pass(V3(0, 0, -1), 2700, 1100); twin.step(.3); twin.effects.dropBomb(twin.flight, twin.craft); twin.step(1); assert(free.position.distanceTo(twin.effects.lastMunition.position) < 1e-6);
-    e.designate(w.flight, w.aim); assert.equal(free.target, e.laser.target); w.finish(); assert(w.landed[0].near.d < 6);
+    e.designate(w.flight, w.aim); assert(free.target && e.taken(free.target)); w.finish(); assert(w.landed[0].near.t === free.target && w.landed[0].near.d < 6);
+  });
+  check('bombs let go before the laser and after it each have a target of their own', () => {
+    const report = [];
+    for (const height of [700, 1100, 1500]) for (const early of [1, 2, 3]) {
+      const w = pass(V3(0, 0, -1), 2100 + height * .5, height), { engagement: e, effects } = w; w.step(.3);
+      for (let n = 0; n < 4; n++) { if (n === early) { e.designate(w.flight, w.aim); w.step(.3); } effects.dropBomb(w.flight, w.craft); w.step(n < early ? .4 : .6); }
+      w.finish(); const own = new Set(w.landed.filter((l) => l.near.d < 6).map((l) => l.near.t.name));
+      assert.equal(own.size, 4, `${early} before the laser from ${height} m: ${w.landed.map((l) => `${l.near.t.name} ${round(l.near.d)} m`).join(', ')}`); report.push(own.size);
+    }
+    return { hit: report.join(' ') };
+  });
+  check('one the player picked goes to the first bomb the laser brings in, and to no other', () => {
+    const w = ready(), { engagement: e, effects } = w; e.laserOff(); effects.dropBomb(w.flight, w.craft); w.step(.3); effects.dropBomb(w.flight, w.craft); w.step(.3);
+    const t = still(w)[1]; e.select(w.flight, { direction: t.position.clone().sub(w.flight.position).normalize() }); assert.equal(e.chosen, t); e.designate(w.flight, w.aim);
+    assert.equal(effects.bombs[0].target, t); assert.notEqual(effects.bombs[1].target, t); assert(!e.taken(e.laser.target) && e.chosen === null);
+  });
+  check('the next mark goes with the aim to another target a bomb would reach, in every way of flying', () => {
+    const report = [];
+    for (const way of Object.keys(WAYS)) for (const back of [2650, 3400]) for (let i = 0; i < 6; i++) {
+      const w = pass(V3(0, 0, -1), back, 1100), { engagement: e, effects } = w, t = effects.targets[i]; w.step(.3); WAYS[way].ready(w); WAYS[way].drop(w); if (e.taken(t)) continue;
+      for (let n = 0; n < 10; n++) { w.aim.direction.copy(t.position).sub(w.flight.position).normalize(); w.step(.1); } if (!e.impact(w.flight, t).hits) continue;
+      const said = e.prospect(w.flight).target; WAYS[way].drop(w); const { target } = effects.lastMunition; assert.equal(target.name, t.name, `${way}, from ${back} m, the aim on ${t.name}`); assert.equal(said, target); report.push(t.name);
+    }
+    assert(report.length > 15 && new Set(report).size >= 4); return report.length;
+  });
+  check('a mark put by hand, or on one the player picked, stays whatever the aim does, and one between two does not flicker', () => {
+    const w = ready(), { engagement: e, effects } = w, at = (t) => t.position.clone().sub(w.flight.position).normalize(); e.laserOff(); e.chosen = e.selected = null; e.designate(w.flight, w.aim); const first = e.laser.target, other = still(w).find((t) => t !== first); assert(e.impact(w.flight, other).hits);
+    for (let n = 0; n < 10; n++) { w.aim.direction.copy(at(other)); w.step(.1); } assert.equal(e.laser.target, first, 'put by hand');
+    w.aim.direction.copy(at(other)); effects.dropBomb(w.flight, w.craft); const free = effects.targets.filter((t) => !t.ship && !e.taken(t)), [a, b] = free; e.select(w.flight, { direction: at(a) }); assert.equal(e.laser.target, a);
+    for (let n = 0; n < 10; n++) { w.aim.direction.copy(at(b)); w.step(.1); } assert.equal(e.laser.target, a, 'picked');
+    for (const t of effects.targets) if (t !== a && t !== b && !e.taken(t)) t.destroyed = true; e.chosen = null; e.laser.held = false; let moves = 0, last = null; for (let n = 0; n < 8; n++) { w.aim.direction.copy(at(a)).add(at(b)).normalize().addScaledVector(at(a).sub(at(b)).normalize(), n % 2 ? .004 : -.004).normalize(); w.step(.3); if (last && last !== e.laser.target) moves++; last = e.laser.target; } assert(moves <= 1, `${moves} moves with the aim between two`);
   });
   check('the laser switched off does not lose a bomb on its way', () => { const w = ready(), t = w.engagement.laser.target; w.effects.dropBomb(w.flight, w.craft); w.step(2); w.engagement.laserOff(); w.finish(); assert(w.landed[0].near.t === t && w.landed[0].near.d < 6); });
   check('its target gone, a bomb takes the nearest standing one it can reach, or goes on to the place', () => {

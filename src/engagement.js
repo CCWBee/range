@@ -140,6 +140,8 @@ const LASER_ON='LASER ON';
 // How far the designator reaches, how far off the aim a target may lie and still be in view, and how near a bomb must come to
 // one it is said to hit. A target's own size is added to the last.
 const REACH=6500,IN_VIEW=Math.cos(45*DEG),CLOSE=9;
+// How much nearer the aim another target must lie before a mark that nobody put by hand goes over to it, so that it never flickers.
+const NEARER=1*DEG;
 
 export class Engagement {
   constructor(library,scene,effects,aircraft,audio) {
@@ -201,6 +203,7 @@ export class Engagement {
   sighted(target,flight){return target.position.distanceTo(flight.position)<=REACH&&clearSight(flight.position,target.position);}
   inView(target,flight,aim){return this.bearing(target,flight,aim)>IN_VIEW;}
   bearing(target,flight,aim){return (aim?.direction||_forward.set(0,0,-1).applyQuaternion(flight.attitude)).dot(_toward.copy(target.position).sub(flight.position).normalize());}
+  angle(target,flight,aim){return Math.acos(clamp(this.bearing(target,flight,aim),-1,1));}
   mark(target,held){Object.assign(this.laser,{active:true,target,held});this.laser.point.copy(target.position);this.laser.point.y+=1;this.selected=target;}
 
   // Where a bomb let go now would land, going for a target or, with none, falling. `hits` says that it gets there, and the point
@@ -215,11 +218,14 @@ export class Engagement {
     if(hits)point.sub(there).add(target.position);
     return {point,target,hits};
   }
+  nearest(flight,aim,free=true){
+    return this.effects.targets.filter(t=>!t.destroyed&&this.inView(t,flight,aim)&&!(free&&this.taken(t))&&this.sighted(t,flight))
+      .sort((a,b)=>this.bearing(b,flight,aim)-this.bearing(a,flight,aim));
+  }
   // The standing target nearest the aim. With `now`, for a bomb about to be let go, the nearest that it would reach, if it would
   // reach any.
   pick(flight,aim,free=true,now=true){
-    const near=this.effects.targets.filter(t=>!t.destroyed&&this.inView(t,flight,aim)&&!(free&&this.taken(t))&&this.sighted(t,flight))
-      .sort((a,b)=>this.bearing(b,flight,aim)-this.bearing(a,flight,aim));
+    const near=this.nearest(flight,aim,free);
     if(!now)return near.length?{target:near[0]}:null;
     let first=null;
     for(const t of near.slice(0,3)){const found=this.impact(flight,t);if(found.hits)return found;first||=found;}
@@ -234,18 +240,35 @@ export class Engagement {
 
   // Told of every guided bomb let go. It keeps the target under the mark, and the mark moves on.
   dropped(bomb,flight){
-    bomb.target=this.laser.active?this.laser.target:null;if(!bomb.target)return;
-    this.laser.held=false;if(this.chosen===bomb.target)this.chosen=null;
-    this.moveOn(flight);
+    bomb.target=this.laser.active?this.laser.target:null;if(bomb.target)this.given(bomb.target,flight);
+  }
+  given(target,flight){
+    if(this.chosen===target)this.chosen=null;
+    if(this.laser.target===target){this.laser.held=false;this.moveOn(flight);}
+  }
+  // The laser switched on with bombs already falling free: each takes a target of its own, the one under the mark first, and then
+  // whichever is nearest the aim of those without a bomb that it can still reach.
+  bringIn(flight){
+    const {target}=this.laser,free=this.effects.bombs.filter(b=>b.guided&&!b.target);
+    for(const b of free){
+      const reaches=t=>this.foresee(b.position,b.velocity,t,b.age).hits;
+      b.target=this.chosen===target||!this.taken(target)&&reaches(target)?target:this.nearest(flight,this.aim).find(t=>t!==target&&reaches(t))||target;
+      if(this.chosen===b.target)this.chosen=null;
+    }
+    if(free.some(b=>b.target===target))this.given(target,flight);
   }
   moveOn(flight){const next=this.own(flight)||this.pick(flight,this.aim);if(next)this.mark(next.target,false);return !!next;}
   // A mark that moved there by itself is not left where the player cannot see it, nor on a target that already has its bomb while
-  // another has none. On the one button it goes out when the bombs are down, and the next press marks what is ahead then.
+  // another has none, and it goes with the aim to another that a bomb would reach. On the one button it goes out when the bombs are
+  // down, and the next press marks what is ahead then.
   tend(dt,flight){
     if(!this.laser.active||this.laser.held||(this.sought+=dt)<.25)return;
     this.sought=0;
     if(this.oneButton?.()&&!this.effects.bombs.length){this.laserOff();return;}
-    const {target}=this.laser;if(this.taken(target)||!this.inView(target,flight,this.aim))this.moveOn(flight);
+    const {target}=this.laser;if(this.taken(target)||!this.inView(target,flight,this.aim)){this.moveOn(flight);return;}
+    const off=this.angle(target,flight,this.aim)-NEARER;
+    const better=this.own(flight)?.target||this.nearest(flight,this.aim).slice(0,3).find(t=>t!==target&&this.angle(t,flight,this.aim)<off&&this.impact(flight,t).hits);
+    if(better)this.mark(better,false);
   }
   // What a falling bomb steers for. Its target gone, it takes the nearest one standing that it can reach, one without a bomb before
   // one with, or goes on to where the last one stood.
@@ -273,7 +296,7 @@ export class Engagement {
     if(refused){this.message(refused);return;}
     this.mark(target,!button);
     // The laser switched on after a bomb was let go without it still brings that bomb in.
-    if(!button)for(const b of this.effects.bombs)if(b.guided&&!b.target)b.target=target;
+    if(!button)this.bringIn(flight);
     this.message(LASER_ON);
   }
   launch(flight){

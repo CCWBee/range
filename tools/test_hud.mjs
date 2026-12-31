@@ -277,10 +277,33 @@ try {
   });
   check('a target with a bomb on its way wears the diamond of a bomb, and the mark of the laser keeps to one that drives', () => {
     const [a, b] = airTargets, worn = (t) => hud.targetMarks.get(t).children[3]?.getAttribute('visibility'), sent = [a];
+    const mid = (t) => t.position.clone(), were = mid(b); b.position.copy(mid(a)).add(V3(30, 40, 0)); a._sightAt = b._sightAt = undefined; const name = (t) => hud.targetMarks.get(t).children[1].getAttribute('display'); engagement.selected = b; engagement.taken = () => false; frame(); assert.notEqual(name(b), 'none');
+    engagement.taken = (t) => t === a; frame(); assert.equal(name(b), 'none', 'a name gives way to the diamond of another'); engagement.selected = null; b.position.copy(were); b._sightAt = undefined;
     engagement.taken = (t) => sent.includes(t); frame(); assert.deepEqual([worn(a), worn(b)], ['inherit', 'hidden']); assert.deepEqual(frame(), [], 'and nothing more is written');
     sent.length = 0; frame(); assert.equal(worn(a), 'hidden'); delete engagement.taken;
     const at = () => document.getElementById('laserMark').getAttribute('transform'), mesh = { position: b.position.clone() }; engagement.laser = { active: true, point: V3(), target: { mesh } };
     frame(); const first = at(); mesh.position.x += 60; frame(); assert.notEqual(at(), first, 'it goes with the target as drawn'); engagement.laser = { active: false, point: V3() }; frame();
+  });
+  check('on the phone the marks go down to the foot of the readouts, and one with a bomb under the picture is held there in dashes', () => {
+    const at = (x, y) => V3(x / WIDTH * 2 - 1, 1 - y / HEIGHT * 2, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(1000).add(camera.position);
+    const own = new Hud(), [a, b] = airTargets, box = (left, right, top, bottom) => () => ({ left, right, top, bottom, width: right - left, height: bottom - top }), y = (e) => +/,([-\d.]+)\)/.exec(e.getAttribute('transform'))[1], dashes = (e) => e.getAttribute('stroke-dasharray');
+    const readouts = document.getElementById('telemetry'), hint = document.getElementById('hint'), aim = document.getElementById('bombAim'), kept = [a, b].map((t) => t.position.clone()), foot = HEIGHT - 20, sent = [];
+    document.body.classList.add('touch'); readouts.getBoundingClientRect = box(100, 400, HEIGHT - 60, foot); hint.getBoundingClientRect = box(100, 500, HEIGHT - 120, HEIGHT - 90);
+    let found = null; engagement.taken = (t) => sent.includes(t); engagement.prospect = () => found; flight.bombs = 4;
+    const look = (p, q, impact, target = a) => { a.position.copy(p); b.position.copy(q); a._sightAt = b._sightAt = undefined; found = { point: impact, target, hits: true }; own.bombPredictionTime = undefined; own.printedSize = ''; own.updateMarkers(flight, camera, input, effects, false); own.updateEngagement(flight, camera, input, engagement, false, null); };
+    const mark = (t) => own.targetMarks.get(t), seen = (e) => e.getAttribute('visibility') === 'visible';
+    try {
+      const middle = WIDTH / 2; look(at(middle, HEIGHT - 60), at(300, HEIGHT - 100), at(middle, HEIGHT - 60));
+      assert(seen(aim) && seen(mark(a)), 'beside the readouts and as low as they are, the impact and the target are marked'); assert.equal(dashes(aim), 'none'); assert(!seen(mark(b)), 'and nothing is drawn over the hint');
+      look(at(middle, 300), at(middle, 300), at(300, HEIGHT - 100)); assert(!seen(aim), 'nor the impact');
+      sent.push(b); look(at(middle, HEIGHT + 90), at(middle + 80, HEIGHT + 200), at(middle, HEIGHT + 90));
+      assert(seen(aim) && y(aim) <= foot - 9 && dashes(aim) === '4 3', 'under the picture the impact on a target is held above the foot, in dashes'); assert(!seen(mark(a)), 'a target with no bomb is not');
+      assert(seen(mark(b)) && y(mark(b)) <= foot - 9 && dashes(mark(b).children[3]) === '4 3' && mark(b).children[1].getAttribute('display') === 'none', 'one with a bomb is, with no name');
+      const x = (e) => +/\(([-\d.]+),/.exec(e.getAttribute('transform'))[1]; sent.push(a); look(at(middle, HEIGHT + 90), at(middle + 4, HEIGHT + 90), at(middle + 2, HEIGHT + 90)); const row = [mark(a), aim, mark(b)].map(x); assert(row[1] - row[0] > 20 && row[2] - row[1] > 20 && Math.abs(row[1] - middle) < 6, `held together they stand apart, in order, where they were: ${row}`);
+      writes = []; own.updateMarkers(flight, camera, input, effects, false); own.updateEngagement(flight, camera, input, engagement, false, null); assert.deepEqual(writes, [], 'and it writes nothing more while it is held');
+      sent.shift(); look(at(middle, HEIGHT + 90), camera.position.clone().multiplyScalar(2).sub(at(middle, 300)), at(middle, HEIGHT + 90), null); assert(!seen(aim), 'where a bomb with no target would fall is not held'); assert(!seen(mark(b)), 'nor is a target behind');
+      flight.bombs = 0; look(at(middle, HEIGHT + 90), at(middle, 300), at(middle, HEIGHT + 90)); assert(!seen(aim), 'nor anything with the bombs gone');
+    } finally { document.body.classList.remove('touch'); delete readouts.getBoundingClientRect; delete hint.getBoundingClientRect; delete engagement.taken; delete engagement.prospect; flight.bombs = 0; [a, b].forEach((t, i) => t.position.copy(kept[i])); own.targetMarks.forEach((g) => g.setAttribute('visibility', 'hidden')); }
   });
   check('beside the weapon a hold would follow stands the key, and nowhere else', () => {
   document.body.dataset.watch = '';
