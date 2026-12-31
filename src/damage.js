@@ -9,7 +9,8 @@ export const STORES = Object.freeze({
   round: { damage: 1, blast: 0, flash: 0 },
   rocket: { damage: 6, blast: 18, flash: 0.55 },
   missile: { damage: 10, blast: 12, flash: 0.65 },
-  paveway: { damage: 24, blast: 40, flash: 1.2 },
+  // Enough for a ship, over less ground than its size would take.
+  brimstone: { damage: 24, blast: 16, flash: 0.8 },
   torpedo: { damage: 24, blast: 40, flash: 1.2 },
   // An aircraft shot down over the range, where it comes to earth.
   wreckage: { damage: 12, blast: 30, flash: 1.1 },

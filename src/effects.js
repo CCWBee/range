@@ -1,4 +1,4 @@
-// RANGE effects: bombs and their impact craters, the gun and its tracers, explosions and the smoke
+// RANGE effects: what is dropped and its impact craters, the gun and its tracers, explosions and the smoke
 // that follows them, wheel spray and tyre smoke, and the range targets and their wrecks.
 //
 // Everything that can be many at once is one instanced billboard mesh with a per-instance alpha,
@@ -8,7 +8,7 @@ import { terrainHeight, groundHeight, MAX_GROUND } from '../physics.js';
 import { NOISE_GLSL } from './noise.js';
 import { JERSEY } from './jersey.js';
 import { inject } from './loader.js';
-import { guidedBombStep, proximityPass } from './engagement.js';
+import { brimstoneStep, proximityPass } from './engagement.js';
 import { Convoy } from './convoy.js';
 import { STORES, blastDamage, targetRadius } from './damage.js';
 
@@ -20,7 +20,7 @@ const lerp = THREE.MathUtils.lerp;
 const SMOKE_DRIFT = new THREE.Vector3(2, 4, 1);
 
 const between = ([low, high]) => low + Math.random() * (high - low);
-const STILL = new THREE.Vector3();
+const STILL = new THREE.Vector3(), _from = new THREE.Vector3(), _ahead = new THREE.Vector3();
 // Where a range vehicle and the ship burn, from their own centres, and how large the flames are.
 const VEHICLE_FIRE = { flame: .55, fires: [[0, 1.6, 0], [.6, 1.2, 1.6], [-.5, 1.3, -1.5]] };
 const SHIP_FIRE = { flame: 1.5, fires: [[0, 1, -14], [1, 1, 1], [0, 6, 16]] };
@@ -262,24 +262,25 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     for(let i=0;i<count;i++)this.sparks.spawn({position:position.clone(),velocity:V3((Math.random()-.5)*45,8+Math.random()*30,(Math.random()-.5)*45).addScaledVector(inherited,share),size:1.3+Math.random()*2,width:.08,streak:true,alpha:1,life:.4+Math.random()*1.4});
   }
 
-  missileLaunch(position,velocity,forward) {
+  // `size` is how large the motor is beside the air-to-air missile's.
+  missileLaunch(position,velocity,forward,size=1) {
     // Ignition is visible from the aircraft camera even before the missile clears the wing.
     this.audio?.missileLaunch?.();
-    const nozzle=position.clone().addScaledVector(forward,-1.45);
-    this.rocketGlow.spawn({position:nozzle,velocity:velocity.clone().addScaledVector(forward,-35),size:2.1,alpha:1,life:.18});
+    const nozzle=position.clone().addScaledVector(forward,-1.45*size);
+    this.rocketGlow.spawn({position:nozzle,velocity:velocity.clone().addScaledVector(forward,-35),size:2.1*size,alpha:1,life:.18});
     this.launchGlow={position:position.clone(),age:0};
     for(let i=0;i<7;i++)this.spray.spawn({position:nozzle.clone().addScaledVector(forward,-i*.6),
-      velocity:velocity.clone().multiplyScalar(.12),size:1.1+i*.28,alpha:.62,life:.7+i*.12});
+      velocity:velocity.clone().multiplyScalar(.12),size:(1.1+i*.28)*size,alpha:.62,life:.7+i*.12});
   }
 
-  missilePlume(m,dt) {
+  missilePlume(m,dt,size=1) {
     // Sample along the path, rather than leaving isolated puffs at low phone frame rates.
     const forward=m.velocity.clone().normalize();
     while(m.trail>=.025){
       m.trail-=.025;
-      const nozzle=m.position.clone().addScaledVector(m.velocity,-m.trail).addScaledVector(forward,-1.45);
-      this.spray.spawn({position:nozzle.clone(),velocity:V3(1,1,0),size:1.5,alpha:.62,life:2});
-      this.rocketGlow.spawn({position:nozzle,velocity:m.velocity.clone().multiplyScalar(.75),size:1.7,alpha:.9,life:.075});
+      const nozzle=m.position.clone().addScaledVector(m.velocity,-m.trail).addScaledVector(forward,-1.45*size);
+      this.spray.spawn({position:nozzle.clone(),velocity:V3(1,1,0),size:1.5*size,alpha:.62,life:2});
+      this.rocketGlow.spawn({position:nozzle,velocity:m.velocity.clone().multiplyScalar(.75),size:1.7*size,alpha:.9,life:.075});
     }
   }
 
@@ -446,10 +447,15 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.audio?.confirmKill?.();
   }
 
+  // Lets go of the next store under the wing. One that finds its own target goes at the target marked, and stays where it is when
+  // there is none, with a word on why.
   dropBomb(flight, aircraft) {
-    if (!flight.crashed && flight.onGround) this.engagement?.message('LAUNCH INHIBITED');
-    if (flight.crashed || flight.onGround || flight.bombs <= 0) return false;
-    const store=flight.spec.store, torpedo=store.torpedo;
+    const e = this.engagement, store = flight.spec.store, torpedo = store.torpedo;
+    if (flight.crashed) return false;
+    if (flight.onGround) { e?.message('LAUNCH INHIBITED'); return false; }
+    if (flight.bombs <= 0) { if (!torpedo) e?.message(`${store.name} RELOADING`); return false; }
+    const target = torpedo ? null : e.take(flight);
+    if (!torpedo && !target) { e.message(e.refused); return false; }
     const index = flight.spec.bombs - flight.bombs;
     const origin = aircraft.releaseStore(index);
     flight.bombs--;
@@ -464,22 +470,15 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.scene.add(mesh);
     this.bombs.push({
       mesh, position: mesh.position,
-      velocity: flight.velocity.clone().addScaledVector(flight.basis().up, -2),
-      guided: !torpedo, torpedo, age: 0,
+      velocity: flight.velocity.clone().addScaledVector(flight.basis().up, torpedo ? -2 : -5),
+      guided: !torpedo, torpedo, age: 0, trail: 0,
     });
     this.lastMunition = this.bombs[this.bombs.length-1];
-    const e = this.engagement, marked = !!e?.laser.active;
-    if (e && !torpedo) e.dropped?.(this.lastMunition, flight);
-    if (e && torpedo) e.message(store.away);
-    else if (e) {
-      // L is a switch, so it is only asked for while the laser is off; the follow tip is told once a flight.
-      const said = ['PAVEWAY AWAY'];
-      if (!e.touch && !marked) said.push('PRESS L FOR THE LASER');
-      const follow = this.followTold ? '' : e.followHint();
-      if (follow) said.push(follow);
-      this.followTold = true;
-      e.message(said.join(' · '));
-    }
+    if (torpedo) { e?.message(store.away); return true; }
+    e.dropped(this.lastMunition, target, flight);
+    // How to follow one is told once a flight.
+    const said = `${store.name} AWAY`; if (this.followTold) e.message(said); else e.away(said);
+    this.followTold = true;
     return true;
   }
 
@@ -629,7 +628,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       // The sea puts the fire out.
       if (!wreck.wet) this.burningTrail(wreck,wreck.velocity,dt);
     }
-    // Bombs: the mesh points along its velocity, so a fin-stabilised bomb noses over as it falls.
+    // What was dropped: the mesh points along its velocity.
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const bomb = this.bombs[i];
       (bomb.previousPosition ||= V3()).copy(bomb.position);
@@ -650,12 +649,21 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
           if(bomb.wake>=.1){bomb.wake-=.1;this.spray.spawn({position:bomb.position.clone().setY(JERSEY.seaLevel+.2),velocity:V3(0,.1,0),size:2,alpha:.6,life:2});}
           for(const t of this.targets)if(t.ship&&!t.destroyed&&t.position.distanceTo(bomb.position)<25){struck=t;impact=true;}
         }
-      } else impact=guidedBombStep(bomb, this.engagement?.steer(bomb), dt);
+      } else {
+        const lit=bomb.burning,before=_from.copy(bomb.position);
+        impact=brimstoneStep(bomb,this.engagement.steer(bomb),dt);
+        if(bomb.burning){
+          if(!lit)this.missileLaunch(bomb.position,bomb.velocity,_ahead.copy(bomb.velocity).normalize(),.6);
+          bomb.trail+=dt;this.missilePlume(bomb,dt,.55);
+        }
+        const {target:t}=bomb;
+        if(!t.destroyed&&proximityPass(before,bomb.position,t.previousPosition||t.position,t.position,t.ship?8:2.5)!==null){struck=t;impact=true;}
+      }
       if (impact) {
         bomb.expired = true;
-        const victim = this.detonate(bomb.torpedo ? 'torpedo' : 'paveway', bomb.position, struck);
+        const victim = this.detonate(bomb.torpedo ? 'torpedo' : 'brimstone', bomb.position, struck);
         bomb.strike = { target: victim, position: bomb.position.clone() };
-        this.addCrater(bomb.position, 16);
+        this.addCrater(bomb.position, bomb.torpedo ? 16 : 9);
         this.scene.remove(bomb.mesh);
         this.bombs.splice(i, 1);
       } else if (bomb.velocity.lengthSq() > 1e-6) {

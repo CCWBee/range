@@ -1,9 +1,9 @@
 // RANGE head-up display: the typographic instrument block, the three flight markers, the
-// bomb impact diamond and the gun pipper, the sortie hints and the crash overlay.
+// the mark on the next target and the gun pipper, the sortie hints and the crash overlay.
 //
 // Every element is an instrument with a job. Nothing here is a badge, a pill or a decorative dot.
 import * as THREE from '../vendor/three.module.js';
-import { clearSight, predictBombImpact } from './engagement.js';
+import { clearSight } from './engagement.js';
 import { groundHeight } from '../physics.js';
 import { JERSEY } from './jersey.js';
 import { stage } from './stage.js';
@@ -37,7 +37,7 @@ const WELL_AWAY = 100;
 // The two leg boundaries, exported so the desktop and the touch hint read the same numbers. They
 // disagreed at the boundary otherwise, which is worse than either line being wrong on its own.
 export const RANGE_LEG_RADIUS = 2600;
-// Home when something on the range has been destroyed, or when the bombs are gone and there is nothing
+// Home when something on the range has been destroyed, or when its heavy stores are gone and there is nothing
 // else to attack it with: a torpedo away still leaves the rockets. A reload on the way does not turn it back.
 export const returnLeg = (flight, effects) => !!effects && (effects.rangeHit > 0 || ((flight.bombs === 0 || !!effects.bombsSpent) && !flight.spec.rockets));
 
@@ -86,10 +86,10 @@ export class Hud {
       gear: $('gear'), weapons: $('weapons'), fps: $('fps'),
       hint: $('hint'), status: $('status'), help: $('help'),
       markers: $('markers'), reticle: $('reticle'), nose: $('nose'), fpm: $('fpm'),
-      pipper: $('pipper'), bombAim: $('bombAim'),
+      pipper: $('pipper'), nextMark: $('nextMark'),
       helpToggle: $('helpToggle'), killConfirmation: $('killConfirmation'),
-      seekerEnvelope: $('seekerEnvelope'), seekerHead: $('seekerHead'), laserMark: $('laserMark'),
-      weaponState: $('weaponState'), laserState: $('laserState'),
+      seekerEnvelope: $('seekerEnvelope'), seekerHead: $('seekerHead'),
+      weaponState: $('weaponState'),
     };
     this.el.envelopeCircle = this.el.seekerEnvelope?.querySelector('circle');
     // A page whose body says so has a row for each weapon and a place beside two of them for the key that follows.
@@ -103,8 +103,8 @@ export class Hud {
     // Per-frame scratch: world points, and one projected point for each guide that is placed
     // before the next projection. Target marks keep their own (see updateEngagement).
     this.work = { point: V3(), direction: V3(), corner: V3(), matrix: new THREE.Matrix4() };
-    this.projected = { nose: { x: 0, y: 0 }, path: { x: 0, y: 0 }, pipper: { x: 0, y: 0 }, diamond: { x: 0, y: 0 },
-      head: { x: 0, y: 0 }, laser: { x: 0, y: 0 } };
+    this.projected = { nose: { x: 0, y: 0 }, path: { x: 0, y: 0 }, pipper: { x: 0, y: 0 }, next: { x: 0, y: 0 },
+      head: { x: 0, y: 0 } };
     this.cursorPoint = { x: 0, y: 0 };
     this.labelled = [];
     this.placed = [];
@@ -244,12 +244,12 @@ export class Hud {
     setText(el.gear, flight.gearPosition > 0.01 && flight.gearPosition < 0.99
       ? 'GEAR IN TRANSIT' : flight.gear ? 'GEAR DOWN' : 'GEAR UP');
     const engagement=effects.engagement;
-    // One row a store. A spent one shows its reload in place of its count: "PAVEWAY RELOAD 23 S".
+    // One row a store. A spent one shows its reload in place of its count: "BRIMSTONE RELOAD 23 S".
     const count = (n, reload, total) => n > 0 ? n : `RELOAD ${Math.max(0, Math.ceil(total - (reload || 0)))} S`;
     const reload = effects.reload || {};
     const rows = flight.spec.rockets
       ? [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `TORPEDO ${count(flight.bombs, reload.bombs, 25)}`, `ROCKETS ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`]
-      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `PAVEWAY ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
+      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `BRIMSTONE ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
     if (this.rows) rows.forEach((row, i) => setText(this.rows.list[i], row));
     else setText(el.weapons, rows.join('\n'));
     // Once well away, and then not again until another sortie: coming down to land brings nothing back.
@@ -285,7 +285,7 @@ export class Hud {
       lost ? `${CRASH_REASONS[flight.crashReason] || 'Cause unknown'}.` : '', [again, CHANGE_AIRCRAFT]));
   }
 
-  // The hints walk the sortie: line up, reheat, rotate, gear, climb, coast, range, gun, bombs,
+  // The hints walk the sortie: line up, reheat, rotate, gear, climb, coast, range, gun, missiles,
   // return, gear again, threshold, flare, brakes.
   updateHint(flight, input, effects, options) {
     const speed = flight.velocity.length();
@@ -337,9 +337,9 @@ export class Hud {
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
-      hint = 'Press T to select a target, L to switch on the laser and 2 to drop a Paveway.';
+      hint = 'Press 2 to fire a Brimstone, or T first to pick its target.';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
-      hint = `Bombs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
+      hint = `Brimstones gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (leg) {
       hint = leg === 'gear' ? 'Press B to slow down. Keep the runway threshold in the circle.' : HOME;
     } else {
@@ -383,7 +383,7 @@ export class Hud {
     // These guides describe the aircraft's controls, not the weapon being watched.
     if (detachedView) {
       this.place(el.reticle, null, false); this.place(el.nose, null, false); this.place(el.fpm, null, false);
-      this.place(el.pipper, null, false); this.place(el.bombAim, null, false);
+      this.place(el.pipper, null, false); this.place(el.nextMark, null, false);
       return;
     }
 
@@ -412,29 +412,19 @@ export class Hud {
     const pipper = this.project(point, camera, projected.pipper);
     this.place(el.pipper, pipper, !!pipper && !flight.onGround);
 
-    // Prediction uses the same guidance and ballistics as a released store.
-    let diamond = null, held = false;
-    if (!flight.spec.store.torpedo && !flight.onGround && flight.bombs > 0 && flight.position.y < 1600 && !flight.crashed) {
-      if (this.bombPredictionTime === undefined || performance.now() - this.bombPredictionTime > 100) {
-      const predicted = {
-        position: flight.position.clone().addScaledVector(flight.basis().up, -0.7),
-        velocity: flight.velocity.clone().addScaledVector(flight.basis().up, -2),
-        guided: true, age: 0,
-      };
-      const found = effects.engagement?.prospect?.(flight);
-      this.bombAimed = !!found?.target;
-      this.bombPrediction = found ? found.point : predictBombImpact(predicted.position, predicted.velocity, effects.engagement?.laser);
-      this.bombPredictionTime = performance.now();
-      }
-      if (this.bombPrediction) diamond = this.project(this.bombPrediction, camera, projected.diamond);
-      // With a target it does not go off the foot of the picture, where a level pass from high up puts it: it is held on the lower
-      // edge, in dashes, which say that the place itself is out of the picture.
-      if (this.bombPrediction && this.bombAimed && !(diamond?.y <= this.edge)) held = !!(diamond = this.under(this.bombPrediction, camera, projected.diamond));
+    // The target the next press would take, wherever it drives.
+    const next = flight.onGround || flight.bombs <= 0 || flight.crashed ? null : effects.engagement?.next;
+    let on = null, held = false;
+    if (next) {
+      point.copy(next.mesh.position).setY(next.mesh.position.y + (next.ship ? 5 : 1)); on = this.project(point, camera, projected.next);
+      // It does not go off the foot of the picture, where a level pass from high up puts it: it is held on the lower edge, in dashes,
+      // which say that the target itself is out of the picture.
+      if (!(on?.y <= this.edge)) held = !!(on = this.under(point, camera, projected.next));
     }
     // Over the screen's own print it is hidden and not moved. One held on the edge is placed with the others there (spread).
-    if (held) this.heldBelow.push({ g: el.bombAim, p: diamond });
-    else this.place(el.bombAim, diamond, !!diamond && diamond.y <= this.floor && !this.covered(diamond, 9, 9, 9));
-    if (el.bombAim) setAttr(el.bombAim, 'stroke-dasharray', held ? DASHED : 'none');
+    if (held) this.heldBelow.push({ g: el.nextMark, p: on });
+    else this.place(el.nextMark, on, !!on && on.y <= this.floor && !this.covered(on, 14, 14, 14));
+    if (el.nextMark) setAttr(el.nextMark, 'stroke-dasharray', held ? DASHED : 'none');
   }
 
   // The screen's own print: the readouts, the weapon list and the phone's controls. No target mark is drawn over it.
@@ -514,7 +504,7 @@ export class Hud {
       const anchor = t.mesh ? t.mesh.getWorldPosition(anchorV) : t.position;
       const distance=observer.distanceTo(anchor),taken=!!e.taken?.(t);
       let p=this.project(anchor,camera,g._point),held=false;
-      // One with a bomb on its way keeps the bomb's diamond when it goes off the foot of the picture, as the impact diamond does.
+      // One with a missile on its way keeps its diamond when it goes off the foot of the picture, as the mark on the next one does.
       if(taken&&!detachedView&&!(p?.y<=this.edge)){p=this.under(anchor,camera,g._point);held=!!p;}
       // The cheap tests gate the terrain occlusion ray, and the ray (28 groundHeight samples) is
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
@@ -528,10 +518,10 @@ export class Hud {
       }
       if(held&&visible)this.heldBelow.push(g._label);else this.place(g,p,!!visible);
       if(visible){
-        const selected=t===e.selected,tick=8*t.hp/t.maxHp;
+        const selected=t===e.selected||t===e.next&&!munition,tick=8*t.hp/t.maxHp;
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
         setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
-        // The bomb's own diamond, on every target that has one on its way.
+        // A diamond on every target that has a missile on its way.
         setAttr(g.children[3],'visibility',taken?'inherit':'hidden');
         setAttr(g.children[3],'stroke-dasharray',held?DASHED:'none');setAttr(g.children[0],'visibility',held?'hidden':'inherit');
         const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.width=Math.max(t.name.length,7)*8.4+12;
@@ -551,7 +541,7 @@ export class Hud {
     placed.length=0;
     for(let i=0;i<print.length;i++)placed.push(print[i]);
     if(!detachedView){const jet=this.aircraftRect(e.aircraft,camera);if(jet)placed.push(jet);}
-    // Nor does a name print across the diamond of a bomb on its way to another.
+    // Nor does a name print across the diamond of one on its way to another.
     const worn=(l,r)=>l.taken&&l.p.x-9<r.x1&&l.p.x+9>r.x0&&l.p.y-10<r.y1&&l.p.y+8>r.y0;
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
@@ -575,12 +565,9 @@ export class Hud {
     this.place(el.seekerHead,head,!!head&&(s.enabled||!!munition)&&(!input.freeLook||!!contact)&&(!detachedView||!!contact));
     setAttr(el.seekerHead,'stroke',(munition ? !!contact : s.locked)?'#f09676':'#e5dfcd');
     setAttr(el.envelopeCircle,'r',Math.tan(28*Math.PI/180)/Math.tan(camera.fov*Math.PI/360)*stage.height/2);
-    const lit=e.laser.target?.mesh?.position;if(lit)point.copy(lit).setY(lit.y+(e.laser.target.ship?5:1));
-    const laser=this.project(lit?point:e.laser.point,camera,projected.laser);this.place(el.laserMark,laser,!!laser&&e.laser.active);
-    const state=s.enabled?(s.status || 'NO TARGET'):e.laser.active?'LASER ON':'WEAPONS READY';
+    const state=s.enabled?(s.status || 'NO TARGET'):'WEAPONS READY';
     if(this.words)this.words(el.weaponState,state);else setText(el.weaponState,state);
     el.weaponState.classList.toggle('locked',s.locked);
-    setText(el.laserState,'');
     this.updateWatch(flight,input,e.effects.lastMunition,munition);
   }
 }

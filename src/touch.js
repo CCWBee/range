@@ -34,12 +34,12 @@ const NOT_YET_TURNED = 45, TURN_ASK_TIME = 2, CARRIED_TIME = .5;
 // for this many seconds of readings no further apart than the gap, and eased to at this rate, in radians a second.
 const LEAN_STILL = 4 * DEG, LEAN_TIME = .5, LEAN_GAP = .25, LEAN_EASE = 20 * DEG;
 
-// The whole legend vocabulary of the three caps and of the throttle's gate column. Eight glyphs is
-// the ceiling on a cap word and five on a gate word, asserted in tools/test_touch.mjs, so a future
-// state word cannot be added that will not fit the 54 px of usable cap.
+// The whole legend vocabulary of the three caps and of the throttle's gate column. A cap word is no
+// wider than the 52 px of usable cap as the page's own letters set it, and a gate word has five
+// letters at most, asserted in tools/test_touch.mjs, so a word cannot be added that will not fit.
 // What a cap with its weapon in the air says: in place of a store's name, or under the seeker's state.
 const HOLD_LEGEND = 'HOLD';
-export const CAP_LEGENDS = ['GUN', 'PAVEWAY', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE', HOLD_LEGEND];
+export const CAP_LEGENDS = ['GUN', 'BRIMSTONE', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE', HOLD_LEGEND];
 // What an offering cap says aloud after its weapon's name.
 const OFFERED = {
   flying: 'in the air. Hold to follow it.',
@@ -49,7 +49,7 @@ const OFFERED = {
 };
 export const GATE_LEGENDS = { mil: 'MIL', idle: 'IDLE', brake: 'BRAKE' };
 
-// A cap's numeral line is always a bare number: the gun and bomb magazines, the missiles left, or
+// A cap's numeral line is always a bare number: the rounds and heavy stores left, the missiles left, or
 // the seconds of a reload once the cap has gone dim and the numeral amber.
 export const countdown = (seconds, elapsed = 0) => String(Math.max(1, Math.ceil(seconds - elapsed)));
 
@@ -184,22 +184,6 @@ export function pressGear(flight) {
   flight.gear = !flight.gear; flight.gearMoved = null;
   // Asking for what would happen here anyway leaves the wheels to come down by themselves later. Just off the ground that is up.
   flight.gearByHand = flight.gear !== (flight.airborneTime > 25 && arriving(flight));
-}
-
-// PAVEWAY: designate first when the laser is off (designate is a toggle, so never with it on), then
-// release. The Paveway still releases ballistically when the designator finds nothing.
-export function releaseBomb(engagement, effects, flight, aircraft, aim) {
-  if (flight.onGround) return effects.dropBomb(flight, aircraft); // which says why not
-  if (flight.crashed || flight.bombs <= 0) return false;
-  // A laser that will not go on has said why. The bomb still falls, so the reason rides with its notice.
-  let refused = '';
-  if (flight.spec.designator && !engagement.laser.active) {
-    engagement.designate(flight, aim, true); // what is ahead, or the target picked by hand if that is
-    if (!engagement.laser.active) refused = engagement.notice;
-  }
-  const released = effects.dropBomb(flight, aircraft);
-  if (released && refused) engagement.message(`${engagement.notice} · ${refused}`);
-  return released;
 }
 
 // The keyboard's part of the command, from the slider: the desktop's Ctrl-at-idle brake rule.
@@ -665,7 +649,7 @@ export class Touch {
       this.el.seeker.classList.toggle('off', stated && (seeker.state === 'resting' || seeker.state === 'dim'));
     }
     // .reloading is what the amber numeral is scoped to, so a cap dimmed for any other reason keeps
-    // its numeral in the ink: a bomb cap dim on the ground still holds four Paveways, and a lock
+    // its numeral in the ink: a store's cap dim on the ground still holds what it held, and a lock
     // inhibited below 45 m/s still has its missiles. Amber means a number is counting down.
     this.el.gun.classList.toggle('reloading', flight.rounds <= 0);
     this.el.bomb.classList.toggle('reloading', flight.bombs <= 0);
@@ -684,7 +668,7 @@ export class Touch {
     const gone = flight.crashed || this.input.devCamera || (pressed && view?.over);
     const weapon = gone ? null : list[list.length - 1] || null;
     this.offered[cap] = weapon;
-    // A bomb or a torpedo knows whether it is guided, and a missile or a rocket does not.
+    // A heavy store knows whether it is guided, and a missile or a rocket does not.
     return !!weapon || (!gone && pressed && !!followed && ('guided' in followed) === (cap === 'bomb'));
   }
 
@@ -739,7 +723,7 @@ export class Touch {
     if (this.missed && this.comingIn(flight)) return say('Throttle back and line up with the runway.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
-    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap PAVEWAY over the target.');
+    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap BRIMSTONE once for each target.');
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (leg) return say(leg === 'gear' ? 'Throttle back and line up with the runway.' : 'Throttle back to descend.');
     // Following the coast described the view rather than asking for anything.

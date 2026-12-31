@@ -18,7 +18,7 @@ const HELD = new Set([
 // One-shot keys and the action each fires.
 const ACTIONS = {
   Digit2: 'bomb', Digit3: 'bomb', KeyG: 'gear', KeyV: 'camera', KeyR: 'restart',
-  Digit5: 'missile', Slash: 'missile', KeyL: 'laser', NumLock: 'laser', Delete: 'laser',
+  Digit5: 'missile', Slash: 'missile',
   End: 'target', Digit6: 'target', KeyT: 'target',
   KeyH: 'help', KeyI: 'help', KeyP: 'pause', KeyM: 'mute', Backquote: 'devCamera',
 };

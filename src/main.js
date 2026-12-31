@@ -1,7 +1,7 @@
 // RANGE bootstrap: opens the view, wires the modules together, runs the fixed-step loop and exposes
 // window.range for staging, metrics and benchmarking. What draws is behind View (view.js).
 import * as THREE from '../vendor/three.module.js';
-import { Flight, bombStep } from '../physics.js';
+import { Flight } from '../physics.js';
 import { Instructor, aimFromAngles } from '../control.js';
 import { View } from './view.js';
 import { Effects } from './effects.js';
@@ -10,8 +10,8 @@ import { Rooftops } from './rooftops.js';
 import { Input } from './input.js';
 import { Hud, stopScreen, CHANGE_AIRCRAFT } from './hud.js';
 import { Audio } from './audio.js';
-import { Engagement } from './engagement.js';
-import { Touch, autoGear, pressGear, seekerPress, releaseBomb } from './touch.js';
+import { Engagement, brimstoneStep } from './engagement.js';
+import { Touch, autoGear, pressGear, seekerPress } from './touch.js';
 import { nextPixelRatio } from './quality.js';
 import { DeskSizes, Pace, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
@@ -100,7 +100,6 @@ view.begin({ effects, engagement, flight });
 // switches the intro copy and the HUD layout before the sortie starts.
 const touch = touchWanted ? new Touch(input, canvas) : null;
 engagement.touch = !!touch;
-engagement.oneButton = () => !!touch || !!padInUse();   // the bomb's button marks its own target
 // A page whose caps and weapon list say to hold marks its body, and the line at the foot then leaves it out.
 engagement.watchSaid = document.body.dataset.watch !== undefined;
 if (touch) document.body.classList.add('touch');
@@ -109,7 +108,7 @@ if (touch) document.body.classList.add('touch');
 const pad = new PadLink({ input, touch, audio, hud, flight, instructor, game: {
   running: () => running, touring: () => !!tour, lost: () => contextLost,
   seeker: () => { if (armed()) flight.spec.rockets ? engagement.launchRocket(flight) : seekerPress(engagement, flight); },
-  bomb: () => { if (armed()) releaseBomb(engagement, effects, flight, aircraft, input.aimState); },
+  bomb: () => { if (armed()) effects.dropBomb(flight, aircraft); },
   endTour: () => endTour(), tourGo: (way) => tourGo(way), tourLook: (right, up, dt) => tour?.look.lean(right, up, dt), repaint: () => setPauseUi(true),
 } });
 
@@ -440,7 +439,6 @@ input.on('camera', () => { if (!input.paused) chase.toggle(); });
 input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker(flight);});
 input.on('missile',()=>{if(armed())engagement.launch(flight);});
 input.on('target',()=>{if(armed())engagement.select(flight,input.aimState);});
-input.on('laser',()=>{if(armed())engagement.designate(flight,input.aimState);});
 input.on('restart', () => { if (contextLost) return; if (input.locked) reset(); else flyAgain(); });
 input.on('help', () => hud.toggleHelp());
 input.on('devCamera', () => { input.devCamera = !input.devCamera; input.pendingMouse.set(0,0); });
@@ -475,8 +473,6 @@ function setAircraft(type) {
   $('missileHelp').textContent = spec.help.missile;
   for (const id of ['seekerKeys', 'seekerHelp']) $(id).hidden = !spec.help.seeker;
   $('missileKeys').textContent = spec.help.seeker ? '5 or /' : 'Alt + X, 5 or /';
-  // The laser and the bomb's predicted impact come with the Paveway.
-  for (const id of ['laserKeys', 'laserHelp', 'diamondKeys', 'diamondHelp']) $(id).hidden = !spec.designator;
   return true;
 }
 
@@ -563,7 +559,7 @@ if (touch) {
     action();
     if(effects.lastMunition!==previous) weaponCap.press(effects.lastMunition);
   };
-  touch.on('bomb', () => watchRelease('bomb', ()=>releaseBomb(engagement, effects, flight, aircraft, input.aimState)));
+  touch.on('bomb', () => watchRelease('bomb', ()=>effects.dropBomb(flight, aircraft)));
   touch.on('seeker', () => watchRelease('seeker', ()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
   touch.on('releaseWeapon', ({ cap, tapped, held }) => weaponCap.lift(cap, tapped, held)?.());
   window.addEventListener('blur', () => weaponCap.release());
@@ -803,12 +799,12 @@ function stage(name) {
     effects.spray.update(0.001, (p) => p.alpha > 0.01);
   }
   if (name === 'bomb') {
-    // A bomb already released and falling ahead of the aircraft.
+    // A missile already let go, with its motor lit, ahead of the aircraft.
     view.place({ dt: 0.016, elapsed, flight, camera });
     aircraft.root.updateMatrixWorld(true);
     effects.dropBomb(flight, aircraft);
     const bomb = effects.bombs[effects.bombs.length - 1];
-    if (bomb) for (let i = 0; i < 110; i++) bombStep(bomb, 1 / 60);
+    if (bomb) for (let i = 0; i < 40; i++) brimstoneStep(bomb, engagement.steer(bomb), 1 / 60);
   }
 
   view.place({ dt: 0.016, elapsed, flight, camera });

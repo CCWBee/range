@@ -13,7 +13,7 @@
 //   reheat        whether the engine has an afterburner (the lamp and the extra thrust)
 //   propeller     a turboprop: the touch lever shows MAX not MIL, and the props turn
 //   bombs, rounds the stores a sortie starts with, and the size of the reload
-//   mass          kilograms: `base` empty of bombs plus `perBomb` for each one still carried
+//   mass          kilograms: `base` with none of its heavy stores plus `perBomb` for each one still carried
 //   cd0           zero-lift drag coefficient, before the gear, airbrake and bombs add theirs
 //   aero          the wing (`area` m2, `span` m, `chord` m) and the coefficients: lift `cl0`, `clAlpha`
 //                 per radian up to `alphaStall`, `clMax` there, `flapLift` added with the gear down;
@@ -44,9 +44,8 @@
 //                 them 400 m ahead, otherwise one shot leaves the nose along the line of flight.
 //                 `ports` are the ends of the modelled barrels, where a wing gun's shots are drawn from
 //   store         the heavy store on keys 2 and 3: its cap's `name`, its mesh `asset`, whether it
-//                 is a `torpedo` (unguided, called by its own name, with its own `away` notice) or a
-//                 laser-guided Paveway
-//   designator    carries a laser designator, so L and the PAVEWAY cap designate
+//                 is a `torpedo` (unguided, called by its own name, with its own `away` notice) or
+//                 a missile that is sent at a target of its own
 //   rockets       fires RP-3 rockets in place of the heat-seeking missile
 //   separateModel its mesh is a group of its own, not the Typhoon's parts (src/aircraft.js)
 //   keepInPicture the chase camera tilts in a hard turn to hold the aircraft inside the picture
@@ -56,16 +55,15 @@
 //                 the airframe's approach speed
 //   help          the desktop help sheet's wording for the weapon keys; `seeker` is null where Alt + X
 //                 does what the missile key does, and the two share one row
-//   text          the notices that name the aircraft
 
-const TYPHOON_MASS = { base: 14200, perBomb: 250 };
+const TYPHOON_MASS = { base: 14200, perBomb: 1000 / 6 };
 
 export const SPECS = {
   typhoon: {
     throttleMax: 1.12,
     reheat: true,
     propeller: false,
-    bombs: 4,
+    bombs: 6,
     rounds: 150,
     mass: TYPHOON_MASS,
     gearSpeed: 335,
@@ -73,7 +71,7 @@ export const SPECS = {
     aero: {
       area: 51.2, span: 10.95, chord: 4.7,
       cl0: 0.05, clAlpha: 3.4, clMax: 1.14, alphaStall: 0.32, flapLift: 0, clElevator: 0.35,
-      cdGear: 0.025, cdBomb: 0.004, induced: 0.16,
+      cdGear: 0.025, cdBomb: 0.016 / 6, induced: 0.16,
       cyBeta: -0.85, cyRudder: 0.18,
       rollBeta: -0.06, rollP: -0.32, rollR: 0.10, rollAileron: 0.11,
       pitch0: -0.02, pitchAlpha: -0.30, pitchQ: -7.5, pitchElevator: -1.2,
@@ -100,19 +98,17 @@ export const SPECS = {
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
     },
     gun: { period: 0.065, speed: 1020, muzzles: [0], wing: false },
-    store: { name: 'PAVEWAY', asset: 'bomb', torpedo: false, away: null },
-    designator: true,
+    store: { name: 'BRIMSTONE', asset: 'brimstone', torpedo: false, away: null },
     rockets: false,
     separateModel: false,
     keepInPicture: false,
     skins: true,
     help: {
       gun: '27 mm cannon',
-      bomb: 'Release Paveway',
+      bomb: 'Fire a Brimstone',
       seeker: 'Switch the missile seeker on or off',
       missile: 'Fire a locked missile',
     },
-    text: { noDesignator: null },
   },
   wyvern: {
     throttleMax: 1,
@@ -164,7 +160,6 @@ export const SPECS = {
     gun: { period: 0.08, speed: 840, muzzles: [-2.55, -2, 2, 2.55], wing: true,
       ports: [[-2.89, -0.539, -1.355], [-2.33, -0.567, -1.424], [2.33, -0.567, -1.424], [2.89, -0.539, -1.355]] },
     store: { name: 'TORPEDO', asset: 'torpedo17', torpedo: true, away: 'TORPEDO AWAY' },
-    designator: false,
     rockets: true,
     separateModel: true,
     keepInPicture: true,
@@ -175,7 +170,6 @@ export const SPECS = {
       seeker: null,
       missile: 'Fire a rocket',
     },
-    text: { noDesignator: 'NO LASER ON THE WYVERN' },
   },
 };
 
