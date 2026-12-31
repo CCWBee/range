@@ -9,6 +9,7 @@ import { openGame } from './game_page.mjs';
 
 const args = process.argv.slice(2), flag = (n, d = null) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
 const out = path.resolve(flag('--out', 'out/strike-page')), phone = flag('--tier') === 'phone', tier = phone ? 'phone' : 'desktop', parts = (flag('--parts') || 'strike,drive').split(','); mkdirSync(out, { recursive: true });
+const [wide, tall] = (flag('--screen') || '844x390').split('x').map(Number);   // the phone's screen
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', `${tier}: ${name}`, JSON.stringify(data).slice(0, 600)); }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const BEFORE = `(()=>{const pad={id:'Xbox Wireless Controller',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};let there=false;
   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[there?pad:null,null,null,null]});window.__pad=pad;window.__there=(on)=>{there=on;dispatchEvent(new Event(on?'gamepadconnected':'gamepaddisconnected'));return true};
@@ -20,9 +21,17 @@ window.__pass=(height)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.
 window.__landed=()=>[...__all].filter(b=>b.strike).map(b=>({name:b.strike.target?.name,drives:!!b.strike.target?.mover}));
 window.__marks=()=>[...document.querySelectorAll('.target-mark')].flatMap((g,i)=>{const t=r.targets[i],own=r.effects.bombs.some((b)=>b.target===t);return t?.kind==='ground'&&g.getAttribute('visibility')==='visible'?[{name:t.name,own,wears:g.children[3]?.getAttribute('visibility')==='inherit'}]:[]});
 window.__said=()=>({bombs:f.bombs,impact:document.getElementById('nextMark').getAttribute('visibility')==='visible',sent:new Set(r.effects.bombs.map((b)=>b.target).filter(Boolean)).size,marked:__marks().filter((m)=>m.own&&m.wears).length,
-  missing:r.targets.filter(t=>(t===r.engagement.next||r.engagement.taken(t))&&!__marks().some(m=>m.name===t.name)).map(t=>[t.name,t.mesh.position.clone().project(r.camera).toArray().map(x=>+x.toFixed(2)),t._sight])});true`;
+  missing:r.targets.filter(t=>(t===r.engagement.next||r.engagement.taken(t))&&!__marks().some(m=>m.name===t.name)).map(t=>[t.name,t.mesh.position.clone().project(r.camera).toArray().map(x=>+x.toFixed(2)),t._sight])});
+// The names as the page sets them: none on the next mark or the aircraft, and no line to a name through letters or across the aircraft.
+window.__print=()=>{const box=(e)=>e.getBoundingClientRect(),over=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top,faults=[],aim=document.getElementById('nextMark'),jet=r.hud.jetRect,plane={left:jet.x0,right:jet.x1,top:jet.y0,bottom:jet.y1};
+  const labels=[...document.querySelectorAll('.target-mark')].filter((g)=>g.getAttribute('visibility')==='visible'&&g.children[1].getAttribute('display')!=='none'),mark=aim.getAttribute('visibility')==='visible'?box(aim):null,words=labels.flatMap((g)=>[box(g.children[1]),box(g.children[2])]);
+  for(const g of labels){const name=g.children[1].textContent,lead=g.children[4];
+    for(const t of [box(g.children[1]),box(g.children[2])]){if(mark&&over(t,mark))faults.push(name+' on the next mark');if(over(t,plane))faults.push(name+' on the aircraft')}
+    if(lead.getAttribute('visibility')==='hidden')continue;const m=lead.getScreenCTM(),long=lead.getTotalLength();
+    for(let i=0;i<=40;i++){const p=lead.getPointAtLength(long*i/40).matrixTransform(m),on=(b)=>p.x>b.left&&p.x<b.right&&p.y>b.top&&p.y<b.bottom;if(on(plane)){faults.push(name+': its line crosses the aircraft');break}if(words.some(on)){faults.push(name+': its line crosses letters');break}}}
+  return{named:labels.length,marked:!!mark,faults}};true`;
 
-const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: 844, height: 390, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
+const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: wide, height: tall, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
 const { run, send } = g, picture = async (name) => writeFileSync(path.join(out, `${tier}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const KEYS = { t: ['KeyT', 84], l: ['KeyL', 76], 2: ['Digit2', 50] }, key = async (k) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: KEYS[k][0], windowsVirtualKeyCode: KEYS[k][1] }); };
 const tap = async (id) => { const b = await run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`), at = Date.now() / 1000; await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...b }], timestamp: at }); await run('__go(1/60)'); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at + .06 }); await run('__go(1/60)'); };
@@ -36,12 +45,13 @@ WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => pre
 if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of flag('--height') ? [Number(flag('--height'))] : [700, 1400]) {
   try {
     await run(`__pass(${height})`); await settle(); await run('__go(1/60)'); await way.ready?.(); if (name === 'controller') await press(5); await run('__go(.2)'); await picture(`${name}-${height}-0`);
-    const from = await run('r.engagement.elapsed'); let last = 0; const marks = [], said = [await run('__said()')];
-    for (let n = 1; n <= 6; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; marks.push(...await run('__marks()')); said.push(await run('__said()')); if (n < 6) await run('__go(.4)'); if (n === 2 || n === 6) { await run('__go(.15)'); await picture(`${name}-${height}-${n}`); } }
+    const from = await run('r.engagement.elapsed'); let last = 0; const marks = [], said = [await run('__said()')], print = [await run('__print()')];
+    for (let n = 1; n <= 6; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; marks.push(...await run('__marks()')); said.push(await run('__said()')); print.push(await run('__print()')); if (n < 6) await run('__go(.4)'); if (n === 2 || n === 6) { await run('__go(.15)'); await picture(`${name}-${height}-${n}`); } }
     const left = await run('f.bombs'); await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<200)__go(.25);return 1})()'); const landed = await run('__landed()'), own = new Set(landed.filter((l) => l.name).map((l) => l.name));
     check(`${name}, ${height} m: six presses in ${last.toFixed(1)} s let six missiles go`, left === 0 && last < 3.3, { left }); check(`${name}, ${height} m: six targets hit, two of them driving`, own.size === 6 && landed.filter((l) => l.drives).length >= 2, landed);
     check(`${name}, ${height} m: the marks in view say which targets have a bomb on its way`, marks.some((m) => m.wears) && marks.every((m) => m.wears === m.own), marks);
-    check(`${name}, ${height} m: at every press the picture shows where the next would land and every target that has a bomb`, said.every((s) => (s.impact || !s.bombs) && s.marked === s.sent), said); if (name === 'controller') await run('__there(false)&&__go(.1)');
+    check(`${name}, ${height} m: at every press the picture shows where the next would land and every target that has a bomb`, said.every((s) => (s.impact || !s.bombs) && s.marked === s.sent), said);
+    check(`${name}, ${height} m: no name on the next mark or the aircraft, and no line through letters or across the aircraft`, print.some((p) => p.marked && p.named) && print.every((p) => !p.faults.length), [...new Set(print.flatMap((p) => p.faults))]); if (name === 'controller') await run('__there(false)&&__go(.1)');
   } catch (error) { check(`${name}, ${height} m`, false, String(error.stack || error)); }
 }
 if (parts.includes('drive')) {

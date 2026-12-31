@@ -361,11 +361,67 @@ try {
     assert(name.getAttribute('display') !== 'none' && distance.getAttribute('display') !== 'none', 'its name and distance are shown');
     const top = y + Number(name.getAttribute('y')) - 11, foot = y + Number(distance.getAttribute('y')) + 3;
     assert(top >= rect.y1 || foot <= rect.y0, `clear of the aircraft: ${top} to ${foot} against ${rect.y0} to ${rect.y1}`);
-    assert.equal(g.children[4].getAttribute('visibility'), 'inherit', 'joined to its mark by a line');
+    // Its mark is behind the aircraft, so any line to it would cross the aircraft.
+    assert.equal(g.children[4].getAttribute('visibility'), 'hidden', 'no line is drawn across the aircraft');
     // Out from behind the aircraft, it is written beside its mark as before.
     a.position.copy(toward(700, 250, 2500)); look();
     assert.deepEqual([name.getAttribute('y'), distance.getAttribute('y'), g.children[4].getAttribute('visibility')], ['-23', '17', 'hidden']);
   }));
+  // Where a label and the next target's mark stand, and whether the line of one passes through a box.
+  const labelBox = (g) => {
+    const [x, y] = placedAt(g), [, name, distance] = g.children, at = x + Number(name.getAttribute('x') || 0), half = 42;
+    return { x0: at - half, x1: at + half, y0: y + Number(name.getAttribute('y')) - 11, y1: y + Number(distance.getAttribute('y')) + 3, x, y };
+  };
+  const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const passes = (g, r) => {
+    const [x, y] = placedAt(g), [x0, y0, x1, y1] = g.children[4].getAttribute('d').match(/-?[\d.]+/g).map(Number);
+    for (let i = 0; i <= 200; i++) { const px = x + x0 + (x1 - x0) * i / 200, py = y + y0 + (y1 - y0) * i / 200; if (px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1) return true; }
+    return false;
+  };
+  const squareAt = (e, half) => { const [x, y] = placedAt(e); return { x0: x - half, x1: x + half, y0: y - half, y1: y + half }; };
+  const nextTarget = (a, b, run) => {
+    const root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.BoxGeometry(11, 3, 16)));
+    root.position.copy(flight.position); root.quaternion.copy(flight.attitude);
+    engagement.aircraft = { root, type: 'typhoon' }; engagement.selected = a; engagement.next = a; a.mesh = { position: a.position, getWorldPosition: (v) => v.copy(a.position) }; b.position.copy(toward(300, 200, 2500));
+    try { run(); } finally { delete a.mesh; }
+  };
+  check('the next target is named above and below its own mark, not on it', () => sighting(({ a, b, look, aim, mark }) => nextTarget(a, b, () => {
+    a.position.copy(toward(700, 250, 2500)); look();
+    const g = mark(a), bracket = squareAt(aim, 14), [, name, distance] = g.children, [, y] = placedAt(g);
+    assert(shownMark(aim) && name.getAttribute('display') !== 'none', 'marked and named');
+    assert(y + Number(name.getAttribute('y')) + 3 <= bracket.y0, `the name over the mark: ${y + Number(name.getAttribute('y'))} against ${bracket.y0}`);
+    assert(y + Number(distance.getAttribute('y')) - 10 >= bracket.y1, `the distance under it: ${y + Number(distance.getAttribute('y'))} against ${bracket.y1}`);
+    assert.equal(g.children[4].getAttribute('visibility'), 'hidden');
+  })));
+  check("no other name is printed over the next target's mark", () => sighting(({ a, b, look, aim, mark }) => nextTarget(a, b, () => {
+    engagement.selected = b; a.position.copy(toward(700, 250, 2500)); b.position.copy(toward(700, 275, 2500)); look();
+    const g = mark(b), name = g.children[1];
+    assert(name.getAttribute('display') === 'none' || !overlaps(labelBox(g), squareAt(aim, 14)), 'the other gives way');
+  })));
+  check("the next target's name, written apart, clears its mark and its line clears the aircraft", () => sighting(({ own, a, b, look, aim, mark }) => nextTarget(a, b, () => {
+    a.position.copy(toward(700, 250, 2500)); look();
+    const rect = { ...own.aircraftRect(engagement.aircraft, camera) }, middle = (rect.x0 + rect.x1) / 2;
+    // Marks all round the aircraft and just inside it.
+    let apart = 0, lined = 0; const wrong = [];
+    for (const x of [rect.x0 - 60, rect.x0 - 8, rect.x0 + 20, middle, rect.x1 - 20, rect.x1 + 8, rect.x1 + 60]) for (const y of [rect.y0 - 30, rect.y0 - 6, (rect.y0 + rect.y1) / 2, rect.y1 + 6, rect.y1 + 20, rect.y1 + 60]) {
+      a.position.copy(toward(x, y, 2500)); look();
+      const g = mark(a), [, name] = g.children, at = `a mark at ${Math.round(x)},${Math.round(y)}`;
+      if (!shownMark(g)) continue;   // under the screen's own print no name is owed
+      assert(shownMark(aim) && name.getAttribute('display') !== 'none', `${at}: marked and named`);
+      const box = labelBox(g), bracket = squareAt(aim, 14);
+      if (overlaps(box, rect)) wrong.push(`${at}: letters on the aircraft`);
+      if (overlaps(box, bracket)) { const [, , distance] = g.children; if (name.getAttribute('x') !== '0' || Number(name.getAttribute('y')) > -23 || Number(distance.getAttribute('y')) < 17) wrong.push(`${at}: letters on its own mark`); }
+      if (name.getAttribute('x') !== '0') apart++;
+      if (g.children[4].getAttribute('visibility') === 'inherit') { lined++; if (passes(g, box)) wrong.push(`${at}: the line through the letters`); if (passes(g, rect)) wrong.push(`${at}: the line across the aircraft`); }
+    }
+    assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} faults, among them ${wrong.slice(0, 3).join('; ')}`);
+    assert(apart > 4 && lined > 0, `some were written apart and some of those joined by a line: ${apart}, ${lined}`);
+    // A mark just under the aircraft with the place below it taken: the name goes elsewhere, still clear of everything.
+    a.position.copy(toward(middle, rect.y1 + 6, 2500)); b.position.copy(toward(middle, rect.y1 + 40, 2500)); engagement.taken = (t) => t === b; look();
+    const g = mark(a), box = labelBox(g);
+    assert(g.children[1].getAttribute('display') !== 'none' && !overlaps(box, squareAt(aim, 14)) && !overlaps(box, rect) && !overlaps(box, squareAt(mark(b), 9)), 'clear of its mark, the aircraft and the diamond of another');
+    if (g.children[4].getAttribute('visibility') === 'inherit') assert(!passes(g, rect) && !passes(g, box), 'and so is its line');
+  })));
   check('beside the weapon a hold would follow stands the key, and nowhere else', () => {
   document.body.dataset.watch = '';
   try {

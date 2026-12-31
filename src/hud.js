@@ -74,6 +74,44 @@ const DASHED = '4 3';
 // How far apart two of those stand, middle to middle, and how far below the top of the picture one above it is held.
 const APART = 22, TOP = 20;
 const meets = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+// Whether the straight line from one point to another passes through a rectangle.
+function crosses(a, b, r) {
+  let enter = 0, leave = 1;
+  for (const [from, to, low, high] of [[a.x, b.x, r.x0, r.x1], [a.y, b.y, r.y0, r.y1]]) {
+    const d = to - from;
+    if (!d) { if (from <= low || from >= high) return false; continue; }
+    const t = (low - from) / d, u = (high - from) / d;
+    enter = Math.max(enter, Math.min(t, u)); leave = Math.min(leave, Math.max(t, u));
+  }
+  return enter < leave;
+}
+// Half the width of the next target's mark, and of the tick and diamond of another, as far as a name has to keep from them.
+const MARK = 16, TICK = 9;
+// A name further from its mark than this is joined to it, where a line can be drawn that crosses no print and not the aircraft.
+const JOIN = 10;
+
+// Where the name of a marked target is written when its own place is taken by the aircraft: the nearest open place to the mark, one that a
+// clean line can join to it before one that cannot. The mark is the box `k` round `m`, `jet` the aircraft, `open` says whether a label may stand
+// there and `clear` whether a line may run. Returns where the label goes and the ends of its line, null for none, or null with no place.
+export function placeApart(m, k, jet, half, open, clear, width, height) {
+  const across = clamp(m.x, half + 4, width - half - 4), beside = m.y >= (jet.y0 + jet.y1) / 2 ? Math.max(m.y - 14, jet.y1 + 4) : Math.min(m.y - 14, jet.y0 - 32);
+  let best = null;
+  for (const [at, top] of [[across, Math.max(jet.y1 + 12, k.y1 + 6)], [across, Math.min(jet.y0 - 40, k.y0 - 34)], [k.x1 + 6 + half, beside], [k.x0 - 6 - half, beside],
+    [jet.x0 - half - 8, m.y - 14], [jet.x1 + half + 8, m.y - 14]]) {
+    const r = { x0: at - half, x1: at + half, y0: top, y1: top + 28 };
+    if (top < 4 || r.y1 > height - 4 || meets(r, k) || !open(r)) continue;
+    const gap = Math.hypot(Math.max(0, k.x0 - r.x1, r.x0 - k.x1), Math.max(0, k.y0 - r.y1, r.y0 - k.y1));
+    let line = null, broken = false;
+    if (gap > JOIN) {
+      const x = clamp(m.x, r.x0, r.x1), y = clamp(m.y, r.y0, r.y1), dx = x - m.x, dy = y - m.y, far = Math.hypot(dx, dy), out = (k.x1 - k.x0) / 2 / Math.max(Math.abs(dx), Math.abs(dy), 1e-6);
+      const from = { x: m.x + dx * out, y: m.y + dy * out }, to = { x: x - dx / far * 2, y: y - dy / far * 2 };
+      if (clear(from, to)) line = [from, to]; else broken = true;
+    }
+    const cost = gap + (broken ? 40 : 0);
+    if (!best || cost < best.cost) best = { cost, at, top, r, line };
+  }
+  return best;
+}
 
 // Label order: the selected target first, then the nearest.
 const byLabelRank = (a, b) => (b.selected - a.selected) || (a.distance - b.distance);
@@ -113,6 +151,8 @@ export class Hud {
     // The lowest a marker may sit, and the line on which one is held that would lie under it (printed).
     this.floor = this.edge = Infinity;
     this.heldBelow = [];
+    // Where the next target's mark is drawn, or null, and the lines drawn this frame to names written apart.
+    this.mark = null; this.markHeld = false; this.lines = [];
   }
 
   show() { this.el.hud.classList.remove('hidden'); }
@@ -373,6 +413,7 @@ export class Hud {
     this.printed();
     const width = stage.width, height = stage.height;
     this.heldBelow.length = 0;
+    this.mark = null;
     // The size moves only with the window, so it is written only then.
     if (this.markerWidth !== width || this.markerHeight !== height) {
       this.markerWidth = width; this.markerHeight = height;
@@ -427,6 +468,8 @@ export class Hud {
     if (held) this.heldBelow.push({ g: el.nextMark, p: on, half: 14 });
     else this.place(el.nextMark, on, !!on);
     if (el.nextMark) setAttr(el.nextMark, 'stroke-dasharray', held ? DASHED : 'none');
+    // The same point object is moved by spread, so the names are placed round where the mark ends up.
+    this.mark = on; this.markHeld = held;
   }
 
   // The screen's own print: the readouts, the weapon list and the phone's controls. No target mark is drawn over it.
@@ -513,7 +556,7 @@ export class Hud {
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.
-        g._point={x:0,y:0};g._label={g,p:null,distance:0,selected:false,width:0};g._rect={x0:0,x1:0,y0:0,y1:0};
+        g._point={x:0,y:0};g._label={g,p:null,distance:0,selected:false,width:0,next:false};g._rect={x0:0,x1:0,y0:0,y1:0};
       }
       // Anchor at the rendered object's world origin. Keep the label's gap in screen pixels:
       // adding world Y makes it drift sideways relative to the object when the view rotates.
@@ -546,6 +589,7 @@ export class Hud {
         setAttr(g.children[3],'visibility',taken?'inherit':'hidden');
         setAttr(g.children[3],'stroke-dasharray',held?DASHED:'none');setAttr(g.children[0],'visibility',held?'hidden':'inherit');
         const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.width=Math.max(t.name.length,7)*8.4+12;
+        l.next=!!this.mark&&!this.markHeld&&!munition&&t===e.next;
         labelled.push(l);
       }
     };
@@ -565,29 +609,32 @@ export class Hud {
     if(jet)placed.push(jet);
     // Nor does a name print across the diamond of one on its way to another.
     const worn=(l,r)=>l.taken&&l.p.x-9<r.x1&&l.p.x+9>r.x0&&l.p.y-10<r.y1&&l.p.y+8>r.y0;
+    // The next target's mark is print too: no other target's name goes over it, and its own name is written above and below it.
+    const b=!detachedView&&this.mark,bracket=b?{x0:b.x-MARK,x1:b.x+MARK,y0:b.y-MARK,y1:b.y+MARK}:null,lines=this.lines;
+    lines.length=0;
     for(let i=0;i<labelled.length;i++){
-      const l=labelled[i],r=l.g._rect;
-      r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-39;r.y1=l.p.y+23;
-      // A name the edge would cut gives way too.
-      const open=()=>r.x0>=4&&r.x1<=stage.width-4&&!placed.some(o=>meets(r,o))&&!labelled.some(o=>o!==l&&worn(o,r));
-      let clear=!struck&&!l.held&&open(),apart=null;
-      // The one the next press would take is not left unnamed for being behind the aircraft: its name is written clear of it,
-      // under it, over it or beside it, with a line to the mark.
+      const l=labelled[i],r=l.g._rect,half=l.width/2;
+      const nameY=l.next?Math.min(-23,b.y-l.p.y-MARK-3):-23,farY=l.next?Math.max(17,b.y-l.p.y+MARK+12):17;
+      r.x0=l.p.x-half;r.x1=l.p.x+half;r.y0=l.p.y+nameY-16;r.y1=l.p.y+farY+6;
+      // A name the edge would cut gives way too, and none is written over a line already drawn to another.
+      const open=(r)=>r.x0>=4&&r.x1<=stage.width-4&&!placed.some(o=>meets(r,o))&&!labelled.some(o=>o!==l&&worn(o,r))&&
+        (l.next||!bracket||!meets(r,bracket))&&!lines.some(([from,to])=>crosses(from,to,r));
+      let clear=!struck&&!l.held&&open(r),apart=null;
+      // The one the next press would take is not left unnamed for being behind the aircraft: its name is written clear of it and of
+      // its own mark, with a line to the mark where one can be drawn that crosses neither letters nor the aircraft.
       if(!clear&&!struck&&!l.held&&l.selected&&jet&&meets(r,jet)){
-        const {x,y}=l.p,half=l.width/2,across=clamp(x,half+4,stage.width-half-4);
-        for(const [at,top,side] of [[across,jet.y1+12,'under'],[across,jet.y0-40,'over'],[jet.x0-half-8,y-14,'left'],[jet.x1+half+8,y-14,'right']]){
-          r.x0=at-half;r.x1=at+half;r.y0=top;r.y1=top+28;
-          if(top>=4&&r.y1<=stage.height-4&&open()){apart={dx:at-x,dy:top-y,side,half};clear=true;break;}
-        }
+        const m=l.next?b:l.p,k=l.next?bracket:{x0:l.p.x-TICK,x1:l.p.x+TICK,y0:l.p.y-MARK,y1:l.p.y+TICK};
+        apart=placeApart(m,k,jet,half,open,(from,to)=>!placed.some(o=>crosses(from,to,o)),stage.width,stage.height);
+        if(apart){clear=true;Object.assign(r,apart.r);}
       }
       if(clear)placed.push(r);
       const [,name,distance,,lead]=l.g.children;
-      for(const text of [name,distance]){if(clear)text.removeAttribute('display');else setAttr(text,'display','none');setAttr(text,'x',apart?apart.dx.toFixed(1):0);}
-      setAttr(name,'y',apart?(apart.dy+11).toFixed(1):-23);setAttr(distance,'y',apart?(apart.dy+25).toFixed(1):17);
-      setAttr(lead,'visibility',apart?'inherit':'hidden');
-      if(apart){
-        const {dx,dy,side,half}=apart,[from,tx,ty]=side==='under'?['0,15',dx,dy-2]:side==='over'?['0,-16',dx,dy+30]:side==='left'?['-15,0',dx+half+2,dy+14]:['15,0',dx-half-2,dy+14];
-        setAttr(lead,'d',`M${from} L${tx.toFixed(1)},${ty.toFixed(1)}`);
+      for(const text of [name,distance]){if(clear)text.removeAttribute('display');else setAttr(text,'display','none');setAttr(text,'x',apart?(apart.at-l.p.x).toFixed(1):0);}
+      setAttr(name,'y',apart?(apart.top-l.p.y+11).toFixed(1):+nameY.toFixed(1));setAttr(distance,'y',apart?(apart.top-l.p.y+25).toFixed(1):+farY.toFixed(1));
+      setAttr(lead,'visibility',apart?.line?'inherit':'hidden');
+      if(apart?.line){
+        lines.push(apart.line);
+        setAttr(lead,'d',apart.line.map((q,n)=>`${n?'L':'M'}${(q.x-l.p.x).toFixed(1)},${(q.y-l.p.y).toFixed(1)}`).join(' '));
       }
     }
     const s=e.seeker,{point}=this.work,projected=this.projected;
