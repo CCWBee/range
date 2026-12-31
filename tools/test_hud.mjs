@@ -422,6 +422,66 @@ try {
     assert(g.children[1].getAttribute('display') !== 'none' && !overlaps(box, squareAt(aim, 14)) && !overlaps(box, rect) && !overlaps(box, squareAt(mark(b), 9)), 'clear of its mark, the aircraft and the diamond of another');
     if (g.children[4].getAttribute('visibility') === 'inherit') assert(!passes(g, rect) && !passes(g, box), 'and so is its line');
   })));
+  // Six missiles on their way to six targets: every diamond is to be told from the next, wherever the marks have to stand.
+  const six = (run) => {
+    const own = new Hud(), kept = effects.targets, sent = new Set();
+    const list = Array.from({ length: 6 }, (_, i) => ({ name: `TARGET ${i + 1}`, hp: 8, maxHp: 8, destroyed: false, position: V3() }));
+    effects.targets = list; engagement.taken = (t) => sent.has(t); flight.bombs = 6;
+    const readouts = document.getElementById('telemetry'), jet = engagement.aircraft, air = airTargets.map((t) => t.destroyed);
+    engagement.aircraft = null; for (const t of airTargets) t.destroyed = true;
+    const box = (left, right, top, bottom) => () => ({ left, right, top, bottom, width: right - left, height: bottom - top });
+    const look = () => { own.printedSize = ''; for (const t of list) t._sightAt = undefined; writes = []; own.updateMarkers(flight, camera, input, effects, false); own.updateEngagement(flight, camera, input, engagement, false, null); return writes; };
+    // The diamonds shown, and any two of them that overlap.
+    const shared = () => {
+      const at = list.filter((t) => sent.has(t)).map((t) => { const g = own.targetMarks.get(t); assert(shownMark(g) && g.children[3].getAttribute('visibility') === 'inherit', `${t.name} wears no diamond`); return [t.name, ...placedAt(g)]; });
+      return at.flatMap(([a, x, y], i) => at.slice(i + 1).filter(([, u, v]) => Math.abs(x - u) + Math.abs(y - v) < 14).map(([b, u, v]) => `${a} at ${x},${y} and ${b} at ${u},${v}`));
+    };
+    try { run({ own, list, sent, look, shared, box, readouts, aim: document.getElementById('nextMark'), mark: (t) => own.targetMarks.get(t) }); }
+    finally { effects.targets = kept; engagement.aircraft = jet; airTargets.forEach((t, i) => { t.destroyed = air[i]; }); delete engagement.taken; delete engagement.next; flight.bombs = 0; document.body.classList.remove('touch'); delete readouts.getBoundingClientRect; own.targetMarks.forEach((g) => g.setAttribute('visibility', 'hidden')); }
+  };
+  check('marks held under the picture never stand on one another, with print to one side of the middle', () => six(({ list, sent, look, shared, box, readouts, mark }) => {
+    const middle = WIDTH / 2, foot = HEIGHT - 20; document.body.classList.add('touch');
+    // The readouts reach almost to the middle, as they do on a small phone, so a mark cannot be stepped sideways past them.
+    for (const [left, right] of [[middle - 300, middle - 10], [middle + 10, middle + 300], [middle - 40, middle + 40]]) {
+      readouts.getBoundingClientRect = box(left, right, HEIGHT - 60, foot);
+      for (const spread of [2, 9, 30]) {
+        list.forEach((t, i) => { t.position.copy(toward(middle + (i - 2.5) * spread, HEIGHT + 120, 2500)); sent.add(t); });
+        look();
+        assert.deepEqual(shared().slice(0, 3), [], `print from ${left} to ${right}, targets ${spread} px apart`);
+        for (const t of list) { const [x, y] = placedAt(mark(t)); assert(mark(t).children[3].getAttribute('stroke-dasharray') === '4 3', 'held, and says so'); assert(x + 9 <= left - 6 || x - 9 >= right + 6 || y + 9 <= HEIGHT - 64, `clear of the readouts: ${x},${y}`); }
+        assert.deepEqual(look(), [], 'and nothing more is written while nothing moves');
+      }
+    }
+  }));
+  check('diamonds whose targets lie together in the picture are still told apart', () => six(({ list, sent, look, shared, mark }) => {
+    for (const apart of [0, 3, 8, 12]) {
+      list.forEach((t, i) => { t.position.copy(toward(600 + i * apart, 250 + (i % 2) * apart / 2, 3000)); sent.add(t); });
+      look();
+      assert.deepEqual(shared().slice(0, 3), [], `targets ${apart} px apart`);
+      const first = placedAt(mark(list[0])); assert(Math.hypot(first[0] - 600, first[1] - 250) < 1.5 && mark(list[0]).children[3].getAttribute('stroke-dasharray') === 'none', `one keeps its own place: ${first}`);
+      assert(list.slice(1).every((t) => { const [x, y] = placedAt(mark(t)); return Math.hypot(x - 600, y - 250) < 110; }), 'and the rest stay near theirs');
+      assert.deepEqual(look(), [], 'and nothing more is written while nothing moves');
+    }
+    // Far enough apart, each stands at its own target and none is in dashes.
+    list.forEach((t, i) => t.position.copy(toward(400 + i * 60, 250, 3000))); look();
+    list.forEach((t, i) => { const [x, y] = placedAt(mark(t)); assert(Math.abs(x - 400 - i * 60) < 1 && Math.abs(y - 250) < 1 && mark(t).children[3].getAttribute('stroke-dasharray') === 'none', `${t.name} at ${x},${y}`); });
+  }));
+  check("the next target's bracket takes its own diamond with it, and no other diamond stands inside it", () => six(({ list, sent, look, shared, box, readouts, aim, mark }) => {
+    const middle = WIDTH / 2; document.body.classList.add('touch'); readouts.getBoundingClientRect = box(middle - 300, middle - 10, HEIGHT - 60, HEIGHT - 20);
+    const inside = (a, b) => Math.abs(a[0] - b[0]) < 14 && Math.abs(a[1] - b[1]) < 14;
+    for (const [x, y] of [[700, 250], [middle, HEIGHT + 120]]) {
+      list.forEach((t, i) => { t.position.copy(toward(x + (i - 2) * 2, y, 2500)); sent.add(t); }); const next = list[2]; engagement.next = next;
+      next.mesh = { position: next.position, getWorldPosition: (out) => out.copy(next.position) };
+      look();
+      assert(Math.hypot(...placedAt(mark(next)).map((v, k) => v - placedAt(aim)[k])) < 2.5, `the bracket is round its own diamond: ${placedAt(aim)} and ${placedAt(mark(next))}`);
+      assert.deepEqual(shared().slice(0, 3), []);
+      // With no missile on its way to it, the bracket is its own, and no diamond of another reads as the next target's.
+      sent.delete(next); look();
+      assert.deepEqual(list.filter((t) => sent.has(t) && inside(placedAt(mark(t)), placedAt(aim))).map((t) => t.name), [], `at ${x},${y}`);
+      assert.deepEqual(look(), [], 'and nothing more is written while nothing moves');
+      sent.add(next); delete next.mesh;
+    }
+  }));
   check('beside the weapon a hold would follow stands the key, and nowhere else', () => {
   document.body.dataset.watch = '';
   try {

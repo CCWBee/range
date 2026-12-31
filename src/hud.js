@@ -72,7 +72,7 @@ const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location
 // How a mark is drawn whose place is out of the picture, as the aiming circle is.
 const DASHED = '4 3';
 // How far apart two of those stand, middle to middle, and how far below the top of the picture one above it is held.
-const APART = 22, TOP = 20;
+const APART = 22, TOP = 20, SEPARATE = 16;
 const meets = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 // Whether the straight line from one point to another passes through a rectangle.
 function crosses(a, b, r) {
@@ -151,6 +151,8 @@ export class Hud {
     // The lowest a marker may sit, and the line on which one is held that would lie under it (printed).
     this.floor = this.edge = Infinity;
     this.heldBelow = [];
+    // The diamonds of this frame, the places already stood in, and the places tried for one that has to move.
+    this.worn = []; this.stood = []; this.standing = 0; this.tryX = []; this.tryY = [];
     // Where the next target's mark is drawn, or null, and the lines drawn this frame to names written apart.
     this.mark = null; this.markHeld = false; this.lines = [];
   }
@@ -496,20 +498,89 @@ export class Hud {
     held.sort((a, b) => a.p.x - b.p.x);
     let shift = 0;
     for (let i = 0; i < held.length; i++) { const { p } = held[i], x = i ? Math.max(p.x, held[i - 1].p.x + APART) : p.x; shift += x - p.x; p.x = x; }
-    // Keep edge cues clear of the touch controls, including the last one in a ripple.
-    const middle = stage.width / 2;
     for (let i = 0; i < held.length; i++) {
       const { g, p, half = 9 } = held[i];
       p.x = clamp(p.x - shift / held.length, 26, stage.width - 26);
-      const step = p.x < middle ? APART : -APART;
-      while (Math.abs(p.x - middle) > APART && (this.covered(p, half, half, half) ||
-        (i && Math.abs(held[i-1].p.x - p.x) < APART - .01))) p.x += step;
-      // Print that reaches the middle of the screen cannot be stepped round: the mark goes above it.
-      for (let n = 0; n < this.print.length && this.covered(p, half, half, half); n++)
-        p.y = Math.min(...this.print.filter((o) => p.x - half < o.x1 && p.x + half > o.x0 && p.y - half < o.y1 && p.y + half > o.y0).map((o) => o.y0)) - half;
+      // Print, or a mark already standing, is stepped round or over: no two marks share a place, and none goes under the print.
+      this.seat(p, half, APART);
+      this.stand(p, APART, half > 9);
       this.place(g, p, !this.covered(p, half, half, half));
     }
     held.length = 0;
+  }
+
+  // Every diamond and the next one's bracket in a place of its own. A diamond stays at its target unless that would put it on
+  // another or inside another target's bracket; then it stands beside, in dashes, as one that is held does.
+  settle(e) {
+    const worn = this.worn, held = this.heldBelow, b = this.mark;
+    this.standing = 0;
+    if (b && !this.markHeld) this.stand(b, APART, true);
+    // The next one's own diamond goes with its bracket, and is held when the bracket is.
+    let its = null;
+    if (b) for (let i = 0; i < worn.length; i++) if (worn[i].t === e.next) { its = worn[i]; break; }
+    const together = !!its && (its.held || this.markHeld);
+    if (its) { its.moved = false; if (!together) this.stand(its.p, SEPARATE); }
+    // Those that can stay where they are do so first, the one picked before the others, and then the rest find places.
+    for (let first = 1; first >= 0; first--) for (let i = 0; i < worn.length; i++) {
+      const l = worn[i];
+      if (l === its || (l.t === e.selected) !== !!first) continue;
+      l.moved = false;
+      if (l.held) held.push(l);
+      else if (this.shares(l.p)) l.moved = true;
+      else this.stand(l.p, SEPARATE);
+    }
+    for (let i = 0; i < worn.length; i++) { const l = worn[i]; if (l.moved) { this.seat(l.p, 9, SEPARATE); this.stand(l.p, SEPARATE); } }
+    this.spread(held);
+    if (together) { its.p.x = b.x; its.p.y = b.y; its.held = this.markHeld; }
+    for (let i = 0; i < worn.length; i++) {
+      const { g, p, held: out, moved } = worn[i], dashed = out || moved;
+      setAttr(g.children[3], 'stroke-dasharray', dashed ? DASHED : 'none'); setAttr(g.children[0], 'visibility', dashed ? 'hidden' : 'inherit');
+      // A held one was placed with the others on the edge, the next one's apart.
+      if (!out || together && worn[i] === its) this.place(g, p, true);
+    }
+    worn.length = 0;
+  }
+
+  stand(p, clear, bracket = false) {
+    const o = this.stood[this.standing++] ||= { x: 0, y: 0, clear: 0, bracket: false };
+    o.x = p.x; o.y = p.y; o.clear = clear; o.bracket = bracket;
+  }
+
+  // Whether a diamond here would lie over another, or inside another target's bracket.
+  shares(p) {
+    for (let i = 0; i < this.standing; i++) {
+      const o = this.stood[i], x = Math.abs(o.x - p.x), y = Math.abs(o.y - p.y);
+      if (o.bracket ? x < 14 && y < 14 : x + y < 14) return true;
+    }
+    return false;
+  }
+
+  // Whether a mark could stand at x, y: clear of the print, and by `clear` or more of every mark that stands.
+  free(x, y, half, clear) {
+    for (let i = 0; i < this.print.length; i++) { const o = this.print[i]; if (x - half < o.x1 && x + half > o.x0 && y - half < o.y1 && y + half > o.y0) return false; }
+    for (let i = 0; i < this.standing; i++) { const o = this.stood[i], c = Math.max(clear, o.clear) - .01; if (Math.abs(o.x - x) < c && Math.abs(o.y - y) < c) return false; }
+    return true;
+  }
+
+  // Move a point to the nearest free place. Along the row counts half what up and down does, and toward the middle of the screen
+  // is taken over away from it when there is little between them, so that a mark does not change sides to and fro.
+  seat(p, half, clear) {
+    if (this.free(p.x, p.y, half, clear)) return;
+    const xs = this.tryX, ys = this.tryY, middle = stage.width / 2, low = Math.max(p.y, Math.min(this.edge, stage.height - 16));
+    let n = 0, m = 0;
+    xs[n++] = p.x; ys[m++] = p.y;
+    for (let i = 0; i < this.standing; i++) { const o = this.stood[i], c = Math.max(clear, o.clear); xs[n++] = o.x - c; xs[n++] = o.x + c; ys[m++] = o.y - c; ys[m++] = o.y + c; }
+    for (let i = 0; i < this.print.length; i++) { const o = this.print[i]; xs[n++] = o.x0 - half; xs[n++] = o.x1 + half; ys[m++] = o.y0 - half; ys[m++] = o.y1 + half; }
+    let best = Infinity, x = p.x, y = p.y;
+    for (let i = 0; i < n; i++) {
+      if (xs[i] < 26 || xs[i] > stage.width - 26) continue;
+      const across = Math.abs(xs[i] - p.x) + (Math.abs(xs[i] - middle) > Math.abs(p.x - middle) ? 4 : 0);
+      for (let j = 0; j < m && across < best; j++) {
+        const cost = across + 2 * Math.abs(ys[j] - p.y);
+        if (cost < best && ys[j] >= TOP && ys[j] <= low && this.free(xs[i], ys[j], half, clear)) { best = cost; x = xs[i]; y = ys[j]; }
+      }
+    }
+    p.x = x; p.y = y;
   }
 
   // Follow the line from the centre to the edge, for a place below, above or beside the picture. Never show a cue behind the camera.
@@ -580,22 +651,23 @@ export class Hud {
         if(t._sightAt===undefined||now-t._sightAt>100){t._sight=clearSight(camera.position,sightV.copy(t.position).setY(t.position.y+2));t._sightAt=now;}
         visible=t._sight;
       }
-      if(held&&visible)this.heldBelow.push(g._label);else this.place(g,p,!!visible);
+      // The diamonds are placed together, once all are known (settle).
+      if(own&&visible)this.worn.push(g._label);else this.place(g,p,!!visible);
       if(visible){
         const selected=t===e.selected||t===e.next&&!munition,tick=8*t.hp/t.maxHp;
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
         setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
         // A diamond on every target that has a missile on its way.
         setAttr(g.children[3],'visibility',taken?'inherit':'hidden');
-        setAttr(g.children[3],'stroke-dasharray',held?DASHED:'none');setAttr(g.children[0],'visibility',held?'hidden':'inherit');
-        const l=g._label;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.width=Math.max(t.name.length,7)*8.4+12;
+        if(!own){setAttr(g.children[3],'stroke-dasharray','none');setAttr(g.children[0],'visibility','inherit');}
+        const l=g._label;l.t=t;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.width=Math.max(t.name.length,7)*8.4+12;
         l.next=!!this.mark&&!this.markHeld&&!munition&&t===e.next;
         labelled.push(l);
       }
     };
     for(let i=0;i<e.effects.targets.length;i++)mark(e.effects.targets[i]);
     for(let i=0;i<e.airTargets.length;i++)mark(e.airTargets[i]);
-    this.spread(this.heldBelow);
+    this.settle(e);
     // The range's six pads stand 200 m apart and the MiG loops over them, so their labels used to
     // print on top of each other. The selected target first, then the nearest, and a name and
     // distance show only where they clear every label already placed; a mark that gives way keeps
