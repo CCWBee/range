@@ -9,6 +9,7 @@ import { NOISE_GLSL } from './noise.js';
 import { JERSEY } from './jersey.js';
 import { inject } from './loader.js';
 import { guidedBombStep, proximityPass } from './engagement.js';
+import { Convoy } from './convoy.js';
 import { STORES, blastDamage, targetRadius } from './damage.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -126,6 +127,7 @@ export class Effects {
 
     this.buildTargets();
     this.buildTracers();
+    this.convoy = new Convoy(this.targets);
     this.buildCraters();
     // Smoke, spray, fire and dust ran a five-octave fbm per fragment, layered deep in a smoke column.
     // The phone keeps the same fbm's first three octaves, rotation and all, rescaled to its range:
@@ -389,7 +391,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     target.mesh.visible = false;
     if (this.library.has('wreck')) {
       const wreck = this.library.asset('wreck');
-      wreck.position.copy(target.position);
+      wreck.position.copy(target.position); wreck.quaternion.copy(target.mesh.quaternion);
       wreck.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       this.scene.add(wreck);
       target.wreck = wreck;
@@ -557,6 +559,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
   // the wheels and fires throw up. Called with the simulation's fixed step, never the frame's time.
   step(dt, flight) {
     this.hitFlash = Math.max(0, this.hitFlash - dt);
+    this.convoy.step(dt);
     for(const t of this.targets)if(t.destroyed){
       t.respawnTime=(t.respawnTime||0)+dt;
       if(t.respawnTime>=60){
@@ -662,7 +665,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     // Gun: tracers travel, check the targets they pass, and raise dust where they hit the ground.
     const line = (this._shotLine ||= new THREE.Line3());
     const closest = (this._closest ||= V3());
-    // Ground targets do not move within a step, so lift their gun-collision centres out of the
+    // Ground targets have moved for this step already, so lift their gun-collision centres out of the
     // per-shot loop: one reused Vector3 per target, not two allocated per shot-per-target per step.
     const centres = (this._gunCentres ||= []);
     for (let ti = 0; ti < this.targets.length; ti++) (centres[ti] ||= V3()).copy(this.targets[ti].position).y += 1;
@@ -871,5 +874,6 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       if(target.ship){target.mesh.position.copy(target.home);target.mesh.rotation.set(0,0,0);target.sinkTime=0;}
       if (target.wreck) { this.scene.remove(target.wreck); target.wreck = null; }
     }
+    this.convoy.reset();
   }
 }

@@ -4,6 +4,9 @@ import * as THREE from '../../vendor/three.module.js';
 import { seeded } from '../picture/glsl.js';
 import { bodyState, hull, openModel } from './enemies.js';
 import { MATERIALS, coaster, wreckOf } from './shapes.js';
+import { stand as standOn } from '../../src/convoy.js';
+
+const _at = new THREE.Vector3(), _set = new THREE.Quaternion(), _heading = new THREE.Vector3();
 
 export async function openThings(base = new URL('./data/', import.meta.url).href) {
   const { manifest, parts } = await openModel(base, 'things'); return { manifest: { ...manifest, materials: { ...manifest.materials, ...MATERIALS } }, parts: { ...parts, practice_ship: coaster(), wreck: wreckOf(parts.target) } };
@@ -16,11 +19,19 @@ function stand({ manifest, parts }, name, state = bodyState()) {
   return g;
 }
 
+// How high a piece of land is drawn at a place: `h` is its 65 by 65 heights, u and v run from 0 to 64 across it, and it is drawn in
+// squares of `step`, each cut in two from its near corner on the right to its far one on the left.
+export function drawnHeight(h, step, u, v) {
+  const i = Math.min(64 - step, Math.floor(u / step) * step), j = Math.min(64 - step, Math.floor(v / step) * step), a = (u - i) / step, b = (v - j) / step, k = j * 65 + i;
+  const right = h[k + step], far = h[k + 65 * step];
+  if (a + b <= 1) return h[k] + (right - h[k]) * a + (far - h[k]) * b;
+  const last = h[k + 65 * step + step]; return last + (far - last) * (1 - a) + (right - last) * (1 - b);
+}
 // How high the ground is drawn at a point: that of the finest piece of land in view, which is not quite the height the simulation uses.
 export function drawnGround(land, x, z) {
   let best = null, size = Infinity; for (const { mesh } of land?.drawn || []) { const p = mesh?.material.uniforms.place.value; if (p && p.z < size && x >= p.x && z >= p.y && x < p.x + p.z && z < p.y + p.z) { best = mesh; size = p.z; } }
-  if (!best) return null; const { place } = best.material.uniforms, h = best.geometry.attributes.h.array, u = (x - place.value.x) / size * 64, v = (z - place.value.y) / size * 64, i = Math.min(63, Math.floor(u)), j = Math.min(63, Math.floor(v)), a = u - i, b = v - j, k = j * 65 + i;
-  return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + 65] * (1 - a) + h[k + 66] * a) * b;
+  if (!best) return null; const at = best.material.uniforms.place.value, face = best.geometry.index;
+  return drawnHeight(best.geometry.attributes.h.array, face === land.rough ? (land.coarse ? 4 : 2) : face === land.middle ? 2 : 1, (x - at.x) / size * 64, (z - at.y) / size * 64);
 }
 
 export class Bodies {
@@ -46,10 +57,14 @@ export class Bodies {
   update({ effects, engagement }, lag, dt) {
     for (const s of this.stands) {
       const { target, whole, wreck } = s;
-      // It stands on the ground that is seen, by its highest corner's worth at most.
-      if (!target.ship) { const at = target.position, g = drawnGround(this.land, at.x, at.z); if (g !== null) s.lift = Math.max(-1.5, Math.min(1.5, g - target.mesh.position.y)); }
-      const m = target.mesh, w = target.wreck; whole.visible = m.visible; whole.position.copy(m.position); whole.position.y += s.lift; whole.quaternion.copy(m.quaternion);
-      if (wreck) { wreck.visible = !!w; if (w) { wreck.position.copy(w.position); wreck.position.y += s.lift; wreck.quaternion.copy(m.quaternion); } }
+      const m = target.mesh, w = target.wreck; whole.visible = m.visible; whole.position.copy(m.position); whole.quaternion.copy(m.quaternion);
+      // It stands with its wheels on the ground that is seen.
+      if (!target.ship) {
+        const ahead = _heading.set(0, 0, -1).applyQuaternion(m.quaternion);
+        if (standOn((x, z) => drawnGround(this.land, x, z), m.position.x, m.position.z, Math.atan2(-ahead.x, -ahead.z), _at, _set)) { s.lift = Math.max(-6, Math.min(6, _at.y - m.position.y)); s.set = (s.set || new THREE.Quaternion()).copy(_set); }
+        whole.position.y += s.lift; if (s.set) whole.quaternion.copy(s.set);
+      }
+      if (wreck) { wreck.visible = !!w; if (w) { wreck.position.copy(whole.position); wreck.quaternion.copy(whole.quaternion); } }
       const { burnt } = whole.userData.state; burnt.value = target.ship && target.destroyed ? Math.min(.85, burnt.value + dt * .12) : 0; if (wreck) wreck.userData.state.embers.value = w ? Math.exp(-(target.respawnTime || 0) * .10) : 0;
     }
     const lay = (pool, list) => pool.forEach((o, i) => { const s = list[i]; o.visible = !!s; if (s) { o.position.copy(s.position); o.quaternion.copy(s.mesh.quaternion); } }); lay(this.bombs, effects.bombs); lay(this.missiles, engagement.missiles);

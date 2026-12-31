@@ -547,7 +547,7 @@ function frame(dt, stepSim, rest = false) {
   elapsed += dt;
 
   // Everything below draws, from where things are at this moment between two steps.
-  sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs);
+  sim.present(flight, engagement.airTargets, engagement.missiles, effects.bombs, effects.targets);
   try { drawFrame(dt, stepSim, aim, rest); } finally { sim.restore(flight); }
 }
 
