@@ -7,7 +7,7 @@
 //   the nose asked for alone    the aim is put behind the aircraft in its own plane of symmetry, which asks for no roll at all
 //   the wings asked for alone   the pitch holds the angle of climb
 import * as THREE from '../vendor/three.module.js';
-import { RUNWAY } from '../control.js';
+import { RUNWAY, gentlest, landing } from '../control.js';
 import { restPose } from '../physics.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -139,12 +139,14 @@ export class StickFlight {
     const angle = Math.asin(clamp(path.y, -1, 1));
     this.approach(flight, angle, speed);
     if (this.fresh) { this.climb = angle; this.fresh = false; }
-    if (this.pitch) { this.settle = SETTLE; this.climb = angle; }
+    // A push held past the steepest way down is let go for it, or it would only hold the angle that is already too steep.
+    const pitch = this.pitch < 0 && this.room <= 0 ? 0 : this.pitch;
+    if (pitch) { this.settle = SETTLE; this.climb = angle; }
     else if (this.settle > 0) { this.settle -= dt; this.climb = angle; }
     // A stall ends the climb: held on to, it would be asked for again as soon as the speed came back.
     if (stalled) { this.climb = Math.min(angle, 0); this.settle = 0; }
     const out = this.direction;
-    if (this.pitch) {
+    if (pitch) {
       if (this.roll || stalled) return out.copy(path);
       return out.copy(forward).multiplyScalar(Math.cos(BEHIND)).addScaledVector(up, Math.sin(BEHIND));
     }
@@ -163,12 +165,14 @@ export class StickFlight {
   // the runway it comes down at that and no slower, or it would float to the far end (`down`).
   approach(flight, angle, speed) {
     this.flare = -1; this.room = 1; this.down = false;
-    if (flight.gearPosition < .9 || flight.airborneTime < 12) return;
-    const p = flight.position, height = p.y - restPose(flight.spec).height, wide = Math.abs(p.x - RUNWAY.x);
+    if (!landing(flight) || (flight.airborneTime < 12 && !flight.landed)) return;
+    const p = flight.position, height = p.y - restPose(flight.spec).height, wide = Math.abs(p.x - RUNWAY.x), least = gentlest(flight, speed);
+    if (least !== null) { this.flare = least; this.room = clamp((angle - least) / (2 * DEG), 0, 1); }
     if (height > 30 || wide > 150 || p.z > RUNWAY.south + 400 || p.z < RUNWAY.north - 400) return;
-    this.flare = -Math.asin(clamp((SINK + SINK_RISE * Math.max(0, height)) / Math.max(speed, 40), 0, .5));
+    if (least === null) this.flare = -Math.asin(clamp((SINK + SINK_RISE * Math.max(0, height)) / Math.max(speed, 40), 0, .5));
     this.room = clamp((angle - this.flare) / (2 * DEG), 0, 1);
-    this.down = flight.throttle < .02 && height < 16 && wide < 40 && p.z < RUNWAY.south + 60 && p.z > RUNWAY.north;
+    // Down on a shut throttle it is a flare, quicker for a fast one.
+    this.down = flight.throttle < .02 && height < 45 && wide < 40 && p.z < RUNWAY.south + 60 && p.z > RUNWAY.north;
   }
 
   // What the keyboard would be holding. On the ground the stick's sideways part steers the nose wheel. The shoulder that closes

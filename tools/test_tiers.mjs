@@ -166,15 +166,12 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   pass('the desktop hints say what to do next', {});
 }
 {
-  // Each aircraft has one gear speed: both tiers print it, and the phone's gear comes down under it.
+  // Both tiers printed the gear speed, and asked for it, until the wheels came down by themselves at any speed. Neither asks for the wheels now.
   for (const [airframe, speed] of [['typhoon', 335], ['wyvern', 290]]) {
     const f = flying(airframe, { position: V3(0, 400, 2500), bombs: 0 });
     assert.equal(f.spec.gearSpeed, speed);
-    assert.equal(desktop(f, effects(1)), `At ${speed} km/h, press G to lower the gear. Keep the runway threshold in the circle.`);
-    assert.equal(phone(f, effects(1)).text, `Slow to ${speed} km/h for the gear.`);
-    const low = (ias) => flying(airframe, { position: V3(AIRPORT.spawn[0], 120, -900), verticalSpeed: -3, ias });
-    assert.equal(autoGear(low((speed + 3) / 3.6)), false, `${airframe}: still up above the figure`);
-    assert.equal(autoGear(low((speed - 3) / 3.6)), true, `${airframe}: down below it`);
+    assert.equal(desktop(f, effects(1)), 'Press B to slow down. Keep the runway threshold in the circle.');
+    assert.equal(phone(f, effects(1)).text, 'Throttle back and line up with the runway.');
   }
-  pass('both tiers give the gear speed of the aircraft flown', {});
+  pass('both tiers say what to do with the runway ahead', {});
 }

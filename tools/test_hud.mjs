@@ -222,8 +222,8 @@ try {
   const options = { onEnd: (kind) => ended.push(kind), onEndClear: () => cleared.push(true) };
   const own = new Flight();
   const update = (set, extra = {}) => { Object.assign(own, set); hud.update(own, camera, input, instructor, effects, { ...options, ...extra }); };
-  update({ crashed: true, crashReason: 'gear', onGround: false });
-  assert.match(screen(), /^AIRCRAFT LOST<small>Gear was up\.<\/small>/);
+  update({ crashed: true, crashReason: 'attitude', onGround: false });
+  assert.match(screen(), /^AIRCRAFT LOST<small>Rolled over on the ground\.<\/small>/);
   assert.match(screen(), /id="flyAgain">FLY AGAIN <kbd>R<\/kbd>.*id="returnMenu">CHANGE AIRCRAFT</);
   update({});
   assert.deepEqual(ended, ['lost'], 'said once');
