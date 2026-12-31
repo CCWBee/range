@@ -15,7 +15,7 @@ import regent_tunnel
 
 SEA = -82.6
 # x0, z0, x1, z1. The finer tiles that go with them are FINE.
-BOXES = dict(corbiere=(1880, 2180, 2560, 2960), breakwater=(-560, -13060, 560, -12180), archirondel=(820, -12010, 1122, -11600),
+BOXES = dict(corbiere=(1880, 2180, 2560, 2960), breakwater=(-560, -13060, 560, -12150), archirondel=(820, -12010, 1122, -11600),
              orgueil=(2040, -12010, 2480, -11560), elizabeth=(3180, -5420, 4320, -4640), aubin=(2300, -3140, 2670, -2740), regent=(2980, -6530, 3390, -6110), rocco=(540, 1290, 690, 1480), portelet=(3470, -2020, 4290, -1290))
 # Crags and narrow banks need squares of five metres, where the land about them is drawn in squares of ten.
 FINE = [(905, -11800, 1000, -11690), (2130, -11930, 2400, -11640), (3520, -5000, 3600, -4925), (3770, -5070, 3840, -5015)]
@@ -102,11 +102,13 @@ def corbiere(x, z, y, sd, rk):
     pale = 1 - sst(2.2, 3.0, near_line); return y, np.where(pale > .5, np.minimum(sd, -8.), sd), rk * (1 - pale)
 
 def breakwater(x, z, y, sd, rk):
-    """Open water on both sides from a little way out from the root. The rock tipped under the wall is the landmark's, below the sea."""
+    """Open water on both sides from the bend by the root outwards. The rock tipped under the wall is the landmark's, below the sea, and so
+    is the slip: a bank left here came through it, and stood as islets beside the wall."""
     region = [(-128, -12305), (-190, -12330), (-440, -12420), (-440, -12940), (440, -12940), (440, -12230), (-40, -12230), (-86, -12300)]
-    k = 1 - sst(-6, 26, away(x, z, region)); y = mix(y, np.minimum(y, -7.), k); return y, mix(sd, np.minimum(sd, -60.), k), mix(rk, .8 * (1 - sst(12, 45, away(x, z, ARM, kind='line'))), k)
+    k = np.maximum(1 - sst(-6, 26, away(x, z, region)), 1 - sst(-2, 12, away(x, z, LEAD))); y = mix(y, np.minimum(y, -7.), k); return y, mix(sd, np.minimum(sd, -60.), k), mix(rk, .8 * (1 - sst(12, 45, away(x, z, ARM, kind='line'))), k)
 
 ARM = [(-194, -12135), (-189, -12193), (-162, -12236), (-142, -12265), (-67, -12382), (23, -12523), (53, -12571), (82, -12615), (101, -12645), (106, -12658)]
+LEAD = [(-300, -12166), (-120, -12166), (-60, -12200), (-40, -12320), (-300, -12340)]
 OUTER = [(3818, -5040.5), (4096, -5117)]
 
 def archirondel(x, z, y, sd, rk):

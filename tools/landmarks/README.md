@@ -45,12 +45,12 @@ Do not bake the ground again while you build a landmark. It was put right once f
 
 ## Whose rock is it
 
-Heights are metres above the page's sea, the same on desktop and phone to within .3 m. Ask `s.land(x, z)` before trusting one: the ground is broken by up to about 2 m outside the walls. The shapes are in `tools/picture_sites.py`.
+Heights are metres above the page's sea, the same on desktop and phone to within .3 m where a place has finer tiles of its own (`FINE`). Elsewhere the phone draws squares of 39 m (78 m from over 1.5 km, as the desktop's are 39 m from over 2.5 km), and a neck or bank narrower than that is under water there. `s.land` does not know it; `ground.mesh(x, z, how)` reads the triangles themselves, for each of `ground.LEVELS`. Ask one of them before trusting a height: the ground is broken by up to about 2 m outside the walls. The shapes are in `tools/picture_sites.py`.
 
 | Place | The ground has | The site brings |
 |---|---|---|
 | La Corbière | The rock on its mapped outline: a level top at 22 round the tower (radius 8), a saddle at 10, a second crag at 18 to 19 near (2262, 2534) that falls away to the sea, a tail at 7 to 10 to the west, the mapped islets, weed and pools, and the causeway as a pale strip 5 wide at about 2.4 that rises at both ends | In place, in `sites/corbiere.py`: the tower, its platform and buildings, jointed blocks and teeth on both crags, the stair, the causeway, its slip and the keepers' house. The sea light in `lights.js` stands in the lens and moves with it |
-| St Catherine's Breakwater | Rock at the root only, and an even bed 7 below the sea from about (-140, -12310) outwards | The whole mound, down to at least -7. No rock shows beside it above the sea |
+| St Catherine's Breakwater | The headland, a low neck on the desktop's near level only, and an even bed 7 below the sea from about z -12166 outwards | The neck with its car park, roads, sea wall and slip, from under the hill outwards, and the whole mound, down to at least -7. Broken rock at the foot of the neck's walls and none beside the arm |
 | Archirondel | The neck with broken rocky edges, a rubble arm to 5.4 towards (939, -11782), weedy rock at 1 to 3 round the tower to the east and south, and the beach to the south | The tower, its battery wall and what they stand on above 3; no island |
 | Mont Orgueil | A crag inside the mapped wall, 31 under the keep and falling south and east, 1.5 to 3 below the crag the site has now; bare rock to the east and south, grass behind; a broken shore at the foot | Walls down to `s.land`, and the bare rock that shows between them |
 | Gorey Pier | Nothing: water 5 deep under it and on both sides, with no ledge at the head | All of it, down to -6 or lower |
@@ -90,7 +90,7 @@ Courses, joints, weather, weed below the tide line and the shine of a wet roof c
 `with s.only(NEAR):` for what matters only close to (loopholes, gun platforms), `MOST` for close and middle, `ALL` (the default) for every distance, `FAR` for a plain stand-in. A phone has the middle and far levels and never the near one.
 Every site needs something in the far level. Distances follow the size of the site and can be given to `Site(near=, middle=, far=)`.
 
-A side may take 900 KB packed on the desktop level and 260 KB on the phone (664 and 210 are used in the east, 515 and 258 in the west); the build and the test both stop past that. A corner costs about 11 bytes packed.
+A side may take 900 KB packed on the desktop level and 260 KB on the phone (741 and 244 are used in the east, 515 and 258 in the west); the build and the test both stop past that. A corner costs about 11 bytes packed.
 
 ## What gives way
 
