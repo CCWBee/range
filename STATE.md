@@ -4,7 +4,7 @@
 
 What ran where: the chain, the release, the start, the buttons, the phone screens and the phone take-off ran on this build; both whole flights, strike, awkward and the tour ran one commit earlier (`a187846`), before two statements in the iPhone-only branch of `enter()`. No real iPhone has flown it. Not known: whether iOS can leave its tilt question for ever unanswered; if so the eye stays on the first view and nothing says there is no tilt (`asking` and `armed` in `src/touch.js` wait for the answer).
 
-Next: `feat/brimstone`, run `wf_b2665382-355`; it joins here (one clash, `tools/sortie_pilot.mjs`), is checked again and released.
+Next: `feat/brimstone` in the `game` worktree. Its look and mends are done (`7af377f`); this branch is being joined into it, with three mends (an orange patch in the follow view, the target's label over its mark, the MiG lock) and then every check and its frame cost: script `range/out/2026-12-31-round/brimstone-join.js`, run `wf_244d6cd4-bac`, on Sonnet as the owner asked. Then release from there.
 
 **Before it, live from 31 December, about 1:54am: build `2edd75eca2b5` from `feat/play-round`, Worker version `437ff4b7-fe88-4665-9438-22067d9d3e6e`** (handling, controller and rumble, the tunnel, buttons; 35 live checks passed). Back: `npx wrangler rollback b09b0c16-4d19-44eb-8f08-e7fe0afeb296 --cwd deploy/site`. The owner on 31 December: "go live at will", taken as his yes for RANGE releases that have passed their checks, the second play round included; not for the other sites. After the round: the tour in the main menu, `docs/specs/2026-12-31-tour-in-menu.md`.
 
