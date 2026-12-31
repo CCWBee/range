@@ -16,8 +16,8 @@ const SPOIL = { cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim:
 const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
 // Written down after every frame the page draws: when, where the eye stands from the aircraft, where it looks, its lens, how far the aircraft reaches to the edge, the panel, and where the hand points.
-const WATCH = `(()=>{const w=window.__eye=[],T=range.camera.position.constructor,go=()=>{const c=range.camera,f=range.flight,o=c.position,p=f.position,q=c.quaternion;let edge=0;for(const x of[-5.5,5.5])for(const y of[-1.9,3.4])for(const z of[-8,8]){const v=new T(x,y,z).applyQuaternion(f.attitude).add(p).project(c);edge=Math.max(edge,Math.abs(v.x),Math.abs(v.y),v.z<1?0:9)}
- const i=document.getElementById('intro'),s=getComputedStyle(i),a=range.input.worldAim;w.push([performance.now(),o.x-p.x,o.y-p.y,o.z-p.z,q.x,q.y,q.z,q.w,c.fov,edge,s.display==='none'?0:+s.opacity,f.velocity.length(),range.input.running?1:0,a?a.x:null,a?a.z:null]);if(w.length<4000)requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()`;
+const WATCH = `(()=>{const w=window.__eye=[],T=range.camera.position.constructor,go=(now)=>{const c=range.camera,f=range.flight,o=c.position,p=f.position,q=c.quaternion;let edge=0;for(const x of[-5.5,5.5])for(const y of[-1.9,3.4])for(const z of[-8,8]){const v=new T(x,y,z).applyQuaternion(f.attitude).add(p).project(c);edge=Math.max(edge,Math.abs(v.x),Math.abs(v.y),v.z<1?0:9)}
+ const i=document.getElementById('intro'),s=getComputedStyle(i),a=range.input.worldAim;w.push([now,o.x-p.x,o.y-p.y,o.z-p.z,q.x,q.y,q.z,q.w,c.fov,edge,s.display==='none'?0:+s.opacity,f.velocity.length(),range.input.running?1:0,a?a.x:null,a?a.z:null]);if(w.length<4000)requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()`;
 const middle = (g, id) => g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`);
 async function press(g, id) {
   const [x, y] = await middle(g, id);
@@ -42,7 +42,7 @@ function judge(name, rows) {
 async function move() {
   const g = await open(); try {
     await photo(g, 'move-before'); await g.run(WATCH); await sleep(300);
-    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(4400); await photo(g, 'move-after');
+    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await sleep(300), await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(4400); await photo(g, 'move-after');
     const rows = await rowsOf(g), f = judge('ENTER', rows), t = f[0].t, seen = f.filter((r) => r.t > t + 60 && r.t < t + 600), after = f.find((r) => r.t > t + 1100); check('the panel fades as it goes, and is gone', seen.some((r) => r.panel > .05 && r.panel < .95) && after.panel === 0, { seen: seen.slice(0, 12).map((r) => +r.panel.toFixed(2)), after: after.panel });
     check('it can be flown at once', f.findLast((r) => r.t < t + 4500).speed > 3, { speed: f.findLast((r) => r.t < t + 4500).speed });
     if (!phone) { const hand = f.find((r) => r.aim !== null); check('the hand points where the aircraft does from the first frame, and it runs straight', !!hand && Math.abs(hand.aim) < .05 && hand.ahead < -.9, hand && { aim: hand.aim, ahead: hand.ahead }); }

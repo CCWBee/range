@@ -61,7 +61,7 @@ export const WAY = [
   [2830, -34, -3180, 100, null, 46],
   [2830, -20, -3860, 140, 'Elizabeth Castle', 46],
   [3000, -8, -4440, 100, 'Elizabeth Castle', 46],
-  ...about('Elizabeth Castle', 430, 0, 112, -190, 6.2, 46),
+  ...about('Elizabeth Castle', 430, 0, 112, -190, 6.2, 41),
   [3360, 10, -5640, 60, null, 48],
   [3080, 20, -5760, 52, 'Fort Regent', 46],
   ...about('Fort Regent', 340, 24, 100, -190, 6.2, 46),

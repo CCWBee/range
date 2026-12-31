@@ -359,15 +359,15 @@ $('status').addEventListener('touchend', (event) => {
 $('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
 
 if (view.tour) {
-  // The second click of two on the button that began it is not the one that ends it.
-  const act = (button) => { if (!tour) return; if (button?.id === 'tourBack') tourGo(-1); else if (button?.id === 'tourOn') tourGo(1); else if (performance.now() - tour.since > 400) endTour(); };
+  // The second click of two on the button that began it is not the one that ends it: told by when it was pressed, as a slow picture may hold it up.
+  const act = (button, at) => { if (!tour) return; if (button?.id === 'tourBack') tourGo(-1); else if (button?.id === 'tourOn') tourGo(1); else if (at - tour.since > 400) endTour(); };
   // Fingers and the mouse are followed from down to up: one that has moved looks round and does nothing else, and one that has not, unless another did meanwhile, presses what
   // is under it. No click is waited for, as a browser makes none while another finger is down. `held` is the one that turns the view, and `beside` one that was down with it.
   let held = null, answered = -1e9;
   const lift = (event, press) => {
     const hand = tourHands.get(event.pointerId); if (!hand) return; tourHands.delete(event.pointerId); answered = performance.now();
     if (held === event.pointerId) { held = null; if (tour) tour.look.held = false; $('tour').classList.remove('looking'); }
-    else if (press && !hand.moved && (hand.on || !hand.beside)) act(hand.on);
+    else if (press && !hand.moved && (hand.on || !hand.beside)) act(hand.on, event.timeStamp);
   };
   $('tour').addEventListener('pointerdown', (event) => { if (tour && !event.button) tourHands.set(event.pointerId, { ...screenStage.point(event), moved: false, beside: [...tourHands.values()].some((other) => other.moved), on: event.target.closest('button') }); });
   $('tour').addEventListener('mousedown', (event) => { if (!event.target.closest('button')) event.preventDefault(); }); // the focus stays on the button that has it
@@ -386,7 +386,7 @@ if (view.tour) {
   window.addEventListener('blur', () => { for (const pointerId of [...tourHands.keys()]) lift({ pointerId }, false); });
   $('tour').addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); });
   // The click of a key, or of a screen reader, which has no pointer before it.
-  $('tour').addEventListener('click', (event) => { if (!event.detail || performance.now() - answered > 700) act(event.target.closest('button')); });
+  $('tour').addEventListener('click', (event) => { if (!event.detail || performance.now() - answered > 700) act(event.target.closest('button'), event.timeStamp); });
   // No key reaches the paused flight, or P would resume it and R begin it again; the sound's still answers, and the browser's own do.
   window.addEventListener('keydown', (event) => {
     const chord = event.ctrlKey || event.metaKey || event.altKey;
