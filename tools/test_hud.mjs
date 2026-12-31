@@ -4,7 +4,7 @@
 // Chained from tools/test_flight.mjs; prints PASS lines like the rest of that chain.
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { Flight } from '../physics.js';
+import { Flight, groundHeight } from '../physics.js';
 import { ChaseCamera } from '../src/camera.js';
 import { JERSEY } from '../src/jersey.js';
 import { Hud } from '../src/hud.js';
@@ -190,7 +190,13 @@ try {
   b.position.copy(at(900, 360)); b._sightAt = undefined; hud.updateEngagement(flight, camera, input, engagement, true, null);
   assert(shown(mark(b), 1), 'and clear of it both are drawn');
   const above = () => { b.position.copy(at(1400, 298)); b._sightAt = undefined; hud.updateEngagement(flight, camera, input, engagement, true, null); return mark(b).getAttribute('visibility'); };
-  assert.equal(above(), 'visible', 'just above the list the bar stands clear of it'); engagement.taken = (t) => t === b; assert.equal(above(), 'hidden', 'and the diamond of a bomb on its way would not'); delete engagement.taken;
+  assert.equal(above(), 'visible', 'just above the list the bar stands clear of it'); engagement.taken = (t) => t === b;
+  assert.equal(above(), 'hidden', 'over the picture of a weapon the diamond of a bomb on its way would not, and is not drawn');
+  hud.updateEngagement(flight, camera, input, engagement, false, null);
+  assert.equal(mark(b).getAttribute('visibility'), 'visible', 'from the aircraft one with a missile coming is never without its mark');
+  const drawn = /\(([-\d.]+),([-\d.]+)\)/.exec(mark(b).getAttribute('transform')).slice(1).map(Number);
+  assert(drawn[0] + 7 <= 1294 || drawn[0] - 7 >= 1566 || drawn[1] + 6 <= 296 || drawn[1] - 8 >= 424, `its diamond stands clear of the list: ${drawn}`);
+  assert.equal(mark(b).children[3].getAttribute('stroke-dasharray'), '4 3', 'and says it is not at its place'); delete engagement.taken;
   b.position.copy(at(900, 360)); b._sightAt = undefined;
 
   // Following a weapon: its own target, then the hit with no words on it.
@@ -299,7 +305,8 @@ try {
       sent.pop();
       look(at(middle, HEIGHT - 60), at(300, HEIGHT - 100), at(middle, HEIGHT - 60));
       assert(seen(aim) && seen(mark(a)), 'beside the readouts and as low as they are, the next mark and the target are marked'); assert.equal(dashes(aim), 'none'); assert(!seen(mark(b)), 'and nothing is drawn over the hint');
-      look(at(middle, 300), at(middle, 300), at(300, HEIGHT - 100)); assert(!seen(aim), 'nor the next mark');
+      look(at(middle, 300), at(middle, 300), at(300, HEIGHT - 100)); assert(seen(aim) && dashes(aim) === '4 3', 'the next mark is moved off the hint, in dashes');
+      { const [px, py] = /\(([-\d.]+),([-\d.]+)\)/.exec(aim.getAttribute('transform')).slice(1).map(Number); assert(px + 14 <= 94 || px - 14 >= 506 || py + 14 <= HEIGHT - 124 || py - 14 >= HEIGHT - 86, `clear of the hint: ${px},${py}`); }
       sent.push(b); look(at(middle, HEIGHT + 90), at(middle + 80, HEIGHT + 200), at(middle, HEIGHT + 90));
       assert(seen(aim) && y(aim) <= foot - 9 && dashes(aim) === '4 3', 'under the picture the next mark on a target is held above the foot, in dashes'); assert(!seen(mark(a)), 'a target with no bomb is not');
       assert(seen(mark(b)) && y(mark(b)) <= foot - 9 && dashes(mark(b).children[3]) === '4 3' && mark(b).children[1].getAttribute('display') === 'none', 'one with a bomb is, with no name');
@@ -309,6 +316,56 @@ try {
       flight.bombs = 0; look(at(middle, HEIGHT + 90), at(middle, 300), at(middle, HEIGHT + 90)); assert(!seen(aim), 'nor anything with the bombs gone');
     } finally { document.body.classList.remove('touch'); delete readouts.getBoundingClientRect; delete hint.getBoundingClientRect; delete engagement.taken; delete engagement.next; flight.bombs = 0; [a, b].forEach((t, i) => t.position.copy(kept[i])); own.targetMarks.forEach((g) => g.setAttribute('visibility', 'hidden')); }
   });
+  // What a mark that the player depends on does where it would be hidden: it is moved, or drawn all the same.
+  const placedAt = (e) => /\(([-\d.]+),([-\d.]+)\)/.exec(e.getAttribute('transform')).slice(1).map(Number);
+  const shownMark = (e) => e.getAttribute('visibility') === 'visible';
+  const toward = (x, y, far) => V3(x / WIDTH * 2 - 1, 1 - y / HEIGHT * 2, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(far).add(camera.position);
+  const sighting = (run) => {
+    const own = new Hud(), [a, b] = airTargets, kept = [a, b].map((t) => t.position.clone()), jet = engagement.aircraft;
+    const list = document.getElementById('systems');
+    list.getBoundingClientRect = () => ({ left: 1300, right: 1560, top: 300, bottom: 420, width: 260, height: 120 });
+    engagement.aircraft = null; flight.bombs = 6; for (const t of airTargets) t.destroyed = false;
+    const look = () => { own.printedSize = ''; for (const t of airTargets) t._sightAt = undefined; own.updateMarkers(flight, camera, input, effects, false); own.updateEngagement(flight, camera, input, engagement, false, null); };
+    try { run({ own, a, b, look, aim: document.getElementById('nextMark'), mark: (t) => own.targetMarks.get(t) }); }
+    finally { engagement.aircraft = jet; flight.bombs = 0; delete engagement.taken; delete engagement.next; engagement.selected = null; delete list.getBoundingClientRect; [a, b].forEach((t, i) => { t.position.copy(kept[i]); t._sightAt = undefined; }); }
+  };
+  check('a target with a missile coming is marked though the land hides it, and far off', () => sighting(({ a, b, look, mark }) => {
+    // Both under the ground, so that no line of sight reaches them.
+    for (const [t, x] of [[a, -200], [b, 200]]) { const at = V3(flight.position.x + x, 0, flight.position.z - 5000); at.y = groundHeight(at.x, at.z) - 40; t.position.copy(at); }
+    engagement.taken = (t) => t === a; look();
+    assert(shownMark(mark(a)) && mark(a).children[3].getAttribute('visibility') === 'inherit', 'the one with a missile coming wears its diamond');
+    assert.equal(mark(a).children[3].getAttribute('stroke-dasharray'), 'none', 'at its own place');
+    assert(!shownMark(mark(b)), 'one with none is still hidden by the land');
+    a.position.copy(toward(700, 400, 8200)); look();
+    assert(shownMark(mark(a)), 'and it keeps the diamond out to the reach of the missile');
+  }));
+  check('the next mark is moved clear of the print and held at the edge, never dropped', () => sighting(({ a, b, look, aim }) => {
+    const next = () => { engagement.next = { mesh: { position: a.position.clone().sub(V3(0, 1, 0)) } }; look(); };
+    b.position.copy(toward(300, 200, 2500)); a.position.copy(toward(1430, 360, 2500)); next();
+    assert(shownMark(aim), 'under the list it is still marked');
+    let [x, y] = placedAt(aim);
+    assert(x + 14 <= 1294 || x - 14 >= 1566 || y + 14 <= 296 || y - 14 >= 424, `clear of the list: ${x},${y}`);
+    assert.equal(aim.getAttribute('stroke-dasharray'), '4 3');
+    a.position.copy(toward(900, -200, 2500)); next();
+    assert(shownMark(aim), 'above the picture it is held at the top'); [x, y] = placedAt(aim);
+    assert(y >= 14 && y < 60 && Math.abs(x - 900) < 300, `at the top, on its own side: ${x},${y}`);
+    assert.equal(aim.getAttribute('stroke-dasharray'), '4 3');
+  }));
+  check('the next target is named clear of the aircraft when its mark is behind it', () => sighting(({ own, a, b, look, mark }) => {
+    const root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.BoxGeometry(11, 3, 16)));
+    root.position.copy(flight.position); root.quaternion.copy(flight.attitude);
+    engagement.aircraft = { root, type: 'typhoon' };
+    a.position.copy(flight.position.clone().sub(camera.position).normalize().multiplyScalar(2500).add(camera.position));
+    b.position.copy(toward(300, 200, 2500)); engagement.selected = a; look();
+    const g = mark(a), [, name, distance] = g.children, rect = own.jetRect, [, y] = placedAt(g);
+    assert(name.getAttribute('display') !== 'none' && distance.getAttribute('display') !== 'none', 'its name and distance are shown');
+    const top = y + Number(name.getAttribute('y')) - 11, foot = y + Number(distance.getAttribute('y')) + 3;
+    assert(top >= rect.y1 || foot <= rect.y0, `clear of the aircraft: ${top} to ${foot} against ${rect.y0} to ${rect.y1}`);
+    assert.equal(g.children[4].getAttribute('visibility'), 'inherit', 'joined to its mark by a line');
+    // Out from behind the aircraft, it is written beside its mark as before.
+    a.position.copy(toward(700, 250, 2500)); look();
+    assert.deepEqual([name.getAttribute('y'), distance.getAttribute('y'), g.children[4].getAttribute('visibility')], ['-23', '17', 'hidden']);
+  }));
   check('beside the weapon a hold would follow stands the key, and nowhere else', () => {
   document.body.dataset.watch = '';
   try {

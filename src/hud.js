@@ -71,8 +71,8 @@ export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
 const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'touchTop'];
 // How a mark is drawn whose place is out of the picture, as the aiming circle is.
 const DASHED = '4 3';
-// How far apart two of those stand, middle to middle.
-const APART = 22;
+// How far apart two of those stand, middle to middle, and how far below the top of the picture one above it is held.
+const APART = 22, TOP = 20;
 const meets = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
 // Label order: the selected target first, then the nearest.
@@ -418,13 +418,14 @@ export class Hud {
     let on = null, held = false;
     if (next) {
       point.copy(next.mesh.position).setY(next.mesh.position.y + (next.ship ? 5 : 1)); on = this.project(point, camera, projected.next);
-      // It does not go off the foot of the picture, where a level pass from high up puts it: it is held on the lower edge, in dashes,
-      // which say that the target itself is out of the picture.
+      // It does not leave the picture, as a level pass from high up would have it do off the foot: it is held on the edge, in
+      // dashes, which say that the mark is not at the target. So is one whose place is under the screen's own print.
       if (!(on?.y <= this.edge)) held = !!(on = this.under(point, camera, projected.next));
+      else held = this.covered(on, 14, 14, 14);
     }
-    // Over the screen's own print it is hidden and not moved. One held on the edge is placed with the others there (spread).
-    if (held) this.heldBelow.push({ g: el.nextMark, p: on });
-    else this.place(el.nextMark, on, !!on && on.y <= this.floor && !this.covered(on, 14, 14, 14));
+    // One that is held is placed with the others, clear of the print (spread).
+    if (held) this.heldBelow.push({ g: el.nextMark, p: on, half: 14 });
+    else this.place(el.nextMark, on, !!on);
     if (el.nextMark) setAttr(el.nextMark, 'stroke-dasharray', held ? DASHED : 'none');
   }
 
@@ -455,22 +456,25 @@ export class Hud {
     // Keep edge cues clear of the touch controls, including the last one in a ripple.
     const middle = stage.width / 2;
     for (let i = 0; i < held.length; i++) {
-      const { g, p } = held[i];
+      const { g, p, half = 9 } = held[i];
       p.x = clamp(p.x - shift / held.length, 26, stage.width - 26);
       const step = p.x < middle ? APART : -APART;
-      while (Math.abs(p.x - middle) > APART && (this.covered(p, 9, 9, 9) ||
+      while (Math.abs(p.x - middle) > APART && (this.covered(p, half, half, half) ||
         (i && Math.abs(held[i-1].p.x - p.x) < APART - .01))) p.x += step;
-      this.place(g, p, !this.covered(p, 9, 9, 9));
+      // Print that reaches the middle of the screen cannot be stepped round: the mark goes above it.
+      for (let n = 0; n < this.print.length && this.covered(p, half, half, half); n++)
+        p.y = Math.min(...this.print.filter((o) => p.x - half < o.x1 && p.x + half > o.x0 && p.y - half < o.y1 && p.y + half > o.y0).map((o) => o.y0)) - half;
+      this.place(g, p, !this.covered(p, half, half, half));
     }
     held.length = 0;
   }
 
-  // Follow the line from the centre to the lower or side edge. Never show a cue behind the camera.
+  // Follow the line from the centre to the edge, for a place below, above or beside the picture. Never show a cue behind the camera.
   under(worldPoint, camera, out) {
     camera.updateWorldMatrix(true, false);
     const { x, y, z } = this.scratch.copy(worldPoint).project(camera), middle = stage.height / 2, down = -y * middle, line = this.edge - middle;
-    if (!(z <= 1 && z >= -1 && (down > line || Math.abs(x) > 1))) return null;
-    const scale = Math.max(down / line, Math.abs(x));
+    if (!(z <= 1 && z >= -1 && (down > line || y > 1 || Math.abs(x) > 1))) return null;
+    const scale = Math.max(down / line, -down / (middle - TOP), Math.abs(x));
     out.x = clamp(stage.width / 2 * (1 + x / scale), 26, stage.width - 26);
     out.y = middle + down / scale;
     return out;
@@ -504,7 +508,8 @@ export class Hud {
       let g=this.targetMarks.get(t);
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
-        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="none" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/>';
+        // The bar of its health, its name, its distance, the diamond of a missile on its way, and the line to a name written apart.
+        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="rgba(6,12,16,.8)" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/><path fill="none" stroke-width="1" visibility="hidden"/>';
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.
@@ -515,15 +520,20 @@ export class Hud {
       const anchor = t.mesh ? t.mesh.getWorldPosition(anchorV) : t.position;
       const distance=observer.distanceTo(anchor),taken=!!e.taken?.(t);
       let p=this.project(anchor,camera,g._point),held=false;
-      // One with a missile on its way keeps its diamond when it goes off the foot of the picture, as the mark on the next one does.
-      if(taken&&!detachedView&&!(p?.y<=this.edge)){p=this.under(anchor,camera,g._point);held=!!p;}
+      // One with a missile on its way is never without its diamond: not behind the land, nor far off. Where its place is out of
+      // the picture or under the screen's print, the diamond is held clear of both, as the mark on the next one is.
+      const own=taken&&!detachedView;
+      if(own){
+        if(!(p?.y<=this.edge)){p=this.under(anchor,camera,g._point);held=!!p;}
+        else held=this.covered(p,10,18,8);
+      }
       // The cheap tests gate the terrain occlusion ray, and the ray (28 groundHeight samples) is
       // cached per target and refreshed at 10 Hz: it decides visibility, not placement, so a tenth
       // of a second of lag is invisible while the per-frame terrain-sampling cost drops by six.
       const wanted=!munition||(only?t===only:!struck);
-      const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<=this.floor&&(held||!this.covered(p,10,18,taken?8:-8));
+      const onScreen=wanted&&!t.destroyed&&!!p&&(own||distance<7500&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<=this.floor&&!this.covered(p,10,18,taken?8:-8));
       let visible=onScreen;
-      if(onScreen){
+      if(onScreen&&!own){
         if(t._sightAt===undefined||now-t._sightAt>100){t._sight=clearSight(camera.position,sightV.copy(t.position).setY(t.position.y+2));t._sightAt=now;}
         visible=t._sight;
       }
@@ -551,17 +561,34 @@ export class Hud {
     const placed=this.placed;
     placed.length=0;
     for(let i=0;i<print.length;i++)placed.push(print[i]);
-    if(!detachedView){const jet=this.aircraftRect(e.aircraft,camera);if(jet)placed.push(jet);}
+    const jet=detachedView?null:this.aircraftRect(e.aircraft,camera);
+    if(jet)placed.push(jet);
     // Nor does a name print across the diamond of one on its way to another.
     const worn=(l,r)=>l.taken&&l.p.x-9<r.x1&&l.p.x+9>r.x0&&l.p.y-10<r.y1&&l.p.y+8>r.y0;
     for(let i=0;i<labelled.length;i++){
       const l=labelled[i],r=l.g._rect;
       r.x0=l.p.x-l.width/2;r.x1=l.p.x+l.width/2;r.y0=l.p.y-39;r.y1=l.p.y+23;
-      let clear=!struck&&!l.held&&r.x0>=4&&r.x1<=stage.width-4;   // a name the edge would cut gives way too
-      for(let j=0;j<placed.length&&clear;j++)if(meets(r,placed[j]))clear=false;
-      for(let j=0;j<labelled.length&&clear;j++)if(j!==i&&worn(labelled[j],r))clear=false;
+      // A name the edge would cut gives way too.
+      const open=()=>r.x0>=4&&r.x1<=stage.width-4&&!placed.some(o=>meets(r,o))&&!labelled.some(o=>o!==l&&worn(o,r));
+      let clear=!struck&&!l.held&&open(),apart=null;
+      // The one the next press would take is not left unnamed for being behind the aircraft: its name is written clear of it,
+      // under it, over it or beside it, with a line to the mark.
+      if(!clear&&!struck&&!l.held&&l.selected&&jet&&meets(r,jet)){
+        const {x,y}=l.p,half=l.width/2,across=clamp(x,half+4,stage.width-half-4);
+        for(const [at,top,side] of [[across,jet.y1+12,'under'],[across,jet.y0-40,'over'],[jet.x0-half-8,y-14,'left'],[jet.x1+half+8,y-14,'right']]){
+          r.x0=at-half;r.x1=at+half;r.y0=top;r.y1=top+28;
+          if(top>=4&&r.y1<=stage.height-4&&open()){apart={dx:at-x,dy:top-y,side,half};clear=true;break;}
+        }
+      }
       if(clear)placed.push(r);
-      for(let c=1;c<3;c++){const text=l.g.children[c];if(clear)text.removeAttribute('display');else setAttr(text,'display','none');}
+      const [,name,distance,,lead]=l.g.children;
+      for(const text of [name,distance]){if(clear)text.removeAttribute('display');else setAttr(text,'display','none');setAttr(text,'x',apart?apart.dx.toFixed(1):0);}
+      setAttr(name,'y',apart?(apart.dy+11).toFixed(1):-23);setAttr(distance,'y',apart?(apart.dy+25).toFixed(1):17);
+      setAttr(lead,'visibility',apart?'inherit':'hidden');
+      if(apart){
+        const {dx,dy,side,half}=apart,[from,tx,ty]=side==='under'?['0,15',dx,dy-2]:side==='over'?['0,-16',dx,dy+30]:side==='left'?['-15,0',dx+half+2,dy+14]:['15,0',dx-half-2,dy+14];
+        setAttr(lead,'d',`M${from} L${tx.toFixed(1)},${ty.toFixed(1)}`);
+      }
     }
     const s=e.seeker,{point}=this.work,projected=this.projected;
     const nose=this.project(point.copy(flight.position).addScaledVector(flight.basis().forward,1000),camera,projected.nose);
