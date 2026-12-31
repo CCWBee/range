@@ -126,7 +126,7 @@ async function phonePart() {
   const late = 'new Promise((r)=>{const end=performance.now()+200;while(performance.now()<end);requestAnimationFrame(()=>requestAnimationFrame(r))})';
   const pressedAt = Date.now() / 1000;
   await p.down('bombButton', 1, pressedAt); for (let i = 0; i < 3; i++) await run(late); await p.up(pressedAt + .06);
-  await sleep(100); await p.come("document.getElementById('bombButton').querySelector('.value').textContent==='2'"); s = await run(LOOK); c = await run(CAPS);
+  await sleep(100); await p.come("document.getElementById('bombButton').querySelector('.value').textContent==='4'"); s = await run(LOOK); c = await run(CAPS);
   check('a tap drops the second bomb, late as the page is with it, without taking the view', s.bombs === 4 && s.flying === 2 && !s.following && c.bombButton.value === '4', { ...s, cap: c.bombButton });
   // The hold on a hit, and the cap once it is over with the finger still down.
   await put(p, SKY); await sleep(600); await run('range.flight.position.y=260;range.flight.velocity.y=0;true'); await p.down('bombButton'); await sleep(600);
@@ -191,7 +191,7 @@ async function fingersPart() {
   const press = async (id, ms) => { const at = Date.now() / 1000; await p.down(id, 1, at); await sleep(ms); await p.up(at + ms / 1000); await sleep(400); };
   await dropped(); const counts = [(await run(LOOK)).bombs];
   for (const ms of [200, 260, 450]) { await press('bombButton', ms); counts.push((await run(LOOK)).bombs); }
-  check('a press of 200 or 260 ms on the offering cap drops a bomb, and one of 450 ms is a hold', counts.join() === '3,2,1,1', counts);
+  check('a press of 200 or 260 ms on the offering cap drops a bomb, and one of 450 ms is a hold', counts.join() === '5,4,3,3', counts);
   // The ring takes as long as the press has to be to count as a hold.
   const ring = "getComputedStyle(document.querySelector('#bombButton .ring .fill')).animationDuration";
   await p.down('bombButton'); await p.painted(); const waiting = await run(ring); await p.up(); await sleep(300);
