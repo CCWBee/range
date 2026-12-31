@@ -19,7 +19,7 @@ Two builds from `18cd3c4`, script `E:/claude-projects/range/out/2026-12-31-round
 
 Next: join `feat/feel` here as soon as it is done and tested, run the sorties and the landing pilots, and release (camera move, tour in the menu, landings, bombs that spread, the turn). `feat/brimstone` follows as its own release. The word Paveway is also on charlesbee.org's page about RANGE (`site/projects/pages.json`): changing it there needs his yes.
 
-**`feat/brimstone` is stopped, unfinished, at `59f8e8a` (31 December). Do not merge it and do not carry it on.** Model safeguards (`general_harms`) stopped the builder part way and then the mender (`wf_fa70ace3-553`). Several tests fail there and the new weapon is still drawn as the old bomb. What happens to it is the owner's decision. The first release does not depend on it: `feat/second-round` already gives each bomb a target of its own.
+**`feat/brimstone` was finished by the owner at `67e084a` (31 December, 12:39pm)**, after the first build was stopped by model safeguards at `59f8e8a`. His words: "I sorted beimstone and it's good to use sunsets for that work", read as Sonnet, so its agents run on Sonnet. Its 15 own tests pass, run again by the lead. Being looked over in the page, mended and proved by `E:/claude-projects/range/out/2026-12-31-round/brimstone-finish.js`. It joins after `feat/feel`; the two clash only in `tools/sortie_pilot.mjs`.
 
 ## Where it stands
 
