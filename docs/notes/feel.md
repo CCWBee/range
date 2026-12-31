@@ -29,18 +29,22 @@ From 200 m/s with full dry power and four bombs, ten seconds of lean and nothing
 
 | | before | live | now |
 |---|---|---|---|
-| 15 degrees of phone, turned | 89 | 37 | 57 |
+| 15 degrees of phone, turned | 89 | 37 | 58 |
 | 40 degrees of phone, turned | 176 | 92 | 158 |
 | 40 degrees, height lost | 181 m | 7 m | 13 m |
 | 40 degrees, speed after | 184 | 230 | 187 |
 | 40 degrees with the phone 5 degrees forward, turned, against a level phone | | 85% or less | 101% |
 
 At 140 m/s a full lean turns 128 degrees and not 135: that would take all the lift the wing has there and leave none to hold the aircraft up,
-so the check asks for 120 at that speed. At 265 it turns 140, and 15 degrees of phone turn 45, as the same bank turns a faster aircraft less.
+so the check asks for 120 at that speed. At 265 it turns 140, and 15 degrees of phone turn 46, as the same bank turns a faster aircraft less.
 
-Bank for each five degrees of phone at 200 m/s: 12, 44, 67, 75, 77, 79, 80, 81. The last steps look small and are not: near 80 degrees each
-one is a tenth more load, and the turn after six seconds goes 3, 14, 35, 53, 62, 72, 83, 90. The first step is gentler than on the live version (15) and the
-second more (39): a steeper start, 21 and 51, made an unsteady hand overcorrect near the ground, and lost the Wyvern three landings in a hundred.
+Bank for each five degrees of phone at 200 m/s: 18, 48, 68, 75, 77, 79, 80, 81. The last steps look small and are not: near 80 degrees each
+one is a tenth more load, and the turn after six seconds goes 5, 16, 35, 52, 62, 72, 83, 90. The live version gives 15 and 39 for the first two.
+
+The start of the range was tried four ways, and two things pull against each other. A steep start (21 and 51) made an unsteady hand overcorrect near
+the ground and lost the Wyvern two or three landings in a hundred. One that begins from nothing (12 and 44) kept the landings and could not hold the
+gun on the HIND: small corrections did nothing, and 8 of 12 attacks were given up. This one lands as before and gives up 2 in 23, and none once the pilot of the test
+leans half as much again to aim, as a person would. The version held back gives up 12 in 23.
 
 ## What is still taken from the hand, and why
 
@@ -76,17 +80,16 @@ A lean of 20 degrees made in one step, at 200 m/s with four bombs. A real hand t
 
 The two rows for the sensor and the picture are reckoned from their rates and not measured on a phone. Nearly all of the wait is the aircraft's own weight, which stays. The smoothing now
 shortens while the reading is one to five degrees ahead of it, and is as long as before for a hand that is still: a tremble of a fifth of a degree
-nine times a second moves the roll by 0.48 degrees a second. Round a lean of 12 degrees, where the new curve is
-steeper than the live one, a tremble of up to 1.5 degrees five or nine times a second moves the wings no further than on the live version (0.27 degrees of bank against
-0.28 at the worst), though the roll to and fro is up to a third quicker. One of 3 degrees moves them 0.7 against 0.5. A slow sway, twice a second, is taken for a lean, as it was, and gives a
-quarter to a third more bank there. Readings at 120, 60 or 30 a second make no difference that matters.
+nine times a second moves the roll by 0.41 degrees a second. Round a lean of 12 degrees a tremble of up to
+1.5 degrees five or nine times a second moves the wings no further than on the live version (0.24 degrees of bank against 0.28 at the worst), and one of 3 degrees 0.6 against 0.5. A slow
+sway, twice a second, is taken for a lean, as it was. Readings at 120, 60 or 30 a second make no difference that matters.
 
 The dead zone (2 degrees) and the curve stay. Two degrees is what a hand at rest wanders, and it is crossed in one step. The curve is nearly straight
-from the dead zone on, and the bank is what makes a small lean gentle: 5 degrees of phone is 12 degrees of bank and a turn of half a degree a second.
+from the dead zone on, and the bank is what makes a small lean gentle: 5 degrees of phone is 18 degrees of bank and a turn of under a degree a second.
 
 ## What it costs
 
 A beginner's unsteady hand leans by accident on the way in, and now gets that lean. Of 800 landings by tilt each, beginner's hand: Typhoon 97.1 in 100
-against 97.8 before the change, Wyvern 95.5 against 94.9, which is no difference at that count. An ordinary hand lands all 200 of 200 with both.
+against 97.8 before the change, Wyvern 94.4 against 94.9. Neither is a difference that 800 can show. An ordinary hand lands all 200 of 200 with both.
 
 The load comes on and goes off more quickly than on the live version, though less so than on the one before it.

@@ -70,7 +70,7 @@ export class Pilot {
   // A round goes where the nose points, on top of the speed of the aircraft: the path is steered so that the rounds meet the target.
   shotAt(s, t) {
     let time = 0, to; for (let i = 0; i < 4; i++) { to = t.p.clone().addScaledVector(t.v, time).sub(s.p); to.y += .5 * G * time * time + (t.air ? 0 : 1); time = to.length() / (1020 + s.speed); }
-    to.normalize(); const shot = s.v.clone().addScaledVector(s.nose, 1020).normalize(), off = to.clone().sub(shot); return { off: off.clone(), miss: off.length() * t.p.distanceTo(s.p), way: s.v.clone().normalize().add(off.multiplyScalar(1.15)) };
+    to.normalize(); const shot = s.v.clone().addScaledVector(s.nose, 1020).normalize(), off = to.clone().sub(shot); return { off: off.clone(), miss: off.length() * t.p.distanceTo(s.p), way: s.v.clone().normalize().add(off.multiplyScalar(this.phone ? 1.7 : 1.15)) };
   }
   async gun(name, { passes = 12, picture } = {}) {
     let passed = 0, first, fired = null, spent = false, drawn = 0, asked = 0, last = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);

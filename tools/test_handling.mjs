@@ -162,9 +162,10 @@ check('whoever lost the last landing is told of the wheels and the last kilometr
 });
 
 // Wheels up at first, 300 to 470 km/h, off the line, late and heavy with the hand and the throttle closed when it is remembered.
+// By tilt over ninety: thirty at a time land anything from 26 to 30 with nothing changed.
 check('a beginner arriving hot is down and stopped nine times in ten, by tilt, drag, mouse and controller', (expect) => {
   const out = {};
-  for (const airframe of ['typhoon', 'wyvern']) for (const hand of ['tilt', 'drag', 'mouse', 'stick']) { const { landed, ends } = tally(game, { airframe, beginner: true, mouse: hand === 'mouse', drag: hand === 'drag', stick: hand === 'stick' }, 30); out[`${airframe} ${hand}`] = ends; expect(landed >= .9, shown({ airframe, hand, landed: r1(landed * 100), ends })); }
+  for (const airframe of ['typhoon', 'wyvern']) for (const hand of ['tilt', 'drag', 'mouse', 'stick']) { const { landed, ends } = tally(game, { airframe, beginner: true, mouse: hand === 'mouse', drag: hand === 'drag', stick: hand === 'stick' }, hand === 'tilt' ? 90 : 30); out[`${airframe} ${hand}`] = ends; expect(landed >= .9, shown({ airframe, hand, landed: r1(landed * 100), ends })); }
   return out;
 });
 

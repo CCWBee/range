@@ -140,11 +140,11 @@ export class Instructor {
     const room = up.y < 0 ? smoothstep((height - 60) / (radius * (1 + Math.cos(gamma))), 1, 1.3) : 1;
     this.carryOver(dt, vhat, up, this.stallLatched ? 0 : haul * room);
 
-    // The bank. A lean is a turn: the way round grows evenly with it, gently at first so that a hand's small corrections stay small, and all of it is nearly the hardest turn the wing holds level.
+    // The bank. A lean is a turn: the way round grows evenly with it, gently at first so that a hand's small corrections stay small but never lost, and all of it is nearly the hardest turn the wing holds level.
     const wing = Math.min(lift, HAND_LOAD * flight.spec.limits.pull.g), share = lerp(LEAN_SHARE, PULL_SHARE, Math.max(0, hand.lift));
     const most = Math.max(.35, Math.acos(clamp(1 / Math.max(share * wing, 1), 0, 1)));
     this.stalling += clamp((this.stallLatched ? 1 : 0) - this.stalling, -3 * dt, 3 * dt);
-    ask.bank = (1 - this.stalling) * most * (.87 * Math.sign(hand.lean) * Math.tanh(10 * Math.abs(hand.lean) ** 1.38) + .13 * hand.lean);
+    ask.bank = (1 - this.stalling) * most * (.87 * Math.tanh((4.6 + 5.6 * Math.abs(hand.lean)) * hand.lean) + .13 * hand.lean);
     // Far steeper than anything asked for, as it is on the way down from a loop, the pull has to go to the height first.
     ask.bank *= 1 - .8 * smoothstep(Math.min(hand.climb, 0) - gamma, .35, .8);
     ask.climb = hand.climb;

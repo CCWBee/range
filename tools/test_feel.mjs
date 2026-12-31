@@ -67,7 +67,9 @@ check('every five degrees of lean is more bank and more of a turn, with no step 
   for (const [speed] of SPEEDS) {
     const runs = [5, 10, 15, 20, 25, 30, 35, 40].map((roll) => { const r = lean(game, roll, 0, { speed, seconds: 6 }), at = r.rows[Math.round(5 * 20)]; return { roll, bank: at[1], turned: r.turned }; });
     out[speed] = runs.map((r) => `${Math.round(r.bank)}/${Math.round(r.turned)}`).join(' ');
-    runs.forEach((r, i) => { if (!i) { expect(r.bank > 5 && r.bank < 18, shown({ speed, roll: r.roll, bank: r1(r.bank) })); return; } const b = r.bank - runs[i - 1].bank, t = r.turned - runs[i - 1].turned; expect(b > .8 && b < 34 && t > 1.5, shown({ speed, roll: r.roll, moreBank: r1(b), moreTurn: r1(t) })); });
+    // The first degree past the dead zone is felt: fine aim is made of leans that small.
+    const least = lean(game, 3, 0, { speed, seconds: 4 }).bank; expect(least > 4 && least < 9, shown({ speed, roll: 3, bank: r1(least) }));
+    runs.forEach((r, i) => { if (!i) { expect(r.bank < 20, shown({ speed, roll: r.roll, bank: r1(r.bank) })); return; } const b = r.bank - runs[i - 1].bank, t = r.turned - runs[i - 1].turned; expect(b > .8 && b < 34 && t > 1.5, shown({ speed, roll: r.roll, moreBank: r1(b), moreTurn: r1(t) })); });
   }
   return out;
 });
