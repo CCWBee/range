@@ -1,5 +1,5 @@
-// The scorch marks of the rebuilt picture when more is asked for than can lie at once: the nearest to the eye have the places, none
-// is laid again while the picture does not call for it, and none flickers or changes its shape. A folder with an earlier version
+// The scorch marks of the rebuilt picture when more is asked for than can lie at once: burns before cold pits and the nearest to
+// the eye first, none is laid again while the picture does not call for it, and none flickers or changes its shape. A folder with an earlier version
 // must fail.
 //   node tools/test_burns.mjs [folder]        (chained from test_flight.mjs)
 import assert from 'node:assert/strict';
@@ -73,7 +73,7 @@ check('an eye that goes to and fro between two does not swap them', () => {
 });
 
 check('craters that come later take only what is free or much nearer', () => {
-  const t = ground(5), things = row(5);
+  const t = ground(5), things = Array.from({ length: 5 }, (_, i) => pit(`q${i}`, 0, -i * 90));
   t.frame(things);
   const shapes = t.shapes();
   const far = Array.from({ length: 30 }, (_, i) => pit(`p${i}`, 60, -600 - i * 20));
@@ -82,9 +82,21 @@ check('craters that come later take only what is free or much nearer', () => {
   t.lays = 0;
   const close = pit('close', 40, 20);
   for (let i = 0; i < 24; i++) t.frame([...far, ...things, close]);
-  assert.equal(t.names(), 'close w0 w1 w2 w3', 'a nearer one takes the farthest place');
+  assert.equal(t.names(), 'close q0 q1 q2 q3', 'a nearer one takes the farthest place');
   assert(t.lays <= 1 + 2, `${t.lays} laid for it`);
   assert(shapes.split(' ').slice(0, 4).every((s) => t.shapes().includes(s)), 'and the others lie as they did');
+});
+
+check('burning ground has its place before cold pits, however near they are', () => {
+  const t = ground(4), pits = Array.from({ length: 6 }, (_, i) => pit(`q${i}`, 40, -i * 40)), fires = Array.from({ length: 3 }, (_, i) => wreck(`w${i}`, -600, -600 - i * 90, 1));
+  t.frame(pits);
+  t.frame([...pits, ...fires]);
+  assert.equal(t.names(), 'q0 w0 w1 w2', 'each fire takes the place of a pit, and the nearest pit keeps the one left');
+  const shapes = t.shapes(); t.lays = 0;
+  for (let i = 0; i < 120; i++) { t.frame([...pits, ...fires]); assert.equal(t.shapes(), shapes, `they changed at frame ${i}`); }
+  assert(t.lays <= 10, `${t.lays} laid`);
+  t.frame(pits);
+  assert.equal(t.names(), 'q0 q1 q2 q3', 'and the pits come back when the fires are out');
 });
 
 check('a crater under a wreck that has its own patch needs none, and shows when the wreck has gone', () => {

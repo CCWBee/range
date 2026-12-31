@@ -55,6 +55,13 @@ These are working choices, open to change.
   has a model for each.
 - The next target wears a bracket; a target with a missile coming wears a diamond. Neither is dropped. Behind land the diamond
   is still drawn; out of the picture or under the readouts and caps, either mark is held clear of them in dashes.
+- No two diamonds stand on one another, and none stands inside another target's bracket. Where two targets meet in the
+  picture, one diamond stays at its target (the next one's, else the one picked) and the other stands beside it in dashes,
+  at the nearest free place; along the row is preferred to up or down.
+- All launches play one burst of noise, made while the sound is opened, so motors that light close together sound alike.
+- Ground round a fire has its scorch mark before any cold pit; among its like, a mark keeps its place until something
+  waiting is a fifth nearer the eye, and 20 m more. A pit under a
+  wreck's own mark is not laid. The phone level holds eight marks and the desktop nine.
 - The next target's name stands above its bracket and its distance below it, and no other name is written over the
   bracket. When the aircraft would be under the letters, the name is written clear of the aircraft and of the bracket, and
   a line joins them only where it crosses no letters and not the aircraft. A mark behind the aircraft has no line.

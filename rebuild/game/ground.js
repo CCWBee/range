@@ -26,6 +26,8 @@ void main(){
 // A patch that has a place keeps it until something waiting is this much nearer the eye, so that two do not change places to and fro
 // while the eye goes between them.
 const NEARER = .8, SPARE = 20;
+// Which of two the eye looks for first: the ground round a fire before a cold pit, however near, and of two alike the nearer.
+const before = (a, b) => (a.hollow > 0) === (b.hollow > 0) ? a.far < b.far : b.hollow > 0;
 
 export class Burns {
   // `high(x, z)` is the land as it is drawn, or null where it is not there yet.
@@ -65,8 +67,8 @@ export class Burns {
     p.mesh.position.set(r.at.x, groundHeight(r.at.x, r.at.z), r.at.z); p.mesh.scale.set(r.size, 1, r.size); p.mesh.material.uniforms.kind.value.set(r.shape, r.hollow, 0, 0); this.lay(p);
   }
   leave(p) { if (p.of) p.of.place = null; p.of = p.key = null; p.mesh.visible = false; }
-  // The places are shared out, the nearest to the eye first: a free one is taken by the nearest that waits, and when none is free
-  // only a much nearer one puts out the farthest. One that stays where it is is not laid again.
+  // The places are shared out, burns first and the nearest first: a free one is taken by the first that waits, and when none is
+  // free a burn puts out a cold pit, and otherwise only a much nearer one the farthest. One that stays is not laid again.
   end(eye) {
     const { asked, asking, pool } = this;
     for (const p of pool) if (p.of && p.of.asked !== this.frame) this.leave(p);
@@ -76,11 +78,15 @@ export class Burns {
     }
     for (;;) {
       let near = null;
-      for (let i = 0; i < asking; i++) { const r = asked[i]; if (!r.place && !r.under && (!near || r.far < near.far)) near = r; }
+      for (let i = 0; i < asking; i++) { const r = asked[i]; if (!r.place && !r.under && (!near || before(r, near))) near = r; }
       if (!near) break;
-      let free = null, far = null;
-      for (const p of pool) { if (!p.of) { free = p; break; } if (!far || p.of.far > far.of.far) far = p; }
-      if (!free) { if (!(near.far < far.of.far * NEARER - SPARE)) break; this.leave(far); free = far; }
+      let free = null, last = null;
+      for (const p of pool) { if (!p.of) { free = p; break; } if (!last || before(last.of, p.of)) last = p; }
+      if (!free) {
+        const alike = (near.hollow > 0) === (last.of.hollow > 0);
+        if (!before(near, last.of) || alike && !(near.far < last.of.far * NEARER - SPARE)) break;
+        this.leave(last); free = last;
+      }
       this.take(free, near);
     }
     for (const p of pool) if (p.of) { const u = p.mesh.material.uniforms; u.blaze.value.copy(p.of.blaze); u.kind.value.z = p.of.embers; p.mesh.visible = true; }
