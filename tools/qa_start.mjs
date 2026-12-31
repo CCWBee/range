@@ -12,7 +12,7 @@ import path from 'node:path';
 import { openGame } from './game_page.mjs';
 
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/start')), phone = flag('--tier') === 'phone', broken = flag('--break'), over = flag('--over');
-const parts = flag('--parts', 'move,round,again,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
+const parts = flag('--parts', 'move,round,again,asked,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
 const SPOIL = { across: [['src/camera.js', 'const on = b - a - entry.round;', 'entry.round = 0; const on = b - a;']], cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
 const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
