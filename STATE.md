@@ -185,3 +185,5 @@ The owner's list at the top. Then the steps in `MAINTENANCE.md`, "The rebuilt ga
   (39 m per texel) or the foam band steps.
 - Any colour-grade or fog change must re-run both contrast gates (`tools/qa_touch.mjs` 27-cell and
   `--intro`), because the HUD stands on the bare frame and the touch layer only just clears 4.5:1.
+- **Joined on `feat/second-round`:** `feat/breakwater-root` and, at 5am on 31 December, `feat/ground` (`ff019fe`). Still to join: `feat/strike` (building), `feat/tour-orbits` (building), then the tour in the menu.
+  Ground, open: one of six pretend thumbs lands the Typhoon by controller 88 in 100, under the 9 in 10 asked, mostly with the throttle never shut; settling back on the belly 2 to 3 s after take-off is still lost past the runway's end; buildings are not solid to a slide; `qa_game --tier phone` fails on the HP laptop only, whose own sensor probably turns the held picture (make it swallow sensor events as `qa_pad.mjs` does).
