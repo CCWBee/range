@@ -49,7 +49,10 @@ async function move() {
     await photo(g, 'move-before'); await g.run(WATCH); await sleep(300); if (!phone) await g.run('range.input.virtualLock=true;0'); // no mouse is given to a page nobody sits at
     await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await g.until('range.input.running', 5), await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(2000); await g.until(MOVED, 40); await sleep(300); await photo(g, 'move-after');
     const rows = await rowsOf(g), f = judge('ENTER', rows), t = f[0].t, seen = f.filter((r) => r.t > t + 60 && r.t < t + 600), after = f.find((r) => r.t > t + 1100); if (seen.length < 5) console.log('NOT JUDGED how the panel fades: too few frames in the time', seen.length); check('the panel is gone after a second', after.panel === 0); if (seen.length >= 5) check('the panel fades as it goes, and is gone', seen.some((r) => r.panel > .05 && r.panel < .95) && after.panel === 0, { seen: seen.slice(0, 12).map((r) => +r.panel.toFixed(2)), after: after.panel });
-    check('it can be flown at once', f.at(-1).speed > 3, { speed: f.at(-1).speed });
+    // Read when the game has flown for its time and not at the last frame written. Nobody is at the stick: with the throttle open it
+    // flies level into the hill past the runway in about 37 s of the game, and a step here can take a slow machine that long.
+    const flown = f.find((r) => r.game > 3600);
+    check('it can be flown at once', !!flown && flown.speed > 3, { speed: flown?.speed, game: flown && Math.round(flown.game) });
     if (!phone) { const hand = f.find((r) => r.on && r.aim !== null); check('the hand points where the aircraft does from the first frame, and it runs straight', !!hand && Math.abs(hand.aim) < .05 && hand.ahead < -.9, hand && { aim: hand.aim, ahead: hand.ahead }); }
     check('the panel takes no press and no focus afterwards', await g.run("document.getElementById('intro').classList.contains('hidden')&&!document.body.classList.contains('entering')")); check('move: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
   } finally { await g.close(); }
