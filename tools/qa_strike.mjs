@@ -17,7 +17,7 @@ var clock=performance.now();window.__go=(seconds)=>{for(let n=Math.round(seconds
 window.__pass=(height)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
   f.position.set(-960,height,-4170+2100+height*.5);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=new V(0,0,-1);r.input.returningLook=false;return __go(.4)};
 window.__landed=()=>[...__all].filter((b)=>b.strike).map((b)=>{const near=r.targets.map((t)=>({name:t.name,d:Math.hypot(t.position.x-b.strike.position.x,t.position.z-b.strike.position.z),drives:!!t.mover})).sort((p,q)=>p.d-q.d)[0];return{name:near.name,off:+near.d.toFixed(1),drives:near.drives}});
-window.__marks=()=>[...document.querySelectorAll('.target-mark')].filter((g)=>g.getAttribute('visibility')==='visible').map((g)=>({name:g.children[1].textContent,taken:g.children[3]?.getAttribute('visibility')==='inherit'}));true`;
+window.__marks=()=>[...document.querySelectorAll('.target-mark')].flatMap((g,i)=>{const t=r.targets[i],own=r.effects.bombs.some((b)=>b.target===t);return t.kind==='ground'&&g.getAttribute('visibility')==='visible'?[{name:t.name,own,wears:g.children[3]?.getAttribute('visibility')==='inherit'}]:[]});true`;
 
 const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: 844, height: 390, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
 const { run, send } = g, picture = async (name) => writeFileSync(path.join(out, `${tier}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
@@ -32,11 +32,11 @@ WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => pre
 if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of [700, 1400]) {
   try {
     await run(`__pass(${height})`); await settle(); await run('__go(1/60)'); await way.ready?.(); if (name === 'controller') await press(5); await run('__go(.2)'); await picture(`${name}-${height}-0`);
-    const from = await run('r.engagement.elapsed'); let last = 0;
-    for (let n = 1; n <= 4; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; if (n < 4) await run('__go(.75)'); if (n === 2 || n === 4) { await run('__go(.15)'); await picture(`${name}-${height}-${n}`); } }
-    const marks = await run('__marks()'), left = await run('f.bombs'); await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<200)__go(.25);return 1})()'); const landed = await run('__landed()'), own = new Set(landed.filter((l) => l.off < 6).map((l) => l.name));
+    const from = await run('r.engagement.elapsed'); let last = 0; const marks = [];
+    for (let n = 1; n <= 4; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; marks.push(...await run('__marks()')); if (n < 4) await run('__go(.75)'); if (n === 2 || n === 4) { await run('__go(.15)'); await picture(`${name}-${height}-${n}`); } }
+    const left = await run('f.bombs'); await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<200)__go(.25);return 1})()'); const landed = await run('__landed()'), own = new Set(landed.filter((l) => l.off < 6).map((l) => l.name));
     check(`${name}, ${height} m: four presses in ${last.toFixed(1)} s let four bombs go`, left === 0 && last < 3.3, { left }); check(`${name}, ${height} m: four targets hit, two of them driving`, own.size === 4 && landed.filter((l) => l.drives).length >= 2, landed);
-    check(`${name}, ${height} m: the targets with a bomb on its way are marked`, marks.filter((m) => m.taken).length >= 3, marks); if (name === 'controller') await run('__there(false)');
+    check(`${name}, ${height} m: the marks in view say which targets have a bomb on its way`, (height > 700 || marks.some((m) => m.wears)) && marks.every((m) => m.wears === m.own), marks); if (name === 'controller') await run('__there(false)&&__go(.1)');
   } catch (error) { check(`${name}, ${height} m`, false, String(error.stack || error)); }
 }
 if (parts.includes('drive')) {
@@ -50,7 +50,7 @@ if (parts.includes('drive')) {
     // Every wheel of what is drawn, for twenty seconds, against the land that is drawn under it.
     const wheels = await run(`(async()=>{const {drawnGround}=await import('/rebuild/game/bodies.js'),t=r.targets[${i}],s=r.view.fight.bodies.stands.find((o)=>o.target===t);let off=0,seen=0,jump=0,last=null;for(let n=0;n<1200;n++){__hold();__beside(t,[-6,4,13]);r.tick(clock+=1000/60);if(n%40===0)await new Promise((d)=>setTimeout(d,30));
       const now=s.whole.position.clone();if(last)jump=Math.max(jump,now.distanceTo(last)*60);last=now;for(const x of[-1.6,1.6])for(const z of[-1.9,1.4,2.4]){const w=new V(x,0,z).applyQuaternion(s.whole.quaternion).add(s.whole.position),g=drawnGround(r.view.picture.land,w.x,w.z);if(g!==null){seen++;off=Math.max(off,Math.abs(w.y-g))}}}return{off:+off.toFixed(2),seen,most:+(jump*3.6).toFixed(0)}})()`);
-    check(`TARGET ${i + 1} has its wheels on the ground as drawn`, wheels.seen > 7000 && wheels.off <= .4, wheels);
+    check(`TARGET ${i + 1} drives with its wheels on the ground as drawn`, wheels.seen > 7000 && wheels.off <= .4 && wheels.most > 18 && wheels.most < 55, wheels);
   }
   await run('r.input.devPosition.set(-960,330,-3350);r.input.devLook={x:0,y:-.42};1'); await settle(); await run('__hold();r.tick(clock+=1000/60)'); await picture('range-from-above');
 }
