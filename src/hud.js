@@ -489,7 +489,7 @@ export class Hud {
       let g=this.targetMarks.get(t);
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
-        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="none" d="M0,-9 L9,0 L0,9 L-9,0 Z" visibility="hidden"/>';
+        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="none" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/>';
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.
@@ -505,7 +505,7 @@ export class Hud {
       const wanted=!munition||(only?t===only:!struck);
       const taken=!!e.taken?.(t);
       const onScreen=wanted&&!t.destroyed&&distance<7500&&p&&p.x>25&&p.x<stage.width-25&&p.y>80&&p.y<this.markerFloor()
-        &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y+(taken?11:-8)>o.y0);
+        &&!print.some(o=>p.x-10<o.x1&&p.x+10>o.x0&&p.y-18<o.y1&&p.y+(taken?8:-8)>o.y0);
       let visible=onScreen;
       if(onScreen){
         if(t._sightAt===undefined||now-t._sightAt>100){t._sight=clearSight(camera.position,sightV.copy(t.position).setY(t.position.y+2));t._sightAt=now;}
