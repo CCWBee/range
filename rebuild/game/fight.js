@@ -23,7 +23,7 @@ const SCRAP = { shapes: [3, 8], at: [0, 0], life: [1.2, 2.2], size: [.3, 1.3, .8
 const STEAM = { shapes: [8, 7, 4], at: [2.2, .4], life: [2.0, 3.6], size: [1.6, 6.5, 1.4], speed: [1.4, 2.6], drag: .8, lift: 1.6, fall: 0, dark: [.20, .21, .23], fire: [0, 1], wear: .95, thick: .75 };
 const TYRE = { shapes: [8, 7], at: [.3, .2], life: [.8, 1.5], size: [.5, 2.4, .6], speed: [1.6, .8], drag: 1.6, lift: .3, fall: 0, dark: [.34, .35, .37], fire: [0, 1], wear: .95, thick: .7 };
 // Turf and wet earth thrown up from off the runway.
-const TURF = { shapes: [5, 6, 8, 7], at: [.35, .2], life: [.7, 1.6], size: [.6, 3.2, .7], speed: [2.4, 4.2], drag: 1.3, lift: 0, fall: 5, dark: [.2, .185, .15], fire: [0, 1], wear: .9, thick: 1.2 };
+const TURF = { shapes: [6, 8, 7], at: [.6, .3], life: [.7, 1.6], size: [.5, 2.8, .9], speed: [2.4, 3.6], drag: 1.3, lift: 0, fall: 5, dark: [.125, .1, .062], fire: [0, 1], wear: .9, thick: .9 };
 // A burst in the air: fire thrown every way, black smoke through it, and no ground under it.
 const AIR = { lasts: 6, parts: [
   { name: 'fireball', shapes: [0, 1, 2], count: 13, at: [1.6, .4], when: [0, .06], life: [.8, 1.7], size: [1.5, 6.0, .28], speed: [12, 9], drag: 2.6, lift: 1.5, fall: 0, dark: [.03, .027, .025], fire: [30, .22], wear: .8, thick: 1.9 },
@@ -252,7 +252,7 @@ export class Fight {
     }
     flight.legs.forEach((l, i) => { if (!l.contact || l.paved || flight.scrapes[i].contact) return; const leg = flight.spec.gear.legs[i], at = V3(leg.x, 0, leg.z).applyQuaternion(flight.attitude).add(flight.position); at.y = groundHeight(at.x, at.z) + .1; this.turf(at, flight, 1, n); });
   }
-  turf(at, flight, many, n) { for (let i = 0; i < many; i++) if (!this.phone || this.dice() < .4) this.smoke.puff(TURF, at, { away: [this.dice() - .5, this.dice() - .5], scale: .6 + .5 * n, carry: flight.velocity.clone().multiplyScalar(.2) }); }
+  turf(at, flight, many, n) { for (let i = 0; i < many; i++) if (!this.phone || this.dice() < .75) this.smoke.puff(TURF, at, { away: [this.dice() - .5, this.dice() - .5], scale: .6 + .5 * n, carry: flight.velocity.clone().multiplyScalar(.2) }); }
   // Flashes and sparks.
   lights(dt, air) {
     let n = 0; for (const f of this.flashes) {
