@@ -21,6 +21,8 @@ Next: join `feat/feel` here as soon as it is done and tested, run the sorties an
 
 **`feat/brimstone` was finished by the owner at `67e084a` (31 December, 12:39pm)**, after the first build was stopped by model safeguards at `59f8e8a`. His words: "I sorted beimstone and it's good to use sunsets for that work", read as Sonnet, so its agents run on Sonnet. Its 15 own tests pass, run again by the lead. Being looked over in the page, mended and proved by `E:/claude-projects/range/out/2026-12-31-round/brimstone-finish.js`. It joins after `feat/feel`; the two clash only in `tools/sortie_pilot.mjs`.
 
+**`feat/feel` is joined (31 December, 3:35pm)**, reviewed twice and mended (`dccd312`; run `wf_de6f2369-bb2` ended). The move at ENTER now waits until the iPhone's tilt question is answered; before, it ran behind the question. Last checks for the release of build `c140ac8a6429` are oracle jobs `1231-1536*` and `1231-1537*`; ids by name in the scratchpad's `fin2.txt`. If they pass: release (roll back to `437ff4b7-fe88-4665-9438-22067d9d3e6e`), then join Brimstone (run `wf_b2665382-355`).
+
 ## Where it stands
 
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
