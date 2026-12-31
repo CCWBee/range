@@ -35,10 +35,12 @@ check('no pose of the phone but a push takes it into the ground, from any bank',
   return { flown, mostLost: Math.round(most), leastTurnIn30s: Math.round(turned) };
 });
 
-check('a pull tightens a full lean', (expect) => {
+// All of a lean is nearly all of the wing, so a pull has little left to add to it: it must not cost any of the turn. Half a lean has plenty.
+check('a pull tightens a lean', (expect) => {
   const out = {};
-  for (const airframe of ['typhoon', 'wyvern']) { const rate = (lift) => { const f = airborne({ airframe }); let from = 0; fly(f, 3, () => phone(f, 1, lift), (g, t) => { if (Math.abs(t - 1) < dt / 2) from = Math.atan2(g.velocity.x, -g.velocity.z); }); return (Math.atan2(f.velocity.x, -f.velocity.z) - from + (Math.atan2(f.velocity.x, -f.velocity.z) < from ? 2 * Math.PI : 0)) / DEG / 2; };
-    const [plain, half, full] = [0, .6, 1].map(rate); out[airframe] = [plain, half, full].map(r1); expect(half > plain * 1.05 && full > plain * 1.15, shown({ airframe, plain, half, full })); }
+  for (const airframe of ['typhoon', 'wyvern']) { const rate = (lift, lean = 1) => { const f = airborne({ airframe }); let from = 0; fly(f, 3, () => phone(f, lean, lift), (g, t) => { if (Math.abs(t - 1) < dt / 2) from = Math.atan2(g.velocity.x, -g.velocity.z); }); return (Math.atan2(f.velocity.x, -f.velocity.z) - from + (Math.atan2(f.velocity.x, -f.velocity.z) < from ? 2 * Math.PI : 0)) / DEG / 2; };
+    const [plain, half, full] = [0, .6, 1].map((lift) => rate(lift)); out[airframe] = [plain, half, full].map(r1); expect(half > plain * 1.05 && full > plain * 1.05, shown({ airframe, plain, half, full }));
+    const some = [0, .6, 1].map((lift) => rate(lift, .3)); expect(some[1] > some[0] * 1.15 && some[2] > some[0] * 1.15, shown({ airframe, some: some.map(r1) })); out[`${airframe} part`] = some.map(r1); }
   return out;
 });
 
@@ -49,7 +51,7 @@ check('upside down, a phone near level brings it upright by itself, by the short
     const { at, lost, over } = upright(airborne({ airframe, bank }), (f) => phone(f, 0, lift)); expect(at !== null && at < 3 && lost < 200 && over < 5, shown({ airframe, bank, lift, at, lost: Math.round(lost), over: Math.round(over) })); slowest = Math.max(slowest, at); most = Math.max(most, lost);
   }
   // Leaning as well, it goes to the bank that is asked for.
-  for (const airframe of ['typhoon', 'wyvern']) for (const bank of [120, 180, -150]) for (const lean of [.5, -.5, 1, -1]) { const f = airborne({ airframe, bank }); fly(f, 3, () => phone(f, lean, 0)); const b = bankOf(f); expect(Math.sign(b) === Math.sign(lean) && Math.abs(b) < 80, shown({ airframe, bank, lean, ends: Math.round(b) })); }
+  for (const airframe of ['typhoon', 'wyvern']) for (const bank of [120, 180, -150]) for (const lean of [.5, -.5, 1, -1]) { const f = airborne({ airframe, bank }); fly(f, 3, () => phone(f, lean, 0)); const b = bankOf(f); expect(Math.sign(b) === Math.sign(lean) && Math.abs(b) < 84, shown({ airframe, bank, lean, ends: Math.round(b) })); }
   return { slowest: r1(slowest), mostLost: Math.round(most) };
 });
 check('upside down, a mouse aim near the horizon ahead does the same', (expect) => {

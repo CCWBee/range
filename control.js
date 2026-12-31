@@ -92,16 +92,21 @@ export function gentlest(flight, V) {
   return -(before > 60 ? Math.min(way, Math.max(-.07, 1.3 * Math.atan2(height - 3, before))) : way);
 }
 
+// Of what the wing gives before its warning: the share a full lean takes, and the share with a full pull as well. `HAND_LOAD` is the most of the
+// airframe's own pull a held phone asks for, and `HEIGHT_FIRST` the weight carried before the bank when a full turn sinks.
+const LEAN_SHARE = .86, PULL_SHARE = .97, HAND_LOAD = .85, HEIGHT_FIRST = 1.3;
+
 export class Instructor {
   constructor() {
     this.mode = 'assist';
     this.state = { regime: 'ground', bankDesired: 0, stallGuard: 0, alphaLimited: false, gLimited: false, active: false };
     this.stallLatched = false;
     // How far the aircraft is into going over the top, 0 to 1: it came to be upside down through the vertical and not by a roll,
-    // so it is let go on. How much of an approach the instructor is flying, and how much of its way down; how far a roll back from upside
+    // so it is let go on. How much of an approach the instructor is flying, how much of its line and how much of its way down; how far a roll back from upside
     // down has the mouse's aim; and how far a held phone is under the stall guard. All 0 to 1, and all back to 0 on the ground.
     this.over = 0;
     this.approach = 0;
+    this.lining = 0;
     this.descent = 0;
     this.righting = 0;
     this.stalling = 0;
@@ -120,8 +125,8 @@ export class Instructor {
 
   // A held phone. Its aim goes round with the aircraft, so it is not a place to turn to: a lean is a bank, as far as the wing can hold
   // level and no further; the first part of a pull is an angle of climb, and the rest of it a pull that goes on over the top.
-  // Leaves the roll and pitch rates it wants in `ask`. `sustained` is the steepest bank the wing holds with something to spare.
-  followHand(dt, flight, hand, up, right, vhat, V, lift, sustained, pull, quickness, height) {
+  // Leaves the roll and pitch rates it wants in `ask`.
+  followHand(dt, flight, hand, up, right, vhat, V, lift, pull, quickness, height) {
     const ask = this.ask, gamma = Math.asin(clamp(vhat.y, -1, 1));
     // Bank has no meaning with the nose straight up or down, so what depends on it fades there.
     const flat = Math.hypot(right.y, up.y), known = smoothstep(flat, .1, .35);
@@ -135,16 +140,22 @@ export class Instructor {
     const room = up.y < 0 ? smoothstep((height - 60) / (radius * (1 + Math.cos(gamma))), 1, 1.3) : 1;
     this.carryOver(dt, vhat, up, this.stallLatched ? 0 : haul * room);
 
-    // The bank. A pull tightens a turn: more bank, up to nearly all the wing has. Sinking below what is asked eases it.
-    const tight = Math.min(80 * DEG, .97 * Math.acos(clamp(1 / Math.max(lift, 1), 0, 1)));
-    const sag = clamp(Math.min(hand.climb, 0) - gamma - .03, 0, .4);
-    const most = Math.max(.35, lerp(sustained, Math.max(tight, sustained), turning * hand.lift)) * (1 - 1.2 * sag);
+    // The bank. A lean is a turn: the way round grows evenly with it, and all of it is nearly the hardest turn the wing holds level.
+    const wing = Math.min(lift, HAND_LOAD * flight.spec.limits.pull.g), share = lerp(LEAN_SHARE, PULL_SHARE, Math.max(0, hand.lift));
+    const most = Math.max(.35, Math.acos(clamp(1 / Math.max(share * wing, 1), 0, 1)));
     this.stalling += clamp((this.stallLatched ? 1 : 0) - this.stalling, -3 * dt, 3 * dt);
-    ask.bank = (1 - this.stalling) * most * Math.tanh(6 * hand.azimuth / most);
-    ask.climb = hand.climb * (hand.climb > 0 ? 1 - .5 * turning : 1);
+    ask.bank = (1 - this.stalling) * most * (.87 * Math.tanh(6 * hand.lean) + .13 * hand.lean);
+    // Far steeper than anything asked for, as it is on the way down from a loop, the pull has to go to the height first.
+    ask.bank *= 1 - .8 * smoothstep(Math.min(hand.climb, 0) - gamma, .35, .8);
+    ask.climb = hand.climb;
     this.flyApproach(dt, flight, hand, vhat, V);
-    // An unsteady hand cannot fly it into the ground near the runway; a firm push still can.
-    const floor = gentlest(flight, V); if (floor !== null) ask.climb = lerp(Math.max(ask.climb, floor), ask.climb, smoothstep(-hand.lift, .68, .8));
+    // The one bank not given is the one that would put a wingtip on the ground below.
+    const span = Math.abs(flight.spec.tips[2][0]), clear = height + Math.min(0, .7 * V * vhat.y) - 1.2;
+    if (clear < span) { const low = Math.asin(clamp(clear / span, .05, 1)); ask.bank = clamp(ask.bank, -low, low); }
+    // An unsteady hand cannot fly it into the ground near the runway. A firm push is flown until the ground is seconds away,
+    // and a harder one all the way.
+    const floor = gentlest(flight, V), away = height / Math.max(1, -V * vhat.y);
+    if (floor !== null) ask.climb = lerp(Math.max(ask.climb, floor), ask.climb, Math.max(smoothstep(-hand.lift, .68, .8), smoothstep(-hand.lift, .5, .62) * smoothstep(away, 5, 8)));
     // The pitch: towards the climb asked for by whichever side of the aircraft is up, and what holds the height in a bank.
     const off = ask.climb - gamma, gain = 1.2 + .8 * known * smoothstep(quickness, 1.15, 2) * (1 + (1 - flight.gearPosition) * 2 * smoothstep(Math.abs(off), .08, .3));
     // A climb is eased and not thrown away. On its back and still climbing steeply, the horizon is nearest the way the nose is going
@@ -153,12 +164,29 @@ export class Instructor {
     const least = hand.climb < 0 ? -.6 : lerp(-.25, -.6, back);
     // In a dive near the vertical every way out is a pull, whichever side is up.
     const rise = clamp(clamp(gain * off, least, .6) * lerp(c / Math.max(c * c, .06), 1, smoothstep(-gamma, 45 * DEG, 65 * DEG)), -.6, .6);
+    // Leaning, the lift is shared between the turn and the height. A push takes from the share that holds the aircraft up and not from the
+    // turn: a little more bank, and for a firm one the nose slices down. Below the climb asked for, the wing's last goes to the height, and
+    // the bank gives only the few degrees it lacks.
+    const side = Math.tan(Math.min(Math.abs(ask.bank), 1.5)), firm = smoothstep(-hand.lift, .3, .6), hard = smoothstep(side, .7, 2);
+    const weight = Math.max(Math.cos(gamma) + V / G0 * clamp(gain * off, lerp(least, -.5 * G0 / V, hard * (1 - firm)), .6), lerp(-1, lerp(.65, .05, firm), hard));
+    let load = (weight < 1 ? lerp(weight, Math.cos(gamma), hard * (1 - firm)) : weight) / Math.max(c, .1);
+    if (weight < 1) {
+      const over = Math.max(Math.abs(ask.bank), Math.min(Math.atan2(side, Math.max(weight, .05)), Math.min(most + lerp(.05, .12, firm), 1.55))), there = hard * smoothstep(Math.abs(phi), .8 * Math.abs(ask.bank), .95 * Math.abs(ask.bank) + .01);
+      ask.bank = Math.sign(ask.bank) * lerp(Math.abs(ask.bank), over, hard * smoothstep(-hand.lift, 0, .05)); load = lerp(load, side * Math.abs(s) + weight * c, there);
+    } else {
+      const holds = Math.acos(clamp(Math.min(weight, HEIGHT_FIRST + .3 * Math.max(0, hand.lift) + .8 * smoothstep(Math.min(hand.climb, 0) - gamma, .1, .3)) / Math.max(.97 * wing, 1), 0, 1));
+      if (Math.abs(ask.bank) > 1) ask.bank = Math.sign(ask.bank) * Math.min(Math.abs(ask.bank), Math.max(1, holds));
+    }
     ask.p = lerp(clamp(4 * wrap(ask.bank - phi), -3.5, 3.5) * known * (1 - steep), hand.lean, this.over);
     const turn = clamp(G0 / V * Math.cos(gamma) * s * s * c / Math.max(c * c, .03), -.2, .5);
     const rightWayUp = lerp(smoothstep(c, 0, .6), 1, this.over);
     // Slow, the path answers late, and an approach left to that rises and falls about its line. The rate the path turns at settles it.
     const bend = G0 / V * (flight.load * up.y - Math.cos(gamma));
-    ask.q = lerp(rise + turn - 1.2 * bend * this.descent, pull * lerp(.5 + .5 * hand.strain, 1, smoothstep(-gamma, .1, .5)), haul * rightWayUp);
+    // The load the turn needs, and as much again of what it is still short of, so that it comes on with the bank and not after it. Steep or
+    // on the way over the top it is the climb asked for that is flown.
+    const leaning = smoothstep(Math.abs(hand.lean), .02, .12) * smoothstep(c, -.05, .02) * (1 - smoothstep(Math.abs(gamma), 40 * DEG, 60 * DEG)) * (1 - this.over);
+    const steady = lerp(rise + turn, clamp(G0 / V * (Math.min(load, wing) - Math.cos(gamma) * c + Math.min(load, wing) - flight.load), -.6, .7), leaning);
+    ask.q = lerp(steady - 1.2 * bend * this.descent, pull * lerp(.5 + .5 * hand.strain, 1, smoothstep(-gamma, .1, .5)), haul * rightWayUp);
   }
 
   // Brings a fast arrival down for every hand: the airbrake while it is well over its landing speed with the lever well back, and once it
@@ -199,6 +227,8 @@ export class Instructor {
     const begun = this.descent > .5 ? 1 - Math.max(smoothstep(spare, .05, .08), smoothstep(hand.lift, .03, .08) * smoothstep(spare, 0, .04)) : 0;
     const down = help * Math.max(weak, smoothstep(-hand.lift, .02, .05), begun);
     this.approach += clamp(help - this.approach, -8 * dt, dt);
+    // The line is the hand's as soon as it leans, at once, and the help takes it up again only slowly once the phone is level.
+    this.lining += clamp(help * (1 - smoothstep(Math.abs(hand.lean), .07, .14)) - this.lining, -8 * dt, 2 * dt);
     this.descent += clamp(down - this.descent, (hand.lift > 0 ? -8 : -4) * dt, 2 * dt);
     if (this.approach < 1e-4) return;
     const low = 1 - smoothstep(height, 6, 30), togo = Math.max(before + TOUCH_AT, 200);
@@ -207,7 +237,7 @@ export class Instructor {
     // The flare: the sink allowed at a height, down to a gentle one at the wheels.
     const flare = -Math.asin(clamp(landingSink(flight, V, height) / V, 0, .5));
     const most = lerp(30, 5, low) * DEG;
-    ask.bank = lerp(ask.bank, clamp(bank + .2 * ask.bank, -most, most), this.approach);
+    ask.bank = lerp(ask.bank, clamp(bank + .2 * ask.bank, -most, most), this.lining);
     ask.airbrake = this.descent > .5 && flight.throttle < .02 && height < 12 && before < 0;
     ask.climb = lerp(ask.climb, Math.max(path, flare) + .12 * ask.climb * (1 - low), this.descent);
   }
@@ -366,12 +396,12 @@ export class Instructor {
 
     // `lean` marks an aim that goes round with the aircraft, as a held phone's does.
     const hand = active && aim.direction.lean !== undefined ? aim.direction : null;
-    if (flight.onGround) this.over = this.approach = this.descent = this.righting = this.stalling = 0;
+    if (flight.onGround) this.over = this.approach = this.lining = this.descent = this.righting = this.stalling = 0;
     if (hand) {
-      this.followHand(dt, flight, hand, up, right, frame.vhat, V, nAvail, phiMax, pull, ias / vs, agl);
+      this.followHand(dt, flight, hand, up, right, frame.vhat, V, nAvail, pull, ias / vs, agl);
       pDem = this.ask.p; qDem = this.ask.q; phiDes = this.ask.bank; aimYaw = 0;
     } else {
-      this.approach = this.descent = 0;
+      this.approach = this.lining = this.descent = 0;
       this.rightMouse(dt, active && !latched, t, frame.vhat, up, V, phi, phiDes, ex, by, qSmall);
       pDem = lerp(pDem, this.ask.p, this.righting); qDem = lerp(qDem, this.ask.q, this.righting); aimYaw *= 1 - this.righting;
     }
