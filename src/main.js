@@ -369,7 +369,7 @@ if (view.tour) {
     if (held === event.pointerId) { held = null; if (tour) tour.look.held = false; $('tour').classList.remove('looking'); }
     else if (press && !hand.moved && (hand.on || !hand.beside)) act(hand.on, event.timeStamp);
   };
-  $('tour').addEventListener('pointerdown', (event) => { if (tour && !event.button) tourHands.set(event.pointerId, { ...screenStage.point(event), moved: false, beside: [...tourHands.values()].some((other) => other.moved), on: event.target.closest('button') }); });
+  $('tour').addEventListener('pointerdown', (event) => { if (!tour || event.button) return; if (held === event.pointerId) held = null; /* the tour ended under it */ tourHands.set(event.pointerId, { ...screenStage.point(event), moved: false, beside: [...tourHands.values()].some((other) => other.moved), on: event.target.closest('button') }); });
   $('tour').addEventListener('mousedown', (event) => { if (!event.target.closest('button')) event.preventDefault(); }); // the focus stays on the button that has it
   window.addEventListener('pointermove', (event) => {
     const hand = tour && tourHands.get(event.pointerId); if (!hand) return;
