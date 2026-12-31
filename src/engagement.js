@@ -98,9 +98,9 @@ export function timeToHit(m, target) {
   return Math.max(0,age-m.age);
 }
 
-export function guidedBombStep(b, laser, dt) {
+export function guidedBombStep(b, laser, dt, sees = clearSight) {
   b.age=(b.age||0)+dt;
-  if(laser?.active && b.guided && b.age>.6 && b.velocity.length()>35 && clearSight(b.position,laser.point)) {
+  if(laser?.active && b.guided && b.age>.6 && b.velocity.length()>35 && sees(b.position,laser.point)) {
     const desired=laser.point.clone().sub(b.position).normalize();
     const path=b.velocity.clone().normalize();
     if(path.dot(desired)>.35) {
@@ -119,10 +119,12 @@ export function guidedBombStep(b, laser, dt) {
 
 // Use a bounded prediction, but never label an airborne timeout as an impact. A climbing release
 // can stay aloft far longer than a level drop at the same altitude. `aim(b, seconds)` moves the laser's
-// point on as the bomb falls, for a target that drives; `b.age` ends as the time it takes to fall.
+// point on as the bomb falls, for a target that drives. That, and whether the point is in sight, are most of
+// the work, so both are asked five times a second. `b.age` ends as the time it takes to fall.
 export function predictBombImpact(position, velocity, laser, aim = null, age = 0) {
   const b = { position: position.clone(), velocity: velocity.clone(), guided: true, age };
-  for (let i = 0; i < 1200; i++) { aim?.(b, i / 30); if (guidedBombStep(b, laser, 1 / 30)) { b.position.seconds = i / 30; return b.position; } }
+  let i = 0, seen = null; const sees = (from, to) => seen ??= clearSight(from, to);
+  for (; i < 1200; i++) { if (i % 6 === 0) { seen = null; aim?.(b, i / 30); } if (guidedBombStep(b, laser, 1 / 30, sees)) { b.position.seconds = i / 30; return b.position; } }
   return null;
 }
 
@@ -226,7 +228,7 @@ export class Engagement {
   // What the bomb's one button would do now: with the laser off it marks what is ahead before it lets go.
   prospect(flight){
     if(this.laser.active)return this.impact(flight,this.laser.target);
-    return this.oneButton?.()&&(this.own(flight)||this.pick(flight,this.aim)||this.pick(flight,this.aim,false))||this.impact(flight,null);
+    return this.oneButton?.()&&(this.own(flight)||this.pick(flight,this.aim)||this.effects.bombs.length&&this.pick(flight,this.aim,false))||this.impact(flight,null);
   }
   own(flight){const t=this.chosen;return t?.kind==='ground'&&!t.destroyed&&this.inView(t,flight,this.aim)&&this.sighted(t,flight)?this.impact(flight,t):null;}
 
