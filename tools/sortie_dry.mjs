@@ -29,6 +29,8 @@ export async function dryCockpit(snapshot, { phone = false, trace = false, wait 
     look: async () => (run(wait), { ...snapshot(world), hold: { from: kept.from, to: kept.to } }), picture: async () => {},
     steer: async (d) => { next.aim = V3(...d); if (wait) { run(wait); hands.aim = next.aim; } }, lever: async (x) => { next.lever = x; }, brake: async (on) => { next.brake = on; }, trigger: async (on) => { next.gun = on; }, hold: async (on) => { hands.view = next.view = on; },
     press: async (name) => {
+      // As on the page: a weapon's cap that is still held swallows the next press on the caps.
+      if (phone && hands.view) throw new Error('a weapon cap is still held: the press would not be read');
       if (name === 'gear') pressGear(flight); else if (name === 'target') engagement.select(flight, aim); else if (name === 'seeker') engagement.toggleSeeker(flight);
       else if (phone) { hands.view = next.view = true; if (name === 'bomb') effects.dropBomb(flight, aircraft); else seekerPress(engagement, flight); } else if (name === 'bomb') effects.dropBomb(flight, aircraft); else engagement.launch(flight);
     },

@@ -47,6 +47,8 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
     async trigger(on) { if (on === gun) return; gun = on; if (!phone) return on ? down(' ') : up(' '); if (on) { const b = await box('gunButton'); await lay(3, b.x, b.y); } else await lift(3); },
     async press(name) {
       if (!phone) { if (name === 'seeker') { await down('Alt'); await tap('x'); await up('Alt'); } else await tap({ gear: 'g', target: 't', missile: '5', bomb: '3' }[name]); await sleep(60); return; }
+      // The same finger presses every cap. Laid again while it is down it is no press at all, and nothing would say so.
+      if (fingers.has(4)) throw new Error('a weapon cap is still held: the press would not be read');
       const b = await box(name === 'bomb' ? 'bombButton' : 'seekerButton'); await lay(4, b.x, b.y); if (name === 'seeker') { await sleep(60); await lift(4); } else view = true; await sleep(60);
     },
     async hold(on) { if (!phone) return on ? down('u') : up('u'); if (!on && view) { view = false; await lift(4); } },

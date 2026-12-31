@@ -32,6 +32,16 @@ function snapshot(r) {
 
 const report = { tier: phone ? 'phone' : 'desktop', broken, checks: [], pictures: [], stages: {} }; let failed = 0;
 const save = () => { if (!dry) writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); };
+// With --trace: what the pilot reads, every five seconds of the game, with how far off each aircraft is and how near the nose.
+function traced(cockpit) {
+  const look = cockpit.look; let said = -5;
+  cockpit.look = async () => {
+    const s = await look(); if (s.time - said < 5) return s; said = s.time;
+    const air = s.targets.filter((t) => t.air).map((t) => { const d = t.p.map((v, i) => v - s.p[i]), far = Math.hypot(...d), on = d.reduce((a, v, i) => a + v * s.nose[i], 0) / far; return `${t.name.split(' ').pop()} ${Math.round(far)}m ${Math.round(Math.acos(Math.min(1, on)) * 180 / Math.PI)}deg`; });
+    console.log('  at', s.time.toFixed(0), 'p', s.p.map(Math.round).join(), 'm/s', Math.round(Math.hypot(...s.v)), 'lever', s.throttle.toFixed(2), air.join(', '), 'seeker', s.seeker.on ? (s.seeker.locked ? 'locked ' : 'on ') + s.seeker.target : 'off', 'missiles', s.missiles);
+    return s;
+  };
+}
 const check = (name, ok, data) => { report.checks.push({ name, ok: !!ok, data }); if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, data === undefined ? '' : JSON.stringify(data).slice(0, 420)); save(); };
 
 // What each part of the sortie is, in the order it is flown. A pause and the screens are the page's alone.
@@ -58,7 +68,7 @@ async function play(cockpit, page = null) {
 }
 
 if (dry) {
-  const { dryCockpit } = await import('./sortie_dry.mjs'); await play(await dryCockpit(snapshot, { phone, trace: has('--trace') }));
+  const { dryCockpit } = await import('./sortie_dry.mjs'); await play(await dryCockpit(snapshot, { phone, trace: has('--trace'), wait: Number(arg('--wait', 0)) }));
 } else {
   const { openGame } = await import('./game_page.mjs'), { pageCockpit } = await import('./sortie_page.mjs');
   // A game that is broken on its way to the page. Each must change the line it names, or the proof would prove nothing.
@@ -67,7 +77,7 @@ if (dry) {
   const cut = broken && broken !== 'picture' ? BREAKS[broken] : null; if (broken && broken !== 'picture' && !cut) throw new Error(`no such break: ${broken}`); let changed = false;
   const g = await openGame({ phone, angle: arg('--angle', 'd3d11'), live: true, over: arg('--over'), site: arg('--site'), address: arg('--address'), query: `${arg('--site') || arg('--address') ? `&tier=${report.tier}&touch=${phone ? 1 : 0}` : ''}${broken === 'picture' ? '&fight=off' : ''}`, rewrite: cut ? (file, text) => { if (file !== cut[0]) return text; if (!text.includes(cut[1])) throw new Error(`${file} has no line to break`); changed = true; return text.replace(cut[1], cut[2]); } : null });
   report.gpu = g.gpu; console.log(g.gpu); if (has('--witness')) await (await import('./playtest_witness.mjs')).watch(g); if (cut && !changed) throw new Error('nothing was broken');
-  try { const { cockpit, page } = await pageCockpit(g, { snapshot, phone, out, check, report }); await play(cockpit, page); await page.stage(null); } catch (error) { check('the sortie', false, String(error.stack || error)); const { data } = await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); writeFileSync(path.join(out, 'failed.jpg'), Buffer.from(data, 'base64')); }
+  try { const { cockpit, page } = await pageCockpit(g, { snapshot, phone, out, check, report }); if (has('--trace')) traced(cockpit); await play(cockpit, page);await page.stage(null); } catch (error) { check('the sortie', false, String(error.stack || error)); const { data } = await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); writeFileSync(path.join(out, 'failed.jpg'), Buffer.from(data, 'base64')); }
   const errors = [...new Set(g.logs.filter((l) => /^(error|assert)/.test(l)))].concat(g.missing); check('no console error and no missing file', !errors.length, errors.slice(0, 6)); if (has('--witness')) writeFileSync(path.join(out, 'witness.json'), JSON.stringify(await (await import('./playtest_witness.mjs')).leave(g))); await g.close();
 }
 console.log(failed ? `FAIL the played sortie, ${failed} of ${report.checks.length} checks` : `PASS the played sortie, ${report.checks.length} checks`, report.tier); process.exit(failed ? 1 : 0);

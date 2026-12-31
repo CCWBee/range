@@ -21,6 +21,8 @@ export function watchHold(r, kept) {
 
 // Seconds a gun run is left early for readings that come late: a target gone by turns the aircraft on its back, too low to come out of it.
 const early = (late) => 3 * Math.max(0, late - .1);
+// Seconds ahead a phone's gun aim is steered for on an aircraft.
+const AHEAD = .8;
 
 export class Pilot {
   constructor(cockpit, { check, phone = false, say = () => {} }) { Object.assign(this, { c: cockpit, check, phone, say, gaps: [] }); }
@@ -69,8 +71,12 @@ export class Pilot {
 
   // A round goes where the nose points, on top of the speed of the aircraft: the path is steered so that the rounds meet the target.
   shotAt(s, t) {
-    let time = 0, to; for (let i = 0; i < 4; i++) { to = t.p.clone().addScaledVector(t.v, time).sub(s.p); to.y += .5 * G * time * time + (t.air ? 0 : 1); time = to.length() / (1020 + s.speed); }
-    to.normalize(); const shot = s.v.clone().addScaledVector(s.nose, 1020).normalize(), off = to.clone().sub(shot); return { off: off.clone(), miss: off.length() * t.p.distanceTo(s.p), way: s.v.clone().normalize().add(off.multiplyScalar(this.phone ? 1.7 : 1.15)) };
+    const solve = (from, at) => { let time = 0, to; for (let i = 0; i < 4; i++) { to = at.clone().addScaledVector(t.v, time).sub(from); to.y += .5 * G * time * time + (t.air ? 0 : 1); time = to.length() / (1020 + s.speed); }
+      to.normalize(); const shot = s.v.clone().addScaledVector(s.nose, 1020).normalize(); return to.sub(shot); };
+    const off = solve(s.p, t.p);
+    // A lean turns gently for a small error, and against something that crosses the error then never closes: a phone steers for where the aim will have to be a moment on.
+    const next = this.phone && t.air ? solve(s.p.clone().addScaledVector(s.v, AHEAD), t.p.clone().addScaledVector(t.v, AHEAD)) : off;
+    return { off: off.clone(), miss: off.length() * t.p.distanceTo(s.p), way: s.v.clone().normalize().addScaledVector(next, this.phone ? 1.7 : 1.15) };
   }
   async gun(name, { passes = 12, picture } = {}) {
     let passed = 0, first, fired = null, spent = false, drawn = 0, asked = 0, last = 0; this.most = 0; await this.look(); const kept = this.target(name).id, at = () => this.s.targets.find((t) => t.id === kept);
@@ -106,7 +112,7 @@ export class Pilot {
   // With everything behind, the press must be refused.
   async miss() {
     await this.look(); const middle = new THREE.Vector3(-900, 0, -4200), away = (s) => { const d = flat(s.p.clone().sub(middle)); d.y = clamp((900 - s.p.y) / 900, -.2, .25); return d; }; await this.until((s) => across(s.p, middle) > 3500 && s.p.y > 500 && flat(s.v).dot(flat(s.p.clone().sub(middle))) > .95, away, 'flying off to miss', { speed: 240 });
-    const bombs = this.s.bombs; await this.c.press('bomb'); await this.c.tick(); await this.look(); this.check('a refused press keeps the store', this.s.bombs === bombs && !!this.s.notice, this.s.notice);
+    const bombs = this.s.bombs; await this.c.press('bomb'); await this.c.tick(); await this.look(); this.check('a refused press keeps the store', this.s.bombs === bombs && !!this.s.notice, this.s.notice); await this.c.hold(false);   // the cap is let go, or the next press on a cap is not one
   }
 
   async missile(name, { kills = true, picture, keep = null } = {}) {
