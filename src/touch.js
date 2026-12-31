@@ -22,7 +22,10 @@ export const PITCH_DEAD = 2 * DEG, PITCH_LIMIT = 25 * DEG, ELEVATION_MAX = 25 * 
 // HAUL_FROM of its range; from there to HAUL_FULL it turns into a pull that goes on for as long as it is held.
 export const ELEVATION_DOWN = 55 * DEG;
 export const HAUL_FROM = .7, HAUL_FULL = .85;
-const SMOOTHING = 0.08, DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
+// The sensor's reading is smoothed over the first of these times while the hand is still, which keeps its tremble out, and over the second
+// while the hand is moving, between these two distances behind it: smoothing a real movement is only delay.
+const SMOOTHING = 0.08, SMOOTHING_MOVING = 0.025, MOVING_FROM = 1 * DEG, MOVING_TO = 5 * DEG;
+const DRAG_GAIN = 1.6, LOOK_GAIN = 0.006, SENSOR_WAIT = 1500;
 // Where the picture is held to the phone: in flight, a way up within this many degrees of end for end from level for this many
 // seconds is a phone turned over and not a bank. The portrait lock note stands for this many seconds of flight.
 const END_FOR_END = 45, END_FOR_END_TIME = 1.5, LOCK_NOTE_TIME = 6;
@@ -96,6 +99,12 @@ export function tiltFromUp(u, frame) {
   return { roll: Math.atan2(-a, b), pitch: Math.atan2(u.z, Math.hypot(a, b)) - frame.neutralPitch };
 }
 
+// One step of the smoothing, from where it is towards the reading.
+function follow(from, to, dt) {
+  const moving = THREE.MathUtils.smoothstep(Math.abs(to - from), MOVING_FROM, MOVING_TO);
+  return from + (to - from) * (1 - Math.exp(-dt / (SMOOTHING + (SMOOTHING_MOVING - SMOOTHING) * moving)));
+}
+
 // Deadzone, a mild expo and the limit. Tilt, dead and limit in radians; the result is -1 to 1.
 export function shape(tilt, dead, limit) {
   const m = Math.abs(tilt);
@@ -106,9 +115,9 @@ export function shape(tilt, dead, limit) {
 
 // What the phone asks for. The direction is for whatever wants to know where the aim is; the instructor flies by the rest, since the
 // aim goes round with the aircraft and is no place to turn to. `lean` and `lift` are fractions of the range, right and pulled being
-// positive; `climb` is the angle of the path, `pull` how much of the going pull there is and `strain` how hard it is.
+// positive; `tilt` is how far the phone itself is leaned, in radians either way; `climb` is the angle of the path, `pull` how much of the going pull there is and `strain` how hard it is.
 class TiltAim extends THREE.Vector3 {
-  constructor() { super(); this.azimuth = 0; this.lean = 0; this.lift = 0; this.climb = 0; this.pull = 0; this.strain = 0; }
+  constructor() { super(); this.azimuth = 0; this.lean = 0; this.tilt = 0; this.lift = 0; this.climb = 0; this.pull = 0; this.strain = 0; }
   clone() { return Object.assign(new TiltAim(), this); }
 }
 const _forward = V3(), _up = V3();
@@ -117,7 +126,8 @@ const _forward = V3(), _up = V3();
 // above the horizon. Neutral tilt is therefore level flight, and a held pull is a climb at that
 // angle. In the last part of the pull it is ahead of the nose and above it, wherever that points, so that
 // nothing happens to it as the heading swaps ends at the top of a loop.
-export function aimFromTilt(flight, azimuth, elevation) {
+// `roll` is the phone's own lean, which the player's setting may have made more of.
+export function aimFromTilt(flight, azimuth, elevation, roll = 0) {
   const speed = flight.velocity.length(), forward = _forward.set(0, 0, -1).applyQuaternion(flight.attitude), aim = new TiltAim();
   let ref = speed >= 40 ? flight.velocity : forward;
   if (Math.hypot(ref.x, ref.z) < 0.15 * ref.length()) ref = forward;
@@ -126,6 +136,8 @@ export function aimFromTilt(flight, azimuth, elevation) {
   aim.set(Math.sin(heading) * c, Math.sin(elevation), -Math.cos(heading) * c);
   aim.azimuth = azimuth;
   aim.lean = clamp(azimuth / AZIMUTH_MAX, -1, 1);
+  // Of a lean and the one that would ask for as much at the ordinary setting, the further.
+  const l = Math.abs(aim.lean); aim.tilt = l && Math.max(Math.abs(roll), ROLL_DEAD + (ROLL_LIMIT - ROLL_DEAD) * (Math.sqrt(.36 + 1.6 * l) - .6) / .8);
   aim.lift = clamp(elevation / (elevation < 0 ? ELEVATION_DOWN : ELEVATION_MAX), -1, 1);
   aim.climb = Math.min(elevation, HAUL_FROM * ELEVATION_MAX);
   const past = clamp((aim.lift - HAUL_FROM) / (HAUL_FULL - HAUL_FROM), 0, 1);
@@ -593,15 +605,14 @@ export class Touch {
     if (!this.active) return;
     if (this.sensors && this.sample && this.frame) {
       const t = tiltFromUp(this.sample, this.frame);
-      const k = 1 - Math.exp(-dt / SMOOTHING);
-      this.roll += (t.roll - this.roll) * k;
-      this.pitch += (t.pitch - this.pitch) * k;
+      this.roll = follow(this.roll, t.roll, dt);
+      this.pitch = follow(this.pitch, t.pitch, dt);
       // The player's own setting brings the limits nearer or puts them further off; what they ask for stays the same.
       const gain = this.input.sensitivity ?? 1;
       this.azimuth = shape(this.roll * gain, ROLL_DEAD, ROLL_LIMIT) * AZIMUTH_MAX;
       const lift = -shape(this.pitch * gain, PITCH_DEAD, PITCH_LIMIT);
       this.elevation = lift * (lift < 0 ? ELEVATION_DOWN : ELEVATION_MAX);
-      this.input.worldAim = aimFromTilt(flight, this.azimuth, this.elevation);
+      this.input.worldAim = aimFromTilt(flight, this.azimuth, this.elevation, this.roll);
       this.input.pendingMouse.set(0, 0);
     }
     if (!flight.crashed) flight.setThrottle(this.throttle);
