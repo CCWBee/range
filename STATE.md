@@ -1,6 +1,12 @@
 # STATE
 
-**Live since 31 December, about 1:54am: build `2edd75eca2b5` from `feat/play-round`, Worker version `437ff4b7-fe88-4665-9438-22067d9d3e6e`** (handling, controller and rumble, the tunnel, buttons; 35 live checks passed). Back: `npx wrangler rollback b09b0c16-4d19-44eb-8f08-e7fe0afeb296 --cwd deploy/site`. The owner on 31 December: "go live at will", taken as his yes for RANGE releases that have passed their checks, the second play round included; not for the other sites. After the round: the tour in the main menu, `docs/specs/2026-12-31-tour-in-menu.md`.
+**Live since 31 December, 4:39pm: build `3ebfed3ef979` from `feat/second-round`, Worker version `a91029f1-d52f-4c9a-aacd-c73cdbd7ef20`** (tilt turns, the move at ENTER, landings, a target for each bomb, driving vehicles, the breakwater, the tour in the menu; 34 live checks passed at the second run, once the files had spread). Back: `npx wrangler rollback 437ff4b7-fe88-4665-9438-22067d9d3e6e --cwd deploy/site`. Released on the leave of 31 December, "go live at will", RANGE only.
+
+What ran where: the chain, the release, the start, the buttons, the phone screens and the phone take-off ran on this build; both whole flights, strike, awkward and the tour ran one commit earlier (`a187846`), before two statements in the iPhone-only branch of `enter()`. No real iPhone has flown it. Not known: whether iOS can leave its tilt question for ever unanswered; if so the eye stays on the first view and nothing says there is no tilt (`asking` and `armed` in `src/touch.js` wait for the answer).
+
+Next: `feat/brimstone`, run `wf_b2665382-355`; it joins here (one clash, `tools/sortie_pilot.mjs`), is checked again and released.
+
+**Before it, live from 31 December, about 1:54am: build `2edd75eca2b5` from `feat/play-round`, Worker version `437ff4b7-fe88-4665-9438-22067d9d3e6e`** (handling, controller and rumble, the tunnel, buttons; 35 live checks passed). Back: `npx wrangler rollback b09b0c16-4d19-44eb-8f08-e7fe0afeb296 --cwd deploy/site`. The owner on 31 December: "go live at will", taken as his yes for RANGE releases that have passed their checks, the second play round included; not for the other sites. After the round: the tour in the main menu, `docs/specs/2026-12-31-tour-in-menu.md`.
 
 **Second play round (30 December, night):** he played the copy (tunnel and feel liked; he could not land). Four builds are under way from `5c942cf`: `feat/ground`, `feat/strike`, `feat/tour-orbits`, `feat/breakwater-root`, each with its spec in `docs/specs/2026-12-30-*.md`; script `range/out/2026-12-30-round/build2.js`, runs feat/ground wf_cc388d10-db0, feat/strike wf_2379a888-d8a, feat/tour-orbits wf_386e1966-b35, feat/breakwater-root wf_2559d948-a4f. This branch stays as he played it and is live.
 
