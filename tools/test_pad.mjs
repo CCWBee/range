@@ -601,8 +601,29 @@ await held('let go or pushed in a dive over the runway, wheels down, it comes do
     stick.pitch = 0; stick.settle = 0; stick.climb = -.2; return { sink: -80 * stick.steer(1 / 120, flight).y, push: keys.pitch, way };
   };
   const over = dive(-900, -.6), away = dive(4000, -.6), clean = dive(-900, -.6, false);
-  assert(over.sink > .5 && over.sink < 6 && over.push === 0, `over the runway: ${over.sink.toFixed(1)} m/s, a push of ${over.push}`);
+  // It is not only let go: a dive this low is pulled out of.
+  assert(over.sink > .5 && over.sink < 6 && over.push >= 0 && over.push < .5, `over the runway: ${over.sink.toFixed(1)} m/s, a push of ${over.push}`);
   for (const [name, r] of Object.entries({ away, clean })) assert(r.sink > 12 && r.push === -.6, `${name}: ${r.sink.toFixed(1)} m/s, a push of ${r.push}`);
+});
+
+// The push used to be taken away and nothing put in its place, so the sink it left went on into the runway at up to 14 m/s.
+await held('one push of the stick over the runway, however hard or long, is still a landing', () => {
+  let most = 0;
+  for (const [airframe, speeds] of [['typhoon', [300, 360, 420]], ['wyvern', [250, 320]]]) for (const kmh of speeds) for (const push of [.4, .7, 1]) for (const secs of [.8, 2, 99]) for (const height of [15, 26]) {
+    const flight = new Flight(), ins = new Instructor(), stick = new StickFlight(), aim = { active: true, direction: null }; flight.airframe = airframe; flight.reset();
+    flight.position.set(AIRPORT.spawn[0], height, -300); flight.velocity.set(0, 0, -kmh / 3.6); flight.attitude.setFromEuler(new THREE.Euler(.06, 0, 0, 'YXZ'));
+    Object.assign(flight, { onGround: false, grounded: false, airborneTime: 60, ias: kmh / 3.6, throttle: 0, spool: 0 });
+    for (let t = 0; t < 25 && !flight.crashed && !flight.onGround; t += 1 / 120) { stick.pitch = t > .3 && t < .3 + secs ? -push : 0; aim.direction = stick.steer(1 / 120, flight, ins.stallLatched); aim.active = !!aim.direction; flight.step(1 / 120, ins.update(1 / 120, flight, aim, stick.commands(flight))); }
+    most = Math.max(most, flight.impact); assert(!flight.crashed && flight.onGround && flight.impact < 7 && flight.position.z > -1300, `${airframe} at ${kmh} km/h, ${push} for ${secs} s from ${height} m: ${flight.crashReason || 'down'} at ${flight.impact.toFixed(1)} m/s, z ${Math.round(flight.position.z)}`);
+  }
+  return { hardest: +most.toFixed(1) };
+});
+
+// The beginner of tools/test_handling.mjs with another person's thumb: one that pushes harder, or sees later what it did, or both.
+await held('a heavier or later thumb brings the Typhoon in as well, hot and with its wheels up', async () => {
+  const game = await load(fileURLToPath(new URL('..', import.meta.url))), out = {};
+  for (const [firm, slow] of [[1.5, 0], [2, 0], [1.5, .1]]) { const { landed, ends } = tally(game, { airframe: 'typhoon', stick: true, beginner: true, firm, slow }, 40); out[`${firm} ${slow}`] = landed; assert(landed >= .9, `${firm} times as firm, ${slow} s later: ${JSON.stringify(ends)}`); }
+  return out;
 });
 
 await held('let go to where it rests off the centre, the aircraft comes upright', () => {

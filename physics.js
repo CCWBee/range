@@ -274,6 +274,8 @@ export class Flight {
     this.scrapes = [...spec.gear.legs, ...spec.tips].map(() => ({ contact: false, load: 0, paved: true, at: V3() }));
     // Whether the wheels stand as the hand asked, and the last move the game made of them.
     this.gearByHand = false; this.gearMoved = null;
+    // How far it is taken to be passing by and not landing, 0 to 1, how it has climbed of late, and when both were last looked at (`autoGear`).
+    this.by = 0; this.trend = 0; this.byAt = 0;
     // Control surface state and loop memory.
     this.elevon = 0; this.aileron = 0; this.rudderAngle = 0;
     this._pitchIntegral = 0;
@@ -287,10 +289,11 @@ export class Flight {
     return Math.sqrt(2 * mass * G0 / (RHO0 * this.spec.aero.area * maxLift(this.spec, gearPosition)));
   }
 
-  // The climb, as a slope, that the lever where it stands could keep up at an approach's speed: below nothing, the aircraft must come down.
-  slopeToSpare() {
-    const spec = this.spec, a = spec.aero, speed = 1.3 * this.stallSpeed, lift = maxLift(spec, this.gearPosition) / (1.3 * 1.3);
-    const drag = spec.cd0 + a.cdGear * this.gearPosition + a.cdBomb * this.bombs + a.induced * lift * lift;
+  // The climb, as a slope, that the lever where it stands could keep up at an approach's speed, or at another with the wheels up: below
+  // nothing, the aircraft must come down or slow.
+  slopeToSpare(at = 0) {
+    const spec = this.spec, a = spec.aero, speed = at || 1.3 * this.stallSpeed, lift = at ? 2 * this.mass * G0 / (RHO0 * a.area * at * at) : maxLift(spec, this.gearPosition) / (1.3 * 1.3);
+    const drag = spec.cd0 + a.cdGear * (at ? 0 : this.gearPosition) + a.cdBomb * this.bombs + a.induced * lift * lift;
     return spec.thrust(this.throttle, 0, speed, speed / 340, 1) / (this.mass * G0) - drag / lift;
   }
 
@@ -535,6 +538,8 @@ export class Flight {
     const allContact = this.legs.every((leg) => leg.contact);
     if (anyContact) {
       if (touchdown && this.airborneTime > 10) this.landed = true;
+      // Stopped with the wheels in, however soon after leaving the ground, it is not going anywhere again.
+      if (!locked && speed < 6) this.landed = true;
       this.airborneTime = 0;
     } else this.airborneTime += dt;
     this._groundedTime = allContact ? this._groundedTime + dt : 0;

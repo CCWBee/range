@@ -85,6 +85,14 @@ check('what is met too hard still loses it: a hill, a dive, the nose first, over
   }
   return out;
 });
+// Raised a second after lift-off and let down again: it used to stop on its belly with nothing said and nothing left to press.
+check('settling back on its belly just after take-off ends as a landing does', (expect) => {
+  for (const airframe of TYPES) {
+    const f = new Flight(), ins = new Instructor(); f.airframe = airframe; f.reset(); f.throttle = f.spec.throttleMax; let off = null;
+    for (let t = 0; t < 90 && !f.crashed && !(off !== null && f.onGround && speedOf(f) < .5); t += dt) { f.step(dt, ins.update(dt, f, { active: true, direction: V3(0, off !== null ? -.03 : f.ias > f.stallSpeed * 1.12 ? .08 : 0, -1).normalize() }, { throttle: off !== null ? -1 : 0 })); if (f.airborneTime > 1 && off === null) { off = t; f.gear = false; } }
+    expect(!f.crashed && f.onGround && f.landed && f.gearPosition === 0, shown({ airframe, end: f.crashReason, landed: f.landed, onGround: f.onGround, gear: f.gearPosition, v: r1(speedOf(f)) }));
+  }
+});
 // The work the ground does on the aircraft is what its springs take in and give back: it never ends with more than it came with.
 check('no contact adds energy, whatever touches first', (expect) => {
   let most = -Infinity, drops = 0;

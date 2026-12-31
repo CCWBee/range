@@ -6,7 +6,7 @@
 // from a sample, and the aim direction the instructor is handed. The class owns the overlay.
 import * as THREE from '../vendor/three.module.js';
 import { groundHeight } from '../physics.js';
-import { RUNWAY, arriving } from '../control.js';
+import { RUNWAY, arriving, passing } from '../control.js';
 import { AIRPORT } from './airport.js';
 import { RANGE_CENTRE, RANGE_LEG_RADIUS, landingLeg, stallWarning, leavingBox } from './hud.js';
 import { stage, wayUp, apart } from './stage.js';
@@ -158,16 +158,20 @@ export function seekerParts(seeker, remaining, reloadTime = 0) {
 // The wheels, once a step. They come down by themselves on the way in to the runway, whoever flies, and go up again after a
 // take-off or a landing that was not made. What the hand has asked for stands until the next take-off or landing.
 export function autoGear(flight) {
-  if (flight.onGround || flight.crashed) { flight.gearByHand = false; flight.gearMoved = null; flight.climbFrom = 0; return flight.gear; }
+  if (flight.onGround || flight.crashed) { flight.gearByHand = false; flight.gearMoved = null; flight.climbFrom = 0; flight.by = flight.byAt = flight.trend = 0; return flight.gear; }
+  // It is a pass only once it has gone on for a while, and a landing again as soon as the throttle is shut or the ground is close.
+  // Holding a height by hand rises and falls a few metres a second, so it is the climb over several seconds that counts.
+  const gone = Math.max(0, flight.airborneTime - flight.byAt); flight.byAt = flight.airborneTime; flight.trend += (flight.velocity.y - flight.trend) * (1 - Math.exp(-gone / 4));
+  flight.by = passing(flight) ? Math.min(1, flight.by + gone / 2) : 0;
   if (flight.gearByHand) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z), t = flight.airborneTime;
   // Up once it is going away fast, or in a climb it has the power to keep up: a moment's climb on the approach, or a bounce, leaves the
   // wheels where they are.
   const rising = flight.verticalSpeed > 4 && flight.slopeToSpare() > .04; if (!rising) flight.climbFrom = t; const climbing = rising && t - (flight.climbFrom ?? 0) > 2, lined = Math.abs(flight.position.x - RUNWAY.x) < 400 && flight.position.z > RUNWAY.north && flight.position.z < RUNWAY.south + 4500;
   const leaving = climbing || (!flight.landed && t < 25) || (!lined && flight.ias > 1.08 * flight.spec.gearSpeed / 3.6);
-  // A pass flown on past the runway, level, has gone as well.
-  const moved = flight.gearMoved; if (moved && !moved.up && arriving(flight)) moved.seen = t; const passed = moved && !moved.up && t - moved.seen > 8 && flight.verticalSpeed > -1;
-  if (flight.gear && (leaving && flight.verticalSpeed > 0 || passed) && t > 3 && agl > 50) { flight.gear = false; flight.gearMoved = { up: true, at: t }; }
+  // A pass flown on past the runway, level, has gone as well, and one that only came down to pass is seen for it sooner.
+  const moved = flight.gearMoved; if (moved && !moved.up && arriving(flight)) moved.seen = t; const by = moved && flight.by > .75, passed = moved && !moved.up && (by || t - moved.seen > 8 && flight.verticalSpeed > -1);
+  if (flight.gear && (leaving && flight.verticalSpeed > 0 || passed) && t > 3 && (by || agl > 50)) { flight.gear = false; flight.gearMoved = { up: true, at: t }; }
   else if (!flight.gear && t > 25 && arriving(flight)) { flight.gear = true; flight.gearMoved = { up: false, at: t, seen: t }; }
   return flight.gear;
 }
@@ -178,8 +182,8 @@ export function pressGear(flight) {
   if (flight.onGround || flight.crashed) return;
   if (flight.gearMoved && flight.airborneTime - flight.gearMoved.at < (flight.gear ? 2 : 5) && flight.gearMoved.up === !flight.gear) return;
   flight.gear = !flight.gear; flight.gearMoved = null;
-  // Asking for what would happen here anyway leaves the wheels to come down by themselves later.
-  flight.gearByHand = flight.gear !== arriving(flight);
+  // Asking for what would happen here anyway leaves the wheels to come down by themselves later. Just off the ground that is up.
+  flight.gearByHand = flight.gear !== (flight.airborneTime > 25 && arriving(flight));
 }
 
 // PAVEWAY: designate first when the laser is off (designate is a toggle, so never with it on), then

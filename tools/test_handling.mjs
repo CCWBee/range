@@ -209,6 +209,41 @@ check('level with power on is level, over the runway with the wheels down too', 
   for (const airframe of ['typhoon', 'wyvern']) for (const height of [60, 120, 200]) for (const power of [.35, .5, .7]) { let low = height; const f = comeIn({ airframe, out: 3500, height, lever: power, seconds: 45 }, () => [0, power], (g) => { low = Math.min(low, g.position.y); }); most = Math.max(most, height - low); expect(!f.crashed && !f.landed && height - low < 15, shown({ airframe, height, power, low: r1(low), end: f.crashReason })); }
   return { mostLost: r1(most) };
 });
+// Faster than the wheels are for, level, the lever set once for the speed or moved to keep it. The wheels came down for it, and their drag and
+// the help on the way in then took it down or slowed it by a third.
+check('a level pass over the runway is left to the player, by every hand', (expect) => {
+  const out = {};
+  for (const [airframe, cases] of [['typhoon', [[.2, 505], [0, 350], [0, 440]]], ['wyvern', [[.3, 317], [.4, 365], [0, 330]]]]) for (const [lever, kmh] of cases) for (const height of [60, 100]) for (const hand of ['tilt', 'mouse', 'stick']) for (const from of [0, 90]) {
+    const V = kmh / 3.6, f = airborne({ airframe, speed: V, height: height + from, power: lever || .2 }), ins = new Instructor(), layer = phoneLayer(game, f.throttle), stick = new game.StickFlight(), aim = { active: true, direction: V3(0, 0, -1) }; f.position.x = 11; f.position.z = 7000; f.airborneTime = 60; f.ias = V;
+    let low = Infinity, slow = Infinity, wheels = 0, set = f.throttle;
+    for (let t = 0; t < 110 && !f.crashed && f.position.z > -2200; t += dt) {
+      // The hand holds a height, and where the lever is not left alone the speed.
+      const rate = Math.max(-5, Math.min(5, (height - f.position.y) * .15)), climb = Math.asin(rate / V) / DEG, off = climb - pathOf(f); if (!lever) set = Math.max(.05, Math.min(.6, .18 + (airframe === 'wyvern' ? .12 : 0) + (V - f.ias) * .02));
+      f.setThrottle(set); let keys = {}; aim.active = true;
+      if (hand === 'tilt') { layer.hold(0, Math.max(-9, Math.min(9, climb * 1.6 + off * 1.5))); layer.throttle = set; layer.steer(dt, f); aim.direction = layer.input.worldAim; keys = layer.commands(f); }
+      else if (hand === 'mouse') aim.direction = V3(0, Math.sin(climb * DEG), -Math.cos(climb * DEG));
+      else { stick.pitch = Math.abs(off) < .5 ? 0 : Math.max(-.5, Math.min(.5, off / 8)); aim.direction = stick.steer(dt, f, ins.stallLatched); aim.active = !!aim.direction; keys = stick.commands(f); }
+      f.step(dt, ins.update(dt, f, aim, keys)); game.autoGear(f); if (f.gear) wheels += dt; if (f.position.z < 3000) { low = Math.min(low, f.position.y); slow = Math.min(slow, f.ias); }
+    }
+    expect(!f.crashed && low > height - 12 && slow > .85 * V && wheels < 6, shown({ airframe, hand, lever, kmh, height, from, wheels: r1(wheels), low: r1(low), slowest: Math.round(slow * 3.6), end: f.crashReason })); out[`${airframe} ${hand}`] = Math.max(out[`${airframe} ${hand}`] ?? 0, r1(wheels));
+  }
+  return { mostWheels: out };
+});
+// A touch counts as a landing at once, after which an aim above the horizon keeps it down. With the power on it means going again.
+check('after a touch, full power and a pull take it off again as quickly as on a take-off', (expect) => {
+  const out = {}, away = (airframe, hand, landing) => {
+    const f = airborne({ airframe, speed: airframe === 'wyvern' ? 62 : 78, power: 0 }), ins = new Instructor(), layer = phoneLayer(game, 0), aim = { active: true, direction: V3(0, 0, -1) }, stand = game.restPose(f.spec).height; let touched = null;
+    f.position.set(11, stand + .5, -650); f.velocity.y = -1.5; f.attitude.setFromEuler(new THREE.Euler(.09, 0, 0, 'YXZ')); f.gear = true; f.gearPosition = 1; f.airborneTime = landing ? 60 : 5; f.ias = -f.velocity.z;
+    for (let t = 0; t < 40 && !f.crashed; t += dt) {
+      const going = touched !== null; let keys = { throttle: going ? 1 : 0 };
+      if (hand === 'tilt') { layer.hold(0, going ? 16 : 2); layer.throttle = going ? f.spec.throttleMax : 0; layer.steer(dt, f); aim.direction = layer.input.worldAim; keys = layer.commands(f); } else { const c = (going ? 15 : -1) * DEG; aim.direction = V3(0, Math.sin(c), -Math.cos(c)); }
+      f.step(dt, ins.update(dt, f, aim, keys)); game.autoGear(f); if (f.onGround) touched ??= t; if (touched !== null && f.position.y > stand + 5) return t - touched;
+    }
+    return Infinity;
+  };
+  for (const airframe of ['typhoon', 'wyvern']) for (const hand of ['tilt', 'mouse']) { const again = away(airframe, hand, true), first = away(airframe, hand, false); expect(again < first + 2, shown({ airframe, hand, again: r1(again), first: r1(first) })); out[`${airframe} ${hand}`] = [r1(again), r1(first)]; }
+  return out;
+});
 check('a gentle go-around wins as well: a small pull with some power on, and the wheels come up', (expect) => {
   let most = 0, wheels = 0;
   for (const airframe of ['typhoon', 'wyvern']) for (const from of [9, 25]) for (const power of [.6, .8, 1]) for (const pull of [5, 8, 12]) {

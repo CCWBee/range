@@ -53,13 +53,25 @@ export const RUNWAY = { x: AIRPORT.centre[0], south: Math.max(...AIRPORT.runway.
 // The help on an approach aims this far past the near end, down a path this steep.
 const TOUCH_AT = 140, GLIDE = 3.2 * DEG;
 
+// Passing by: faster than the wheels are for and going no lower, with the throttle not shut. One begun may slow a little. With the wheels
+// already down it takes the power to keep it up, and close to the ground it is a landing.
+export function passing(flight) {
+  const { position: p, velocity: v } = flight, over = Math.hypot(v.x, v.z), limit = flight.spec.gearSpeed / 3.6;
+  if (over < .85 * limit || flight.trend < -.015 * over || flight.throttle < .02) return false;
+  // Above the ground, or above the runway where the ground before it is lower.
+  const height = p.y - Math.max(0, groundHeight(p.x, p.z)), begun = (flight.gear || flight.by > .3) && height > 30;
+  if (over < limit && !begun) return false;
+  // Seconds from the ground, it is coming down whatever it did before.
+  return height + 7 * v.y > 0 && (!flight.gear || (flight.slopeToSpare(over) > -.04 && height > 30));
+}
+
 // Coming in to land, whoever flies and however fast: near the runway or over it, low, roughly lined up, going no more than level, and
 // not passing by at speed.
 export function arriving(flight, past = 1300) {
   const { position: p, velocity: v } = flight, over = Math.hypot(v.x, v.z), south = v.z < 0;
   const before = south ? p.z - RUNWAY.south : RUNWAY.north - p.z, wide = Math.abs(p.x - RUNWAY.x), limit = flight.spec.gearSpeed / 3.6;
   if (v.y > 2 || before > 4500 || before < -past || wide > 100 + .3 * Math.max(0, before) || Math.abs(v.x) > .5 * over) return false;
-  if (over > 1.6 * limit || (over > limit && v.y > -1 && flight.throttle > .75 * flight.spec.throttleMax)) return false;
+  if (over > 1.6 * limit || (flight.gear ? over > limit && v.y > -1 && flight.throttle > .75 * flight.spec.throttleMax : flight.by > .3)) return false;
   return p.y - groundHeight(p.x, p.z) < 330;
 }
 
@@ -167,7 +179,7 @@ export class Instructor {
     const height = p.y - restPose(spec).height;
     let help = 0; ask.power = 0;
     ask.airbrake = false;
-    if (!flight.onGround && landing(flight) && (flight.airborneTime > 12 || flight.landed)) {
+    if (!flight.onGround && landing(flight) && (flight.airborneTime > 12 || flight.landed) && !(flight.by > .5)) {
       // Over the runway with the lever shut it is landing, and a small pull is an unsteady hand.
       const shut = flight.throttle < .02 && before < 100 && height < 40;
       help = (1 - smoothstep(before, 5500, 7000)) * smoothstep(before, ...(shut ? [-1800, -1600] : [-1000, -800])) * (1 - smoothstep(height, 380, 480))
@@ -181,7 +193,9 @@ export class Instructor {
     if (this.stallLatched) help = 0;
     // A lever too far back to stay level means coming down, and so does a push. Once begun it goes on until there is power enough
     // to climb away on, or a little of it and a pull: an unsteady hand on a lever that is only just enough would else begin and end it all the way in.
-    const spare = flight.slopeToSpare(), weak = 1 - smoothstep(spare, -.025, -.012);
+    // Above the wheels' own speed a lever that is not shut may yet be a pass: it slows first, and the hand says whether it comes down.
+    const quick = flight.throttle < .02 ? 0 : smoothstep(V * 3.6 / spec.gearSpeed, .92, 1);
+    const spare = flight.slopeToSpare(), weak = (1 - smoothstep(spare, -.025, -.012)) * (1 - quick);
     const begun = this.descent > .5 ? 1 - Math.max(smoothstep(spare, .05, .08), smoothstep(hand.lift, .03, .08) * smoothstep(spare, 0, .04)) : 0;
     const down = help * Math.max(weak, smoothstep(-hand.lift, .02, .05), begun);
     this.approach += clamp(help - this.approach, -8 * dt, dt);
@@ -395,7 +409,8 @@ export class Instructor {
     // rate-limited action at Vr, and after touchdown the nose is lowered at the same rate.
     const Vr = 1.12 * vs;
     let groundPitch = 0;
-    const cursorUp = active && ey > 0.02 && !flight.landed;
+    // After a landing an aim left above the horizon keeps it down, unless there is the power on to go again.
+    const cursorUp = active && ey > 0.02 && (!flight.landed || flight.throttle > .6 * spec.throttleMax);
     if (ias >= Vr && (cursorUp || k.pitch > 0)) {
       groundPitch = Math.min(clamp(Math.max(8 * ey, 0.7 * k.pitch), 0, 0.7), 0.12 / pull);
     } else if (flight.legs[1].contact && !flight.legs[0].contact && k.pitch <= 0) {

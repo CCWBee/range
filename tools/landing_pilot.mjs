@@ -1,8 +1,9 @@
 // A person bringing the aircraft home, on the code in any folder: what it sees is a quarter of a second old, the hand is unsteady by a
 // few degrees, and it puts one thing right at a time. On the phone the hand holds a phone, through the layer's own steering; with the
 // mouse or a dragged finger it holds the circle in the world, and with a controller it pushes a stick and lets go. A `beginner` arrives at any speed with its wheels up, later and heavier with the hand,
-// and closes the throttle too late or not until it is down. The same number gives the same landing. tools/test_handling.mjs counts them.
-//   node tools/landing_pilot.mjs FOLDER [how many] [--beginner] [--each]       prints how each ends, and the limits that lost the aircraft
+// and closes the throttle too late or not until it is down. `firm` is how much harder than usual a thumb pushes a controller's stick, and
+// `slow` how much later, in seconds, the eye sees what it did. The same number gives the same landing. tools/test_handling.mjs counts them.
+//   node tools/landing_pilot.mjs FOLDER [how many] [--beginner] [--firm=1.5] [--slow=.1] [--each]       prints how each ends, and the limits that lost the aircraft
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -28,10 +29,10 @@ export function phoneLayer(game, throttle = 0) {
 }
 
 // One landing. `spoil` may take the hand over: (flight, what the hand would do) => what it does instead.
-export function land(game, { airframe = 'typhoon', mouse = false, stick = false, drag = false, beginner = false, seed = 1, spoil = null, watch = null, bombs = null } = {}) {
+export function land(game, { airframe = 'typhoon', mouse = false, stick = false, drag = false, beginner = false, firm = 1, slow = 0, seed = 1, spoil = null, watch = null, bombs = null } = {}) {
   mouse ||= drag; const { Flight, Instructor, AIRPORT, THREE, autoGear } = game, d = dice(seed * 7919 + 13), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const f = new Flight(), ins = new Instructor(); f.airframe = airframe; f.reset(); if (bombs !== null) f.bombs = bombs;
-  const centre = AIRPORT.spawn[0], hedge = -391, aimAt = hedge - 170, away = d.between(3000, 5000), heavy = beginner ? 1.4 : 1, late = beginner ? 45 : 30, slope = d.between(2.6, 3.8) * DEG, steady = airframe === 'wyvern' ? 66 : 82, speed = beginner ? d.between(300, 470) / 3.6 : steady;
+  const centre = AIRPORT.spawn[0], hedge = -391, aimAt = hedge - 170, away = d.between(3000, 5000), heavy = beginner ? 1.4 : 1, late = (beginner ? 45 : 30) + Math.round(slow / STEP), slope = d.between(2.6, 3.8) * DEG, steady = airframe === 'wyvern' ? 66 : 82, speed = beginner ? d.between(300, 470) / 3.6 : steady;
   const offset = beginner ? d.between(-200, 200) : d.between(-300, 300), turned = (beginner ? d.between(-15, 15) : d.between(-20, 20)) * DEG, V = speed + (beginner ? 0 : d.between(-2, 8));
   // Where a beginner closes the throttle, metres before the near end, and how long after touching if it was forgotten.
   const closes = beginner ? d.between(-300, 2000) : 0, forgets = beginner && d.flat() < .2 ? d.between(.5, 2) : 0; let shut = false, held0 = 0;
@@ -43,7 +44,7 @@ export function land(game, { airframe = 'typhoon', mouse = false, stick = false,
   let nextLook = .3, nextLever = .8, flaring = false, down = null, touches = 0, was = false;
   const shake = (now, wide, slow) => now + (-now * STEP / slow) + wide * Math.sqrt(2 * STEP / slow) * d.bell();
   for (let t = 0; t < 260; t += STEP) {
-    seen.push([f.position.x - centre, f.position.y, f.position.z, f.velocity.x, f.velocity.y, f.velocity.z, f.ias]); const [x, y, z, vx, vy, vz, ias] = seen[Math.max(0, seen.length - 1 - late)]; if (seen.length > 60) seen.shift();
+    seen.push([f.position.x - centre, f.position.y, f.position.z, f.velocity.x, f.velocity.y, f.velocity.z, f.ias]); const [x, y, z, vx, vy, vz, ias] = seen[Math.max(0, seen.length - 1 - late)]; if (seen.length > 90) seen.shift();
     const over = Math.hypot(vx, vz), track = Math.atan2(vx, -vz) / DEG, path = Math.atan2(vy, over) / DEG, togo = z - aimAt, h = y - 1.9;
     if (t >= nextLook) {
       nextLook = t + d.between(.4, .7) * heavy;
@@ -60,7 +61,7 @@ export function land(game, { airframe = 'typhoon', mouse = false, stick = false,
       const wantPath = flaring ? -1 : togo > 60 ? Math.max(-9, -Math.atan2(h, togo) / DEG) : -2, rise = wantPath - path;
       if (t >= thumb.next || thumb.next === undefined) { thumb.next = t + d.between(.12, .25);
         thumb.wantX = f.onGround ? clamp(across * .08, -.5, .5) : Math.abs(off) < 3 ? 0 : Math.sign(off) * clamp(.16 + Math.abs(off) / 45, 0, .6);
-        thumb.wantY = f.onGround || Math.abs(rise) < .8 ? 0 : Math.sign(rise) * clamp(.16 + Math.abs(rise) / 16, 0, .6); }
+        thumb.wantY = f.onGround || Math.abs(rise) < .8 ? 0 : Math.sign(rise) * clamp(.16 + firm * Math.abs(rise) / 16, 0, Math.min(1, .6 * firm)); }
     }
     if (beginner) { if (f.onGround || down) held0 += STEP; shut ||= forgets ? held0 > forgets || z - hedge < -700 : z - hedge < closes || f.onGround; }
     if (t >= nextLever) { nextLever = t + d.between(1, 1.8); hand.lever = beginner ? (shut ? 0 : clamp(hand.lever + clamp((speed - ias) * .03, -.12, .12), .05, 1)) : flaring || f.onGround ? 0 : clamp(hand.lever + clamp((speed - ias) * .022, -.12, .12), .05, 1); }
@@ -95,9 +96,9 @@ export function tally(game, options, many = 60) {
 
 if (process.argv[1]?.endsWith('landing_pilot.mjs')) {
   const game = await load(process.argv[2] || '.'), many = +process.argv[3] || 60;
-  const beginner = process.argv.includes('--beginner');
+  const beginner = process.argv.includes('--beginner'), given = (name, usual) => +(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual), firm = given('firm', 1), slow = given('slow', 0);
   for (const airframe of ['typhoon', 'wyvern']) for (const hand of ['tilt', ...(beginner ? ['drag'] : []), 'mouse', ...(game.StickFlight ? ['stick'] : [])]) {
-    const { landed, ends, runs } = tally(game, { airframe, mouse: hand === 'mouse', drag: hand === 'drag', stick: hand === 'stick', beginner }, many); console.log(airframe, hand, `${Math.round(landed * 100)}%`, JSON.stringify(ends));
+    const { landed, ends, runs } = tally(game, { airframe, mouse: hand === 'mouse', drag: hand === 'drag', stick: hand === 'stick', beginner, firm, slow }, many); console.log(airframe, hand, `${Math.round(landed * 100)}%`, JSON.stringify(ends));
     if (process.argv.includes('--each')) for (const [i, r] of runs.entries()) if (r.end !== 'LANDED') console.log('  ', i + 1, r.end, JSON.stringify(r.down), r.touches, r.t.toFixed(0));
   }
 }

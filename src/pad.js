@@ -8,7 +8,7 @@
 //   the wings asked for alone   the pitch holds the angle of climb
 import * as THREE from '../vendor/three.module.js';
 import { RUNWAY, gentlest, landing } from '../control.js';
-import { restPose } from '../physics.js';
+import { G0, qMax, restPose } from '../physics.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp, DEG = Math.PI / 180;
@@ -26,6 +26,10 @@ const STEEP = 75 * DEG, SETTLE = .8;
 // The rate of sink that is still a landing, in metres a second at the wheels and for each metre above it. LEVEL is as far above the
 // horizon as a climb may be and still mean landing, with the throttle shut over the runway.
 const SINK = .8, SINK_RISE = .24, LEVEL = 3 * DEG;
+// Low over the runway with too little throttle to climb on, a pull lighter than this is an unsteady thumb and does not hold it off.
+const LIGHT = .3, PAST = 1000;
+// Close to the runway a sink past the flare's, as it will be AHEAD seconds on, is taken out at this rate (per second); a push fades out over the last few metres a second before it.
+const AHEAD = .7, STOP = 1.6, FADE = 3;
 // Behind and a little above, in the aircraft's own frame.
 const BEHIND = 170 * DEG;
 // A stick that has not moved for REST_AFTER seconds, both its axes within WORN of the middle, is resting where it is: a worn one
@@ -111,7 +115,7 @@ export class StickFlight {
   constructor() {
     this.direction = V3(0, 0, -1);
     this.keys = { pitch: 0, roll: 0, yaw: 0, throttle: 0, brake: false, airbrake: false };
-    this.pitch = this.roll = this.throttle = 0; this.flare = -1; this.room = 1; this.down = false;
+    this.pitch = this.roll = this.throttle = 0; this.flare = -1; this.room = 1; this.down = this.near = false; this.arrest = 0;
     this.forward = V3(); this.up = V3(); this.right = V3(); this.path = V3();
     this.reset();
   }
@@ -130,7 +134,7 @@ export class StickFlight {
 
   // The aim for one step, or null on the ground, where the instructor takes its hands off. `stalled` is the instructor's latch.
   steer(dt, flight, stalled = false) {
-    if (flight.onGround) { this.climb = 0; this.settle = 0; this.fresh = false; return null; }
+    if (flight.onGround) { this.climb = 0; this.settle = 0; this.fresh = false; this.arrest = 0; return null; }
     const forward = this.forward.set(0, 0, -1).applyQuaternion(flight.attitude);
     const up = this.up.set(0, 1, 0).applyQuaternion(flight.attitude);
     const right = this.right.set(1, 0, 0).applyQuaternion(flight.attitude);
@@ -139,8 +143,9 @@ export class StickFlight {
     const angle = Math.asin(clamp(path.y, -1, 1));
     this.approach(flight, angle, speed);
     if (this.fresh) { this.climb = angle; this.fresh = false; }
-    // A push held past the steepest way down is let go for it, or it would only hold the angle that is already too steep.
-    const pitch = this.pitch < 0 && this.room <= 0 ? 0 : this.pitch;
+    // A push held past the steepest way down is let go for it, or it would only hold the angle that is already too steep. So is one with so
+    // little left of it that the instructor takes the stick to be at rest: it would fly to the aim, and the aim of a push is behind.
+    const pitch = (this.pitch < 0 && this.pitch * this.room >= -.05) || (this.down && this.near && this.pitch > 0 && this.pitch < LIGHT) ? 0 : this.pitch;
     if (pitch) { this.settle = SETTLE; this.climb = angle; }
     else if (this.settle > 0) { this.settle -= dt; this.climb = angle; }
     // A stall ends the climb: held on to, it would be asked for again as soon as the speed came back.
@@ -161,25 +166,29 @@ export class StickFlight {
   }
 
   // Over the runway and just short of it with the wheels down, `flare` is the steepest way down that is still a landing from this height,
-  // and -1 where there is none. Let go, the aircraft comes down no faster, and a push past it does nothing (`room`). With the throttle shut over
-  // the runway it comes down at that and no slower, or it would float to the far end (`down`).
+  // and -1 where there is none. Let go, the aircraft comes down no faster, and a push past it does nothing (`room`). With too little throttle to
+  // climb on over the runway it comes down at that and no slower, or it would float to the far end (`down`).
   approach(flight, angle, speed) {
-    this.flare = -1; this.room = 1; this.down = false;
+    this.flare = -1; this.room = 1; this.down = this.near = false; this.arrest = 0;
     if (!landing(flight) || (flight.airborneTime < 12 && !flight.landed)) return;
     const p = flight.position, height = p.y - restPose(flight.spec).height, wide = Math.abs(p.x - RUNWAY.x), least = gentlest(flight, speed);
     if (least !== null) { this.flare = least; this.room = clamp((angle - least) / (2 * DEG), 0, 1); }
-    if (height > 30 || wide > 150 || p.z > RUNWAY.south + 400 || p.z < RUNWAY.north - 400) return;
+    // With the throttle shut it goes on past the far end, where there is nothing else to do but land.
+    const end = RUNWAY.north - (flight.throttle < .02 ? PAST : 0);
+    if (height > 30 || wide > 150 || p.z > RUNWAY.south + 400 || p.z < Math.min(end, RUNWAY.north - 400)) return;
     if (least === null) this.flare = -Math.asin(clamp((SINK + SINK_RISE * Math.max(0, height)) / Math.max(speed, 40), 0, .5));
-    this.room = clamp((angle - this.flare) / (2 * DEG), 0, 1);
-    // Down on a shut throttle it is a flare, quicker for a fast one.
-    this.down = flight.throttle < .02 && height < 45 && wide < 40 && p.z < RUNWAY.south + 60 && p.z > RUNWAY.north;
+    // Easing on to that angle is not enough for a push made low down: what it left has to be gone by the time the wheels touch.
+    const over = flight.velocity.y + AHEAD * G0 * (flight.load * this.up.y - Math.cos(angle)) - speed * Math.sin(this.flare); this.room = clamp(over / FADE, 0, 1);
+    if (over < 0 && this.up.y > .5) this.arrest = clamp(-STOP * over / speed / qMax(speed, flight.spec).pull, 0, 1);
+    // Without the throttle to climb on it is a flare, quicker for a fast one.
+    this.down = flight.slopeToSpare() < .03 && !(flight.by > .5) && wide < 40 && p.z < RUNWAY.south + 60 && p.z > end; this.near = height < 15;
   }
 
   // What the keyboard would be holding. On the ground the stick's sideways part steers the nose wheel. The shoulder that closes
   // the throttle brakes once it is shut; `parked` holds the brakes on a sortie that has landed.
   commands(flight, parked = false) {
     const k = this.keys, ground = flight.onGround, shut = flight.throttle <= .001;
-    k.pitch = !ground && this.pitch < 0 ? this.pitch * this.room : this.pitch;
+    k.pitch = ground ? this.pitch : Math.max(this.arrest > .05 ? this.arrest : -1, this.pitch < 0 ? this.pitch * this.room : this.down && this.near && this.pitch < LIGHT ? 0 : this.pitch);
     k.roll = ground ? 0 : this.roll;
     k.yaw = ground ? this.roll : 0;
     k.throttle = this.throttle;
