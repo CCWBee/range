@@ -327,6 +327,17 @@ function sortie() {
 const snapshot = Function(`return (${/^(function snapshot\(r\) \{[\s\S]*?^\})/m.exec((await import('node:fs')).readFileSync(new URL('./qa_sortie.mjs', import.meta.url), 'utf8').replace(/\r/g, ''))[1]})`)();
 const NONE = { pitch: 0, roll: 0, yaw: 0, throttle: 0, brake: false, airbrake: false };
 
+{ // In the tour the cross goes from place to place, the right stick looks round, and three buttons leave.
+  const pad = fakePad(), stand = standIn(pad), said = []; let touring = true;
+  const link = new PadLink({ input: stand.input, touch: null, audio: {}, hud: { end: false, words: null, el: { help: { classList: { contains: () => true } } }, toggleHelp() {} }, flight: new Flight(), instructor: new Instructor(), page: stand.page, events: stand.events, device: stand.device,
+    game: { running: () => true, touring: () => touring, lost: () => false, seeker() {}, bomb() {}, repaint() {}, endTour() { said.push('end'); }, tourGo(way) { said.push(way); }, tourLook(right, up, dt) { said.push([Math.sign(right), Math.sign(up), dt > 0]); } } });
+  stand.input.paused = true; const frames = (n) => { for (let i = 0; i < n; i++) link.frame(1 / 60); }, did = (press) => { said.length = 0; press(); frames(3); return said.slice(); };
+  push(pad, 'up'); frames(4); push(pad, 'up', false); frames(4);
+  for (const [name, what] of [['left', -1], ['right', 1], ['a', 'end'], ['b', 'end'], ['menu', 'end']]) { assert.deepEqual(did(() => push(pad, name)), [what], `${name} in the tour`); assert.deepEqual(did(() => push(pad, name, false)), []); }
+  const turned = did(() => { pad.axes[2] = 1; pad.axes[3] = -1; }); assert(turned.length && turned.every((t) => t[0] === 1 && t[1] === 1 && t[2]), `the stick to the right and up: ${JSON.stringify(turned)}`); assert.deepEqual(did(() => { pad.axes[2] = pad.axes[3] = 0; }), []); touring = false; assert.deepEqual(did(() => push(pad, 'left')), []);
+  pass('in the tour the cross goes from place to place and the right stick looks round');
+}
+
 // The pilot of the played sortie, with a controller in its hands: what it wants done is turned into stick and button positions, and
 // only those reach the aircraft, through PadLink as the shell calls it.
 function padCockpit(world) {

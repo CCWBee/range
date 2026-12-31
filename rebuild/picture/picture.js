@@ -304,7 +304,7 @@ export async function openPicture(renderer, { camera, phone = false, finish: ask
   // another loss came in the meantime, whose own restore will finish the work.
   // The aircraft is somewhere else, with cold engines: the ground there is brought in quickly, as a small hitch on a standing aircraft shows less than coarse ground.
   // Behind a dark screen the ground is sent to the card as fast as it comes. In sight, and with more always on its way, that would hold frames up.
-  function steady() { hurry = false; }
+  function steady(seen = true) { hurry = !seen; }
   function begin() { hurry = true; jet.engines.heat.holder = jet.engines.heat.liner = 0; finish.cut(); }
   function lost() { turn++; waiting = true; for (const p of joined) p.lost?.(); canvas.style.visibility = 'hidden'; }
   async function restore() {

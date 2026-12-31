@@ -96,7 +96,7 @@ async function screen(name) {
 const INTRO = { title: '#intro h1', start: '#start', introTouch: '#introTouch', credits: '#credits', aircraft: '#aircraftSwitch', skins: '#skinSwitch' };
 const CAPS = Object.fromEntries(PRESSED.map((n) => [n, `#${n}`])), FLYING = { ...CAPS, brand: '#brand', telemetry: '#telemetry', hint: '#hint' };
 const STOPPED = { ...CAPS, title: '#status|first', resume: '#resume', startTour: '#startTour', returnMenu: '#returnMenu', setting: '#settings label', sensitivity: '#sensitivity', telemetry: '#telemetry', brand: '#brand' };
-const TOUR = { tourName: '#tourName', endTour: '#endTour' };
+const TOUR = { tourName: '#tourName', endTour: '#endTour', tourBack: '#tourBack', tourOn: '#tourOn' };
 // The boxes, the words at the top (their box for a finger is wider than they are), the edges, what a finger on the middle of each control would not reach, and any text off the page or out of its button.
 const SEEN = (names, pressed, s) => `(()=>{const vis=(e)=>e.checkVisibility({visibilityProperty:true,opacityProperty:true}),words=(e)=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()},boxes={},said={},wrong=[];
   for(const[n,w]of Object.entries(${JSON.stringify(names)})){const[q,part]=w.split('|'),e=document.querySelector(q);if(!e||!vis(e)||(n==='hint'&&!e.textContent.trim()))continue;const r=document.createRange();if(part)r.selectNode(e.firstChild);const b=part?r.getBoundingClientRect():e.getBoundingClientRect();if(!b.width)continue;boxes[n]=__pic(b);if(['soundTouch','recentre','pauseTouch','endTour'].includes(n))said[n]={word:__pic(words(e)),box:boxes[n]}}
@@ -160,7 +160,7 @@ async function stopped(g, s, name, hold) {
   await finger(g, 'touchStart', l + .85 * (r - l), y); for (const part of [.6, .4, .1]) await finger(g, 'touchMove', l + part * (r - l), y); await finger(g, 'touchEnd'); const low = await value();
   check(`${name}: the sensitivity slider takes a tap and a drag along the picture`, r - l > b - t && high > was && low < was && await g.run('range.paused'), { was, high, low });
   await tap(g, 'startTour'); const opened = await g.until("!!range.tour&&range.tour.open&&getComputedStyle(document.getElementById('tour'),'::before').opacity<.05", 30); await sleep(2500); await photo(g, `${name}-tour`);
-  check(`${name}: ISLAND TOUR begins`, opened); await stands(g, s, hold, `${name} tour`); await layout(g, s, `${name} tour`, TOUR, ['endTour'], { sized: ['endTour'], there: ['tourName', 'endTour'] });
+  check(`${name}: ISLAND TOUR begins`, opened); await stands(g, s, hold, `${name} tour`); await layout(g, s, `${name} tour`, TOUR, ['endTour', 'tourBack', 'tourOn'], { sized: ['endTour', 'tourBack', 'tourOn'], there: ['tourName', 'endTour', 'tourBack', 'tourOn'] });
   await tap(g, 'endTour'); await sleep(800); check(`${name}: END TOUR comes back to the pause screen`, await g.run('!range.tour&&range.paused'));
   await tap(g, 'resume'); await sleep(500); check(`${name}: RESUME flies on`, await g.run('!range.paused&&range.input.running'));
   await tap(g, 'pauseTouch'); await sleep(600); await tap(g, 'returnMenu'); await sleep(900); check(`${name}: the way back to the start screen answers`, await g.run("!range.input.running&&!document.getElementById('intro').classList.contains('hidden')"));

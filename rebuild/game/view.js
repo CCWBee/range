@@ -20,6 +20,7 @@ export class View {
     this.paced = mobile; this.sized = !mobile; // the desktop's drawing size follows its measured work
     this.airframes = ['typhoon']; this.skins = false;
     this.turns = true; // on a phone the page turns its own picture, so that banking the phone does not
+    this.enters = true; // at ENTER the eye goes from the first screen to the aircraft without a cut
     this.card = true; // a phone is given a card for the sound (src/card.js)
     // Where the simulation keeps its meshes: their places and turns decide hits and cameras, and nothing here is ever drawn.
     this.scene = new THREE.Scene(); this.quadGeometry = new THREE.PlaneGeometry(1, 1);
@@ -55,13 +56,14 @@ export class View {
   alone(on) { this.fight.off = on; this.picture.apart(on); this.seen = null; this.same = 0; }
 
   // Called each frame of the tour with the moment it has come to: the ground it will see in two seconds and in five is sent for now.
-  foresee(time) {
+  // `look` is how the view is turned, and `rate` how much faster than usual it goes: nought for the ground of that very moment.
+  foresee(time, look = null, rate = 1) {
     const eye = this.scout ||= this.camera.clone(); eye.aspect = this.camera.aspect; this.leap = this.leap === 2 ? 5 : 2;
-    this.tour.place(eye, time + this.leap); eye.updateMatrixWorld(true); this.picture.land.foresee(eye);
+    this.tour.place(eye, time + this.leap * rate, look); eye.updateMatrixWorld(true); this.picture.land.foresee(eye);
   }
 
-  // The tour's first view is about to be seen.
-  unveil() { this.picture.steady(); }
+  // The tour's view is about to be seen, or, with false, is out of sight behind the dark.
+  unveil(seen = true) { this.picture.steady(seen); }
 
   // Whether all the ground in sight is drawn as finely as it is wanted.
   get whole() { return !this.picture.land.lacking; }

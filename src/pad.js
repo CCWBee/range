@@ -285,7 +285,8 @@ const MOVED = 12, MOVE_WINDOW = 250, DRAGGED = 10;   // a mouse or a finger that
 // a key, a drag on the picture, the lever or RECENTRE gives it back. `game` is what the shell lends:
 //   running(), touring(), lost()     where the game stands
 //   seeker(), bomb()                 the two weapons that are a cap on a phone
-//   endTour(), repaint()             leave the island tour; write the pause screen again
+//   endTour(), tourGo(way), tourLook(right, up, dt)   leave the island tour; the place before (-1) or after (1); look round in it
+//   repaint()                        write the pause screen again
 export class PadLink {
   constructor({ input, touch, audio, hud, flight, instructor, game, page = document, events = window, device = navigator }) {
     Object.assign(this, { input, touch, audio, hud, flight, instructor, game, page, events, device });
@@ -409,7 +410,11 @@ export class PadLink {
     if (!moved) this.ready = true;
     if (r.pressed || (moved && this.ready)) this.take();
     if (screen === 'flight') this.fly(dt);
-    else if (screen === 'tour') { if (r.hit('a') || r.hit('b') || r.hit('menu')) this.game.endTour(); }
+    else if (screen === 'tour') {
+      const x = curve(r.rx), y = curve(r.ry);
+      if (r.hit('a') || r.hit('b') || r.hit('menu')) this.game.endTour();
+      else { if (r.hit('left')) this.game.tourGo(-1); if (r.hit('right')) this.game.tourGo(1); if (x || y) this.game.tourLook(x, -y, dt); }
+    }
     else {
       // Landed, the aircraft can be taken off again: the shoulders still work the throttle.
       this.stick.rest();

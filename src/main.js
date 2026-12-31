@@ -110,7 +110,7 @@ const pad = new PadLink({ input, touch, audio, hud, flight, instructor, game: {
   running: () => running, touring: () => !!tour, lost: () => contextLost,
   seeker: () => { if (armed()) flight.spec.rockets ? engagement.launchRocket(flight) : seekerPress(engagement, flight); },
   bomb: () => { if (armed()) releaseBomb(engagement, effects, flight, aircraft, input.aimState); },
-  endTour: () => endTour(), repaint: () => setPauseUi(true),
+  endTour: () => endTour(), tourGo: (way) => tourGo(way), tourLook: (right, up, dt) => tour?.look.lean(right, up, dt), repaint: () => setPauseUi(true),
 } });
 
 const rooftops = new Rooftops(library, MOBILE ? 'mobile' : 'desktop');
@@ -193,13 +193,28 @@ function start() {
   sizes?.again();
   running = true;
   input.running = true;
-  $('intro').classList.add('hidden');
-  $('veil').classList.add('hidden');
+  introAway();
   $('buttons').classList.remove('hidden');
   hud.show();
   audio.start();
   card?.enter(aircraft.type || 'typhoon');
+  const stood = camera.clone();
   chase.update(1 / 60, flight, null, true, true);
+  input.worldAim = camera.getWorldDirection(V3());
+  if (view.enters && !matchMedia('(prefers-reduced-motion: reduce)').matches) chase.enter(stood, flight);
+}
+
+// The first screen's panel, there or not; and going, while the eye goes round to the aircraft.
+let panelTimer = 0;
+function intro(there) {
+  clearTimeout(panelTimer);
+  for (const e of [$('intro'), $('veil')]) { e.classList.toggle('hidden', !there); e.inert = false; }
+  document.body.classList.remove('entering');
+}
+function introAway() {
+  if (!view.enters) { intro(false); return; }
+  $('intro').inert = true; document.body.classList.add('entering');
+  panelTimer = setTimeout(() => intro(false), 700);
 }
 
 // ENTER, by the button or the key. The portrait check goes after start(), because the touch layer's
@@ -214,7 +229,7 @@ function launch() {
 
 let told = false;
 function reset() {
-  endTour();
+  endTour(); if (running) intro(false);
   told = false;
   view.changed(true); sizes?.again();
   flight.reset();
@@ -256,12 +271,15 @@ function setPauseUi(paused) {
 }
 
 // The island tour: from the pause screen the eye goes round the island on its own way (view.tour) and round again, until any click or
-// tap, Escape or P. The flight stays paused all the while and nothing of it is touched, so what comes back is the same pause screen.
+// tap, Escape or P. A drag only looks round, and the arrows go from place to place. The flight stays paused all the while and nothing of it is touched, so what comes back is the same pause screen.
 let tour = null, refit = false;
-const TOUR_WAIT = 4;   // seconds at the most behind the dark for the ground of the first view
+const tourHands = new Map();   // the fingers down on it, or the mouse
+const TOUR_WAIT = 4;   // seconds at the most behind the dark for the ground of a view
+const TOUR_DRAG = 8;   // pixels a finger or the mouse has moved before it is a drag and no longer a tap
+const TOUR_DARK = .4;  // seconds in which it grows dark before the eye goes elsewhere
 function startTour() {
   if (tour || !view.tour || !running || !input.paused || contextLost || hud.end || flight.crashed) return;
-  tour = { since: performance.now(), time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov, sizes: sizes?.keep() };
+  tour = { since: performance.now(), look: view.tour.look(), to: -1, trip: null, dusk: 0, time: 0, waited: 0, open: false, name: '', clock: elapsed, eye: camera.position.clone(), turn: camera.quaternion.clone(), lens: camera.fov, sizes: sizes?.keep() };
   view.alone(true); sizes?.again(); card?.count(0);
   document.body.classList.add('touring');
   $('tour').className = '';
@@ -269,8 +287,25 @@ function startTour() {
   touch?.syncWakeLock(false);   // nothing touches the screen from here on
 }
 
+// To the place before or after: on along the way where that is soon done, and otherwise through the dark.
+function tourGo(way) {
+  if (!tour) return;
+  tour.to = view.tour.beside(tour.time, way, tour.to); tour.look.release();
+  if (!tour.open) { tourLand(); return; }
+  if (tour.dusk) return;
+  const trip = view.tour.trip(tour.time, tour.to, tour.trip?.rate);
+  if (trip) tour.trip = trip; else { tour.dusk = TOUR_DARK; $('tour').classList.remove('open'); }
+}
+
+// Behind the dark the eye is put down at the place, and the ground there is waited for.
+function tourLand() {
+  tour.time = view.tour.comes(tour.time, tour.to); tour.trip = null; tour.dusk = tour.waited = 0; tour.open = false; tour.look.turn(0, 0);
+  view.unveil(false);
+}
+
 function endTour() {
   if (!tour) return;
+  tourHands.clear();
   camera.position.copy(tour.eye); camera.quaternion.copy(tour.turn); camera.fov = tour.lens; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
   // The drawing size goes back too, before the next picture and not now, or the screen would show an empty one.
   if (tour.sizes) { tour.sizes(); work.forget(); refit = pixelRatio !== sizes.size; }
@@ -287,10 +322,17 @@ function endTour() {
 
 function tourFrame(dt) {
   if (!tour.open && tour.waited > 0 && (view.whole || tour.waited > TOUR_WAIT)) { tour.open = true; view.unveil(); $('tour').classList.add('open'); }
-  if (tour.open) tour.time += dt; else tour.waited += dt;
+  if (!tour.open) tour.waited += dt;
+  else if (tour.trip) { tour.time = tour.trip.step(dt); if (tour.trip.done) tour.trip = null; }
+  else tour.time += dt;
+  tour.look.step(dt);
+  // Only once nothing can be seen through it.
+  if (tour.dusk && (tour.dusk = Math.max(1e-6, tour.dusk - dt)) < 1e-5 && getComputedStyle($('tour'), '::before').opacity > .99) tourLand();
+  if (tour.open && !tour.trip && !tour.dusk) tour.to = -1;
   tour.clock += dt;
-  const { x, y, z } = camera.position; view.tour.place(camera, tour.time); view.foresee(tour.time);
-  const name = tour.open ? view.tour.named(tour.time) : '';
+  const { x, y, z } = camera.position; view.tour.place(camera, tour.time, tour.look);
+  if (tour.dusk) view.foresee(view.tour.sights[tour.to].at, null, 0); else view.foresee(tour.time, tour.look, tour.trip?.rate);
+  const name = tour.to >= 0 ? view.tour.sights[tour.to].name : tour.open ? view.tour.named(tour.time) : '';
   if (name !== tour.name) { tour.name = name; if (name) $('tourName').textContent = name; $('tourName').classList.toggle('shown', !!name); }
   const speed = dt > 0 && tour.open ? Math.min(250, Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z) / dt) : 0;
   audio.update({ spool: .1, crashed: false, velocity: { length: () => speed } }, false);
@@ -318,11 +360,34 @@ $('status').addEventListener('touchend', (event) => {
 $('status').addEventListener('keydown', (event) => { if (event.repeat) event.preventDefault(); });
 
 if (view.tour) {
-  // The second click of two on the button that began it is not the one that ends it.
-  const leave = () => { if (tour && performance.now() - tour.since > 400) endTour(); };
-  $('tour').addEventListener('click', leave);
-  // Taken here as well as by the click, which a browser does not make while another finger is down.
-  $('tour').addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); leave(); });
+  // The second click of two on the button that began it is not the one that ends it: told by when it was pressed, as a slow picture may hold it up.
+  const act = (button, at) => { if (!tour) return; if (button?.id === 'tourBack') tourGo(-1); else if (button?.id === 'tourOn') tourGo(1); else if (at - tour.since > 400) endTour(); };
+  // Fingers and the mouse are followed from down to up: one that has moved looks round and does nothing else, and one that has not, unless another did meanwhile, presses what
+  // is under it. No click is waited for, as a browser makes none while another finger is down. `held` is the one that turns the view, and `beside` one that was down with it.
+  let held = null, answered = -1e9;
+  const lift = (event, press) => {
+    const hand = tourHands.get(event.pointerId); if (!hand) return; tourHands.delete(event.pointerId); answered = performance.now();
+    if (held === event.pointerId) { held = null; if (tour) tour.look.held = false; $('tour').classList.remove('looking'); }
+    else if (press && !hand.moved && (hand.on || !hand.beside)) act(hand.on, event.timeStamp);
+  };
+  $('tour').addEventListener('pointerdown', (event) => { if (!tour || event.button) return; if (held === event.pointerId) held = null; /* the tour ended under it */ tourHands.set(event.pointerId, { ...screenStage.point(event), moved: false, beside: [...tourHands.values()].some((other) => other.moved), on: event.target.closest('button') }); });
+  $('tour').addEventListener('mousedown', (event) => { if (!event.target.closest('button')) event.preventDefault(); }); // the focus stays on the button that has it
+  window.addEventListener('pointermove', (event) => {
+    const hand = tour && tourHands.get(event.pointerId); if (!hand) return;
+    const { x, y } = screenStage.point(event), right = x - hand.x, down = y - hand.y;
+    if (!hand.moved && Math.hypot(right, down) < TOUR_DRAG) return;
+    if (event.pointerType === 'mouse' && !event.buttons) { lift(event, false); return; } // let go of outside the page
+    for (const other of tourHands.values()) if (other !== hand) other.beside = true;
+    hand.moved = true; hand.x = x; hand.y = y;
+    if (held === null || !tourHands.has(held)) { held = event.pointerId; tour.look.held = true; $('tour').classList.add('looking'); }
+    if (held === event.pointerId) tour.look.drag(right, down, event.pointerType !== 'mouse', camera.fov);
+  });
+  window.addEventListener('pointerup', (event) => lift(event, true));
+  window.addEventListener('pointercancel', (event) => lift(event, false));
+  window.addEventListener('blur', () => { for (const pointerId of [...tourHands.keys()]) lift({ pointerId }, false); });
+  $('tour').addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault(); });
+  // The click of a key, or of a screen reader, which has no pointer before it.
+  $('tour').addEventListener('click', (event) => { if (!event.detail || performance.now() - answered > 700) act(event.target.closest('button'), event.timeStamp); });
   // No key reaches the paused flight, or P would resume it and R begin it again; the sound's still answers, and the browser's own do.
   window.addEventListener('keydown', (event) => {
     const chord = event.ctrlKey || event.metaKey || event.altKey;
@@ -331,6 +396,7 @@ if (view.tour) {
     if (chord) return;
     if (event.repeat) event.preventDefault();
     else if (event.code === 'Escape' || event.code === 'KeyP') { event.preventDefault(); endTour(); }
+    else if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') { event.preventDefault(); tourGo(event.code === 'ArrowLeft' ? -1 : 1); }
   }, true);
 }
 
@@ -352,8 +418,7 @@ function returnToMenu() {
   $('touch').classList.add('hidden');
   $('buttons').classList.add('hidden');
   hud.toggleHelp(false);
-  $('intro').classList.remove('hidden');
-  $('veil').classList.remove('hidden');
+  intro(true);
   $('start').focus();
 }
 
@@ -531,7 +596,7 @@ screenStage.onchange = () => { if (fitted !== pictureSize()) resized(); };
 function frame(dt, stepSim, rest = false) {
   if (tour) { tourFrame(dt); return; }
   if (touch) touch.update(dt, flight);
-  const aim = input.aim(camera), flown = pad.flying;
+  const aim = input.aim(chase.pilot), flown = pad.flying;
   // The controller flies in the place of the tilt and the keys; the tilt, taking over again, eases in from where it left off.
   const steer = flown ? (step) => pad.steer(step) : (step) => { touch.steer(step, flight); pad.ease(step); if (aim.active) aim.direction = input.worldAim; };
   if (stepSim) {
