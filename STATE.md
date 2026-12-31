@@ -8,6 +8,17 @@
 
 **All of the round is joined, the menu tour included (`b3a27ca`, 31 December about 10am).** The game's files are those of `feat/tour-menu` `777a61d`, where the chain (655), the tour from both screens, the panels, the phone screens, the controller, loading and the card passed. Landing pilots on `db4a77b`, Typhoon, 100 each: beginner tilt 98, drag 99, mouse 99, controller 93; ordinary hands 100 by tilt, mouse and controller. Final checks sent at 10:07am: job ids `1231-100705-8303` to `1231-100810-91ea`. If they pass: release, roll back to `437ff4b7-fe88-4665-9438-22067d9d3e6e`. Left for his eye: the way home past St Helier is mostly dark fields; a moment over a dark hillside after Mont Orgueil.
 
+**HELD, 31 December, 10:20am: `feat/second-round` is not released.** Its last checks pass but for the phone sortie's HIND part (twice "not in time" on the HP, `1231-100710-49e3`; desktop sortie `1231-100705-8303` clean). The owner then said of the live version, by tilt: the controls feel "locked up", the aircraft is "un compliant", but it must stay "relatively realistic"; the camera still cuts at the start (that move is only in the held version; it is also skipped where the phone asks for less movement); and four bombs all went on one target (the held version spreads them) and "maybe we call them Brimstone instead and they basically auto guide and spread". Measured: a lean turns about half as far as before `5c942cf`, and in the held version the runway's help rolls the wings level against a held lean. That is why it waits.
+
+Two builds from `18cd3c4`, script `E:/claude-projects/range/out/2026-12-31-round/build.js` (resume with the same args, which are in each run's record):
+
+| Branch | Worktree | Spec in `docs/specs/` | Run |
+|---|---|---|---|
+| `feat/feel` | `island-tour` | `2026-12-31-feel.md` | `wf_de6f2369-bb2` |
+| `feat/brimstone` | `game` | `2026-12-31-brimstone.md` | `wf_fa70ace3-553` |
+
+Next: join `feat/feel` here as soon as it is done and tested, run the sorties and the landing pilots, and release (camera move, tour in the menu, landings, bombs that spread, the turn). `feat/brimstone` follows as its own release. The word Paveway is also on charlesbee.org's page about RANGE (`site/projects/pages.json`): changing it there needs his yes.
+
 ## Where it stands
 
 28 December 2026, branch `release/rebuilt`. It holds everything done for the rebuilt game: the picture (`rebuild/picture`), the game in it (`rebuild/game`), the first flight's notes, the pacing and loading work, the landmarks to their photographs, the release build, the test address with its recorder, and now the frame rate pass with the drawing size as a trial (`perf/frame` at `a1b28ec`) and the tool for frame times by phase with the test pilot's mends (`qa/frame-times` at `9673ac5`).
