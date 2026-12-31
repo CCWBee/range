@@ -73,11 +73,12 @@ The faults first listed here were put right when the place was rebuilt. What is 
 1. The long wall is straight in plan as the map has it; stores and steps in it are placed by eye, three of each kind.
 2. The rails are thin ribbons drawn from close by only, so the pale line they make from the air is not there.
 3. The heap of big blocks at the head is placed by eye.
-4. The slip is by eye: 74 m long, meeting the wall 118 m along the walk.
+4. The slip follows the mapped road and shore, but how steeply it goes down is by eye, and so is the rock at the foot of the neck's walls.
+5. The car park is empty: its white lines are placed by eye inside the mapped aisle, and nothing is parked there.
 
 ## Faults in the ground, for the ground's owner
 
-1. Remove the bank under and beside the breakwater and the islets near it: open water from about 100 m out from the root. Rock belongs only round the root, on both sides.
+The bank under and beside the breakwater and the islets near it are gone. At low water dark, weedy rock shows for about 100 m on the sea side of the root and by the shore of the bay; the page's tide covers most of it, and only a little broken rock is drawn there.
 
 ## Not settled
 
