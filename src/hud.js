@@ -337,7 +337,8 @@ export class Hud {
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
-      hint = 'Press 2 to fire a Brimstone, or T first to pick its target.';
+      // Nothing is asked for that a press would refuse.
+      hint = effects.engagement?.next ? 'Press 2 to fire a Brimstone, or T first to pick its target.' : '';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Brimstones gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (leg) {

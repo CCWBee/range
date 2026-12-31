@@ -47,9 +47,11 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
 {
   // The weapon camera has the view: no coaching, but a stall and the edge of the map still speak.
   const near = { position: V3(RANGE_CENTRE.x, 800, RANGE_CENTRE.z) }, watching = true;
+  // With a target to send a missile at, so that the line over the range has something to ask for.
+  const aimed = { rangeHit: 0, engagement: { next: {} }, bombs: [] };
   for (const airframe of ['typhoon', 'wyvern']) for (const set of [near, { ...near, bombs: 0 }, {}]) {
-    assert.notEqual(phone(flying(airframe, set), effects()).text, '', 'spoken in the ordinary view');
-    assert.equal(phone(flying(airframe, set), effects(), { watching }).text, '', 'and silent while a hit is watched');
+    assert.notEqual(phone(flying(airframe, set), aimed).text, '', 'spoken in the ordinary view');
+    assert.equal(phone(flying(airframe, set), aimed, { watching }).text, '', 'and silent while a hit is watched');
   }
   assert.equal(phone(flying('typhoon', { ...near, alpha: 1 }), effects(), { watching }).voice, 'warning');
   assert.match(phone(flying('typhoon', { position: V3(12000, 900, 0) }), effects(), { watching }).text, /Turn back/);
@@ -97,8 +99,22 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   // Over the range both call for the weapon in hand.
   const over = RANGE_CENTRE.clone().setY(800);
   assert(/rocket/i.test(desktop(flying('wyvern', { position: over.clone() }), effects())) && /ROCKET/.test(phone(flying('wyvern', { position: over.clone() }), effects()).text));
-  assert(/Brimstone/.test(desktop(flying('typhoon', { position: over.clone() }), effects())) && /BRIMSTONE/.test(phone(flying('typhoon', { position: over.clone() }), effects()).text));
+  const reach = { rangeHit: 0, engagement: { next: {} }, bombs: [] };
+  assert(/Brimstone/.test(desktop(flying('typhoon', { position: over.clone() }), reach)) && /BRIMSTONE/.test(phone(flying('typhoon', { position: over.clone() }), reach).text));
   pass('over the range both tiers name the weapon the aircraft carries', {});
+}
+{
+  // Neither asks for a press that would be refused, and the phone does not name a cap that reads something else.
+  const over = () => flying('typhoon', { position: RANGE_CENTRE.clone().setY(800) });
+  const none = { rangeHit: 0, engagement: { next: null }, bombs: [] };
+  assert.equal(desktop(over(), none), '', 'nothing in reach, and the desktop asks for nothing');
+  assert.equal(phone(over(), none).text, '', 'nor the phone, which does not send the player home with six aboard either');
+  const one = { rangeHit: 0, engagement: { next: {} }, bombs: [{}] };
+  const held = Object.assign(Object.create(Touch.prototype), { sensors: true, watches: true, veteran: false });
+  assert.equal(held.hint(over(), one, false, LEVEL, false).text, '', 'the cap reads HOLD while one is in the air');
+  assert(/Brimstone/.test(desktop(over(), one)), 'the key is still the key');
+  assert(/BRIMSTONE/.test(held.hint(over(), { ...one, bombs: [] }, false, LEVEL, false).text), 'with none in the air the cap has its name again');
+  pass('no hint asks for a press that would be refused or names a cap that is not there', {});
 }
 {
   // The gear hint belongs to the climb out: on the leg home the wheels are down because the same

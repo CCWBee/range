@@ -723,7 +723,8 @@ export class Touch {
     if (this.missed && this.comingIn(flight)) return say('Throttle back and line up with the runway.');
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
-    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say('Tap BRIMSTONE once for each target.');
+    // Nothing is asked for that a press would refuse, and while one is in the air the cap reads HOLD and not this name.
+    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say(effects.engagement?.next && !(this.watches && effects.bombs?.length) ? 'Tap BRIMSTONE once for each target.' : '');
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (leg) return say(leg === 'gear' ? 'Throttle back and line up with the runway.' : 'Throttle back to descend.');
     // Following the coast described the view rather than asking for anything.
