@@ -1,6 +1,8 @@
 """The ground as the page draws it, read back from the finished tiles, so that no bake is needed to stand a building on it.
 
-`drawn(points)` is what the desktop shows close to; `drawn(points, deepest=6)` is the phone's. `both(points)` gives the two.
+`drawn(points)` is what the desktop shows close to; `drawn(points, deepest=6)` is the same ground one tile coarser. `both(points)` gives the two.
+Neither is the phone's: it draws every fourth corner of a tile of 625 m, so squares of 39 m, and land narrower than that sinks under
+the sea there. `mesh(x, z, how)` gives the triangles themselves, for each of `LEVELS`, near and far.
 Flying physics uses a third height, `terrainHeight` in physics.js, and `physics(points)` asks it."""
 import functools
 import json
@@ -39,6 +41,27 @@ def height(x, z, deepest=7):
         a, b = min(63, int(u)), min(63, int(v))
         u, v = u - a, v - b
         return float((h[b, a] * (1 - u) + h[b, a + 1] * u) * (1 - v) + (h[b + 1, a] * (1 - u) + h[b + 1, a + 1] * u) * v)
+    raise ValueError(f'no ground at {x}, {z}')
+
+
+# How each level draws the ground: the finest tiles it asks for, and how many of a tile's squares go to a side of its own.
+LEVELS = {'desktop': (7, 1), 'phone': (6, 4), 'desktop, far': (4, 2), 'phone, far': (4, 4)}
+
+
+def mesh(x, z, how='desktop'):
+    """The height of the very triangle drawn there. A tile of 312 m or less has squares half as wide on the phone."""
+    deepest, step = LEVELS[how]
+    for level in range(deepest, -1, -1):
+        s = SPAN / (1 << level)
+        i, j = int((x - X0) // s), int((z - Z0) // s)
+        h = tile(level, i, j)
+        if h is None:
+            continue
+        w = 2 if step == 4 and level >= 6 else step
+        u, v = (x - X0 - i * s) / s * 64 / w, (z - Z0 - j * s) / s * 64 / w
+        a, b = min(64 // w - 1, int(u)), min(64 // w - 1, int(v))
+        u, v, p, q, r, t = u - a, v - b, h[b * w, a * w], h[b * w, (a + 1) * w], h[(b + 1) * w, a * w], h[(b + 1) * w, (a + 1) * w]
+        return float(p + (q - p) * u + (r - p) * v if u + v <= 1 else t + (r - t) * (1 - u) + (q - t) * (1 - v))
     raise ValueError(f'no ground at {x}, {z}')
 
 

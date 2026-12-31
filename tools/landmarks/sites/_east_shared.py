@@ -38,7 +38,7 @@ def place(centre, turn, u, v):
     return centre[0] + u * c - v * s, centre[1] + u * s + v * c
 
 
-def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, levels=NEAR, surface='rock', clear=None):
+def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, levels=NEAR, surface='rock', clear=None, land=None):
     """A crag or a bank laid over the drawn ground: `shape(x, z)` is its height, and only what stands above the ground is kept.
     `turf(x, z, slope, height)` says where grass lies on it. Its rim is carried under the ground.
     `clear(corners)` says that a face stands where nothing may."""
@@ -53,7 +53,7 @@ def heights(site, shape, bounds, step, rough=1., seed=1, turf=None, under=.6, le
         for j in range(nz):
             H[i, j], steep = shape(X[i, j], Z[i, j])
             H[i, j] += bump[i, j] * steep
-            G[i, j] = max(-8., site.land(X[i, j], Z[i, j])[0])
+            G[i, j] = max(-8., land(X[i, j], Z[i, j]) if land else site.land(X[i, j], Z[i, j])[0])
     over = H - G
     # A corner just outside goes under the ground instead of hanging in the air.
     Y = np.where(over > 0, H, np.minimum(H, G - under))
@@ -151,16 +151,19 @@ def range_of(site, outline, base, eaves, rise, wall='granite', roof='slate', sta
     return centre, (l, w), turn
 
 
-def strip(site, surface, path, low, high, crease=35):
+def strip(site, surface, path, low, high, crease=35, given=None):
     """A band along a line between two (offset, height) edges; either may be a function of the distance along. An offset is to the
     right of the way the line runs, seen from above with x to the right and z down. The band faces the side it is seen from when
-    `high` lies to the left of or above `low`."""
+    `high` lies to the left of or above `low`. `given` is the distance along at each point and the way to its right, where the
+    line is part of a longer one."""
     p = np.array(path, float)
     n, run = len(p), np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     side = []
     for i in range(n):
         d = p[min(n - 1, i + 1)] - p[max(0, i - 1)]
         side.append(np.array([-d[1], d[0]]) / np.hypot(*d))
+    if given:
+        run, side = given
     val = lambda f, s: f(s) if callable(f) else f
     P, F, U = [], [], []
     for (o, y) in (low, high):

@@ -1,14 +1,36 @@
 """St Catherine's Breakwater: one long level line of coursed granite in deep water, a wide roadway to the bay and a high walk
-to the open sea, white rails along both, and the white block with its lattice light standing on the roadway at the head."""
+to the open sea, white rails along both, and the white block with its lattice light standing on the roadway at the head.
+
+It begins as a neck of made ground, 25 m wide, with the car park on it, a sea wall to one side and the slip's road to the other.
+The drawn ground cannot carry the neck: the phone's squares are wider than it is, and it is under water there. So the neck is
+the site's own, from the bend back under the hill, wherever the ground of any level reaches it."""
 import math
 
 import numpy as np
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
 
-from landmarks.kit import MOST, NEAR, Site
-from landmarks.sites._east_shared import AWAY, densify, strip, thrift
+from landmarks import ground
+from landmarks.kit import MOST, NEAR, SEA, Site
+from landmarks.sites._east_shared import AWAY, heights, strip, thrift
+from shapes import clockwise, triangulate
 
 SIDE = 'east'
 STONE, WEED, PALE, RAIL = ('ashlar', (.42, .335, .275)), ('ashlar', (.150, .125, .100)), ('ashlar', (.56, .51, .46)), ('metal', (.74, .75, .74))
+YARD, TARMAC, SETTS = ('concrete', (.175, .168, .155)), ('concrete', (.095, .095, .098)), ('paving', (.27, .205, .165))
+
+# On the map's roads, in the game's plan: the shore road's loop round the cafe, the aisle of the car park, and the slip's road.
+SHORE = [(-239, -12004), (-235, -12027), (-230, -12042), (-222, -12057), (-196, -12104), (-192, -12111), (-188, -12113), (-183, -12114), (-179, -12112), (-175, -12109), (-170, -12102), (-160, -12084), (-150, -12064), (-131, -12021)]
+AISLE = [(-192, -12111), (-191, -12132), (-182, -12131), (-179, -12112)]
+SLIPWAY = [(-160, -12084), (-154, -12088), (-157, -12094), (-169, -12120), (-176, -12145), (-177, -12165)]
+# The sea wall's line from the hill to where the walk begins, and the bay's edge from the hill to the foot of the slip.
+SEAWARD = [(-239.5, -12022), (-230.3, -12042), (-222.4, -12057.2), (-196.6, -12104), (-195.3, -12113)]
+BAYWARD = [(-150, -12020), (-132, -12028), (-131, -12038), (-134, -12050), (-138, -12064), (-143, -12078), (-150, -12091), (-158, -12105), (-165, -12119), (-170, -12136), (-173, -12161), (-171, -12178), (-166, -12194), (-154, -12212), (-148.5, -12220.5)]
+
+
+def level(z):
+    """The neck's own height: level, and rising a little towards the hill, which it runs in under."""
+    return 3.5 + .006 * max(0., z + 12110)
 
 
 def build():
@@ -19,8 +41,11 @@ def build():
     out = light - path[-1]
     out /= np.hypot(*out)
     path.append(tuple(light - out * 1.4))
+    own = lambda points: [(x - s.x, z - s.z) for x, z in points]
+    path = own(SEAWARD) + path
     run = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(path, path[1:])])]
-    length = run[-1]
+    run -= run[len(SEAWARD)]                                                  # nought where the walk begins, and less on the neck
+    first, length, bend = run[0], run[-1], run[len(SEAWARD) + 1]
 
     def way(v, offset=0.):
         """A place along the walk, `offset` to the bay side of it, and the way it runs there."""
@@ -28,21 +53,43 @@ def build():
         e = (q - p) / math.dist(p, q)
         return (p + q) / 2 + np.array([-e[1], e[0]]) * offset, e
     along = lambda *points: (lambda d: float(np.interp(d, *zip(*points))))
-    # Shore road at the root, then a ramp, then level from the bend to the head.
-    high, deck = along((0, 4.4), (40, 5.6), (95, 11.6)), along((0, 4.0), (40, 4.8), (95, 8.6))
-    edge = along((0, 6.6), (40, 9.), (95, 11.3))                              # how wide it is to the bay
+    # The car park's height on the neck, then a ramp, then level from the bend to the head.
+    neck = [(v, level(way(v)[0][1] + s.z)) for v in np.linspace(first, 0, 9)[:-1]]
+    high, deck = along(*[(v, y + .12) for v, y in neck], (0, 3.62), (12, 4.0), (40, 5.6), (95, 11.6)), along(*neck, (0, 3.5), (40, 4.8), (95, 8.6))
+    edge = along((0, 17.), (12, 15.), (26, 12.5), (40, 11.5), (60, 11.), (95, 11.3))   # how wide it is to the bay
     wall = lambda d: min(3.6, deck(d) - .9)                                   # up to here the wall is black with weed
     # From the open sea over the top to the bay: (offset, height) and what lies between that edge and the next.
-    parapet = lambda d: high(d) + 1.15
+    parapet = lambda d: high(d) + float(np.interp(d, [first, first + 16], [.05, 1.15]))   # it goes down into the bank by the road
     edges = [(-6.6, -9., WEED), (-4.7, 3.4, STONE), (-3.5, lambda d: parapet(d) - .3, PALE), (-3.5, parapet, PALE), (-2.6, parapet, STONE),
-             (-2.6, high, 'paving'), (1.9, high, PALE), (2.5, high, PALE), (2.5, lambda d: high(d) - .45, STONE), (2.6, deck, 'paving'), (lambda d: edge(d) - .7, deck, PALE),
+             (-2.6, high, 'paving'), (1.9, high, PALE), (2.5, high, PALE), (2.5, lambda d: max(deck(d) + .02, high(d) - .45), STONE), (2.6, deck, 'paving'), (lambda d: edge(d) - .7, deck, PALE),
              (edge, deck, PALE), (edge, lambda d: deck(d) - .4, STONE), (lambda d: edge(d) + .7, wall, WEED), (lambda d: edge(d) + 2.4, -9., None)]
     far = [edges[k] for k in (0, 1, 3, 4, 5, 7, 9, 10, 11, 13, 14)]
-    for levels, step, rows in ((NEAR, 12.5, edges), (AWAY, 75., far)):
-        line = densify(path, step)
+    def stations(a, b, step):
+        """Where the line is cut: at its corners, where a slope changes, and at least every `step`."""
+        at = sorted({float(v) for v in [a, b, 0, 12, 26, 40, 76, 95, *run] if a <= v <= b})
+        return [at[0]] + [p + (q - p) * k / n for p, q in zip(at, at[1:]) if q - p > .01 for n in [max(1, math.ceil((q - p) / step))] for k in range(1, n + 1)]
+
+    def lay(at, rows):
+        """The bands between one edge of a section and the next, from the open sea over the top to the bay."""
+        line, right = [(np.interp(v, run, [q[0] for q in path]), np.interp(v, run, [q[1] for q in path])) for v in at], []
+        for v in at:
+            e = way(v)[1]
+            right.append(np.array([-e[1], e[0]]))
+        for a, b in zip(rows, rows[1:]):
+            strip(s, a[2], line, b[:2], a[:2], crease=30, given=(np.array(at), right))
+    # On the neck there is only the wall with its parapet, and the car park's own floor behind it.
+    sea_wall = edges[:5] + [(-2.6, high, STONE), (-2.6, lambda d: deck(d) - .5, None)]
+    for levels, step, rows, wall_ in ((NEAR, 12.5, edges, sea_wall), (AWAY, 75., far, [sea_wall[k] for k in (0, 1, 3, 4, 5, 6)])):
         with s.only(levels):
-            for a, b in zip(rows, rows[1:]):
-                strip(s, a[2], line, b[:2], a[:2], crease=30)
+            lay(stations(0, length, step), rows)
+            lay(stations(first, 0, min(step, 20.)), wall_)
+            # The step up on to the walk, and the wall's end under the hill.
+            p = [way(0, o)[0] for o in (-2.6, 2.5)]
+            s.mesh(STONE, [(p[0][0], 3.3, p[0][1]), (p[0][0], 3.62, p[0][1]), (p[1][0], 3.62, p[1][1]), (p[1][0], 3.3, p[1][1])], [(3, 2, 1, 0)])
+            top, face = parapet(first), [np.interp(first, run, [q[k] for q in path]) for k in (0, 1)]
+            n = way(first)[1]
+            q = [(face[0] - n[1] * o, y, face[1] + n[0] * o) for o, y in ((-6.6, -9.), (-4.7, 3.4), (-3.5, top), (-2.6, top), (-2.6, -9.))]
+            s.mesh(STONE, q, [(0, 1, 2, 3, 4)])
 
     q, f = np.array(path[-1]), way(length)[1]              # the walk's end, closed behind the block
     side = np.array([-f[1], f[0]])
@@ -147,7 +194,7 @@ def build():
                         u = np.array([c_[0] - a[0], c_[2] - a[2]]) / d * .05
                         P = [(p[0] + i * g[0] + j * u[0], p[1] + y, p[2] + i * g[1] + j * u[1]) for y in (0, tall + .06) for i, j in ((-1, -1), (1, -1), (0, 1))]
                         s.mesh(RAIL, P, [(1, 4, 3, 0), (2, 5, 4, 1), (0, 3, 5, 2)], crease=130)
-    marks = np.r_[np.arange(26, length - 7, 25.), length - 7]
+    marks = np.r_[14, np.arange(26, length - 7, 25.), length - 7]
     rails([(way(v, edge(v) - .3)[0][0], deck(v), way(v, edge(v) - .3)[0][1]) for v in marks])
     marks = np.r_[np.arange(62, length - 9, 25.), length - 9]
     rails([(way(v, 2.2)[0][0], high(v), way(v, 2.2)[0][1]) for v in marks])
@@ -165,21 +212,90 @@ def build():
             p, f = way(v, 2.62)
             s.pane('dark', (p[0], deck(v) + 1., p[1]), (-f[1], f[0]), (1.6, 2.), .08)
 
-    # ---- the slip: it leaves the shore wide, curves in to the wall and runs down beside it into the water.
-    start, end = 44., 118.
-    down = along((start, 4.6), (62, 3.3), (90, 1.), (end, -1.3))
-    inner = lambda d: edge(d + start) + .7
-    outer = lambda d: inner(d) + 6.2 + 9. * max(0., 1 - d / 26.) ** 1.8
-    for levels, step in ((NEAR, 6.), (AWAY, 24.)):
-        line = [tuple(way(v)[0]) for v in np.linspace(start, end, round((end - start) / step) + 1)]
-        g = lambda d: down(d + start)
+    # ---- the bay's side: a wall from the hill along the neck, and on past the bend as the outer edge of the slip.
+    bay = own(BAYWARD)
+    far_out = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(bay, bay[1:])])]
+    top_of, foot_of = far_out[BAYWARD.index((-173, -12161))], far_out[-2]
+    fall = lambda d: (float(np.interp(d, [top_of, foot_of], [3.5, -1.3])) if d > top_of else level(float(np.interp(d, far_out, [q[1] for q in bay])) + s.z)) - .1 * max(0., d - foot_of)
+    kerb = [(-.8, fall, PALE), (0., fall, STONE), (.05, lambda d: fall(d) - .4, STONE), (.5, lambda d: min(2.2, fall(d) - .7), WEED), (2.4, -9., None)]
+    for levels, step, rows in ((NEAR, 7., kerb), (AWAY, 30., [kerb[k] for k in (0, 1, 3, 4)])):
+        line = [bay[0]] + [tuple(np.array(a) + (np.array(b) - a) * k / n) for a, b in zip(bay, bay[1:]) for n in [max(1, math.ceil(math.dist(a, b) / step))] for k in range(1, n + 1)]
         with s.only(levels):
-            strip(s, ('paving', (.27, .205, .165)), line, (lambda d: outer(d) - .8, g), (inner, g))
-            strip(s, PALE, line, (outer, g), (lambda d: outer(d) - .8, g))
-            strip(s, WEED, line, (lambda d: outer(d) + .8, -8.), (outer, g))
-        p, q = (way(end, k)[0] for k in (inner(end - start), outer(end - start)))
+            for a, b in zip(rows, rows[1:]):
+                strip(s, a[2], line, b[:2], a[:2], crease=30)
+
+    # The slip's road, level with the car park as far as the bend and then down beside the wall into the water.
+    meet = [(far_out[BAYWARD.index(q)], v) for q, v in (((-170, -12136), 0.), ((-173, -12161), 26.), ((-171, -12178), 43.), ((-166, -12194), bend + 12.), ((-154, -12212), 95.))] + [(far_out[-1], 106.)]
+    for levels, cuts in ((NEAR, (0, 9, 18, 26, 34, 43, bend, bend + 12, 78, 86, 95, 106)), (AWAY, (0, 26, 43, bend, bend + 12, 95, 106))):
+        P, F = [], {TARMAC: [], SETTS: []}
+        for v in cuts:
+            d = float(np.interp(v, [m[1] for m in meet], [m[0] for m in meet]))
+            i = min(len(bay) - 2, int(np.searchsorted(far_out, d, 'right')) - 1)
+            u = (np.array(bay[i + 1]) - bay[i]) / math.dist(bay[i], bay[i + 1])
+            outer = np.array([np.interp(d, far_out, [q[k] for q in bay]) for k in (0, 1)]) + np.array([u[1], -u[0]]) * .7
+            inner = way(v, edge(v) - .1)[0]
+            P += [(*(inner + (outer - inner) * k),) for k in (0, .5, 1)]
+            P[-3:] = [(x, fall(d) - (.02 if k else 0), z) for k, (x, z) in enumerate(P[-3:])]
+        for i, v in enumerate(cuts[:-1]):
+            for k in (0, 1):
+                F[TARMAC if v < 26 else SETTS].append((i * 3 + k, i * 3 + k + 3, i * 3 + k + 4, i * 3 + k + 1)[::-1])
         with s.only(levels):
-            s.mesh(WEED, [(p[0], -8, p[1]), (p[0], down(end), p[1]), (q[0], down(end), q[1]), (q[0], -8, q[1])], [(0, 1, 2, 3)])
+            for surface, faces in F.items():
+                s.mesh(surface, P, faces)
+            q = [P[-3], P[-1]]
+            s.mesh(WEED, [(x, y, z) for (x, _, z) in q for y in (-9., fall(far_out[-1]))], [(0, 1, 3, 2)])
+
+    # ---- the neck's floor: the car park, the end of the shore road that goes round the cafe, and the way to the slip. It is laid
+    # wherever the ground of a level that sees it is lower, and so runs in under the hill on each of them.
+    front = [tuple(way(v, -2.65)[0]) for v in stations(first, 0, 20.)]
+    cut = BAYWARD.index((-170, -12136))
+    across = [tuple(way(0, o)[0]) for o in (6., 17.)]
+    shape = Polygon(front + across + bay[:cut + 1][::-1]).buffer(0).difference(LineString(bay).buffer(.4))
+    roads = unary_union([LineString(own(q)).buffer(w, cap_style='flat', join_style='round', quad_segs=3) for q, w in ((SHORE, 2.7), (AISLE, 2.1), (SLIPWAY, 2.3))])
+    for levels, step, seen in ((NEAR, 7., ('desktop',)), (AWAY, 14., tuple(ground.LEVELS))):
+        got = {YARD: ([], []), TARMAC: ([], [])}
+        x0, z0, x1, z1 = shape.bounds
+        for x in np.arange(x0, x1, step):
+            for z in np.arange(z0, z1, step):
+                square = box(x, z, x + step, z + step)
+                spots = [(x + step * i / 3, z + step * j / 3) for i in range(4) for j in range(4)]
+                if all(min(ground.mesh(a + s.x, b + s.z, k) for k in seen) - SEA > level(b + s.z) + .4 for a, b in spots):
+                    continue
+                for surface, part in ((YARD, shape.difference(roads)), (TARMAC, shape.intersection(roads))):
+                    part = part.intersection(square)
+                    P, F = got[surface]
+                    for g in getattr(part, 'geoms', [part]):
+                        if g.geom_type == 'Polygon' and g.area > .05:
+                            p = clockwise([tuple(q) for q in g.exterior.coords])
+                            F += [tuple(len(P) + k for k in t) for t in triangulate(p)]
+                            P += [(a, level(b + s.z), b) for a, b in p]
+        with s.only(levels):
+            for surface, (P, F) in got.items():
+                s.mesh(surface, P, F)
+    with s.only(NEAR):                                     # white lines between the cars' places, inside the aisle
+        P, F = [], []
+        for z in np.arange(-12128.6, -12115, 2.1):
+            k = len(P)
+            P += [(x - s.x, 3.525, q - s.z) for x, q in ((-188.7, z), (-188.7, z + .1), (-184., z + .1), (-184., z))]
+            F.append((k, k + 1, k + 2, k + 3))
+        s.mesh(('render', (.5, .5, .48)), P, F)
+
+    # ---- broken rock along the foot of both walls, down into the water.
+    lowest = lambda how: lambda x, z: min(ground.mesh(x + s.x, z + s.z, k) for k in how) - SEA
+    toe, quay = LineString([tuple(way(v, -4.4)[0]) for v in np.r_[np.arange(first + 12, 82, 9.)]]), LineString(bay[3:cut + 2])
+    seaward = Polygon([tuple(way(v, -4.2)[0]) for v in np.arange(first, 95, 9.)] + [(60 - 194 - s.x, -12100 - s.z)])
+    made = Polygon(front + across + [q for q in bay[:cut + 3][::-1]]).buffer(-.2)
+    from shapely.geometry import Point
+
+    def bank(x, z):
+        p = Point(x, z)
+        if made.contains(p) or (seaward.contains(p) and quay.distance(p) > 30):
+            return -20., 0.
+        a, b = toe.distance(p), quay.distance(p)
+        return max(2.1 - .42 * a, 1.0 - .55 * b), 1.
+    x0, z0, x1, z1 = toe.union(quay).buffer(20).bounds
+    for levels, step, rough, how in ((NEAR, 4.2, .75, ('desktop',)), (AWAY, 8.5, .6, tuple(ground.LEVELS)[:2])):
+        heights(s, bank, (x0, z0, x1, z1), step, rough, 5, levels=levels, land=lowest(how))
 
     # ---- one tall black lamp post by the root.
     p, f = way(58., edge(58.) - 1.1)
@@ -194,7 +310,9 @@ def build():
     for v in np.arange(8, length, 26.):
         p = way(v)[0]
         s.leave_bare(p[0] + 4, p[1], 17)
+    for x, z, r in ((-187, -12118, 15), (-196, -12101, 8), (-204, -12087, 7), (-212, -12073, 6), (-162, -12103, 11), (-153, -12086, 10), (-146, -12068, 9), (-139, -12048, 7)):
+        s.leave_bare(x - s.x, z - s.z, r)
     s.removes = ['landmark_6']
-    s.sources += ['OpenStreetMap: the footway 175072229, and the light at the head, white, 18 m above the sea', 'Jersey historic environment record: begun 1847, granite, of two levels', 'Photographs on Wikimedia Commons, looked at only']
-    s.estimates += ['The levels: walk 11.6 m above the sea, parapet 12.75, roadway 8.6, and the ramp at the root', 'The block, 4.8 m high, and the lattice, 4 m to its platform', "The slip's place and length", 'Its length is the map\'s, not the 2,665 ft in print']
+    s.sources += ['OpenStreetMap: the footway 175072229, the slip 170333854, the shore road, the car park and its aisle, the shoreline round them, and the light at the head, white, 18 m above the sea', 'Jersey historic environment record: begun 1847, granite, of two levels', 'Photographs on Wikimedia Commons, looked at only']
+    s.estimates += ['The levels: walk 11.6 m above the sea, parapet 12.75, roadway 8.6, the car park 3.5, and the ramp between', 'The block, 4.8 m high, and the lattice, 4 m to its platform', 'How steeply the slip goes down, and the rock at the foot of the walls', 'Its length is the map\'s, not the 2,665 ft in print']
     return [thrift(s)]
