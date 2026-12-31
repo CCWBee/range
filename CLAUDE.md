@@ -291,6 +291,7 @@ no pill labels, no decorative dots, no emoji icons.
   photographs the Wyvern in the built pages (angles, gear, beside the Typhoon, chase) with its draw calls, through the runner only.
 - Landmarks of the rebuilt picture: `tools/landmarks/README.md`. `python tools/landmarks/build.py west|east [--quick] [--look DIR] [--only NAME]` bakes one side's pack or draws its sites offscreen; build both again after the
   ground in `rebuild/picture/land` changes. `tools/test_landmarks.mjs` (chained) holds the packs.
+  With `--data DIR --land DIR` it runs on an earlier pack and ground, which must fail on the breakwater's joint; `--trace` prints where.
 - The tunnel under Fort Regent: `tools/regent_tunnel.py` says where it runs, how high its road lies and how its two cuttings are shaped; the painter, the town, the cars and the landmark (`tools/landmarks/sites/east_tunnel.py`) all read it.
   After a change to it, in this order: `python tools/picture_land.py out/bake rebuild/picture/land --tiles 4_8_6 5_16_12 6_32_24 6_32_25`, `python tools/picture_town.py out/bake COPY` (COPY holds the six files it reads and writes in `rebuild/picture/data`; copy back
   `roads.bin.gz`, `town.bin.gz`, `town.json` and `shore_far.webp`), `python tools/landmarks/build.py east`, `node tools/phone_plants.mjs`. `node tools/test_tunnels.mjs [--data DIR --land DIR]` (chained) follows every car through all four tunnels.
@@ -403,6 +404,8 @@ no pill labels, no decorative dots, no emoji icons.
   no error. Model and screenshot through MCP, bake in `blender.exe -b`.
 - Cars or street lamps hanging over a road in the rebuilt picture: the shared town measured them on a survey that the painter has since cut lower (18 m by the south of the harbour). `picture_town.py` takes the higher of the two, which is right at a bridge and wrong there;
   `harbour` in `tools/regent_tunnel.py` puts that quarter on the drawn ground. The check is "the cars round the harbour" in `tools/test_tunnels.mjs`.
+- A landmark that stands on land on the desktop and in open water on the phone, or from far off on both: a tile of 625 m is drawn there in squares of 39 m (78 m further off), and a neck narrower than that sinks. `s.land` and `ground.drawn` read the tile's every corner and do not show it;
+  `ground.mesh(x, z, how)` in `tools/landmarks/ground.py` reads the triangles as each level draws them. The site carries such a neck itself, laid wherever any level's ground is lower. The check is "the breakwater runs on to the land" in `tools/test_landmarks.mjs`.
 - A dark wedge in a tunnel's mouth that looks like bad baked light: it was another site's rock bank, whose faces are 11 m wide on the phone, passing through the bore. `clear` in `heights` (`tools/landmarks/sites/_east_shared.py`) leaves such faces out.
 - A roof that is missing from the air but visible from inside: its faces look down, and the page does not
   draw a back face. `mesh()` in `tools/model_range.py` recalculates normals, which has no right answer for
