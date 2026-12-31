@@ -23,30 +23,71 @@ void main(){
  own+=vec3(1.,.18,.02)*kind.z*soot*smoothstep(.30,.95,noise(q*29.+kind.x+2.)+.5*noise(q*83.))*(1.-smoothstep(.1,.5,r))*.10;
  vec3 T=airThrough(cameraPosition,wp);gl_FragColor=vec4(sent(c*fill(N),vec3(0.),wp).rgb*cover+own*T,cover);}`;
 
+// A patch that has a place keeps it until something waiting is this much nearer the eye, so that two do not change places to and fro
+// while the eye goes between them.
+const NEARER = .8, SPARE = 20;
+
 export class Burns {
   // `high(x, z)` is the land as it is drawn, or null where it is not there yet.
   constructor(scene, high, { most = 8 } = {}) {
-    this.high = high; this.turn = 0; this.stamp = 0;
+    this.high = high; this.turn = 0; this.stamp = 0; this.shapes = 0; this.frame = 0;
+    // What has been asked for, by what asked, and this frame's list of it.
+    this.records = new WeakMap(); this.asked = []; this.asking = 0;
     this.pool = Array.from({ length: most }, () => {
       const g = new THREE.PlaneGeometry(2, 2, SIDE, SIDE).rotateX(-Math.PI / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal');
       const mesh = new THREE.Mesh(g, material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
         vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { kind: { value: new THREE.Vector4() }, blaze: { value: new THREE.Vector4() } } }));
-      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh); return { mesh, key: null, seen: 0 };
+      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh); return { mesh, key: null, of: null, born: 0 };
     });
   }
   // The patch lies on the land corner by corner, a hand's breadth over it.
   lay({ mesh }) { const a = mesh.geometry.attributes.position, { x, z } = mesh.position, s = mesh.scale.x; for (let i = 0; i < a.count; i++) { const u = x + a.getX(i) * s, v = z + a.getZ(i) * s; a.setY(i, (this.high(u, v) ?? groundHeight(u, v)) - mesh.position.y + .07); } a.needsUpdate = true; }
-  // Every frame, for as long as it is to lie there. `size` is its radius in metres and `hollow` how deep the pit looks.
+  // Every frame, for as long as it is to lie there. `size` is its radius in metres and `hollow` how deep the pit looks. What is
+  // returned is lit by `light`; whether there is room for it is settled by `end`, when everything has been asked for.
   mark(key, at, size, hollow = 0) {
-    let p = this.pool.find((o) => o.key === key); if (!p) { p = this.pool.find((o) => !o.key) || this.pool.reduce((a, b) => (a.born < b.born ? a : b)); p.key = key; p.born = ++this.stamp; p.mesh.position.set(at.x, groundHeight(at.x, at.z), at.z); p.mesh.scale.set(size, 1, size); p.mesh.material.uniforms.kind.value.set((this.stamp * 7.31) % 50, hollow, 0, 0); this.lay(p); }
-    p.seen = this.frame; p.mesh.visible = true; p.mesh.material.uniforms.blaze.value.w = 0; p.mesh.material.uniforms.kind.value.z = 0; return p;
+    let r = this.records.get(key);
+    if (!r) this.records.set(key, r = { key, at: new THREE.Vector3(), size: 0, hollow: 0, shape: 0, blaze: new THREE.Vector4(), embers: 0, place: null, far: 0, under: false, asked: -1 });
+    // A burn keeps its torn edge for as long as it goes on being asked for; one that had gone out begins a new one.
+    if (r.asked < this.frame - 1 || !r.shape) r.shape = (++this.shapes * 7.31) % 50;
+    r.at.copy(at); r.size = size; r.hollow = hollow; r.blaze.w = 0; r.embers = 0; r.asked = this.frame; this.asked[this.asking++] = r;
+    return r;
   }
   // A fire over a patch: where, how strong, and how far its ash still glows.
-  light(p, x, y, z, strength, embers = 0) { p.mesh.material.uniforms.blaze.value.set(x, y, z, strength); p.mesh.material.uniforms.kind.value.z = embers; }
-  begin() { this.frame = (this.frame || 0) + 1; }
-  // The land sharpens as the eye comes near, so one patch in turn is laid again.
-  end() { for (const p of this.pool) if (p.key && p.seen !== this.frame) { p.key = null; p.mesh.visible = false; } if (this.frame % 12 === 0) { const p = this.pool[this.turn = (this.turn + 1) % this.pool.length]; if (p.key) this.lay(p); } }
-  hide() { for (const p of this.pool) { p.key = null; p.mesh.visible = false; } }
+  light(r, x, y, z, strength, embers = 0) { r.blaze.set(x, y, z, strength); r.embers = embers; }
+  begin() { this.frame++; this.asking = 0; }
+  // Whether a pit lies under a burn that has no hollow and covers it, which is then all that is seen of it.
+  covered(r) {
+    for (let i = 0; i < this.asking; i++) { const o = this.asked[i]; if (!o.hollow && (o.at.x - r.at.x) ** 2 + (o.at.z - r.at.z) ** 2 < (o.size * .6) ** 2) return true; }
+    return false;
+  }
+  take(p, r) {
+    p.of = r; p.key = r.key; p.born = ++this.stamp; r.place = p;
+    p.mesh.position.set(r.at.x, groundHeight(r.at.x, r.at.z), r.at.z); p.mesh.scale.set(r.size, 1, r.size); p.mesh.material.uniforms.kind.value.set(r.shape, r.hollow, 0, 0); this.lay(p);
+  }
+  leave(p) { if (p.of) p.of.place = null; p.of = p.key = null; p.mesh.visible = false; }
+  // The places are shared out, the nearest to the eye first: a free one is taken by the nearest that waits, and when none is free
+  // only a much nearer one puts out the farthest. One that stays where it is is not laid again.
+  end(eye) {
+    const { asked, asking, pool } = this;
+    for (const p of pool) if (p.of && p.of.asked !== this.frame) this.leave(p);
+    for (let i = 0; i < asking; i++) {
+      const r = asked[i]; r.far = eye ? r.at.distanceTo(eye) : 0; r.under = r.hollow > 0 && this.covered(r);
+      if (r.under && r.place) this.leave(r.place);
+    }
+    for (;;) {
+      let near = null;
+      for (let i = 0; i < asking; i++) { const r = asked[i]; if (!r.place && !r.under && (!near || r.far < near.far)) near = r; }
+      if (!near) break;
+      let free = null, far = null;
+      for (const p of pool) { if (!p.of) { free = p; break; } if (!far || p.of.far > far.of.far) far = p; }
+      if (!free) { if (!(near.far < far.of.far * NEARER - SPARE)) break; this.leave(far); free = far; }
+      this.take(free, near);
+    }
+    for (const p of pool) if (p.of) { const u = p.mesh.material.uniforms; u.blaze.value.copy(p.of.blaze); u.kind.value.z = p.of.embers; p.mesh.visible = true; }
+    // The land sharpens as the eye comes near, so one patch in turn is laid again.
+    if (this.frame % 12 === 0) { const p = pool[this.turn = (this.turn + 1) % pool.length]; if (p.key) this.lay(p); }
+  }
+  hide() { for (const p of this.pool) this.leave(p); this.asking = 0; }
   // Out of sight for a while, and found again as they lay. None is laid afresh in the first pictures after it, while the land they lie on is brought back.
-  cover() { for (const p of this.pool) p.mesh.visible = false; this.frame -= (this.frame || 0) % 12; }
+  cover() { for (const p of this.pool) p.mesh.visible = false; this.frame -= this.frame % 12; }
 }

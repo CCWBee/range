@@ -54,7 +54,7 @@ export class Fight {
     const finish = picture.plainly ? null : picture.finish; this.models = enemies;
     this.enemies = Object.fromEntries(Object.entries(enemies).map(([asset, model]) => [asset, new Enemy(picture.scene, model, { finish })])); this.bodies = new Bodies(picture, things, { phone });
     this.smoke = new Smoke(picture.aloft, info, { most: phone ? 130 : 420, share: phone ? .38 : 1 }); this.flames = new Flames(picture.aloft, { most: phone ? 40 : 96, octaves: phone ? 2 : 3 }); this.glints = new Glints(picture.points, { most: phone ? 180 : 420 });
-    this.burns = new Burns(picture.scene, (x, z) => drawnGround(picture.land, x, z), { most: phone ? 5 : 9 });
+    this.burns = new Burns(picture.scene, (x, z) => drawnGround(picture.land, x, z), { most: phone ? 8 : 9 });
     const level = picture.jet.levels.near || picture.jet.levels.mid; this.pieces = TORN.filter((n) => level.hinges[n]).map((name) => { const from = level.hinges[name].hinge, body = from.clone(true); body.visible = false; if (finish?.add) finish.add(body, { moves: true }); picture.scene.add(body); return { name, from, body, velocity: V3(), spin: V3(), burn: 0 }; });
     this.dice = seeded(23); this.sparks = []; this.flashes = []; this.rounds = []; this.trails = new Map(); this.known = new WeakSet(); this.a = V3(); this.b = V3(); this.c = V3(); this.touching = true;
   }
@@ -167,7 +167,7 @@ export class Fight {
     for (const p of effects.pits) if (!this.under(p.position).wet) this.burns.mark(p, p.position, p.size * .62, 1);
     this.loose(effects.debris, lag, on); this.weapons(engagement.missiles, effects.shots, lag, on, flight, effects.bombs); this.wreck(effects.playerWreck, flight, on); this.wheels(flight, on); this.lights(on, engagement.airTargets);
     for (const [key, t] of this.trails) if (this.time - t.used > 1) this.trails.delete(key);
-    this.burns.end(); smoke.place(camera); flames.end(camera); glints.end();
+    this.burns.end(camera.position); smoke.place(camera); flames.end(camera); glints.end();
   }
 
   // Lamps on the wings and tail, and the beacons, which wink.

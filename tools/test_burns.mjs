@@ -1,0 +1,123 @@
+// The scorch marks of the rebuilt picture when more is asked for than can lie at once: the nearest to the eye have the places, none
+// is laid again while the picture does not call for it, and none flickers or changes its shape. A folder with an earlier version
+// must fail.
+//   node tools/test_burns.mjs [folder]        (chained from test_flight.mjs)
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = path.resolve(process.argv[1]?.endsWith('test_burns.mjs') && process.argv[2] ? process.argv[2] : path.join(import.meta.dirname, '..'));
+const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
+const THREE = await import(pathToFileURL(path.join(root, 'vendor', 'three.module.js')).href);
+const { Burns } = await import(pathToFileURL(path.join(root, 'rebuild', 'game', 'ground.js')).href);
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const failures = [];
+const check = (name, fn) => { try { pass(name, fn() || {}); } catch (error) { failures.push(error); console.log('FAIL', name, '·', error.message.split('\n')[0]); } };
+
+// A pool of its own, with every laying counted. `frame` asks for what is given, as the fight does: a shared place is handed over
+// and written over, a patch is lit after it is asked for, and the eye is where the picture is taken from.
+function ground(most) {
+  const burns = new Burns(new THREE.Scene(), () => 0, { most }), lay = burns.lay, at = V3(), t = { burns, lays: 0, eye: V3(0, 300, 0) };
+  burns.lay = function (p) { t.lays++; return lay.call(this, p); };
+  t.frame = (things) => { burns.begin(); for (const o of things) { const p = burns.mark(o, at.copy(o.position), o.size, o.hollow || 0); if (o.fire) burns.light(p, o.position.x, 3, o.position.z, o.fire, .5); } at.set(1e9, 0, 1e9); burns.end(t.eye); };
+  t.lying = () => new Map(burns.pool.filter((p) => p.key && p.mesh.visible).map((p) => [p.key, p]));
+  t.names = () => [...t.lying().keys()].map((k) => k.name).sort().join(' ');
+  t.shapes = () => [...t.lying()].map(([k, p]) => `${k.name}:${p.mesh.material.uniforms.kind.value.x.toFixed(3)}:${p.mesh.position.x},${p.mesh.position.z}`).sort().join(' ');
+  return t;
+}
+const wreck = (name, x, z, fire = 0) => ({ name, position: V3(x, 0, z), size: 9, fire });
+const pit = (name, x, z) => ({ name, position: V3(x, 0, z), size: 5.6, hollow: 1 });
+const row = (n, step = 90) => Array.from({ length: n }, (_, i) => wreck(`w${i}`, 0, -i * step, 1 + i));
+
+check('with more asked for than the pool holds, the nearest lie and are laid once', () => {
+  const t = ground(5), things = row(8).reverse();
+  t.frame(things);
+  assert.equal(t.names(), 'w0 w1 w2 w3 w4', 'the nearest to the eye');
+  assert.equal(t.lays, 5, `the first frame lays one each: ${t.lays}`);
+  const shapes = t.shapes(); t.lays = 0;
+  for (let i = 0; i < 240; i++) { t.frame(things); assert.equal(t.shapes(), shapes, `they changed at frame ${i}`); }
+  assert(t.lays <= 20, `${t.lays} laid in 240 frames, and only one in twelve may be, to follow the land`);
+  return { lays: t.lays };
+});
+
+check('each has the light of its own fire, and none where there is no fire', () => {
+  const t = ground(5), things = row(8);
+  things[1].fire = 0;
+  for (let i = 0; i < 3; i++) t.frame(things);
+  for (const [o, p] of t.lying()) { const u = p.mesh.material.uniforms; assert.deepEqual([u.blaze.value.w, u.kind.value.z, o.fire ? u.blaze.value.z : 0], [o.fire, o.fire ? .5 : 0, o.fire ? o.position.z : 0], o.name); }
+});
+
+check('the eye that goes on takes the places with it, and none goes and comes back', () => {
+  const t = ground(5), things = row(14);
+  let had = new Set(), lost = new Set(), back = [];
+  for (let z = 100; z > -1400; z -= 4) {
+    t.eye.set(0, 200, z); t.frame(things);
+    const now = new Set([...t.lying().keys()].map((k) => k.name));
+    assert.equal(now.size, 5);
+    for (const n of now) if (!had.has(n) && lost.has(n)) back.push(n);
+    for (const n of had) if (!now.has(n)) lost.add(n);
+    had = now;
+  }
+  assert.deepEqual(back, []);
+  assert([...had].includes('w13') && !had.has('w0'), `at the far end the far ones lie: ${[...had]}`);
+  assert(t.lays <= 14 + 40, `${t.lays} laid`);
+  return { lays: t.lays };
+});
+
+check('an eye that goes to and fro between two does not swap them', () => {
+  const t = ground(2), things = [wreck('near', 0, 0), wreck('left', -200, 0), wreck('right', 200, 0)];
+  for (let i = 0; i < 200; i++) { t.eye.set(i % 2 ? 30 : -30, 150, 0); t.frame(things); }
+  assert(t.lays <= 2 + 17, `${t.lays} laid`);
+  const names = t.names();
+  for (let i = 0; i < 400; i++) { t.eye.set(Math.sin(i / 7) * 40, 150, 0); t.frame(things); assert.equal(t.names(), names, `at frame ${i}`); }
+});
+
+check('craters that come later take only what is free or much nearer', () => {
+  const t = ground(5), things = row(5);
+  t.frame(things);
+  const shapes = t.shapes();
+  const far = Array.from({ length: 30 }, (_, i) => pit(`p${i}`, 60, -600 - i * 20));
+  for (let i = 0; i < 60; i++) t.frame([...far.slice(0, i >> 1), ...things]);
+  assert.equal(t.shapes(), shapes, 'thirty farther craters move nothing');
+  t.lays = 0;
+  const close = pit('close', 40, 20);
+  for (let i = 0; i < 24; i++) t.frame([...far, ...things, close]);
+  assert.equal(t.names(), 'close w0 w1 w2 w3', 'a nearer one takes the farthest place');
+  assert(t.lays <= 1 + 2, `${t.lays} laid for it`);
+  assert(shapes.split(' ').slice(0, 4).every((s) => t.shapes().includes(s)), 'and the others lie as they did');
+});
+
+check('a crater under a wreck that has its own patch needs none, and shows when the wreck has gone', () => {
+  const t = ground(5), own = wreck('w', 0, -50), under = pit('under', 3, -52), beside = pit('beside', 30, -50);
+  t.frame([under, own, beside]);
+  assert.equal(t.names(), 'beside w');
+  t.lays = 0;
+  for (let i = 0; i < 11; i++) t.frame([under, own, beside]);
+  assert(t.lays <= 1, `${t.lays} laid`);
+  t.frame([under, beside]);
+  assert.equal(t.names(), 'beside under');
+});
+
+check('a patch that had to give up its place comes back the shape it was', () => {
+  const t = ground(1), a = wreck('a', 0, 0), b = wreck('b', 0, -900);
+  t.eye.set(0, 100, 50); t.frame([a, b]);
+  const first = t.shapes();
+  t.eye.set(0, 100, -950); t.frame([a, b]); assert.equal(t.names(), 'b');
+  t.eye.set(0, 100, 50); t.frame([a, b]);
+  assert.equal(t.shapes(), first);
+});
+
+check('looked away from and back, they are found as they lay, and a new sortie clears them', () => {
+  const t = ground(5), things = row(8);
+  for (let i = 0; i < 30; i++) t.frame(things);
+  const shapes = t.shapes(); t.lays = 0;
+  for (let i = 0; i < 50; i++) t.burns.cover();
+  assert.equal(t.lying().size, 0, 'nothing is drawn while away');
+  for (let i = 0; i < 11; i++) t.frame(things);
+  assert.equal(t.shapes(), shapes); assert.equal(t.lays, 0, `${t.lays} laid in the first pictures after`);
+  t.burns.hide();
+  assert(!t.burns.pool.some((p) => p.mesh.visible || p.key), 'none is left');
+  t.frame(things.slice(0, 2)); assert.equal(t.names(), 'w0 w1');
+});
+
+if (failures.length) throw failures[0];
