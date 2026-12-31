@@ -295,7 +295,6 @@ export class PadLink {
     this.current = null;     // the Gamepad as last read
     this.screen = '';
     this.said = '';          // what the pause screen says of a controller that has gone
-    this.manualGear = false;
     this.launched = false;   // a sortie begun by a button, which on a phone has had no tap to ask for the tilt with
     this.from = V3(); this.easing = 0;
     this.repeat = 0; this.way = 0;
@@ -454,7 +453,6 @@ export class PadLink {
   stop() {
     this.flying = false;
     this.ready = false;
-    this.manualGear = false;
     this.page.body.classList.remove('padfly');
   }
 
@@ -520,7 +518,7 @@ export class PadLink {
     if (r.hit('a')) this.game.seeker();
     if (r.hit('x')) this.game.bomb();
     // A phone's undercarriage is automatic. The button takes it over only while the controller flies, and that ends with it.
-    if (r.hit('down')) { if (this.flying) this.manualGear = true; input.fire('gear'); }
+    if (r.hit('down')) input.fire('gear');
     if (r.hit('up')) input.fire('target');
     if (r.hit('rt')) { input.gunHeld = true; mine.gun = true; }
     else if (mine.gun && !r.down('rt')) { input.gunHeld = false; mine.gun = false; }
@@ -614,7 +612,6 @@ export class PadLink {
   reset() {
     if (!(this.input.byPad && this.game.running())) this.stop();
     this.stick.reset();
-    this.manualGear = false;
     this.easing = 0;
     this.said = '';
     this.release();

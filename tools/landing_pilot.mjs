@@ -80,7 +80,7 @@ export function land(game, { airframe = 'typhoon', mouse = false, stick = false,
       pad.pitch = game.curve(y1); pad.roll = game.curve(x1); const gap = does.lever - f.throttle; pad.throttle = Math.abs(gap) < (does.lever ? .02 : 1e-4) && !(f.onGround && !does.lever) ? 0 : Math.sign(gap || -1);
       const way = pad.steer(STEP, f, ins.stallLatched); aim.active = !!way; if (way) aim.direction = way; keys = pad.commands(f);
     } else { layer.hold(does.roll, does.pull); layer.throttle = does.lever; layer.steer(STEP, f); aim.direction = layer.input.worldAim; keys = layer.commands(f); }
-    f.step(STEP, ins.update(STEP, f, aim, keys)); if (!does.gear) { if (!f.onGround) { f.gear = false; f.gearByHand = true; } } else if (game.pressGear || drag || (!mouse && !stick)) autoGear(f, drag || (!mouse && !stick)); watch?.(f, t, ins, does);
+    f.step(STEP, ins.update(STEP, f, aim, keys)); if (!does.gear) { if (!f.onGround) { f.gear = false; f.gearByHand = true; } } else if (game.pressGear || drag || (!mouse && !stick)) autoGear(f); watch?.(f, t, ins, does);
     if (f.onGround && !was) { touches++; down ??= { sink: +f.impact.toFixed(1), x: Math.round(f.position.x - centre), z: Math.round(f.position.z - hedge), speed: Math.round(f.ias) }; }
     was = f.onGround;
     if (f.crashed) return { end: f.crashReason, down: down ?? { sink: +(-f.verticalSpeed).toFixed(1), x: Math.round(f.position.x - centre), z: Math.round(f.position.z - hedge), speed: Math.round(f.ias) }, touches, t };

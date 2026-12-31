@@ -540,7 +540,7 @@ function frame(dt, stepSim, rest = false) {
       steer: flown || touch?.active ? steer : null,
       commands: () => input.devCamera ? {} : flown ? pad.commands() : touch?.active ? touch.commands(flight) : input.commands(flight),
       firing: () => !input.devCamera && !input.released && input.gunFiring(),
-      after: () => { autoGear(flight, !!touch?.active && !pad.manualGear); if (flown) pad.sighted(); },
+      after: () => { autoGear(flight); if (flown) pad.sighted(); },
     });
     audio.update(flight, false);
   } else if (touch?.active && !flown) steer(dt);

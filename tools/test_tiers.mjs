@@ -104,7 +104,8 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   // The gear hint belongs to the climb out: on the leg home the wheels are down because the same
   // instructor asked for them.
   const down = { gear: true, gearPosition: 1, position: V3(2500, 150, -3500) };
-  assert(/raise the gear/.test(desktop(flying('typhoon', down), effects())), 'climbing out, it says to raise the gear');
+  // The wheels go up by themselves, so no line asks for the key.
+  assert.equal(desktop(flying('typhoon', down), effects()), 'Climb straight ahead.');
   assert(/Return to runway/.test(desktop(flying('typhoon', down), effects(1))), `on the leg home: ${desktop(flying('typhoon', down), effects(1))}`);
   // Sent home with every bomb gone and nothing hit, a reload on the way does not turn it back.
   const spent = { ...effects(), bombsSpent: true };

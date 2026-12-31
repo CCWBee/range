@@ -145,7 +145,7 @@ async function screens(width, height) {
     if (!phone) { await page.run('range.hud.toggleHelp(true)'); await cell(page, `${place}-help`); await page.run('range.hud.toggleHelp(false)'); }
     await put(page, place); await page.run('hold(false);range.setPaused(true)'); await sleep(400); await cell(page, `${place}-paused`);
     if (place === places[0]) await controls(page);
-    for (const [end, set] of [['lost', "f.crashed=true;f.crashReason='gear'"], ['landed', 'f.landed=f.onGround=true;f.velocity.set(0,0,0)']]) { await put(page, place); await page.run('range.hud.reset()'); await write(page, set); await cell(page, `${place}-${end}`); }
+    for (const [end, set] of [['lost', "f.crashed=true;f.crashReason='impact'"], ['landed', 'f.landed=f.onGround=true;f.velocity.set(0,0,0)']]) { await put(page, place); await page.run('range.hud.reset()'); await write(page, set); await cell(page, `${place}-${end}`); }
     if (place !== 'sky') continue;
     await page.run("range.hud.setStatus('GRAPHICS RESET<small>Restoring the view.</small>')"); await cell(page, 'reset'); await page.run(`range.hud.setStatus('GRAPHICS LOST<small>The browser did not restore the view.</small><button type="button" class="key" id="reloadView">RELOAD</button>')`); await cell(page, 'gone'); await page.run("range.hud.setStatus('')");
   }

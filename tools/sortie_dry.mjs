@@ -20,7 +20,7 @@ export async function dryCockpit(snapshot, { phone = false, trace = false, wait 
     for (let i = 0; i < frames; i++) {
       const v = flight.velocity, from = flight.basis().forward, ref = v.length() > 40 ? v : from, az = Math.max(-.87, Math.min(.87, Math.atan2(Math.sin(Math.atan2(hands.aim.x, -hands.aim.z) - Math.atan2(ref.x, -ref.z)), Math.cos(Math.atan2(hands.aim.x, -hands.aim.z) - Math.atan2(ref.x, -ref.z))))), el = Math.max(-.96, Math.min(.436, Math.asin(hands.aim.y)));
       if (!phone && !(hands.view && !watch.over)) aim.direction = hands.aim.clone();
-      sim.advance(1 / 60, { flight, effects, engagement, instructor, aim, steer: () => { if (phone) { aim.direction = aimFromTilt(flight, az, el); flight.setThrottle(hands.lever); } }, firing: () => hands.gun, after: () => autoGear(flight, phone),
+      sim.advance(1 / 60, { flight, effects, engagement, instructor, aim, steer: () => { if (phone) { aim.direction = aimFromTilt(flight, az, el); flight.setThrottle(hands.lever); } }, firing: () => hands.gun, after: () => autoGear(flight),
         commands: () => (phone ? throttleCommands(hands.lever, flight) : { throttle: Math.abs(hands.lever - flight.throttle) < (hands.lever ? .03 : 1e-4) ? 0 : Math.sign(hands.lever - flight.throttle), brake: hands.brake && flight.throttle < .001 }) });
       effects.draw(1 / 60, flight, camera, 0); watch.update(camera, effects.lastMunition, hands.view, 1 / 60, !!flight.crashed); world.followingMunition = watch.target; watchHold(world, kept); each?.(world, hands);
     }

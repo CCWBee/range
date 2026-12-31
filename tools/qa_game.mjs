@@ -123,7 +123,7 @@ try {
 
   await press('start'); await until('range.input.running', 'the sortie did not start'); await take(); await sleep(800); const first = await picture('runway');
   await takeOff(); await sleep(400); await picture('climb'); report.steps.climb.state = await state();
-  if (phone) assert.equal((await state()).gear, false, 'the gear comes up by itself'); else { await key('g'); await until('!range.flight.gear', 'G did not raise the gear'); }
+  await until('!range.flight.gear', 'the gear did not come up by itself');
 
   // The weapons do their work, whatever is drawn of them. A bomb leaves the wing it hung on.
   const armed = await state(); if (phone) { const g = await box('gunButton'); if (g) { await lay(3, g.x, g.y); await sleep(700); await lift(3); } } else await key(' ', 700);

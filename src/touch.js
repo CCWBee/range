@@ -155,10 +155,9 @@ export function seekerParts(seeker, remaining, reloadTime = 0) {
   return { legend: label, value: String(remaining), state: label === 'WARMING' ? 'warming' : 'lit' };
 }
 
-// The wheels, once a step. They come down by themselves on the way in to the runway, whoever flies. After a take-off they go up by
-// themselves with `raise`, and so do any that came down by themselves for a landing that was not made. What the hand has asked for stands
-// until the next take-off or landing.
-export function autoGear(flight, raise = true) {
+// The wheels, once a step. They come down by themselves on the way in to the runway, whoever flies, and go up again after a
+// take-off or a landing that was not made. What the hand has asked for stands until the next take-off or landing.
+export function autoGear(flight) {
   if (flight.onGround || flight.crashed) { flight.gearByHand = false; flight.gearMoved = null; flight.climbFrom = 0; return flight.gear; }
   if (flight.gearByHand) return flight.gear;
   const agl = flight.position.y - groundHeight(flight.position.x, flight.position.z), t = flight.airborneTime;
@@ -166,15 +165,18 @@ export function autoGear(flight, raise = true) {
   // wheels where they are.
   const rising = flight.verticalSpeed > 4 && flight.slopeToSpare() > .04; if (!rising) flight.climbFrom = t; const climbing = rising && t - (flight.climbFrom ?? 0) > 2, lined = Math.abs(flight.position.x - RUNWAY.x) < 400 && flight.position.z > RUNWAY.north && flight.position.z < RUNWAY.south + 4500;
   const leaving = climbing || (!flight.landed && t < 25) || (!lined && flight.ias > 1.08 * flight.spec.gearSpeed / 3.6);
-  if (flight.gear && (raise || flight.gearMoved) && leaving && t > 3 && agl > 50 && flight.verticalSpeed > 0) { flight.gear = false; flight.gearMoved = { up: true, at: t }; }
-  else if (!flight.gear && t > 25 && arriving(flight)) { flight.gear = true; flight.gearMoved = { up: false, at: t }; }
+  // A pass flown on past the runway, level, has gone as well.
+  const moved = flight.gearMoved; if (moved && !moved.up && arriving(flight)) moved.seen = t; const passed = moved && !moved.up && t - moved.seen > 8 && flight.verticalSpeed > -1;
+  if (flight.gear && (leaving && flight.verticalSpeed > 0 || passed) && t > 3 && agl > 50) { flight.gear = false; flight.gearMoved = { up: true, at: t }; }
+  else if (!flight.gear && t > 25 && arriving(flight)) { flight.gear = true; flight.gearMoved = { up: false, at: t, seen: t }; }
   return flight.gear;
 }
 
-// The gear key or button. Pressed just after the wheels began to move by themselves it was meant for that move, and does not turn them back.
+// The gear key or button. Pressed just after the wheels began to move by themselves it was meant for that move, and does not turn them back:
+// longer after a take-off, when a pilot used to raising them reaches for the key.
 export function pressGear(flight) {
   if (flight.onGround || flight.crashed) return;
-  if (flight.gearMoved && flight.airborneTime - flight.gearMoved.at < 2 && flight.gearMoved.up === !flight.gear) return;
+  if (flight.gearMoved && flight.airborneTime - flight.gearMoved.at < (flight.gear ? 2 : 5) && flight.gearMoved.up === !flight.gear) return;
   flight.gear = !flight.gear; flight.gearMoved = null;
   // Asking for what would happen here anyway leaves the wheels to come down by themselves later.
   flight.gearByHand = flight.gear !== arriving(flight);

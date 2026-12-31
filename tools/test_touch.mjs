@@ -155,22 +155,24 @@ globalThis.document ||= new EventTarget();
   // The wheels used to wait for the gear speed, and a fast arrival was lost with them up. Now being on the way in is what lowers them, at
   // any speed but a pass's.
   const inbound = (x, y, z, V, o = {}) => { const g = airborne(); Object.assign(g, { gear: false, gearPosition: 0, airborneTime: 60, throttle: .4, ias: V, verticalSpeed: -3 }, o); g.position.set(x, y, z); g.velocity.set(0, g.verticalSpeed, -V); return g; }, X = AIRPORT.spawn[0];
-  for (const V of [75, 90, 110, 130, 145]) for (const [x, y, z] of [[X, 150, 2500], [X + 200, 180, 3000], [X, 60, 400], [X, 40, -600]]) for (const raise of [true, false]) assert.equal(autoGear(inbound(x, y, z, V), raise), true, `coming in at ${V} m/s by ${[x, y, z]}`);
+  for (const V of [75, 90, 110, 130, 145]) for (const [x, y, z] of [[X, 150, 2500], [X + 200, 180, 3000], [X, 60, 400], [X, 40, -600]]) assert.equal(autoGear(inbound(x, y, z, V)), true, `coming in at ${V} m/s by ${[x, y, z]}`);
   assert.equal(autoGear(inbound(X, 150, 2500, 90, { verticalSpeed: 0 })), true, 'level as well');
   const across = inbound(X, 60, -900, 90); across.velocity.set(90, -3, 0);
-  for (const [name, g] of Object.entries({ 'a pass over the coast': inbound(-4000, 60, -4000, 90), 'a pass across the runway': across, 'a fast pass': inbound(X, 40, 400, 165), 'a pass on full power': inbound(X, 40, 400, 120, { throttle: 1, verticalSpeed: 0 }), 'far out': inbound(X, 150, 6500, 90), high: inbound(X, 900, 2500, 90), 'going up': inbound(X, 60, 400, 90, { verticalSpeed: 6 }), 'just off the ground': inbound(X, 30, -900, 90, { airborneTime: 6 }) })) assert.equal(autoGear(g, false), false, `${name} keeps them up`);
-  // Without the phone they are raised by hand after a take-off, but any that came down by themselves go up by themselves.
+  for (const [name, g] of Object.entries({ 'a pass over the coast': inbound(-4000, 60, -4000, 90), 'a pass across the runway': across, 'a fast pass': inbound(X, 40, 400, 165), 'a pass on full power': inbound(X, 40, 400, 120, { throttle: 1, verticalSpeed: 0 }), 'far out': inbound(X, 150, 6500, 90), high: inbound(X, 900, 2500, 90), 'going up': inbound(X, 60, 400, 90, { verticalSpeed: 6 }), 'just off the ground': inbound(X, 30, -900, 90, { airborneTime: 6 }) })) assert.equal(autoGear(g), false, `${name} keeps them up`);
   const off = () => inbound(X, 80, -1500, 100, { gear: true, gearPosition: 1, airborneTime: 6, verticalSpeed: 8 });
-  assert.equal(autoGear(off(), false), true, 'the hand raises them'); assert.equal(autoGear(off(), true), false);
-  const around = inbound(X, 60, 400, 100); autoGear(around, false); assert.equal(around.gear, true); Object.assign(around, { verticalSpeed: 9, throttle: 1 }); around.velocity.y = 9; around.position.y = 90;
-  for (let i = 0; i < 600; i++) { around.airborneTime += 1 / 120; autoGear(around, false); } assert.equal(around.gear, false, 'a go-around raises them');
+  assert.equal(autoGear(off()), false, 'after a take-off they go up, whoever flies');
+  const habit = off(); autoGear(habit); habit.airborneTime += 4; pressGear(habit); assert.equal(habit.gear, false, 'and the key pressed out of habit does not put them down');
+  const around = inbound(X, 60, 400, 100); autoGear(around); assert.equal(around.gear, true); Object.assign(around, { verticalSpeed: 9, throttle: 1 }); around.velocity.y = 9; around.position.y = 90;
+  for (let i = 0; i < 600; i++) { around.airborneTime += 1 / 120; autoGear(around); } assert.equal(around.gear, false, 'a go-around raises them');
+  const pass_ = inbound(X, 150, 400, 95, { verticalSpeed: 0 }); autoGear(pass_); assert.equal(pass_.gear, true); pass_.position.set(X, 200, -9000);
+  for (let i = 0; i < 1200; i++) { pass_.airborneTime += 1 / 120; autoGear(pass_); } assert.equal(pass_.gear, false, 'and a pass flown on level, once it has gone');
   pass('the wheels come down by themselves on the way in, at any speed, and nowhere else');
   // The key has the last word until the next take-off or landing, but not when it is pressed for a move that has just begun by itself.
-  const late = inbound(X, 150, 2500, 100); autoGear(late, false); late.airborneTime += .8; pressGear(late); assert.equal(late.gear, true, 'a press just after they began to come down leaves them coming');
-  late.airborneTime += 4; pressGear(late); for (let i = 0; i < 600; i++) { late.airborneTime += 1 / 120; autoGear(late, false); } assert.equal(late.gear, false, 'one pressed later raises them, and they stay up');
-  late.onGround = true; autoGear(late, false); late.onGround = false; late.airborneTime = 30; assert.equal(autoGear(late, false), true, 'until it has been down');
-  const usual = off(); pressGear(usual); assert.equal(usual.gear, false); usual.airborneTime = 200; usual.position.set(X, 150, 2500); usual.velocity.y = usual.verticalSpeed = -3; assert.equal(autoGear(usual, false), true, 'raised by hand after take-off, they still come down on the way home');
-  const elsewhere = inbound(-4000, 60, -4000, 90); pressGear(elsewhere); assert.equal(elsewhere.gear, true); elsewhere.verticalSpeed = 9; for (let i = 0; i < 600; i++) { elsewhere.airborneTime += 1 / 120; autoGear(elsewhere, true); } assert.equal(elsewhere.gear, true, 'put down by hand elsewhere they stay down');
+  const late = inbound(X, 150, 2500, 100); autoGear(late); late.airborneTime += .8; pressGear(late); assert.equal(late.gear, true, 'a press just after they began to come down leaves them coming');
+  late.airborneTime += 4; pressGear(late); for (let i = 0; i < 600; i++) { late.airborneTime += 1 / 120; autoGear(late); } assert.equal(late.gear, false, 'one pressed later raises them, and they stay up');
+  late.onGround = true; autoGear(late); late.onGround = false; late.airborneTime = 30; assert.equal(autoGear(late), true, 'until it has been down');
+  const usual = off(); pressGear(usual); assert.equal(usual.gear, false); usual.airborneTime = 200; usual.position.set(X, 150, 2500); usual.velocity.y = usual.verticalSpeed = -3; assert.equal(autoGear(usual), true, 'raised by hand after take-off, they still come down on the way home');
+  const elsewhere = inbound(-4000, 60, -4000, 90); pressGear(elsewhere); assert.equal(elsewhere.gear, true); elsewhere.verticalSpeed = 9; for (let i = 0; i < 600; i++) { elsewhere.airborneTime += 1 / 120; autoGear(elsewhere); } assert.equal(elsewhere.gear, true, 'put down by hand elsewhere they stay down');
   pass('the gear key overrides until the next take-off or landing');
   const parked = new Flight();
   assert.equal(autoGear(parked), true, 'the ground is left to the model');

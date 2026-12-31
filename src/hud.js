@@ -324,13 +324,13 @@ export class Hud {
       if (speed < 3) hint = 'Line up on runway 08. Hold Shift for full power.';
       else if (flight.ias < vr * 0.93) hint = 'Keep straight with Q and E.';
       else if (flight.ias < vr * 1.04) hint = `Rotate at ${Math.round(vr * 3.6 / 10) * 10} km/h: raise the circle above the centre and hold it there.`;
-      else hint = 'Once airborne, press G to raise the gear.';
+      else hint = 'Once airborne, climb straight ahead.';
     } else if (leavingBox(flight)) {
       hint = 'Turn back towards the airfield.';
     } else if (leg === 'final') {
       hint = flight.position.y < 60 ? 'Just before touchdown, raise the circle to the horizon.' : HOME;
     } else if (flight.gear && flight.position.y > 60 && !leg) {
-      hint = 'Press G to raise the gear, then climb straight ahead.';
+      hint = 'Climb straight ahead.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && torpedo) {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {

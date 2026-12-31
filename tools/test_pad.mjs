@@ -10,7 +10,7 @@ import { Effects } from '../src/effects.js';
 import { Engagement } from '../src/engagement.js';
 import { ChaseCamera, MunitionCamera } from '../src/camera.js';
 import { Hud } from '../src/hud.js';
-import { Touch, seekerPress, releaseBomb } from '../src/touch.js';
+import { Touch, autoGear, pressGear, seekerPress, releaseBomb } from '../src/touch.js';
 import { BUTTON, DEAD, FULL, FLOOR, PadLink, Reading, SHAPES, StickFlight, bit, buttonNames, curve, markup, menuStep, padInUse, padWords, unshaped } from '../src/pad.js';
 import { Pilot, watchHold } from './sortie_pilot.mjs';
 import { load, tally } from './landing_pilot.mjs';
@@ -312,7 +312,7 @@ function sortie() {
   let link;
   input.fire = (name) => {
     input.fired.push(name);
-    if (name === 'gear' && !flight.onGround) flight.gear = !flight.gear;
+    if (name === 'gear') pressGear(flight);
     if (name === 'target') engagement.designate(flight, input.aimState);
   };
   link = new PadLink({ input, touch: null, audio: {}, hud: { end: false, words: null, el: { help: { classList: { contains: () => true } } }, toggleHelp() {} },
@@ -365,7 +365,7 @@ function padCockpit(world) {
     link.frame(1 / 60);
     sim.advance(1 / 60, { flight, effects, engagement, instructor, aim: input.aimState,
       steer: link.flying ? (step) => link.steer(step) : null, commands: () => (link.flying ? link.commands() : NONE),
-      firing: () => input.gunHeld, after: link.flying ? () => link.sighted() : null });
+      firing: () => input.gunHeld, after: () => { autoGear(flight); if (link.flying) link.sighted(); } });
     effects.draw(1 / 60, flight, chase.camera, 0);
     watch.update(chase.camera, effects.lastMunition, input.watchHeld, 1 / 60, !!flight.crashed);
     state.followingMunition = watch.target;
@@ -690,16 +690,13 @@ await held('a controller going after the mouse has taken over, on a desktop with
   assert(input.paused, 'the hold goes with it, so the game is paused and not left standing');
 });
 
-await held('D-pad down makes the undercarriage the player\'s only while the controller has the aircraft', () => {
+await held('D-pad down works the undercarriage, whoever has the aircraft', () => {
   const w = world(), { link, pad, flight } = w;
   phone(w); aloft(w); frames(w, 3);
   tap(w, 13); tap(w, 13);
-  assert(!link.flying && !link.manualGear, `with the tilt flying, manual gear is ${link.manualGear}`);
-  assert.deepEqual(link.input.fired.slice(-2), ['gear', 'gear'], 'and the button still works it');
+  assert(!link.flying); assert.deepEqual(link.input.fired.slice(-2), ['gear', 'gear'], 'with the tilt flying');
   pad.axes[0] = .6; frames(w); pad.axes[0] = 0; frames(w); tap(w, 13);
-  assert(link.flying && link.manualGear, 'while it flies the gear is the player\'s');
-  drag(w); frames(w);
-  assert(!link.flying && !link.manualGear, `given back, manual gear is ${link.manualGear}`);
+  assert(link.flying); assert.equal(link.input.fired.at(-1), 'gear', 'and while the stick flies');
   flight.gear = false;
 });
 
