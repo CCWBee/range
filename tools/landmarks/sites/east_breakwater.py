@@ -310,7 +310,7 @@ def build():
     for v in np.arange(8, length, 26.):
         p = way(v)[0]
         s.leave_bare(p[0] + 4, p[1], 17)
-    for x, z, r in ((-187, -12118, 15), (-196, -12101, 8), (-204, -12087, 7), (-212, -12073, 6), (-162, -12103, 11), (-153, -12086, 10), (-146, -12068, 9), (-139, -12048, 7)):
+    for x, z, r in ((-187, -12118, 15), (-196, -12101, 8), (-204, -12084, 9), (-212, -12073, 6), (-162, -12103, 11), (-153, -12086, 10), (-146, -12068, 9), (-139, -12048, 7), (-182, -12081, 9), (-160, -12069, 5)):
         s.leave_bare(x - s.x, z - s.z, r)
     s.removes = ['landmark_6']
     s.sources += ['OpenStreetMap: the footway 175072229, the slip 170333854, the shore road, the car park and its aisle, the shoreline round them, and the light at the head, white, 18 m above the sea', 'Jersey historic environment record: begun 1847, granite, of two levels', 'Photographs on Wikimedia Commons, looked at only']
