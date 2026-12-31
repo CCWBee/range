@@ -96,7 +96,7 @@ for (const [name, s] of Object.entries(SCENES)) {
         if (first) await g.run(`__arm(${JSON.stringify({ ...s, first, idle: args.includes('--idle') })})`);
         let flown = 0; for (const t of [.02, .1, .2, .3, .4, .5, .6, .8, 1]) {
           const at = `${first ? 'right' : 'left'} rack ${t} s`, code = `__step(${Math.round((t - flown) * 60)})`; flown = t;
-          if ([.02, .2, .3].includes(t)) await snap(`${first ? 'right' : 'left'}-${t}`, code); else await g.run(code);
+          if ([.02, .2, .3, .5, .8].includes(t)) await snap(`${first ? 'right' : 'left'}-${t}`, code); else await g.run(code);
           const v = await g.run('__lights()'), followed = await g.run('!!r.followingMunition'); frames.push({ at, ...v }); console.log(name, at, JSON.stringify(v));
           if (!followed) { if (t >= .3) fail(name, `the weapon camera does not follow at ${at}`); continue; }   // until the hold is taken for one, this is the view from behind
           if (v.step > HARD) fail(name, `a hard edge in the engines' light at ${at}: a step of ${v.step} levels, ${v.edge} pixels`);
