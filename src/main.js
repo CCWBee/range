@@ -373,9 +373,9 @@ if (view.tour) {
   $('tour').addEventListener('mousedown', (event) => { if (!event.target.closest('button')) event.preventDefault(); }); // the focus stays on the button that has it
   window.addEventListener('pointermove', (event) => {
     const hand = tour && tourHands.get(event.pointerId); if (!hand) return;
-    if (event.pointerType === 'mouse' && !event.buttons) { lift(event, false); return; }
     const { x, y } = screenStage.point(event), right = x - hand.x, down = y - hand.y;
     if (!hand.moved && Math.hypot(right, down) < TOUR_DRAG) return;
+    if (event.pointerType === 'mouse' && !event.buttons) { lift(event, false); return; } // let go of outside the page
     for (const other of tourHands.values()) if (other !== hand) other.beside = true;
     hand.moved = true; hand.x = x; hand.y = y;
     if (held === null || !tourHands.has(held)) { held = event.pointerId; tour.look.held = true; $('tour').classList.add('looking'); }

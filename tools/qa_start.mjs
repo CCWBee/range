@@ -43,8 +43,8 @@ function judge(name, rows) {
 const MOVED = `(()=>{const w=window.__eye;let s=0;for(let i=w.findIndex((r)=>r[12]);i>0&&i<w.length;i++)s+=Math.min(60,w[i][0]-w[i-1][0]);return s>3600})()&&range.flight.velocity.length()>3.2`;
 async function move() {
   const g = await open(); try {
-    await photo(g, 'move-before'); await g.run(WATCH); await sleep(300);
-    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await sleep(300), await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(2000); await g.until(MOVED, 40); await sleep(300); await photo(g, 'move-after');
+    await photo(g, 'move-before'); await g.run(WATCH); await sleep(300); if (!phone) await g.run('range.input.virtualLock=true;0'); // no mouse is given to a page nobody sits at
+    await press(g, 'start'); if (phone) await g.run('range.touch.throttle=1;0'); else await g.until('range.input.running', 5), await g.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 }); await sleep(600); await photo(g, 'move-middle'); await sleep(2000); await g.until(MOVED, 40); await sleep(300); await photo(g, 'move-after');
     const rows = await rowsOf(g), f = judge('ENTER', rows), t = f[0].t, seen = f.filter((r) => r.t > t + 60 && r.t < t + 600), after = f.find((r) => r.t > t + 1100); if (seen.length < 5) console.log('NOT JUDGED how the panel fades: too few frames in the time', seen.length); else check('the panel fades as it goes, and is gone', seen.some((r) => r.panel > .05 && r.panel < .95) && after.panel === 0, { seen: seen.slice(0, 12).map((r) => +r.panel.toFixed(2)), after: after.panel });
     check('it can be flown at once', f.at(-1).speed > 3, { speed: f.at(-1).speed });
     if (!phone) { const hand = f.find((r) => r.aim !== null); check('the hand points where the aircraft does from the first frame, and it runs straight', !!hand && Math.abs(hand.aim) < .05 && hand.ahead < -.9, hand && { aim: hand.aim, ahead: hand.ahead }); }
