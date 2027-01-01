@@ -390,6 +390,8 @@ no pill labels, no decorative dots, no emoji icons.
 
 ## Gotchas
 
+- A salvo whose last missile is not seen ahead of the aircraft within a second in the page, while the same check passes in node: the page's aircraft gathers speed with its reheat lit, and an aircraft held at one speed
+  is the easier case. The check in `tools/test_strike.mjs` now gathers speed too; `node tools/qa_strike.mjs --parts salvo` on both levels is the one that counts.
 - A flat, hard-edged orange polygon across the view that follows a weapon: the eye was inside or a step from the engine's plume, whose light is drawn on the far walls of a shell round it, and the near plane cut the walls away. Both engine lights
   now set `gl_Position.z` to nought (`UNCLIPPED` in `rebuild/picture/engines.js`); any other light drawn on a shell that an eye may enter needs the same. The check is `node tools/qa_fight.mjs --scenes follow-light`, on both levels.
 - The phone sortie never getting a lock: the pilot's finger was still down on the Brimstone cap after the refused press, so the press on the seeker's cap was not read. Both cockpits now throw on such a press. It shows only when `miss` runs

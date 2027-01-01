@@ -146,6 +146,8 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   engagement.touch = false; engagement.watchSaid = false; fx.reset();
   const w = inAir('wyvern');
   released.length = 0;
+  // As it is from the start: an aircraft with a torpedo has no salvo.
+  engagement.salvo = true;
   assert(fx.dropBomb(w, aircraft));
   assert.equal(released[0], 0); assert.equal(w.bombs, 0);
   assert.equal(engagement.notice, 'TORPEDO AWAY');

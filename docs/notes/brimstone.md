@@ -52,7 +52,8 @@ These are working choices, open to change.
 - A salvo leaves one every 0.06 s, nearest target first and farthest last, left and right racks by turns. Each goes ahead on a line of its own, 5, 10 or 15
   degrees out to its side, and comes round over the last part of 1.1 s. A target near, or well off the aircraft's way, is gone for sooner.
 - All burn alike for a second, and then the last takes the rest of its motor at 18 hundredths of the thrust, and so burns longer. It falls behind, so that whoever
-  follows it sees the others hit ahead of it, and it reaches as far. It arrives two to three seconds after the others.
+  follows it sees the others hit ahead of it, and it reaches as far. It arrives two to three seconds after the others. Its motor, light and smoke with it, runs to about 10.7 s from leaving, against 2.75 s
+  for the others.
 - The circle is drawn only with a target that can be reached within 45 degrees of the nose. Boxes and the diamonds they become stand at least 20 px apart.
 - A pause, a crash or a new sortie ends a launch half made: what has not left stays on the rack.
 - In SINGLE, a press takes the standing target nearest to where the aircraft is going that no missile has and that it can reach. When
