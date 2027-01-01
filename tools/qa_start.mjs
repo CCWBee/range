@@ -1,12 +1,12 @@
 // ENTER in the rebuilt page: the eye goes round from the first screen to its place behind the aircraft, every frame of it written down.
-//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,round,again,asked,reduced,film] [--over DIR] [--break cut|aim|panel|still|across]
+//   node tools/qa_start.mjs --out DIR [--tier phone] [--parts move,round,again,asked,reduced,film] [--over DIR] [--break cut|aim|panel|still|across|resume]
 //   move     a real press with the power on at once: no jump, the whole aircraft in the picture, the panel gone as it goes, and the aircraft flown by the view behind it from the first frame
 //   round    looked round in on the way by a finger or with C held, to the end on either side: the eye goes with it and never cuts across the aircraft
 //   again    a new sortie from the screen or the key begins behind the aircraft at once, a pause in the middle of the move takes it up again, and the menu's ENTER makes it once more
 //   asked    on a phone that asks before it gives its tilt, the eye stands still under the question, and the whole move is seen after the answer
 //   reduced  with no movement wanted there is none, and a short fade in its place
 //   film     the move at thirty pictures a second, as film-000.jpg and so on
-// `--break` spoils the page and must fail: `cut` puts the eye there at once, `aim` flies by the eye on its way, `panel` leaves the panel up, `still` moves it with no movement wanted, `across` turns by the shorter way in every frame (with `--parts round`). Browser job, through the oracle only.
+// `--break` spoils the page and must fail: `cut` puts the eye there at once, `aim` flies by the eye on its way, `panel` leaves the panel up, `still` moves it with no movement wanted, `across` turns by the shorter way in every frame (with `--parts round`), `resume` moves the move on by a fifth of a second as a pause ends (with `--parts again`). Browser job, through the oracle only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openGame } from './game_page.mjs';
@@ -14,12 +14,13 @@ import { openGame } from './game_page.mjs';
 const flag = (n, d = null) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; }, out = path.resolve(flag('--out', 'out/start')), phone = flag('--tier') === 'phone', broken = flag('--break'), over = flag('--over');
 const parts = flag('--parts', 'move,round,again,asked,reduced').split(','), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let failed = 0; const check = (name, ok, data = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, JSON.stringify(data).slice(0, 1500)); };
-const SPOIL = { across: [['src/camera.js', 'const on = b - a - entry.round;', 'entry.round = 0; const on = b - a;']], cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
+const SPOIL = { resume: [['src/camera.js', '? 0 : dt, 0, ENTRY);', '? 0 : dt + (dt && entry.held ? .2 : 0), 0, ENTRY), held = entry.held = !dt && entry.time > 0;']], across: [['src/camera.js', 'const on = b - a - entry.round;', 'entry.round = 0; const on = b - a;']], cut: [['src/main.js', 'chase.enter(stood, flight);', ';']], aim: [['src/main.js', 'input.aim(chase.pilot)', 'input.aim(camera)'], ['src/main.js', '  input.worldAim = camera.getWorldDirection(V3());\n', '']], panel: [['src/main.js', "document.body.classList.add('entering');", ';']], still: [['src/main.js', "!matchMedia('(prefers-reduced-motion: reduce)').matches", 'true']] };
 const rewrite = broken && ((name, text) => { for (const [file, was, now] of SPOIL[broken]) if (file === name) { text = text.replace(/\r\n/g, '\n'); if (!text.includes(was)) throw new Error(`nothing to spoil in ${file}`); text = text.replace(was, now); } return text; });
 const errorsOf = (g) => g.logs.filter((l) => /^(error|assert)/.test(l));
-// Written down after every frame the page draws: when, where the eye stands from the aircraft, where it looks, its lens, how far the aircraft reaches to the edge, the panel, and where the hand points.
-const WATCH = `(()=>{const w=window.__eye=[],T=range.camera.position.constructor,go=(now)=>{const c=range.camera,f=range.flight,o=c.position,p=f.position,q=c.quaternion;let edge=0;for(const x of[-5.5,5.5])for(const y of[-1.9,3.4])for(const z of[-8,8]){const v=new T(x,y,z).applyQuaternion(f.attitude).add(p).project(c);edge=Math.max(edge,Math.abs(v.x),Math.abs(v.y),v.z<1?0:9)}
- const i=document.getElementById('intro'),s=getComputedStyle(i),a=range.input.worldAim;w.push([now,o.x-p.x,o.y-p.y,o.z-p.z,q.x,q.y,q.z,q.w,c.fov,edge,s.display==='none'?0:+s.opacity,f.velocity.length(),range.input.running?1:0,a?a.x:null,a?a.z:null]);if(w.length<4000)requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()`;
+// Written down after every animation frame: when, where the eye stands from the aircraft, where it looks, its lens, how far the aircraft reaches to the edge, the panel, where the hand points, and for a
+// paced view the time the picture worked out in this frame stands for (0 where there was none, null where nothing paces).
+const WATCH = `(()=>{const w=window.__eye=[],T=range.camera.position.constructor,P=range.pace;let pic=[0,0];if(P){const next=P.next.bind(P);P.next=(at)=>{const s=next(at);pic=[at,s*1000];return s}}const go=(now)=>{const c=range.camera,f=range.flight,o=c.position,p=f.position,q=c.quaternion;let edge=0;for(const x of[-5.5,5.5])for(const y of[-1.9,3.4])for(const z of[-8,8]){const v=new T(x,y,z).applyQuaternion(f.attitude).add(p).project(c);edge=Math.max(edge,Math.abs(v.x),Math.abs(v.y),v.z<1?0:9)}
+ const i=document.getElementById('intro'),s=getComputedStyle(i),a=range.input.worldAim;w.push([now,o.x-p.x,o.y-p.y,o.z-p.z,q.x,q.y,q.z,q.w,c.fov,edge,s.display==='none'?0:+s.opacity,f.velocity.length(),range.input.running?1:0,a?a.x:null,a?a.z:null,P?(pic[0]===now?pic[1]:0):null]);if(w.length<4000)requestAnimationFrame(go)};requestAnimationFrame(go);return 0})()`;
 const LATE = phone ? 100 : 60; // milliseconds
 const middle = (g, id) => g.run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]})()`);
 async function press(g, id) {
@@ -29,7 +30,7 @@ async function press(g, id) {
 }
 const photo = async (g, name) => writeFileSync(path.join(out, `${name}.jpg`), Buffer.from((await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 86 })).data, 'base64'));
 const open = (more = {}) => openGame({ phone, live: true, over, rewrite, before: "addEventListener('deviceorientation',(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true)", ...more });
-const rowsOf = async (g) => (await g.run('window.__eye')).map((r) => ({ t: r[0], at: r.slice(1, 4), turn: r.slice(4, 8), lens: r[8], edge: r[9], panel: r[10], speed: r[11], on: r[12], aim: r[13], ahead: r[14] }));
+const rowsOf = async (g) => (await g.run('window.__eye')).map((r) => ({ t: r[0], at: r.slice(1, 4), turn: r.slice(4, 8), lens: r[8], edge: r[9], panel: r[10], speed: r[11], on: r[12], aim: r[13], ahead: r[14], stands: r[15] }));
 const far = (a, b) => Math.hypot(...a.at.map((v, i) => v - b.at[i])), angle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.turn.reduce((s, v, i) => s + v * b.turn[i], 0)))) * 180 / Math.PI;
 // The part of the record from ENTER on, and what a two second move may do between two of its frames.
 function judge(name, rows) {
@@ -79,7 +80,10 @@ async function round() {
 async function again() {
   const g = await open(); try {
     await g.run(WATCH); await press(g, 'start'); await sleep(700); await g.run('range.setPaused(true)'); await sleep(500); const a = await g.run('range.camera.position.toArray()'); await sleep(700); const b = await g.run('range.camera.position.toArray()'); check('paused on its way, it stands', Math.hypot(...a.map((v, i) => v - b[i])) < 1e-6);
-    await g.run('window.__eye.length=0;range.setPaused(false)'); await sleep(500); await g.until('window.__eye.length>40', 30); await sleep(1500); const all = await rowsOf(g), on = all.filter((r, i) => !i || far(r, all[i - 1]) > 1e-9), /* a phone draws on some of its frames only, each for all the time since the last */ jumps = on.slice(1).map((r, i) => [Math.round(r.t - on[i].t), +far(r, on[i]).toFixed(2)]).filter(([ms, away]) => away > .016 * Math.min(ms, LATE + 17) + .35); check('and goes on from there', !jumps.length && far(on[0], on.at(-1)) > 2, { frames: on.length, jumps });
+    // The eye as it stood under the pause is kept, so that the first picture back is measured from it.
+    await g.run('window.__eye.splice(0,window.__eye.length-1);range.setPaused(false)'); await sleep(500); await g.until('window.__eye.length>40', 30); await sleep(1500); const all = await rowsOf(g), on = all.filter((r, i) => !i || far(r, all[i - 1]) > 1e-9);
+    // A step is held against the time its picture stands for: a paced view works one out on some animation frames only, each for all the time since the last; elsewhere every frame has one of its own.
+    const jumps = all.slice(1).map((r, i) => [Math.round(r.t - all[0].t), Math.round(r.stands ?? r.t - all[i].t), +far(r, all[i]).toFixed(2)]).filter(([, ms, away]) => away > .016 * Math.min(ms, LATE) + .35); check('and goes on from there', !jumps.length && far(on[0], on.at(-1)) > 2, { frames: on.length, jumps });
     await g.run('window.__eye.length=0;range.reset()'); await sleep(900); const now = (await rowsOf(g)).slice(2); check('a new sortie begins behind the aircraft at once', now.length > 1 && now.every((r) => far(r, on.at(-1)) < 1.5), { off: now.slice(0, 4).map((r) => +far(r, on.at(-1)).toFixed(2)) });
     await g.run('range.setPaused(true)'); await sleep(600); await press(g, 'returnMenu'); await sleep(1500); const menu = await g.run("(()=>{const i=document.getElementById('intro'),s=getComputedStyle(i);return{shown:s.display!=='none',opacity:+s.opacity,inert:i.inert,focus:document.activeElement?.id}})()"); check('the first screen comes back whole', menu.shown && menu.opacity === 1 && !menu.inert, menu);
     await g.run('window.__eye.length=0;0'); await sleep(200); await press(g, 'start'); await sleep(1500); await g.until(MOVED.replace(/&&.*/, ''), 40); judge('ENTER once more', await rowsOf(g)); check('again: no error and no missing file', !errorsOf(g).length && !g.missing.length, { errors: errorsOf(g), missing: g.missing });
