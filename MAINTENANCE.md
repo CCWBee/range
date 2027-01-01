@@ -93,7 +93,7 @@ npx wrangler deploy
 
 ## The rebuilt game: release, check, go back
 
-**Live now, since 31 December 2026, 4:39pm:** build `3ebfed3ef979`, Worker version `a91029f1-d52f-4c9a-aacd-c73cdbd7ef20`. Back to the one before: `npx wrangler rollback 437ff4b7-fe88-4665-9438-22067d9d3e6e --cwd deploy/site` (live from 1:54am that day).
+**Live now, since 1 January 2027, 4:36pm:** build `ed2f29f0165a`, Worker version `914e323e-4ac5-40d3-8df2-4bc4421aa168`. Back to the one before: `npx wrangler rollback a91029f1-d52f-4c9a-aacd-c73cdbd7ef20 --cwd deploy/site` (live from 4:39pm on 31 December 2026).
 
 **Before those, from 30 December 2026, about 5:35pm:** build `70003b7bb144` from `19dba05`, Worker version `b09b0c16-4d19-44eb-8f08-e7fe0afeb296`, with the picture held to the phone and the seconds to impact in the phone's sound card. Back: `npx wrangler rollback 66d46362-25a8-496f-a3a8-7a1c7396b39e --cwd deploy/site`. The release check passed at the address, 34 of 34, on its second run: the first asked for one file before it had spread.
 
