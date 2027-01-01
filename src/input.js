@@ -203,8 +203,9 @@ export class Input {
     window.addEventListener('keydown', (event) => {
       // Keys are the aircraft's only while it flies: on the intro and the stop screens Tab must move
       // focus and Space must press the focused control.
-      if (event.code === 'KeyF' && (event.ctrlKey || event.metaKey || event.altKey)) return;
       const flying = this.running && !this.paused && this.locked;
+      // Ctrl is the throttle in flight, so F is the aircraft's there with Ctrl held, and the browser's own search anywhere else.
+      if (!flying && event.code === 'KeyF' && (event.ctrlKey || event.metaKey || event.altKey)) return;
       if (flying && (HELD.has(event.code) || ACTIONS[event.code] || event.code === 'Tab' || event.altKey)) event.preventDefault();
       // Under a stop screen they still are, but for the buttons' own: with Ctrl held for the brakes, R is not a reload.
       else if (this.running && this.released && !this.paused && event.code !== 'Space' && (HELD.has(event.code) || ACTIONS[event.code])) event.preventDefault();

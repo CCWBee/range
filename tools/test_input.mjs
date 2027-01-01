@@ -182,6 +182,10 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   canvas.requestPointerLock = () => { asked++; document.pointerLockElement = canvas; send('pointerlockchange'); };
   document.exitPointerLock = () => { document.pointerLockElement = null; send('pointerlockchange'); };
   input.requestLock(); asked = 0;
+  // In flight Ctrl is the throttle, so a hand holding it still changes the weapon's mode and never opens the browser's search.
+  let modes = 0; input.on('mode', () => modes++);
+  assert.equal(send('keydown', { code: 'KeyF', ctrlKey: true }).defaultPrevented, true);
+  assert.equal(modes, 1, 'F changes the mode with Ctrl held');
   input.gunHeld = true;
   input.release();
   assert.equal(input.locked, false, 'the cursor is back');
@@ -194,6 +198,7 @@ const button = (text) => ({ textContent: text, setAttribute() { assert.fail('the
   assert.equal(send('keydown', { code: 'Space' }).defaultPrevented, false);
   // Ctrl is the wheel brake, so a landing hand may still hold it: R must not reach the browser as a reload.
   assert.equal(send('keydown', { code: 'KeyR', ctrlKey: true }).defaultPrevented, true);
+  assert.equal(send('keydown', { code: 'KeyF', ctrlKey: true }).defaultPrevented, false, 'the browser keeps its search under a stop screen');
   // The brake holds with nothing pressed, and an open throttle lets it go.
   const parked = { onGround: true, throttle: 0, gearPosition: 1 };
   assert.equal(input.commands(parked).brake, true);
