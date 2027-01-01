@@ -35,11 +35,11 @@ a flat beam with a few lugs and no fairing. Its shape and every dimension of it 
 
 | | Published | In the game (`BRIMSTONE` in `src/engagement.js`) |
 |---|---|---|
-| Leaving | from a rail (Wikipedia) | falls clear for 0.4 s, then lights: the brief's choice, not the real launch |
-| Motor | solid rocket, cast double base propellant (datasheet) | 165 m/s² for 1.5 s, game figures |
+| Leaving | from a rail (Wikipedia) | falls clear for 0.15 s, then lights: a game figure, not the real launch |
+| Motor | solid rocket, cast double base propellant (datasheet) | 95 m/s² for 2.6 s, game figures |
 | Speed | about 450 m/s (Wikipedia) | not set: it follows from the thrust, the drag and the aircraft's speed |
 | Range | 20 km or more from a fast jet (Wikipedia) | 8.5 km, a choice |
-| Guidance | inertial, millimetric wave radar and semi-active laser; can engage several targets at once, fire and forget (datasheet) | one press, one missile, one target; no laser |
+| Guidance | inertial, millimetric wave radar and semi-active laser; can engage several targets at once, fire and forget (datasheet) | SALVO, one press for a missile to each boxed target, or SINGLE, one press for one; no laser |
 | Warhead | tandem shaped charge (datasheet) | the damage of one bomb to what it hits, in a smaller blast |
 
 The smoke is thin and laid only while the motor burns.
@@ -48,7 +48,14 @@ The smoke is thin and laid only while the motor burns.
 
 These are working choices, open to change.
 
-- A press takes the standing target nearest to where the aircraft is going that no missile has and that it can reach. When
+- SALVO is how it fires from the start (the owner's choice); SINGLE is on the pause screen, and the choice lasts while the page is open.
+- A salvo leaves one every 0.06 s, nearest target first and farthest last, left and right racks by turns. Each goes ahead on a line of its own, 5, 10 or 15
+  degrees out to its side, and comes round over the last part of 1.1 s. A target near, or well off the aircraft's way, is gone for sooner.
+- All burn alike for a second, and then the last takes the rest of its motor at 18 hundredths of the thrust, and so burns longer. It falls behind, so that whoever
+  follows it sees the others hit ahead of it, and it reaches as far. It arrives two to three seconds after the others.
+- The circle is drawn only with a target that can be reached within 45 degrees of the nose. Boxes and the diamonds they become stand at least 20 px apart.
+- A pause, a crash or a new sortie ends a launch half made: what has not left stays on the rack.
+- In SINGLE, a press takes the standing target nearest to where the aircraft is going that no missile has and that it can reach. When
   each has one on the way, a further press sends a second to the one that needs it most.
 - A missile whose target is gone takes another that has none, once, if it can reach it.
 - The racks refill 25 s after the last has gone and a missile can fly for 45 s, so up to twelve can be in the air. The page
@@ -58,7 +65,8 @@ These are working choices, open to change.
 - No two diamonds stand on one another, and none stands inside another target's bracket. Where two targets meet in the
   picture, one diamond stays at its target (the next one's, else the one picked) and the other stands beside it in dashes,
   at the nearest free place; along the row is preferred to up or down.
-- All launches play one burst of noise, made while the sound is opened, so motors that light close together sound alike.
+- All launches play one burst of noise, made while the sound is opened, so motors that light close together sound alike. The first of a press is heard
+  whole and each after it at a third, so that six do not clip.
 - Ground round a fire has its scorch mark before any cold pit; among its like, a mark keeps its place until something
   waiting is a fifth nearer the eye, and 20 m more. A pit under a
   wreck's own mark is not laid. The phone level holds eight marks and the desktop nine.

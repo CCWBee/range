@@ -622,7 +622,7 @@ export class Touch {
     // A store's name says nothing of the kind, and HOLD takes its place.
     const bombWatch = this.offer('bomb', effects.bombs, flight, view), seekerWatch = this.offer('seeker', engagement.missiles, flight, view);
     const stated = seekerWatch && !flight.spec.rockets;
-    set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : engagement.salvo ? 'SALVO' : flight.spec.store.name);
+    set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : engagement.salvo && !flight.spec.store.torpedo ? 'SALVO' : flight.spec.store.name);
     set('seekerName', this.el.seekerName, seekerWatch && !stated ? HOLD_LEGEND : seeker.legend);
     set('seekerValue', this.el.seekerValue, seeker.value);
     // Spoken, a reloading cap says which weapon it is and that the figure is time.
@@ -737,7 +737,10 @@ export class Touch {
     const range = flight.position.distanceTo(V3(RANGE_CENTRE.x, flight.position.y, RANGE_CENTRE.z));
     if (range < RANGE_LEG_RADIUS && flight.spec.rockets) return say('Tap ROCKET over the targets.');
     // Nothing is asked for that a press would refuse, and while one is in the air the cap reads HOLD and not this name.
-    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) return say(effects.engagement?.next && !(this.watches && effects.bombs?.length) ? (effects.engagement.salvo ? 'Tap SALVO to fire at boxed targets.' : 'Tap BRIMSTONE once for each target.') : '');
+    if (range < RANGE_LEG_RADIUS && flight.bombs > 0) {
+      const e = effects.engagement, idle = !(this.watches && effects.bombs?.length);
+      return say(e?.salvo ? (idle && e.boxed?.length ? 'Tap SALVO to fire at boxed targets.' : '') : idle && e?.next ? 'Tap BRIMSTONE once for each target.' : '');
+    }
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (leg) return say(leg === 'gear' ? 'Throttle back and line up with the runway.' : 'Throttle back to descend.');
     // Following the coast described the view rather than asking for anything.

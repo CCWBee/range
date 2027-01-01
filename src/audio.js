@@ -200,13 +200,14 @@ export class Audio {
     o.stop(now + 1);
   }
 
-  missileLaunch() {
+  // `loud` is less than one for those that follow the first of a salvo, which together would clip.
+  missileLaunch(loud=1) {
     if(!this.context)return;
     const context=this.context,now=context.currentTime,duration=LAUNCH;
     const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
     source.buffer=this.launchNoise;filter.type='lowpass';filter.frequency.setValueAtTime(2800,now);
     filter.frequency.exponentialRampToValueAtTime(450,now+duration);
-    gain.gain.setValueAtTime(.6,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
+    gain.gain.setValueAtTime(.6*loud,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
     source.connect(filter).connect(gain).connect(this.master);source.start(now);
     source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
   }

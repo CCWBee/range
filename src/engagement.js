@@ -100,7 +100,25 @@ export function timeToHit(m, target) {
 // The missile for targets on the ground, as the game has it: it falls clear for `drop` seconds, burns for `burn` at `thrust` metres
 // a second squared, and coasts against `drag`. It turns at no more than `turn` metres a second squared, keeps to a height over
 // its target that falls away as it nears, up to `top`, and gives up after `life`. Game figures, not a weapon's.
-export const BRIMSTONE = Object.freeze({ drop:.4, burn:1.5, thrust:165, drag:.00013, turn:260, top:210, life:45 });
+// All of a salvo leave alike for `alike` seconds, and then the last takes what is left of its motor at `last` of the thrust and so
+// for longer: it falls behind, that whoever follows it sees the others go off ahead of it, and it reaches as far as they do.
+export const BRIMSTONE = Object.freeze({ drop:.15, burn:2.6, thrust:95, alike:1, last:.18, drag:.00013, turn:260, top:210, life:45 });
+// How it leaves: for up to `FAN` seconds it goes ahead on a line of its own, out to its side of the aircraft, and only then comes
+// round on to its target, so that several let go together are seen apart. The lines, in degrees out and up, are for the first,
+// second and third pair off the racks. A target within `NO_FAN` metres is gone for at once, and one further off after the whole
+// of `FAN`.
+const FAN=1.1,NO_FAN=900,ALL_FAN=2400,LANES=[[5,1.4],[10,2.8],[15,4.2]];
+// `velocity` is the aircraft's, `index` the place on the racks: even ones hang on the left, odd ones on the right.
+export function leaveBy(missile,velocity,target,index) {
+  const [out,up]=LANES[Math.floor(index/2)%LANES.length],side=index%2?1:-1;
+  const to=_relative.copy(target.position).sub(missile.position),flat=Math.hypot(to.x,to.z),speed=velocity.length();
+  const off=Math.acos(clamp(to.dot(velocity)/Math.max(1,to.length()*speed),-1,1));
+  // Well off the aircraft's way it has no time to spare on going ahead first.
+  missile.fan=FAN*clamp((flat-NO_FAN)/(ALL_FAN-NO_FAN),0,1)*clamp(1-(off-25*DEG)/(25*DEG),0,1);
+  const lane=(missile.lane||=V3()).copy(velocity).divideScalar(Math.max(1,speed));
+  const right=_right.crossVectors(lane,WORLD_UP).normalize();
+  lane.addScaledVector(right,side*Math.tan(out*DEG));lane.y+=Math.tan(up*DEG);lane.normalize();
+}
 // Where it can reach from: how far, how far off the way the aircraft is going, and how much room it needs to come round. A target
 // nearer than `near`, or inside the circle it would turn in, is too close.
 const REACH=8500,WIDEST=80*DEG,NEAR=420,ROOM=1150;
@@ -115,10 +133,11 @@ function meeting(m,target,out) {
   out.y+=1;return out;
 }
 
-const _way=V3(),_across=V3();
+const _way=V3(),_across=V3(),_line=V3();
 // One step of its flight towards a point. Its lift carries its weight once the motor is lit, so only climbing slows it.
 export function brimstoneStep(m,point,dt) {
-  m.age+=dt;m.burning=m.age>=BRIMSTONE.drop&&m.age<BRIMSTONE.drop+BRIMSTONE.burn;
+  const {drop,burn,alike}=BRIMSTONE,share=m.push??1;
+  m.age+=dt;m.burning=m.age>=drop&&m.age<alike+(drop+burn-alike)/share;
   if(m.age<BRIMSTONE.drop)m.velocity.y-=9.81*dt;
   else {
     const speed=Math.max(1,m.velocity.length()),forward=_way.copy(m.velocity).divideScalar(speed);
@@ -127,13 +146,21 @@ export function brimstoneStep(m,point,dt) {
     let slope=to.y/far;const under=point.y+Math.min(BRIMSTONE.top,Math.max(0,far-300)*.32)-m.position.y;
     if(under>0&&far>300)slope=Math.max(slope,Math.min(.42,under/450));
     // Over ground that rises ahead it goes up in time.
+    let least=-Infinity;
     if(far>500&&m.position.y<MAX_GROUND+45)for(const on of [120,320]) {
-      const floor=groundHeight(m.position.x+to.x/far*on,m.position.z+to.z/far*on)+35;slope=Math.max(slope,(floor-m.position.y)/on);
+      const floor=groundHeight(m.position.x+to.x/far*on,m.position.z+to.z/far*on)+35;least=Math.max(least,(floor-m.position.y)/on);
     }
+    slope=Math.max(slope,least);
     to.y=slope*far;to.normalize();
+    // Still going out on its own line, and coming round over the last part of that time.
+    const lit=m.age-BRIMSTONE.drop;
+    if(m.fan>lit) {
+      const line=_line.copy(m.lane);line.y=Math.max(line.y,least);
+      to.lerp(line.normalize(),1-THREE.MathUtils.smoothstep(lit,m.fan*.65,m.fan)).normalize();
+    }
     const steer=to.addScaledVector(forward,-to.dot(forward)),demand=steer.length();
     if(demand>0)steer.multiplyScalar(Math.min(BRIMSTONE.turn*clamp(speed*speed/62500,.15,1),demand*speed*4)/demand);
-    const pace=Math.max(60,speed+((m.burning?BRIMSTONE.thrust:0)-speed*speed*BRIMSTONE.drag-9.81*forward.y)*dt);
+    const pace=Math.max(60,speed+((m.burning?BRIMSTONE.thrust*(m.age>alike?share:1):0)-speed*speed*BRIMSTONE.drag-9.81*forward.y)*dt);
     m.velocity.addScaledVector(steer,dt).normalize();
     // Ease into the last part of the arcade animation. A fast pass can otherwise
     // carry the model past its marker and make it loop back across the camera.
@@ -152,6 +179,8 @@ export class Engagement {
     // `next` is the target the next press takes, `refused` why there is none, and `chosen` the one picked with the key.
     this.next=null;this.refused='';this.chosen=null;this.sought=0;
     this.seeker={enabled:false,warm:0,dwell:0,target:null,locked:false,direction:V3(0,0,-1)};
+    // One press for every boxed target, which is how Brimstone fires unless SINGLE is chosen. The choice outlives a sortie.
+    this.salvo=true;
     this.notice='';this.noticeTime=0;
     for(const route of TRAFFIC) if(library.has(route.asset)) {
       const mesh=library.asset(route.asset);scene.add(mesh);
@@ -198,7 +227,7 @@ export class Engagement {
   }
 
   // Each missile keeps the target it was sent at, wherever that drives.
-  taken(target){return this.effects.bombs.some(b=>b.target===target&&!target.destroyed);}
+  taken(target){return !target.destroyed&&(this.effects.bombs.some(b=>b.target===target)||!!this.effects.leaving?.some(b=>b.target===target));}
   // Why something at `position`, going at `velocity`, cannot reach a target, or nothing when it can.
   outOf(target,position,velocity){
     const to=_relative.copy(target.position).sub(position),far=to.length();
@@ -401,7 +430,7 @@ export class Engagement {
   reset(){
     this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets?.();
     this.reloadTime=0;
-    this.boxed=[];this.salvo=false;
+    this.boxed=[];
     this.remaining=2;this.selected=this.chosen=null;this.elapsed=0;this.next=null;this.refused='';this.sought=0;
     Object.assign(this.seeker,{enabled:false,warm:0,dwell:0,target:null,locked:false,status:''});
     for(const m of this.missiles)this.scene.remove(m.mesh);this.missiles.length=0;

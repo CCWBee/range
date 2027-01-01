@@ -117,6 +117,8 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   const aircraft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseRocket: () => new THREE.Vector3(), releaseStore(i) { released.push(i); return new THREE.Vector3(); } };
   const engagement = new Engagement(library, scene, fx, aircraft, null);
   fx.engagement = engagement;
+  // One store a press.
+  engagement.salvo = false;
   const inAir = (name) => { const f = made(name); f.onGround = f.grounded = false; f.crashed = false; f.position.set(0, 800, 0); f.velocity.set(0, 0, -150); return f; };
 
   // Guns: the barrels, the rounds spent and the muzzle speed come from the table.

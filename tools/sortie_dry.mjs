@@ -15,6 +15,8 @@ export async function dryCockpit(snapshot, { phone = false, trace = false, wait 
   const effects = new Effects(library, scene, new THREE.PlaneGeometry(1, 1), null), flight = new Flight(), store = () => flight.position.clone().add(V3(0, -1, 0)); flight.reset();
   const aircraft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseMissile: store, releaseRocket: store, releaseStore: store }, engagement = new Engagement(library, scene, effects, aircraft, null), instructor = new Instructor(), sim = new Sim();
   const chase = new ChaseCamera(16 / 9), camera = chase.camera, watch = new MunitionCamera((x, z) => Math.max(-82.6, groundHeight(x, z)), () => [...engagement.airTargets, ...effects.targets]); engagement.touch = phone; engagement.oneButton = () => phone;
+  // The pilot sends one missile at one target it names, so it flies with the single press.
+  engagement.salvo = false;
   const hands = { aim: V3(0, 0, -1), lever: 0, brake: false, gun: false, view: false }, aim = { active: true, direction: V3(0, 0, -1) }, world = { flight, effects, engagement, followingMunition: null }; const kept = {}; let next = { ...hands }, clock = 0, said = 0;
   const run = (frames) => {
     for (let i = 0; i < frames; i++) {

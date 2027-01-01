@@ -1,5 +1,7 @@
 // One press, one missile, one target, and the next press takes the next target: from each way of flying, low and high, straight and
 // turning, and with the targets standing or driving.
+// Then a salvo, one press for every boxed target: how it leaves, what is seen of it from behind the aircraft and from behind its
+// last missile, and that nothing is left owed.
 //   node tools/test_strike.mjs [folder]   a folder with an earlier src, physics.js and vendor, which should fail
 //   --trace   where every missile of the passes came down
 import assert from 'node:assert/strict';
@@ -9,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 const args = process.argv.slice(2), trace = args.includes('--trace'); if (trace) args.splice(args.indexOf('--trace'), 1);
 const from = args[0] ? pathToFileURL(resolve(args[0]) + '/') : new URL('..', import.meta.url), load = (path) => import(new URL(path, from).href);
 globalThis.window ||= Object.assign(new EventTarget(), { innerWidth: 1920, innerHeight: 1080 }); globalThis.document ||= new EventTarget();
-const THREE = await load('vendor/three.module.js'), { Effects } = await load('src/effects.js'), { Engagement } = await load('src/engagement.js'), { Flight, groundHeight, bombStep } = await load('physics.js'), { STEP } = await load('src/sim.js'), { releaseBomb = (e, effects, flight, craft) => effects.dropBomb(flight, craft) } = await load('src/touch.js');
+const THREE = await load('vendor/three.module.js'), { Effects } = await load('src/effects.js'), { Engagement, BRIMSTONE } = await load('src/engagement.js'), { Flight, groundHeight, bombStep } = await load('physics.js'), { STEP } = await load('src/sim.js'), { ChaseCamera, MunitionCamera } = await load('src/camera.js'), { releaseBomb = (e, effects, flight, craft) => effects.dropBomb(flight, craft) } = await load('src/touch.js');
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), DEG = Math.PI / 180, round = (v, d = 1) => +v.toFixed(d);
 let failed = 0; const check = (name, run) => { try { const said = run(); console.log('PASS', name, said === undefined ? '' : JSON.stringify(said)); } catch (error) { failed++; console.log('FAIL', name, String(error.message).split('\n')[0]); } };
 
@@ -18,6 +20,8 @@ function world({ at, towards, height, speed = 190, turn = 0, climb = 0, ship = t
   const scene = new THREE.Scene(), library = { has: (n) => ship || n !== 'practice_ship', asset: () => new THREE.Group() }, effects = new Effects(library, scene, new THREE.PlaneGeometry(1, 1), null);
   const flight = new Flight(), away = towards.clone().setY(0).normalize(), store = () => flight.position.clone().addScaledVector(flight.basis().up, -.7), rate = turn * DEG, bank = Math.atan(speed * rate / 9.81);
   const craft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseStore: store }, engagement = new Engagement(library, scene, effects, craft, null);
+  // One press, one missile, until a check asks for the salvo.
+  engagement.salvo = false;
   flight.reset(); flight.onGround = flight.grounded = false; flight.airborneTime = 60; flight.gear = false; flight.crashed = false;
   const w = { effects, engagement, flight, craft, aim: { direction: away.clone(), active: true }, time: 0, landed: [], sent: [] };
   w.fly = (path) => {
@@ -70,34 +74,104 @@ check('the first that is sent goes where the aircraft is going, whether the targ
   }
   return n;
 });
-check('salvo spends only displayed boxes, even if a target disappears before the press', () => {
+check('a salvo is how it fires from the start, and the choice outlives a sortie', () => {
+  const scene = new THREE.Scene(), library = { has: () => true, asset: () => new THREE.Group() }, effects = new Effects(library, scene, new THREE.PlaneGeometry(1, 1), null), e = new Engagement(library, scene, effects, {}, null);
+  assert(e.salvo, 'SALVO from the start'); e.salvo = false; e.reset(); assert(!e.salvo, 'SINGLE is kept'); e.salvo = true; e.reset(); assert(e.salvo);
+});
+// Every target it could box, and the racks as they hang: even places on the left, odd ones on the right.
+const salvo = (w) => { w.engagement.salvo = true; w.engagement.boxed.length = 0; w.engagement.boxed.push(...w.effects.targets.filter((t) => !t.destroyed && t.position.x < 0 && !w.engagement.outOf(t, w.flight.position, w.flight.velocity))); return w.engagement.boxed.length; };
+const racks = (w) => { w.craft.releaseStore = (i) => V3(i % 2 ? 2.4 : -2.4, -.9, .75).applyQuaternion(w.flight.attitude).add(w.flight.position); return w; };
+const LOOKS = [['level at 400 m', 2300, 400, 0], ['level at 1400 m', 4500, 1400, 0], ['in a shallow dive', 3000, 900, -10]];
+const press = (w) => w.effects.dropBomb(w.flight, w.craft), out = (w) => w.effects.bombs.length + (w.effects.leaving?.length || 0);
+check('a salvo spends only what is boxed, and never one twice', () => {
   const w = pass(NORTH, 3000, 500), { flight, effects, engagement: e } = w;
-  w.step(.1);
-  const drop = () => effects.dropBomb(flight, w.craft);
-  assert(!e.salvo);
-  e.salvo = true;
-  assert(!drop() && flight.bombs === 6);
-  const [a,b,c] = effects.targets;
-  e.boxed.push(a,b,b,c);
-  b.destroyed = true;
-  assert(drop());
-  assert.deepEqual(effects.bombs.map(m=>m.target.name),[a.name,c.name]);
-  assert.equal(effects.lastMunition.target,c);
-  let sounds = 0;
-  effects.audio = { missileLaunch(){ sounds++; } };
-  w.step(.6);
-  assert.equal(sounds,1);
-  assert(effects.bombs.every(m=>m.burning));
-  assert.equal(flight.bombs,4);
-  assert(!drop(), 'an immediate repeat cannot reuse the boxes');
-  e.boxed.push(a,c);
-  assert(!drop(), 'no second shot at an occupied target');
-  flight.bombs=1;
-  e.boxed.push(...effects.targets.slice(3));
-  assert(drop() && flight.bombs===0 && effects.bombs.length===3);
-  assert(!drop() && e.notice==='BRIMSTONE RELOADING');
-  e.reset();
-  assert(!e.salvo && !e.boxed.length);
+  w.step(.1); e.salvo = true;
+  assert(!press(w) && flight.bombs === 6, 'nothing boxed, nothing spent'); assert.match(e.notice, /NO BOXED/);
+  const [a, b, c] = effects.targets;
+  e.boxed.push(a, b, b, c); b.destroyed = true;
+  assert(press(w)); w.step(.6);
+  assert.deepEqual(effects.bombs.map((m) => m.target.name).sort(), [a.name, c.name].sort()); assert.equal(flight.bombs, 4);
+  assert(!press(w), 'an immediate repeat cannot reuse the boxes');
+  e.boxed.push(a, c); assert(!press(w), 'no second shot at an occupied target');
+  flight.bombs = 1; e.boxed.push(...effects.targets.slice(3)); assert(press(w) && flight.bombs === 0 && effects.bombs.length === 3);
+  e.boxed.push(effects.targets[4]); assert(!press(w)); assert.match(e.notice, /RELOADING/);
+  e.reset(); assert(!e.boxed.length);
+});
+check('they leave one after another, from one side and then the other, the farthest last, and every one hits', () => {
+  const said = [];
+  for (const [what, back, height, climb] of LOOKS) {
+    const w = racks(pass(NORTH, back, height, { climb })), { flight, effects } = w; w.step(.1); const n = salvo(w); assert(n >= 5, `${n} boxed ${what}`);
+    const far = [...w.engagement.boxed].sort((p, q) => q.position.distanceTo(flight.position) - p.position.distanceTo(flight.position))[0];
+    let sounds = []; effects.audio = new Proxy({ missileLaunch: (loud) => sounds.push(loud ?? 1) }, { get: (own, name) => own[name] || (() => {}) });
+    const left = [], seen = new Set(), start = w.time; assert(press(w)); const followed = effects.lastMunition; assert.equal(followed.target, far, `the one to follow is for the farthest ${what}`);
+    const note = () => { for (const b of effects.bombs) if (!seen.has(b)) { seen.add(b); left.push({ b, at: w.time - start, side: Math.sign(b.position.clone().sub(flight.position).applyQuaternion(flight.attitude.clone().invert()).x) }); } };
+    for (note(); w.time - start < .7; ) { w.step(STEP); note(); }
+    assert.equal(left.length, n, `${left.length} of ${n} away ${what}`); assert.equal(left.at(-1).b, followed, 'and it leaves last'); assert.equal(effects.lastMunition, followed);
+    for (let i = 1; i < left.length; i++) { assert(left[i].at > left[i - 1].at + .02, `two together ${what}`); assert.equal(left[i].side, -left[i - 1].side, `the same side twice ${what}`); }
+    assert(left.at(-1).at <= .55, `the last leaves after ${round(left.at(-1).at, 2)} s`);
+    assert(sounds.length === n && sounds[0] === 1 && sounds.slice(1).every((v) => v < .5), `heard as ${sounds}`);
+    const targets = left.map((l) => l.b.target); w.finish(); assert(targets.every((t) => t.destroyed), `${targets.filter((t) => !t.destroyed).length} of ${n} missed ${what}`); said.push(n);
+  }
+  return said;
+});
+check('over the whole of the reach every missile of a salvo reaches its target', () => {
+  let asked = 0, sent = 0, hit = 0; const missed = [];
+  for (const height of [90, 300, 1100, 2200]) for (const back of [1500, 3000, 5000]) for (const turn of [0, 5, -5]) for (const off of [0, 30]) {
+    const w = racks(pass(NORTH, back, height, { turn })); w.fly(NORTH.clone().applyAxisAngle(UP, off * DEG)); w.step(.3); w.effects.convoy?.movers.forEach((m) => { m.time += height / 20; });
+    const n = salvo(w); if (!n) continue; asked += n; if (!press(w)) continue; w.step(.7); const bombs = [...w.effects.bombs]; sent += bombs.length; const targets = bombs.map((b) => b.target); w.finish();
+    for (const [i, t] of targets.entries()) if (t.destroyed) hit++; else missed.push(`${height} m up, ${back} m, turning ${turn}, ${off} off: ${t.name} ${bombs[i].strike ? round(bombs[i].strike.position.distanceTo(t.position)) : '?'} m`);
+  }
+  assert(sent === asked && sent > 300, `${sent} of ${asked} sent`); assert(hit === sent, `${sent - hit} of ${sent} missed: ${missed.slice(0, 4).join('; ')}`); return { sent, hit };
+});
+// What of the aircraft a missile may not pass through: the body, the wing and the fin, as boxes in its own frame.
+const AIRFRAME = [[-.9, .9, -.9, 1, -8, 8], [-5.5, 5.5, -.25, .15, 0, 4], [-.2, .2, 0, 3, 3, 7]], SHAPE = [[0, 0, -8], [-5.5, 0, 3], [5.5, 0, 3], [0, 3, 6], [0, -.6, 7]];
+check('in the usual view every missile is seen at once, lit, ahead and clear of the others, and none passes through the aircraft', () => {
+  const said = [];
+  for (const six of [false, true]) for (const [what, back, height, climb] of LOOKS) for (const [wide, tall] of [[844, 390], [667, 375], [1600, 900]]) {
+    const w = racks(pass(NORTH, back, height, { climb })), { flight, effects } = w, chase = new ChaseCamera(wide / tall), { camera } = chase; chase.update(1 / 60, flight, w.aim, true, true); w.step(.1);
+    // The sixth vehicle, which stands far off, is brought among the others: all six racks then empty.
+    if (six) { const t = effects.targets[5]; effects.convoy.movers = effects.convoy.movers.filter((m) => m.target !== t); t.position.set(-900, effects.targets[0].position.y, -4250); }
+    const n = salvo(w); assert(!six || n === 6, `${n} boxed of six`); assert(press(w)); let best = null, clear = Infinity; const start = w.time;
+    const project = (p) => { const q = p.clone().project(camera); return q.z > -1 && q.z < 1 ? [(q.x * .5 + .5) * wide, (.5 - q.y * .5) * tall] : null; };
+    for (let frame = 1; frame <= 60; frame++) {
+      // The aircraft gathering speed, as it does with its reheat lit, which is the harder case for getting ahead of it.
+      flight.velocity.addScaledVector(flight.basis().forward, 7 * 2 * STEP);
+      w.step(2 * STEP); chase.update(2 * STEP, flight, w.aim, true); camera.updateMatrixWorld(true);
+      const jet = SHAPE.map((p) => project(V3(...p).applyQuaternion(flight.attitude).add(flight.position))).filter(Boolean), xs = jet.map((p) => p[0]), ys = jet.map((p) => p[1]);
+      const seen = effects.bombs.filter((b) => {
+        const local = b.position.clone().sub(flight.position).applyQuaternion(flight.attitude.clone().invert());
+        for (const [x0, x1, y0, y1, z0, z1] of AIRFRAME) clear = Math.min(clear, Math.hypot(Math.max(0, x0 - local.x, local.x - x1), Math.max(0, y0 - local.y, local.y - y1), Math.max(0, z0 - local.z, local.z - z1)));
+        return b.burning && local.z < -4 && project(b.position);
+      }).map((b) => project(b.position)).filter(([x, y]) => x > 4 && x < wide - 4 && y > 4 && y < tall - 4 && !(x > Math.min(...xs) && x < Math.max(...xs) && y > Math.min(...ys) && y < Math.max(...ys)));
+      let apart = Infinity; for (let i = 0; i < seen.length; i++) for (let j = 0; j < i; j++) apart = Math.min(apart, Math.hypot(seen[i][0] - seen[j][0], seen[i][1] - seen[j][1]));
+      if (!best || seen.length > best.seen || seen.length === best.seen && apart > best.apart) best = { seen: seen.length, apart, at: w.time - start };
+    }
+    assert(clear > .3, `one passes ${round(clear, 2)} m from the aircraft ${what}`);
+    assert(best.seen === n && best.apart >= wide * .022, `${what} at ${wide}x${tall}: ${best.seen} of ${n} seen at once, ${Math.round(best.apart)} px apart`); if (wide === 844) said.push(`${best.seen} ${Math.round(best.apart)}px at ${round(best.at)}s`);
+  }
+  return said;
+});
+check('whoever holds on the last sees the others go off ahead of it', () => {
+  const said = [];
+  for (const [what, back, height, climb] of [...LOOKS, ['low', 2600, 120, 0], ['high', 5000, 2200, 0], ['close', 1600, 500, 0]]) for (const [wide, tall] of [[844, 390], [667, 375]]) {
+    const w = racks(pass(NORTH, back, height, { climb })), { effects } = w; w.step(.1); const n = salvo(w); assert(press(w)); const followed = effects.lastMunition;
+    const camera = new THREE.PerspectiveCamera(52, wide / tall, .5, 40000), view = new MunitionCamera((x, z) => Math.max(0, groundHeight(x, z)), () => effects.targets), done = new Set(); let others = 0, seen = 0;
+    for (let k = 0; k < 60 / STEP && out(w); k++) {
+      const flying = [...effects.bombs]; w.step(STEP); const on = view.update(camera, followed, true, STEP);
+      for (const b of flying) if (b.strike && !done.has(b)) { done.add(b); if (b === followed) continue; others++; camera.updateMatrixWorld(true); const p = b.strike.position.clone().add(V3(0, 3, 0)).project(camera), on_ = followed.strike ? 0 : 1; if (on && on_ && p.z < 1 && Math.abs(p.x) < .95 && Math.abs(p.y) < .9) seen++; }
+    }
+    assert(others === n - 1 && seen === others, `${seen} of ${n - 1} others seen ${what} at ${wide}x${tall}`); if (wide === 844) said.push(seen);
+  }
+  return said;
+});
+check('a target that goes before its missile has left keeps it on the rack, and nothing is left owed by a second press, a pause, a crash or a new sortie', () => {
+  const begin = () => { const w = racks(pass(NORTH, 3000, 500)); w.step(.1); const n = salvo(w); assert(press(w)); assert(w.effects.leaving?.length, 'all are away at the press: nothing waits its turn'); return { w, n }; };
+  { const { w, n } = begin(), { flight, effects, engagement: e } = w; const followed = effects.lastMunition, gone = effects.leaving[0].target; gone.destroyed = true; w.step(.7); assert.equal(flight.bombs, 6 - (n - 1), 'it stays on the rack'); assert(effects.bombs.every((b) => b.target !== gone)); assert.equal(effects.lastMunition, followed); }
+  { const { w } = begin(), { effects } = w, last = effects.leaving.at(-1), before = effects.lastMunition; assert.equal(before, last); last.target.destroyed = true; w.step(.7); assert(last.cancelled && effects.lastMunition !== last && effects.bombs.includes(effects.lastMunition), 'the one to follow is one that flies'); }
+  { const { w, n } = begin(), { flight, effects, engagement: e } = w; const had = effects.leaving.length; salvo(w); assert.equal(press(w), false); assert.equal(effects.leaving.length, had); w.step(.7); assert.equal(flight.bombs, 6 - n); assert.equal(new Set(effects.bombs.map((b) => b.target)).size, effects.bombs.length, 'one each'); }
+  { const { w } = begin(), { flight, effects } = w; const followed = effects.lastMunition; effects.holdFire(); assert(followed.cancelled); w.step(1); assert.equal(flight.bombs, 5, 'a pause ends the launch'); assert.equal(effects.bombs.length, 1); assert.equal(effects.lastMunition, effects.bombs[0]); assert(!w.engagement.taken(followed.target), 'and what was not sent is free'); }
+  { const { w } = begin(), { flight, effects } = w; flight.crashed = true; effects.step(STEP, flight); assert.equal(effects.leaving.length, 0); assert.equal(flight.bombs, 5); }
+  { const { w } = begin(), { effects } = w; effects.reset(); assert(!effects.leaving.length && !effects.bombs.length && !effects.lastMunition); }
 });
 check('with nothing it can reach the press spends nothing and says why', () => {
   const said = {};
@@ -135,7 +209,7 @@ check('it is there sooner than a bomb and later than the missile for aircraft', 
 check('it drops clear with its motor out, climbs a little from low down, and comes down on its target', () => {
   const w = pass(NORTH, 3000, 90); w.step(.3); WAYS.keys.ready(w); assert(WAYS.keys.drop(w)); const b = w.effects.lastMunition, seen = []; let clear = null;
   for (let n = 0; n < 2400 && !b.strike; n++) { w.step(STEP); if (clear === null && b.burning) clear = w.flight.position.y - b.position.y; seen.push({ y: b.position.y, down: b.velocity.y / b.velocity.length(), burning: !!b.burning, age: b.age }); }
-  const top = Math.max(...seen.map((s) => s.y)), burnt = seen.filter((s) => s.burning); assert(clear > 2.5, `${round(clear ?? 0)} m under when it lights`); assert(burnt[0].age > .2 && burnt.at(-1).age < 4 && burnt.length > 60, 'it burns for a while and goes out');
+  const top = Math.max(...seen.map((s) => s.y)), burnt = seen.filter((s) => s.burning); assert(clear > 1.2, `${round(clear ?? 0)} m under when it lights`); assert(burnt[0].age > .1 && burnt.at(-1).age < 4 && burnt.length > 60, 'it burns for a while and goes out');
   assert(top > 120 && top < 420, `it goes up to ${round(top)} m`); assert(seen.at(-4).down < -.2, `it comes down at ${round(Math.asin(seen.at(-4).down) / DEG)} degrees`); return { under: round(clear), top: round(top), lands: round(Math.asin(seen.at(-4).down) / DEG), burns: round(burnt.at(-1).age - burnt[0].age) };
 });
 check('what is marked is what the press takes, and the mark is on another before the next press', () => {
@@ -173,8 +247,9 @@ check('its target gone, it takes another that has none, once, and else goes on t
   const v = pass(NORTH, 3000, 700); v.step(.3); assert(WAYS.keys.drop(v)); const m = v.effects.lastMunition; v.step(2); v.effects.damage(m.target, 99, m.target.position); v.step(.1); const last = m.target, place = last.position.clone(); v.effects.damage(last, 99, last.position); v.step(.1); assert.equal(m.target, last, 'once only'); v.finish(); assert(m.strike.position.distanceTo(place) < 8, `${round(m.strike.position.distanceTo(place))} m from where it stood`);
   assert(v.effects.targets.filter((o) => o.destroyed).length === 2, 'and nothing else is lost');
 });
-check('what is said to be in reach is hit, over the whole of the reach', () => {
+check('what is said to be in reach is hit, over the whole of the reach, by a single one and by the last of a salvo', () => {
   let asked = 0, sent = 0, hit = 0; const missed = [];
+  for (const push of [1, BRIMSTONE?.last ?? 1])
   for (const height of [60, 150, 500, 1500, 3000, 5000]) for (const climb of [-25, 0, 20]) for (const speed of [90, 170, 300]) for (const off of [0, 25, 50, 75]) for (const back of [500, 900, 1400, 2200, 4000, 7000]) {
     if (climb < 0 && height < 500) continue; asked++;
     const w = world({ at: V3(), towards: NORTH, height, speed, climb }), t = w.effects.targets[asked % 6]; for (const o of w.effects.targets) if (o !== t) o.destroyed = true;
@@ -182,7 +257,7 @@ check('what is said to be in reach is hit, over the whole of the reach', () => {
     // Height above the ground under the aircraft. The target can be on lower ground across the island.
     start.y = height + groundHeight(start.x, start.z);
     w.fly(go.clone().applyAxisAngle(UP, off * DEG * (asked % 2 ? 1 : -1))); w.step(.02);
-    if (!WAYS.keys.drop(w)) continue; sent++; w.finish(); if (t.destroyed) hit++; else missed.push(`${height} m up, ${climb} degrees, ${speed} m/s, ${off} off, ${back} m`);
+    if (!WAYS.keys.drop(w)) continue; sent++; w.effects.lastMunition.push = push; w.finish(); if (t.destroyed) hit++; else missed.push(`${height} m up, ${climb} degrees, ${speed} m/s, ${off} off, ${back} m`);
   }
   assert(sent > asked * .55, `${sent} of ${asked} in reach`); assert(hit === sent, `${sent - hit} of ${sent} missed: ${missed.slice(0, 4).join('; ')}`); return { asked, sent, hit };
 });

@@ -74,6 +74,8 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
   };
 
   await picture('menu'); if (phone) await send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 0, gamma: -50 });
+  // The pilot sends one missile at one target it names, so it flies with the single press.
+  await run('range.engagement.salvo=false;1');
   await press('start'); await until('range.input.running', 'ENTER does not start'); await take(); await cockpit.look(); if (phone) check('the tilt is read', await until('range.touch.sensors', 'no tilt arrives', 10));
   else { // The mouse is the whole of the steering, so it is tried before anything is flown on it: across, and past the edge of the window.
     const a = await run('__hand([0,0,-1])'); await move(mouse.x + 50, mouse.y); await sleep(200); const b = await run('__hand([0,0,-1])'); await move(size.width + 300, mouse.y); await sleep(200); const c = await run('__hand([0,0,-1])'); check('the mouse moves the aim', Math.abs(b[0] - a[0]) > 20, { a, b, c });

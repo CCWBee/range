@@ -109,7 +109,7 @@ const pad = new PadLink({ input, touch, audio, hud, flight, instructor, game: {
   running: () => running, touring: () => !!tour, lost: () => contextLost,
   seeker: () => { if (armed()) flight.spec.rockets ? engagement.launchRocket(flight) : seekerPress(engagement, flight); },
   bomb: () => { if (armed()) effects.dropBomb(flight, aircraft); },
-  salvo: () => engagement.salvo,
+  salvo: () => salvoFire(),
   endTour: () => endTour(), tourGo: (way) => tourGo(way), tourLook: (right, up, dt) => tour?.look.lean(right, up, dt), repaint: () => setPauseUi(true),
 } });
 
@@ -229,6 +229,9 @@ function launch() {
 }
 
 let told = false;
+// Whether the next press of the weapon's control sends one to every boxed target, and what the controls sheet then says of it.
+const salvoFire = () => engagement.salvo && !flight.spec.store.torpedo;
+const bombHelp = () => (salvoFire() ? 'Fire at boxed targets' : flight.spec.help.bomb);
 function reset() {
   endTour(); if (running) intro(false);
   told = false;
@@ -238,7 +241,7 @@ function reset() {
   instructor.stallLatched = false;
   effects.reset();
   engagement.reset();
-  $('bombHelp').textContent = flight.spec.help.bomb;
+  $('bombHelp').textContent = bombHelp();
   aircraft.resetStores();
   input.letGo();
   input.centreCursor();
@@ -258,7 +261,7 @@ function reset() {
 }
 
 function setPauseUi(paused) {
-  if (paused) rumble.stop();   // now: a hidden page draws no further frame
+  if (paused) { rumble.stop(); effects.holdFire(); }   // now: a hidden page draws no further frame, and a launch half made ends
   if (!paused) endTour();
   staged = false;
   view.changed();
@@ -360,7 +363,7 @@ const STOP_ACTIONS = {
   salvoMode: () => {
     engagement.salvo = !engagement.salvo;
     engagement.boxed.length = 0;
-    $('bombHelp').textContent = engagement.salvo ? 'Fire at boxed targets' : flight.spec.help.bomb;
+    $('bombHelp').textContent = bombHelp();
     setPauseUi(true);
     $('salvoMode')?.focus();
   },
@@ -643,7 +646,8 @@ function drawFrame(dt, stepSim, aim, rest) {
   chase.update(stepSim || !(input.paused || contextLost) ? dt : 0, flight, aim, running, false, input);
   // The weapon's view, and after a hit the target's, on the simulation's time. A crash gives the view back to the wreck.
   const heldCap = weaponCap.update(dt) && !input.paused;
-  munitionCamera.update(camera, heldCap ? weaponCap.weapon : effects.lastMunition,
+  // One that stayed on the rack after all is not waited for.
+  munitionCamera.update(camera, heldCap && !weaponCap.weapon.cancelled ? weaponCap.weapon : effects.lastMunition,
     input.keys.has('KeyU') || input.watchHeld || heldCap, stepSim ? dt : 0, input.devCamera || !!flight.crashed, input.paused || contextLost);
   // The view has come back with the key still down: the mouse flies the aircraft again.
   input.weaponViewOver = munitionCamera.over;

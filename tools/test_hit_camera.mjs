@@ -31,6 +31,8 @@ function world(hz = 60) {
   const at = () => flight.position.clone();
   const aircraft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseMissile: at, releaseRocket: at, releaseStore: at };
   const engagement = new Engagement(library, scene, effects, aircraft, null);
+  // One missile a press.
+  engagement.salvo = false;
   const [mig, bear, hind] = engagement.airTargets;
   const w = { scene, effects, engagement, flight, mig, bear, hind, pad: effects.targets.find((t) => !t.ship), ship: effects.targets.find((t) => t.ship),
     camera: new THREE.PerspectiveCamera(54, 16 / 9, .8, 65000), view: null, sim: new Sim(), hz, held: true, weapon: null };
@@ -241,7 +243,7 @@ check('a hit that does not destroy holds on the target as it flies on', () => {
 });
 
 check('a weapon that hits nothing holds for a second where it went off', () => {
-  const w = world(), b = bombAt(w, w.pad, V3(900, 0, 0)); b.position.y = surface(b.position.x + 60, b.position.z) + 145;
+  const w = world(), b = bombAt(w, w.pad, V3(900, 0, 0)); b.position.y = surface(b.position.x + 60, b.position.z) + 145; b.age = 3; // its motor out
   strikeWith(w); assert(w.on, 'the view is kept');
   const at = b.position.clone(), eye = w.camera.position.clone(); let seconds = 1 / 60;
   while (w.frame()) { seconds += 1 / 60; assert(w.camera.position.distanceTo(eye) < 25, 'it stops short of it'); assert(offCentre(w, at) < .3); }

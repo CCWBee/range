@@ -48,6 +48,8 @@ class Stub {
     this.children = (html.match(/<(path|text)/g) || []).map((m) => new Stub(`${this.id}/${m.slice(1)}${n++}`));
   }
   appendChild(child) { this.children.push(child); return child; }
+  get firstElementChild() { return this.first ||= new Stub(`${this.id}/first`); }
+  cloneNode() { const copy = new Stub(`${this.id}/copy`); copy.attrs = new Map(this.attrs); return copy; }
   querySelector(sel) { return (this.q ||= {})[sel] ||= new Stub(`${this.id} ${sel}`); }
   getBoundingClientRect() { return { bottom: 0 }; }
 }
@@ -502,6 +504,48 @@ try {
     Object.assign(flight, { crashed: true }); look(bomb); assert.deepEqual(shown(), [], 'a wreck has the view'); flight.crashed = false;
   } finally { delete document.body.dataset.watch; delete effects.lastMunition; }
   });
+  // A salvo's marks and its one notice, on a HUD of their own.
+  const salvoing = (run) => {
+    const own = new Hud(), far = (name, x, y) => ({ kind: 'ground', name, hp: 8, maxHp: 8, destroyed: false, position: flight.position.clone().add(V3(x, y, -3000)) });
+    // Six close together ahead of the nose and a little under it, as the range's vehicles are from some way off.
+    const six = [[-90, -150], [-55, -160], [-20, -150], [15, -165], [50, -150], [85, -160]].map(([x, y], i) => far(`TARGET ${i + 1}`, x, y));
+    const jet = engagement.aircraft, air = airTargets.map((t) => t.destroyed), held = new Set(); own.reset();
+    engagement.aircraft = null; effects.targets = six; airTargets.forEach((t) => { t.destroyed = true; }); flight.bombs = 6;
+    Object.assign(engagement, { salvo: true, boxed: [], taken: (t) => held.has(t), outOf: (t) => (t.position.z > flight.position.z ? 'NO TARGET AHEAD' : '') });
+    const look = () => { own.printedSize = ''; for (const t of six) t._sightAt = undefined; own.updateMarkers(flight, camera, input, effects, false); own.updateEngagement(flight, camera, input, engagement, false, null); };
+    const ring = () => document.getElementById('salvoRing').getAttribute('visibility') === 'visible', at = (e) => /\(([-\d.]+),([-\d.]+)\)/.exec(e.getAttribute('transform')).slice(1).map(Number);
+    // Where each box is drawn, whether it is part of its target's mark or an element of its own.
+    const boxes = () => { const parts = six.map((t) => own.targetMarks.get(t)).filter((g) => g?.children[5]?.getAttribute('visibility') === 'inherit');
+      return (parts.length ? parts : document.getElementById('markers').children.filter((c) => c.getAttribute('class') === 'salvo-box' && c.getAttribute('visibility') === 'visible')).map(at); };
+    try { run({ own, six, held, look, ring, boxes, at }); }
+    finally { engagement.aircraft = jet; effects.targets = []; airTargets.forEach((t, i) => { t.destroyed = air[i]; }); flight.bombs = 0; flight.airframe = 'typhoon'; document.getElementById('salvoRing').setAttribute('visibility', 'hidden'); for (const k of ['salvo', 'boxed', 'taken', 'outOf']) delete engagement[k]; }
+  };
+  check('six boxes do not touch, and each becomes a diamond where it stood', () => salvoing(({ own, six, held, look, boxes, at }) => {
+    look(); const drawn = boxes(); assert.equal(drawn.length, 6, `${drawn.length} boxes`);
+    const touching = drawn.flatMap((p, i) => drawn.slice(i + 1).filter((q) => Math.abs(p[0] - q[0]) < 18 && Math.abs(p[1] - q[1]) < 18)).length;
+    assert.equal(touching, 0, `${touching} pairs of boxes touch`);
+    const before = six.map((t) => at(own.targetMarks.get(t))); for (const t of six) held.add(t); look();
+    for (const [i, t] of six.entries()) { const g = own.targetMarks.get(t); assert.equal(g.children[3].getAttribute('visibility'), 'inherit'); assert.deepEqual(at(g), before[i], `${t.name} jumps`); }
+    assert.equal(boxes().length, 0, 'and no box is left');
+  }));
+  check('the circle is drawn only when a press could be of use', () => salvoing(({ six, look, ring }) => {
+    look(); assert(ring(), 'with targets ahead');
+    flight.bombs = 0; look(); assert(!ring(), 'with none left'); flight.bombs = 6;
+    flight.onGround = true; look(); assert(!ring(), 'on the ground'); flight.onGround = false;
+    flight.airframe = 'wyvern'; look(); assert(!ring(), 'on an aircraft with no salvo'); flight.airframe = 'typhoon';
+    for (const t of six) t.position.z = flight.position.z + 3000; look(); assert(!ring(), 'with every target behind');
+    for (const t of six) t.position.set(flight.position.x + 2900, t.position.y, flight.position.z - 900); look(); assert(!ring(), 'with every target far off to the side');
+    six[0].position.set(flight.position.x, six[0].position.y, flight.position.z - 3000); six[0].destroyed = true; look(); assert(!ring(), 'with the one ahead destroyed');
+  }));
+  check('one notice counts what one press hit', () => salvoing(({ own }) => {
+    const el = document.getElementById('killConfirmation'), hit = (volley, dt = .3, kind = 'ground') => { effects.killEvents.push({ kind, volley }); own.updateKillConfirmation(dt, effects); return el.textContent; };
+    assert.equal(hit(1), 'GROUND TARGET DESTROYED!'); assert.equal(hit(1), '2 GROUND TARGETS DESTROYED!'); assert.equal(hit(1), '3 GROUND TARGETS DESTROYED!');
+    own.updateKillConfirmation(5, effects); assert(el.hidden, 'and it goes');
+    assert.equal(hit(1, 2), '4 GROUND TARGETS DESTROYED!', 'one more of the same press after it has gone'); assert(!el.hidden);
+    own.updateKillConfirmation(5, effects); assert.equal(hit(2), 'GROUND TARGET DESTROYED!', 'another press starts again');
+    assert.equal(hit(2, .3, 'naval'), '2 TARGETS DESTROYED!', 'a ship among them');
+    own.reset(); assert.equal(hit(1), 'GROUND TARGET DESTROYED!', 'a new sortie owes nothing');
+  }));
   if (failures.length) throw failures[0];
 } finally {
   for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }

@@ -143,6 +143,8 @@ delete globalThis.window;delete globalThis.document;
   pass('selection leaves a destroyed target and a crash silences the seeker');
   // The last bomb away is remembered past the reload, until the next sortie.
   aircraft.releaseStore=()=>overhead.position.clone();overhead.crashed=false;overhead.bombs=2;effects.reset();
+  // One missile a press.
+  e.salvo=false;
   assert(effects.dropBomb(overhead,aircraft)&&!effects.bombsSpent);assert(effects.dropBomb(overhead,aircraft)&&effects.bombsSpent);
   overhead.bombs=6;assert(effects.bombsSpent,'a reload does not clear it');effects.reset();assert(!effects.bombsSpent,'a new sortie does');
   pass('the last bomb away is remembered until the next sortie');

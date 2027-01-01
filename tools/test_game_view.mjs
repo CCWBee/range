@@ -38,6 +38,8 @@ pass('the library that draws nothing has the same names, sizes and roofs', { ass
 // A sortie over the rebuilt picture's aircraft.
 const jet = new Jet(new THREE.Scene(), new THREE.Group(), { kit, skin: {} }), aircraft = new Airframe(jet), flight = new Flight(), scene = new THREE.Scene();
 const effects = new Effects(quiet, scene, new THREE.PlaneGeometry(1, 1), null), engagement = new Engagement(quiet, scene, effects, aircraft, null), sim = new Sim(), instructor = new Instructor();
+// One missile a press.
+engagement.salvo = false;
 const calls = members(Aircraft).filter((n) => /^(release|reset)|^(update|prepare|setType|setSkin)$/.test(n)); for (const n of calls) assert.equal(typeof aircraft[n], 'function', n);
 const picture = { scene, aloft: new THREE.Group(), points: new THREE.Group() }, fight = await loadFight(picture); fight.reset(); fight.begin({ effects, engagement, flight, aircraft });
 assert(fight instanceof Fight); assert(effects.targets.length >= 6 && engagement.airTargets.length === 3); effects.world = { blastImpulse: { value: new THREE.Vector4() } };

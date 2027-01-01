@@ -68,11 +68,16 @@ export function stopScreen(title, detail, actions) {
 }
 export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
 
-const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'touchTop'];
+const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'touchTop', 'killConfirmation'];
 // How a mark is drawn whose place is out of the picture, as the aiming circle is.
 const DASHED = '4 3';
 // How far apart two of those stand, middle to middle, and how far below the top of the picture one above it is held.
 const APART = 22, TOP = 20, SEPARATE = 16;
+// How far apart the middles of two boxes of a salvo stand, and of the diamonds they become, so that none touches another.
+const BOXES = 20;
+// The circle is drawn only with a target that can be reached within this of the nose, near enough to be brought into it.
+const AHEAD = Math.cos(45 * Math.PI / 180);
+const inOrder = (a, b) => a.order - b.order;
 const meets = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 // Whether the straight line from one point to another passes through a rectangle.
 function crosses(a, b, r) {
@@ -170,7 +175,7 @@ export class Hud {
   setStatus(html) { this.statusHtml = html || ''; this.el.status.innerHTML = this.statusHtml; }
 
   // Every sortie starts with the buttons on their grounds (index.html).
-  reset() { this.aloft = false; document.body?.classList?.remove('aloft'); this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; this.followed = null; setHidden(this.el.killConfirmation, true); }
+  reset() { this.aloft = false; document.body?.classList?.remove('aloft'); this.end = null; this.setStatus(''); this.killTime = 0; this.killQueue = []; this.tallies = new Map(); this.showing = null; this.followed = null; setHidden(this.el.killConfirmation, true); }
 
   // `followed` is the weapon the view is on. Following another ends the last one's message, and any screen that
   // stops the game covers it.
@@ -178,20 +183,36 @@ export class Hud {
     this.killQueue ||= [];
     if (followed && followed !== this.followed) { this.killTime = 0; this.killQueue.length = 0; }
     this.followed = followed || this.followed;
-    const events = effects.killEvents;
-    for (let i = 0; i < events.length; i++) this.killQueue.push(events[i]);
-    events.length = 0;
+    const events = effects.killEvents, el = this.el.killConfirmation, tallies = this.tallies ||= new Map();
     this.killTime = Math.max(0, (this.killTime || 0) - dt);
-    const el = this.el.killConfirmation;
-    if (!this.killTime && this.killQueue.length) {
-      const event = this.killQueue.shift();
-      const text = `${event.kind.toUpperCase()} TARGET DESTROYED!`;
-      el.textContent = text;
-      el.dataset.text = text;
-      this.killTime = 2.4;
+    // One notice for all that one press hit, counting up as they go off, and counting on if it has closed meanwhile.
+    for (let i = 0; i < events.length; i++) {
+      const { kind, volley } = events[i];
+      let tally = volley === undefined ? null : tallies.get(volley);
+      if (!tally) { tally = { kind, count: 0 }; if (volley !== undefined) tallies.set(volley, tally); }
+      else if (tally.kind !== kind) tally.kind = '';
+      tally.count++;
+      if (tally === this.showing && this.killTime) { this.announce(tally); }
+      else if (!this.killQueue.includes(tally)) this.killQueue.push(tally);
     }
-    setHidden(el, !this.killTime || !!this.statusHtml);
+    events.length = 0;
+    if (!this.killTime && this.killQueue.length) this.announce(this.killQueue.shift());
+    const hidden = !this.killTime || !!this.statusHtml;
+    // No mark or name is written over it, so the print is read again as it comes and goes.
+    if (el.hidden !== hidden) this.printedSize = null;
+    setHidden(el, hidden);
     if (el.classList.contains('watching') !== !!followed) el.classList.toggle('watching', !!followed);
+  }
+
+  announce(tally) {
+    const { kind, count } = tally, what = kind ? `${kind.toUpperCase()} ` : '';
+    const text = count > 1 ? `${count} ${what}TARGETS DESTROYED!` : `${what}TARGET DESTROYED!`;
+    const el = this.el.killConfirmation;
+    el.textContent = text;
+    el.dataset.text = text;
+    this.showing = tally;
+    this.killTime = 2.4;
+    this.printedSize = null;
   }
 
   // Place an SVG marker group, or hide it when the point is behind the camera or off screen.
@@ -380,7 +401,8 @@ export class Hud {
       hint = 'Space fires the gun. Press 5 to fire a rocket.';
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
       // Nothing is asked for that a press would refuse.
-      hint = effects.engagement?.next ? (effects.engagement.salvo ? 'Press 2 to fire at boxed targets.' : 'Press 2 to fire a Brimstone, or T first to pick its target.') : '';
+      const e = effects.engagement;
+      hint = e?.salvo ? (e.boxed?.length ? 'Press 2 to fire at boxed targets.' : '') : e?.next ? 'Press 2 to fire a Brimstone, or T first to pick its target.' : '';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
       hint = `Brimstones gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (leg) {
@@ -522,19 +544,20 @@ export class Hud {
     if (its) { its.moved = false; if (!together) this.stand(its.p, SEPARATE); }
     // Those that can stay where they are do so first, the one picked before the others, and then the rest find places.
     for (let first = 1; first >= 0; first--) for (let i = 0; i < worn.length; i++) {
-      const l = worn[i];
-      if (l === its || (l.t === e.selected) !== !!first) continue;
+      // A salvo's boxes, and the diamonds they become, keep one order whatever is picked, so that none moves at the press.
+      const l = worn[i], boxed = l.salvo || l.boxed;
+      if (l === its || (!boxed && l.t === e.selected) !== !!first) continue;
       l.moved = false;
       if (l.held) held.push(l);
-      else if (this.shares(l.p)) l.moved = true;
-      else this.stand(l.p, SEPARATE);
+      else if (boxed ? !this.free(l.p.x, l.p.y, 9, BOXES) : this.shares(l.p)) l.moved = true;
+      else this.stand(l.p, boxed ? BOXES : SEPARATE);
     }
-    for (let i = 0; i < worn.length; i++) { const l = worn[i]; if (l.moved) { this.seat(l.p, 9, SEPARATE); this.stand(l.p, SEPARATE); } }
+    for (let i = 0; i < worn.length; i++) { const l = worn[i]; if (l.moved) { const clear = l.salvo || l.boxed ? BOXES : SEPARATE; this.seat(l.p, 9, clear); this.stand(l.p, clear); } }
     this.spread(held);
     if (together) { its.p.x = b.x; its.p.y = b.y; its.held = this.markHeld; }
     for (let i = 0; i < worn.length; i++) {
-      const { g, p, held: out, moved } = worn[i], dashed = out || moved;
-      setAttr(g.children[3], 'stroke-dasharray', dashed ? DASHED : 'none'); setAttr(g.children[0], 'visibility', dashed ? 'hidden' : 'inherit');
+      const { g, p, held: out, moved, salvo, boxed } = worn[i], dashed = out || moved;
+      setAttr(g.children[boxed ? 5 : 3], 'stroke-dasharray', dashed ? DASHED : 'none'); setAttr(g.children[0], 'visibility', dashed || salvo || boxed ? 'hidden' : 'inherit');
       // A held one was placed with the others on the edge, the next one's apart.
       if (!out || together && worn[i] === its) this.place(g, p, true);
     }
@@ -607,45 +630,42 @@ export class Hud {
     }
   }
 
-  // Brackets are pooled copies of the single-shot mark. Only visible, unclaimed
-  // ground markers can enter the circle, and never more than the remaining load.
-  showSalvo(e, flight, camera, hidden) {
-    const ring = this.salvoRing ||= $('salvoRing');
-    const boxes = this.salvoBoxes ||= [];
-    const targets = e.boxed;
+  // Whether a target that can be reached is near enough ahead for the salvo's circle to be of use.
+  inReach(e, flight) {
+    const { forward } = flight.basis();
+    return e.effects.targets.some((t) => !t.destroyed && !e.taken(t) && !e.outOf(t, flight.position, flight.velocity)
+      && this.scratch.copy(t.position).sub(flight.position).normalize().dot(forward) > AHEAD);
+  }
+
+  // What the next press of a salvo would take: the vehicles in a circle round the nose, a box on each, and never more of them
+  // than there are missiles to send. The boxes are placed with the diamonds (settle).
+  chooseSalvo(e, flight, camera, hidden) {
+    const ring = this.salvoRing ||= $('salvoRing'), targets = e.boxed, labelled = this.labelled;
     targets.length = 0;
-    const active = e.salvo && !hidden && !flight.onGround && !flight.crashed && flight.bombs > 0;
-    const centre = active && this.project(this.work.point.copy(flight.position).addScaledVector(flight.basis().forward,1000), camera, this.projected.nose);
+    const load = flight.bombs - (e.effects.leaving?.length || 0);
+    const active = e.salvo && !flight.spec.store.torpedo && !hidden && !flight.onGround && !flight.crashed && load > 0 && this.inReach(e, flight);
+    const centre = active && this.project(this.work.point.copy(flight.position).addScaledVector(flight.basis().forward, 1000), camera, this.projected.nose);
     this.place(ring, centre, !!centre);
     if (centre) {
-      const radius = Math.min(stage.height * .42, Math.tan(Math.PI/9) / Math.tan(camera.fov*Math.PI/360) * stage.height/2);
+      const radius = Math.min(stage.height * .42, Math.tan(Math.PI / 9) / Math.tan(camera.fov * Math.PI / 360) * stage.height / 2);
       setAttr(ring.firstElementChild, 'r', radius.toFixed(1));
       const candidates = this.salvoCandidates ||= [];
       candidates.length = 0;
-      for (const l of this.labelled) {
-        if (l.t.kind !== 'ground' || l.taken || this.covered(l.p,14,14,14)) continue;
-        const d = Math.hypot(l.p.x-centre.x, l.p.y-centre.y);
-        if (d > radius || e.outOf(l.t,flight.position,flight.velocity)) continue;
+      for (const l of labelled) {
+        if (l.t.kind !== 'ground' || l.taken || l.p.y > this.edge || this.covered(l.p, 14, 18, 14)) continue;
+        const d = Math.hypot(l.p.x - centre.x, l.p.y - centre.y);
+        if (d > radius || e.outOf(l.t, flight.position, flight.velocity)) continue;
         l.priority = l.t === e.chosen ? -1 : d;
         candidates.push(l);
       }
-      candidates.sort((a,b)=>a.priority-b.priority);
+      candidates.sort((a, b) => a.priority - b.priority);
       for (const l of candidates) {
-        if (targets.length >= flight.bombs) break;
-        const i = targets.length;
-        if (!boxes[i]) {
-          const box = this.el.nextMark.cloneNode(true);
-          box.removeAttribute('id');
-          box.setAttribute('class','salvo-box');
-          box.removeAttribute('stroke-dasharray');
-          this.el.markers.appendChild(box);
-          boxes.push(box);
-        }
-        this.place(boxes[i],l.p);
-        targets.push(l.t);
+        if (targets.length >= load) break;
+        l.boxed = true; targets.push(l.t); this.worn.push(l);
       }
     }
-    for (let i=targets.length;i<boxes.length;i++) this.place(boxes[i],null,false);
+    for (let i = 0; i < labelled.length; i++) setAttr(labelled[i].g.children[5], 'visibility', labelled[i].boxed ? 'inherit' : 'hidden');
+    if (e.salvo) this.worn.sort(inOrder);
   }
 
   setFps(text) { setText(this.el.fps, text); }
@@ -655,6 +675,7 @@ export class Hud {
     const anchorV=(this._anchor||(this._anchor=V3())),sightV=(this._sight||(this._sight=V3()));
     const now=performance.now(),labelled=this.labelled,observer=detachedView?camera.position:flight.position;
     labelled.length=0;
+    let order=0;
     // While a weapon is followed only its own target is marked, if it has one, and once it has struck, nothing but that
     // target's ring and health: the picture is of the hit.
     const struck=!!watched||!!munition?.strike,only=watched?.target||munition?.target||null,print=this.printed();
@@ -664,7 +685,7 @@ export class Hud {
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
         // The bar of its health, its name, its distance, the diamond of a missile on its way, and the line to a name written apart.
-        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="rgba(6,12,16,.8)" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/><path fill="none" stroke-width="1" visibility="hidden"/>';
+        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="rgba(6,12,16,.8)" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/><path fill="none" stroke-width="1" visibility="hidden"/><path class="salvo-box" fill="none" stroke="#efc487" stroke-width="1.5" d="M-8,-3 V-9 H-2 M2,-9 H8 V-3 M8,1 V7 H2 M-2,7 H-8 V1" visibility="hidden"/>';
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.
@@ -696,20 +717,22 @@ export class Hud {
       if(own&&visible)this.worn.push(g._label);else this.place(g,p,!!visible);
       if(visible){
         const selected=t===e.selected||t===e.next&&!munition,tick=8*t.hp/t.maxHp;
+        // Boxed or on its way in a salvo: the box or the diamond is the whole of the mark, drawn alike before and after.
+        const volley=!!e.salvo&&(taken||!!e.boxed?.includes(t));
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);
-        setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',selected?'1':'.64');
+        setText(g.children[2],`${(distance/1000).toFixed(1)} km`);setAttr(g,'opacity',volley?'.92':selected?'1':'.64');
         // A diamond on every target that has a missile on its way.
         setAttr(g.children[3],'visibility',taken?'inherit':'hidden');
-        if(!own){setAttr(g.children[3],'stroke-dasharray','none');setAttr(g.children[0],'visibility','inherit');}
-        const l=g._label;l.t=t;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.width=Math.max(t.name.length,7)*8.4+12;
+        if(!own){setAttr(g.children[3],'stroke-dasharray','none');setAttr(g.children[0],'visibility',volley?'hidden':'inherit');}
+        const l=g._label;l.t=t;l.p=p;l.distance=distance;l.selected=selected;l.held=held;l.taken=taken;l.salvo=!!e.salvo&&taken;l.boxed=false;l.order=order++;l.width=Math.max(t.name.length,7)*8.4+12;
         l.next=!!this.mark&&!this.markHeld&&!munition&&t===e.next;
         labelled.push(l);
       }
     };
     for(let i=0;i<e.effects.targets.length;i++)mark(e.effects.targets[i]);
     for(let i=0;i<e.airTargets.length;i++)mark(e.airTargets[i]);
+    if (e.salvo || this.salvoRing) this.chooseSalvo(e, flight, camera, input.freeLook || detachedView);
     this.settle(e);
-    if (e.salvo || this.salvoRing) this.showSalvo(e, flight, camera, input.freeLook || detachedView);
     // The range's six pads stand 200 m apart and the MiG loops over them, so their labels used to
     // print on top of each other. The selected target first, then the nearest, and a name and
     // distance show only where they clear every label already placed; a mark that gives way keeps

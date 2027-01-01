@@ -18,6 +18,8 @@ const library = await openLibrary(), kit = await loadKit(new URL('../rebuild/pic
 async function world(phone = false) {
   const scene = new THREE.Scene(), followed = new Set(), picture = { renderer: { initTexture() {} }, scene, aloft: new THREE.Scene(), points: new THREE.Scene(), textures: [], finish: { add(o) { o.traverse((m) => m.isMesh && followed.add(m)); } }, jet: null, blasts: { mesh: { material: { uniforms: sheets } } } };
   picture.jet = new Jet(scene, picture.aloft, { kit, skin: {} }); const fight = await loadFight(picture, { phone }); const hidden = new THREE.Scene(), effects = new Effects(library, hidden, new THREE.PlaneGeometry(1, 1), null), aircraft = new Airframe(picture.jet), engagement = new Engagement(library, hidden, effects, aircraft, null), flight = new Flight(), sim = new Sim(), camera = new THREE.PerspectiveCamera(54, 16 / 9, 1.2, 95000);
+  // One missile a press.
+  engagement.salvo = false;
   fight.reset(); effects.reset(); engagement.reset(); fight.begin({ effects, engagement, flight, aircraft }); flight.reset(); flight.position.set(0, 1500, 4000); flight.velocity.set(0, 0, -200); flight.onGround = flight.grounded = false; flight.gear = false; flight.gearPosition = 0; flight.airborneTime = 30; flight.throttle = flight.spool = .8;
   const w = { picture, fight, effects, engagement, flight, aircraft, sim, camera, followed, clock: 0, firing: false, look: null };
   w.frame = (dt = 1 / 60, stepped = true) => {

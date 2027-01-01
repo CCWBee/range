@@ -1,8 +1,7 @@
 // Six presses in one pass, with keys, touch and a controller. Check the next mark, each allocation and each hit, that no two marks stand in one place,
-// and that the scorch marks of six burning targets lie still.
-
-
-//   node tools/qa_strike.mjs --out DIR [--tier phone] [--height 700|1400] [--over DIR, an earlier version's files, which must fail] [--parts strike,drive,burns]
+// and that the scorch marks of six burning targets lie still. Then a salvo, one press for every boxed target: the mode it starts in,
+// when the circle is drawn, the boxes, the launch as the usual view has it, the hits, the one notice and the view that follows.
+//   node tools/qa_strike.mjs --out DIR [--tier phone] [--screen 667x375] [--height 700|1400] [--over DIR, an earlier version's files, which must fail] [--parts strike,drive,burns,salvo]
 // Browser job. The clock is the tool's own, so a slow machine flies the same pass. The pictures are to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,8 +16,29 @@ const BEFORE = `(()=>{const pad={id:'Xbox Wireless Controller',index:0,connected
   for(const type of ['deviceorientation','devicemotion'])addEventListener(type,(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true)})()`;
 const HELPERS = `var r=range,f=r.flight,V=r.camera.position.constructor;{const paint=requestAnimationFrame;window.requestAnimationFrame=(q)=>q.name==='loop'?0:paint(q)}
 var clock=performance.now();window.__go=(seconds)=>{for(let n=Math.round(seconds*60);n>0;n--){r.tick(clock+=1000/60);for(const b of r.effects.bombs)__all.add(b);if(window.__seen&&n%3===0)__seen.take()}return true};window.__all=new Set();
-window.__pass=(height)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
-  f.position.set(-960,height,-4170+2100+height*.5);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=new V(0,0,-1);r.input.returningLook=false;return __go(.4)};
+window.__pass=(height,back=2100+height*.5,climb=0)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
+  const a=climb*Math.PI/180,way=new V(0,Math.sin(a),-Math.cos(a));f.position.set(-960,height,-4170+back);f.velocity.copy(way).multiplyScalar(190);f.attitude.identity().setFromAxisAngle(new V(1,0,0),a);f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=way.clone();r.input.returningLook=false;return __go(.4)};
+// A salvo. The boxes as drawn; the diamonds they become; and what of a launch the camera has: each missile lit, ahead of where it
+// hung, in the picture, outside the aircraft and apart from the others. Then the notice, and whatever of a target's mark lies on it.
+const shown=(e)=>e&&e.getAttribute('visibility')!=='hidden'&&e.getAttribute('display')!=='none',box=(e)=>e.getBoundingClientRect(),meet=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+const marked=()=>[...r.hud.targetMarks].filter(([,g])=>g.getAttribute('visibility')==='visible');
+window.__boxes=()=>{const all=marked().filter(([,g])=>g.children[5]?.getAttribute('visibility')==='inherit'),old=[...document.querySelectorAll('.salvo-box[visibility="visible"]')];
+  const drawn=all.length?all.map(([t,g])=>[t.name,box(g.children[5])]):old.map((g,i)=>[r.engagement.boxed[i]?.name,box(g)]),text=marked().flatMap(([,g])=>[g.children[1],g.children[2]]).filter(shown).map(box).filter((b)=>b.width);
+  return{names:r.engagement.boxed.map((t)=>t.name),at:Object.fromEntries(drawn.map(([n,b])=>[n,[(b.left+b.right)/2,(b.top+b.bottom)/2]])),count:drawn.length,
+    touching:drawn.flatMap(([n,a],i)=>drawn.slice(i+1).filter(([,b])=>meet(a,b)).map(([m])=>n+' and '+m)),named:drawn.filter(([,b])=>text.some((t)=>meet(b,t))).map(([n])=>n),
+    circle:document.getElementById('salvoRing').getAttribute('visibility')==='visible'}};
+window.__diamonds=()=>Object.fromEntries(marked().filter(([,g])=>g.children[3].getAttribute('visibility')==='inherit').map(([t,g])=>{const b=box(g.children[3]);return[t.name,[(b.left+b.right)/2,(b.top+b.bottom)/2]]}));
+window.__launch=()=>{const q=f.attitude.clone().invert(),project=(p)=>{const s=p.clone().project(r.camera);return s.z>-1&&s.z<1?[(s.x+1)/2*innerWidth,(1-s.y)/2*innerHeight]:null};
+  const jet=[[0,0,-8],[-5.5,0,3],[5.5,0,3],[0,3,6],[0,-.6,7]].map((p)=>project(new V(...p).applyQuaternion(f.attitude).add(f.position))).filter(Boolean),xs=jet.map((p)=>p[0]),ys=jet.map((p)=>p[1]);
+  const seen=r.effects.bombs.filter((b)=>b.burning&&b.position.clone().sub(f.position).applyQuaternion(q).z<-4).map((b)=>project(b.position)).filter((p)=>p&&p[0]>4&&p[0]<innerWidth-4&&p[1]>4&&p[1]<innerHeight-4&&!(p[0]>Math.min(...xs)&&p[0]<Math.max(...xs)&&p[1]>Math.min(...ys)&&p[1]<Math.max(...ys)));
+  let apart=1e4;for(let i=0;i<seen.length;i++)for(let j=0;j<i;j++)apart=Math.min(apart,Math.hypot(seen[i][0]-seen[j][0],seen[i][1]-seen[j][1]));
+  const all=r.effects.bombs.map((b)=>{const l=b.position.clone().sub(f.position).applyQuaternion(q);return[+b.age.toFixed(2),!!b.burning,+l.x.toFixed(1),+l.y.toFixed(1),+l.z.toFixed(1),(project(b.position)||[]).map(Math.round)]});
+  return{seen:seen.length,apart:Math.round(apart),all,jet:[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)].map(Math.round)}};
+window.__notice=()=>{const n=document.getElementById('killConfirmation');if(n.hidden)return{text:'',over:[]};const at=box(n);
+  return{text:n.textContent,over:marked().filter(([,g])=>[...g.children].some((c)=>shown(c)&&box(c).width&&meet(box(c),at))).map(([t])=>t.name)}};
+// An aircraft of the traffic put where the notice is, as one flying there would be, and drawn without a step.
+window.__under=()=>{const at=box(document.getElementById('killConfirmation')),t=r.engagement.airTargets.find((o)=>!o.destroyed),way=new V((at.left+at.width*.35)/innerWidth*2-1,1-(at.top+at.height/2)/innerHeight*2,.5).unproject(r.camera).sub(r.camera.position).normalize();
+  t.position.copy(r.camera.position).addScaledVector(way,2000);t.mesh.position.copy(t.position);t._sightAt=undefined;r.renderOnce(0);r.renderOnce(0);return __notice()};
 // The diamonds as the page places them, and the next target's bracket. Two diamonds that overlap, or a diamond inside another target's bracket, share a place.
 window.__shared=()=>{const at=(e)=>{const m=/[(]([-0-9.]+),([-0-9.]+)[)]/.exec(e.getAttribute('transform')||'');return m?[+m[1],+m[2]]:null},worn=[],faults=[];
   for(const [t,g] of r.hud.targetMarks)if(g.getAttribute('visibility')==='visible'&&g.children[3]?.getAttribute('visibility')==='inherit')worn.push({t,name:t.name,p:at(g)});
@@ -51,42 +71,67 @@ const WAYS = phone ? { cap: { drop: () => tap('bombButton') } } : { keys: { drop
 if (!phone) WAYS.selected = { ready: () => key('t'), drop: WAYS.keys.drop };
 WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => press(2) };
 if (parts.includes('salvo')) {
-  await run('__pass(400)'); await settle();
-  const mode = await run(`(()=>{
-    r.input.setPaused(true);
-    const button=document.getElementById('salvoMode');
-    const single=button.textContent.includes('SINGLE')&&button.getAttribute('aria-pressed')==='false';
-    button.click();
-    const salvo=document.getElementById('salvoMode');
-    const fits=[...document.querySelectorAll('#status button')].every(b=>{
-      const rect=b.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight;
-    });
-    const active=salvo.textContent.includes('SALVO')&&salvo.getAttribute('aria-pressed')==='true';
-    r.input.virtualLock=true;r.input.setPaused(false);__go(.1);
-    return {single,active,fits};
-  })()`);
-  check('pause switches from single to salvo',mode.single&&mode.active&&mode.fits,mode);
-  const boxes=await run(`(()=>({names:r.engagement.boxed.map(t=>t.name),shown:document.querySelectorAll('.salvo-box[visibility="visible"]').length,ring:document.getElementById('salvoRing').getAttribute('visibility')}))()`);
-  check('each lock has a box',boxes.names.length>=2&&boxes.shown===boxes.names.length&&boxes.ring==='visible',boxes);
-  await picture('salvo-boxes');
-  const before=await run(`(()=>{
-    const boxes=[...document.querySelectorAll('.salvo-box[visibility="visible"]')].map(b=>b.getBoundingClientRect());
-    const text=[...document.querySelectorAll('.target-mark[visibility="visible"] text')].map(t=>t.getBoundingClientRect()).filter(t=>t.width);
-    const clear=!boxes.some(b=>text.some(t=>b.left<t.right&&b.right>t.left&&b.top<t.bottom&&b.bottom>t.top));
-    return {clear, count:boxes.length};
-  })()`);
-  check('target names leave the salvo boxes clear',before.clear,before);
-  await (phone?tap('bombButton'):key('2'));await run('__go(.1)');
-  const shot=await run(`(()=>({names:r.effects.bombs.map(b=>b.target.name),left:f.bombs,diamonds:__said().marked}))()`);
-  check('one press sends one per box',shot.left===6-boxes.shown&&shot.diamonds===boxes.shown&&new Set(shot.names).size===boxes.shown&&shot.names.every(n=>boxes.names.includes(n)),shot);
-  await run('__go(.6)');await picture('salvo-flight');
-  await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<80)__go(.25);return true})()');
-  const hits=await run('__landed()');
-  check('the salvo reaches the boxed vehicles',hits.length===boxes.shown&&hits.every(h=>boxes.names.includes(h.name)),hits);
+  const size = phone ? String(wide) : 'desktop', screen = phone ? wide : 1600;
+  const shot = (name, at) => picture(`salvo-${name}-t${String(Math.round(at * 100)).padStart(4, '0')}`);
+  const LOOKS = { low: [400, 2300, 0], high: [1400, 4500, 0], dive: [900, 3000, -10], six: [400, 2300, 0] }, ring = () => run(`document.getElementById('salvoRing').getAttribute('visibility')==='visible'`);
+  const fire = async () => { if (phone) await tap('bombButton'); else { await key('2'); await run('__go(2/60)'); } };
+  const hold = async (on) => {
+    if (phone) { if (on) { const b = await run(`(()=>{const b=document.getElementById('bombButton').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...b }], timestamp: Date.now() / 1000 }); } else await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Date.now() / 1000 }); }
+    else { if (on) await key('2'); await send('Input.dispatchKeyEvent', { type: on ? 'keyDown' : 'keyUp', key: 'u', code: 'KeyU', windowsVirtualKeyCode: 85 }); }
+    await run('__go(2/60)');
+  };
+  try {
+    await run('__pass(400,2300)'); await settle();
+    const mode = await run(`(()=>{r.input.setPaused(true);const at=()=>document.getElementById('salvoMode'),is=(w)=>at().textContent.includes(w)&&at().getAttribute('aria-pressed')===String(w==='SALVO'),first=is('SALVO');at().click();const single=is('SINGLE');
+      const fits=[...document.querySelectorAll('#status button')].every((b)=>{const a=b.getBoundingClientRect();return a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight});return{first,single,fits}})()`);
+    await run('__pass(400,2300)'); Object.assign(mode, await run(`(()=>{r.input.setPaused(true);const b=document.getElementById('salvoMode'),kept=b.textContent.includes('SINGLE');b.click();r.input.virtualLock=true;r.input.setPaused(false);__go(.1);return{kept,back:r.engagement.salvo}})()`));
+    check('salvo from the start, single on the pause screen, and the choice kept for the next sortie', mode.first && mode.single && mode.fits && mode.kept && mode.back, mode);
+    const there = await ring(); await run(`(()=>{f.velocity.set(0,0,190);f.attitude.setFromAxisAngle(new V(0,1,0),Math.PI);r.input.worldAim=new V(0,0,1);return __go(.5)})()`); const away = await ring();
+    await run('__pass(400,2300)'); await run('f.bombs=0;r.effects.reload.bombs=0;__go(.2)&&1'); const spent = await ring();
+    check('the circle is drawn with a target ahead, and not flying away or with none left', there && !away && !spent, { there, away, spent });
+  } catch (error) { check('the mode and the circle', false, String(error.stack || error).slice(0, 600)); }
+  for (const [name, look] of Object.entries(LOOKS)) {
+    try {
+      // A version that starts on SINGLE is asked for a salvo, so that the rest of it is judged too.
+      await run(`__pass(${look});r.engagement.salvo=true;1`);
+      // The sixth vehicle, which stands far off, brought among the others: all six racks then empty.
+      if (name === 'six') await run(`(()=>{const t=r.targets[5],c=r.effects.convoy;c.movers=c.movers.filter((m)=>m.target!==t);t.position.set(-900,r.targets[0].position.y,-4250);t.mesh.position.copy(t.position);return __go(.3)})()`);
+      await settle(); await run('__go(1/60)');
+      const before = await run('__boxes()'); await shot(name, 0);
+      check(`${name}: a box on each of at least five, none touching another or a name`, before.circle && before.count >= (name === 'six' ? 6 : 5) && before.count === before.names.length && !before.touching.length && !before.named.length, before);
+      await fire(); const after = await run('__diamonds()'), jumps = Object.entries(before.at).map(([n, p]) => [n, after[n] ? Math.round(Math.hypot(after[n][0] - p[0], after[n][1] - p[1])) : null]);
+      check(`${name}: each box becomes a diamond where it stood`, jumps.length === before.count && jumps.every(([, d]) => d !== null && d <= 8), jumps);
+      let at = .06, best = { seen: 0, apart: 0 }, last; const marks = [.2, .4, .6, .8, 1, 1.5, 2, 2.5, 3];
+      for (let t = .1; t <= 1.001; t += .05) { await run(`__go(${(t - at).toFixed(3)})`); at = t; const now = await run('__launch()'); last = now; if (now.seen > best.seen || now.seen === best.seen && now.apart > best.apart) best = { ...now, at: +t.toFixed(2) }; if (marks.length && t >= marks[0] - .001) await shot(name, marks.shift()); }
+      const sent = await run('({left:f.bombs,away:r.effects.bombs.length})');
+      check(`${name}: one press sends one to each box`, sent.away === before.count && sent.left === 6 - before.count, sent);
+      check(`${name}: within a second every missile is seen at once, ahead of the aircraft and apart`, best.seen === before.count && best.apart >= screen * .03, { seen: best.seen, apart: best.apart, at: best.at });
+      if (best.seen !== before.count) console.log('at', at.toFixed(2), JSON.stringify(last));
+      for (const t of marks) { await run(`__go(${(t - at).toFixed(3)})`); at = t; await shot(name, t); }
+      let killed = 0, said = []; const over = new Set();
+      for (let n = 0; n < 100 && await run('r.effects.bombs.length'); n++) {
+        await run('__go(.25)'); at += .25; const now = await run('r.targets.filter((t)=>t.destroyed).length'), notice = await run('__notice()'); notice.over.forEach((v) => over.add(v));
+        if (now !== killed) { killed = now; said.push([now, notice.text]); await shot(name, at); }
+      }
+      const hits = await run('__landed()');
+      check(`${name}: every missile reaches its boxed target`, hits.length === before.count && new Set(hits.map((h) => h.name)).size === before.count && hits.every((h) => before.names.includes(h.name)), hits);
+      check(`${name}: one notice counts them as they go off`, said.every(([n, text]) => text === (n > 1 ? `${n} GROUND TARGETS DESTROYED!` : 'GROUND TARGET DESTROYED!')) && said.at(-1)?.[0] === before.count, said);
+      const under = await run('__under()');
+      check(`${name}: nothing is written over the notice`, under.text && !under.over.length && !over.size, { under, over: [...over] });
+    } catch (error) { check(`salvo, ${name}`, false, String(error.stack || error).slice(0, 600)); }
+  }
+  try {
+    await run(`__pass(${LOOKS.low});r.engagement.salvo=true;1`); await settle(); await run('__go(1/60)'); await hold(true);
+    let at = .06, killed = 0; const steps = [];
+    for (let n = 0; n < 200 && (at < 1 || await run('r.effects.bombs.length')); n++) { await run('__go(.25)'); at += .25; const now = await run('r.targets.filter((t)=>t.destroyed).length'); if (now !== killed || [.81, 3.06, 5.06].some((t) => Math.abs(at - t) < .01)) { killed = now; steps.push([+at.toFixed(2), now]); await shot('follow', at); } }
+    for (const t of [.5, 1.5]) { await run(`__go(${t})`); at += t; await shot('follow', at); }
+    await hold(false);
+  } catch (error) { check('the view that follows', false, String(error.stack || error).slice(0, 600)); }
+  console.log('pictures', size);
 }
 if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of flag('--height') ? [Number(flag('--height'))] : [700, 1400]) {
   try {
-    await run(`__pass(${height})`); await settle(); await run('__go(1/60)'); await way.ready?.(); if (name === 'controller') await press(5); await run('__watchMarks()&&__go(.2)'); await picture(`${name}-${height}-0`);
+    await run(`__pass(${height});r.engagement.salvo=false;1`); await settle(); await run('__go(1/60)'); await way.ready?.(); if (name === 'controller') await press(5); await run('__watchMarks()&&__go(.2)'); await picture(`${name}-${height}-0`);
     const from = await run('r.engagement.elapsed'); let last = 0; const marks = [], said = [await run('__said()')], print = [await run('__print()')];
     for (let n = 1; n <= 6; n++) { await way.drop(); await run('__go(1/60)'); last = await run('r.engagement.elapsed') - from; marks.push(...await run('__marks()')); said.push(await run('__said()')); print.push(await run('__print()')); if (n < 6) await run('__go(.4)'); if (n === 2 || n === 6) { await run('__go(.15)'); await run('__seen.take()'); await picture(`${name}-${height}-${n}`); } }
     console.log('print', JSON.stringify(await run('[r.hud.print,r.hud.edge]')));
@@ -114,7 +159,7 @@ if (parts.includes('burns')) {
     const pool = await run(BURNS), way = phone ? WAYS.cap : WAYS.keys;
     for (const load of [1, 2]) {
       const name = load === 1 ? 'first load' : 'second load';
-      if (load === 1) { await run('__pass(700)'); await settle(); await run('__go(1/60)'); }
+      if (load === 1) { await run('__pass(700);r.engagement.salvo=false;1'); await settle(); await run('__go(1/60)'); }
       else await run(`(()=>{__wait(62);r.input.devCamera=false;r.input.devPosition=null;f.position.set(-960,700,-4170+2100+350);f.velocity.set(0,0,-190);f.attitude.identity();r.input.worldAim=new V(0,0,-1);return __go(.4)})()`);
       for (let n = 1; n <= 6; n++) { await way.drop(); await run('__go(.3)'); }
       await run('(()=>{let n=0;while(r.effects.bombs.length&&n++<200)__go(.25);return __go(3)})()');
