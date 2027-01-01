@@ -33,12 +33,17 @@ const COVER = `(()=>{const W=innerWidth,H=innerHeight,all=new Uint8Array(W*H),pa
   const surface=(s)=>s.visibility!=='hidden'&&+s.opacity>.02&&(s.backgroundImage!=='none'||s.backgroundColor!=='rgba(0, 0, 0, 0)'||s.boxShadow!=='none'||!!s.backdropFilter&&s.backdropFilter!=='none');
   const paint=(part,b)=>{const g=parts[part]||=new Uint8Array(W*H);for(let y=Math.max(0,Math.round(b.top));y<Math.min(H,Math.round(b.bottom));y++)for(let x=Math.max(0,Math.round(b.left));x<Math.min(W,Math.round(b.right));x++)g[y*W+x]=all[y*W+x]=1};
   const shown=(e)=>e.checkVisibility({visibilityProperty:true,opacityProperty:true,checkOpacity:true,checkVisibilityCSS:true});
-  const look=(part,selector,behind)=>{for(const e of document.querySelectorAll(selector)){if(!shown(e))continue;const b=e.getBoundingClientRect();if(!b.width)continue;
-    if(surface(getComputedStyle(e)))paint(part,b);
-    if(behind){const s=getComputedStyle(e,'::before');if(s.content!=='none'&&surface(s))paint(part,{left:b.left+(parseFloat(s.left)||0),right:b.right-(parseFloat(s.right)||0),top:b.top+(parseFloat(s.top)||0),bottom:b.bottom-(parseFloat(s.bottom)||0)})}}};
-  look('throttle','#quadrant',true);look('throttle','#throttleSlot,#throttleLever');
-  look('weapons','#gunButton,#bombButton,#seekerButton',true);look('selector','#salvoMode',true);look('selector','#salvoMode span');
-  look('top','#touchTop button',true);
+  const look=(part,selector,layer,own=true)=>{for(const e of document.querySelectorAll(selector)){if(!shown(e))continue;const b=e.getBoundingClientRect();if(!b.width)continue;
+    if(own&&surface(getComputedStyle(e)))paint(part,b);
+    if(layer){const s=getComputedStyle(e,layer);if(s.content!=='none'&&surface(s))paint(part,{left:b.left+(parseFloat(s.left)||0),right:b.right-(parseFloat(s.right)||0),top:b.top+(parseFloat(s.top)||0),bottom:b.bottom-(parseFloat(s.bottom)||0)})}}};
+  look('throttle','#quadrant','::before');look('throttle','#throttleSlot,#throttleLever');
+  look('weapons','#gunButton,#bombButton,#seekerButton','::before');look('selector','#salvoMode','::before');
+  // Where each half of the switch has its film on a layer inside it, that layer is counted: the half's own box reaches past the
+  // switch and carries only the line between the words. A version with the film on the half itself is counted there.
+  for(const e of document.querySelectorAll('#salvoMode span')){const layered=getComputedStyle(e,'::after').content!=='none';e.setAttribute('data-look',layered?'layer':'own')}
+  look('selector','#salvoMode span[data-look=layer]','::after',false);look('selector','#salvoMode span[data-look=own]');
+  for(const e of document.querySelectorAll('#salvoMode span'))e.removeAttribute('data-look');
+  look('top','#touchTop button','::before');
   const share=(g)=>+(100*g.reduce((n,v)=>n+v,0)/(W*H)).toFixed(2);
   return{total:share(all),...Object.fromEntries(Object.entries(parts).map(([k,g])=>[k,share(g)]))}})()`;
 const PLACES = `[...document.querySelectorAll('${TARGETS}')].filter((e)=>e.getBoundingClientRect().width).map((e)=>{const b=e.getBoundingClientRect();return{id:e.id,x:+b.left.toFixed(1),y:+b.top.toFixed(1),w:+b.width.toFixed(1),h:+b.height.toFixed(1)}})`;
@@ -46,11 +51,11 @@ const PLACES = `[...document.querySelectorAll('${TARGETS}')].filter((e)=>e.getBo
 // The words the controls print, for tools/contrast.py: the picture, the same with the ink taken away, and where each word is. A word
 // on the view keeps its dark halo and loses its glow; a word on glass is judged against the glass alone.
 const PROBE = `(()=>{const boxes=[];for(const root of document.querySelectorAll('#touch,#brand'))for(const el of [root,...root.querySelectorAll('*')]){
-  const word=el.matches('#salvoMode b');if(!word&&![...el.childNodes].some((n)=>n.nodeType===3&&n.textContent.trim()))continue;
+  if(![...el.childNodes].some((n)=>n.nodeType===3&&n.textContent.trim()))continue;
   if(!el.checkVisibility({visibilityProperty:true,opacityProperty:true,checkOpacity:true,checkVisibilityCSS:true}))continue;
-  const range=document.createRange();range.selectNodeContents(el);const r=word?el.getBoundingClientRect():range.getBoundingClientRect(),cs=getComputedStyle(el);if(!r.width)continue;
-  const text=word?getComputedStyle(el,'::after').content.replaceAll('"',''):el.textContent.trim().replace(/\\s+/g,' ');
-  const host=el.closest('.key,#quadrant'),glass=!!host&&!word&&getComputedStyle(host,'::before').visibility!=='hidden';
+  const range=document.createRange();range.selectNodeContents(el);const r=range.getBoundingClientRect(),cs=getComputedStyle(el);if(!r.width)continue;
+  const text=el.textContent.trim().replace(/\\s+/g,' ');
+  const host=el.closest('.key,#quadrant'),glass=!!host&&getComputedStyle(host,'::before').visibility!=='hidden';
   boxes.push({id:el.id||el.closest('[id]').id,text,x:r.left,y:r.top,w:r.width,h:r.height,color:cs.color,opacity:1,fontSize:parseFloat(cs.fontSize),fontWeight:cs.fontWeight,offscreen:r.right>innerWidth+.5||r.left<-.5||r.bottom>innerHeight+.5||r.top<-.5,overflow:false});
   el.setAttribute('data-ink',glass?'glass':'bare')}
   for(const el of document.querySelectorAll('[data-ink]')){for(const q of ['color','-webkit-text-fill-color'])el.style.setProperty(q,'transparent','important');
@@ -89,6 +94,10 @@ async function run(version, over, size) {
   const state = () => js(`(()=>({aloft:document.body.classList.contains('aloft'),salvo:range.engagement.salvo,switched:document.getElementById('salvoMode').classList.contains('multiple'),boxed:range.engagement.boxed.length,bombs:range.flight.bombs,flying:range.effects.bombs.length,
     watch:document.getElementById('bombButton').classList.contains('watch'),reheat:document.getElementById('quadrant').classList.contains('reheat'),sliding:document.getElementById('quadrant').classList.contains('sliding'),paused:range.paused}))()`);
   const staged = async (moment, ok) => { const s = await state(); check(`${version} ${key} ${moment} is staged`, ok(s) && s.switched === s.salvo, s); };
+  // The middle of the letters of each word of the switch, SINGLE first.
+  const words = () => js("[...document.querySelectorAll('#salvoMode span')].map((e)=>{const r=document.createRange();r.selectNodeContents(e);const b=r.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2,left:+b.left.toFixed(2),top:+b.top.toFixed(2)}})");
+  const stood = {};
+  const still = async (moment) => { if (version !== 'after') return; const now = await words(); check(`${key} ${moment}: the two words stand where they did at ENTER`, now.every((w, i) => w.left === stood.enter[i].left && w.top === stood.enter[i].top), { enter: stood.enter, now }); };
 
   await js(`(()=>{const s=document.documentElement.style;for(const [n,v] of Object.entries(${JSON.stringify(size.insets)}))s.setProperty(n,v);dispatchEvent(new Event('resize'));return true})()`);
   await send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 0, gamma: -50 });
@@ -96,6 +105,7 @@ async function run(version, over, size) {
   await p.until('range.input.running', 20); await p.until('range.view.picture.land.settled&&range.view.picture.paving.settled', 90); await sleep(3500);
   await js('range.touch.fallbackNoted=true;true');
   await take('1-enter'); await staged('1-enter', (s) => !s.aloft);
+  stood.enter = await words();
   // The switch's two halves: SALVO, which is chosen, lit and SINGLE not.
   await js(DONE); const lit = await js("[...document.querySelectorAll('#salvoMode span')].map((e)=>getComputedStyle(e).color)");
   check(`${version} ${key} the chosen half of the switch is the lit one`, lit[1] === 'rgb(189, 246, 212)' && lit[0] !== lit[1], lit);
@@ -107,22 +117,25 @@ async function run(version, over, size) {
 
   // The traffic moves, so the heading is the first of these with nothing ahead to box.
   for (const yaw of [-62, -95, -130, 160, 100, 55]) { clear = `{at:[-300,700,-1500],yaw:${yaw},pitch:1}`; await pose(clear); if (!(await state()).boxed) break; }
-  await take('2-clear'); await staged('2-clear', (s) => s.aloft && !s.boxed && !s.flying && !s.reheat);
-  await pose(range, .5); await take('3-salvo'); await staged('3-salvo', (s) => s.aloft && s.salvo && s.boxed > 1);
-  // A tap where the one word is drawn: before it is there, on the switch's lower half, where SALVO is lit.
-  const word = await js("(()=>{const e=document.querySelector('#salvoMode b'),b=(e||document.getElementById('salvoMode')).getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()");
-  const at = Date.now() / 1000; await down(word, at); await js('__go(1/60)');
-  if (version === 'after') await take('selector-pressed', true);
-  await up(at + .06); await js('__go(.3)'); await take('4-single'); await staged('4-single', (s) => s.aloft && !s.salvo && s.bombs === 6 && !s.flying && !s.paused);
+  await take('2-clear'); await staged('2-clear', (s) => s.aloft && !s.boxed && !s.flying && !s.reheat); await still('2-clear');
+  await pose(range, .5); await take('3-salvo'); await staged('3-salvo', (s) => s.aloft && s.salvo && s.boxed > 1); await still('3-salvo');
+  const at = Date.now() / 1000; await down(stood.enter[0], at); await js('__go(1/60)');
+  if (version === 'after') { await take('selector-pressed', true); await still('selector pressed'); }
+  await up(at + .06); await js('__go(.3)'); await take('4-single'); await staged('4-single', (s) => s.aloft && !s.salvo && s.bombs === 6 && !s.flying && !s.paused); await still('4-single');
   await tap('#bombButton'); await js('__go(.5)'); await take('5-hold'); await staged('5-hold', (s) => !s.salvo && s.watch && s.flying === 1 && s.bombs === 5);
   // Back to SALVO by the switch itself, which is the one thing that changes what the switch says.
   await pose(clear.replace('}', ',salvo:false}'));
-  { const at = Date.now() / 1000; await down(word, at); await js('__go(1/60)'); await up(at + .06); await js('__go(1)'); }
+  { const at = Date.now() / 1000; await down(stood.enter[1], at); await js('__go(1/60)'); await up(at + .06); await js('__go(1)'); }
   const slot = await box('#throttleSlot'); await down({ x: slot.x, y: slot.top + 1 }, Date.now() / 1000); await js('__go(.6)');
-  await take('6-throttle'); await staged('6-throttle', (s) => s.aloft && s.salvo && s.reheat && s.sliding);
+  await take('6-throttle'); await staged('6-throttle', (s) => s.aloft && s.salvo && s.reheat && s.sliding); await still('6-throttle');
   await up(Date.now() / 1000); await js('__go(.2)');
 
   if (version === 'after') {
+    // Full reheat with nothing on the lever: no panel, no gate legends, the slot with its own edge and its lit band.
+    await pose(clear.replace('}', ',throttle:1.12}')); await js(DONE);
+    await take('reheat', true); await cell('reheat');
+    const lever = await js("(()=>{const q=document.getElementById('quadrant'),s=(e,p)=>getComputedStyle(e,p);return{reheat:q.classList.contains('reheat'),sliding:q.classList.contains('sliding'),panel:s(q,'::before').visibility,gates:[...q.querySelectorAll('.gate')].map((e)=>s(e).opacity),value:s(document.getElementById('throttleValue')).opacity,lamp:s(document.getElementById('throttleReheat')).boxShadow}})()");
+    check(`${key} full reheat with no thumb on the lever brings back no panel and no legend, and the band is lit`, lever.reheat && !lever.sliding && lever.panel === 'hidden' && lever.gates.every((o) => o === '0') && lever.value === '0' && lever.lamp !== 'none', lever);
     // Bright cloud, dark land, and past either: a white and a black view.
     await pose('{at:[-300,1500,-1500],yaw:14,pitch:38}', .4); await take('sky', true); await cell('sky');
     await pose('{at:[-2500,1100,-1200],yaw:60,pitch:-34}', .4); await take('land', true); await cell('land');
@@ -143,7 +156,10 @@ async function run(version, over, size) {
     const moments = Object.keys(places);
     const moved = moments.flatMap((m) => places[m].filter((q) => { const was = places['2-clear'].find((o) => o.id === q.id); return !was || Math.abs(was.x - q.x) > .1 || Math.abs(was.y - q.y) > .1 || was.w !== q.w || was.h !== q.h; }).map((q) => [m, q]));
     check(`${key} every touch area stands where it did, at the same size, in all six`, moved.length === 0, moved.slice(0, 5));
-    const all = places['2-clear'], bad = [];
+    // The switch is touched as two words, each from the line between them to past the switch's top or foot.
+    const halves = await js("[...document.querySelectorAll('#salvoMode span')].map((e,i)=>{const b=e.getBoundingClientRect(),x=b.left+b.width/2,own=(y)=>document.elementFromPoint(x,y)?.closest('#salvoMode span')===e;return{id:i?'SALVO':'SINGLE',x:+b.left.toFixed(1),y:+b.top.toFixed(1),w:+b.width.toFixed(1),h:+b.height.toFixed(1),own:own(b.top+1)&&own(b.bottom-1)}})");
+    check(`${key} each word's touch area answers from end to end`, halves.length === 2 && halves.every((h) => h.own), halves);
+    const all = [...places['2-clear'].filter((q) => q.id !== 'salvoMode'), ...halves], bad = [];
     for (let i = 0; i < all.length; i++) {
       const a = all[i]; if (a.w < 43.9 || a.h < 43.9) bad.push(`${a.id} is ${a.w}x${a.h}`);
       for (const b of all.slice(i + 1)) if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) bad.push(`${a.id} over ${b.id}`);

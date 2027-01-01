@@ -14,7 +14,8 @@ import {
   Touch, seekerParts, countdown, CAP_LEGENDS, GATE_LEGENDS,
 } from '../src/touch.js';
 import { nextPixelRatio, SLOW_MS } from '../src/quality.js';
-import { stage } from '../src/stage.js';
+import { stage, toPicture } from '../src/stage.js';
+import * as layer from '../src/touch.js';
 import { fileURLToPath } from 'node:url';
 import { sweep } from './hold_sweep.mjs';
 
@@ -582,7 +583,7 @@ globalThis.document ||= new EventTarget();
 // ------------------------------------------------------------------------- the picture held to the phone
 // A phone's page with a layer built on it and a flight under way, on a page the picture may turn on unless said otherwise. Each
 // case has a fresh one, and everything is put back: the picture may not turn in the files chained after this one.
-function onPhone(run, { turns = true } = {}) {
+function onPhone(run, { turns = true, found = {} } = {}) {
   const keys = ['window', 'document', 'screen', 'matchMedia'], saved = Object.fromEntries(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   const stubElement = () => Object.assign(new EventTarget(), {
@@ -591,7 +592,7 @@ function onPhone(run, { turns = true } = {}) {
   });
   const orientation = Object.assign(new EventTarget(), { angle: 90 }), portrait = Object.assign(new EventTarget(), { matches: false });
   set('window', Object.assign(new EventTarget(), { innerWidth: 932, innerHeight: 430 }));
-  set('document', Object.assign(new EventTarget(), { getElementById: stubElement, body: { style: {}, classList: { add() {}, remove() {} } }, documentElement: { style: { setProperty() {} }, dataset: {} } }));
+  set('document', Object.assign(new EventTarget(), { getElementById: (id) => found[id] || stubElement(), body: { style: {}, classList: { add() {}, remove() {} } }, documentElement: { style: { setProperty() {} }, dataset: {} } }));
   set('screen', { orientation }); set('matchMedia', () => portrait);
   try {
     if (turns) stage.allow();
@@ -887,6 +888,56 @@ onPhone(({ t, pauses }) => {
   assert.equal(t.pauseIfPortrait(), false); assert.equal(pauses.count, 2, 'a picture that turns itself is not paused');
   pass('an upright page pauses the flight only where the picture cannot turn');
 }, { turns: false });
+
+{
+  // The weapon mode switch shows SINGLE over SALVO, and a tap chooses the word under it, read in the picture as it is drawn,
+  // however that is turned within the page. The switch stands at 700, 150 in the picture, 48 by 62, and each word is touched a
+  // little past it. A key, a controller and a click made with no pointer name no word, and take the other one.
+  for (const [angle, turn] of [[90, 0], [0, 90], [270, 180], [180, 270]]) {
+    // Where a point of the picture is on the page.
+    const onPage = (x, y) => {
+      const W = window.innerWidth, H = window.innerHeight;
+      const at = turn === 90 ? { x: W - y, y: x } : turn === 180 ? { x: W - x, y: H - y } : turn === 270 ? { x: y, y: H - x } : { x, y };
+      assert.deepEqual(toPicture(turn, at.x, at.y, W, H), { x, y });
+      return at;
+    };
+    const mode = Object.assign(new EventTarget(), {
+      classList: { add() {}, remove() {}, toggle() {} },
+      getBoundingClientRect() {
+        const a = onPage(700, 150), b = onPage(748, 212), left = Math.min(a.x, b.x), top = Math.min(a.y, b.y), right = Math.max(a.x, b.x), bottom = Math.max(a.y, b.y);
+        return { left, top, right, bottom, width: right - left, height: bottom - top };
+      },
+    });
+    onPhone(({ t, turnPage }) => {
+      t.onOrientation(reading(90));
+      turnPage(angle);
+      assert.equal(stage.turn, turn);
+      let salvo = true, said = 'nothing';
+      t.on('mode', (word) => { said = word; salvo = layer.chosenMode(salvo, word); });
+      const tap = (y) => {
+        said = 'nothing';
+        const at = onPage(724, y);
+        mode.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 3, clientX: at.x, clientY: at.y }));
+        window.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 3 }));
+        return said;
+      };
+      const where = `page ${angle}`;
+      assert.equal(tap(165), false, `${where}: the upper word is SINGLE`); assert.equal(salvo, false);
+      assert.equal(tap(165), false); assert.equal(salvo, false, `${where}: a tap on the lit word changes nothing`);
+      assert.equal(tap(197), true, `${where}: the lower word is SALVO`); assert.equal(salvo, true);
+      assert.equal(tap(197), true); assert.equal(salvo, true, `${where}: nor on the lower one`);
+      // Just either side of the line between them, and in the reach above and below the switch.
+      assert.deepEqual([tap(180.5), tap(181.5), tap(139), tap(223)], [false, true, false, true], `${where}: the line between the words is the boundary`);
+      // A click with no pointer behind it takes the other; the click that follows a tap does nothing more.
+      const click = (detail) => { said = 'nothing'; mode.dispatchEvent(Object.assign(new Event('click'), { detail })); return said; };
+      assert.equal(click(0), undefined); assert.equal(salvo, false, `${where}: a click without a pointer flips it`);
+      assert.equal(click(0), undefined); assert.equal(salvo, true);
+      assert.equal(click(1), 'nothing');
+    }, { found: { salvoMode: mode } });
+  }
+  assert.deepEqual([layer.chosenMode(true), layer.chosenMode(false), layer.chosenMode(true, true), layer.chosenMode(false, false)], [false, true, true, false]);
+  pass('a tap on the weapon mode switch chooses the word tapped, however the picture is turned');
+}
 
 {
   const { runs, failed, examples } = await sweep(fileURLToPath(new URL('..', import.meta.url)), { readings: [true] });

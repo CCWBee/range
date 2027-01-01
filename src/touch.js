@@ -52,6 +52,10 @@ const OFFERED = {
 };
 export const GATE_LEGENDS = { mil: 'MIL', idle: 'IDLE', brake: 'BRAKE' };
 
+// What a press on the weapon mode switch leaves chosen, true for salvo: the word tapped, or the other one where no word was, as by
+// a key, a controller or a click made without a pointer.
+export const chosenMode = (salvo, word) => (typeof word === 'boolean' ? word : !salvo);
+
 // A cap's numeral line is always a bare number: the rounds and heavy stores left, the missiles left, or
 // the seconds of a reload once the cap has gone dim and the numeral amber.
 export const countdown = (seconds, elapsed = 0) => String(Math.max(1, Math.ceil(seconds - elapsed)));
@@ -777,7 +781,8 @@ export class Touch {
     };
     const mode = document.getElementById('salvoMode');
     if (mode) {
-      press(mode, () => this.fire('mode'));
+      // SINGLE stands over SALVO. The half is read in the picture, which may be drawn turned within the page.
+      press(mode, (event) => { const box = stage.box(mode); this.fire('mode', stage.point(event).y >= box.top + box.height / 2); });
       mode.addEventListener('click', event => { if (!event.detail) this.fire('mode'); });
     }
     press(el.gun, () => { input.gunHeld = true; }, () => { input.gunHeld = false; });

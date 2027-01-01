@@ -249,7 +249,7 @@ async function cell(p, name) {
     boxes.push({id:el.id||host.id||el.className,text:el.textContent.trim().replace(/\\s+/g,' '),x:r.left,y:r.top,w:r.width,h:r.height,color:cs.color,opacity:1,fontSize:parseFloat(cs.fontSize),fontWeight:cs.fontWeight,offscreen:r.right>innerWidth+.5||r.left<-.5||r.bottom>innerHeight+.5||r.top<-.5,overflow:false});
     el.setAttribute('data-ink','1');if(el.closest('.key'))el.setAttribute('data-lamp','1')}
     for(const el of document.querySelectorAll('[data-ink]'))for(const q of ['color','-webkit-text-fill-color'])el.style.setProperty(q,'transparent','important');
-    for(const el of document.querySelectorAll('[data-lamp]'))el.style.setProperty('text-shadow','none','important');return boxes})()`;
+    for(const el of document.querySelectorAll('[data-lamp]'))el.style.setProperty('text-shadow',getComputedStyle(el.closest('.key'),'::before').visibility==='hidden'?'var(--halo)':'none','important');return boxes})()`;
   await p.painted(); const frame = await p.shot(), found = await p.run(probe); await p.painted(); const bare = await p.shot();
   await p.run(`for(const el of document.querySelectorAll('[data-ink]')){for(const q of ['color','-webkit-text-fill-color','text-shadow'])el.style.removeProperty(q);el.removeAttribute('data-ink');el.removeAttribute('data-lamp')}true`);
   const dsf = await p.run('devicePixelRatio'), dir = path.join(out, 'contrast');

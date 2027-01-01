@@ -48,7 +48,7 @@ The smoke is thin and laid only while the motor burns.
 
 These are working choices, open to change.
 
-- SALVO is how it fires from the start (the owner's choice); SINGLE is on the pause screen, and the choice lasts while the page is open.
+- SALVO is how it fires from the start (the owner's choice); SINGLE is chosen in the cockpit (beside BRIMSTONE on a phone, F on a keyboard, D-pad left on a controller), and the choice lasts while the page is open.
 - A salvo leaves one every 0.06 s, nearest target first and farthest last, left and right racks by turns. Each goes ahead on a line of its own, 5, 10 or 15
   degrees out to its side, and comes round over the last part of 1.1 s. A target near, or well off the aircraft's way, is gone for sooner.
 - The lines are the aircraft's own (out is its right or left, up is its up), and for its first half second a missile goes with the aircraft as it rolls, pulls or

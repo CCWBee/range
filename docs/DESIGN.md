@@ -54,12 +54,21 @@ the panel is the thing the lever sits on and reads as a fixture, the caps stay g
 transparency to .88 and .80, with the blur off and the grain kept.
 
 On the rebuilt page the material is there to be seen at ENTER and goes once the aircraft is away (`body.aloft`), over the same 1.5 s
-fade as the plain buttons' grounds, at once with reduced motion: the throttle is then its slot and lever, each weapon its name and count
-on the HUD halo, RANGE is gone, and SINGLE/SALVO is the one chosen word, lit, on the line of BRIMSTONE's count. Glass comes back at once
-behind a control that is pressed or has something to say (lit, locked, a weapon to follow, dim, reloading, reheat, the brake), and under
-a thumb on the selector the whole switch is back. Nothing moves and no touch area changes. The glass is a layer behind each control
-(`::before`), so that it can go and leave the legend. MUTE stays, as the pause screen has no sound control. The builder's choice under
-`docs/specs/2027-01-01-clear-cockpit.md`, direction A, open to change.
+fade as the plain buttons' grounds, at once with reduced motion. This is Charles's pick of 1 January 2027 from the three directions of
+`docs/specs/2027-01-01-clear-cockpit.md`, the bare one with both words of the mode switch ("Yeah that sounds good your suggestion
+tbh"); the spec is `docs/specs/2027-01-01-clear-cockpit-pick.md`.
+
+In flight the throttle is its slot and lever, each weapon is its name and count at full size on the HUD halo, and RANGE is gone. The
+mode switch shows SINGLE over SALVO at all times, the chosen word lit with its detent and the other in plain ink without one, with no
+glass behind them, and the words stand where they stood at ENTER. Glass comes back at once behind a control that is pressed or has
+something to say (lit, locked, a weapon to follow, dim, reloading, the brake), and behind the switch under a thumb. Full reheat brings
+nothing back: the lit band in the slot and the lever say it, and the gate legends stay away unless a thumb is on the lever or the brake
+is on. MUTE stays, as the pause screen has no sound control.
+
+A tap on a word chooses that word; F, D-pad left and a click made without a pointer take the other. Half of a 62 px cap is 31 px, so
+each word is touched past the cap, above or below, to 44 px, and the line between the words divides the two. The glass is a layer
+behind each control (`::before`, and a word's own lit film on its `::after`), so that it can go and leave the legend. How the touch
+areas are made, and the glass coming back under a thumb on the switch, are the builder's working choices, open to change.
 
 ## Colour semantics
 
@@ -163,8 +172,9 @@ a thumb on the selector the whole switch is back. Nothing moves and no touch are
 | status text | `#status` | paused, lost, landed, a graphics reset; its controls (RESUME, ISLAND TOUR, FLY AGAIN, CHANGE AIRCRAFT, RELOAD) are caps, `#status .key`, built by `stopScreen` in `src/hud.js`; the one the screen is for is larger and shows its key; on touch the stop veil is `#hud`'s own background colour, so it dims the render under the HUD's text and under everything `#touch` draws rather than over them |
 | island tour | `#tour` | the whole screen is one way out (tap, click, Escape or P); all else is hidden, the place's name comes and goes at the foot in the HUD's own lettering, and END TOUR is a `.key`; it stands above the pause screen until a frame after it ends, so that a second tap presses nothing |
 | plain text control | `#buttons button`, `#touch .text` | no border, no background; on the rebuilt page each stands on a ground, the `.key` material drawn behind the word, from ENTER until the aircraft is 100 m above the ground (`body.aloft`, set in `src/hud.js`), and again at the next sortie; the ground takes no room and the touch area is the button's own |
-| panel | `#quadrant` | touch only; a .72 film over a 14 px blur; radius 15 |
-| switch cap | `#touchWeapons .key`, `#start`, `#menuTour`, `#status .key`, `#error .key` | the caps are touch only; ENTER and the stop-screen and failure caps are the same `.key` material on both tiers; 62 x 62 on touch, radius 10, its own .52 film over an 8 px blur; a column of three, SEEKER, BOMB, GUN; legend line and numeral line; states resting, lit, locked, dim, reloading (the amber numeral), pressed, and on the rebuilt page watch: lit, `HOLD` over an eye, the number kept, a ring that fills while it is held; a lock does not take it away (the cap keeps the lock colour, since the seeker finds its target again moments after a launch), a tap on it does what a press did and a hold follows the weapon in the air |
+| panel | `#quadrant` | touch only; a .72 film over a 14 px blur; radius 15; on the rebuilt page it is a layer behind what it carries, gone once the aircraft is away, the slot keeping a film and edge of its own, and back at once under a thumb or with the brake on, not for full reheat |
+| switch cap | `#touchWeapons .key`, `#start`, `#menuTour`, `#status .key`, `#error .key` | the caps are touch only; ENTER and the stop-screen and failure caps are the same `.key` material on both tiers; 62 x 62 on touch, radius 10, its own .52 film over an 8 px blur; a column of three, SEEKER, BOMB, GUN; legend line and numeral line; states resting, lit, locked, dim, reloading (the amber numeral), pressed, and on the rebuilt page watch: lit, `HOLD` over an eye, the number kept, a ring that fills while it is held; a lock does not take it away (the cap keeps the lock colour, since the seeker finds its target again moments after a launch), a tap on it does what a press did and a hold follows the weapon in the air; on the rebuilt page a weapon cap's face is on its `::before` and goes once the aircraft is away unless the cap is pressed, lit, locked, watch, dim or reloading, leaving name and count on the halo |
+| weapon mode selector | `#salvoMode` | touch, with Brimstone only; left of BRIMSTONE, 48 px wide and the cap's height, SINGLE over SALVO with the chosen one lit; the throttle's .72 film at ENTER and under a thumb, none otherwise once the aircraft is away; a tap chooses the word tapped; each word is touched over 44 px or more, the part past the cap drawing nothing; no word moves with the fade, a press or a change; on the desktop it is F, said beside the readout |
 | gate legend | `#quadrant .gate` | touch only; 8 px, etched on the panel beside the slot; monochrome, because the string is the signal and never a lit legend |
 | throttle quadrant | `#quadrant.panel` | touch only; a 26 px slot cut into a panel, with etched ticks, the MIL detent, the reheat hatch, the fill and a metal lever |
 | HUD halo | `#hud` text-shadow, `#markers` drop-shadow | both tiers; the tight dark halo every HUD text block and marker stroke stands on; no band, no box |

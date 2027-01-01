@@ -11,7 +11,7 @@ import { Input } from './input.js';
 import { Hud, stopScreen, CHANGE_AIRCRAFT } from './hud.js';
 import { Audio } from './audio.js';
 import { Engagement, brimstoneStep } from './engagement.js';
-import { Touch, autoGear, pressGear, seekerPress } from './touch.js';
+import { Touch, autoGear, pressGear, seekerPress, chosenMode } from './touch.js';
 import { nextPixelRatio } from './quality.js';
 import { DeskSizes, Pace, Sizes, WorkClock } from './pace.js';
 import { Sim, STEP } from './sim.js';
@@ -375,9 +375,12 @@ function showMode() {
   if ($('padBomb')) $('padBomb').textContent = bombHelp();
 }
 
-function changeMode() {
+// Choosing the mode already set leaves the boxes and the hint as they are.
+function changeMode(word) {
   if (!running || input.paused || input.devCamera || flight.crashed || hud.end || flight.spec.store.asset !== 'brimstone') return;
-  engagement.salvo = !engagement.salvo;
+  const salvo = chosenMode(engagement.salvo, word);
+  if (salvo === engagement.salvo) return;
+  engagement.salvo = salvo;
   engagement.boxed.length = 0;
   engagement.seek(flight);
   hudTimer = .1; // Refresh the control hint on the same frame as the switch.
@@ -1011,11 +1014,16 @@ async function rehearseScreens() {
     await settle();
   }
   caps.forEach((cap, i) => { cap.className = plain[i]; });
-  // And as the controls are once well away, where a page takes the glass from behind them then: legends on the view.
+  // And as the controls are once well away, where a page takes the glass from behind them then: legends on the view, then the
+  // mode switch with its other word lit and under a thumb, and the lever in reheat with nothing on it.
   if (touch) {
+    const mode = $('salvoMode'), lever = touch.el.track, was = [mode.className, lever.className];
+    const drawn = async () => { $('touch').getAnimations?.({ subtree: true }).forEach((a) => a.transitionProperty && a.finish()); await settle(); };
     document.body.classList.add('aloft');
-    $('touch').getAnimations?.({ subtree: true }).forEach((a) => a.transitionProperty && a.finish());
-    await settle();
+    await drawn();
+    mode.classList.toggle('multiple'); lever.classList.add('reheat'); await drawn();
+    mode.classList.add('pressed'); await drawn();
+    mode.className = was[0]; lever.className = was[1];
     document.body.classList.remove('aloft');
   }
   for (const e of shown) { e.classList.add('hidden'); e.style.opacity = ''; e.inert = false; }

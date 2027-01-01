@@ -1,7 +1,7 @@
 // Six presses in one pass, with keys, touch and a controller. Check the next mark, each allocation and each hit, that no two marks stand in one place,
 // and that the scorch marks of six burning targets lie still. Then a salvo, one press for every boxed target: the mode it starts in,
 // when the circle is drawn, the boxes, the launch as the usual view has it, the hits, the one notice and the view that follows.
-//   node tools/qa_strike.mjs --out DIR [--tier phone] [--screen 667x375] [--height 700|1400] [--over DIR, an earlier version's files, which must fail] [--parts strike,drive,burns,salvo]
+//   node tools/qa_strike.mjs --out DIR [--tier phone] [--screen 667x375] [--height 700|1400] [--over DIR, an earlier version's files, which must fail] [--parts strike,drive,burns,salvo,mode]
 // Browser job. The clock is the tool's own, so a slow machine flies the same pass. The pictures are to be looked at.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -103,9 +103,39 @@ if (parts.includes('mode') || parts.includes('salvo')) {
       (!r.touch||a.right+6<=b.left&&a.width>=44&&a.height>=44);
     return {fits,salvo:r.engagement.salvo,pressed:cap.getAttribute('aria-pressed'),left:f.bombs,paused:r.input.paused};
   })()`);
-  const change = async () => { if(phone) await tap('salvoMode'); else await key('f'); await run('__go(.15)'); };
+  // On a phone the switch is two words, SINGLE over SALVO, and a tap chooses the one under it. The middle of each one's letters.
+  const words = () => run("[...document.querySelectorAll('#salvoMode span')].map((e)=>{const t=document.createRange();t.selectNodeContents(e);const b=t.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2,left:+b.left.toFixed(2),top:+b.top.toFixed(2),w:+b.width.toFixed(2),h:+b.height.toFixed(2)}})");
+  const touch = (type, at) => send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ id: 1, x: at.x, y: at.y }] : [], timestamp: Date.now() / 1000 });
+  const tapAt = async (at) => { await touch('touchStart', at); await run('__go(1/60)'); await touch('touchEnd'); await run('__go(1/60)'); };
+  const change = async () => { if(phone) await tapAt((await words())[await run('r.engagement.salvo') ? 0 : 1]); else await key('f'); await run('__go(.15)'); };
   const hint = () => run("document.getElementById('hint').textContent");
   const first=await read(), multiHint=await hint();await picture('selector-salvo');
+  if (phone) {
+    const done = () => run("document.getAnimations().forEach((a)=>a.transitionProperty&&a.finish());1");
+    const drawn = async (aloft) => { await run(`document.body.classList.toggle('aloft',${aloft});1`); await done(); };
+    const places = async () => (await words()).map(({ left, top, w, h }) => [left, top, w, h]);
+    // At ENTER, well away, under a thumb on the lit word, and with the other mode chosen.
+    await drawn(false); const seen = { enter: await places() };
+    await drawn(true); seen.aloft = await places();
+    await touch('touchStart', (await words())[1]); await run('__go(1/60)'); await done(); seen.pressed = await places(); await picture('selector-pressed'); await touch('touchEnd'); await run('__go(1/60)');
+    await change(); await done(); seen.single = await places(); await change(); await done(); seen.salvo = await places();
+    check('the two words do not move with the fade, a press or a change of mode', seen.enter.length === 2 && Object.values(seen).every((v) => JSON.stringify(v) === JSON.stringify(seen.enter)), seen);
+    // A tap on the lit word does nothing at all: the boxes are left as they are, so one put among them is still there after it.
+    const at = await words(); await run('r.engagement.boxed.push(window.__left={});1'); await touch('touchStart', at[1]); await touch('touchEnd');
+    const lit = await run('({salvo:r.engagement.salvo,kept:r.engagement.boxed.includes(__left)})'); await run('r.engagement.boxed.splice(r.engagement.boxed.indexOf(__left),1);__go(1/60)&&1');
+    check('a tap on the lit word changes nothing', lit.salvo && lit.kept, lit);
+    // Each word's area as a finger finds it: walked out from its letters until the answer is no longer that word, with the notch
+    // on either side. No other control's box may meet one.
+    for (const [notch, insets] of [['left', { '--sal': '47px', '--sar': '0px' }], ['right', { '--sal': '0px', '--sar': '47px' }]]) {
+      await run(`(()=>{const s=document.documentElement.style;for(const [n,v] of Object.entries(${JSON.stringify(insets)}))s.setProperty(n,v);dispatchEvent(new Event('resize'));return __go(2/60)})()`);
+      const areas = await run(`(()=>{const others=[...document.querySelectorAll('#quadrant,#touchWeapons .key:not(#salvoMode),#touchTop button')].filter((e)=>e.getBoundingClientRect().width).map((e)=>[e.id,e.getBoundingClientRect()]);
+        return[...document.querySelectorAll('#salvoMode span')].map((e,i)=>{const t=document.createRange();t.selectNodeContents(e);const b=t.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2,own=(px,py)=>document.elementFromPoint(px,py)?.closest('#salvoMode span')===e;
+          const reach=(dx,dy)=>{let n=0;while(n<120&&own(x+dx*(n+.25),y+dy*(n+.25)))n+=.25;return n};const left=x-reach(-1,0),right=x+reach(1,0),top=y-reach(0,-1),foot=y+reach(0,1);
+          return{word:i?'SALVO':'SINGLE',w:right-left,h:foot-top,top,foot,inside:left>=0&&top>=0&&right<=innerWidth&&foot<=innerHeight,meets:others.filter(([,o])=>left<o.right&&right>o.left&&top<o.bottom&&foot>o.top).map(([id])=>id)}})})()`);
+      check(`notch ${notch}: each word is touched over 44 px or more, the two meet at one line and neither meets another control`, areas.length === 2 && areas.every((a) => a.w >= 43.5 && a.h >= 43.5 && a.inside && !a.meets.length) && Math.abs(areas[0].foot - areas[1].top) <= .6, areas);
+    }
+    await run("(()=>{const s=document.documentElement.style;s.removeProperty('--sal');s.removeProperty('--sar');dispatchEvent(new Event('resize'));return __go(2/60)})()");
+  }
   await change(); const single=await read(), singleHint=await hint();await picture('selector-single');
   check('the firing hint follows the switch',/boxed targets/.test(multiHint)&&/each target|pick its target/.test(singleHint),{multiHint,singleHint});
   await run('__pass(400,2300)'); const kept=await read();await change(); const back=await read();
