@@ -534,7 +534,8 @@ no pill labels, no decorative dots, no emoji icons.
 - A rule written as `#touchWeapons .key` beats `.key.lit`, `.key.pressed` and `.key.locked` on
   specificity, so moving the cap material into an id-scoped rule silently kills every state the caps
   have. The material lives on `.key` itself, which is why the ENTER cap shares that selector rather
-  than repeating the declarations.
+  than repeating the declarations. On the rebuilt page a weapon cap's face is on its `::before`, so that it can fade from behind the legend:
+  `#touchWeapons .key` clears the element on purpose and each state's rule names the `::before` beside `.key.<state>`. A new state needs both selectors, or the cap never shows it. The grain on the cap and on the throttle panel is drawn without a blend mode there: a blended child isolates its parent, and the `backdrop-filter` on the `::before` then blurs nothing, which shows only as sharp lights seen through the glass.
 - The desktop intro's skin switch painted but ignored clicks for a day, with no error. The cause:
   its bindings sat inside `if (touch) {}` in `src/main.js`, and `touch` is null on a desktop, while
   the hidden `<select>` kept working so nothing failed loudly. Intro controls bind outside that

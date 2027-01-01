@@ -53,6 +53,14 @@ them as faded bars and they went, spec section 12.) The throttle panel's film is
 the panel is the thing the lever sits on and reads as a fixture, the caps stay glass. Without `backdrop-filter` the panel film goes to .74 and a cap's to .66; under reduced
 transparency to .88 and .80, with the blur off and the grain kept.
 
+On the rebuilt page the material is there to be seen at ENTER and goes once the aircraft is away (`body.aloft`), over the same 1.5 s
+fade as the plain buttons' grounds, at once with reduced motion: the throttle is then its slot and lever, each weapon its name and count
+on the HUD halo, RANGE is gone, and SINGLE/SALVO is the one chosen word, lit, on the line of BRIMSTONE's count. Glass comes back at once
+behind a control that is pressed or has something to say (lit, locked, a weapon to follow, dim, reloading, reheat, the brake), and under
+a thumb on the selector the whole switch is back. Nothing moves and no touch area changes. The glass is a layer behind each control
+(`::before`), so that it can go and leave the legend. MUTE stays, as the pause screen has no sound control. The builder's choice under
+`docs/specs/2027-01-01-clear-cockpit.md`, direction A, open to change.
+
 ## Colour semantics
 
 - Ink `#eceded`; on the desktop, secondary `--ink-2` `#c4cfd6` and tertiary `--ink-3` `#adbdc7`,
