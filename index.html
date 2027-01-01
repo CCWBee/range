@@ -619,12 +619,13 @@ body.touch .switch+.switch{margin-top:-8px}
 body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-weight:500}
 body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 
-/* The selector shares the cap's glass and the throttle's illuminated detents. */
+/* The selector has the throttle's darker film, as its letters are the smallest on the screen, and its illuminated detents. */
 #salvoMode{position:absolute;right:calc(100% + 10px);top:50%;translate:0 -50%;padding:0;touch-action:none;
- display:grid;grid-template:1fr 1fr / 100%;place-items:stretch;gap:0;isolation:isolate;overflow:hidden}
+ display:grid;grid-template:1fr 1fr / 100%;place-items:stretch;gap:0;isolation:isolate;overflow:hidden;
+ background:var(--light-cap),var(--panel-tint)}
 #touchWeapons #salvoMode{width:48px;height:max(48px,var(--cap,62px))}
 #salvoMode[hidden],#modeKey[hidden],body:has(#returnMenu) #salvoMode{display:none}
-#salvoMode span{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--ink-3);font-size:9px;letter-spacing:.06em;font-weight:500}
+#salvoMode span{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--ink-2);font-size:9px;letter-spacing:.06em;font-weight:500}
 #salvoMode span::before{content:'';width:3px;height:8px;border-radius:1px;background:currentColor}
 #salvoMode span+span{box-shadow:inset 0 1px var(--slot-shade)}
 #salvoMode:not(.multiple) span:first-child,#salvoMode.multiple span:last-child{color:var(--lit-core);text-shadow:var(--lit-glow);background:var(--light-cap-press),var(--cap-glass-press)}
