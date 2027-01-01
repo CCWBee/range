@@ -29,9 +29,14 @@ export function drawnHeight(h, step, u, v) {
   if (a + b <= 1) return h[k] + (right - h[k]) * a + (far - h[k]) * b;
   const last = h[k + 65 * step + step]; return last + (far - last) * (1 - a) + (right - last) * (1 - b);
 }
-// How high the ground is drawn at a point: that of the finest piece of land in view, which is not quite the height the simulation uses.
-export function drawnGround(land, x, z) {
-  let best = null, size = Infinity; for (const { mesh } of land?.drawn || []) { const p = mesh?.material.uniforms.place.value; if (p && p.z < size && x >= p.x && z >= p.y && x < p.x + p.z && z < p.y + p.z) { best = mesh; size = p.z; } }
+// The pieces of land in view that lie under a square reaching `reach` each way from a point, into `out`.
+export function drawnOver(land, x, z, reach, out = []) {
+  out.length = 0; for (const t of land?.drawn || []) { const p = t.mesh?.material.uniforms.place.value; if (p && x + reach >= p.x && x - reach < p.x + p.z && z + reach >= p.y && z - reach < p.y + p.z) out.push(t); } return out;
+}
+// How high the ground is drawn at a point: that of the finest piece of land in view, which is not quite the height the simulation uses. Whoever asks at many
+// points close together may hand in the pieces that lie under them all.
+export function drawnGround(land, x, z, among = land?.drawn) {
+  let best = null, size = Infinity; for (const { mesh } of among || []) { const p = mesh?.material.uniforms.place.value; if (p && p.z < size && x >= p.x && z >= p.y && x < p.x + p.z && z < p.y + p.z) { best = mesh; size = p.z; } }
   if (!best) return null; const at = best.material.uniforms.place.value, face = best.geometry.index;
   return drawnHeight(best.geometry.attributes.h.array, face === land.rough ? (land.coarse ? 4 : 2) : face === land.middle ? 2 : 1, (x - at.x) / size * 64, (z - at.y) / size * 64);
 }

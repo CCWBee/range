@@ -26,24 +26,39 @@ void main(){
 // A patch that has a place keeps it until something waiting is this much nearer the eye, so that two do not change places to and fro
 // while the eye goes between them.
 const NEARER = .8, SPARE = 20;
+// How many that lie on ground since drawn anew are laid again in one frame. Laying every one every frame costs a frame too much.
+const AGAIN = 2;
 // Which of two the eye looks for first: the ground round a fire before a cold pit, however near, and of two alike the nearer.
 const before = (a, b) => (a.hollow > 0) === (b.hollow > 0) ? a.far < b.far : b.hollow > 0;
 
 export class Burns {
-  // `high(x, z)` is the land as it is drawn, or null where it is not there yet.
-  constructor(scene, high, { most = 8 } = {}) {
-    this.high = high; this.turn = 0; this.stamp = 0; this.shapes = 0; this.frame = 0;
+  // `high(x, z, among)` is the land as it is drawn, or null where it is not there yet, and `over(x, z, reach, out)` puts into `out` the pieces of it in view
+  // under a square: each a mesh with its place and size, which `high` is then asked to read among.
+  constructor(scene, high, { most = 8, over = () => [] } = {}) {
+    this.high = high; this.over = over; this.found = []; this.stamp = 0; this.shapes = 0; this.frame = 0;
     // What has been asked for, by what asked, and this frame's list of it.
     this.records = new WeakMap(); this.asked = []; this.asking = 0;
     this.pool = Array.from({ length: most }, () => {
       const g = new THREE.PlaneGeometry(2, 2, SIDE, SIDE).rotateX(-Math.PI / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal');
       const mesh = new THREE.Mesh(g, material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
         vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { kind: { value: new THREE.Vector4() }, blaze: { value: new THREE.Vector4() } } }));
-      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh); return { mesh, key: null, of: null, born: 0 };
+      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh); return { mesh, key: null, of: null, born: 0, on: [] };
     });
   }
-  // The patch lies on the land corner by corner, a hand's breadth over it.
-  lay({ mesh }) { const a = mesh.geometry.attributes.position, { x, z } = mesh.position, s = mesh.scale.x; for (let i = 0; i < a.count; i++) { const u = x + a.getX(i) * s, v = z + a.getZ(i) * s; a.setY(i, (this.high(u, v) ?? groundHeight(u, v)) - mesh.position.y + .07); } a.needsUpdate = true; }
+  // The patch lies on the land corner by corner, a hand's breadth over it, and keeps note of which pieces of land that was.
+  lay({ mesh, on }) {
+    const a = mesh.geometry.attributes.position, { x, z } = mesh.position, s = mesh.scale.x, among = this.over(x, z, s, this.found);
+    on.length = 0; for (const t of among) { const q = t.mesh.material.uniforms.place.value; on.push(q.x, q.y, q.z); }
+    for (let i = 0; i < a.count; i++) { const u = x + a.getX(i) * s, v = z + a.getZ(i) * s; a.setY(i, (this.high(u, v, among) ?? groundHeight(u, v)) - mesh.position.y + .07); } a.needsUpdate = true;
+  }
+  // Whether a piece of land is drawn under the patch that it was not laid on, so that it may lie under the ground. A piece that has only gone from view changes nothing.
+  stale({ mesh, on }) {
+    for (const t of this.over(mesh.position.x, mesh.position.z, mesh.scale.x, this.found)) {
+      const q = t.mesh.material.uniforms.place.value; let i = 0; while (i < on.length && !(on[i] === q.x && on[i + 1] === q.y && on[i + 2] === q.z)) i += 3;
+      if (i === on.length) return true;
+    }
+    return false;
+  }
   // Every frame, for as long as it is to lie there. `size` is its radius in metres and `hollow` how deep the pit looks. What is
   // returned is lit by `light`; whether there is room for it is settled by `end`, when everything has been asked for.
   mark(key, at, size, hollow = 0) {
@@ -68,7 +83,8 @@ export class Burns {
   }
   leave(p) { if (p.of) p.of.place = null; p.of = p.key = null; p.mesh.visible = false; }
   // The places are shared out, burns first and the nearest first: a free one is taken by the first that waits, and when none is
-  // free a burn puts out a cold pit, and otherwise only a much nearer one the farthest. One that stays is not laid again.
+  // free a burn puts out a cold pit, and otherwise only a much nearer one the farthest. One that stays is laid again only when
+  // the land under it is drawn anew, as it is when the eye comes near: the nearest of those first, and few in a frame.
   end(eye) {
     const { asked, asking, pool } = this;
     for (const p of pool) if (p.of && p.of.asked !== this.frame) this.leave(p);
@@ -90,10 +106,13 @@ export class Burns {
       this.take(free, near);
     }
     for (const p of pool) if (p.of) { const u = p.mesh.material.uniforms; u.blaze.value.copy(p.of.blaze); u.kind.value.z = p.of.embers; p.mesh.visible = true; }
-    // The land sharpens as the eye comes near, so one patch in turn is laid again.
-    if (this.frame % 12 === 0) { const p = pool[this.turn = (this.turn + 1) % pool.length]; if (p.key) this.lay(p); }
+    for (let n = 0; n < AGAIN; n++) {
+      let near = null; for (const p of pool) if (p.key && (!near || p.of.far < near.of.far) && this.stale(p)) near = p;
+      if (!near) break;
+      this.lay(near);
+    }
   }
   hide() { for (const p of this.pool) this.leave(p); this.asking = 0; }
-  // Out of sight for a while, and found again as they lay. None is laid afresh in the first pictures after it, while the land they lie on is brought back.
-  cover() { for (const p of this.pool) p.mesh.visible = false; this.frame -= this.frame % 12; }
+  // Out of sight for a while, and found again as they lay.
+  cover() { for (const p of this.pool) p.mesh.visible = false; }
 }
