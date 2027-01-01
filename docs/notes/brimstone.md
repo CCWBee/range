@@ -62,6 +62,8 @@ These are working choices, open to change.
 - Ground round a fire has its scorch mark before any cold pit; among its like, a mark keeps its place until something
   waiting is a fifth nearer the eye, and 20 m more. A pit under a
   wreck's own mark is not laid. The phone level holds eight marks and the desktop nine.
+- A mark is laid again when the land under it is drawn anew, two in a frame at most and the nearest first, so that it
+  does not lie under the ground until its turn comes.
 - The next target's name stands above its bracket and its distance below it, and no other name is written over the
   bracket. When the aircraft would be under the letters, the name is written clear of the aircraft and of the bracket, and
   a line joins them only where it crosses no letters and not the aircraft. A mark behind the aircraft has no line.
