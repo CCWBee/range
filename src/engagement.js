@@ -401,6 +401,7 @@ export class Engagement {
   reset(){
     this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets?.();
     this.reloadTime=0;
+    this.boxed=[];this.salvo=false;
     this.remaining=2;this.selected=this.chosen=null;this.elapsed=0;this.next=null;this.refused='';this.sought=0;
     Object.assign(this.seeker,{enabled:false,warm:0,dwell:0,target:null,locked:false,status:''});
     for(const m of this.missiles)this.scene.remove(m.mesh);this.missiles.length=0;

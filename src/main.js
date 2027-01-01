@@ -109,6 +109,7 @@ const pad = new PadLink({ input, touch, audio, hud, flight, instructor, game: {
   running: () => running, touring: () => !!tour, lost: () => contextLost,
   seeker: () => { if (armed()) flight.spec.rockets ? engagement.launchRocket(flight) : seekerPress(engagement, flight); },
   bomb: () => { if (armed()) effects.dropBomb(flight, aircraft); },
+  salvo: () => engagement.salvo,
   endTour: () => endTour(), tourGo: (way) => tourGo(way), tourLook: (right, up, dt) => tour?.look.lean(right, up, dt), repaint: () => setPauseUi(true),
 } });
 
@@ -237,6 +238,7 @@ function reset() {
   instructor.stallLatched = false;
   effects.reset();
   engagement.reset();
+  $('bombHelp').textContent = flight.spec.help.bomb;
   aircraft.resetStores();
   input.letGo();
   input.centreCursor();
@@ -266,7 +268,13 @@ function setPauseUi(paused) {
   if (contextLost) return; // the graphics message stays until the view is back
   if (hud.end) return; // the sortie's end screen stands, paused or not
   if (!paused || flight.crashed) { hud.setStatus(''); return; }
-  hud.setStatus(stopScreen('PAUSED', pad.said, [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), ...(pad.used ? [{ id: 'padSheet', label: 'CONTROLS' }] : []), CHANGE_AIRCRAFT]));
+  hud.setStatus(stopScreen('PAUSED', pad.said, [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), ...(pad.used ? [{ id: 'padSheet', label: 'CONTROLS' }] : []), CHANGE_AIRCRAFT,
+    ...(flight.spec.store.asset === 'brimstone' ? [{ id: 'salvoMode', label: engagement.salvo ? 'BRIMSTONE · SALVO' : 'BRIMSTONE · SINGLE' }] : [])]));
+  const mode = $('salvoMode');
+  if (mode) {
+    mode.setAttribute('aria-label', 'Brimstone salvo');
+    mode.setAttribute('aria-pressed', String(engagement.salvo));
+  }
   $('resume')?.focus();
 }
 
@@ -348,7 +356,15 @@ function flyAgain() {
 }
 
 // The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
-const STOP_ACTIONS = { resume: () => (touch?.active ? touch.resume() : input.requestLock()), startTour, flyAgain, returnMenu: returnToMenu, padSheet: () => hud.toggleHelp() };
+const STOP_ACTIONS = {
+  salvoMode: () => {
+    engagement.salvo = !engagement.salvo;
+    engagement.boxed.length = 0;
+    $('bombHelp').textContent = engagement.salvo ? 'Fire at boxed targets' : flight.spec.help.bomb;
+    setPauseUi(true);
+    $('salvoMode')?.focus();
+  },
+  resume: () => (touch?.active ? touch.resume() : input.requestLock()), startTour, flyAgain, returnMenu: returnToMenu, padSheet: () => hud.toggleHelp() };
 $('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
 // A browser makes no click of a tap while another finger is down, and the thumb that follows a weapon stays on its cap. The
 // tap is taken here instead, and no click comes after it to land on whatever the next screen has in that place.
@@ -468,7 +484,6 @@ function setAircraft(type) {
   const spec = SPECS[type];
   $('skinSwitch').style.display = spec.skins && view.skins ? '' : 'none';
   $('gunHelp').textContent = spec.help.gun;
-  $('bombHelp').textContent = spec.help.bomb;
   $('seekerHelp').textContent = spec.help.seeker || '';
   $('missileHelp').textContent = spec.help.missile;
   for (const id of ['seekerKeys', 'seekerHelp']) $(id).hidden = !spec.help.seeker;

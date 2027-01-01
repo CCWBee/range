@@ -266,9 +266,9 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
   }
 
   // `size` is how large the motor is beside the air-to-air missile's.
-  missileLaunch(position,velocity,forward,size=1) {
+  missileLaunch(position,velocity,forward,size=1,sound=true) {
     // Ignition is visible from the aircraft camera even before the missile clears the wing.
-    this.audio?.missileLaunch?.();
+    if(sound)this.audio?.missileLaunch?.();
     const nozzle=position.clone().addScaledVector(forward,-1.45*size);
     this.rocketGlow.spawn({position:nozzle,velocity:velocity.clone().addScaledVector(forward,-35),size:2.1*size,alpha:1,life:.18});
     this.launchGlow={position:position.clone(),age:0};
@@ -457,8 +457,29 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     if (flight.crashed) return false;
     if (flight.onGround) { e?.message('LAUNCH INHIBITED'); return false; }
     if (flight.bombs <= 0) { if (!torpedo) e?.message(`${store.name} RELOADING`); return false; }
+    if (!torpedo && e.salvo) {
+      // Use only the last displayed boxes. Never substitute an unmarked target.
+      const before = flight.bombs;
+      for (const t of e.boxed) {
+        if (!flight.bombs) break;
+        if (!t.destroyed && !e.taken(t) && !e.outOf(t,flight.position,flight.velocity))
+          this.releaseStore(flight, aircraft, t);
+      }
+      e.boxed.length = 0;
+      const spent = before - flight.bombs;
+      if (!spent) { e.message('NO BOXED TARGETS'); return false; }
+      this.sayRelease(e, spent + ' AWAY');
+      return true;
+    }
     const target = torpedo ? null : e.take(flight);
     if (!torpedo && !target) { e.message(e.refused); return false; }
+    this.releaseStore(flight, aircraft, target);
+    if (!torpedo) this.sayRelease(e, store.name + ' AWAY');
+    return true;
+  }
+
+  releaseStore(flight, aircraft, target) {
+    const e = this.engagement, store = flight.spec.store, torpedo = store.torpedo;
     const index = flight.spec.bombs - flight.bombs;
     const origin = aircraft.releaseStore(index);
     flight.bombs--;
@@ -479,10 +500,12 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     this.lastMunition = this.bombs[this.bombs.length-1];
     if (torpedo) { e?.message(store.away); return true; }
     e.dropped(this.lastMunition, target, flight);
-    // How to follow one is told once a flight.
-    const said = `${store.name} AWAY`; if (this.followTold) e.message(said); else e.away(said);
+  }
+
+  // One notice for the whole press, with the follow hint once a flight.
+  sayRelease(e, said) {
+    if (this.followTold) e.message(said); else e.away(said);
     this.followTold = true;
-    return true;
   }
 
   fireGun(flight) {
@@ -632,6 +655,8 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       if (!wreck.wet) this.burningTrail(wreck,wreck.velocity,dt);
     }
     // What was dropped: the mesh points along its velocity.
+    // Simultaneous ignitions share a single sound. Stacking the same sample clips.
+    let heard = false;
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const bomb = this.bombs[i];
       (bomb.previousPosition ||= V3()).copy(bomb.position);
@@ -656,7 +681,10 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
         const lit=bomb.burning,before=_from.copy(bomb.position);
         impact=brimstoneStep(bomb,this.engagement.steer(bomb),dt);
         if(bomb.burning){
-          if(!lit)this.missileLaunch(bomb.position,bomb.velocity,_ahead.copy(bomb.velocity).normalize(),.6);
+          if(!lit){
+            this.missileLaunch(bomb.position,bomb.velocity,_ahead.copy(bomb.velocity).normalize(),.6,!heard);
+            heard=true;
+          }
           bomb.trail+=dt;this.missilePlume(bomb,dt,.55);
         }
         const {target:t}=bomb;
