@@ -212,6 +212,9 @@ body:not(.touch):has(#status:not(:empty)) #hud{background:var(--stop-veil)}
  --cap-glass-press-opaque:rgba(4,8,10,.90);
  --cap-backdrop:blur(8px) saturate(112%);
  --slot-tint:rgba(3,5,7,.30);
+ /* The slot with no panel round it. */
+ --slot-tint-bare:rgba(3,5,7,.40);
+ --slot-edge:rgba(233,240,242,.22);
  --veil-top:rgba(6,12,16,.46);
  /* .58, not .48. The runway glare at 667 px puts the raw backdrop behind
     the hint near L 0.60, so at .48 the hint measured
@@ -442,19 +445,22 @@ body.touch .switch+.switch{margin-top:-8px}
 #touch{position:absolute;inset:0;pointer-events:none}
 #touch>*{pointer-events:auto}
 #touch button{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none;font-family:inherit;color:inherit}
-.panel{position:absolute;border:0;border-radius:15px;
- background:var(--light-panel),var(--panel-tint);
+.panel{position:absolute;border:0;border-radius:15px;transform:translateZ(0)}
+/* The glass of the panel and of a weapon's cap is a layer of its own behind what it carries, so that it can go and leave that standing. */
+.panel::before,#touchWeapons .key::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none}
+.panel::before{background:var(--light-panel),var(--panel-tint);
  box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),
-  0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 8px 20px var(--panel-drop);
- transform:translateZ(0)}
+  0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 8px 20px var(--panel-drop)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- .panel{-webkit-backdrop-filter:var(--panel-backdrop);backdrop-filter:var(--panel-backdrop)}}
+ .panel::before{-webkit-backdrop-filter:var(--panel-backdrop);backdrop-filter:var(--panel-backdrop)}}
 /* Soft-touch grain: a 96 px stitched tile, static, and the one detail that makes the surface matte
    rather than plastic. A CSS background url() is img-src, which the CSP allows. The caps take it too,
    because they are the same material; it is the first thing to drop if the frame cost says so. */
 .panel::after,.key::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
  opacity:.05;mix-blend-mode:overlay;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* Blending the grain would shut the panel and a weapon's cap off from the view, and the glass behind them would blur nothing. */
+#quadrant::after,#touchWeapons .key::after{mix-blend-mode:normal;opacity:.025}
 
 /* A switch cap: its own glass, one layer of it. The panel's rims, its dark cut edge and a shorter
    drop, because a cap standing on the frame is the same material as the panel under the same light
@@ -469,7 +475,13 @@ body.touch .switch+.switch{margin-top:-8px}
  transform:translateZ(0);
  transition:transform .07s var(--e-out),background-color .07s var(--e-out),box-shadow .07s var(--e-out)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- .key,#start{-webkit-backdrop-filter:var(--cap-backdrop);backdrop-filter:var(--cap-backdrop)}}
+ .key,#start,#touchWeapons .key::before{-webkit-backdrop-filter:var(--cap-backdrop);backdrop-filter:var(--cap-backdrop)}}
+/* A weapon's cap has its face on the layer behind, in every state. */
+#touchWeapons .key{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#touchWeapons .key::before{background:var(--light-cap),var(--cap-glass);
+ box-shadow:inset 0 1px 0 var(--rim-top),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),
+  0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 6px 16px var(--cap-glass-drop);
+ transition:background-color .07s var(--e-out),box-shadow .07s var(--e-out)}
 .key{position:relative;pointer-events:auto;padding:0 5px;display:flex;flex-direction:column;
  align-items:center;justify-content:center;gap:4px}
 .key .name{font-size:10px;font-weight:500;letter-spacing:.14em}
@@ -477,13 +489,13 @@ body.touch .switch+.switch{margin-top:-8px}
 .key .value{font-size:17px;font-weight:400;letter-spacing:.02em}
 /* Lit: the three text-shadow stops are the NVIS ramp read off the reference, and the radial wash is
    the lamp behind the panel warming the face around the legend. */
-.key.lit{background-image:var(--lit-lamp),var(--light-cap)}
+.key.lit,#touchWeapons .key.lit::before{background-image:var(--lit-lamp),var(--light-cap)}
 .key.lit .name{color:var(--lit-core);text-shadow:var(--lit-glow)}
 .key.lit.warming .name{text-shadow:var(--lit-glow-warming)}
 /* Locked: the same grammar as the green, a different hue, so the ladder is legible. The outer glow
    is the cap itself lighting and the top rim warms because the lamp is inside the cap. No flash:
    navigator.vibrate(8) already fires on lock and DESIGN.md reserves flashing for the stall. */
-.key.locked{background-image:var(--lock-lamp),var(--light-cap-lock);
+.key.locked,#touchWeapons .key.locked::before{background-image:var(--lock-lamp),var(--light-cap-lock);
  box-shadow:inset 0 1px 0 var(--cap-rim-top-lock),inset 1px 0 0 var(--rim-left),inset 0 -1px 0 var(--rim-bottom),
   0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 6px 16px var(--cap-glass-drop),0 0 12px var(--cap-glow-lock)}
 .key.locked .name{color:var(--lock-core);text-shadow:var(--lock-glow)}
@@ -495,25 +507,27 @@ body.touch .switch+.switch{margin-top:-8px}
 .key.pressed,#start:active,#menuTour:active,#status .key:active{background:var(--light-cap-press),var(--cap-glass-press);
  box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut);
  transform:translateY(1px) scale(.985)}
+#touchWeapons .key.pressed::before{background:var(--light-cap-press),var(--cap-glass-press);
+ box-shadow:inset 0 2px 3px var(--slot-shade),inset 0 -1px 0 var(--slot-lip),0 0 0 1px var(--cut)}
 .key.pressed .name{color:var(--ink-pressed)}
 /* Press is geometry and film, lit and locked are colour, and the gun lights only while it is held,
    so lit implies pressed on that one cap: without these two rules the phosphor legend and the green
    wash never appear at all, because the pressed rules come later and win on source order. */
-.key.lit.pressed{background-image:var(--lit-lamp),var(--light-cap-press)}
+.key.lit.pressed,#touchWeapons .key.lit.pressed::before{background-image:var(--lit-lamp),var(--light-cap-press)}
 .key.lit.pressed .name{color:var(--lit-core);text-shadow:var(--lit-glow)}
 .key.lit.warming.pressed .name{text-shadow:var(--lit-glow-warming)}
-.key.locked.pressed{background-image:var(--lock-lamp),var(--light-cap-press)}
+.key.locked.pressed,#touchWeapons .key.locked.pressed::before{background-image:var(--lock-lamp),var(--light-cap-press)}
 .key.locked.pressed .name{color:var(--lock-core);text-shadow:var(--lock-glow)}
 /* Dim: the cap darkens, the legend does not. Unavailable is a property of the control, not of the
    word on it, and the ink stays where it was. */
-.key.dim,#start:disabled{background:var(--light-cap-dim),var(--cap-glass-dim);
+.key.dim,#start:disabled,#touchWeapons .key.dim::before{background:var(--light-cap-dim),var(--cap-glass-dim);
  box-shadow:inset 0 1px 0 var(--cap-rim-top-dim),inset 0 -1px 0 var(--rim-bottom),
   0 0 0 1px var(--cut),0 1px 1px var(--panel-contact),0 6px 16px var(--cap-glass-drop)}
 /* The amber is the countdown and only the countdown: scoped to .reloading rather than to .dim,
    because a cap dimmed for any other reason (a heavy store on the ground, a lock inhibited below 45 m/s)
    was otherwise showing a full magazine in a colour that means something is counting down. */
 .key.dim.reloading .value{color:var(--advisory)}
-.key.dim.pressed{background:var(--light-cap-press),var(--cap-glass-press)}
+.key.dim.pressed,#touchWeapons .key.dim.pressed::before{background:var(--light-cap-press),var(--cap-glass-press)}
 
 /* ---- the throttle quadrant: a panel with a 26 px slot cut into it at the left and a 24 px legend
    column at the right. The whole panel is the pointer target, so the 44 px minimum is met by 70. */
@@ -605,12 +619,12 @@ body.touch .switch+.switch{margin-top:-8px}
 @media (prefers-reduced-transparency:reduce){
  :root{--panel-tint:var(--panel-tint-opaque);--cap-glass:var(--cap-glass-opaque);
   --cap-glass-dim:var(--cap-glass-dim-opaque);--cap-glass-press:var(--cap-glass-press-opaque)}
- .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
- .key,#start,#help{-webkit-backdrop-filter:none;backdrop-filter:none}}
+ .panel::before{-webkit-backdrop-filter:none;backdrop-filter:none}
+ .key,#start,#help,#touchWeapons .key::before{-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* The press transform and every transition go; the film deepening and the rim inversion stay, so
    press feedback survives without movement. */
 @media (prefers-reduced-motion:reduce){
- .key{transition:none}
+ .key,#touchWeapons .key::before{transition:none}
  .key.pressed{transform:none}
  #throttleValue{transition:none}
  #tour::before,#tourName{transition:none}
@@ -662,6 +676,26 @@ body.aloft #buttons button::before,body.aloft #touch .text::before{opacity:0;vis
 .key.watch.pressed.waits .ring .fill{animation-duration:.3s}
 @keyframes hold-takes{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){.key.watch.pressed .ring .fill{animation-timing-function:steps(1,end)}}
+/* ---- bare. Once the aircraft is well away (body.aloft, as for the grounds above) what is left of the controls is their instruments:
+   the throttle its slot and lever, each weapon its name and count on the view. The glass comes back at once behind a control that is
+   pressed or has something to say, and goes again over the same fade as the grounds. Nothing moves and no touch area changes. */
+body.aloft #touchWeapons .key:not(.pressed,.lit,.locked,.watch,.dim,.reloading)::before,body.aloft #touchWeapons .key:not(.pressed,.lit,.locked,.watch,.dim,.reloading)::after,
+body.aloft #quadrant:not(.sliding,.reheat,.braking)::before,body.aloft #quadrant:not(.sliding,.reheat,.braking)::after{opacity:0;visibility:hidden;transition:opacity 1.5s ease,visibility 0s 1.5s}
+/* A legend with no glass under it stands on the halo the readouts stand on. */
+body.aloft #touchWeapons .key:not(.pressed,.lit,.locked,.watch,.dim,.reloading){text-shadow:var(--halo)}
+/* The gates are the panel's print and go with it; the slot takes an edge of its own, dark for bright cloud and light for dark land. */
+body.aloft #quadrant:not(.sliding,.reheat,.braking) .gate{opacity:0;transition:opacity 1.5s ease}
+#throttleSlot{transition:background-color 1.5s ease,box-shadow 1.5s ease}
+body.aloft #quadrant:not(.sliding,.reheat,.braking) #throttleSlot{background:var(--slot-tint-bare);box-shadow:inset 0 2px 3px var(--slot-shade),inset 1px 0 2px var(--slot-shade-side),inset 0 -1px 0 var(--slot-lip),
+ 0 0 0 1px var(--slot-edge),0 0 0 2px var(--cut)}
+body.touch.aloft #brand{opacity:0;visibility:hidden;transition:opacity 1.5s ease,visibility 0s 1.5s}
+body.aloft.pad.touch #quadrant,body.aloft.pad.touch #touchWeapons{opacity:1}
+/* The selector, bare, is the one word that is chosen, beside the count. Under a thumb it is the whole switch again. */
+body.aloft #salvoMode:not(.pressed) span{opacity:0;transition:opacity .75s ease}
+body.aloft #salvoMode:not(.pressed) b{opacity:1;visibility:visible;transition:opacity .75s ease .75s,visibility 0s .75s}
+@media (prefers-reduced-motion:reduce){
+ body.aloft #touchWeapons .key::before,body.aloft #touchWeapons .key::after,body.aloft #quadrant::before,body.aloft #quadrant::after,body.aloft #quadrant .gate,#throttleSlot,
+ body.touch.aloft #brand,body.aloft #salvoMode span,body.aloft #salvoMode b{transition:none!important}}
 /* touch:end */
 #killConfirmation{position:absolute;top:clamp(76px,18vh,150px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);text-align:center;font-size:clamp(20px,2.7vw,28px);font-weight:500;letter-spacing:.06em;color:#fff;line-height:1.2;isolation:isolate;pointer-events:none;text-shadow:0 1px 3px #100503}
 #killConfirmation::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#af332b;-webkit-text-stroke:4px #af332b;paint-order:stroke fill;text-shadow:0 1px 5px #160705}
@@ -761,11 +795,18 @@ body.touch.pad:has(#help:not(.hidden)) :is(#status,#settings,#touchTop,#brand){v
  display:grid;grid-template:1fr 1fr / 100%;place-items:stretch;gap:0;isolation:isolate;overflow:hidden}
 #touchWeapons #salvoMode{width:48px;height:max(48px,var(--cap,62px))}
 #salvoMode[hidden],#modeKey[hidden],body:has(#returnMenu) #salvoMode{display:none}
+#salvoMode span:first-of-type{border-radius:10px 10px 0 0}#salvoMode span:last-of-type{border-radius:0 0 10px 10px}
+#touchWeapons #salvoMode{overflow:visible}
+/* The chosen word alone, on the line of BRIMSTONE's count, drawn only while the controls are bare. */
+#salvoMode b{position:absolute;right:1px;top:calc(50% + 2px);height:12px;line-height:12px;font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--lit-core);
+ text-shadow:0 0 1px var(--lit-fringe),var(--halo);opacity:0;visibility:hidden;pointer-events:none}
+#salvoMode b::after{content:'SINGLE'}
+#salvoMode.multiple b::after{content:'SALVO'}
 #salvoMode span{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--ink-3);font-size:9px;letter-spacing:.06em;font-weight:500}
 #salvoMode span::before{content:'';width:3px;height:8px;border-radius:1px;background:currentColor}
 #salvoMode span+span{box-shadow:inset 0 1px var(--slot-shade)}
-#salvoMode:not(.multiple) span:first-child,#salvoMode.multiple span:last-child{color:var(--lit-core);text-shadow:var(--lit-glow);background:var(--light-cap-press),var(--cap-glass-press)}
-#salvoMode:not(.multiple) span:first-child::before,#salvoMode.multiple span:last-child::before{box-shadow:0 0 5px currentColor}
+#salvoMode:not(.multiple) span:first-of-type,#salvoMode.multiple span:last-of-type{color:var(--lit-core);text-shadow:var(--lit-glow);background:var(--light-cap-press),var(--cap-glass-press)}
+#salvoMode:not(.multiple) span:first-of-type::before,#salvoMode.multiple span:last-of-type::before{box-shadow:0 0 5px currentColor}
 #weapons #modeKey{gap:7px;margin-right:12px}
 #modeKey span{width:40px;text-align:center}
 @media(prefers-reduced-motion:no-preference){#salvoMode span{transition:color .1s}}
@@ -829,7 +870,7 @@ body.touch.pad:has(#help:not(.hidden)) :is(#status,#settings,#touchTop,#brand){v
 <div id="buttons" class="hidden"><button id="sound">MUTE</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
 <div id="touch" class="hidden">
 <div id="quadrant" class="panel" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0" tabindex="0"><div id="throttleSlot"><div id="throttleTicks"></div><div id="throttleReheat"></div><div id="throttleFill"></div><div id="throttleTick"></div><div id="throttleLever"></div></div><span class="gate mil">MIL</span><span id="throttleLabel" class="gate idle">IDLE</span><span id="throttleValue">0</span></div>
-<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="cue"><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg><span class="say">HOLD</span></span><span class="value">2</span><svg class="ring" viewBox="0 0 62 62" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/><path class="fill" pathLength="100" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/></svg></button><button type="button" id="salvoMode" class="key multiple" aria-label="Brimstone salvo" aria-pressed="true"><span>SINGLE</span><span>SALVO</span></button><button id="bombButton" class="key"><span class="name">BRIMSTONE</span><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg><span class="value">6</span><svg class="ring" viewBox="0 0 62 62" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/><path class="fill" pathLength="100" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/></svg></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
+<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="cue"><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg><span class="say">HOLD</span></span><span class="value">2</span><svg class="ring" viewBox="0 0 62 62" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/><path class="fill" pathLength="100" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/></svg></button><button type="button" id="salvoMode" class="key multiple" aria-label="Brimstone salvo" aria-pressed="true"><span>SINGLE</span><span>SALVO</span><b aria-hidden="true"></b></button><button id="bombButton" class="key"><span class="name">BRIMSTONE</span><svg class="eye" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 5C3 2 5.5 1 8 1s5 1 7 4c-2 3-4.5 4-7 4S3 8 1 5Z"/><circle cx="8" cy="5" r="2"/></svg><span class="value">6</span><svg class="ring" viewBox="0 0 62 62" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/><path class="fill" pathLength="100" d="M31 1.5H52.5A8 8 0 0 1 60.5 9.5V52.5A8 8 0 0 1 52.5 60.5H9.5A8 8 0 0 1 1.5 52.5V9.5A8 8 0 0 1 9.5 1.5Z"/></svg></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
 <div id="touchTop"><button id="soundTouch" class="text">MUTE</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
 <div id="tour" class="hidden"><div id="tourPlace"><button type="button" id="tourBack" aria-label="Previous place"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2 4 7l5 5"/></svg></button><button type="button" id="tourOn" aria-label="Next place"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m5 2 5 5-5 5"/></svg></button><p id="tourName" aria-live="polite"></p></div><button type="button" id="endTour">END TOUR</button></div>

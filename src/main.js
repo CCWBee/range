@@ -1011,6 +1011,13 @@ async function rehearseScreens() {
     await settle();
   }
   caps.forEach((cap, i) => { cap.className = plain[i]; });
+  // And as the controls are once well away, where a page takes the glass from behind them then: legends on the view.
+  if (touch) {
+    document.body.classList.add('aloft');
+    $('touch').getAnimations?.({ subtree: true }).forEach((a) => a.transitionProperty && a.finish());
+    await settle();
+    document.body.classList.remove('aloft');
+  }
   for (const e of shown) { e.classList.add('hidden'); e.style.opacity = ''; e.inert = false; }
 }
 

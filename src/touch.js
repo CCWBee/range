@@ -670,7 +670,10 @@ export class Touch {
     // The bottom gate reads BRAKE only when the wheel brake is genuinely applied. It cannot live in
     // renderThrottle(), which takes no flight, so it goes here beside the cap classes and uses the
     // same predicate the command already computes.
-    set('gate', this.el.throttleLabel, throttleCommands(this.throttle, flight).brake ? GATE_LEGENDS.brake : GATE_LEGENDS.idle);
+    const brake = throttleCommands(this.throttle, flight).brake;
+    set('gate', this.el.throttleLabel, brake ? GATE_LEGENDS.brake : GATE_LEGENDS.idle);
+    // For a page whose panel goes once the aircraft is away: the brake is something for it to say.
+    this.el.track.classList.toggle('braking', brake);
   }
 
   // Whether a cap says to hold it: while the last weapon of its own is in the air, and, with the finger still on it, while
