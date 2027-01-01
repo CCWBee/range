@@ -278,7 +278,14 @@ function setPauseUi(paused) {
     mode.setAttribute('aria-label', 'Brimstone salvo');
     mode.setAttribute('aria-pressed', String(engagement.salvo));
   }
+  fitRow();
   $('resume')?.focus();
+}
+
+// A narrow pause row breaks to a second one, and the page moves what stands under it.
+function fitRow() {
+  const first = $('resume'), last = first?.parentElement?.lastElementChild;
+  last?.classList.toggle('under', last.offsetTop >= first.offsetTop + first.offsetHeight);
 }
 
 // The island tour: from the first screen or the pause screen the eye goes round the island on its own way (view.tour) and round again, until any click or
@@ -608,7 +615,7 @@ function resized() {
 }
 window.addEventListener('resize', resized);
 // A picture turned end for end is the same size, and nothing needs drawing again.
-screenStage.onchange = () => { if (fitted !== pictureSize()) resized(); };
+screenStage.onchange = () => { if (fitted !== pictureSize()) resized(); fitRow(); };
 
 // ------------------------------------------------------------------------------- the frame
 
@@ -974,13 +981,22 @@ function setAim(azimuth, elevation) {
 
 // The blur, blending and shadows of the panels are drawn with shaders of the browser's own, which it builds when it first needs them,
 // and the picture waits behind that. They are drawn once here, too faint to see, so that ENTER finds them built.
+// A weapon's cap changes its face as it is pressed and again with its weapon in the air, so it wears each of those here too.
+const FACES = [['pressed'], ['watch', 'lit', 'pressed'], ['watch', 'lit'], ['watch', 'lit', 'reloading']];
 async function rehearseScreens() {
   if (document.hidden) return;
   const shown = [$('hud'), $('buttons'), touch && $('touch')].filter((e) => e?.classList.contains('hidden')); if (!shown.length) return;
   for (const e of shown) { e.inert = true; e.style.opacity = '.004'; e.classList.remove('hidden'); }
   const wake = () => new Promise((done) => { const go = () => { clearTimeout(late); done(performance.now()); }, late = setTimeout(go, 500); requestAnimationFrame(go); });
   // Until a few frames in a row come at their usual pace again.
-  for (let last = await wake(), even = 0, n = 0; even < 4 && n < 60 && !document.hidden; n++) { const now = await wake(); even = now - last < 40 ? even + 1 : 0; last = now; }
+  const settle = async () => { for (let last = await wake(), even = 0, n = 0; even < 4 && n < 60 && !document.hidden; n++) { const now = await wake(); even = now - last < 40 ? even + 1 : 0; last = now; } };
+  await settle();
+  const caps = touch ? [touch.el.bomb, touch.el.seeker] : [], plain = caps.map((cap) => cap.className);
+  for (const face of caps.length ? FACES : []) {
+    caps.forEach((cap, i) => { cap.className = plain[i]; cap.classList.remove('dim', 'reloading'); cap.classList.add(...face); });
+    await settle();
+  }
+  caps.forEach((cap, i) => { cap.className = plain[i]; });
   for (const e of shown) { e.classList.add('hidden'); e.style.opacity = ''; e.inert = false; }
 }
 

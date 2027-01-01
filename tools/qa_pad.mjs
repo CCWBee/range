@@ -40,7 +40,8 @@ const STATE = `(()=>{const i=range.input,f=range.flight,e=range.engagement,body=
     hint:document.getElementById('hint').textContent,status:document.getElementById('status').innerText,help:!hidden('help'),tour:!!range.tour,level:document.getElementById('sensitivity').value,
     v:[f.velocity.x,f.velocity.y,f.velocity.z]}})()`;
 // Up and away from the field, level at 200 m/s heading down the runway's line.
-const ALOFT = `(()=>{const f=range.flight;f.position.set(-1000,900,2000);f.velocity.set(0,0,-200);f.attitude.identity();
+// SINGLE comes with it: a press here is one button for one store, whatever the circle holds. A salvo's press and hold are qa_strike's.
+const ALOFT = `(()=>{const f=range.flight;range.engagement.salvo=false;f.position.set(-1000,900,2000);f.velocity.set(0,0,-200);f.attitude.identity();
   Object.assign(f,{onGround:false,grounded:false,gear:false,gearPosition:0,airborneTime:30,throttle:.7,crashed:false});range.instructor.stallLatched=false;return true})()`;
 const turned = (a, b) => Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)))) * 180 / Math.PI;
 
@@ -67,8 +68,9 @@ async function level(tier) {
   const sticks = (lx = 0, ly = 0, rx = 0, ry = 0) => g.run(`(__pad.axes=[${lx},${ly},${rx},${ry}],true)`);
   const picture = async (name) => { const { data } = await g.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); writeFileSync(path.join(out, `${tier}-${name}.jpg`), Buffer.from(data, 'base64')); };
   const box = (selector) => g.run(`[...document.querySelectorAll('${selector}')].filter((e)=>e.getClientRects().length).map((e)=>{const r=e.getBoundingClientRect();return{id:e.id||e.tagName,x:r.left,y:r.top,r:r.right,b:r.bottom,sh:e.scrollHeight,ch:e.clientHeight}})`);
-  const clear = async (name) => {
-    const boxes = await box('#status button, #settings'), size = await g.run('[innerWidth,innerHeight]');
+  // `panels`: the throttle, the weapons and the readings too, which a paused phone still shows.
+  const clear = async (name, panels = false) => {
+    const boxes = await box(`#status button, #settings${panels ? ', #quadrant, #touchWeapons .key, #telemetry' : ''}`), size = await g.run('[innerWidth,innerHeight]');
     const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1).map((b) => `${a.id} over ${b.id}`));
     const out_ = boxes.filter((a) => a.x < 0 || a.y < 0 || a.r > size[0] || a.b > size[1]).map((a) => a.id);
     say(`${name}: the buttons stand on the screen and clear of each other`, boxes.length > 1 && !over.length && !out_.length, { over, off: out_, size });
@@ -253,7 +255,7 @@ async function level(tier) {
     s = await state();
     say('Menu pauses, with the focus on RESUME', s.paused && s.focus === 'resume' && /RESUME/.test(s.status) && /CONTROLS/.test(s.status), s);
     await picture('pause');
-    await clear('paused');
+    await clear('paused', true);
     say('the focus moves to CONTROLS', await to('padSheet'));
     await press('a'); await sleep(300);
     say('A opens the sheet from the pause screen', (await state()).help);
@@ -382,7 +384,10 @@ async function level(tier) {
       await press('a'); await sleep(900); await g.run(ALOFT); await fly(.5);
       await picture('small-flight');
       await press('menu'); await sleep(500);
-      await picture('small-pause'); await clear('667 wide, paused');
+      for (const mode of ['', ', the other Brimstone mode']) {
+        await picture(`small-pause${mode ? '-2' : ''}`); await clear(`667 wide, paused${mode}`, true);
+        await g.run("document.getElementById('salvoMode')?.click();true"); await sleep(400);
+      }
       await press('view'); await sleep(400);
       await picture('small-sheet');
       const [small] = await box('#help'), view = await g.run('[innerWidth,innerHeight]');

@@ -390,6 +390,11 @@ no pill labels, no decorative dots, no emoji icons.
 
 ## Gotchas
 
+- A missile that comes through the aircraft, or a view that follows it from inside the airframe: flown wings level neither shows. Lines out of the aircraft are given in its own axes (`leaveBy`), `carry` holds a missile beside it for its first half second,
+  and `MunitionCamera` starts under the belly of `target.carrier`. The checks in `tools/test_strike.mjs` take every bank, turn and roll against what is drawn of the aircraft.
+- A long frame at a page's first launch and never again: the browser builds the shaders a mark or a cap face is drawn with when it first draws it. `rehearseScreens` in `src/main.js` wears each face of the caps. A filled `path` that first shows at a launch costs a build too (the diamond is a turned `rect` for that reason, and a sample mark drawn in the rehearsal did not prevent it).
+  The check is the first-press line of `node tools/qa_strike.mjs --tier phone --parts salvo`, which says NOT JUDGED where the card gives no such trace. A headless laptop with built-in graphics gives none, so there only frame times tell.
+- A pause row that breaks in two on a narrow phone covers the slider, the lever or a cap: the row is held between them, and `fitRow` marks its last button `under` for the page to move the rest. `tools/qa_pad.mjs` reads the pause screen at 667 wide in both Brimstone modes.
 - A salvo whose last missile is not seen ahead of the aircraft within a second in the page, while the same check passes in node: the page's aircraft gathers speed with its reheat lit, and an aircraft held at one speed
   is the easier case. The check in `tools/test_strike.mjs` now gathers speed too; `node tools/qa_strike.mjs --parts salvo` on both levels is the one that counts.
 - A flat, hard-edged orange polygon across the view that follows a weapon: the eye was inside or a step from the engine's plume, whose light is drawn on the far walls of a shell round it, and the near plane cut the walls away. Both engine lights

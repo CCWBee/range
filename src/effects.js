@@ -8,7 +8,7 @@ import { terrainHeight, groundHeight, MAX_GROUND } from '../physics.js';
 import { NOISE_GLSL } from './noise.js';
 import { JERSEY } from './jersey.js';
 import { inject } from './loader.js';
-import { BRIMSTONE, brimstoneStep, leaveBy, proximityPass } from './engagement.js';
+import { BRIMSTONE, brimstoneStep, carry, leaveBy, proximityPass } from './engagement.js';
 import { Convoy } from './convoy.js';
 import { STORES, blastDamage, targetRadius } from './damage.js';
 
@@ -537,7 +537,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
     }));
     this.lastMunition = record;
     if (torpedo) { e?.message(store.away); return true; }
-    leaveBy(record, flight.velocity, target, index);
+    leaveBy(record, flight, target, index);
     e.dropped(record, target, flight);
   }
 
@@ -716,6 +716,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
           for(const t of this.targets)if(t.ship&&!t.destroyed&&t.position.distanceTo(bomb.position)<25){struck=t;impact=true;}
         }
       } else {
+        carry(bomb,flight,dt);
         const lit=bomb.burning,before=_from.copy(bomb.position);
         impact=brimstoneStep(bomb,this.engagement.steer(bomb),dt);
         if(bomb.burning){

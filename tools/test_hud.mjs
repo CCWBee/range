@@ -45,7 +45,7 @@ class Stub {
     this.html = String(html);
     // The target mark's children: the hp tick, the name, the distance and the bomb's diamond.
     let n = 0;
-    this.children = (html.match(/<(path|text)/g) || []).map((m) => new Stub(`${this.id}/${m.slice(1)}${n++}`));
+    this.children = (html.match(/<(path|text|rect)/g) || []).map((m) => new Stub(`${this.id}/${m.slice(1)}${n++}`));
   }
   appendChild(child) { this.children.push(child); return child; }
   get firstElementChild() { return this.first ||= new Stub(`${this.id}/first`); }
@@ -527,6 +527,17 @@ try {
     const before = six.map((t) => at(own.targetMarks.get(t))); for (const t of six) held.add(t); look();
     for (const [i, t] of six.entries()) { const g = own.targetMarks.get(t); assert.equal(g.children[3].getAttribute('visibility'), 'inherit'); assert.deepEqual(at(g), before[i], `${t.name} jumps`); }
     assert.equal(boxes().length, 0, 'and no box is left');
+  }));
+  check('a mark that stands aside does not hop to and fro as the marks round it draw apart, and goes home once there is room', () => salvoing(({ own, six, look, at }) => {
+    look(); const marks = six.slice(0, 3).map((t) => own.targetMarks.get(t)), said = [];
+    // The third wants a place the first has. A slot between the first two is just too narrow, then just wide enough.
+    const frame = (gap, first = 803) => { own.print = []; own.edge = 900; own.mark = null;
+      [[first, 563], [803 - gap, 549.5], [788, 556]].forEach(([x, y], i) => own.worn.push({ t: six[i], g: marks[i], p: { x, y }, held: false, boxed: true, salvo: false }));
+      own.settle(engagement); return at(marks[2]); };
+    for (const gap of [39.9, 39.95, 40.02, 39.9, 40.02, 40.1, 40.4]) said.push(frame(gap));
+    const hops = said.slice(1).map((p, i) => Math.hypot(p[0] - said[i][0], p[1] - said[i][1]));
+    assert(Math.max(...hops) < 4, `it hops ${Math.max(...hops).toFixed(1)} px`);
+    assert.deepEqual(frame(60, 900), [788, 556], 'with room it is back on its target');
   }));
   check('the circle is drawn only when a press could be of use', () => salvoing(({ six, look, ring }) => {
     look(); assert(ring(), 'with targets ahead');

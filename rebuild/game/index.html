@@ -699,6 +699,10 @@ body.touch #settings{top:calc(var(--stop-top,29%) + 122px)}
 body.touch #status .actions{gap:10px}
 body.touch #status .actions .key{padding:0 14px}
 body.touch #status .actions .main{min-width:150px}
+/* The row keeps between the throttle and the weapons. Where it breaks, the screen starts higher and the slider stands under the second row. */
+body.touch #status .actions{max-width:calc(var(--w) - 2 * max(var(--inset-left) + 72px,var(--inset-right) + 66px));margin-left:auto;margin-right:auto}
+body.touch:has(#status .key.under){--stop-top:min(29%,max(6px,calc(var(--h) - var(--in-bottom) - 286px)))}
+body.touch:has(#status .key.under) #settings{top:calc(var(--stop-top,29%) + 176px)}
 /* The island tour has the screen to itself: the place's name where the speed stood, with the two arrows that go to the one before and after, and the way out
    where PAUSE is. A tap anywhere else leaves, and a drag looks round. */
 body.touring #intro,body.touring #veil,body.touring #hud,body.touring #touch,body.touring #status,body.touring #buttons,body.touring #settings,body.touring #help{visibility:hidden}

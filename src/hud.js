@@ -74,7 +74,7 @@ const DASHED = '4 3';
 // How far apart two of those stand, middle to middle, and how far below the top of the picture one above it is held.
 const APART = 22, TOP = 20, SEPARATE = 16;
 // How far apart the middles of two boxes of a salvo stand, and of the diamonds they become, so that none touches another.
-const BOXES = 20;
+const BOXES = 20, BACK = 4, KEEP = 40;
 // The circle is drawn only with a target that can be reached within this of the nose, near enough to be brought into it.
 const AHEAD = Math.cos(45 * Math.PI / 180);
 const inOrder = (a, b) => a.order - b.order;
@@ -549,10 +549,17 @@ export class Hud {
       if (l === its || (!boxed && l.t === e.selected) !== !!first) continue;
       l.moved = false;
       if (l.held) held.push(l);
-      else if (boxed ? !this.free(l.p.x, l.p.y, 9, BOXES) : this.shares(l.p)) l.moved = true;
-      else this.stand(l.p, boxed ? BOXES : SEPARATE);
+      // One that stood aside goes back to its target only once there is room to spare.
+      else if (boxed ? !this.free(l.p.x, l.p.y, 9, l.g._aside?.on ? BOXES + BACK : BOXES) : this.shares(l.p)) l.moved = true;
+      else { this.stand(l.p, boxed ? BOXES : SEPARATE); if (l.g._aside) l.g._aside.on = false; }
     }
-    for (let i = 0; i < worn.length; i++) { const l = worn[i]; if (l.moved) { const clear = l.salvo || l.boxed ? BOXES : SEPARATE; this.seat(l.p, 9, clear); this.stand(l.p, clear); } }
+    for (let i = 0; i < worn.length; i++) {
+      const l = worn[i];
+      if (!l.moved) continue;
+      const clear = l.salvo || l.boxed ? BOXES : SEPARATE, aside = l.g._aside ||= { x: 0, y: 0, on: false }, x = l.p.x, y = l.p.y;
+      this.seat(l.p, 9, clear, aside.on ? aside : null); this.stand(l.p, clear);
+      aside.x = l.p.x - x; aside.y = l.p.y - y; aside.on = true;
+    }
     this.spread(held);
     if (together) { its.p.x = b.x; its.p.y = b.y; its.held = this.markHeld; }
     for (let i = 0; i < worn.length; i++) {
@@ -587,8 +594,10 @@ export class Hud {
 
   // Move a point to the nearest free place. Along the row counts half what up and down does, and toward the middle of the screen
   // is taken over away from it when there is little between them, so that a mark does not change sides to and fro.
-  seat(p, half, clear) {
-    if (this.free(p.x, p.y, half, clear)) return;
+  // `was` is where a mark stood from its own place in the last frame: it keeps to that side unless another is far better, so
+  // that it does not hop about as the marks round it draw apart.
+  seat(p, half, clear, was = null) {
+    if (!was && this.free(p.x, p.y, half, clear)) return;
     const xs = this.tryX, ys = this.tryY, middle = stage.width / 2, low = Math.max(p.y, Math.min(this.edge, stage.height - 16));
     let n = 0, m = 0;
     xs[n++] = p.x; ys[m++] = p.y;
@@ -599,7 +608,7 @@ export class Hud {
       if (xs[i] < 26 || xs[i] > stage.width - 26) continue;
       const across = Math.abs(xs[i] - p.x) + (Math.abs(xs[i] - middle) > Math.abs(p.x - middle) ? 4 : 0);
       for (let j = 0; j < m && across < best; j++) {
-        const cost = across + 2 * Math.abs(ys[j] - p.y);
+        const cost = across + 2 * Math.abs(ys[j] - p.y) + (was && Math.abs(xs[i] - p.x - was.x) + Math.abs(ys[j] - p.y - was.y) > 10 ? KEEP : 0);
         if (cost < best && ys[j] >= TOP && ys[j] <= low && this.free(xs[i], ys[j], half, clear)) { best = cost; x = xs[i]; y = ys[j]; }
       }
     }
@@ -685,7 +694,7 @@ export class Hud {
       if(!g){
         g=document.createElementNS(ns,'g');g.setAttribute('class','target-mark');
         // The bar of its health, its name, its distance, the diamond of a missile on its way, and the line to a name written apart.
-        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><path fill="rgba(6,12,16,.8)" d="M0,-8 L7,-1 L0,6 L-7,-1 Z" visibility="hidden"/><path fill="none" stroke-width="1" visibility="hidden"/><path class="salvo-box" fill="none" stroke="#efc487" stroke-width="1.5" d="M-8,-3 V-9 H-2 M2,-9 H8 V-3 M8,1 V7 H2 M-2,7 H-8 V1" visibility="hidden"/>';
+        g.innerHTML='<path d="M-8,-14 H8"/><text y="-23" text-anchor="middle"></text><text y="17" text-anchor="middle" class="target-distance"></text><rect x="-4.95" y="-5.95" width="9.9" height="9.9" transform="rotate(45 0 -1)" fill="rgba(6,12,16,.8)" visibility="hidden"/><path fill="none" stroke-width="1" visibility="hidden"/><path class="salvo-box" fill="none" stroke="#efc487" stroke-width="1.5" d="M-8,-3 V-9 H-2 M2,-9 H8 V-3 M8,1 V7 H2 M-2,7 H-8 V1" visibility="hidden"/>';
         svg.appendChild(g);this.targetMarks.set(t,g);
         // Each mark keeps its own projected point, label record and rectangle, since the sort
         // and the overlap pass below read them after every mark has been projected.

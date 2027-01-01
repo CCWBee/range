@@ -47,7 +47,8 @@ async function open(phone) {
 
 // Puts the aircraft where a picture or a press needs it. The page's loop goes on from there.
 const RUNWAY = 'runway', SKY = 'sky';
-const put = (p, where) => p.run(`(()=>{const r=range,f=r.flight,D=Math.PI/180;r.input.virtualLock=true;r.reset();r.input.setPaused(false);
+// SINGLE: what is pressed here is one cap for one store, whatever the circle holds. A salvo's own press and hold are qa_strike's.
+const put = (p, where) => p.run(`(()=>{const r=range,f=r.flight,D=Math.PI/180;r.input.virtualLock=true;r.reset();r.engagement.salvo=false;r.input.setPaused(false);
   const air=${where === SKY};if(air){f.position.set(-300,700,-1500);f.attitude.setFromEuler(new r.camera.rotation.constructor(3*D,14*D,0,'YXZ'));f.onGround=f.grounded=false;f.airborneTime=30;f.gear=false;f.gearPosition=0;const h=-14*D;f.velocity.set(Math.sin(h),.05,-Math.cos(h)).multiplyScalar(190)}
   f.setThrottle(air?1:0);f.spool=f.throttle;if(r.touch){r.touch.throttle=f.throttle;r.touch.renderThrottle();if(air){r.touch.sensors=false;r.touch.sample=null}}r.input.worldAim=air?f.velocity.clone().normalize():null;r.input.pendingMouse.set(0,0);return true})()`);
 

@@ -107,17 +107,24 @@ export const BRIMSTONE = Object.freeze({ drop:.15, burn:2.6, thrust:95, alike:1,
 // round on to its target, so that several let go together are seen apart. The lines, in degrees out and up, are for the first,
 // second and third pair off the racks. A target within `NO_FAN` metres is gone for at once, and one further off after the whole
 // of `FAN`.
+// The ages between which a missile sent a long way stops holding about level and dives, and the slope it holds until then.
+const HOLD_LEVEL=[2.6,3.4],HOLD_SLOPE=-.04;
+// The missile's ages between which it may leave its own line, and between which the aircraft's hold on it lets go.
+const CLEAR_OF=[.2,.45],CARRIED=[.3,.55],_turn=new THREE.Quaternion(),_still=new THREE.Quaternion();
 const FAN=1.1,NO_FAN=900,ALL_FAN=2400,LANES=[[5,1.4],[10,2.8],[15,4.2]];
 // `velocity` is the aircraft's, `index` the place on the racks: even ones hang on the left, odd ones on the right.
-export function leaveBy(missile,velocity,target,index) {
+export function leaveBy(missile,flight,target,index) {
+  const {velocity,attitude}=flight;
+  missile.carrier=flight;missile.held={attitude:attitude.clone(),velocity:velocity.clone()};
   const [out,up]=LANES[Math.floor(index/2)%LANES.length],side=index%2?1:-1;
   const to=_relative.copy(target.position).sub(missile.position),flat=Math.hypot(to.x,to.z),speed=velocity.length();
   const off=Math.acos(clamp(to.dot(velocity)/Math.max(1,to.length()*speed),-1,1));
   // Well off the aircraft's way it has no time to spare on going ahead first.
   missile.fan=FAN*clamp((flat-NO_FAN)/(ALL_FAN-NO_FAN),0,1)*clamp(1-(off-25*DEG)/(25*DEG),0,1);
   const lane=(missile.lane||=V3()).copy(velocity).divideScalar(Math.max(1,speed));
-  const right=_right.crossVectors(lane,WORLD_UP).normalize();
-  lane.addScaledVector(right,side*Math.tan(out*DEG));lane.y+=Math.tan(up*DEG);lane.normalize();
+  // Out and up are the aircraft's own, so that a line leads away from it however it is banked.
+  lane.addScaledVector(_right.set(1,0,0).applyQuaternion(attitude),side*Math.tan(out*DEG));
+  lane.addScaledVector(_right.set(0,1,0).applyQuaternion(attitude),Math.tan(up*DEG)).normalize();
 }
 // Where it can reach from: how far, how far off the way the aircraft is going, and how much room it needs to come round. A target
 // nearer than `near`, or inside the circle it would turn in, is too close.
@@ -133,7 +140,20 @@ function meeting(m,target,out) {
   out.y+=1;return out;
 }
 
-const _way=V3(),_across=V3(),_line=V3();
+const _way=V3(),_across=V3(),_line=V3(),_shift=V3();
+// For its first moments a missile keeps its place beside the aircraft that sent it, however that rolls, pulls or gathers
+// speed, so that nothing of the airframe comes round into it. Called once a step, after the aircraft has moved.
+export function carry(m,flight,dt) {
+  const h=m.held,share=1-THREE.MathUtils.smoothstep(m.age,CARRIED[0],CARRIED[1]);
+  if(!h||share<=0||flight.crashed)return;
+  const turn=_turn.copy(h.attitude).invert().premultiply(flight.attitude).slerp(_still.identity(),1-share);
+  const from=_relative.copy(m.position).sub(flight.position);
+  m.position.add(_shift.copy(from).applyQuaternion(turn).sub(from));
+  m.position.addScaledVector(_shift.copy(flight.velocity).sub(h.velocity),share*dt);
+  m.velocity.sub(h.velocity).applyQuaternion(turn).add(h.velocity);m.lane.applyQuaternion(turn);
+  h.attitude.copy(flight.attitude);
+}
+
 // One step of its flight towards a point. Its lift carries its weight once the motor is lit, so only climbing slows it.
 export function brimstoneStep(m,point,dt) {
   const {drop,burn,alike}=BRIMSTONE,share=m.push??1;
@@ -150,13 +170,17 @@ export function brimstoneStep(m,point,dt) {
     if(far>500&&m.position.y<MAX_GROUND+45)for(const on of [120,320]) {
       const floor=groundHeight(m.position.x+to.x/far*on,m.position.z+to.z/far*on)+35;least=Math.max(least,(floor-m.position.y)/on);
     }
+    // A long way out it holds about level for its first seconds and dives after, so that a launch stays in the picture.
+    const held=(1-THREE.MathUtils.smoothstep(m.age,HOLD_LEVEL[0],HOLD_LEVEL[1]))*clamp((far-1200)/900,0,1);
+    slope+=Math.max(0,HOLD_SLOPE-slope)*held;
     slope=Math.max(slope,least);
     to.y=slope*far;to.normalize();
-    // Still going out on its own line, and coming round over the last part of that time.
-    const lit=m.age-BRIMSTONE.drop;
-    if(m.fan>lit) {
+    // Still going out on its own line, and coming round over the last part of that time. Every one holds that line until it
+    // is clear of the aircraft, however near its target or far off the way.
+    const lit=m.age-BRIMSTONE.drop,out=Math.max(m.fan>lit?1-THREE.MathUtils.smoothstep(lit,m.fan*.65,m.fan):0,1-THREE.MathUtils.smoothstep(lit,CLEAR_OF[0],CLEAR_OF[1]));
+    if(out>0) {
       const line=_line.copy(m.lane);line.y=Math.max(line.y,least);
-      to.lerp(line.normalize(),1-THREE.MathUtils.smoothstep(lit,m.fan*.65,m.fan)).normalize();
+      to.lerp(line.normalize(),out).normalize();
     }
     const steer=to.addScaledVector(forward,-to.dot(forward)),demand=steer.length();
     if(demand>0)steer.multiplyScalar(Math.min(BRIMSTONE.turn*clamp(speed*speed/62500,.15,1),demand*speed*4)/demand);

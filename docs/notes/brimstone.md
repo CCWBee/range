@@ -51,6 +51,11 @@ These are working choices, open to change.
 - SALVO is how it fires from the start (the owner's choice); SINGLE is on the pause screen, and the choice lasts while the page is open.
 - A salvo leaves one every 0.06 s, nearest target first and farthest last, left and right racks by turns. Each goes ahead on a line of its own, 5, 10 or 15
   degrees out to its side, and comes round over the last part of 1.1 s. A target near, or well off the aircraft's way, is gone for sooner.
+- The lines are the aircraft's own (out is its right or left, up is its up), and for its first half second a missile goes with the aircraft as it rolls, pulls or
+  gathers speed (`carry`), so that none comes through the airframe however it is banked. Every one holds its line for its first moments, however near its target.
+- One sent 1,200 m or further holds about level for its first three seconds and dives after, so that a launch from high up stays in the picture.
+- The view that follows one from the press starts under the launcher's belly and comes up behind the missile at about a second of its flight.
+- A diamond or box that stood aside goes back to its target only with room to spare, and keeps to its side unless another is far better, so that marks do not hop.
 - All burn alike for a second, and then the last takes the rest of its motor at 18 hundredths of the thrust, and so burns longer. It falls behind, so that whoever
   follows it sees the others hit ahead of it, and it reaches as far. It arrives two to three seconds after the others. Its motor, light and smoke with it, runs to about 10.7 s from leaving, against 2.75 s
   for the others.
@@ -77,4 +82,7 @@ These are working choices, open to change.
 - The view that follows a missile stands about 6 m from it, behind, above and a little to one side. A missile this small
   is a speck from the distance the bomb was followed at. Off the left rack it passes through the left engine's exhaust in
   its first half second and the picture glows; the eye was left where it is.
+- The browser builds the shaders a panel or mark is drawn with when it first draws it, so the pause-free rehearsal before ENTER also shows the weapon caps in each face.
+  A filled path was one of those, so a target's diamond is a square turned on its corner: drawn as a path it cost one more build at the first launch.
+- On a narrow screen the pause screen's buttons break to a second row: the row's last button then wears `under`, and the page moves the title up and the slider down.
 - No hint asks for a press that would be refused, and the phone's hint does not name the cap while the cap reads HOLD.

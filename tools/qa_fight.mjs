@@ -31,6 +31,7 @@ var beside = (at, off, turn = null) => { window.__watch = () => { const o = new 
 window.__arm = (s) => {
   window.__watch = null; if (r.input.running) r.returnToMenu(); r.touch?.enter(); r.stage(s.ramp ? 'takeoff' : 'cloud'); r.input.devCamera = false; r.input.devPosition = null; r.input.keys.clear(); r.input.gunHeld = false; r.input.virtualLock = true; r.input.setPaused(false);
   const E = r.engagement, air = E.airTargets, pad = r.targets.find((t) => !t.ship), ship = r.targets.find((t) => t.ship); if (s.elapsed) E.elapsed = s.elapsed;
+  E.salvo = false;   // a scene fires at a named target
   E.update(1 / 120, f, null); window.__weapon = null; window.__target = null;
   const release = (cap, direct) => { if (r.touch) r.touch.fire(cap); else { direct(); r.input.keys.add('KeyU'); } };
   if (s.look != null || s.hurt != null) { const t = window.__target = air[s.look ?? s.hurt]; place(t.position.clone().add(new V(2500, 300, 2500)), new V(0, 0, -1), 200); if (s.hurt != null) t.hp = t.maxHp * .4; beside(() => t.mesh.position, s.off, () => t.mesh.quaternion); __step(s.hurt != null ? 200 : 40); return { name: t.name }; }

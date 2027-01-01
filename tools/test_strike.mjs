@@ -16,7 +16,7 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0)
 let failed = 0; const check = (name, run) => { try { const said = run(); console.log('PASS', name, said === undefined ? '' : JSON.stringify(said)); } catch (error) { failed++; console.log('FAIL', name, String(error.message).split('\n')[0]); } };
 
 // `turn` is how fast the aircraft goes round, in degrees a second, banked as it would be; `climb` the angle of its path.
-function world({ at, towards, height, speed = 190, turn = 0, climb = 0, ship = true }) {
+function world({ at, towards, height, speed = 190, turn = 0, climb = 0, ship = true, roll = 0 }) {
   const scene = new THREE.Scene(), library = { has: (n) => ship || n !== 'practice_ship', asset: () => new THREE.Group() }, effects = new Effects(library, scene, new THREE.PlaneGeometry(1, 1), null);
   const flight = new Flight(), away = towards.clone().setY(0).normalize(), store = () => flight.position.clone().addScaledVector(flight.basis().up, -.7), rate = turn * DEG, bank = Math.atan(speed * rate / 9.81);
   const craft = { resetMissiles() {}, resetRockets() {}, resetStores() {}, releaseStore: store }, engagement = new Engagement(library, scene, effects, craft, null);
@@ -29,6 +29,7 @@ function world({ at, towards, height, speed = 190, turn = 0, climb = 0, ship = t
     flight.velocity.copy(go).multiplyScalar(speed); w.aim.direction.copy(go);
     const back = go.clone().negate(), level = right.clone().cross(go), over = level.clone().multiplyScalar(Math.cos(bank)).addScaledVector(right, -Math.sin(bank)).normalize(), side = over.clone().cross(back).normalize();
     flight.attitude.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, over, back));
+    if (roll) flight.attitude.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), roll * DEG));
   };
   flight.position.copy(at).setY(height); w.fly(away);
   // On rails: only the weapons are being judged. `landed` has, for each that came down, how near it was to every target then.
@@ -161,6 +162,76 @@ check('whoever holds on the last sees the others go off ahead of it', () => {
       for (const b of flying) if (b.strike && !done.has(b)) { done.add(b); if (b === followed) continue; others++; camera.updateMatrixWorld(true); const p = b.strike.position.clone().add(V3(0, 3, 0)).project(camera), on_ = followed.strike ? 0 : 1; if (on && on_ && p.z < 1 && Math.abs(p.x) < .95 && Math.abs(p.y) < .9) seen++; }
     }
     assert(others === n - 1 && seen === others, `${seen} of ${n - 1} others seen ${what} at ${wide}x${tall}`); if (wide === 844) said.push(seen);
+  }
+  return said;
+});
+// The aircraft as the rebuilt page draws it, without what it carries, its skin sorted into half-metre cells: how near a point is to it.
+const skin = await (async () => {
+  const { readFileSync } = await import('node:fs'), { fileURLToPath } = await import('node:url'), kept = globalThis.fetch;
+  globalThis.fetch = async (u) => { const b = readFileSync(fileURLToPath(u)); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b) }; };
+  const drawn = await import('../vendor/three.module.js'), { Jet, loadKit } = await import('../rebuild/picture/jet.js'), data = new URL('../rebuild/picture/data/', import.meta.url).href, kit = await loadKit(data, 'jet'), fine = await loadKit(data, 'jet_near');
+  Object.assign(kit.parts, fine.parts); globalThis.fetch = kept;
+  const jet = new Jet(new drawn.Scene(), new drawn.Group(), { kit, skin: {} }); jet.held = true; jet.show('near');
+  // As it flies: wheels up and every surface at rest.
+  const { Flight: Drawn } = await import('../physics.js'), still = new Drawn(); still.reset(); still.position.set(0, 0, 0); still.attitude.identity(); still.gear = false; still.gearPosition = 0; jet.update(still); jet.root.position.set(0, 0, 0); jet.root.quaternion.identity(); jet.root.updateMatrixWorld(true);
+  const seats = jet.stores.map((g) => { const p = g.getWorldPosition(new drawn.Vector3()); return [p.x, p.y, p.z]; }), cells = new Map(), corner = new drawn.Vector3(), CELL = .5, of = (x) => Math.floor(x / CELL);
+  jet.levels.near.body.traverse((o) => {
+    if (!o.isMesh || o.name === 'brimstone' || /asraam/.test(o.parent?.name)) return; const p = o.geometry.attributes.position, index = o.geometry.index, n = index ? index.count : p.count;
+    for (let i = 0; i < n; i += 3) {
+      const t = new THREE.Triangle(...[0, 1, 2].map((k) => { corner.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); return V3(corner.x, corner.y, corner.z); })), box = new THREE.Box3().setFromPoints([t.a, t.b, t.c]);
+      for (let x = of(box.min.x); x <= of(box.max.x); x++) for (let y = of(box.min.y); y <= of(box.max.y); y++) for (let z = of(box.min.z); z <= of(box.max.z); z++) { const key = `${x},${y},${z}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); }
+    }
+  });
+  const q = V3();
+  return { seats: seats.map((s) => V3(...s)), near(at) { let best = CELL; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const t of cells.get(`${of(at.x) + x},${of(at.y) + y},${of(at.z) + z}`) || []) { const d = t.closestPointToPoint(at, q).distanceTo(at); if (d < best) best = d; } return best; } };
+})();
+const onTheRacks = (w) => { w.craft.releaseStore = (i) => skin.seats[i].clone().applyQuaternion(w.flight.attitude).add(w.flight.position); return w; };
+check('however the aircraft is banked, turning or rolling, no missile comes through what is drawn of it', () => {
+  const said = {};
+  for (const [what, opts, rolling] of [['level', {}], ['banked 60', { roll: 60 }], ['banked 90 right', { roll: 90 }], ['banked 90 left', { roll: -90 }], ['on its back', { roll: 180 }], ['turning hard', { turn: 12 }], ['rolling right', {}, 3.5], ['rolling left', {}, -3.5], ['rolling off its back', { roll: 180 }, 3.5]]) for (const single of [false, true]) {
+    const w = onTheRacks(pass(NORTH, 2700, 700, opts)), { flight, effects } = w; w.step(.3);
+    if (!single) salvo(w); const first = press(w); assert(first); if (single) for (let i = 0; i < 5; i++) { w.step(.06); press(w); }
+    let clear = Infinity, sent = 0;
+    for (let f = 0; f < 1.4 / STEP; f++) {
+      if (rolling && f * STEP < .8) flight.attitude.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), rolling * STEP));
+      w.step(STEP); sent = Math.max(sent, effects.bombs.length); const back = flight.attitude.clone().invert();
+      for (const b of effects.bombs) {
+        const at = b.position.clone().sub(flight.position).applyQuaternion(back); if (b.age > 1.3 || at.length() > 12) continue;
+        const nose = b.velocity.clone().normalize().applyQuaternion(back);
+        // The length of it, nose to tail.
+        for (const s of [-.85, -.45, 0, .45, .9]) clear = Math.min(clear, skin.near(at.clone().addScaledVector(nose, s)));
+      }
+    }
+    assert(sent >= 5, `${sent} sent ${what}`); assert(clear > .1, `${single ? 'one of six presses' : 'one of a salvo'} comes to ${round(clear, 2)} m ${what}`); said[what] = Math.min(said[what] ?? 9, round(clear, 2));
+  }
+  return said;
+});
+check('the eye that follows a missile from the press is outside the aircraft all the way out, whichever way up that is', () => {
+  const said = [];
+  for (const [what, back, height, climb, roll] of [...LOOKS.map((l) => [...l, 0]), ['on its back', 2700, 700, 0, 180], ['banked', 2700, 700, 0, 75]]) for (const single of [false, true]) {
+    const w = onTheRacks(pass(NORTH, back, height, { climb, roll })), { flight, effects } = w; w.step(.3); if (!single) salvo(w); assert(press(w));
+    const followed = effects.lastMunition, camera = new THREE.PerspectiveCamera(52, 844 / 390, .8, 40000), view = new MunitionCamera((x, z) => Math.max(0, groundHeight(x, z)), () => effects.targets);
+    let clear = Infinity, frames = 0;
+    for (let f = 0; f < 1.6 / STEP; f++) {
+      flight.velocity.addScaledVector(flight.basis().forward, 7 * STEP); w.step(STEP); if (!view.update(camera, followed, true, STEP)) continue; frames++;
+      const eye = camera.position.clone().sub(flight.position).applyQuaternion(flight.attitude.clone().invert());
+      for (const [x0, x1, y0, y1, z0, z1] of AIRFRAME) clear = Math.min(clear, Math.hypot(Math.max(0, x0 - eye.x, eye.x - x1), Math.max(0, y0 - eye.y, eye.y - y1), Math.max(0, z0 - eye.z, eye.z - z1)));
+      clear = Math.min(clear, skin.near(eye) < .5 ? skin.near(eye) : Infinity);
+    }
+    // The lens cuts away whatever is nearer than 0.8 m.
+    assert(frames > 100, `${frames} frames followed ${what}`); assert(clear > 1, `the eye comes to ${round(clear, 2)} m ${what}${single ? ', one of a salvo' : ''}`); said.push(round(clear, 1));
+  }
+  return said;
+});
+check('from high up and in a dive, every missile of a salvo is still in the picture three seconds after the press', () => {
+  const said = [];
+  for (const [what, back, height, climb] of LOOKS.slice(1)) for (const [wide, tall] of [[844, 390], [667, 375], [1600, 900]]) {
+    const w = racks(pass(NORTH, back, height, { climb })), { flight, effects } = w, chase = new ChaseCamera(wide / tall), { camera } = chase; chase.update(1 / 60, flight, w.aim, true, true); w.step(.1);
+    const n = salvo(w); assert(press(w));
+    for (let frame = 1; frame <= 180; frame++) { flight.velocity.addScaledVector(flight.basis().forward, 7 * 2 * STEP); w.step(2 * STEP); chase.update(2 * STEP, flight, w.aim, true); }
+    camera.updateMatrixWorld(true);
+    const seen = effects.bombs.filter((b) => { const p = b.position.clone().project(camera); return p.z > -1 && p.z < 1 && Math.abs(p.x) < .99 && Math.abs(p.y) < .99; }).length;
+    assert(seen === n, `${seen} of ${n} in the picture after three seconds ${what} at ${wide}x${tall}`); if (wide === 844) said.push(seen);
   }
   return said;
 });

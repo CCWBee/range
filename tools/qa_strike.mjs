@@ -40,10 +40,11 @@ window.__notice=()=>{const n=document.getElementById('killConfirmation');if(n.hi
 window.__under=()=>{const at=box(document.getElementById('killConfirmation')),t=r.engagement.airTargets.find((o)=>!o.destroyed),way=new V((at.left+at.width*.35)/innerWidth*2-1,1-(at.top+at.height/2)/innerHeight*2,.5).unproject(r.camera).sub(r.camera.position).normalize();
   t.position.copy(r.camera.position).addScaledVector(way,2000);t.mesh.position.copy(t.position);t._sightAt=undefined;r.renderOnce(0);r.renderOnce(0);return __notice()};
 // The diamonds as the page places them, and the next target's bracket. Two diamonds that overlap, or a diamond inside another target's bracket, share a place.
+// Those that only touch are 14 apart, which the places as written, to a tenth, can add up to a hair under.
 window.__shared=()=>{const at=(e)=>{const m=/[(]([-0-9.]+),([-0-9.]+)[)]/.exec(e.getAttribute('transform')||'');return m?[+m[1],+m[2]]:null},worn=[],faults=[];
   for(const [t,g] of r.hud.targetMarks)if(g.getAttribute('visibility')==='visible'&&g.children[3]?.getAttribute('visibility')==='inherit')worn.push({t,name:t.name,p:at(g)});
   const aim=document.getElementById('nextMark'),next=aim.getAttribute('visibility')==='visible'?at(aim):null;
-  worn.forEach((a,i)=>{for(const b of worn.slice(i+1))if(Math.abs(a.p[0]-b.p[0])+Math.abs(a.p[1]-b.p[1])<14)faults.push({pair:[a.name,b.name],at:[a.p,b.p]});if(next&&a.t!==r.engagement.next&&Math.abs(a.p[0]-next[0])<14&&Math.abs(a.p[1]-next[1])<14)faults.push({pair:['next',a.name],at:[next,a.p]})});
+  worn.forEach((a,i)=>{for(const b of worn.slice(i+1))if(Math.abs(a.p[0]-b.p[0])+Math.abs(a.p[1]-b.p[1])<13.95)faults.push({pair:[a.name,b.name],at:[a.p,b.p]});if(next&&a.t!==r.engagement.next&&Math.abs(a.p[0]-next[0])<14&&Math.abs(a.p[1]-next[1])<14)faults.push({pair:['next',a.name],at:[next,a.p]})});
   return{worn:worn.length,faults}};
 window.__watchMarks=()=>{window.__seen={most:0,looks:0,faults:[],take(){const s=__shared();this.looks++;this.most=Math.max(this.most,s.worn);if(s.faults.length&&this.faults.length<60)this.faults.push({time:+r.engagement.elapsed.toFixed(2),...s.faults[0]})}};return true};
 window.__landed=()=>[...__all].filter(b=>b.strike).map(b=>({name:b.strike.target?.name,drives:!!b.strike.target?.mover}));
@@ -58,6 +59,26 @@ window.__print=()=>{const box=(e)=>e.getBoundingClientRect(),over=(a,b)=>a.left<
     if(lead.getAttribute('visibility')==='hidden')continue;const m=lead.getScreenCTM(),long=lead.getTotalLength();
     for(let i=0;i<=40;i++){const p=lead.getPointAtLength(long*i/40).matrixTransform(m),on=(b)=>p.x>b.left&&p.x<b.right&&p.y>b.top&&p.y<b.bottom;if(on(plane)){faults.push(name+': its line crosses the aircraft');break}if(words.some(on)){faults.push(name+': its line crosses letters');break}}}
   return{named:labels.length,marked:!!mark,faults}};true`;
+
+// The first press of a page just opened. The browser builds a shader of its own the first time it draws something new, and the
+// picture waits behind that: ENTER is to find the faces of the caps already drawn. Counted from the browser's own record.
+if (parts.includes('salvo') && phone) {
+  const record = [], hear = (m) => { if (m.method === 'Tracing.dataCollected') record.push(...m.params.value); if (m.method === 'Tracing.tracingComplete') record.done?.(); };
+  const p = await openGame({ phone, live: true, before: BEFORE, hear, over: flag('--over'), size: { width: wide, height: tall, dsf: 2 } });
+  await sleep(2500); await p.run("range.engagement.salvo=true;document.getElementById('start').click();1"); await sleep(1500);
+  await p.run(`(()=>{const r=range,f=r.flight,V=r.camera.position.constructor;f.position.set(-960,400,-1900);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;f.onGround=f.grounded=false;f.airborneTime=30;r.input.worldAim=new V(0,0,-1);return 1})()`); await sleep(1500);
+  const cap = await p.run(`(()=>{const b=document.getElementById('bombButton').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`);
+  await p.browser('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['toplevel', 'blink.user_timing'], excludedCategories: ['*'] } }); await sleep(400);
+  const boxed = await p.run("performance.mark('press'),range.engagement.boxed.length");
+  await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...cap }] }); await sleep(60); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(1500);
+  const done = new Promise((f) => { record.done = f; }); await p.browser('Tracing.end'); await Promise.race([done, sleep(60000)]);
+  const sent = await p.run('range.effects.bombs.length'), from = record.find((e) => e.name === 'press')?.ts, built = record.filter((e) => e.name === 'DawnPlatformImpl::RunWorkerTask' && e.ph === 'X'), after = built.filter((e) => e.ts > from - 2e4 && e.ts < from + 1e6);
+  // A card or a driver that keeps no such record cannot say either way. A browser that draws this way keeps one, and an empty one is then the answer.
+  const way = (await p.browser('SystemInfo.getInfo'))?.gpu?.featureStatus?.skia_graphite || '';
+  if (!from || !built.length && !way.startsWith('enabled')) console.log('NOT JUDGED', `${tier}: the shaders the browser builds at the first press (no record of any)`);
+  else check('the first press of a page finds the shaders the browser draws it with already built', boxed >= 5 && sent >= 5 && !after.length, { boxed, sent, way, built: after.length, ms: Math.round(after.reduce((n, e) => n + e.dur, 0) / 1000) });
+  await p.close();
+}
 
 const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: wide, height: tall, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
 const { run, send } = g, picture = async (name) => writeFileSync(path.join(out, `${tier}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
@@ -95,7 +116,7 @@ if (parts.includes('salvo')) {
       // A version that starts on SINGLE is asked for a salvo, so that the rest of it is judged too.
       await run(`__pass(${look});r.engagement.salvo=true;1`);
       // The sixth vehicle, which stands far off, brought among the others: all six racks then empty.
-      if (name === 'six') await run(`(()=>{const t=r.targets[5],c=r.effects.convoy;c.movers=c.movers.filter((m)=>m.target!==t);t.position.set(-900,r.targets[0].position.y,-4250);t.mesh.position.copy(t.position);return __go(.3)})()`);
+      if (name === 'six') await run(`(()=>{const t=r.targets[5],c=r.effects.convoy;window.__sixth=[t,c,c.movers,t.position.clone()];c.movers=c.movers.filter((m)=>m.target!==t);t.position.set(-900,r.targets[0].position.y,-4250);t.mesh.position.copy(t.position);return __go(.3)})()`);
       await settle(); await run('__go(1/60)');
       const before = await run('__boxes()'); await shot(name, 0);
       check(`${name}: a box on each of at least five, none touching another or a name`, before.circle && before.count >= (name === 'six' ? 6 : 5) && before.count === before.names.length && !before.touching.length && !before.named.length, before);
@@ -123,10 +144,14 @@ if (parts.includes('salvo')) {
   try {
     await run(`__pass(${LOOKS.low});r.engagement.salvo=true;1`); await settle(); await run('__go(1/60)'); await hold(true);
     let at = .06, killed = 0; const steps = [];
-    for (let n = 0; n < 200 && (at < 1 || await run('r.effects.bombs.length')); n++) { await run('__go(.25)'); at += .25; const now = await run('r.targets.filter((t)=>t.destroyed).length'); if (now !== killed || [.81, 3.06, 5.06].some((t) => Math.abs(at - t) < .01)) { killed = now; steps.push([+at.toFixed(2), now]); await shot('follow', at); } }
+    // The first half second, when the eye is nearest the aircraft.
+    for (const t of [.16, .31]) { await run(`__go(${(t - at).toFixed(3)})`); at = t; await shot('follow', t); }
+    for (let n = 0; n < 200 && (at < 1 || await run('r.effects.bombs.length')); n++) { await run('__go(.25)'); at += .25; const now = await run('r.targets.filter((t)=>t.destroyed).length'); if (now !== killed || [.56, .81, 3.06, 5.06].some((t) => Math.abs(at - t) < .01)) { killed = now; steps.push([+at.toFixed(2), now]); await shot('follow', at); } }
     for (const t of [.5, 1.5]) { await run(`__go(${t})`); at += t; await shot('follow', at); }
     await hold(false);
   } catch (error) { check('the view that follows', false, String(error.stack || error).slice(0, 600)); }
+  // The sixth goes back to its way, for what is looked at after.
+  await run('(()=>{if(window.__sixth){const[t,c,movers,at]=__sixth;c.movers=movers;t.position.copy(at);t.mesh.position.copy(at)}return 1})()');
   console.log('pictures', size);
 }
 if (parts.includes('strike')) for (const [name, way] of Object.entries(WAYS)) for (const height of flag('--height') ? [Number(flag('--height'))] : [700, 1400]) {

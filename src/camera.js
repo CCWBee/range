@@ -20,6 +20,8 @@ export const openSurface = (x, z) => Math.max(JERSEY.seaLevel, groundHeight(x, z
 const HOLD_HIT = 4, HOLD_MISS = 1;
 // The eye begins to brake this long before the hit it can foresee, and has stopped this long after it.
 const LEAD = .36, RUN_ON = .3;
+// How far under its launcher's belly the eye starts behind a missile, and the missile's ages between which it comes up above it.
+const UNDER = 3.2, CLEAR = [.6, 1.15];
 // Degrees up and down the lens never closes past, and the metres the eye may be raised to see over something.
 const LONGEST = 2.6, HIGHEST = 70;
 const ease = (t) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
@@ -95,10 +97,15 @@ export class MunitionCamera {
     else this.direction.lerp(path, 1 - Math.exp(-dt * 3)).normalize();
     // A Brimstone is under two metres long: the eye stays close behind it and a little to one side, or it is only a speck.
     const small = !!target.guided, way = this.direction;
-    const offset = way.clone().multiplyScalar(small ? -5 : -30).add(V3(0, small ? 2 : 9, 0));
+    const offset = way.clone().multiplyScalar(small ? -5 : -30);
+    // By the aircraft that sent it, five metres behind is inside that aircraft: the eye keeps under its belly, whichever way
+    // that faces, and comes up over the missile once it has gone ahead.
+    const clear = small && target.carrier ? THREE.MathUtils.smoothstep(target.age, CLEAR[0], CLEAR[1]) : 1;
+    offset.y += (small ? 2 : 9) * clear;
+    if (clear < 1) offset.addScaledVector(V3(0, 1, 0).applyQuaternion(target.carrier.attitude), -UNDER * (1 - clear));
     if (small) offset.add(V3(-way.z, 0, way.x).setLength(1.6));
     if (fresh) { this.offset.copy(offset); this.zoom.start(0); }
-    else if (!this.stand) this.offset.lerp(offset, 1 - Math.exp(-dt * 4));
+    else if (!this.stand) this.offset.lerp(offset, 1 - Math.exp(-dt * (clear < 1 ? 12 : 4)));
     eye.copy(target.position).add(this.offset);
     if (!this.stand) { const hit = this.foresee(target); if (hit) this.stand = this.settle(eye, target.velocity, hit); }
     else this.stand.time += dt;
