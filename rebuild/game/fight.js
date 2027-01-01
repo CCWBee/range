@@ -9,7 +9,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { groundHeight } from '../../physics.js';
 import { SEA, seeded } from '../picture/glsl.js';
 import { Enemy, loadEnemies } from './enemies.js';
-import { Bodies, drawnGround, openThings } from './bodies.js';
+import { Bodies, drawnGround, drawnOver, openThings } from './bodies.js';
 import { Burns } from './ground.js';
 import { Flames, Glints, Smoke, loadSmoke } from './smoke.js';
 
@@ -54,7 +54,7 @@ export class Fight {
     const finish = picture.plainly ? null : picture.finish; this.models = enemies;
     this.enemies = Object.fromEntries(Object.entries(enemies).map(([asset, model]) => [asset, new Enemy(picture.scene, model, { finish })])); this.bodies = new Bodies(picture, things, { phone });
     this.smoke = new Smoke(picture.aloft, info, { most: phone ? 130 : 420, share: phone ? .38 : 1 }); this.flames = new Flames(picture.aloft, { most: phone ? 40 : 96, octaves: phone ? 2 : 3 }); this.glints = new Glints(picture.points, { most: phone ? 180 : 420 });
-    this.burns = new Burns(picture.scene, (x, z) => drawnGround(picture.land, x, z), { most: phone ? 8 : 9 });
+    this.burns = new Burns(picture.scene, (x, z, among) => drawnGround(picture.land, x, z, among), { most: phone ? 8 : 9, over: (x, z, reach, out) => drawnOver(picture.land, x, z, reach, out) });
     const level = picture.jet.levels.near || picture.jet.levels.mid; this.pieces = TORN.filter((n) => level.hinges[n]).map((name) => { const from = level.hinges[name].hinge, body = from.clone(true); body.visible = false; if (finish?.add) finish.add(body, { moves: true }); picture.scene.add(body); return { name, from, body, velocity: V3(), spin: V3(), burn: 0 }; });
     this.dice = seeded(23); this.sparks = []; this.flashes = []; this.rounds = []; this.trails = new Map(); this.known = new WeakSet(); this.a = V3(); this.b = V3(); this.c = V3(); this.touching = true;
   }

@@ -1,6 +1,6 @@
 // The scorch marks of the rebuilt picture when more is asked for than can lie at once: burns before cold pits and the nearest to
-// the eye first, none is laid again while the picture does not call for it, and none flickers or changes its shape. A folder with an earlier version
-// must fail.
+// the eye first, none is laid again while the picture does not call for it, and none flickers or changes its shape. When the ground as drawn changes
+// under them, every corner is over it again within a few frames. A folder with an earlier version must fail.
 //   node tools/test_burns.mjs [folder]        (chained from test_flight.mjs)
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -10,6 +10,7 @@ const root = path.resolve(process.argv[1]?.endsWith('test_burns.mjs') && process
 const pass = (name, data = {}) => console.log('PASS', name, JSON.stringify(data));
 const THREE = await import(pathToFileURL(path.join(root, 'vendor', 'three.module.js')).href);
 const { Burns } = await import(pathToFileURL(path.join(root, 'rebuild', 'game', 'ground.js')).href);
+const { drawnGround, drawnOver } = await import(pathToFileURL(path.join(root, 'rebuild', 'game', 'bodies.js')).href);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const failures = [];
 const check = (name, fn) => { try { pass(name, fn() || {}); } catch (error) { failures.push(error); console.log('FAIL', name, '·', error.message.split('\n')[0]); } };
@@ -130,6 +131,53 @@ check('looked away from and back, they are found as they lay, and a new sortie c
   t.burns.hide();
   assert(!t.burns.pool.some((p) => p.mesh.visible || p.key), 'none is left');
   t.frame(things.slice(0, 2)); assert.equal(t.names(), 'w0 w1');
+});
+
+// Land as the picture draws it: square pieces, each with its place and 65 by 65 heights, read by what the game itself reads it with.
+const heights = (place, high) => { const h = new Float32Array(65 * 65); for (let j = 0; j < 65; j++) for (let i = 0; i < 65; i++) h[j * 65 + i] = high(place.x + i / 64 * place.z, place.y + j / 64 * place.z); return h; };
+const piece = (x, z, size, high) => { const place = V3(x, z, size); return { mesh: { material: { uniforms: { place: { value: place } } }, geometry: { index: {}, attributes: { h: { array: heights(place, high) } } } } }; };
+const land = { drawn: [], rough: {}, middle: {} };
+const whole = (lift) => [piece(-320, -320, 640, () => lift)];
+const quarters = (lift) => [0, 1, 2, 3].map((n) => piece(-320 + 320 * (n % 2), -320 + 320 * (n >> 1), 320, (x, z) => lift + .004 * x + .002 * z + .3 * (n % 2)));
+// How many corners of what lies are under the ground as drawn, mark by mark.
+const under = (burns) => new Map(burns.pool.filter((p) => p.key && p.mesh.visible).map((p) => {
+  const a = p.mesh.geometry.attributes.position, { x, y, z } = p.mesh.position, s = p.mesh.scale.x; let n = 0;
+  for (let i = 0; i < a.count; i++) { const g = drawnGround(land, x + a.getX(i) * s, z + a.getZ(i) * s); if (g !== null && y + a.getY(i) < g) n++; }
+  return [p.key.name, n];
+}));
+const sum = (m) => [...m.values()].reduce((a, b) => a + b, 0);
+
+check('when the ground under them is drawn anew every corner is soon over it again, the nearest first, and no frame lays many', () => {
+  const burns = new Burns(new THREE.Scene(), (x, z, among) => drawnGround(land, x, z, among), { most: 9, over: drawnOver && ((x, z, reach, out) => drawnOver(land, x, z, reach, out)) });
+  const lay = burns.lay, things = Array.from({ length: 9 }, (_, i) => wreck(`w${i}`, (i % 3 - 1) * 4, -120 + i * 30)), eye = V3(0, 100, -200);
+  let lays = 0; burns.lay = function (p) { lays++; return lay.call(this, p); };
+  const frame = () => { lays = 0; burns.begin(); for (const o of things) burns.mark(o, o.position, o.size); burns.end(eye); return lays; };
+  // Frames until every corner is over the ground, and the most laid in one of them.
+  const settle = (what) => {
+    const was = sum(under(burns)); let most = 0, n = 0, first = null;
+    do { most = Math.max(most, frame()); first ??= under(burns); } while (sum(under(burns)) && ++n < 200);
+    assert(!sum(under(burns)) && n < 6, `${what}: ${was} corners under, right after ${n + 1} frames`);
+    assert(most <= 2, `${what}: ${most} laid in one frame`);
+    return { was, frames: n + 1, most, first };
+  };
+  // What is laid over two seconds in which nothing is drawn anew, looked at once all the rest has held.
+  const idle = [], still = (what) => { let n = 0; for (let i = 0; i < 120; i++) n += frame(); idle.push([what, n]); };
+
+  land.drawn = whole(0); frame(); assert.equal(under(burns).size, 9); assert.equal(sum(under(burns)), 0, 'laid on what is drawn'); still('at first');
+  // The eye comes near: finer pieces, higher here, take the place of the one.
+  land.drawn = quarters(2); assert([...under(burns).values()].every((n) => n > 0), 'every mark is under the finer ground');
+  const near = settle('finer'); assert.equal(near.first.get('w0'), 0, 'the nearest to the eye is right after one frame'); still('finer');
+  // And away again, to a coarse piece that lies higher still.
+  land.drawn = whole(5); const far = settle('coarser'); still('coarser');
+  // A piece of land let go of hands what it is made of to another place, as the picture's own pieces do.
+  const reused = land.drawn[0], { place } = reused.mesh.material.uniforms, { h } = reused.mesh.geometry.attributes;
+  place.value.set(-200, -200, 400); h.array.set(heights(place.value, () => 7)); const moved = settle('a piece used again');
+  // What goes out of view draws nothing, and nothing is laid for it.
+  land.drawn = []; still('out of view');
+  // What is laid while nothing is drawn under it, as while the eye looks elsewhere, takes the simulation's height, and is put right when the ground comes.
+  burns.hide(); frame(); land.drawn = whole(500); assert([...under(burns).values()].every((n) => n > 0), 'every mark is under ground drawn for the first time'); const come = settle('drawn for the first time');
+  assert.deepEqual(idle.filter(([, n]) => n), [], 'laid with nothing drawn anew');
+  return { finer: near.frames, coarser: far.frames, again: moved.frames, first: come.frames, under: near.was };
 });
 
 if (failures.length) throw failures[0];
