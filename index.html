@@ -618,6 +618,18 @@ body.touch .switch+.switch{margin-top:-8px}
 #killConfirmation.watching{top:26px}
 body.touch #killConfirmation{font-size:22px;top:calc(var(--sat) + 76px);font-weight:500}
 body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
+
+/* The selector shares the cap's glass and the throttle's illuminated detents. */
+#salvoMode{position:absolute;right:calc(100% + 10px);top:50%;translate:0 -50%;padding:0;touch-action:none;
+ display:grid;grid-template:1fr 1fr / 100%;place-items:stretch;gap:0;isolation:isolate;overflow:hidden}
+#touchWeapons #salvoMode{width:48px;height:max(48px,var(--cap,62px))}
+#salvoMode[hidden],#modeKey[hidden],body:has(#returnMenu) #salvoMode{display:none}
+#salvoMode span{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--ink-3);font-size:9px;letter-spacing:.06em;font-weight:500}
+#salvoMode span::before{content:'';width:3px;height:8px;border-radius:1px;background:currentColor}
+#salvoMode span+span{box-shadow:inset 0 1px var(--slot-shade)}
+#salvoMode:not(.multiple) span:first-child,#salvoMode.multiple span:last-child{color:var(--lit-core);text-shadow:var(--lit-glow);background:var(--light-cap-press),var(--cap-glass-press)}
+#salvoMode:not(.multiple) span:first-child::before,#salvoMode.multiple span:last-child::before{box-shadow:0 0 5px currentColor}
+@media(prefers-reduced-motion:no-preference){#salvoMode span{transition:color .1s}}
 </style></head>
 <body>
 <script>/* touch-predicate: must agree with Touch.wanted() */(()=>{const q=new URLSearchParams(location.search).get('touch');if(q==='1'||(q!=='0'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(hover: hover)').matches))document.body.classList.add('touch')})()</script>
@@ -676,13 +688,14 @@ body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 <div id="buttons" class="hidden"><button id="sound">MUTE</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
 <div id="touch" class="hidden">
 <div id="quadrant" class="panel" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0" tabindex="0"><div id="throttleSlot"><div id="throttleTicks"></div><div id="throttleReheat"></div><div id="throttleFill"></div><div id="throttleTick"></div><div id="throttleLever"></div></div><span class="gate mil">MIL</span><span id="throttleLabel" class="gate idle">IDLE</span><span id="throttleValue">0</span></div>
-<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button id="bombButton" class="key"><span class="name">BRIMSTONE</span><span class="value">6</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
+<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button type="button" id="salvoMode" class="key multiple" aria-label="Brimstone salvo" aria-pressed="true"><span>SINGLE</span><span>SALVO</span></button><button id="bombButton" class="key"><span class="name">BRIMSTONE</span><span class="value">6</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
 <div id="touchTop"><button id="soundTouch" class="text">MUTE</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
 <div id="help" class="hidden">
 <dl>
 <dt>Mouse</dt><dd>Move the circle to steer</dd>
 <dt>Left mouse, Space</dt><dd id="gunHelp">27 mm cannon</dd>
+<dt class="modeHelp">F</dt><dd class="modeHelp">Single or salvo</dd>
 <dt>2 / 3</dt><dd id="bombHelp">Fire a Brimstone</dd>
 <dt>W / S</dt><dd>Pitch down / pull up</dd>
 <dt>Shift / Ctrl</dt><dd>Throttle up / down</dd>

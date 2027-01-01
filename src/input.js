@@ -17,7 +17,7 @@ const HELD = new Set([
 
 // One-shot keys and the action each fires.
 const ACTIONS = {
-  Digit2: 'bomb', Digit3: 'bomb', KeyG: 'gear', KeyV: 'camera', KeyR: 'restart',
+  KeyF: 'mode', Digit2: 'bomb', Digit3: 'bomb', KeyG: 'gear', KeyV: 'camera', KeyR: 'restart',
   Digit5: 'missile', Slash: 'missile',
   End: 'target', Digit6: 'target', KeyT: 'target',
   KeyH: 'help', KeyI: 'help', KeyP: 'pause', KeyM: 'mute', Backquote: 'devCamera',
@@ -203,6 +203,7 @@ export class Input {
     window.addEventListener('keydown', (event) => {
       // Keys are the aircraft's only while it flies: on the intro and the stop screens Tab must move
       // focus and Space must press the focused control.
+      if (event.code === 'KeyF' && (event.ctrlKey || event.metaKey || event.altKey)) return;
       const flying = this.running && !this.paused && this.locked;
       if (flying && (HELD.has(event.code) || ACTIONS[event.code] || event.code === 'Tab' || event.altKey)) event.preventDefault();
       // Under a stop screen they still are, but for the buttons' own: with Ctrl held for the brakes, R is not a reload.

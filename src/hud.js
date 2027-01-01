@@ -68,7 +68,7 @@ export function stopScreen(title, detail, actions) {
 }
 export const CHANGE_AIRCRAFT = { id: 'returnMenu', label: 'CHANGE AIRCRAFT' };
 
-const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'touchTop', 'killConfirmation'];
+const PRINT = ['telemetry', 'flightstate', 'systems', 'hint', 'brand', 'location', 'buttons', 'quadrant', 'touchWeapons', 'salvoMode', 'touchTop', 'killConfirmation'];
 // How a mark is drawn whose place is out of the picture, as the aiming circle is.
 const DASHED = '4 3';
 // How far apart two of those stand, middle to middle, and how far below the top of the picture one above it is held.
@@ -312,7 +312,7 @@ export class Hud {
     const reload = effects.reload || {};
     const rows = flight.spec.rockets
       ? [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `TORPEDO ${count(flight.bombs, reload.bombs, 25)}`, `ROCKETS ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`]
-      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `${engagement?.salvo ? "SALVO" : "BRIMSTONE"} ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
+      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `${!this.rows && engagement?.salvo ? "SALVO" : "BRIMSTONE"} ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
     if (this.rows) rows.forEach((row, i) => setText(this.rows.list[i], row));
     else setText(el.weapons, rows.join('\n'));
     // Once well away, and then not again until another sortie: coming down to land brings nothing back.

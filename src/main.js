@@ -241,7 +241,7 @@ function reset() {
   instructor.stallLatched = false;
   effects.reset();
   engagement.reset();
-  $('bombHelp').textContent = bombHelp();
+  showMode();
   aircraft.resetStores();
   input.letGo();
   input.centreCursor();
@@ -271,13 +271,7 @@ function setPauseUi(paused) {
   if (contextLost) return; // the graphics message stays until the view is back
   if (hud.end) return; // the sortie's end screen stands, paused or not
   if (!paused || flight.crashed) { hud.setStatus(''); return; }
-  hud.setStatus(stopScreen('PAUSED', pad.said, [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), ...(pad.used ? [{ id: 'padSheet', label: 'CONTROLS' }] : []), CHANGE_AIRCRAFT,
-    ...(flight.spec.store.asset === 'brimstone' ? [{ id: 'salvoMode', label: engagement.salvo ? 'BRIMSTONE · SALVO' : 'BRIMSTONE · SINGLE' }] : [])]));
-  const mode = $('salvoMode');
-  if (mode) {
-    mode.setAttribute('aria-label', 'Brimstone salvo');
-    mode.setAttribute('aria-pressed', String(engagement.salvo));
-  }
+  hud.setStatus(stopScreen('PAUSED', pad.said, [{ id: 'resume', label: 'RESUME', main: true }, ...(view.tour ? [{ id: 'startTour', label: 'ISLAND TOUR' }] : []), ...(pad.used ? [{ id: 'padSheet', label: 'CONTROLS' }] : []), CHANGE_AIRCRAFT]));
   fitRow();
   $('resume')?.focus();
 }
@@ -365,15 +359,33 @@ function flyAgain() {
   input.requestLock();
 }
 
+// The two-position switch is independent of firing and holding to follow.
+function showMode() {
+  const available = flight.spec.store.asset === 'brimstone';
+  const cap = $('salvoMode');
+  cap.hidden = !available;
+  for (const label of document.querySelectorAll('.modeHelp')) label.hidden = !available;
+  cap.classList.toggle('multiple', salvoFire());
+  cap.setAttribute('aria-pressed', String(salvoFire()));
+  if ($('modeKey')) {
+    $('modeKey').hidden = !available;
+    $('modeName').textContent = salvoFire() ? 'SALVO' : 'SINGLE';
+  }
+  $('bombHelp').textContent = bombHelp();
+  if ($('padBomb')) $('padBomb').textContent = bombHelp();
+}
+
+function changeMode() {
+  if (!running || input.paused || input.devCamera || flight.crashed || hud.end || flight.spec.store.asset !== 'brimstone') return;
+  engagement.salvo = !engagement.salvo;
+  engagement.boxed.length = 0;
+  engagement.seek(flight);
+  hudTimer = .1; // Refresh the control hint on the same frame as the switch.
+  showMode();
+}
+
 // The stop screens' buttons are rewritten with their screen, so one listener on their box serves them.
 const STOP_ACTIONS = {
-  salvoMode: () => {
-    engagement.salvo = !engagement.salvo;
-    engagement.boxed.length = 0;
-    $('bombHelp').textContent = bombHelp();
-    setPauseUi(true);
-    $('salvoMode')?.focus();
-  },
   resume: () => (touch?.active ? touch.resume() : input.requestLock()), startTour, flyAgain, returnMenu: returnToMenu, padSheet: () => hud.toggleHelp() };
 $('status').addEventListener('click', (event) => STOP_ACTIONS[event.target.closest('button')?.id]?.());
 // A browser makes no click of a tap while another finger is down, and the thumb that follows a weapon stays on its cap. The
@@ -459,6 +471,7 @@ input.on('pause', setPauseUi);
 input.on('start', () => { if (document.activeElement?.id !== 'menuTour') launch(); });
 // Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
 const armed = () => input.locked && !input.paused && !input.devCamera;
+input.on('mode', changeMode);
 input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
 input.on('gear', () => { if (armed()) pressGear(flight); });
 input.on('camera', () => { if (!input.paused) chase.toggle(); });
@@ -584,6 +597,7 @@ if (touch) {
     action();
     if(effects.lastMunition!==previous) weaponCap.press(effects.lastMunition);
   };
+  touch.on('mode', changeMode);
   touch.on('bomb', () => watchRelease('bomb', ()=>effects.dropBomb(flight, aircraft)));
   touch.on('seeker', () => watchRelease('seeker', ()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
   touch.on('releaseWeapon', ({ cap, tapped, held }) => weaponCap.lift(cap, tapped, held)?.());

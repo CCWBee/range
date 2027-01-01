@@ -82,7 +82,7 @@ if (parts.includes('salvo') && phone) {
 
 const g = await openGame({ phone, live: true, before: BEFORE, over: flag('--over'), size: phone ? { width: wide, height: tall, dsf: 2 } : { width: 1600, height: 900 } }); console.log(g.gpu);
 const { run, send } = g, picture = async (name) => writeFileSync(path.join(out, `${tier}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-const KEYS = { t: ['KeyT', 84], l: ['KeyL', 76], 2: ['Digit2', 50] }, key = async (k) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: KEYS[k][0], windowsVirtualKeyCode: KEYS[k][1] }); };
+const KEYS = { f: ['KeyF', 70], t: ['KeyT', 84], l: ['KeyL', 76], 2: ['Digit2', 50] }, key = async (k) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: KEYS[k][0], windowsVirtualKeyCode: KEYS[k][1] }); };
 const tap = async (id) => { const b = await run(`(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`), at = Date.now() / 1000; await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...b }], timestamp: at }); await run('__go(1/60)'); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at + .06 }); await run('__go(1/60)'); };
 const press = async (n) => { await run(`(()=>{Object.assign(__pad.buttons[${n}],{pressed:true,value:1});return __go(2/60)})()`); await run(`(()=>{Object.assign(__pad.buttons[${n}],{pressed:false,value:0});return __go(1/60)})()`); };
 await run(HELPERS);
@@ -91,11 +91,39 @@ const settle = async () => { let last = -1, same = 0; for (let i = 0; i < 80 && 
 const WAYS = phone ? { cap: { drop: () => tap('bombButton') } } : { keys: { drop: () => key('2') } };
 if (!phone) WAYS.selected = { ready: () => key('t'), drop: WAYS.keys.drop };
 WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => press(2) };
+const fire = async () => { if (phone) await tap('bombButton'); else { await key('2'); await run('__go(2/60)'); } };
+if (parts.includes('mode') || parts.includes('salvo')) {
+  // Stage an established drag flight. The one-off missing sensor notice on a
+  // new phone otherwise takes priority while the first picture is saved.
+  await run('if(r.touch)r.touch.fallbackNoted=true;__pass(400,2300);f.airborneTime=30;__go(.2)'); await settle();
+  const read = () => run(`(()=>{
+    const cap=document.getElementById('salvoMode'),key=document.getElementById('modeKey');
+    const a=(r.touch?cap:key).getBoundingClientRect(), b=document.getElementById('bombButton').getBoundingClientRect();
+    const fits=a.width>0&&a.left>=0&&a.top>=0&&a.right<=innerWidth&&a.bottom<=innerHeight&&
+      (!r.touch||a.right+6<=b.left&&a.width>=44&&a.height>=44);
+    return {fits,salvo:r.engagement.salvo,pressed:cap.getAttribute('aria-pressed'),left:f.bombs,paused:r.input.paused};
+  })()`);
+  const change = async () => { if(phone) await tap('salvoMode'); else await key('f'); await run('__go(.15)'); };
+  const hint = () => run("document.getElementById('hint').textContent");
+  const first=await read(), multiHint=await hint();await picture('selector-salvo');
+  await change(); const single=await read(), singleHint=await hint();await picture('selector-single');
+  check('the firing hint follows the switch',/boxed targets/.test(multiHint)&&/each target|pick its target/.test(singleHint),{multiHint,singleHint});
+  await run('__pass(400,2300)'); const kept=await read();await change(); const back=await read();
+  const boxed = await run('r.engagement.boxed.length');
+  await fire(); const burst = await run('__go(.95);6-f.bombs');
+  await run('__pass(400,2300)'); await change(); await fire(); const one = await run('__go(.95);6-f.bombs');
+  check('the next press follows the selected mode',boxed>1&&burst===boxed&&one===1,{boxed,burst,one});
+  await run('__pass(400,2300)'); await change();
+  const states=[first,single,kept,back];
+  check('in-flight selector keeps the choice without firing or pausing',states.every((s,i)=>s.fits&&!s.paused&&s.left===6&&s.salvo===(i===0||i===3)&&s.pressed===String(s.salvo)),states);
+  await run('__there(true)&&__go(.1)');await press(14);const pad=await read();await press(14);const restored=await read();
+  check('D-pad left changes mode without spending a store',!pad.salvo&&restored.salvo&&restored.left===6,{pad,restored});
+  await run('__there(false)&&__go(.1)');
+}
 if (parts.includes('salvo')) {
   const size = phone ? String(wide) : 'desktop', screen = phone ? wide : 1600;
   const shot = (name, at) => picture(`salvo-${name}-t${String(Math.round(at * 100)).padStart(4, '0')}`);
   const LOOKS = { low: [400, 2300, 0], high: [1400, 4500, 0], dive: [900, 3000, -10], six: [400, 2300, 0] }, ring = () => run(`document.getElementById('salvoRing').getAttribute('visibility')==='visible'`);
-  const fire = async () => { if (phone) await tap('bombButton'); else { await key('2'); await run('__go(2/60)'); } };
   const hold = async (on) => {
     if (phone) { if (on) { const b = await run(`(()=>{const b=document.getElementById('bombButton').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...b }], timestamp: Date.now() / 1000 }); } else await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Date.now() / 1000 }); }
     else { if (on) await key('2'); await send('Input.dispatchKeyEvent', { type: on ? 'keyDown' : 'keyUp', key: 'u', code: 'KeyU', windowsVirtualKeyCode: 85 }); }
@@ -103,10 +131,6 @@ if (parts.includes('salvo')) {
   };
   try {
     await run('__pass(400,2300)'); await settle();
-    const mode = await run(`(()=>{r.input.setPaused(true);const at=()=>document.getElementById('salvoMode'),is=(w)=>at().textContent.includes(w)&&at().getAttribute('aria-pressed')===String(w==='SALVO'),first=is('SALVO');at().click();const single=is('SINGLE');
-      const fits=[...document.querySelectorAll('#status button')].every((b)=>{const a=b.getBoundingClientRect();return a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight});return{first,single,fits}})()`);
-    await run('__pass(400,2300)'); Object.assign(mode, await run(`(()=>{r.input.setPaused(true);const b=document.getElementById('salvoMode'),kept=b.textContent.includes('SINGLE');b.click();r.input.virtualLock=true;r.input.setPaused(false);__go(.1);return{kept,back:r.engagement.salvo}})()`));
-    check('salvo from the start, single on the pause screen, and the choice kept for the next sortie', mode.first && mode.single && mode.fits && mode.kept && mode.back, mode);
     const there = await ring(); await run(`(()=>{f.velocity.set(0,0,190);f.attitude.setFromAxisAngle(new V(0,1,0),Math.PI);r.input.worldAim=new V(0,0,1);return __go(.5)})()`); const away = await ring();
     await run('__pass(400,2300)'); await run('f.bombs=0;r.effects.reload.bombs=0;__go(.2)&&1'); const spent = await ring();
     check('the circle is drawn with a target ahead, and not flying away or with none left', there && !away && !spent, { there, away, spent });

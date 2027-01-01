@@ -258,7 +258,7 @@ const SAID = [
   [/Level the phone and let the aircraft settle\./g, () => 'Level the wings and let the aircraft settle.'],
   [/Throttle back to descend\./g, (n) => `Throttle back with ${n.lb} to descend.`],
   [/Tap ROCKET over the targets\./g, (n) => `Press ${n.a} over the targets.`],
-  [/Tap SALVO to fire at boxed targets\.|Press 2 to fire at boxed targets\./g, (n) => 'Press ' + n.x + ' to fire at boxed targets.'],
+  [/Tap BRIMSTONE to fire at boxed targets\.|Press 2 to fire at boxed targets\./g, (n) => 'Press ' + n.x + ' to fire at boxed targets.'],
   [/Tap BRIMSTONE once for each target\./g, (n) => `Press ${n.x} once for each target.`],
   [/Tilt to turn, pull to climb\./g, () => 'Left stick to turn and climb.'],
   [/Space fires the gun\. Press 5 to fire a rocket\./g, (n) => `${n.rt} fires the gun. Press ${n.a} to fire a rocket.`],
@@ -453,6 +453,8 @@ export class PadLink {
     const help = this.$('helpToggle'), pause = this.$('pauseButton'), names = this.used ? this.names : null;
     if (help) help.textContent = `${this.sheetOpen() ? 'HIDE CONTROLS' : 'CONTROLS'} · ${names ? names.view.toUpperCase() : 'I'}`;
     if (pause) pause.textContent = `PAUSE · ${names ? names.menu.toUpperCase() : 'P'}`;
+    const mode = this.$('modeKey')?.querySelector?.('kbd');
+    if (mode) mode.textContent = names ? '←' : 'F';
     for (const el of this.page.querySelectorAll('.watchKey')) write(el, names ? names.b : 'U');
   }
 
@@ -534,6 +536,7 @@ export class PadLink {
     if (r.hit('view')) this.sheet();
     if (r.hit('y')) input.fire('camera');
     if (r.hit('a')) this.game.seeker();
+    if (r.hit('left')) input.fire('mode');
     if (r.hit('x')) this.game.bomb();
     // A phone's undercarriage is automatic. The button takes it over only while the controller flies, and that ends with it.
     if (r.hit('down')) input.fire('gear');

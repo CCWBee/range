@@ -384,10 +384,7 @@ async function level(tier) {
       await press('a'); await sleep(900); await g.run(ALOFT); await fly(.5);
       await picture('small-flight');
       await press('menu'); await sleep(500);
-      for (const mode of ['', ', the other Brimstone mode']) {
-        await picture(`small-pause${mode ? '-2' : ''}`); await clear(`667 wide, paused${mode}`, true);
-        await g.run("document.getElementById('salvoMode')?.click();true"); await sleep(400);
-      }
+      await picture('small-pause'); await clear('667 wide, paused', true);
       await press('view'); await sleep(400);
       await picture('small-sheet');
       const [small] = await box('#help'), view = await g.run('[innerWidth,innerHeight]');

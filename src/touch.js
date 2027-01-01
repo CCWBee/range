@@ -622,7 +622,7 @@ export class Touch {
     // A store's name says nothing of the kind, and HOLD takes its place.
     const bombWatch = this.offer('bomb', effects.bombs, flight, view), seekerWatch = this.offer('seeker', engagement.missiles, flight, view);
     const stated = seekerWatch && !flight.spec.rockets;
-    set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : engagement.salvo && !flight.spec.store.torpedo ? 'SALVO' : flight.spec.store.name);
+    set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : flight.spec.store.name);
     set('seekerName', this.el.seekerName, seekerWatch && !stated ? HOLD_LEGEND : seeker.legend);
     set('seekerValue', this.el.seekerValue, seeker.value);
     // Spoken, a reloading cap says which weapon it is and that the figure is time.
@@ -739,7 +739,7 @@ export class Touch {
     // Nothing is asked for that a press would refuse, and while one is in the air the cap reads HOLD and not this name.
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) {
       const e = effects.engagement, idle = !(this.watches && effects.bombs?.length);
-      return say(e?.salvo ? (idle && e.boxed?.length ? 'Tap SALVO to fire at boxed targets.' : '') : idle && e?.next ? 'Tap BRIMSTONE once for each target.' : '');
+      return say(e?.salvo ? (idle && e.boxed?.length ? 'Tap BRIMSTONE to fire at boxed targets.' : '') : idle && e?.next ? 'Tap BRIMSTONE once for each target.' : '');
     }
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (leg) return say(leg === 'gear' ? 'Throttle back and line up with the runway.' : 'Throttle back to descend.');
@@ -772,6 +772,11 @@ export class Touch {
       window.addEventListener('pointerup', release);
       window.addEventListener('pointercancel', release);
     };
+    const mode = document.getElementById('salvoMode');
+    if (mode) {
+      press(mode, () => this.fire('mode'));
+      mode.addEventListener('click', event => { if (!event.detail) this.fire('mode'); });
+    }
     press(el.gun, () => { input.gunHeld = true; }, () => { input.gunHeld = false; });
     // A press on an offering cap waits to see whether it is a tap, and its ring has that long to fill.
     const weapon = (cap) => press(el[cap], () => { el[cap].classList.toggle('waits', !!this.offered[cap]); this.fire(cap); },
