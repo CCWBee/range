@@ -781,8 +781,12 @@ export class Touch {
     };
     const mode = document.getElementById('salvoMode');
     if (mode) {
-      // SINGLE stands over SALVO. The half is read in the picture, which may be drawn turned within the page.
-      press(mode, (event) => { const box = stage.box(mode); this.fire('mode', stage.point(event).y >= box.top + box.height / 2); });
+      // SINGLE stands over SALVO. Where the page marks the switch as two words, each large enough to touch, a tap chooses the one
+      // under it; otherwise a tap anywhere takes the other. The half is read in the picture, which may be drawn turned within the page.
+      press(mode, (event) => {
+        const box = stage.box(mode);
+        this.fire('mode', mode.dataset?.words === undefined ? undefined : stage.point(event).y >= box.top + box.height / 2);
+      });
       mode.addEventListener('click', event => { if (!event.detail) this.fire('mode'); });
     }
     press(el.gun, () => { input.gunHeld = true; }, () => { input.gunHeld = false; });

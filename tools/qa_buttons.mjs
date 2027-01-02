@@ -160,11 +160,38 @@ async function phonePart() {
   await run(`range.flight.position.y=400;range.flight.onGround=range.flight.grounded=false;range.flight.velocity.set(0,0,-150);true`); await p.come(faded('recentre'));
   await run(`range.flight.position.y=2;range.flight.onGround=range.flight.landed=true;range.flight.velocity.set(0,0,0);true`); await sleep(600); g = await p.grounds();
   check('and they do not come back on landing', g.every((x) => x.ground === 0), g.map((x) => x.ground));
+  // Nor does a weapon's glass: a cap that the ground alone makes unavailable has nothing to say.
+  const FACES = "['seekerButton','bombButton','gunButton'].map((id)=>{const e=document.getElementById(id);return[id,getComputedStyle(e,'::before').visibility,['dim','reloading'].filter((c)=>e.classList.contains(c)).join(' ')]})";
+  await p.until("getComputedStyle(document.getElementById('gunButton'),'::before').visibility==='hidden'", 8); const landed = await run(FACES);
+  check('on the ground again no weapon cap takes its glass back, the unavailable one included', landed.every((c) => c[1] === 'hidden') && landed[1][2] === 'dim', landed);
+  await p.painted(); writeFileSync(path.join(out, 'phone-landed.png'), await p.shot());
   await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await put(p, RUNWAY); await sleep(300); const calm = [(await p.grounds())[0].ground];
   await put(p, SKY); await p.until("+getComputedStyle(document.getElementById('recentre'),'::before').opacity<1", 5);
   g = await p.grounds(); calm.push(g[0].ground);
   check('with reduced motion they go at once, with no fade', calm[0] === 1 && calm[1] === 0, { calm, duration: g[0].duration });
+  // A pressed cap keeps its glass with reduced motion, at ENTER and once away. Its computed style reads the same whether the glass is
+  // drawn or has gone behind the view, so pictures are compared, of a scene held still: with the glass taken off they must differ.
+  await run("{const s=document.createElement('style');s.id='probe';document.head.append(s)}{const paint=requestAnimationFrame;window.requestAnimationFrame=(q)=>q.name==='loop'?0:paint(q)}window.__clock=performance.now();true");
+  const frames = (n) => run(`(()=>{for(let i=0;i<${n};i++)range.tick(window.__clock+=1000/60);return true})()`);
+  const picture = async (id, css = '') => { await run(`document.getElementById('probe').textContent=${JSON.stringify(css)};true`); await p.painted(); const b = await p.box(id); return (await p.send('Page.captureScreenshot', { format: 'png', clip: { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 } })).data; };
+  await sleep(300);
+  for (const [where, when] of [[RUNWAY, 'at ENTER'], [SKY, 'once away']]) {
+    await put(p, where); await frames(30);
+    const found = {};
+    for (const id of ['gunButton', 'bombButton', 'seekerButton']) {
+      await p.down(id, 1, Date.now() / 1000);
+      const held = await picture(id), again = await picture(id);
+      const bare = await picture(id, `#${id}::before{visibility:hidden!important}`), sharp = await picture(id, `#${id}::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}`);
+      found[id] = { pressed: await run(`document.getElementById('${id}').classList.contains('pressed')`), still: held === again, glass: held !== bare, blurred: held !== sharp };
+      await run("document.getElementById('probe').textContent='';true");
+      if (id === 'bombButton') { await p.painted(); writeFileSync(path.join(out, `phone-calm-pressed-${where}.png`), await p.shot()); }
+      await p.up();
+    }
+    const all = Object.values(found);
+    check(`with reduced motion a pressed weapon cap keeps its glass ${when}`, all.length === 3 && all.every((c) => c.pressed && c.still && c.glass), found);
+    check(`and that glass still blurs the view ${when}`, all.every((c) => c.blurred), found);
+  }
   check('no console errors', !p.logs.some((l) => /^(error|assert)/.test(l)), p.logs.filter((l) => /^(error|assert)/.test(l)).slice(0, 5));
   await p.close();
 }
