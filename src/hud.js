@@ -307,12 +307,12 @@ export class Hud {
     setText(el.gear, flight.gearPosition > 0.01 && flight.gearPosition < 0.99
       ? 'GEAR IN TRANSIT' : flight.gear ? 'GEAR DOWN' : 'GEAR UP');
     const engagement=effects.engagement;
-    // One row a store. A spent one shows its reload in place of its count: "BRIMSTONE RELOAD 23 S".
+    // One row a store. A spent one shows its reload in place of its count: "AGM RELOAD 23 S".
     const count = (n, reload, total) => n > 0 ? n : `RELOAD ${Math.max(0, Math.ceil(total - (reload || 0)))} S`;
     const reload = effects.reload || {};
     const rows = flight.spec.rockets
       ? [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `TORPEDO ${count(flight.bombs, reload.bombs, 25)}`, `ROCKETS ${count(engagement?.rocketsRemaining ?? 16, engagement?.rocketReload, 20)}`]
-      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `${!this.rows && engagement?.salvo ? "SALVO" : "BRIMSTONE"} ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
+      : [`GUN ${count(flight.rounds, reload.rounds, 12)}`, `${!this.rows && engagement?.salvo ? "SALVO" : "AGM"} ${count(flight.bombs, reload.bombs, 25)}`, `MISSILE ${count(engagement?.remaining ?? 2, engagement?.reloadTime, 20)}`];
     if (this.rows) rows.forEach((row, i) => setText(this.rows.list[i], row));
     else setText(el.weapons, rows.join('\n'));
     // Once well away, and then not again until another sortie: coming down to land brings nothing back.
@@ -402,9 +402,9 @@ export class Hud {
     } else if (rangeDistance < RANGE_LEG_RADIUS && flight.bombs > 0) {
       // Nothing is asked for that a press would refuse.
       const e = effects.engagement;
-      hint = e?.salvo ? (e.boxed?.length ? 'Press 2 to fire at boxed targets.' : '') : e?.next ? 'Press 2 to fire a Brimstone, or T first to pick its target.' : '';
+      hint = e?.agm === null ? 'Press 2 to arm AGM.' : e?.agm > 0 ? '' : e?.salvo ? (e.boxed?.length ? 'Press 2 to fire at boxed targets.' : '') : e?.next ? 'Press 2 to fire an AGM, or T first to pick its target.' : '';
     } else if (rangeDistance < RANGE_LEG_RADIUS) {
-      hint = `Brimstones gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
+      hint = `AGMs gone. The airfield is ${where(AIRFIELD_CENTRE)}.`;
     } else if (leg) {
       hint = leg === 'gear' ? 'Press B to slow down. Keep the runway threshold in the circle.' : HOME;
     } else {
@@ -479,7 +479,7 @@ export class Hud {
     this.place(el.pipper, pipper, !!pipper && !flight.onGround);
 
     // The target the next press would take, wherever it drives.
-    const next = effects.engagement?.salvo || flight.onGround || flight.bombs <= 0 || flight.crashed ? null : effects.engagement?.next;
+    const next = effects.engagement?.agm !== 0 || effects.engagement.salvo || flight.onGround || flight.bombs <= 0 || flight.crashed ? null : effects.engagement?.next;
     let on = null, held = false;
     if (next) {
       point.copy(next.mesh.position).setY(next.mesh.position.y + (next.ship ? 5 : 1)); on = this.project(point, camera, projected.next);
@@ -652,7 +652,7 @@ export class Hud {
     const ring = this.salvoRing ||= $('salvoRing'), targets = e.boxed, labelled = this.labelled;
     targets.length = 0;
     const load = flight.bombs - (e.effects.leaving?.length || 0);
-    const active = e.salvo && !flight.spec.store.torpedo && !hidden && !flight.onGround && !flight.crashed && load > 0 && this.inReach(e, flight);
+    const active = e.agm === 0 && e.salvo && !flight.spec.store.torpedo && !hidden && !flight.onGround && !flight.crashed && load > 0 && this.inReach(e, flight);
     const centre = active && this.project(this.work.point.copy(flight.position).addScaledVector(flight.basis().forward, 1000), camera, this.projected.nose);
     this.place(ring, centre, !!centre);
     if (centre) {
@@ -725,7 +725,7 @@ export class Hud {
       // The diamonds are placed together, once all are known (settle).
       if(own&&visible)this.worn.push(g._label);else this.place(g,p,!!visible);
       if(visible){
-        const selected=t===e.selected||t===e.next&&!munition,tick=8*t.hp/t.maxHp;
+        const selected=t===e.selected||e.agm===0&&t===e.next&&!munition,tick=8*t.hp/t.maxHp;
         // Boxed or on its way in a salvo: the box or the diamond is the whole of the mark, drawn alike before and after.
         const volley=!!e.salvo&&(taken||!!e.boxed?.includes(t));
         setAttr(g.children[0],'d',`M-${tick},-14 H${tick}`);setText(g.children[1],t.name);

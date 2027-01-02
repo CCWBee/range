@@ -139,10 +139,10 @@ pass('every airframe carries every field', { airframes: Object.keys(SPECS) });
   for (let i=0;i<6;i++) {
     assert(fx.dropBomb(t, aircraft));
     assert.equal(released[i], i);
-    assert.equal(engagement.notice, i ? 'BRIMSTONE AWAY' : 'BRIMSTONE AWAY · HOLD U TO FOLLOW');
+    assert.equal(engagement.notice, i ? 'AGM AWAY' : 'AGM AWAY · HOLD U TO FOLLOW');
   }
   assert(!fx.dropBomb(t, aircraft));
-  assert.equal(engagement.notice, 'BRIMSTONE RELOADING');
+  assert.equal(engagement.notice, 'AGM RELOADING');
   engagement.touch = false; engagement.watchSaid = false; fx.reset();
   const w = inAir('wyvern');
   released.length = 0;

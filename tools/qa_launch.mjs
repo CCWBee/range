@@ -17,7 +17,7 @@ for(let n=0;n<runs;n++) for(let i=0;i<3;i++){
   await run(`range.engagement.salvo=${!single};document.getElementById('start').click();1`); await sleep(1500);
   // Over the range with the targets ahead, as a pass stands: six in the circle by bringing the far one in among the others.
   await run(`(()=>{const r=range,f=r.flight,V=r.camera.position.constructor;if(!r.touch){r.input.virtualLock=true;r.input.setPaused(false)}const t=r.targets[5],c=r.effects.convoy;c.movers=c.movers.filter((m)=>m.target!==t);t.position.set(-900,r.targets[0].position.y,-4250);t.mesh.position.copy(t.position);
-    f.position.set(-960,400,-1900);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;f.onGround=f.grounded=false;f.airborneTime=30;r.input.worldAim=new V(0,0,-1);return 1})()`);
+    f.position.set(-960,400,-1900);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;f.onGround=f.grounded=false;f.airborneTime=30;r.engagement.agm=0;r.input.worldAim=new V(0,0,-1);return 1})()`);
   await sleep(1500);
   const at = await run(`(()=>{const b=document.getElementById('bombButton').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`);
   await run(`window.__f=[];(()=>{const go=()=>{__f.push(performance.now());if(__f.length<4000)requestAnimationFrame(go)};requestAnimationFrame(go)})();1`);

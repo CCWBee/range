@@ -46,6 +46,11 @@ export async function pageCockpit(g, { snapshot, phone, out, check, report }) {
     async brake(on) { braking = on; if (!phone) await (on ? down('Control') : up('Control')); },
     async trigger(on) { if (on === gun) return; gun = on; if (!phone) return on ? down(' ') : up(' '); if (on) { const b = await box('gunButton'); await lay(3, b.x, b.y); } else await lift(3); },
     async press(name) {
+      if (name === 'bomb' && await run('!range.flight.spec.store.torpedo && range.engagement.agm === null')) {
+        if (phone) { const b = await box('bombButton'); await lay(4, b.x, b.y); await sleep(60); await lift(4); }
+        else await tap('3');
+        await sleep(600);
+      }
       if (!phone) { if (name === 'seeker') { await down('Alt'); await tap('x'); await up('Alt'); } else await tap({ gear: 'g', target: 't', missile: '5', bomb: '3' }[name]); await sleep(60); return; }
       // The same finger presses every cap. Laid again while it is down it is no press at all, and nothing would say so.
       if (fingers.has(4)) throw new Error('a weapon cap is still held: the press would not be read');

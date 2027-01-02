@@ -280,13 +280,13 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
       velocity:velocity.clone().multiplyScalar(.12),size:(1.1+i*.28)*size,alpha:.62,life:.7+i*.12});
   }
 
-  missilePlume(m,dt,size=1) {
+  missilePlume(m,dt,size=1,smoky=false) {
     // Sample along the path, rather than leaving isolated puffs at low phone frame rates.
     const forward=m.velocity.clone().normalize();
     while(m.trail>=.025){
       m.trail-=.025;
       const nozzle=m.position.clone().addScaledVector(m.velocity,-m.trail).addScaledVector(forward,-1.45*size);
-      this.spray.spawn({position:nozzle.clone(),velocity:V3(1,1,0),size:1.5*size,alpha:.62,life:2});
+      this.spray.spawn({position:nozzle.clone(),velocity:V3(1,1,0),size:(smoky ? 1.85 : 1.5)*size,alpha:smoky ? .76 : .62,life:2});
       this.rocketGlow.spawn({position:nozzle,velocity:m.velocity.clone().multiplyScalar(.75),size:1.7*size,alpha:.9,life:.075});
     }
   }
@@ -457,6 +457,21 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
 
   // Lets go of the next store under the wing. One that finds its own target goes at the target marked, and stays where it is when
   // there is none, with a word on why.
+  pressStore(flight, aircraft) {
+    const e = this.engagement;
+    if (!flight.spec.store.torpedo && !flight.crashed && !flight.onGround && flight.bombs > 0) {
+      if (e.agm === null) {
+        if (e.seeker.enabled) e.toggleSeeker(flight);
+        e.agm = .35;
+        e.message('AGM WARMING');
+        e.noticeTime = e.agm;
+        return false;
+      }
+      if (e.agm > 0) return false;
+    }
+    return this.dropBomb(flight, aircraft);
+  }
+
   dropBomb(flight, aircraft) {
     const e = this.engagement, store = flight.spec.store, torpedo = store.torpedo;
     if (flight.crashed) return false;
@@ -725,7 +740,7 @@ void main(){float n=spriteNoise(uvp*8.);float d=length((uvp-.5)*2.);
             this.missileLaunch(bomb.position,bomb.velocity,_ahead.copy(bomb.velocity).normalize(),.6,bomb.volley===this.lit?.34:1);
             this.lit=bomb.volley;
           }
-          bomb.trail+=dt;this.missilePlume(bomb,dt,.55);
+          bomb.trail+=dt;this.missilePlume(bomb,dt,.55,true);
         }
         const {target:t}=bomb;
         if(!t.destroyed&&proximityPass(before,bomb.position,t.previousPosition||t.position,t.position,t.ship?8:2.5)!==null){struck=t;impact=true;}

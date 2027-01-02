@@ -246,7 +246,7 @@ globalThis.document ||= new EventTarget();
     const seeker = { enabled: true, warm: 1, locked: false, target: null }, engagement = { seeker, remaining: 2, rocketsRemaining: 16, missiles: [] }, effects = { bombs: [], reload: {} };
     const view = { target: null, over: false }, draw = () => t.render(flight, effects, engagement, view);
     flight.bombs = 3; draw();
-    assert.deepEqual([name('bombButton'), name('seekerButton')], ['BRIMSTONE', 'SEARCH'], 'nothing in the air');
+    assert.deepEqual([name('bombButton'), name('seekerButton')], ['AGM', 'SEARCH'], 'nothing in the air');
     const bomb = { ...weapon(), guided: true }; effects.bombs.push(bomb); draw();
     assert.equal(name('bombButton'), 'HOLD'); assert.equal(value('bombButton'), '3', 'the number stays');
     assert(has('bombButton', 'watch') && has('bombButton', 'lit') && !has('bombButton', 'dim')); assert.equal(t.offered.bomb, bomb);
@@ -270,13 +270,13 @@ globalThis.document ||= new EventTarget();
     // Gone off: held through the hold on the hit, plain when the finger lifts or the hold ends.
     effects.bombs.length = 0; flight.bombs = 3; view.target = bomb; found.bombButton.classes.add('pressed'); draw();
     assert.equal(name('bombButton'), 'HOLD', 'held while the hit is watched'); assert.equal(t.offered.bomb, null);
-    view.target = null; view.over = true; draw(); assert.equal(name('bombButton'), 'BRIMSTONE', 'the hold over, it is a plain cap'); assert(!has('bombButton', 'watch') && !has('bombButton', 'lit'));
-    effects.bombs.push({ ...weapon(), guided: true }); draw(); assert.equal(name('bombButton'), 'BRIMSTONE', 'a finger still down from the last hold is offered nothing');
+    view.target = null; view.over = true; draw(); assert.equal(name('bombButton'), 'AGM', 'the hold over, it is a plain cap'); assert(!has('bombButton', 'watch') && !has('bombButton', 'lit'));
+    effects.bombs.push({ ...weapon(), guided: true }); draw(); assert.equal(name('bombButton'), 'AGM', 'a finger still down from the last hold is offered nothing');
     found.bombButton.classes.delete('pressed'); view.over = false; draw(); assert.equal(name('bombButton'), 'HOLD', 'let go with one in the air, it is offered again');
-    flight.crashed = true; draw(); assert.equal(name('bombButton'), 'BRIMSTONE', 'a wreck has the view');
+    flight.crashed = true; draw(); assert.equal(name('bombButton'), 'AGM', 'a wreck has the view');
     // A page whose caps have nothing to draw it with stays as it was.
     document.body.dataset = {}; flight.crashed = false; const old = new Touch(new Input(element()), element()); old.render(flight, effects, engagement, view);
-    assert.equal(name('bombButton'), 'BRIMSTONE'); assert.equal(old.offered.bomb, null);
+    assert.equal(name('bombButton'), 'AGM'); assert.equal(old.offered.bomb, null);
     pass('a cap with its weapon in the air says to hold it');
   } finally {
     document.getElementById = lookup; if (body) Object.defineProperty(document, 'body', body); else delete document.body;
@@ -285,13 +285,13 @@ globalThis.document ||= new EventTarget();
 }
 
 {
-  // Eight normal glyphs fit a cap. Read the narrower Brimstone lettering from both pages.
+  // Eight normal glyphs fit a cap on both pages.
   for (const page of ['index.html','rebuild/game/index.html']) {
     const html = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
     const scale = Number(/#bombButton \.name\{[^}]*scaleX\(([.\d]+)\)/.exec(html)?.[1] ?? 1);
     assert(scale >= .85 && scale <= 1, page + ' keeps the cap legible');
     for (const legend of CAP_LEGENDS) {
-      assert(legend.length * (legend === 'BRIMSTONE' ? scale : 1) <= 8, page + ' overflows on ' + legend);
+      assert(legend.length * (legend === 'AGM' ? scale : 1) <= 8, page + ' overflows on ' + legend);
     }
   }
   for (const gate of Object.values(GATE_LEGENDS)) assert(gate.length <= 5, `gate legend ${gate} is over 5 glyphs`);
@@ -320,7 +320,7 @@ globalThis.document ||= new EventTarget();
   for (const numeral of [150, 6, 2, 0, 112]) {
     assert(String(numeral).length <= 3, `numeral ${numeral} is over 3 glyphs`);
   }
-  // The lists are a ceiling on the markup too. GUN, BRIMSTONE, MIL and IDLE are literals in index.html
+  // The lists are a ceiling on the markup too. GUN, AGM, MIL and IDLE are literals in index.html
   // rather than written from these exports, so without this a nine-glyph legend typed into the page
   // would pass every other assertion in this file.
   const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');

@@ -19,7 +19,7 @@ const TARGETS = '#quadrant,#touchWeapons .key,#touchTop button';
 
 const HELPERS = `var r=range,f=r.flight,D=Math.PI/180;{const paint=requestAnimationFrame;window.requestAnimationFrame=(q)=>q.name==='loop'?0:paint(q)}
 var clock=performance.now();window.__go=(seconds)=>{for(let n=Math.round(seconds*60);n>0;n--)r.tick(clock+=1000/60);return true};
-window.__put=({at,yaw=0,pitch=0,throttle=.75,salvo=true})=>{r.reset();r.input.virtualLock=true;r.input.setPaused(false);r.engagement.salvo=salvo;
+window.__put=({at,yaw=0,pitch=0,throttle=.75,salvo=true})=>{r.reset();r.input.virtualLock=true;r.input.setPaused(false);r.engagement.salvo=salvo;r.engagement.agm=0;
   f.position.set(...at);f.attitude.setFromEuler(new r.camera.rotation.constructor(pitch*D,yaw*D,0,'YXZ'));f.onGround=f.grounded=false;f.airborneTime=30;f.gear=false;f.gearPosition=0;
   f.velocity.set(0,0,-1).applyQuaternion(f.attitude).multiplyScalar(190);f.setThrottle(throttle);f.spool=f.throttle;
   r.touch.throttle=f.throttle;r.touch.renderThrottle();r.touch.sensors=false;r.touch.sample=null;r.touch.fallbackNoted=true;

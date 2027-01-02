@@ -42,7 +42,7 @@ for (const mobile of [false, true]) {
       assert.deepEqual(power,{max:'100',power:1,label:'MAX',reheat:false});
     }
     await page.eval(`range.stage('cloud');range.renderOnce(0)`);
-    assert(await page.eval(`document.getElementById('nextMark').getAttribute('visibility')==='hidden'`),'No misleading Brimstone mark on the Wyvern');
+    assert(await page.eval(`document.getElementById('nextMark').getAttribute('visibility')==='hidden'`),'No misleading AGM mark on the Wyvern');
     const errors = page.logs.filter(l => l.startsWith('EXC') || l.startsWith('error'));
     assert.equal(errors.length, 0, errors.join('\n'));
     console.log('PASS pause, clean HUD, menu, aircraft switch and restart', mobile ? 'mobile' : 'desktop');

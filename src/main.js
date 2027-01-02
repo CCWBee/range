@@ -108,8 +108,7 @@ if (touch) document.body.classList.add('touch');
 const pad = new PadLink({ input, touch, audio, hud, flight, instructor, game: {
   running: () => running, touring: () => !!tour, lost: () => contextLost,
   seeker: () => { if (armed()) flight.spec.rockets ? engagement.launchRocket(flight) : seekerPress(engagement, flight); },
-  bomb: () => { if (armed()) effects.dropBomb(flight, aircraft); },
-  salvo: () => salvoFire(),
+  bomb: () => { if (armed()) effects.pressStore(flight, aircraft); },
   endTour: () => endTour(), tourGo: (way) => tourGo(way), tourLook: (right, up, dt) => tour?.look.lean(right, up, dt), repaint: () => setPauseUi(true),
 } });
 
@@ -231,7 +230,6 @@ function launch() {
 let told = false;
 // Whether the next press of the weapon's control sends one to every boxed target, and what the controls sheet then says of it.
 const salvoFire = () => engagement.salvo && !flight.spec.store.torpedo;
-const bombHelp = () => (salvoFire() ? 'Fire at boxed targets' : flight.spec.help.bomb);
 function reset() {
   endTour(); if (running) intro(false);
   told = false;
@@ -371,8 +369,8 @@ function showMode() {
     $('modeKey').hidden = !available;
     $('modeName').textContent = salvoFire() ? 'SALVO' : 'SINGLE';
   }
-  $('bombHelp').textContent = bombHelp();
-  if ($('padBomb')) $('padBomb').textContent = bombHelp();
+  $('bombHelp').textContent = flight.spec.help.bomb;
+  if ($('padBomb')) $('padBomb').textContent = flight.spec.help.bomb;
 }
 
 // Choosing the mode already set leaves the boxes and the hint as they are.
@@ -475,7 +473,7 @@ input.on('start', () => { if (document.activeElement?.id !== 'menuTour') launch(
 // Weapons answer while the sortie runs and the player is in the aircraft, not from the map camera.
 const armed = () => input.locked && !input.paused && !input.devCamera;
 input.on('mode', changeMode);
-input.on('bomb', () => { if (armed()) effects.dropBomb(flight, aircraft); });
+input.on('bomb', () => { if (armed()) effects.pressStore(flight, aircraft); });
 input.on('gear', () => { if (armed()) pressGear(flight); });
 input.on('camera', () => { if (!input.paused) chase.toggle(); });
 input.on('seeker',()=>{if(armed())flight.spec.rockets?engagement.launchRocket(flight):engagement.toggleSeeker(flight);});
@@ -601,7 +599,7 @@ if (touch) {
     if(effects.lastMunition!==previous) weaponCap.press(effects.lastMunition);
   };
   touch.on('mode', changeMode);
-  touch.on('bomb', () => watchRelease('bomb', ()=>effects.dropBomb(flight, aircraft)));
+  touch.on('bomb', () => watchRelease('bomb', ()=>effects.pressStore(flight, aircraft)));
   touch.on('seeker', () => watchRelease('seeker', ()=>flight.spec.rockets?engagement.launchRocket(flight):seekerPress(engagement, flight)));
   touch.on('releaseWeapon', ({ cap, tapped, held }) => weaponCap.lift(cap, tapped, held)?.());
   window.addEventListener('blur', () => weaponCap.release());

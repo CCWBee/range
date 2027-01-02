@@ -42,7 +42,7 @@ const LEAN_STILL = 4 * DEG, LEAN_TIME = .5, LEAN_GAP = .25, LEAN_EASE = 20 * DEG
 // letters at most, asserted in tools/test_touch.mjs, so a word cannot be added that will not fit.
 // What a cap with its weapon in the air says: in place of a store's name, or under the seeker's state.
 const HOLD_LEGEND = 'HOLD';
-export const CAP_LEGENDS = ['GUN', 'BRIMSTONE', 'SALVO', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE', HOLD_LEGEND];
+export const CAP_LEGENDS = ['GUN', 'AGM', 'SALVO', 'SEEKER', 'WARMING', 'SEARCH', 'LOCKING', 'FIRE', HOLD_LEGEND];
 // What an offering cap says aloud after its weapon's name.
 const OFFERED = {
   flying: 'in the air. Hold to follow it.',
@@ -626,7 +626,7 @@ export class Touch {
     // A store's name says nothing of the kind, and HOLD takes its place.
     const bombWatch = this.offer('bomb', effects.bombs, flight, view), seekerWatch = this.offer('seeker', engagement.missiles, flight, view);
     const stated = seekerWatch && !flight.spec.rockets;
-    set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : flight.spec.store.name);
+    set('bombName', this.el.bombName, bombWatch ? HOLD_LEGEND : engagement.agm > 0 ? 'WARMING' : flight.spec.store.name);
     set('seekerName', this.el.seekerName, seekerWatch && !stated ? HOLD_LEGEND : seeker.legend);
     set('seekerValue', this.el.seekerValue, seeker.value);
     // Spoken, a reloading cap says which weapon it is and that the figure is time.
@@ -639,7 +639,7 @@ export class Touch {
     };
     const store = flight.spec.store.name;
     spoken('gunSpoken', this.el.gun, 'Gun', flight.rounds > 0 ? '' : left(12, effects.reload?.rounds));
-    spoken('bombSpoken', this.el.bomb, store[0] + store.slice(1).toLowerCase(), flight.bombs > 0 ? '' : left(25, effects.reload?.bombs), bombWatch);
+    spoken('bombSpoken', this.el.bomb, store === 'AGM' ? store : store[0] + store.slice(1).toLowerCase(), flight.bombs > 0 ? '' : left(25, effects.reload?.bombs), bombWatch);
     const locked = seeker.state === 'locked';
     const tapWould = locked ? 'locked' : stated && seeker.state !== 'dim' ? (seeker.state === 'resting' ? 'off' : 'on') : 'flying';
     spoken('seekerSpoken', this.el.seeker, flight.spec.rockets ? 'Rocket' : 'Missile', seeker.value, seekerWatch && tapWould);
@@ -656,6 +656,7 @@ export class Touch {
     // The gun is the one cap that lights: a system that is live and powered, only while it fires.
     this.el.gun.classList.toggle('lit', !!this.input.gunHeld && flight.rounds > 0);
     this.el.gun.classList.toggle('dim', flight.rounds <= 0);
+    this.el.bomb.classList.toggle('ready', engagement.agm === 0);
     this.el.bomb.classList.toggle('dim', !bombWatch && (flight.bombs <= 0 || flight.onGround));
     if (this.watches) {
       this.el.bomb.classList.toggle('lit', bombWatch);
@@ -746,7 +747,9 @@ export class Touch {
     // Nothing is asked for that a press would refuse, and while one is in the air the cap reads HOLD and not this name.
     if (range < RANGE_LEG_RADIUS && flight.bombs > 0) {
       const e = effects.engagement, idle = !(this.watches && effects.bombs?.length);
-      return say(e?.salvo ? (idle && e.boxed?.length ? 'Tap BRIMSTONE to fire at boxed targets.' : '') : idle && e?.next ? 'Tap BRIMSTONE once for each target.' : '');
+      if (e?.agm === null) return say(idle ? 'Tap AGM to arm.' : '');
+      if (e?.agm > 0) return say('');
+      return say(e?.salvo ? (idle && e.boxed?.length ? 'Tap AGM to fire at boxed targets.' : '') : idle && e?.next ? 'Tap AGM once for each target.' : '');
     }
     if (range < RANGE_LEG_RADIUS) return say('Turn back to the airfield.');
     if (leg) return say(leg === 'gear' ? 'Throttle back and line up with the runway.' : 'Throttle back to descend.');

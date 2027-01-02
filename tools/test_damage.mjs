@@ -1,5 +1,5 @@
 // One damage model for every store. Run: node tools/test_damage.mjs (chained from test_flight.mjs).
-// Rounds, rockets, missiles, Brimstones, torpedoes and falling wrecks all take hit points through the
+// Rounds, rockets, missiles, AGMs, torpedoes and falling wrecks all take hit points through the
 // same call, on targets in the air, on the ground and at sea, so the bar over a target means the same
 // whatever was fired at it.
 import assert from 'node:assert/strict';
@@ -86,7 +86,7 @@ function rocketAt(w, target, offset = 0) {
     w.effects.detonate(store, target.position.clone().add(V3(offset, 0, 0)));
     return target.maxHp - target.hp;
   };
-  assert.equal(near('brimstone', 'pad', 8), 3, 'a Brimstone 8 m from a range vehicle destroys it');
+  assert.equal(near('brimstone', 'pad', 8), 3, 'an AGM 8 m from a range vehicle destroys it');
   assert(near('rocket', 'pad', 15) > 0 && near('rocket', 'pad', 15) < 3, 'a rocket 15 m off damages it');
   assert.equal(near('rocket', 'pad', 25), 0, 'and 25 m off does nothing');
   assert(near('brimstone', 'mig', 10) > 0, 'a blast reaches an aircraft as it reaches a vehicle');

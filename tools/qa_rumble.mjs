@@ -97,7 +97,7 @@ try {
   // A slow frame moves the times of a weapon by its own length and no more.
   calls = await during("window.__gap=0;range.input.fire('missile')", 1400); longest = await frame(); check('a missile kicks and runs out', calls[0]?.s > .6 && calls[0].t < 60 + longest && calls.filter((c) => c.s > .3).at(-1).t < 300 + 2 * longest && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, [`frame ${longest}`, ...calls.map((c) => (c.stop ? 'stop' : [c.t, +c.s.toFixed(2), +c.w.toFixed(2)]))]);
   await fly(); await g.run('(()=>{range.flight.position.set(-960,700,-1400);return true})()'); await sleep(500);
-  calls = await during("window.__gap=0;range.input.fire('bomb')", 1400); longest = await frame(); check('a Brimstone kicks and runs out, as a missile does', calls[0]?.s > .6 && calls[0].t < 60 + longest && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, { frame: longest, calls });
+  calls = await during("range.engagement.agm=0;window.__gap=0;range.input.fire('bomb')", 1400); longest = await frame(); check('an AGM kicks and runs out, as a missile does', calls[0]?.s > .6 && calls[0].t < 60 + longest && calls.filter((c) => c.w > .1).at(-1)?.t > 400 && calls.at(-1).stop, { frame: longest, calls });
 
   // Every way out.
   await fly(); await stops('PAUSE', 'range.setPaused(true)');

@@ -16,8 +16,8 @@ const BEFORE = `(()=>{const pad={id:'Xbox Wireless Controller',index:0,connected
   for(const type of ['deviceorientation','devicemotion'])addEventListener(type,(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true)})()`;
 const HELPERS = `var r=range,f=r.flight,V=r.camera.position.constructor;{const paint=requestAnimationFrame;window.requestAnimationFrame=(q)=>q.name==='loop'?0:paint(q)}
 var clock=performance.now();window.__go=(seconds)=>{for(let n=Math.round(seconds*60);n>0;n--){r.tick(clock+=1000/60);for(const b of r.effects.bombs)__all.add(b);if(window.__seen&&n%3===0)__seen.take()}return true};window.__all=new Set();
-window.__pass=(height,back=2100+height*.5,climb=0)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
-  const a=climb*Math.PI/180,way=new V(0,Math.sin(a),-Math.cos(a));f.position.set(-960,height,-4170+back);f.velocity.copy(way).multiplyScalar(190);f.attitude.identity().setFromAxisAngle(new V(1,0,0),a);f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=way.clone();r.input.returningLook=false;return __go(.4)};
+window.__pass=(height,back=2100+height*.5,climb=0,ready=true)=>{if(r.input.running)r.returnToMenu();r.touch?.enter();r.stage('cloud');r.input.keys.clear();r.input.virtualLock=true;r.input.setPaused(false);__all.clear();
+  const a=climb*Math.PI/180,way=new V(0,Math.sin(a),-Math.cos(a));f.position.set(-960,height,-4170+back);f.velocity.copy(way).multiplyScalar(190);f.attitude.identity().setFromAxisAngle(new V(1,0,0),a);f.setThrottle(.7);f.spool=.7;f.gear=false;r.input.worldAim=way.clone();r.input.returningLook=false;if(ready)r.engagement.agm=0;return __go(.4)};
 // A salvo. The boxes as drawn; the diamonds they become; and what of a launch the camera has: each missile lit, ahead of where it
 // hung, in the picture, outside the aircraft and apart from the others. Then the notice, and whatever of a target's mark lies on it.
 const shown=(e)=>e&&e.getAttribute('visibility')!=='hidden'&&e.getAttribute('display')!=='none',box=(e)=>e.getBoundingClientRect(),meet=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
@@ -66,7 +66,7 @@ if (parts.includes('salvo') && phone) {
   const record = [], hear = (m) => { if (m.method === 'Tracing.dataCollected') record.push(...m.params.value); if (m.method === 'Tracing.tracingComplete') record.done?.(); };
   const p = await openGame({ phone, live: true, before: BEFORE, hear, over: flag('--over'), size: { width: wide, height: tall, dsf: 2 } });
   await sleep(2500); await p.run("range.engagement.salvo=true;document.getElementById('start').click();1"); await sleep(1500);
-  await p.run(`(()=>{const r=range,f=r.flight,V=r.camera.position.constructor;f.position.set(-960,400,-1900);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;f.onGround=f.grounded=false;f.airborneTime=30;r.input.worldAim=new V(0,0,-1);return 1})()`); await sleep(1500);
+  await p.run(`(()=>{const r=range,f=r.flight,V=r.camera.position.constructor;f.position.set(-960,400,-1900);f.velocity.set(0,0,-190);f.attitude.identity();f.setThrottle(.7);f.spool=.7;f.gear=false;f.onGround=f.grounded=false;f.airborneTime=30;r.input.worldAim=new V(0,0,-1);r.engagement.agm=0;return 1})()`); await sleep(1500);
   const cap = await p.run(`(()=>{const b=document.getElementById('bombButton').getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}})()`);
   await p.browser('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['toplevel', 'blink.user_timing'], excludedCategories: ['*'] } }); await sleep(400);
   const boxed = await p.run("performance.mark('press'),range.engagement.boxed.length");
@@ -95,7 +95,7 @@ const fire = async () => { if (phone) await tap('bombButton'); else { await key(
 if (parts.includes('mode') || parts.includes('salvo')) {
   // Stage an established drag flight. The one-off missing sensor notice on a
   // new phone otherwise takes priority while the first picture is saved.
-  await run('if(r.touch)r.touch.fallbackNoted=true;__pass(400,2300);f.airborneTime=30;__go(.2)'); await settle();
+  await run('if(r.touch)r.touch.fallbackNoted=true;__pass(400,2300,0,false);f.airborneTime=30;__go(.2)'); await settle();
   const read = () => run(`(()=>{
     const cap=document.getElementById('salvoMode'),key=document.getElementById('modeKey');
     const a=(r.touch?cap:key).getBoundingClientRect(), b=document.getElementById('bombButton').getBoundingClientRect();
@@ -109,6 +109,10 @@ if (parts.includes('mode') || parts.includes('salvo')) {
   const tapAt = async (at) => { await touch('touchStart', at); await run('__go(1/60)'); await touch('touchEnd'); await run('__go(1/60)'); };
   const change = async () => { if(phone) await tapAt((await words())[await run('r.engagement.salvo') ? 0 : 1]); else await key('f'); await run('__go(.15)'); };
   const hint = () => run("document.getElementById('hint').textContent");
+  const cold=await run('__boxes()');
+  await fire(); const warming=await run('r.engagement.agm>0 && f.bombs===6 && !__boxes().circle');
+  await fire(); const ready=await run('__go(.5);__boxes()');
+  check('first press arms without firing and an early tap never queues a shot',!cold.circle&&!cold.count&&warming&&ready.circle&&ready.count>1&&(await read()).left===6,{cold,warming,ready});
   const first=await read(), multiHint=await hint();await picture('selector-salvo');
   if (phone) {
     const done = () => run("document.getAnimations().forEach((a)=>a.transitionProperty&&a.finish());1");

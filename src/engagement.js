@@ -241,7 +241,7 @@ export class Engagement {
   // own control says it (watchSaid). main.js sets both; notices are upper case on both tiers.
   followHint(){return this.watchSaid?'':this.touch?'HOLD THE CAP TO FOLLOW':'HOLD U TO FOLLOW';}
   away(said){this.message([said,this.followHint()].filter(Boolean).join(' · '));}
-  toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;s.warm=0;s.dwell=0;s.target=null;s.locked=false;}
+  toggleSeeker(flight=null){if(flight?.crashed)return;const s=this.seeker;s.enabled=!s.enabled;if(s.enabled){this.agm=null;this.boxed.length=0;}s.warm=0;s.dwell=0;s.target=null;s.locked=false;}
   select(flight,aim){
     const axis=aim?.direction||flight.basis().forward;
     const choices=[...this.airTargets,...this.effects.targets].filter(t=>!t.destroyed&&clearSight(flight.position,t.position));
@@ -333,6 +333,9 @@ export class Engagement {
     this.away('ROCKET AWAY');return true;
   }
   update(dt,flight,aim){
+    // Null is off. Count down in game time so pausing freezes the warm-up.
+    if(flight.onGround || flight.crashed || flight.bombs<=0)this.agm=null;
+    else if(this.agm>0)this.agm=Math.max(0,this.agm-dt);
     this.aim=aim;
     if(flight.spec.rockets&&this.rocketsRemaining===0&&!flight.crashed){
       this.rocketReload=(this.rocketReload||0)+dt;
@@ -454,7 +457,7 @@ export class Engagement {
   reset(){
     this.rocketsRemaining=16;this.rocketReload=0;this.aircraft.resetRockets?.();
     this.reloadTime=0;
-    this.boxed=[];
+    this.boxed=[];this.agm=null;
     this.remaining=2;this.selected=this.chosen=null;this.elapsed=0;this.next=null;this.refused='';this.sought=0;
     Object.assign(this.seeker,{enabled:false,warm:0,dwell:0,target:null,locked:false,status:''});
     for(const m of this.missiles)this.scene.remove(m.mesh);this.missiles.length=0;

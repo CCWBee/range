@@ -459,7 +459,7 @@ body.touch .switch+.switch{margin-top:-8px}
 .key{position:relative;pointer-events:auto;padding:0 5px;display:flex;flex-direction:column;
  align-items:center;justify-content:center;gap:4px}
 .key .name{font-size:10px;font-weight:500;letter-spacing:.14em}
-#bombButton .name{letter-spacing:0;transform:scaleX(.88)}
+#bombButton.ready .name{color:var(--lit-core);text-shadow:var(--lit-glow),var(--halo)}
 .key .value{font-size:17px;font-weight:400;letter-spacing:.02em}
 /* Lit: the three text-shadow stops are the NVIS ramp read off the reference, and the radial wash is
    the lamp behind the panel warming the face around the legend. */
@@ -689,7 +689,7 @@ body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 <div id="buttons" class="hidden"><button id="sound">MUTE</button><button id="helpToggle" aria-expanded="false">CONTROLS · I</button><button id="pauseButton">PAUSE · P</button></div>
 <div id="touch" class="hidden">
 <div id="quadrant" class="panel" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="112" aria-valuenow="0" tabindex="0"><div id="throttleSlot"><div id="throttleTicks"></div><div id="throttleReheat"></div><div id="throttleFill"></div><div id="throttleTick"></div><div id="throttleLever"></div></div><span class="gate mil">MIL</span><span id="throttleLabel" class="gate idle">IDLE</span><span id="throttleValue">0</span></div>
-<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button type="button" id="salvoMode" class="key multiple" aria-label="Brimstone salvo" aria-pressed="true"><span>SINGLE</span><span>SALVO</span></button><button id="bombButton" class="key"><span class="name">BRIMSTONE</span><span class="value">6</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
+<div id="touchWeapons"><button id="seekerButton" class="key"><span class="name">SEEKER</span><span class="value">2</span></button><button type="button" id="salvoMode" class="key multiple" aria-label="AGM salvo" aria-pressed="true"><span>SINGLE</span><span>SALVO</span></button><button id="bombButton" class="key"><span class="name">AGM</span><span class="value">6</span></button><button id="gunButton" class="key"><span class="name">GUN</span><span class="value">150</span></button></div>
 <div id="touchTop"><button id="soundTouch" class="text">MUTE</button><button id="recentre" class="text">RECENTRE</button><button id="pauseTouch" class="text">PAUSE</button></div>
 </div>
 <div id="help" class="hidden">
@@ -697,7 +697,7 @@ body.touch #killConfirmation.watching{top:calc(var(--sat) + 14px)}
 <dt>Mouse</dt><dd>Move the circle to steer</dd>
 <dt>Left mouse, Space</dt><dd id="gunHelp">27 mm cannon</dd>
 <dt class="modeHelp">F</dt><dd class="modeHelp">Single or salvo</dd>
-<dt>2 / 3</dt><dd id="bombHelp">Fire at boxed targets</dd>
+<dt>2 / 3</dt><dd id="bombHelp">Arm AGM, press again to fire</dd>
 <dt>W / S</dt><dd>Pitch down / pull up</dd>
 <dt>Shift / Ctrl</dt><dd>Throttle up / down</dd>
 <dt>Ctrl at idle</dt><dd>Wheel brakes with gear down</dd>

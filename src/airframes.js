@@ -98,14 +98,14 @@ export const SPECS = {
         + 60000 * reheat * thrustScale * (1 + 0.4 * mach);
     },
     gun: { period: 0.065, speed: 1020, muzzles: [0], wing: false },
-    store: { name: 'BRIMSTONE', asset: 'brimstone', torpedo: false, away: null },
+    store: { name: 'AGM', asset: 'brimstone', torpedo: false, away: null },
     rockets: false,
     separateModel: false,
     keepInPicture: false,
     skins: true,
     help: {
       gun: '27 mm cannon',
-      bomb: 'Fire a Brimstone',
+      bomb: 'Arm AGM, press again to fire',
       seeker: 'Switch the missile seeker on or off',
       missile: 'Fire a locked missile',
     },

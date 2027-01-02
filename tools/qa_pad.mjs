@@ -41,7 +41,7 @@ const STATE = `(()=>{const i=range.input,f=range.flight,e=range.engagement,body=
     v:[f.velocity.x,f.velocity.y,f.velocity.z]}})()`;
 // Up and away from the field, level at 200 m/s heading down the runway's line.
 // SINGLE comes with it: a press here is one button for one store, whatever the circle holds. A salvo's press and hold are qa_strike's.
-const ALOFT = `(()=>{const f=range.flight;range.engagement.salvo=false;f.position.set(-1000,900,2000);f.velocity.set(0,0,-200);f.attitude.identity();
+const ALOFT = `(()=>{const f=range.flight;range.engagement.salvo=false;range.engagement.agm=0;f.position.set(-1000,900,2000);f.velocity.set(0,0,-200);f.attitude.identity();
   Object.assign(f,{onGround:false,grounded:false,gear:false,gearPosition:0,airborneTime:30,throttle:.7,crashed:false});range.instructor.stallLatched=false;return true})()`;
 const turned = (a, b) => Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)))) * 180 / Math.PI;
 

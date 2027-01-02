@@ -107,7 +107,7 @@ export class Pilot {
     await this.look();
     this.check('a matching target is marked before release', name === 'ship' ? this.s.next?.includes('COASTER') : this.s.next?.startsWith('TARGET'), this.s.next);
     const bombs = this.s.bombs; await this.c.press('bomb');
-    await this.watch(`Brimstone on ${name}`, { keep, picture: picture || `brimstone-${name}`, gone: (s) => s.bombs === bombs - 1, drawn: (d) => d.bombs, hit: (w) => (name === 'ship' ? w.struck?.includes('COASTER') : w.struck?.startsWith('TARGET')) && w.destroyed });
+    await this.watch(`AGM on ${name}`, { keep, picture: picture || `brimstone-${name}`, gone: (s) => s.bombs === bombs - 1, drawn: (d) => d.bombs, hit: (w) => (name === 'ship' ? w.struck?.includes('COASTER') : w.struck?.startsWith('TARGET')) && w.destroyed });
   }
   // With everything behind, the press must be refused.
   async miss() {

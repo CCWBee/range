@@ -48,7 +48,7 @@ async function open(phone) {
 // Puts the aircraft where a picture or a press needs it. The page's loop goes on from there.
 const RUNWAY = 'runway', SKY = 'sky';
 // SINGLE: what is pressed here is one cap for one store, whatever the circle holds. A salvo's own press and hold are qa_strike's.
-const put = (p, where) => p.run(`(()=>{const r=range,f=r.flight,D=Math.PI/180;r.input.virtualLock=true;r.reset();r.engagement.salvo=false;r.input.setPaused(false);
+const put = (p, where) => p.run(`(()=>{const r=range,f=r.flight,D=Math.PI/180;r.input.virtualLock=true;r.reset();r.engagement.salvo=false;r.engagement.agm=0;r.input.setPaused(false);
   const air=${where === SKY};if(air){f.position.set(-300,700,-1500);f.attitude.setFromEuler(new r.camera.rotation.constructor(3*D,14*D,0,'YXZ'));f.onGround=f.grounded=false;f.airborneTime=30;f.gear=false;f.gearPosition=0;const h=-14*D;f.velocity.set(Math.sin(h),.05,-Math.cos(h)).multiplyScalar(190)}
   f.setThrottle(air?1:0);f.spool=f.throttle;if(r.touch){r.touch.throttle=f.throttle;r.touch.renderThrottle();if(air){r.touch.sensors=false;r.touch.sample=null}}r.input.worldAim=air?f.velocity.clone().normalize():null;r.input.pendingMouse.set(0,0);return true})()`);
 
@@ -105,7 +105,7 @@ async function phonePart() {
 
   // The weapon caps, at height.
   await put(p, SKY); await sleep(900); let c = await run(CAPS);
-  check('with nothing in the air the caps are plain', c.bombButton.name === 'BRIMSTONE' && !c.bombButton.eye && c.bombButton.ring === null, c);
+  check('with nothing in the air the caps are plain', c.bombButton.name === 'AGM' && !c.bombButton.eye && c.bombButton.ring === null, c);
   // A press that releases: the bomb goes as the finger lands, and held, it is followed.
   await p.down('bombButton'); await sleep(40); let s = await run(LOOK); await p.come(named('bombButton', 'HOLD')); c = await run(CAPS);
   check('a press with nothing in the air releases as the finger lands', s.bombs === 5 && s.flying === 1, s);
@@ -133,12 +133,12 @@ async function phonePart() {
   await put(p, SKY); await sleep(600); await run('range.flight.position.y=260;range.flight.velocity.y=0;true'); await p.down('bombButton'); await sleep(600);
   await p.until('range.effects.bombs.length===0', 30); await sleep(1200); s = await run(LOOK); c = await run(CAPS);
   check('gone off, the cap stays held through the hold on the hit', s.following && c.bombButton.name === 'HOLD' && c.bombButton.ring > .98, { ...s, cap: c.bombButton });
-  await p.until('!range.followingMunition', 20); await p.come(named('bombButton', 'BRIMSTONE')); c = await run(CAPS);
-  check('and is a plain cap again once that is over', c.bombButton.name === 'BRIMSTONE' && c.bombButton.ring === null && !c.bombButton.eye, c.bombButton);
+  await p.until('!range.followingMunition', 20); await p.come(named('bombButton', 'AGM')); c = await run(CAPS);
+  check('and is a plain cap again once that is over', c.bombButton.name === 'AGM' && c.bombButton.ring === null && !c.bombButton.eye, c.bombButton);
   await p.up();
   // The missile's cap.
   await put(p, SKY); await sleep(600); const gone = await run(loosed); await p.come(offering('seekerButton')); c = await run(CAPS); s = await run(LOOK);
-  check('the missile\'s cap says to hold it too, under what the seeker is doing', gone && c.seekerButton.say === 'HOLD' && c.seekerButton.eye && c.seekerButton.value === '1' && c.seekerButton.lit && c.bombButton.name === 'BRIMSTONE', { gone, cap: c.seekerButton, s });
+  check('the missile\'s cap says to hold it too, under what the seeker is doing', gone && c.seekerButton.say === 'HOLD' && c.seekerButton.eye && c.seekerButton.value === '1' && c.seekerButton.lit && c.bombButton.name === 'AGM', { gone, cap: c.seekerButton, s });
   await p.down('seekerButton'); await sleep(400); await p.come('!!range.followingMunition'); const t = await run(LOOK);
   check('held, the view follows the missile and the seeker is left as it was', t.following && t.seeker === s.seeker && t.missiles === s.missiles, t);
   // The seeker may have found a target again by now, and a tap would then fire: it is set warming, so that the tap switches it.
@@ -223,8 +223,8 @@ async function desktopPart() {
     const row=(id)=>{const e=document.getElementById(id),r=e&&e.getBoundingClientRect();return r&&r.width?{x:r.left,cy:r.top+r.height/2,text:e.textContent}:null};return{bomb:q('bombWatch'),missile:q('missileWatch'),bombRow:row('bombRow'),missileRow:row('missileRow'),following:!!range.followingMunition,hint:document.getElementById('hint').textContent,notice:range.engagement.notice}})()`;
   let t = await run(TAG); check('desktop: nothing beside the weapons with nothing in the air', !t.bomb && !t.missile, t);
   await run('range.dropBomb();true'); await p.come(tagged('bombWatch')); t = await run(TAG);
-  check('desktop: HOLD and the key U stand beside the Brimstone\'s row', t.bomb?.key === 'U' && /^HOLD U$/.test(t.bomb.text) && !t.bomb.held && !t.missile && !!t.bombRow && t.bomb.right <= t.bombRow.x + 1 && Math.abs(t.bomb.cy - t.bombRow.cy) < 4, t);
-  check('desktop: the line at the foot has lost its second half', !/FOLLOW/.test(t.hint + t.notice) && /BRIMSTONE AWAY/.test(t.notice), [t.hint, t.notice]);
+  check('desktop: HOLD and the key U stand beside the AGM\'s row', t.bomb?.key === 'U' && /^HOLD U$/.test(t.bomb.text) && !t.bomb.held && !t.missile && !!t.bombRow && t.bomb.right <= t.bombRow.x + 1 && Math.abs(t.bomb.cy - t.bombRow.cy) < 4, t);
+  check('desktop: the line at the foot has lost its second half', !/FOLLOW/.test(t.hint + t.notice) && /AGM AWAY/.test(t.notice), [t.hint, t.notice]);
   const still = await writes(p, ['weapons', 'buttons']);
   check('desktop: nothing is written there while nothing changes', still.length === 0, still.slice(0, 8));
   await p.key('rawKeyDown', 'KeyU', 'u', 85); await sleep(300); await p.come(tagged('bombWatch', true)); t = await run(TAG);

@@ -100,7 +100,7 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   const over = RANGE_CENTRE.clone().setY(800);
   assert(/rocket/i.test(desktop(flying('wyvern', { position: over.clone() }), effects())) && /ROCKET/.test(phone(flying('wyvern', { position: over.clone() }), effects()).text));
   const reach = { rangeHit: 0, engagement: { next: {} }, bombs: [] };
-  assert(/Brimstone/.test(desktop(flying('typhoon', { position: over.clone() }), reach)) && /BRIMSTONE/.test(phone(flying('typhoon', { position: over.clone() }), reach).text));
+  assert(/AGM/.test(desktop(flying('typhoon', { position: over.clone() }), reach)) && /AGM/.test(phone(flying('typhoon', { position: over.clone() }), reach).text));
   pass('over the range both tiers name the weapon the aircraft carries', {});
 }
 {
@@ -112,8 +112,8 @@ const effects = (rangeHit = 0) => ({ rangeHit, engagement: null });
   const one = { rangeHit: 0, engagement: { next: {} }, bombs: [{}] };
   const held = Object.assign(Object.create(Touch.prototype), { sensors: true, watches: true, veteran: false });
   assert.equal(held.hint(over(), one, false, LEVEL, false).text, '', 'the cap reads HOLD while one is in the air');
-  assert(/Brimstone/.test(desktop(over(), one)), 'the key is still the key');
-  assert(/BRIMSTONE/.test(held.hint(over(), { ...one, bombs: [] }, false, LEVEL, false).text), 'with none in the air the cap has its name again');
+  assert(/AGM/.test(desktop(over(), one)), 'the key is still the key');
+  assert(/AGM/.test(held.hint(over(), { ...one, bombs: [] }, false, LEVEL, false).text), 'with none in the air the cap has its name again');
   pass('no hint asks for a press that would be refused or names a cap that is not there', {});
 }
 {

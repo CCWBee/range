@@ -84,7 +84,7 @@ try {
   const target = (name, offset) => ({ name, hp: 4, maxHp: 8, destroyed: false, position: flight.position.clone().add(offset) });
   const airTargets = [target('MIG-15', V3(-300, 150, -3000)), target('TU-95 BEAR', V3(400, 250, -4000))];
   const effects = { targets: [], killEvents: [], reload: {}, rangeHit: 0, engagement: null };
-  const engagement = { effects, airTargets, selected: null, aircraft: null,
+  const engagement = { effects, agm: 0, airTargets, selected: null, aircraft: null,
     seeker: { enabled: false, locked: false, target: null, direction: V3(0, 0, -1), status: '' },
     laser: { active: false, point: V3() } };
   effects.engagement = engagement;
@@ -266,9 +266,9 @@ try {
   check('the weapons stand one to a row', () => {
   const hud = new Hud(), own = new Flight();
   const rows = (airframe, set) => { own.airframe = airframe; own.reset(); Object.assign(own, set); hud.update(own, camera, input, instructor, effects, {}); return elements.get('weapons').text.split('\n'); };
-  assert.deepEqual(rows('typhoon', {}), ['GUN 150', 'BRIMSTONE 6', 'MISSILE 2']);
+  assert.deepEqual(rows('typhoon', {}), ['GUN 150', 'AGM 6', 'MISSILE 2']);
   assert.deepEqual(rows('wyvern', {}), ['GUN 400', 'TORPEDO 1', 'ROCKETS 16']);
-  assert.deepEqual(rows('typhoon', { bombs: 0 }), ['GUN 150', 'BRIMSTONE RELOAD 25 S', 'MISSILE 2']);
+  assert.deepEqual(rows('typhoon', { bombs: 0 }), ['GUN 150', 'AGM RELOAD 25 S', 'MISSILE 2']);
   });
   check('the buttons stand on their ground until the aircraft is well away, once a sortie', () => {
   const hud = new Hud(), own = new Flight(), aloft = () => document.body.classList.contains('aloft'), floor = JERSEY.seaLevel;
@@ -489,7 +489,7 @@ try {
   try {
     const hud = new Hud(), own = new Flight(), text = (id) => document.getElementById(id).text;
     own.reset(); hud.update(own, camera, input, instructor, effects, {});
-    assert.deepEqual(['gunRow', 'bombRow', 'missileRow'].map(text), ['GUN 150', 'BRIMSTONE 6', 'MISSILE 2'], 'each weapon has a row of its own');
+    assert.deepEqual(['gunRow', 'bombRow', 'missileRow'].map(text), ['GUN 150', 'AGM 6', 'MISSILE 2'], 'each weapon has a row of its own');
     const shown = () => ['bombWatch', 'missileWatch'].filter((id) => !document.getElementById(id).hidden);
     const held = (id) => document.getElementById(id).classList.contains('held');
     const bomb = { guided: true, mesh: { parent: {} } }, missile = { mesh: { parent: {} } };
