@@ -130,6 +130,22 @@ async function run(version, over, size) {
   await take('6-throttle'); await staged('6-throttle', (s) => s.aloft && s.salvo && s.reheat && s.sliding); await still('6-throttle');
   await up(Date.now() / 1000); await js('__go(.2)');
 
+  // On a still white view and a still black one, the switch each way round. An earlier version is measured on the same. The
+  // canvas itself is turned flat, so that the page is put together as it is in flight: over a bare page with the canvas hidden
+  // some words are drawn with coloured subpixel edges, which a phone does not do and which read lower.
+  const flat = async () => {
+    for (const [name, filter, salvo] of [['white', 'brightness(0) invert(1)', true], ['white-single', 'brightness(0) invert(1)', false], ['black', 'brightness(0)', true]]) {
+      // The switch is repainted as a sortie is reset, so the mode is set before the pose and not only by it.
+      await js(`range.engagement.salvo=${salvo};true`);
+      await pose(clear.replace('}', `,salvo:${salvo}}`)); await staged(name, (s) => s.aloft && s.salvo === salvo);
+      await js(`range.renderer.domElement.style.filter='${filter}';true`);
+      if (version === 'after') await take(name, true); else { await js(DONE); await painted(); }
+      await cell(name);
+      await js("range.renderer.domElement.style.filter='';true");
+    }
+  };
+  if (version !== 'after') await flat();
+
   if (version === 'after') {
     // Full reheat with nothing on the lever: no panel, no gate legends, the slot with its own edge and its lit band.
     await pose(clear.replace('}', ',throttle:1.12}')); await js(DONE);
@@ -139,12 +155,7 @@ async function run(version, over, size) {
     // Bright cloud, dark land, and past either: a white and a black view.
     await pose('{at:[-300,1500,-1500],yaw:14,pitch:38}', .4); await take('sky', true); await cell('sky');
     await pose('{at:[-2500,1100,-1200],yaw:60,pitch:-34}', .4); await take('land', true); await cell('land');
-    await pose(clear);
-    for (const [name, colour] of [['white', '#fff'], ['black', '#000']]) {
-      await js(`range.renderer.domElement.style.visibility='hidden';document.body.style.background='${colour}';true`);
-      await take(name, true); await cell(name);
-    }
-    await js("range.renderer.domElement.style.visibility='';document.body.style.background='';true");
+    await flat();
     // The fade part of the way through, from a new sortie's glass.
     await js(`__put(${clear})`); await painted(); await js("document.getAnimations().forEach((a)=>{if(a.transitionProperty){a.pause();a.currentTime=750}});true"); await painted();
     writeFileSync(path.join(out, 'extra', `${key}-mid-fade.png`), await shot()); await js(DONE);

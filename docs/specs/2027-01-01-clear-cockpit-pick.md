@@ -24,6 +24,25 @@ Two halves of a 62 px cap are 31 px each, under the 44 px rule. Each word gets a
 - `tools/qa_strike.mjs`, part `mode`: taps the word it wants rather than the cap's middle; also asserts that the two words' boxes are the same before and after the fade, a press and a change of mode, and that each touch area is at least 44 by 44.
 - `tools/look_clear.mjs`: A's, kept, staging this version.
 
+## The turned picture, for the touch review
+
+The notch sides in `tools/qa_strike.mjs` are both an unturned stage, and its boxes are read upright, so they say nothing of a picture turned against the page. The touch review covers that in the real page, in the browser jobs it is running anyway: the browser stays portrait (390 by 844 and 375 by 667) and the picture is turned to each hold, 90 and 270. At each, with real touch input at page coordinates:
+
+1. tap in the part of each word's area that runs past the cap, at its outer end, then tap the word now lit again;
+2. after every tap: the mode is the one meant, and unchanged by the last tap; both words' boxes are where they were; `flight.bombs`, the missile and round counts and the throttle are unchanged; the view has not been dragged and no neighbour wears `pressed`;
+3. each area, measured in the picture's own axes through `stage.box`, is at least 44 by 44 and overlaps no neighbour.
+
+A check that reads `getBoundingClientRect` and calls the longer side the height is wrong on a turned stage. If this is not already held by a check in `tools/`, the lasting one belongs in the `mode` part of `tools/qa_strike.mjs`; the reviewer reports its absence as `should`.
+
+## Contrast, for whoever mends
+
+At `810dbc6` the gate fails in two places for two different reasons. Settle them apart.
+
+1. **The six on `qa_buttons` cells** (GUN, 150, BRIMSTONE's 6). The frame with the letters and the frame without them are two captures, and the scene moves between them, so moving picture is counted as ink. Take both captures of one frozen scene: no tick and no draw of the world between them, shown by a patch with no letters in it coming out the same in both. Then read the gate again. A miss that stays on a frozen scene is real and is mended; one that goes was the measure's. Do not loosen the gate or drop a cell. The same holds for `cell` in `tools/look_clear.mjs`, which also takes the two apart.
+2. **The selector on pure white** (SINGLE 4.48, SALVO 4.14, floor 4.5). Put a still, bright patch behind each word while it is the one not chosen, and while it is, in both modes. If a word stays under the floor, strengthen the shadow on the selector's own words, in flight only, and by no more than it needs. No glass comes back behind them, nothing moves, and BRIMSTONE's name and count keep theirs. Look at the result beside BRIMSTONE over cloud and over dark land: it must not read as a smudge.
+
+MUTE, RECENTRE and PAUSE on pure white (3.87 to 4.1) were reported on the live build too, but its last cells show no failures and may hold no white view: compare with it on the same still patch, and mend only what this branch made worse.
+
 ## Documents to put right in the same change
 
 - `docs/DESIGN.md`: the touch paragraph A added, rewritten to what is built; the component rows for the panel, the switch cap and the selector.

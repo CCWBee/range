@@ -92,6 +92,56 @@ const WAYS = phone ? { cap: { drop: () => tap('bombButton') } } : { keys: { drop
 if (!phone) WAYS.selected = { ready: () => key('t'), drop: WAYS.keys.drop };
 WAYS.controller = { ready: () => run('__there(true)&&__go(.1)'), drop: () => press(2) };
 const fire = async () => { if (phone) await tap('bombButton'); else { await key('2'); await run('__go(2/60)'); } };
+// The picture turned against its page: the browser stays upright, the picture is held to each landscape in turn by what the phone
+// says of the way up, and the switch is touched at page coordinates. Everything is measured in the picture's own axes.
+async function turned() {
+  const D = Math.PI / 180;
+  await run("for(const t of ['deviceorientation','devicemotion'])addEventListener(t,(e)=>{if(e.isTrusted)e.stopImmediatePropagation()},true);1");
+  await send('Emulation.setDeviceMetricsOverride', { width: tall, height: wide, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
+  await sleep(900);
+  const pose = async (hold) => {
+    const beta = Math.asin(.8 * Math.cos(hold * D)) / D, gamma = Math.atan2(-.8 * Math.sin(hold * D), .6) / D;
+    await run(`(async()=>{window.__stage=(await import('/src/stage.js')).stage;r.input.setPaused(true);dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:${beta},gamma:${gamma}}));r.input.setPaused(false);return __go(4/60)})()`);
+  };
+  const AREAS = `(()=>{const s=__stage,q=(e,id)=>{const b=s.box(e);return{id,left:b.left,top:b.top,right:b.left+b.width,bottom:b.top+b.height,w:b.width,h:b.height}};
+    return{turn:document.documentElement.dataset.turn,hold:s.hold,W:innerWidth,H:innerHeight,cap:q(document.getElementById('salvoMode'),'cap'),words:[...document.querySelectorAll('#salvoMode span')].map((e,i)=>q(e,i?'SALVO':'SINGLE')),
+      others:[...document.querySelectorAll('#quadrant,#touchWeapons .key:not(#salvoMode),#touchTop button')].filter((e)=>e.getBoundingClientRect().width).map((e)=>q(e,e.id))}})()`;
+  const STATE = "({salvo:r.engagement.salvo,switched:document.getElementById('salvoMode').classList.contains('multiple'),stores:[f.bombs,f.rounds,r.engagement.remaining,r.effects.bombs.length,+f.throttle.toFixed(3)],view:[+r.input.look.x.toFixed(3),+r.input.look.y.toFixed(3),!!r.input.touchLook],paused:r.input.paused})";
+  for (const hold of [90, 270]) {
+    await run('__pass(400,2300);f.airborneTime=30;r.engagement.salvo=true;__go(.2)'); await pose(hold);
+    await run("r.touch.sensors=false;r.touch.sample=null;__go(.2)");
+    const at = await run(AREAS), name = `${tall}x${wide} turned ${hold}`;
+    check(`${name}: the picture is turned within its page`, at.turn === String(hold) && at.hold === hold && at.W === tall && at.H === wide, { turn: at.turn, hold: at.hold, W: at.W, H: at.H });
+    const page = ({ x, y }) => (hold === 90 ? { x: at.W - y, y: x } : { x: y, y: at.H - x });
+    // The outer end of each word's area, which is past the cap.
+    const ends = at.words.map((w, i) => ({ x: (w.left + w.right) / 2, y: i ? w.bottom - 1 : w.top + 1 }));
+    const own = await run(`${JSON.stringify(ends.map(page))}.map((p)=>[...document.querySelectorAll('#salvoMode span')].indexOf(document.elementFromPoint(p.x,p.y)?.closest('#salvoMode span')))`);
+    check(`${name}: each word is touched past the switch, at its outer end`, ends.length === 2 && ends[0].y < at.cap.top && ends[1].y > at.cap.bottom && own.join() === '0,1', { ends, cap: at.cap, own });
+    const taps = [], before = await run(STATE);
+    // SINGLE, the word now lit again, SALVO, the word now lit again.
+    for (const [word, want] of [[0, false], [0, false], [1, true], [1, true]]) {
+      const p = page(ends[word]);
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: p.x, y: p.y }], timestamp: Date.now() / 1000 }); await run('__go(1/60)');
+      const pressed = await run("[...document.querySelectorAll('.pressed')].map((e)=>e.id).join()");
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Date.now() / 1000 }); await run('__go(1/60)');
+      const now = await run(STATE), words = (await run(AREAS)).words;
+      taps.push({ word, want, pressed, ...now, moved: JSON.stringify(words) !== JSON.stringify(at.words) });
+    }
+    check(`${name}: a tap takes the word it lands on, and one on the lit word changes nothing`, taps.every((t) => t.salvo === t.want && t.switched === t.want), taps.map((t) => [t.word, t.salvo, t.switched]));
+    check(`${name}: no tap moves a word, spends a store, touches the throttle, drags the view or presses a neighbour`,
+      taps.every((t) => t.pressed === 'salvoMode' && !t.moved && !t.paused && JSON.stringify([t.stores, t.view]) === JSON.stringify([before.stores, before.view])), { before, taps });
+    const areas = [...at.words, ...at.others], bad = [];
+    for (let i = 0; i < areas.length; i++) {
+      const a = areas[i]; if (i < 2 && (a.w < 43.9 || a.h < 43.9)) bad.push(`${a.id} is ${a.w}x${a.h}`);
+      for (const b of areas.slice(i + 1)) if (i < 2 && a.left < b.right - .6 && a.right > b.left + .6 && a.top < b.bottom - .6 && a.bottom > b.top + .6) bad.push(`${a.id} over ${b.id}`);
+    }
+    check(`${name}: each word has 44 px or more each way and meets no neighbour`, at.words.length === 2 && at.others.length >= 6 && !bad.length, bad.length ? bad : at.words);
+    await picture(`selector-turned-${hold}`);
+  }
+  // The page is turned back and the phone is held as before, for what follows.
+  await send('Emulation.setDeviceMetricsOverride', { width: wide, height: tall, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } });
+  await sleep(900); await pose(90); await run('r.touch.sensors=false;r.touch.sample=null;__go(.2)');
+}
 if (parts.includes('mode') || parts.includes('salvo')) {
   // Stage an established drag flight. The one-off missing sensor notice on a
   // new phone otherwise takes priority while the first picture is saved.
@@ -153,6 +203,7 @@ if (parts.includes('mode') || parts.includes('salvo')) {
   await run('__there(true)&&__go(.1)');await press(14);const pad=await read();await press(14);const restored=await read();
   check('D-pad left changes mode without spending a store',!pad.salvo&&restored.salvo&&restored.left===6,{pad,restored});
   await run('__there(false)&&__go(.1)');
+  if (phone) await turned();
 }
 if (parts.includes('salvo')) {
   const size = phone ? String(wide) : 'desktop', screen = phone ? wide : 1600;

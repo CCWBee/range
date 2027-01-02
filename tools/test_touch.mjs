@@ -902,7 +902,7 @@ onPhone(({ t, pauses }) => {
       return at;
     };
     const mode = Object.assign(new EventTarget(), {
-      classList: { add() {}, remove() {}, toggle() {} },
+      classList: { add() {}, remove() {}, toggle() {} }, dataset: { words: '' },
       getBoundingClientRect() {
         const a = onPage(700, 150), b = onPage(748, 212), left = Math.min(a.x, b.x), top = Math.min(a.y, b.y), right = Math.max(a.x, b.x), bottom = Math.max(a.y, b.y);
         return { left, top, right, bottom, width: right - left, height: bottom - top };
@@ -933,9 +933,17 @@ onPhone(({ t, pauses }) => {
       assert.equal(click(0), undefined); assert.equal(salvo, false, `${where}: a click without a pointer flips it`);
       assert.equal(click(0), undefined); assert.equal(salvo, true);
       assert.equal(click(1), 'nothing');
+      // A switch not marked as two words has halves too small to aim at: a tap anywhere on it takes the other.
+      delete mode.dataset.words;
+      for (const [y, want] of [[165, false], [165, true], [197, false], [197, true]]) {
+        assert.equal(tap(y), undefined, `${where}: on an unmarked switch a tap names no word`); assert.equal(salvo, want, `${where}: and takes the other`);
+      }
     }, { found: { salvoMode: mode } });
   }
   assert.deepEqual([layer.chosenMode(true), layer.chosenMode(false), layer.chosenMode(true, true), layer.chosenMode(false, false)], [false, true, true, false]);
+  // The mark is on the page whose words are each touched over 44 px, and not on the one whose halves are 31 px.
+  const marked = (file) => /<button[^>]*id="salvoMode"[^>]*\sdata-words[\s>]/.test(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+  assert.deepEqual([marked('rebuild/game/index.html'), marked('index.html')], [true, false]);
   pass('a tap on the weapon mode switch chooses the word tapped, however the picture is turned');
 }
 
